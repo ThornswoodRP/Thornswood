@@ -353,7 +353,8 @@ if ($why) {
 Say "  revision $draft is the record: the same files, plugins, order, rules and headers" 'Green'
 
 # Prepare the inputs before the irreversible step. The installer kept the
-# exact collection.json it laid out. No second Nexus download is needed.
+# exact collection.json it laid out. The publisher checks the download it
+# uses for permissions against that same layout before writing to Nexus.
 try {
     [IO.File]::WriteAllText((Join-Path $Out 'load-order.json'), $rebuildOrder, $utf8)
     foreach ($f in @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'nexus-collection.json')) { Copy-Item -LiteralPath (Join-Path $lay $f) -Destination (Join-Path $Out $f) }
@@ -387,8 +388,11 @@ try {
 
 # ------------------------------------------------------------ 6. published --
 Head "Publishing revision $draft"
-$code = Invoke-RecordStep 'New-NexusRevision' ([ordered]@{ Publish = $draft; Slug = $nx; Game = [string]$want.game; NoPause = $true })
-if ($code -ne 0) { Stop-Record "New-NexusRevision.ps1 -Publish $draft stopped (exit $code); the draft is held to the record and waits." }
+$code = Invoke-RecordStep 'New-NexusRevision' ([ordered]@{
+    Publish = $draft; Slug = $nx; Game = [string]$want.game; NoPause = $true
+    VerifiedLayout = (Resolve-Path -LiteralPath (Join-Path $Out 'layout.json')).ProviderPath
+})
+if ($code -ne 0) { Stop-Record "New-NexusRevision.ps1 -Publish $draft stopped (exit $code). Check the revision on Nexus before retrying." }
 $script:OnNexus.Clear()
 Say "  revision $draft is published" 'Green'
 # Only a confirmed publish may trigger the records workflow.

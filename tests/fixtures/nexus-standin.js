@@ -321,6 +321,7 @@ function graph(req, res, json) {
     if (!hit.c.category) return send(res, 200, { errors: [{ message: 'CollectionRevision cannot be published without a category' }] });
     if (!hit.c.summary || !hit.c.description) return send(res, 200, { errors: [{ message: 'Collection metadata is missing' }] });
     hit.c.revisions[hit.n].status = 'published'; hit.c.latest = Number(hit.n); hit.c.draft = null;
+    if (control.publishedId) hit.c.revisions[hit.n].id = String(control.publishedId);
     return send(res, 200, { data: { publishRevision: { success: true } } });
   }
   if (/mutation/.test(q) && /discardRevision/.test(q)) {

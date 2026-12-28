@@ -105,7 +105,10 @@ try {
     $KeepCollection = $true; $Record = $lay = Join-Path $root 'layout'
     $cj = Join-Path $root 'archive.json'; $Slug = 'dev'; $Revision = 3
     [IO.File]::WriteAllText($cj, $raw)
-    $layoutRecord = [ordered]@{collection=[ordered]@{slug='7essxf';revision=12;domain='skyrimspecialedition'}}
+    $layoutRecord = [ordered]@{collection=[ordered]@{
+        slug='7essxf';revision=12;domain='skyrimspecialedition'
+        status='draft';revisionId='900003';archiveSize=123;archiveMd5=('a' * 32)
+    }}
     foreach ($node in $keep) { . ([scriptblock]::Create($node.Extent.Text)) }
     [IO.File]::WriteAllText((Join-Path $lay 'layout.json'), ($layoutRecord | ConvertTo-Json))
     foreach ($file in 'files.txt','plugins.txt','loadorder.txt','thornswood.wabbajack') { [IO.File]::WriteAllText((Join-Path $lay $file), '# fixture') }
@@ -128,6 +131,9 @@ try {
     function Stop-Record($why) { throw $why }
     function Invoke-RecordStep($name, $p) {
         if ($name -ne 'New-NexusRevision' -or $p.Publish -ne 3 -or $p.Slug -cne 'dev') { throw 'Wrong publish target' }
+        if (-not $p.VerifiedLayout -or [IO.File]::ReadAllText($p.VerifiedLayout) -cne [IO.File]::ReadAllText((Join-Path $lay 'layout.json'))) {
+            throw 'The final publish must check the draft against the verified layout'
+        }
         foreach ($file in 'nexus-collection.json','collection-published.json','load-order.json','last-rebuild.txt','collection-modlist.wabbajack') {
             if (-not (Test-Path -LiteralPath (Join-Path $Out $file) -PathType Leaf)) { throw "Missing $file at publish" }
         }

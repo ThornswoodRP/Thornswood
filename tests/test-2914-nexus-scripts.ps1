@@ -1297,6 +1297,54 @@ Perm @{ 1111 = 'allowed'; 1932 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-Publish', '3', '-WhatIf')
 YesR '-Publish -WhatIf names the revision and sends no mutation' ($r.Code -eq 0 -and $r.Out -match 'publishRevision\(revisionId: "900003"\)' -and @(Writes @(Since $n0)).Count -eq 0) $r
+
+# The record publisher verified draft 3 before calling -Publish. Nexus can
+# reuse its number, or return different bytes for the same ID (#5189).
+$receipt = Join-Path $T 'verified-layout.json'
+$verified = @{
+    slug = 'main'; revision = 12
+    sourceSlug = '7essxf'; sourceRevision = 3; domain = 'skyrimspecialedition'; status = 'draft'; revisionId = '900003'
+    archiveSize = (Get-Item -LiteralPath $draft3).Length
+    archiveMd5 = (Get-FileHash -LiteralPath $draft3 -Algorithm MD5).Hash
+    jsonSha256 = (Get-FileHash -LiteralPath (Join-Path $T 'unpacked\collection.json') -Algorithm SHA256).Hash
+}
+$publishArgs = @('-Publish', '3', '-VerifiedLayout', $receipt)
+$original = @{ n = 3; id = 900003; status = 'draft'; archive = $draft3 }
+$wrongSource = $verified.Clone()
+$wrongSource.sourceRevision = 12
+Put $receipt (@{ collection = $wrongSource } | ConvertTo-Json)
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'the recorded revision cannot stand in for the Nexus source revision' ($r.Code -eq 1 -and $r.Out -match 'verified layout must identify' -and @(Since $n0).Count -eq 0) $r
+Put $receipt (@{ collection = $verified } | ConvertTo-Json)
+Control @{ addRevision = @{ n = 3; id = 900999; status = 'draft'; archive = $draft3 } }
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'a replacement draft with the same number stops before a write' ($r.Code -eq 1 -and $r.Out -match 'current Nexus draft differs' -and @(Writes @(Since $n0)).Count -eq 0) $r
+$changed = Join-Path $T 'changed.7z'
+$different = [IO.File]::ReadAllBytes($draft3)
+$different[0] = $different[0] -bxor 1
+[IO.File]::WriteAllBytes($changed, $different)
+Control @{ addRevision = @{ n = 3; id = 900003; status = 'draft'; archive = $changed } }
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'different bytes at the same ID and size stop before unpacking or writing' ($r.Code -eq 1 -and $r.Out -match 'draft archive differs' -and @(Writes @(Since $n0)).Count -eq 0) $r
+Control @{ addRevision = $original }
+$wrongJson = $verified.Clone()
+$wrongJson.jsonSha256 = '0' * 64
+Put $receipt (@{ collection = $wrongJson } | ConvertTo-Json)
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'collection.json must match the layout even when the archive hash matches' ($r.Code -eq 1 -and $r.Out -match 'draft collection\.json differs' -and @(Writes @(Since $n0)).Count -eq 0) $r
+Put $receipt (@{ collection = $verified } | ConvertTo-Json)
+Control @{ publishedId = 900999 }
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'a matching published revision number with the wrong ID cannot signal success' ($r.Code -eq 1 -and $r.Out -match 'published revision ID differs' -and (State).collection.latest -eq 3) $r
+Control @{ publishedId = $null; setLatest = 2; addRevision = $original }
+$r = Run 'New-NexusRevision.ps1' $publishArgs
+YesR 'the exact verified draft can publish and confirm its ID' ($r.Code -eq 0 -and $r.Out -match 'Revision 3 is published' -and (State).collection.latest -eq 3) $r
+Control @{ setLatest = 2; addRevision = $original }
+
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-Publish', '3')
 $mut = @((Since $n0) | Where-Object { $_.path -eq '/v2/graphql' -and ([string]$_.json.query).StartsWith('mutation') }) | Select-Object -First 1
