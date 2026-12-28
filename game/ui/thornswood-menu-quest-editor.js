@@ -258,7 +258,7 @@
     '.quest-fields td:first-child{width:110px;color:var(--dim)}', '.quest-fields td{height:auto;padding:5px 10px 5px 0;border:0}', '.quest-fields textarea{min-height:76px}',
     '.quest-fields input{width:100%}', '.quest-fields .choice input{width:calc(100% - 16px)}',
     '.quest-step{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line2)}',
-    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:12px}',
+    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '.quest-what{flex:1;min-width:0}', '.quest-reward{margin-bottom:6px}'
   ].map(function (rule) { return '#' + K.ID + ' ' + rule; }).join('\n'));
 

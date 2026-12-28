@@ -64356,10 +64356,10 @@ return module.exports;
   try {
     mp.makeProperty(PLAYER_BASE_PROPERTY, {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Base stats update failed: "+e);}})();',
       updateNeighbor: ''
     });
-  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+  } catch (e) { console.log('[thornswood character] base stats property registration:', e); }
 
   function refreshPlayerBase(actorId) {
     if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
@@ -64370,7 +64370,7 @@ return module.exports;
       if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
       return true;
     } catch (e) {
-      clog('could not send player base to', actorId.toString(16), e);
+      clog('could not send base stats to', actorId.toString(16), e);
       return false;
     }
   }
@@ -66917,10 +66917,11 @@ return module.exports;
         return true;
       }
       if (what === 'notice') {
-        // Read in the Inbox: the notice goes.
-        var noticeId = String(parts[2] || '');
-        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
-          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+        // Read in the Inbox: the notice goes, or with 'all' every one of them.
+        var noticeId = String(parts[2] || ''), kept = noticeId === 'all' ? [] :
+          (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== noticeId; });
+        if (Array.isArray(s.notices) && kept.length < s.notices.length) {
+          s.notices = kept;
           writeState(actorId, s, true);
         }
         return true;
@@ -69248,7 +69249,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
-      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+      } catch (e) { mlog('could not read base stats', actorId.toString(16), e); }
     }
     var raceId = 0, baseId = 0;
     try {
@@ -104866,7 +104867,7 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
-// ==== thornswood staff player base rules ====
+// ==== thornswood staff base stats rules ====
 (function () {
   'use strict';
   var g = globalThis;
@@ -104881,7 +104882,7 @@ module.exports = {
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
   var error = '', initialized = false;
-  function log(text, cause) { console.log('[player base rules] ' + text, String(cause || '')); }
+  function log(text, cause) { console.log('[base stats rules] ' + text, String(cause || '')); }
   function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
   function object(obj) { return !!obj && typeof obj === 'object' && !Array.isArray(obj); }
   function nativeReady() {
@@ -104917,12 +104918,12 @@ module.exports = {
       catch (e) { if (e.code !== 'ENOENT') throw e; saved = state; }
       var known = new Set(catalog().races.map(r => r.desc));
       if (!object(saved) || saved.version !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0 || !validRows(saved.rows, known)) {
-        throw Error('Invalid player base revision or descriptor');
+        throw Error('Invalid base stats revision or descriptor');
       }
       mp.setPlayerBaseOverrides(saved.rows);
       state = saved;
     } catch (e) {
-      error = 'Player base settings could not be loaded. Saving is disabled.';
+      error = 'Base stats could not be loaded. Saving is disabled.';
       log(error, e);
     }
   }
@@ -104943,15 +104944,15 @@ module.exports = {
       global: data.global, races: data.races.map(r => ({desc:r.desc, name:r.editorId || r.desc, original:r.original,value:r.value,overrides:r.overrides})) };
   }
   function save(pid, me, revision, edits) {
-    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Player base access is unavailable.'};
+    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Base stats are unavailable.'};
     initialize();
     if (error) return {ok:false, why:error};
     if (revision !== state.revision) return {ok:false, why:'Settings changed. Refresh before saving.'};
     var known = new Set(catalog().races.map(r => r.desc));
-    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid player base changes.'};
+    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid base stats changes.'};
     var next = copy(state), rows = new Map(next.rows.map(r => [r.desc,r.value])), seen = new Set(), changes = [];
     for (var edit of edits) {
-      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid player base change.'};
+      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid base stats change.'};
       var [desc,key,value] = edit, field = activeFields().find(f => f[0] === key), id = JSON.stringify([desc,key]);
       if ((desc !== '*' && !known.has(desc)) || !field || seen.has(id) ||
           (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < field[2] || value > field[3]))) {
@@ -104976,7 +104977,7 @@ module.exports = {
     catch (e) {
       log('Settings write failed', e);
       try { mp.setPlayerBaseOverrides(state.rows); }
-      catch (rollback) { error = 'Player base rollback failed. Saving is disabled.'; log(error, rollback); }
+      catch (rollback) { error = 'Putting the base stats back failed. Saving is disabled.'; log(error, rollback); }
       return {ok:false, why:error || 'The server could not save the settings.'};
     }
     state = next;
@@ -104991,7 +104992,7 @@ module.exports = {
   initialize();
   g.__thornswoodPlayerBaseRules = {view:view,save:save,allowed:allowed};
 })();
-// ==== end thornswood staff player base rules ====
+// ==== end thornswood staff base stats rules ====
 // ==== realm combat rules ====
 (function () {
   'use strict';
@@ -105743,7 +105744,7 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
-    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
+    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Base stats',ready:true,via:'playerBase'}]);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
@@ -105815,11 +105816,11 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     if(verb==='playerbase') {
       var base=g.__thornswoodPlayerBaseRules, reply;
-      if(!base||!base.allowed(pid)){show(actorId,pid,'Player base access ended.',false);return true;}
+      if(!base||!base.allowed(pid)){show(actorId,pid,'You can no longer change base stats.',false);return true;}
       try {
         if(words.length!==3)throw Error('Invalid edit');
         reply=base.save(pid,me,Number(words[1]),JSON.parse(decodeURIComponent(words[2])));
-      }catch(e){reply={ok:false,why:'Invalid player base changes.'};}
+      }catch(e){reply={ok:false,why:'Those base stats are not numbers the server takes.'};}
       show(actorId,pid,reply.ok?'Saved.':reply.why,reply.ok);
       if(reply.ok)showStaff(actorId);
       return true;

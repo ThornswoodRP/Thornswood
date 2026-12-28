@@ -328,6 +328,33 @@ link, and the old line goes.
   picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
   23 Dec 2026, Patrick's answer on the report page,
   [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
+- **Every menu looks like the character choice:** its dark green, 30 percent
+  see-through, inside D'ren's thorns, with a gem at the top and the bottom.
+  Small questions have the thorns too. The top gem shines while the Inbox has
+  something new. Beige words, gold for what matters, book letters for titles
+  and tabs, corners slightly rounded, a light line under every row. The other
+  themes stay in Settings. 27 Dec 2026, Patrick's answers on the report page,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **A menu takes the same share of the screen's height at every resolution,**
+  and its words, buttons, pictures and gaps grow with it. On a screen wider
+  than 16:9 everything is drawn a little larger and the rest of the width goes
+  to more columns. No word is under 12 pixels at the normal scale. 27 Dec
+  2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Scale, width, height and font size are four choices in Settings,** each on
+  its own and for every menu, with ready sizes. A menu is as tall as the screen
+  unless somebody picks three quarters or short, which leave the middle of the
+  game in view. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **No filler words in a menu:** nothing that says the obvious or describes the
+  menu itself. A price, a limit or why a button is off stays. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The Character page:** the live picture fills a little under half of it, with
+  Change character under it and the boxes in two columns beside it, and a box
+  with nothing in it is left out. The mouse turns and zooms the character: no
+  buttons for it, and no words that say so. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff is a gold button at the end of the top row.** It opens one page with
+  every staff page on it, and each of those has the list of them down its left
+  side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 

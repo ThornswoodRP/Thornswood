@@ -77,7 +77,7 @@
         return {on: r === one, pick: function () { picked = r.kind; me.draw(); }, cells: [K.cap(r.species), el('span', 'dim', K.number(r.placed)), box(r, 'healthMultiplier', '100'), box(r, 'damageMultiplier', '100'),
           list(r, 'tier', 'Tier', TIERS), list(r, 'aggression', 'Aggression', TEMPERS), box(r, 'returnMinutes', r.returns.join(' or ')), box(r, 'extraCap', 'own')]};
       })) : K.none('Nothing by that name')]},
-      {fixed: 270, parts: [
+      {fixed: 245, parts: [
         one ? K.sheet(K.cap(one.species), K.number(one.placed) + ' placed', [K.pairs([
           ['Kind', K.cap(one.role)], ['Built at tier', one.tiers.length ? one.tiers.join(', ') : 'none'], ['Back after', one.returns.join(' or ') + ' real minutes'], ['Added now', K.number(one.extra)]
         ]), may && Object.keys(one.value || {}).some(function (k) { return one.value[k] !== null; }) ? K.line(K.twice('Reset to defaults', 'Press again to reset', function () {
