@@ -14,6 +14,9 @@
 // reading only its own (#6906): main's and dev's characters are two worlds,
 // and nothing on one list is read for the other.
 //
+// And the spare refused once every slot is taken (#10656): it is a new
+// character, and the menu's hiding New character is not the check.
+//
 // Read only. Nothing here touches linked.json.
 const fs = require('fs');
 const path = require('path');
@@ -171,6 +174,32 @@ const none = { slots: 2, pk: () => false, revived: () => false };
       chars.serverKey('') === 'main' && chars.serverKey(undefined) === 'main' && chars.serverKey('DEV') === 'main');
 }
 
+// #10656: the spare is a new character, refused once every slot is taken.
+{
+  const linked = { '301': { id: '301', profiles: [] } };
+  const none2 = { slots: 2, pk: () => false, revived: () => false };
+  chars.settle(linked, '301', 'main', none2);
+  const a = linked['301'];
+  const first = a.spare;
+  yes('with slots free the spare is picked', chars.choose(linked, '301', 'main', first, 1000, 2) === null);
+  chars.settle(linked, '301', 'main', none2);
+  yes('and so is the next', chars.choose(linked, '301', 'main', a.spare, 2000, 2) === null);
+  chars.settle(linked, '301', 'main', none2);
+  const third = a.spare;
+  yes('with both slots taken the spare is refused (#10656)',
+      chars.choose(linked, '301', 'main', third, 3000, 2) === 'every character slot is taken' &&
+      a.chars.length === 2 && a.spare === third);
+  chars.settle(linked, '301', 'main', none2);
+  yes('  and settle leaves the list as it was, the same spare and no third character',
+      a.chars.length === 2 && a.spare === third && a.chars.every((c) => c.slot === 1 || c.slot === 2));
+  yes('  a character already on the list is still picked to play', chars.choose(linked, '301', 'main', first, 4000, 2) === null &&
+      a.chars.find((c) => c.id === first).played === 4000);
+  a.chars.find((c) => c.id === first).slot = chars.DEAD;
+  yes('a character dead for good holds no slot, so its slot takes a new one',
+      chars.choose(linked, '301', 'main', third, 5000, 2) === null && a.chars.length === 3 &&
+      a.chars.find((c) => c.id === third).slot === 1);
+}
+
 // ---- the route ----------------------------------------------------------------
 
 const CR = String.fromCharCode(13);
@@ -288,6 +317,15 @@ async function ask(files, ticket, req, standing) {
       !chars.deletionQueue(linked, 'main', []).pending.length && chars.retiredIds(linked['201'], 'main').includes(pid));
     const remake = chars.choose(linked, '201', 'main', pid, Date.now());
     yes('the permanently retired number cannot be recreated', remake !== null);
+    // #10656: the route hands choose the allowance (2 here), so a pick sent
+    // past the menu cannot make a third character.
+    let fill = await ask(files, '203', {});
+    for (let i = 0; i < 2; i++) { fill = await ask(files, '203', { op: 'chose', profileId: fill.obj.spare }); }
+    const over = await ask(files, '203', { op: 'chose', profileId: fill.obj.spare });
+    yes('the route refuses the spare once both slots are taken, and the list keeps its two and its spare (#10656)',
+        fill.obj.chars.length === 2 && over.obj.ok === false && /every character slot is taken/.test(over.obj.message) &&
+        over.obj.chars.length === 2 && over.obj.spare === fill.obj.spare &&
+        files['linked.json']['203'].chars.length === 2);
     const banned = await ask(files, '201', {}, { banned: true });
     yes('a banned account is refused', banned.code === 403);
     const late = await ask(files, '201', {}, { lookupFailed: 'rate limited' });
