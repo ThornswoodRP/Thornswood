@@ -50,6 +50,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $L = [System.Management.Automation.Language.Parser]
 $pwshExe = (Get-Process -Id $PID).Path
+. (Join-Path $PSScriptRoot 'Windows.ps1')
+# On a desktop a started program opens a window of its own unless told not to (#10248).
+$hidden = if ($OnWindows) { @{ WindowStyle = 'Hidden' } } else { @{} }
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -72,7 +75,7 @@ try {
         return $o
     }
     function Kid {
-        $p = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120') -PassThru
+        $p = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120') -PassThru @hidden
         $kids.Add($p)
         return $p
     }
