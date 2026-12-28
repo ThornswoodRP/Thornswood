@@ -107,69 +107,18 @@
 <div id="landing">
 <div class="hero">
   <!--
-    The animated banner, the same one the launcher plays in its title band.
-
-    muted and playsinline because a hero that asks permission to play does not
-    play at all: autoplay is only allowed without sound, and without
-    playsinline iOS opens it fullscreen instead. The still under it is the
-    first paint, a picture rather than black, and it is what stays on screen
-    for anybody who has asked their machine for less motion.
-
-    Both files are the whole painting, not the launcher's strip.
-    banner.mp4 is the 24 second v4 loop at 1600x900 and banner.jpg is its
-    own first frame. Until 20 September they were copies of
-    launcher/launcher-header.mp4 and .jpg, which are 1536 by 300: a band cut
-    out of the middle of this same painting for a title bar 135 pixels
-    high. Covering an 84vh hero with that band meant stretching 300 rows to
-    about 780 and throwing away the sky, the lake and the foreground, so the
-    front page ran a soft, cropped version of a picture it could have run
-    whole. If either file is replaced, take it from the render the launcher
-    strip is cut from, not from the strip.
-  -->
-  <!--
-    DECORATIVE (#2193). The painting says nothing the page does not say in
-    words, so the video is hidden from assistive technology (aria-hidden),
-    kept out of the tab order (tabindex -1), carries no controls, and has no
-    fallback text: a browser that cannot play it shows the still, and a
-    screen reader has nothing to announce. disablepictureinpicture and
-    disableremoteplayback keep the browser from laying its own picture in
-    picture and cast buttons over it, which would be a media control with no
-    name. The only way to move it is the labelled button below
-    (#bannerMotion), which home.js shows, names and keeps in step, and which
-    stays in the tab order. Reduced motion is home.js too: no autoplay
-    attribute here, so nothing starts before it has asked.
-  -->
-  <!--
-    THE STILL IS A PICTURE OF ITS OWN UNDER THE VIDEO, NOT THE VIDEO'S POSTER
-    (#3218). A poster is one address for every screen, so a phone was sent the
-    1600 pixel JPEG, 326 KiB, and a browser cannot be told to fetch it early.
-    This is the same painting at three widths in WebP, the browser picks the
-    one its screen needs, and it is asked for at once because it is the
-    biggest thing on the page when it opens. Built by
-    scripts/dev/Build-SiteImages.py from banner.jpg. The video sits over it
-    with no poster, so it shows nothing until its first frame and the still
-    shows through until then. home.js starts it only once the page has loaded
-    (#2777), so its 3.3 MB do not share a phone's line with the still while
-    the still is coming in; for somebody who asked for less motion it never
-    plays, and the still is what stays. alt="" and aria-hidden for the same
-    reason as the video (#2193, below).
-  -->
-  <!--
-    The frame both pictures sit in (#2767): a band of its own above the words
-    at every width. Its overflow keeps the slow drift inside the painting, and
-    the button that stops the motion sits in its bottom corner.
+    The banner with the trees and the name (#10483), the whole picture at 3 to
+    1. The browser picks the width its screen needs, and it is asked for at
+    once because it is the biggest thing on the page when it opens (#3218).
+    Built by scripts/dev/Build-SiteImages.py from launcher/art.
+    DECORATIVE (#2193): the name is the page's h1 below, so a screen reader has
+    nothing to announce here (alt="" and aria-hidden).
   -->
   <div class="paint">
-    <img class="art" src="/banner-1600.webp"
-         srcset="/banner-800.webp 800w, /banner-1200.webp 1200w, /banner-1600.webp 1600w"
-         sizes="100vw" width="1600" height="900" alt="" aria-hidden="true"
+    <img class="art" src="/banner-trees-1500.webp"
+         srcset="/banner-trees-800.webp 800w, /banner-trees-1500.webp 1500w"
+         sizes="100vw" width="1500" height="500" alt="" aria-hidden="true"
          fetchpriority="high">
-    <video class="art" muted loop playsinline preload="none"
-           aria-hidden="true" tabindex="-1"
-           disablepictureinpicture disableremoteplayback>
-      <source src="/banner.mp4" type="video/mp4">
-    </video>
-    <button class="hero-motion" type="button" id="bannerMotion" aria-label="Play background animation" hidden><span aria-hidden="true">&#9654;</span></button>
   </div>
   <div class="words">
     <!-- The painting carries the title and the emblem; the page's h1 stays
@@ -195,6 +144,11 @@
 </div>
 
 <div class="pgw">
+  <!-- Two blank figures that say "You" with a Nord between them (#10483). -->
+  <img class="wide" src="/banner-you-1500.webp"
+       srcset="/banner-you-800.webp 800w, /banner-you-1500.webp 1500w"
+       sizes="(max-width:80rem) 100vw, 80rem" width="1500" height="500" loading="lazy"
+       alt="Two blank figures that say You, with a Nord between them">
   <div class="band">
 <!-- alpha -->
     <span class="grow">Alpha, eighteen and over. Playing is locked until you apply in the Discord.</span>

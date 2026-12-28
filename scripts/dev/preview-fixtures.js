@@ -63,12 +63,12 @@ function fill(root, fixture, now) {
 
   const uploads = path.join(root, 'uploads');
   fs.mkdirSync(uploads, { recursive: true });
-  const shots = [['whiterun-dawn.webp', 'Sigrun', 'Whiterun at dawn', 'banner-1200.webp'],
-                 ['riften-forge.webp', 'Torvar', 'The forge in Riften', 'banner-800.webp'],
+  const shots = [['whiterun-dawn.webp', 'Sigrun', 'Whiterun at dawn', 'banner-trees-1500.webp'],
+                 ['riften-forge.webp', 'Torvar', 'The forge in Riften', 'banner-you-1500.webp'],
                  ['falkreath-woods.jpg', 'Ilse of Falkreath', 'Falkreath woods', 'banner.jpg'],
-                 ['bannered-mare.webp', 'Hulda', 'The Bannered Mare', 'banner-1600.webp']];
-  const waiting = [['winterhold-road.webp', 'Edda', 'Snow on the Winterhold road', '', 'banner-800.webp'],
-                   ['markarth-lights.webp', 'Brenna Iron-Hand', '', 'first one', 'banner-1200.webp']];
+                 ['bannered-mare.webp', 'Hulda', 'The Bannered Mare', 'banner-portraits-1500.webp']];
+  const waiting = [['winterhold-road.webp', 'Edda', 'Snow on the Winterhold road', '', 'banner-you-1500.webp'],
+                   ['markarth-lights.webp', 'Brenna Iron-Hand', '', 'first one', 'banner-trees-1500.webp']];
   shots.forEach((s) => fs.copyFileSync(path.join(root, 'public', s[3]), path.join(uploads, s[0])));
   waiting.forEach((s) => fs.copyFileSync(path.join(root, 'public', s[4]), path.join(uploads, s[0])));
   write(path.join(data, 'gallery.json'), shots.map((s, i) => ({ name: s[0], url: '/shot/' + s[0], by: s[1], alt: s[2], at: now - (i + 1) * DAY })));

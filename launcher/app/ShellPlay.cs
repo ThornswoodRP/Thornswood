@@ -374,27 +374,15 @@ namespace Thornswood
                 await OffThread(delegate { mine = Verify.DeployPersonal(); });
                 if (mine > 0) Log("Copied in " + mine + " of your own files.");
 
+                // The Display card's choices into the game's files. Every
+                // launch: people change monitors and nobody thinks to come
+                // back here.
+                WriteDisplay();
+
                 // Several of these mods rewrite their own ini when Skyrim
                 // exits, so a fix written once does not survive the next quit.
                 // Putting them back here, every launch, is what makes them
                 // stick.
-                // Skyrim's window size and Display Tweaks' resolution are two
-                // separate settings and either one left on an old monitor's
-                // numbers is what leaves the game not reaching the bottom of
-                // the screen. Checked every launch, because people change
-                // monitors and nobody thinks to come back here.
-                if (!cfg.LockResolution)
-                {
-                    string failed;
-                    string moved = Display.MatchScreen(out failed);
-                    if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
-                    if (failed != null) Log(failed);
-                }
-                // The mode the launcher shows, written where Display Tweaks
-                // reads it, or the game's own bFull Screen decides (#5946).
-                string pinned = Display.PinMode();
-                if (pinned != null) Log(pinned);
-
                 int held = Enforce.Apply();
                 if (held > 0) Log("Put back " + held + " setting" + (held == 1 ? "" : "s") + " the last session overwrote.");
                 // A full crash snapshot on the dev build and staff PCs only
@@ -482,16 +470,18 @@ namespace Thornswood
                 {
                     Log("Not launching. " + lockedWhy);
                     DrawStatus();
-                    await SayStopped("The game folder could not be built", lockedWhy);
+                    // The reason alone, with no way to Diagnostics: Fix asks
+                    // the site the same question and gets the same answer.
+                    await Ask.TellAsync(lockedWhy, "Some of Thornswood's files are missing", Ask.Icon.Warning);
                     return;
                 }
 
                 // The animation, body and outfit files come with the release,
                 // built once on the machine that ships (Patrick, 14 Dec 2026;
                 // GeneratedHere): nothing is built here. A nude body in the
-                // folder still stops Play: without the release's covered
-                // bodies the collection's prebuilt one, with no underwear, is
-                // what every woman wears (#405).
+                // folder still stops Play (#405). Every file the release names
+                // is in place by here, so Fix has none to fetch, and Problem
+                // says what will put it right instead (#10587).
                 string notBuilt = null;
                 await OffThread(delegate
                 {
@@ -500,7 +490,6 @@ namespace Thornswood
                     {
                         notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
                     }
-                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
                 });
                 if (notBuilt != null)
                 {

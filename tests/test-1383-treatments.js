@@ -369,12 +369,21 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     const r = rig();
     const me = r.person(0x20);
     const b = r.npc(0x30, 'NordRace');
-    hitWith(r, me, b, DAGGER, { sneak: true });
-    hitWith(r, me, b, BATTLEAXE, { power: true });
-    hitWith(r, me, b, BOW, {});
-    hitWith(r, me, b, CROSSBOW, {});
+    // Each takes a fifth of their most health (Patrick, 27 December 2026).
+    hitWith(r, me, b, DAGGER, { sneak: true }, 0.8);
+    hitWith(r, me, b, BATTLEAXE, { power: true }, 0.6);
+    hitWith(r, me, b, BOW, {}, 0.4);
+    hitWith(r, me, b, CROSSBOW, {}, 0.2);
     yes('a sneak attack with a dagger, a power attack with a battleaxe, an arrow and a bolt each cut',
         wounds(r, me, 'cut').length === 4 && wounds(r, me, 'break').length === 0);
+  }
+  {
+    const r = rig();
+    const me = r.person(0x20);
+    const b = r.npc(0x30, 'NordRace');
+    hitWith(r, me, b, SWORD, { power: true }, 0.81);
+    hitWith(r, me, b, BOW, {}, 0.62);
+    yes('one that takes less than a fifth of their most health cuts nobody', wounds(r, me, 'cut').length === 0);
   }
   {
     const r = rig();
@@ -410,14 +419,14 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     const skeever = r.npc(0x32, 'SkeeverRace');
     const spider = r.npc(0x33, 'FrostbiteSpiderRaceGiant');
     const fox = r.npc(0x34, 'FoxRace');
-    hitWith(r, me, wolf, FIST, {});
+    hitWith(r, me, wolf, FIST, {}, 0.8);
     hitWith(r, me, skeever, 0, {});
     hitWith(r, me, spider, SPIT, {});
     hitWith(r, me, fox, FIST, {});
     hitWith(r, me, wolf, FIST, { blocked: true });
     const bites = wounds(r, me, 'bite');
-    yes('a wolf and a skeever bite; a spider\'s spit, a fox and a blocked wolf do not',
-        bites.length === 2 && bites[0].bleed && r.lines(me).indexOf('You are bitten and bleeding.') !== -1);
+    yes('a wolf and a skeever bite, and only the wolf\'s fifth of their health bleeds; a spider\'s spit, a fox and a blocked wolf do not',
+        bites.length === 2 && bites[0].bleed && !bites[1].bleed && r.lines(me).indexOf('You are bitten and bleeding.') !== -1);
   }
   {
     const r = rig();

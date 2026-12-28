@@ -187,6 +187,12 @@ function engineCalls(source, known, takers) {
     /brandNew/.test(refused(function () { standInEngine({}, { without: ['brandNew'] }); })));
   yes('C5 an engine older than a call has none',
     !('setRealmClock' in standInEngine({}, { without: ['setRealmClock'] })));
+  yes('C8 the realm clock gives one moment, as the engine does, on a clock that moves at each reading', (function () {
+    const real = Date.now;
+    let at = 1000;
+    Date.now = function () { return at++; };
+    try { const c = standInEngine().getRealmClock(); return c.realMs === c.gameMs; } finally { Date.now = real; }
+  })());
   const heard = [];
   standInEngine({}, { quiet: function (name) { heard.push(name); } }).kick(1);
   yes('C6 a quiet answer can be counted', heard.join() === 'kick');

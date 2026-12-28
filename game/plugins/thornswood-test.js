@@ -51,6 +51,7 @@
 //   {"do":"look","same":"made"}            it still looks like that
 //   {"do":"look","what":"others","load":true}  pictures of the character as others see it
 //   {"do":"look","what":"paints"}          two war paints and more, drawn on the character and on what others see
+//   {"do":"look","what":"people"}          a stranger and somebody who becomes a friend, their numbers under their names (#10240)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -1273,6 +1274,102 @@ function* besideCopy(work) {
     sp.Utility.setINIFloat(delay, was);
   }
 }
+// Two people who are not there, put in front of the character the way the
+// server puts somebody in front of it, on a PC with nobody else on (#10240).
+// What the server sends for a person ends as a form in skymp5-client's own
+// world model, and who is near as thornswoodNear on the character's own form;
+// everything after that (the body, the name over its head, the front plugin's
+// number under the name) is the client's and the front's own work, and that is
+// what this looks at. Both start as strangers. Then one becomes a friend, as
+// the server says it: a new name on their face and on the near list. Each must
+// have their number under their name both times. Nothing goes to the server,
+// and both are taken away after.
+const PEOPLE = [{ refr: 0xff0f0001, p: 1234500002, side: -70, friend: 'Corvin Check' }, { refr: 0xff0f0002, p: 987600003, side: 70 }];
+const PEOPLE_AHEAD = 200;
+function textSays(id) { try { return { text: String(sp.getTextString(id)), pos: sp.getTextPos(id) }; } catch (e) { return null; } }
+// What stands over one of them now: their name, and the number drawn under it.
+function overHead(who) {
+  const tags = sp.storage.idTextNickname;
+  const id = tags && typeof tags === 'object' ? tags[who.refr] : 0;
+  const name = id ? textSays(id) : null;
+  if (!name) { return { name: '', number: '' }; }
+  // The number is made after the name, and stands straight under it.
+  for (let i = id + 1; i < id + 400; i++) {
+    const t = textSays(i);
+    if (t && /^#\d+$/.test(t.text) && Math.abs(t.pos[0] - name.pos[0]) < 6 && t.pos[1] > name.pos[1] && t.pos[1] - name.pos[1] < 60) {
+      return { name: name.text, number: t.text, below: Math.round(t.pos[1] - name.pos[1]) };
+    }
+  }
+  return { name: name.text, number: '' };
+}
+function* peopleStep(s) {
+  const model = sp.storage.worldModel;
+  const mine = model && Array.isArray(model.forms) ? model.forms[model.playerCharacterFormIdx] : null;
+  if (!mine || !mine.appearance || !mine.movement) { return { ok: false, note: 'the client holds no character of ours to stand people before' }; }
+  const pc = sp.Game.getPlayer();
+  const first = model.forms.length + 32; // past every place the server's next people get
+  const was = mine.thornswoodNear, facing = pc.getAngleZ();
+  const near = function (friend) {
+    const w = Object.assign({}, was && was.w);
+    PEOPLE.forEach(function (who) {
+      const known = friend && who.friend;
+      w[hex(who.refr)] = { n: known ? who.friend : 'Stranger', p: who.p, f: known ? 1 : 0, m: 0, h: 0, y: 0, s: 0 };
+    });
+    mine.thornswoodNear = { w: w, hideAll: 0, at: Date.now() };
+  };
+  const stand = function (turn) {
+    const a = (facing + turn) * Math.PI / 180;
+    PEOPLE.forEach(function (who, i) {
+      const move = JSON.parse(JSON.stringify(mine.movement));
+      move.pos = [pc.getPositionX() + PEOPLE_AHEAD * Math.sin(a) + who.side * Math.cos(a),
+        pc.getPositionY() + PEOPLE_AHEAD * Math.cos(a) - who.side * Math.sin(a), pc.getPositionZ()];
+      move.rot = [0, 0, (facing + turn + 180) % 360];
+      Object.assign(move, { runMode: 'Standing', isSneaking: false, isInJumpState: false, isWeapDrawn: false, isDead: false });
+      model.forms[first + i] = { idx: 0x7ffff000 + i, refrId: who.refr, movement: move, numMovementChanges: 0, numAppearanceChanges: 0, numChanges: 1,
+        isHostedByOther: true, appearance: Object.assign(JSON.parse(JSON.stringify(mine.appearance)), { name: 'Stranger' }) };
+    });
+  };
+  const away = function () { PEOPLE.forEach(function (who, i) { delete model.forms[first + i]; }); };
+  const right = function (friend) {
+    return PEOPLE.map(overHead).every(function (t, i) { return t.name === (friend && PEOPLE[i].friend || 'Stranger') && t.number === '#' + PEOPLE[i].p; });
+  };
+  const faults = [];
+  const look = function* (label, friend) {
+    const ok = !!(yield* until(function () { return right(friend); }, 5000));
+    const seen = PEOPLE.map(overHead);
+    write({ t: 'people', when: label, seen: seen, ok: ok });
+    yield* picture((s.name || 'people') + '-' + label);
+    if (!ok) { faults.push(label + ': ' + seen.map(function (t, i) { return JSON.stringify(t.name || 'no name') + ' with ' + (t.number || 'no number') + ' for #' + PEOPLE[i].p; }).join(', ')); }
+  };
+  try {
+    sp.Game.forceFirstPerson();
+    // A name shows only in sight, so the character turns until nothing is
+    // between it and the two.
+    let sight = false;
+    for (let turn = 0; turn < 360 && !sight; turn += 45) {
+      pc.setAngle(0, 0, (facing + turn) % 360);
+      stand(turn);
+      near(false);
+      sight = !!(yield* until(function () { return PEOPLE.map(overHead).every(function (t) { return t.name; }); }, 6000));
+      if (!sight) { away(); yield* pause(5); }
+    }
+    if (!sight) { return { ok: false, note: 'no name came over the two in any direction' }; }
+    yield* look('strangers', false);
+    PEOPLE.forEach(function (who, i) {
+      if (!who.friend) { return; }
+      const form = model.forms[first + i];
+      form.appearance = Object.assign({}, form.appearance, { name: who.friend });
+      form.numAppearanceChanges++;
+      form.numChanges++;
+    });
+    near(true);
+    yield* look('friend', true);
+    return { ok: !faults.length, note: faults.length ? faults.join('; ') : 'a stranger and a friend each had their number under their name' };
+  } finally {
+    away();
+    mine.thornswoodNear = { w: (was && was.w) || {}, hideAll: (was && was.hideAll) || 0, at: Date.now() };
+  }
+}
 function* rounds(s, name) {
   const n = Number(s.count) || 8, every = Number(s.every) || 4000;
   for (let i = 1; i <= n; i++) {
@@ -1284,6 +1381,7 @@ function* rounds(s, name) {
 function makerStart(s) {
   if (s.do === 'racemenu') { return s.what === 'name' ? nameBox(s) : walkMenu(s); }
   if (s.what === 'paints') { return paintsStep(s); }
+  if (s.what === 'people') { return peopleStep(s); }
   return s.what === 'others' ? othersStep(s) : lookStep(s);
 }
 // Ends the work of a step that failed or ran out of time. What it changed is

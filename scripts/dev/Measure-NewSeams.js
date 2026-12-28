@@ -56,8 +56,8 @@
 
   WHAT THE TABLE HOLDS
 
-  One row per new seam: its own object id in Thornswood-Last.esp (light, so
-  0x800 to 0xFFF), its cell, its host (the reference and where it stood when
+  One row per new seam: its own object id in Thornswood-Last.esp
+  (from 0x100000 up; the first ones have 0x800 to 0xDFF), its cell, its host (the reference and where it stood when
   measured), the seam it was copied from (template), the vein's shape (the
   editor id's end after MineOre<ore>), and its place, turn and scale. The
   ore is not in it: Build-LastPlugin.py gives each new seam an ordinary ore
@@ -117,14 +117,11 @@ const NAV_MAX = 300;
 const SEAM_GAP = 400;
 const THING_GAP = 200;
 const PAD = 16;
-// A light plugin's own ids are 0x800 to 0xFFF. The new seams take 0x800 to
-// 0xDFF; 0xE00 to 0xEFF are the Dwemer wreckage seams' (#8415,
-// scripts/dev/Measure-DwemerWreckage.js), and 0xF00 to 0xFFF hold
-// Build-LastPlugin.py's fixed records (0xFF0 to 0xFF3). The creation hall's
-// doors (game/data/chargen.json, 0xA50 to 0xA68) sit inside the seams' range:
-// #9131.
-const FIRST_ID = 0x800;
-const LAST_ID = 0xDFF;
+// A new seam's id. The rows with one from 0x800 to 0xDFF keep it, and the
+// other ids there are the creature copies' (#10186, Build-LastPlugin.py,
+// WHICH IDS ITS OWN RECORDS TAKE).
+const FIRST_ID = 0x100000;
+const LAST_ID = 0x1FFFFF;
 const LAST_PLUGIN = 'Thornswood-Last.esp';
 const OWN = /^Thornswood-/i;
 
@@ -574,7 +571,11 @@ function measure(plugins, input) {
   // Ids: a row measured before keeps its own while its host stands where it
   // stood; every other row takes the next id never used.
   let next = FIRST_ID;
-  const nextId = () => { while (used.has(next)) { next++; } used.add(next); return next; };
+  const nextId = () => {
+    while (used.has(next)) { next++; }
+    used.add(next);
+    return next;
+  };
   const kept_ids = new Set();
   for (const s of seams) {
     const was = old.get(s.cell + '|' + s.host + '|' + s.from);
@@ -582,7 +583,7 @@ function measure(plugins, input) {
   }
   for (const s of seams) { if (s.id === undefined) { s.id = nextId(); } }
   if (seams.some(s => s.id > LAST_ID)) {
-    throw new Error('more new seams than a light plugin has ids for (' + FIRST_ID + ' to ' + LAST_ID + ')');
+    throw new Error('more new seams than their ids hold (up to ' + LAST_ID + ')');
   }
   const retired = [...used].filter(id => !seams.some(s => s.id === id)).sort((a, b) => a - b);
   seams.sort((a, b) => a.id - b.id);

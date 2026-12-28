@@ -1,7 +1,7 @@
 <#
   Run-RealClient.ps1
 
-      pwsh scripts\dev\Run-RealClient.ps1 [-Root <install>] [-Steps tests\real-client\dev-release.json] [-Publish]
+      pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install> [-Steps tests\real-client\dev-release.json] [-Publish]
 
   Starts the real launcher and the real game on this PC, presses Play the way
   a person does, and walks the game through a list of steps with the test
@@ -34,23 +34,27 @@
   crash, said so), or after -Minutes.
 
   It refuses to start while the launcher or the game is already running, so
-  it never takes over somebody's session. Its steps are for a dev release, so
-  an install on the main channel is put on dev for the run, the way the
-  launcher's Server card switch does it (launcher\app\DevBuild.cs Set): the
-  launcher takes dev's package by itself when it starts, and Play is pressed
-  only once the launcher running is dev's. When the run ends the install's
-  channel is put back as it was, and the launcher takes that channel's
-  package again at its next start. It stops the launcher and the game when it
-  ends.
+  it never takes over somebody's session. It needs a Dev install of its own,
+  named with -Root, with its own launcher and game folder and its mods put in
+  by the launcher's Mod Organizer 2 path (#9863). Until then it put the one
+  shared install on dev and left its mods as they were, so a run after a new
+  Dev collection revision met the launcher's hold. The launcher's build, the
+  collection revision and the modlist must be the Dev Deployment's, before
+  the launcher starts and again before Play. It changes no channel, installs
+  no mods, and never uses Main's install instead. It stops the launcher and
+  the game it started when it ends.
 
   Windows only: it drives the launcher through UI Automation and the game
   window through user32.
 #>
 [CmdletBinding()]
 param(
-    # The install, which Where.ps1 Install finds, unless named. Dev is a
-    # channel of that one install, set on the launcher's Settings page.
+    # The Dev install of its own. There is no default, so a run can never
+    # take Main's.
     [string]$Root = '',
+    # The checkout the steps and the plugin compared with come from: the
+    # build's own, which the watcher names. Left out, this one.
+    [string]$BuildTree = '',
     [string]$Steps = '',
     [string]$Out = '',
     # How long the game may take over the steps, unless the list says "minutes".
@@ -83,37 +87,29 @@ if (-not $IsWindows) { throw 'Run-RealClient.ps1 drives the real game, so it run
 $container = Get-AppContainerStore
 if ($container) {
     throw ("This run is inside the app container of $container, where Windows keeps a folder moved under AppData\Local in that app's own store, so the launcher could not point Skyrim's folders at the build. " +
-           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] asks it for one from here.")
+           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now -Root <Dev install> [-Steps <file>] asks it for one from here.")
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $where = Join-Path $repoRoot 'scripts\release\Where.ps1'
-if (-not $Root) { $Root = & $where Install }
-$Root = $Root.TrimEnd('\')
-if (-not $Steps) { $Steps = Join-Path $repoRoot 'tests\real-client\dev-release.json' }
+# The Dev install, checked against the Dev Deployment before anything is
+# written or started (#9863); RealClientInstall.ps1 throws what is wrong.
+. (Join-Path $PSScriptRoot 'RealClientInstall.ps1')
+$Root = Get-RealClientPath $Root
+$mainRoot = & $where Install
+$machineHome = & $where MachineData
+$dep = Get-RealClientDeployment $Repo $Deployment
+$pin = Get-RealClientPin $Repo $dep
+$launcherExe = Get-RealClientLauncher $Root $mainRoot $machineHome $pin
+if (-not $BuildTree) { $BuildTree = $repoRoot }
+if (-not $Steps) { $Steps = Join-Path $BuildTree 'tests\real-client\dev-release.json' }
 $runStarted = Get-Date
 $runId = $runStarted.ToString('yyyyMMdd-HHmmss')
 if (-not $Out) { $Out = Join-Path $repoRoot ('temp\real-client\' + $runId) }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 $game = Join-Path $Root 'Game'
-$platform = Join-Path $game 'Data\Platform'
-# The launcher of this install. A launcher from the setup is a Velopack
-# install in this account's own folder (MachineData, %LOCALAPPDATA%\Thornswood),
-# with Thornswood.exe in its current folder and the install folder it serves
-# written in install-root.txt beside it (launcher\app\InstallPlace.cs). Until
-# 15 Nov this script looked only in <Root>\Launcher, the layout from before
-# Velopack, and so stopped on "Not there" on every install the setup makes.
-# A folder with that older layout, such as a ship root, keeps its own.
-$veloHome = & $where MachineData
-$veloRecord = Join-Path $veloHome 'install-root.txt'
-$veloRoot = ''
-if (Test-Path -LiteralPath $veloRecord) { $veloRoot = ([IO.File]::ReadAllText($veloRecord)).Trim().TrimEnd('\') }
-if ($veloRoot -and [string]::Equals($veloRoot, $Root, [StringComparison]::OrdinalIgnoreCase)) {
-    $launcherExe = Join-Path $veloHome 'current\Thornswood.exe'
-} else {
-    $launcherExe = Join-Path $Root 'Launcher\Thornswood.exe'
-}
+$platform = Get-RealClientItem (Join-Path $game 'Data\Platform') -Directory
 $runFile = Join-Path $platform 'thornswood-test-run.json'
 $resultsFile = Join-Path $platform 'thornswood-test-results.jsonl'
 
@@ -158,44 +154,6 @@ function Say([string]$text) {
 foreach ($p in @($game, $platform, $launcherExe, $Steps)) {
     if (-not (Test-Path -LiteralPath $p)) { throw "Not there: $p" }
 }
-# The run joins whichever server the install is on, and its steps are for a
-# dev release (-Publish names the run for the newest Dev build). The channel is
-# five fields of config.json, which the launcher's Server card switch sets
-# together (launcher\app\DevBuild.cs Set): Channel, UpdateBranch, and the
-# server's game and voice ports and voice address. An install on main is put
-# on dev here the same way, and put back when the run ends (Set-RunChannel).
-$cfgFile = Join-Path $Root 'config.json'
-$channelFields = @('Channel', 'UpdateBranch', 'ServerPort', 'VoicePort', 'VoiceUrl')
-function Read-ChannelFields {
-    try { $c = [IO.File]::ReadAllText($cfgFile) | ConvertFrom-Json }
-    catch { throw "No readable config.json in $Root, so which server this install joins is not known: $($_.Exception.Message)" }
-    $f = [ordered]@{}
-    foreach ($n in $channelFields) {
-        if (-not $c.PSObject.Properties[$n]) { throw "config.json in $Root has no $n, so its channel cannot be set the way the launcher sets it." }
-        $f[$n] = [string]$c.$n
-    }
-    $f
-}
-# Writes the five fields into config.json as they are given and leaves every
-# other byte of it as the launcher wrote it.
-function Set-RunChannel($fields) {
-    $text = [IO.File]::ReadAllText($cfgFile)
-    foreach ($n in $channelFields) {
-        $rx = [regex]('("' + $n + '"\s*:\s*)("(?:[^"\\]|\\.)*"|null)')
-        if (-not $rx.IsMatch($text)) { throw "config.json in $Root has no string $n to set." }
-        $value = ConvertTo-Json -InputObject ([string]$fields[$n]) -Compress
-        $text = $rx.Replace($text, { param($m) $m.Groups[1].Value + $value }, 1)
-    }
-    [IO.File]::WriteAllText($cfgFile, $text, (New-Object System.Text.UTF8Encoding $false))
-}
-# The dev voice address from the main one (DevBuild.DevVoiceUrl).
-function Get-DevVoiceUrl([string]$u) {
-    $u = $u.Trim().TrimEnd('/')
-    if (-not $u -or $u.EndsWith('-dev', [StringComparison]::OrdinalIgnoreCase)) { return $u }
-    $u + '-dev'
-}
-$leftOn = Read-ChannelFields
-$wasDev = $leftOn.Channel -eq 'dev' -or $leftOn.UpdateBranch -eq 'dev'
 # The channel of the launcher Velopack has in place: the <channel> its
 # current\sq.version names (Velo.ChannelFor reads the same when there is no
 # config.json). Empty for a launcher Velopack did not install.
@@ -228,7 +186,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $platform 'Plugins\thornswood-test.j
 }
 function Get-PluginMismatch {
     $inGame = Join-Path $platform 'Plugins\thornswood-test.js'
-    $ours = Join-Path $repoRoot 'game\plugins\thornswood-test.js'
+    $ours = Join-Path $BuildTree 'game\plugins\thornswood-test.js'
     $a = (Get-FileHash -LiteralPath $inGame -Algorithm SHA256).Hash.ToLowerInvariant()
     $b = (Get-FileHash -LiteralPath $ours -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($a -eq $b) { return '' }
@@ -854,15 +812,9 @@ function Get-StillRedirected {
 }
 
 $launcher = $null
-$switched = $false
 $result = 'unfinished'
 $note = ''
 try {
-    if (-not $wasDev) {
-        Set-RunChannel ([ordered]@{ Channel = 'dev'; UpdateBranch = 'dev'; ServerPort = '7787'; VoicePort = '7789'; VoiceUrl = (Get-DevVoiceUrl $leftOn.VoiceUrl) })
-        $switched = $true
-        Say "The install was on the $($leftOn.UpdateBranch) channel; put it on dev for the run, as the launcher's Server card does. It goes back when the run ends."
-    }
     # The game reads the keyboard only while its window is the one in front,
     # and behind the lock screen no window of the session is: the 12:41 PM
     # run on 26 Nov failed its first key with LockApp in front, and a key
@@ -978,7 +930,7 @@ try {
         if ($launcher.HasExited) {
             # A followed Get-Process object can have no exit metadata. Count
             # from our own observation instead of treating a null ExitTime
-            # as an exit before the cutoff and restoring the channel mid-update.
+            # as an exit before the cutoff and ending the run mid-update.
             if ($null -eq $launcherGoneSince) { $launcherGoneSince = Get-Date }
             $next = Get-Process -Name Thornswood -ErrorAction SilentlyContinue | Where-Object {
                 $_.Id -ne $launcher.Id -and $_.Path -and [string]::Equals($_.Path, $launcherExe, [StringComparison]::OrdinalIgnoreCase)
@@ -1015,6 +967,8 @@ try {
                 continue
             }
             if ($btn -and $btn.Current.IsEnabled) {
+                # The launcher may have taken an update since the first check.
+                [void](Get-RealClientLauncher $Root $mainRoot $machineHome $pin)
                 $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                 $pressed = $true
                 Say ('Pressed Play (' + $btn.Current.Name + ')')
@@ -1131,7 +1085,10 @@ try {
     # game closes, the launcher says it has put the folders back, and then its
     # window is closed as a person closes it.
     $ours = @(Get-Process -Name Thornswood -ErrorAction SilentlyContinue | Where-Object { $_.Path -and [string]::Equals($_.Path, $launcherExe, [StringComparison]::OrdinalIgnoreCase) })
-    $proc = Get-Process -Name SkyrimSE -ErrorAction SilentlyContinue
+    # Only the Dev install's game, and only when this run got as far as its
+    # launcher: Main's game can have been started meanwhile.
+    $gameExe = Join-Path $game 'SkyrimSE.exe'
+    $proc = if ($launcher) { Get-Process -Name SkyrimSE -ErrorAction SilentlyContinue | Where-Object { $_.Path -and [string]::Equals($_.Path, $gameExe, [StringComparison]::OrdinalIgnoreCase) } }
     if ($proc) {
         $proc | Stop-Process -Force
         Say 'Closed the game.'
@@ -1167,10 +1124,6 @@ try {
         if ($result -eq 'passed') { $result = 'failed' }
     }
     if (Test-Path -LiteralPath $runFile) { Remove-Item -LiteralPath $runFile -Force; Say 'The plugin never took the run file; removed it so the next Play does not run it.' }
-    if ($switched) {
-        Set-RunChannel $leftOn
-        Say "Put the install back on the $($leftOn.UpdateBranch) channel it was left on; the launcher takes that channel's package at its next start."
-    }
 }
 
 # ------------------------------------------------------------ what it saw --
@@ -1219,14 +1172,7 @@ $summary = @(
 Say "Result: $result. $note"
 
 if ($Publish) {
-    if ($Deployment) {
-        $dep = gh api "repos/$Repo/deployments/$Deployment" | ConvertFrom-Json
-        if ($LASTEXITCODE -ne 0) { throw "Could not read Deployment $Deployment to put the run on." }
-    } else {
-        $dep = gh api "repos/$Repo/deployments?environment=Dev&per_page=1" | ConvertFrom-Json | Select-Object -First 1
-    }
-    if (-not $dep -or -not $dep.payload.release) { throw 'No Dev Deployment with a release to put the run on.' }
-    $tag = $dep.payload.release
+    $tag = $pin.Tag
     $zip = Join-Path (Split-Path $Out) ("real-client-$runId.zip")
     Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zip -Force
     $md = Join-Path (Split-Path $Out) ("real-client-$runId.md")

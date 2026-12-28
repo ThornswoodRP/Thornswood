@@ -1,43 +1,4 @@
 
-/*
-  The hero video starts once the page has loaded, not as this script runs
-  (#2777). It is 3.3 MB, and asked for at once it shared a phone's connection
-  with the still under it, the picture the page opens on, which then took 3.4
-  to 6.8 seconds to show. The still has the line to itself until it is in,
-  and the video paints over it when it plays.
-
-  It never starts for somebody who has asked their system for less motion:
-  there is no autoplay attribute, so nothing plays that this does not start,
-  and the still is what stays. Nor once somebody has pressed the button
-  before the page loaded, which is their answer.
-
-  Nothing here throws: matchMedia is asked only where it exists (narrow()
-  below asks it unguarded), so no try is needed (#2736).
-*/
-var m = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-
-var bannerVideo = document.querySelector('video.art'), bannerMotion = document.getElementById('bannerMotion');
-if (bannerVideo && bannerMotion) {
-  var bannerAsked = false;
-  bannerMotion.hidden = false;
-  function motionLabel() {
-    bannerMotion.setAttribute('aria-label', bannerVideo.paused ? 'Play background animation' : 'Pause background animation');
-    bannerMotion.innerHTML = '<span aria-hidden="true">' + (bannerVideo.paused ? '&#9654;' : '&#10074;&#10074;') + '</span>';
-  }
-  bannerVideo.addEventListener('play', motionLabel);
-  bannerVideo.addEventListener('pause', motionLabel);
-  bannerMotion.addEventListener('click', function () {
-    bannerAsked = true;
-    if (bannerVideo.paused) bannerVideo.play().catch(motionLabel);
-    else bannerVideo.pause();
-  });
-  if (!(m && m.matches)) {
-    window.addEventListener('load', function () {
-      if (!bannerAsked) bannerVideo.play().catch(motionLabel);
-    });
-  }
-  motionLabel();
-}
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).

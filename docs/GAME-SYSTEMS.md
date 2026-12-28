@@ -69,7 +69,9 @@ Getting help stays a command too. Decided by Patrick later on 4 Oct:
 "change it to except the /stuck and the ones for getting help from
 GMs". `/stuck`, and the lines that reach staff, `/helpme` (and
 `/help-me`) and `/report`, are typed in the chat, and the help in the
-game, the launcher's Help and the site name them.
+game, the launcher's Help and the site name them. `/help` lists every
+command a person can type, and the chat box suggests them as one is typed
+(Patrick, 23 Dec, #10369).
 
 Talking stays a command as well. Decided by Patrick later on 4 Oct,
 about the ways of saying a line and the dice (#1639): "Allow those
@@ -165,6 +167,10 @@ comfort at 50. Place, wind, sky, night, height, fire, water and clothing.
 A season changes the odds of the sky. Winter is not all snow. Winter
 cools a quarter faster under the sky, and a harvest gives a quarter
 more in summer and a quarter less in winter.
+
+[Combat](systems/combat.md). What a hit takes, what each kind of weapon is
+good at, the stamina of a swing, a perfect block, and what knocks you off
+your feet.
 
 [Injury](systems/injury.md). Cuts, breaks, burns, bites, and going down
 before a death. Lasting harm is part of this, not a separate switch.

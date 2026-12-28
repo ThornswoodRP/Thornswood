@@ -154,6 +154,7 @@ namespace Thornswood
         {
             if (issue.Kind == IssueKind.Steam) return "Open Steam";
             if (issue.Fixable && !triedByFix.Contains(FixKey(issue))) return "Fix";
+            if (issue.Fixable && issue.AskAgain) return "Fix";
             if (issue.Kind == IssueKind.UpdateCheck) return "Check now";
             // What is put right in Vortex, once Fix has nothing left to do for
             // it (Issue.InVortex). Mods that come from the launcher's own
