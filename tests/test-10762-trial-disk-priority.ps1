@@ -77,11 +77,13 @@ function New-Run([string]$name) {
     [IO.File]::WriteAllText((Join-Path $run 'server/dist_back/skymp5-server.js'), $say.Replace('RUN', "path.join(__dirname, '..', '..')") + @'
 say('server.json');
 let told = false;
-setInterval(() => {
+// With both timers gone nothing is left to wait for, and node ends.
+const end = (code) => { process.exitCode = code; clearInterval(look); clearTimeout(limit); };
+const look = setInterval(() => {
   if (!told && fs.existsSync(path.join(__dirname, '..', '..', 'measured'))) { told = true; console.log('[thornswood] gamemode did not load; the error is above'); }
-  if (fs.existsSync(path.join(__dirname, '..', 'data', 'stop.json'))) { process.exit(0); }
+  if (fs.existsSync(path.join(__dirname, '..', 'data', 'stop.json'))) { end(0); }
 }, 50);
-setTimeout(() => process.exit(3), 120000);
+const limit = setTimeout(() => end(3), 120000);
 '@)
     [IO.File]::WriteAllText((Join-Path $run 'server/gamemode.js'), "// a stand-in`n")
     [IO.File]::WriteAllText((Join-Path $run 'server/server-settings.json'), '{"port":7998,"dataDir":"data","thornswoodRequirePass":false,"thornswoodVoicePort":0}')
