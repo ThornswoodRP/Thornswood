@@ -306,7 +306,14 @@ jobs:
             # Git traces the start of the pack and not the rest, so the file it
             # writes says how much came and when the last of it did.
             $packs = Join-Path $env:GITHUB_WORKSPACE '.git/objects/pack'
-            $part = if (Test-Path -LiteralPath $packs) { Get-ChildItem -LiteralPath $packs -Filter 'tmp_pack_*' | Sort-Object LastWriteTime | Select-Object -Last 1 }
+            # On Windows a directory listing can still say 0 bytes while git
+            # writes. Read each file's current size and time before sorting.
+            $part = if (Test-Path -LiteralPath $packs) {
+              Get-ChildItem -LiteralPath $packs -Filter 'tmp_pack_*' -File | ForEach-Object {
+                $_.Refresh()
+                if ($_.Exists) { $_ }
+              } | Sort-Object LastWriteTime | Select-Object -Last 1
+            }
             if ($part) { Write-Host ('fetch phases: pack received so far: {0:N1} MB, the last of it {1} ago' -f ($part.Length / 1MB), (Gap $part.LastWriteTime.TimeOfDay $now)) }
             break
           }
