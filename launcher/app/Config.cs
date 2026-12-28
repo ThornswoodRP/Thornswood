@@ -46,11 +46,10 @@ namespace Thornswood
         /// (www., next.), with no user or port in it, and a path that names
         /// a game and then /collections/ and a slug of letters and digits.
         ///
-        /// config.json takes CollectionUrl from the setup package, which takes
-        /// it from the main feed (Build-SetupFiles.ps1, InstallSteps.Merge),
-        /// and every collection button opened it as given. A mistyped or
-        /// non-Nexus address on the feed reached every new install, and with
-        /// no slug in it the behind and ahead check said nothing.
+        /// Build-SetupFiles.ps1 reads CollectionUrl from setup-channels.json.
+        /// InstallSteps.Merge carries it into the install's config.json.
+        /// A mistyped address used to reach every new install and a missing
+        /// slug kept the revision check from reporting the mismatch.
         /// scripts/ops/Set-Collection.ps1 refuses the same addresses.
         /// </summary>
         public static bool IsCollectionAddress(string url)

@@ -72,6 +72,9 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
 }
 "@
     W (Join-Path $Fake 'scripts\release\Feed-Store.ps1') $stub
+    $settings = Join-Path $Fake 'launcher\setup-channels.json'
+    $installerSource = '{"CollectionUrl":"https://www.nexusmods.com/games/skyrimspecialedition/collections/other"}'
+    W $settings $installerSource
     Yes 'the scratch root has [ ], & and spaces' ($T -match '\[Root\] A & B')
 
     # 1. A folder, not pushed: both files get the address, nothing is sent.
@@ -87,7 +90,9 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  nothing received or sent' ((Logged).Count -eq 0)
     Yes '  and it says it was not pushed, and that the Downloads page still links the old one' ($r.Out -match 'Not pushed, as asked\. Until it is, the Downloads page still links the old one\.')
     # #4505: no launcher reads the feed (#5608), so it never says one picks it up.
-    Yes '  it says installed launchers keep their own address and new installs take it from the next setup package' ($r.Out -match 'Other launchers' -and $r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json' -and $r.Out -match 'new installs: from the next main setup package built after the feed is sent')
+    Yes '  other installed launchers keep their own address' ($r.Out -match 'Other launchers' -and $r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
+    $installerNotice = 'New installers use CollectionUrl from launcher/setup-channels.json. This command leaves it unchanged.'
+    Yes '  new installers still use the versioned settings, even without a push' ($r.Out.Contains($installerNotice))
     Yes '  and names no tab or update check that would pick it up' ($r.Out -notmatch 'Add-ons' -and $r.Out -notmatch 'update check' -and $r.Out -notmatch 'Everybody')
 
     # 2. Run again with another address: replaced, not added twice.
@@ -106,6 +111,7 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  with the quotes around a pasted address taken off, and the old address replaced' ((J (Join-Path $Store 'version.json')).collectionUrl -eq $Url)
     Yes '  and the folder given to -ReleaseDir untouched' ($null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
     Yes '  it says the Downloads page links it, at the old collection''s revision until a release is made with this one (#4505)' ($r.Out -match 'sent; the Downloads page links it within a minute' -and $r.Out.Contains('which is still https://old''s until a release is made with this one.'))
+    Yes '  sending the main feed leaves the installer source alone and says so' ($r.Out.Contains($installerNotice) -and [IO.File]::ReadAllText($settings) -ceq $installerSource)
     Yes '  and that installed launchers keep their own' ($r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
     Reset
     W (Join-Path $Store 'version.json') ('{"launcherVersion":"1.2.1","packs":[],"news":[],"collectionUrl":"' + $Url + '"}')
@@ -132,11 +138,12 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  because a launcher keeps the built-in address when its config has none (Config.cs)' ($cfgCs -match 'if \(string\.IsNullOrEmpty\(CollectionUrl\)\) CollectionUrl = Collection;')
     $readers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -cmatch 'collectionUrl' })
     Yes '  and no launcher code reads the feed''s collectionUrl' ($readers.Count -eq 0)
-    # What the closing lines say about other launchers (#4505): a new install
-    # takes the feed's address through its setup package, and an update never
-    # lays config.json again.
+    # #7876: the installer builds its config from the versioned settings.
+    # Publishing the Downloads link does not update the installer or other launchers.
     $setup = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Build-SetupFiles.ps1'))
-    Yes '  a setup package''s config.json takes the channel feed''s collectionUrl (Build-SetupFiles.ps1)' ($setup.Contains("@('CollectionUrl', 'collectionUrl')"))
+    Yes '  setup takes CollectionUrl from launcher/setup-channels.json, independent of the feed' (
+        $setup.Contains('launcher/setup-channels.json') -and $setup.Contains("'CollectionUrl'") -and
+        $setup -notmatch 'Read-SiteFeed|Receive-FeedStore')
     $steps = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\InstallSteps.cs'))
     Yes '  and the install writes it into its own config.json (InstallSteps.Merge)' ($steps -match '"PresenceImage" or "CollectionUrl" or "Channel"')
     $mergers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -match 'MergeConfig\(' })

@@ -17,8 +17,8 @@
   is written over the install's (InstallSteps.Merge). So this holds:
     - Velo.ChannelFor takes the channel only from Channel and UpdateBranch,
       and that rule is RUN here on every combination, not just read;
-    - Build-SetupFiles writes Channel from its own -Channel, never from the
-      feed it reads the rest from;
+    - Build-SetupFiles writes Channel from its own -Channel and stages
+      only the launch settings for that channel;
     - nothing else in the launcher sets Channel but the Server card's switch
       (DevBuild.Set);
     - and no feed address travels at all (#7234): Publish-Update writes no
@@ -67,9 +67,21 @@ yes('  and empty is main', channelFor('', '') === 'main');
 // ---- the setup's config.json ----------------------------------------------------
 yes('Build-SetupFiles writes Channel from its own -Channel',
     SETUP.indexOf("$cfgOut['Channel'] = $(if ($Channel -eq 'dev') { 'dev' } else { '' })") >= 0);
-const pairs = (SETUP.match(/foreach \(\$pair in @\(([\s\S]*?)\)\) \{\s*if \(\$feed\.PSObject/) || [])[1] || '';
-yes('  and never copies a channel out of the feed it reads the rest from',
-    pairs.length > 0 && !/'Channel'|'UpdateBranch'/.test(pairs));
+const channels = JSON.parse(read('launcher', 'setup-channels.json'));
+yes('the setup settings carry no channel or branch override and no feed address',
+    !/"(?:Channel|UpdateBranch|UpdateFeedUrl)"\s*:/i.test(JSON.stringify(channels)) &&
+    !/Read-SiteFeed|Feed-Store|Get-FeedAssetFile/.test(SETUP));
+const defaults = JSON.parse(read('launcher', 'config.example.json'));
+yes('the settings shared by both releases agree with the launcher',
+    ['ServerAddress', 'DiscordAppId', 'SiteUrl', 'PresenceImage', 'CollectionUrl'].every(k => channels[k] === defaults[k]));
+const devBuild = read('launcher', 'app', 'DevBuild.cs');
+for (const name of ['dev', 'main']) {
+  const prefix = name === 'dev' ? 'Dev' : 'Main';
+  const ch = channels[name];
+  yes(name + ' setup uses the game and voice ports of the launcher switch',
+      devBuild.includes('const string ' + prefix + 'Port = "' + ch.ServerPort + '";') &&
+      devBuild.includes('const string ' + prefix + 'VoicePort = "' + ch.VoicePort + '";'));
+}
 
 // ---- who sets it ------------------------------------------------------------------
 const setters = [];

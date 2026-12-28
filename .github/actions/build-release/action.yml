@@ -29,13 +29,11 @@ inputs:
     description: The Velopack version, 1.3.<n>.
     required: true
   previous:
-    description: The tag of the Release this one comes after, or empty.
-    required: false
-    default: ''
+    description: The previous published channel build, or the live base for a hotfix.
+    required: true
   previous_manifest:
-    description: The path of that Release's manifest.json, or empty.
-    required: false
-    default: ''
+    description: The manifest used to select that build. Its commit must match the signed original.
+    required: true
   since:
     description: The commit the notes start after, or empty.
     required: false
@@ -128,41 +126,45 @@ runs:
 
     # Before the launcher: whether the game files changed decides whether
     # a Velopack package is made, and so whether the launcher is built.
-    - name: Build the game files over dev's last release
+    - name: Build the game files from the signed channel inventory
       id: game
       shell: pwsh
       env:
         GH_TOKEN: ${{ github.token }}
         PREVIOUS: ${{ inputs.previous }}
         PREVIOUS_MANIFEST: ${{ inputs.previous_manifest }}
+        HOTFIX_OF: ${{ inputs.hotfix_of }}
       run: |
         $out = Join-Path $env:RUNNER_TEMP 'game'
-        $a = @{ Out = $out; Root = (Join-Path $env:RUNNER_TEMP 'game-root'); Commit = $env:RELEASE_SHA }
-        if ($env:PREVIOUS_MANIFEST) {
-          # The list of the Release before, held to its manifest, for what
-          # this one no longer ships (Build-GameFiles.ps1, WHAT IS GONE).
-          $pm = Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json
-          $pf = @($pm.parts.PSObject.Properties | Where-Object Name -eq 'game' | ForEach-Object { $_.Value } | Where-Object { $_.name -eq 'game-files.json' })
-          if ($pf.Count -ne 1) { Write-Host "::error::the game part of $($env:PREVIOUS) lists no game-files.json"; exit 1 }
-          $pdir = Join-Path $env:RUNNER_TEMP 'previous-game'
-          New-Item -ItemType Directory -Force -Path $pdir | Out-Null
-          gh release download $env:PREVIOUS -R $env:GITHUB_REPOSITORY -p 'game-files.json' -D $pdir --clobber
-          $plist = Join-Path $pdir 'game-files.json'
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $plist -PathType Leaf)) { Write-Host "::error::game-files.json of $($env:PREVIOUS) could not be downloaded"; exit 1 }
-          if ((Get-FileHash -LiteralPath $plist -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string]$pf[0].sha256).ToLowerInvariant()) { Write-Host "::error::game-files.json of $($env:PREVIOUS) is not the one its manifest names"; exit 1 }
-          $a['PreviousList'] = $plist
+        # The workflows serialize the selected manifest for this job. Verify
+        # the original bytes separately and use them in all later steps.
+        if ($env:PREVIOUS -cnotmatch '\Abuild-1\.3\.[0-9]+\z') { throw 'The previous build tag is missing or invalid.' }
+        $selected = Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json
+        if ($selected.tag -cne $env:PREVIOUS -or $selected.commit -cnotmatch '\A[0-9a-f]{40}\z') { throw 'The selected build and manifest disagree.' }
+        $pdir = Join-Path $env:RUNNER_TEMP 'previous-game'
+        $signed = Join-Path $pdir 'signed'
+        New-Item -ItemType Directory -Path $signed | Out-Null
+        gh release download $env:PREVIOUS -R $env:GITHUB_REPOSITORY -p 'manifest.json' -D $signed
+        if ($LASTEXITCODE -ne 0) { throw "Cannot read the original manifest of $env:PREVIOUS." }
+        gh release download $env:PREVIOUS -R $env:GITHUB_REPOSITORY -p 'manifest.cat' -p 'game-files.json' -p 'game.zip' -D $pdir
+        if ($LASTEXITCODE -ne 0) { throw "Cannot read the signed game files of $env:PREVIOUS." }
+        $a = @{
+          Out = $out; Root = (Join-Path $env:RUNNER_TEMP 'game-root'); Commit = $env:RELEASE_SHA
+          PreviousDirectory = $pdir; PreviousTag = $env:PREVIOUS; PreviousCommit = $selected.commit
+          HotfixOf = $env:HOTFIX_OF
         }
         ./scripts/release/Build-GameFiles.ps1 @a
         if ($LASTEXITCODE -ne 0) { exit 1 }
         $zip = Join-Path $out 'game.zip'
         if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { Write-Host "::error::Build-GameFiles.ps1 left no game.zip in $out"; exit 1 }
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("zip=" + $zip)
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("manifest=" + (Join-Path $signed 'manifest.json'))
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("list=" + (Join-Path $out 'game-files.json'))
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("sha=" + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())
 
     # What the install reads beside the game files on the first start
-    # (Build-SetupFiles.ps1), from the record the game files were built
-    # over, once for each channel's package: config.json is the channel's
+    # (Build-SetupFiles.ps1), from the same checkout and the completed
+    # game stage, once for each channel's package: config.json is the channel's
     # own. Built on every run, before the launcher step,
     # because a change to them alone is a new package (MergeRelease.ps1,
     # THE FILES BESIDE GAME; #6298).
@@ -190,7 +192,7 @@ runs:
         VERSION: ${{ inputs.version }}
         GAME_SHA: ${{ steps.game.outputs.sha }}
         PREVIOUS: ${{ inputs.previous }}
-        PREVIOUS_MANIFEST: ${{ inputs.previous_manifest }}
+        PREVIOUS_MANIFEST: ${{ steps.game.outputs.manifest }}
         SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}
         SETUP_MAIN_LIST: ${{ steps.setup.outputs.main_list }}
         HOTFIX_OF: ${{ inputs.hotfix_of }}
@@ -201,7 +203,7 @@ runs:
         catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
         $dir = Join-Path $env:RUNNER_TEMP 'launcher'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        $pm = if ($env:PREVIOUS_MANIFEST) { Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json } else { $null }
+        $pm = Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json
         $build = Test-MergeReleaseVelopack -LauncherVersion $ver -GameZipSha256 $env:GAME_SHA -Previous $pm
         # Main's package goes out only on the tag main-<tag> its own run
         # made (Tag main's package for the approval), from the package
@@ -367,7 +369,7 @@ runs:
         SITE_ZIP: ${{ steps.apps.outputs.site }}
         DISCORD_ZIP: ${{ steps.apps.outputs.discord }}
         VOICE_ZIP: ${{ steps.apps.outputs.voice }}
-        PREVIOUS_MANIFEST: ${{ inputs.previous_manifest }}
+        PREVIOUS_MANIFEST: ${{ steps.game.outputs.manifest }}
       run: |
         . .\scripts\release\BuildStamp.ps1
         . .\scripts\release\MergeRelease.ps1
@@ -403,7 +405,7 @@ runs:
         ./scripts/release/New-SignedManifest.ps1 -Out $probe -Tag $env:TAG -Commit $env:RELEASE_SHA -Part gamemode -Files $gm, $stamp, $tables -BotFiles $bot -ServerZip $env:SERVER_ZIP -Add $adds -LauncherVersion $env:LAUNCHER_VERSION -NoCatalog
         if ($LASTEXITCODE -ne 0) { exit 1 }
         $m = Get-Content -LiteralPath (Join-Path $probe 'files\manifest.json') -Raw | ConvertFrom-Json
-        $prev = if ($env:PREVIOUS_MANIFEST) { Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json } else { $null }
+        $prev = Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json
         $changed = @(Get-MergeReleaseChanged -Manifest $m -Previous $prev)
         # A launcher built again for a new package (the launcher step: the
         # newest one had no main tag, or the files beside Game changed) is

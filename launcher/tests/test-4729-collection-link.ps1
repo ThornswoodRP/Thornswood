@@ -3,9 +3,9 @@
 
       pwsh -NoProfile -File .\launcher\tests\test-4729-collection-link.ps1
 
-  Issue #4729. config.json takes CollectionUrl from the setup package, which
-  takes it from the main feed (Build-SetupFiles.ps1, InstallSteps.Merge), and
-  the launcher kept whatever it was given. Every collection button opened it
+  Issue #4729. Build-SetupFiles.ps1 takes CollectionUrl from the versioned
+  launcher/setup-channels.json (#7876). InstallSteps.Merge writes the setup
+  package's address to config.json. Before #4729 every collection button opened it
   as given, and an address with no /collections/<slug> in it turned the
   behind and ahead check off (Checks.CollectionSlug came back empty). Config
   put the shipped collection back only when the field was empty, never when

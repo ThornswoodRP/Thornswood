@@ -1,0 +1,17 @@
+{
+  "ServerAddress": "play.thornswood.net",
+  "DiscordAppId": "1549251507361292418",
+  "SiteUrl": "https://thornswood.net",
+  "PresenceImage": "https://thornswood.net/presence.png",
+  "CollectionUrl": "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf",
+  "main": {
+    "ServerPort": "7777",
+    "VoicePort": "7778",
+    "VoiceUrl": ""
+  },
+  "dev": {
+    "ServerPort": "7787",
+    "VoicePort": "7789",
+    "VoiceUrl": "https://thornswood.net/voice-dev"
+  }
+}

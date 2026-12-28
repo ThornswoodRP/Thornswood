@@ -155,16 +155,23 @@ promoted or older than main. A deploy by tag asks the App for
    record (`records/server-build.json` is an engine pin) merges to main.
 2. [merge-release.yml](../.github/workflows/merge-release.yml) runs on
    GitHub's Windows runner in the `release` environment (main only). It
-   builds or carries the signed launcher, builds the game files over dev's
-   last release (Build-GameFiles.ps1), fetches CI's build of the pin, held to the records
-   (Get-EngineArtifact.ps1, the server zip ServerArtifact.ps1 makes),
-   stamps the gamemode (`thornswood-build.json`, BuildStamp.ps1), writes a
-   manifest listing the gamemode, its stamp, the server zip and the record
-   inside it, each with its sha256
-   ([New-SignedManifest.ps1](../scripts/release/New-SignedManifest.ps1)),
-   makes a catalog over the manifest and signs it with ThornswoodRelease
-   ([Sign-OnRunner.ps1](../scripts/release/Sign-OnRunner.ps1)), then
-   puts every file on a draft Release `build-1.3.<n>` and has the agent try
+   fetches CI's build of the pin and checks it against the records
+   (`Get-EngineArtifact.ps1`). `Build-GameFiles.ps1` starts with an empty
+   folder. It verifies the previous published build's signed manifest,
+   `game-files.json` and `game.zip` before copying four support files.
+   It keeps the list of files that need sign-in and records removals so
+   launchers can catch up even if they skipped a release (#7876).
+   `Build-SetupFiles.ps1` takes settings from `launcher/setup-channels.json`
+   and generates both reference lists from the server's plugin order.
+   The runner builds or carries the signed launcher and stamps the gamemode
+   (`thornswood-build.json`, `BuildStamp.ps1`).
+   [New-SignedManifest.ps1](../scripts/release/New-SignedManifest.ps1)
+   records the sha256 of each part, including the game archive and inventory,
+   the gamemode and its stamp, and the server zip from `ServerArtifact.ps1`
+   and its build record. The runner makes a catalog over the manifest and
+   signs it with ThornswoodRelease
+   ([Sign-OnRunner.ps1](../scripts/release/Sign-OnRunner.ps1)). It then
+   puts the files on a draft Release `build-1.3.<n>` and has the agent try
    that draft on a copy of dev
    ([Tried before it is published](#tried-before-it-is-published)). Only
    then does it publish the draft (Releases here are immutable once

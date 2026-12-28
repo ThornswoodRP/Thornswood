@@ -17,7 +17,7 @@
   launcher refused Play at Improved Eyes Skyrim.esp: its list did not
   enable it, so Fix could not.
 
-  plugins.txt: the record's header lines (Vortex's), then each plugin of
+  plugins.txt uses the Vortex header and enables each plugin of
   the servers' own order (Get-ThornswoodContentOrder, ContentPaths.ps1)
   that the collection puts in Data (records\collection.json "plugins", or
   its "dropped" while the published revision still installs them), that
@@ -44,12 +44,9 @@
   switches on only what this list enables, could not put it right. The two
   lists now come from one order, so they cannot part again.
 
-  loadorder.txt: the record's lines, with each plugin the new plugins.txt
-  enables and the old list lacks put right after the plugin before it in
-  plugins.txt, or after the game's own masters when it is the first, so the
-  two lists keep one order.
-
-  Both keep the old files' byte order mark and line endings.
+  loadorder.txt lists the full server order, including the masters and
+  _ResourcePack.esl. Both files are generated together from these records,
+  so a name removed from the order cannot survive in either file (#7876).
 
   Defines functions and nothing else.
 #>
@@ -61,15 +58,9 @@
 # The five the game loads before any list (LoadOrder.Masters in the launcher).
 $ThornswoodGameMasters = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 
-function Get-ThornswoodReferencePlugins([string]$RepoDir) {
-    $orderPath = Join-Path $RepoDir 'records/load-order.json'
+function Get-ThornswoodReferenceLists([string]$RepoDir) {
     $collPath = Join-Path $RepoDir 'records/collection.json'
-    foreach ($p in $orderPath, $collPath) {
-        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "$p is not there, so there is no reference load order to make." }
-    }
-    $order = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($orderPath)) $orderPath
     $coll = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($collPath)) $collPath
-    if (-not $order.PSObject.Properties['loadOrder']) { throw "$orderPath has no loadOrder." }
     if (-not $coll.PSObject.Properties['plugins']) { throw "$collPath has no plugins." }
     $theirs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $dropped = if ($coll.PSObject.Properties['dropped']) { @($coll.dropped) } else { @() }
@@ -82,63 +73,25 @@ function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     foreach ($o in $ThornswoodRepoPlugins) {
         if (-not (@($names) -icontains $o)) { throw "records\load-order.json does not name $o, so the reference load order would not load it." }
     }
-    return [string[]]$names
-}
-
-function Split-ThornswoodList([byte[]]$Bytes) {
-    $bom = $Bytes.Length -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF
-    $text = (New-Object Text.UTF8Encoding($false)).GetString($Bytes, $(if ($bom) { 3 } else { 0 }), $Bytes.Length - $(if ($bom) { 3 } else { 0 }))
-    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-    $lines = [System.Collections.Generic.List[string]]::new([string[]]($text -split "`r?`n"))
-    if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -eq '') { $lines.RemoveAt($lines.Count - 1) }
-    [pscustomobject]@{ Bom = $bom; Nl = $nl; Lines = $lines }
-}
-
-function Join-ThornswoodList($Shape, [string[]]$Lines) {
-    $text = ($Lines -join $Shape.Nl) + $Shape.Nl
-    $body = (New-Object Text.UTF8Encoding($false)).GetBytes($text)
-    if (-not $Shape.Bom) { return $body }
-    return [byte[]](@(0xEF, 0xBB, 0xBF) + $body)
-}
-
-# Rewrites ProfileDir\plugins.txt and loadorder.txt (the record's, already
-# there) from the records, and returns the plugins the new list enables
-# that the record's did not.
-function Set-ThornswoodReferenceList([string]$ProfileDir, [string]$RepoDir) {
-    $names = Get-ThornswoodReferencePlugins $RepoDir
-    $pPath = Join-Path $ProfileDir 'plugins.txt'
-    $lPath = Join-Path $ProfileDir 'loadorder.txt'
-    foreach ($p in $pPath, $lPath) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "$p is not there to make the reference load order over." } }
-
-    $plugins = Split-ThornswoodList ([IO.File]::ReadAllBytes($pPath))
-    $was = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $header = New-Object System.Collections.Generic.List[string]
-    foreach ($l in $plugins.Lines) {
-        if ($l.StartsWith('#')) { $header.Add($l) }
-        elseif ($l.StartsWith('*')) { [void]$was.Add($l.Substring(1).Trim()) }
-    }
-    $out = New-Object System.Collections.Generic.List[string]
-    $out.AddRange($header)
-    foreach ($n in $names) { $out.Add('*' + $n) }
-    [IO.File]::WriteAllBytes($pPath, (Join-ThornswoodList $plugins $out.ToArray()))
-
-    $lo = Split-ThornswoodList ([IO.File]::ReadAllBytes($lPath))
-    $lines = $lo.Lines
-    for ($i = 0; $i -lt $names.Count; $i++) {
-        $n = $names[$i]
-        $at = -1
-        for ($k = 0; $k -lt $lines.Count; $k++) { if ([string]::Equals($lines[$k].Trim(), $n, [StringComparison]::OrdinalIgnoreCase)) { $at = $k; break } }
-        if ($at -ge 0) { continue }
-        # After the plugin before it in plugins.txt, or after the last of the
-        # game's own masters; at the end when the list has none of them.
-        $after = -1
-        for ($j = $i - 1; $j -ge 0 -and $after -lt 0; $j--) {
-            for ($k = 0; $k -lt $lines.Count; $k++) { if ([string]::Equals($lines[$k].Trim(), $names[$j], [StringComparison]::OrdinalIgnoreCase)) { $after = $k; break } }
+    foreach ($name in $serverOrder) {
+        if ($name -notin $ThornswoodGameMasters -and $name -ine '_ResourcePack.esl' -and $name -notin $names) {
+            throw "$name is in the server order but no collection, creation or repository record enables it."
         }
-        for ($k = $lines.Count - 1; $k -ge 0 -and $after -lt 0; $k--) { if ($ThornswoodGameMasters -icontains $lines[$k].Trim()) { $after = $k } }
-        if ($after -lt 0) { $lines.Add($n) } else { $lines.Insert($after + 1, $n) }
     }
-    [IO.File]::WriteAllBytes($lPath, (Join-ThornswoodList $lo $lines.ToArray()))
+    return [pscustomobject]@{ Plugins = $names; LoadOrder = $serverOrder }
+}
 
-    return [string[]]@($names | Where-Object { -not $was.Contains($_) })
+# The launcher check asks for just the enabled names.
+function Get-ThornswoodReferencePlugins([string]$RepoDir) {
+    return (Get-ThornswoodReferenceLists $RepoDir).Plugins
+}
+
+function Set-ThornswoodReferenceList([string]$ProfileDir, [string]$RepoDir) {
+    $lists = Get-ThornswoodReferenceLists $RepoDir
+    $enabled = @($lists.Plugins | ForEach-Object { '*' + $_ })
+    $header = "# Automatically generated by Vortex`r`n"
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $null = New-Item -ItemType Directory -Force -Path $ProfileDir
+    [IO.File]::WriteAllText((Join-Path $ProfileDir 'plugins.txt'), $header + ($enabled -join "`r`n") + "`r`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $ProfileDir 'loadorder.txt'), $header + ($lists.LoadOrder -join "`r`n") + "`r`n", $utf8)
 }

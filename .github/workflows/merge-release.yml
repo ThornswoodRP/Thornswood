@@ -22,9 +22,9 @@
 #             before are carried, each held to that manifest's sha256 and the
 #             launcher's own signature check, as a Ship keeps the feed's
 #             launcher (#921)
-#   game      the game files: dev's last release from the site with this
-#             commit's own files built over it, as one zip and its list
-#             (Build-GameFiles.ps1), the folder a Ship -FromFeed builds
+#   game      this commit's zip and file list, with only the four upstream
+#             support files, locked metadata and removal rules brought over
+#             from the previous signed channel inventory (Build-GameFiles.ps1)
 #   site      the site's zip (App-Part.ps1): server.js, its public pages
 #   discord   the Discord bot's zip: its code, not its token or records
 #   voice     the voice service's zip, which rides dev's Deployment
@@ -184,6 +184,10 @@ on:
       - 'scripts/release/RecordShape.ps1'
       - 'scripts/release/App-Part.ps1'
       - 'scripts/release/Build-GameFiles.ps1'
+      - 'scripts/release/ChannelInventory.ps1'
+      - 'scripts/release/Assert-PublishSigned.ps1'
+      - 'scripts/release/Sync-Client.ps1'
+      - 'scripts/release/Ship-Rules.ps1'
       - 'scripts/release/Build-Front.ps1'
       - 'scripts/release/Build-Launcher.ps1'
       - 'scripts/release/Build-SetupFiles.ps1'
@@ -708,29 +712,25 @@ jobs:
             # Every page: GitHub's first page is not the newest (Get-MergeReleaseList).
             $taken += @(Get-MergeReleaseList | ForEach-Object { [string]$_.tag_name })
             $n = New-MergeReleaseNames -Taken $taken
-            $prev = Get-MergeReleasePrevious
-            $since = if ($prev) {
-              Resolve-MergeReleaseSince -Commit $prev.Commit -Subject {
-                param($c)
-                $m = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/$c" --jq '.commit.message'
-                if ($LASTEXITCODE -ne 0) { throw "GitHub did not hand over commit $c" }
-                @($m)[0]
-              }
-            } else { '' }
+            $prev = Get-MergeReleasePrevious -RequireLatest
+            $since = Resolve-MergeReleaseSince -Commit $prev.Commit -Subject {
+              param($c)
+              $m = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/$c" --jq '.commit.message'
+              if ($LASTEXITCODE -ne 0) { throw "GitHub did not hand over commit $c" }
+              @($m)[0]
+            }
           }
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           $prevFile = Join-Path $env:RUNNER_TEMP 'previous-manifest.json'
-          if ($prev) {
-            [IO.File]::WriteAllText($prevFile, ($prev.Manifest | ConvertTo-Json -Depth 8 -Compress))
-            Write-Host "the Release before is $($prev.Tag), commit $($prev.Commit)"
-          } else { Write-Host 'there is no build Release before this one' }
+          [IO.File]::WriteAllText($prevFile, ($prev.Manifest | ConvertTo-Json -Depth 8 -Compress))
+          Write-Host "the Release before is $($prev.Tag), commit $($prev.Commit)"
           Write-Host "this release is $($n.Tag), Velopack version $($n.Velopack)"
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("tag=" + $n.Tag)
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("velopack=" + $n.Velopack)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("previous=" + $(if ($prev) { $prev.Tag } else { '' }))
-          if ($prev -and $since -ne $prev.Commit) { Write-Host "its commit is not in this history (rewritten, #5231); the same merge here is $since" }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("previous=" + $prev.Tag)
+          if ($since -ne $prev.Commit) { Write-Host "its commit is not in this history (rewritten, #5231); the same merge here is $since" }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("since=" + $since)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("previous_manifest=" + $(if ($prev) { $prevFile } else { '' }))
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("previous_manifest=" + $prevFile)
 
       # Every part, the signed manifest and the attestations: the steps a
       # hotfix is built by too (.github/actions/build-release says why they

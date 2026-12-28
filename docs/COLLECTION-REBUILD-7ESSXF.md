@@ -22,10 +22,16 @@ record says about its own day.
   - 122 outfit meshes built in BodySlide from collection mods (Common
     Clothes' travel clothes, More Craftable Equipment's executioner), which
     shipped as Thornswood's until Thornswood built them itself (#1259).
-    Since 14 Dec 2026 (#4571) the machine that ships builds them, with every
-    outfit of the collection's BodySlide projects, and every release names
-    them; since 15 Dec 2026 only thornswood.net sends them, to launchers it
-    lets in. They are listed in `records/generated-outfits.txt`.
+    The signed list in build-1.3.312 names those 122. Only thornswood.net
+    sends the files, after sign-in (#4571). The rest of the outfits in
+    `records/generated-outfits.txt` and the body and animation files are
+    tracked in #10582.
+- For a merge release, `scripts/release/Build-GameFiles.ps1` now starts with
+  an empty folder (#7876). It takes only the two Tavern font files,
+  `skyrimPlatform.ts` and `MpClientPlugin.pex` from the previous build's
+  verified archive. The installer gets its reference lists from the same plugin
+  order as the server. A collection change no longer needs a new copy
+  of the ship PC's profile for those lists.
 - `Fix-QuickLoot.ps1`, `Enable-MCM.ps1` and `Add-McmShortcut.ps1` are retired
   (#1179): each stops with a message and installs nothing, and the
   collection's load order and mod list now do what they did. They are in

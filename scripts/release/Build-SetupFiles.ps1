@@ -9,17 +9,10 @@
   #4824). That reads these, from the package's own folder, beside the game
   files:
 
-      config.json       the -Channel feed's server, voice and site, the
-                        fields New-FeedRoot.ps1 writes, and Channel, which
-                        picks the launcher's Velopack channel;
-                        the install merges it into the install folder's own
-      profile\          plugins.txt and loadorder.txt, the reference load
-                        order: the lists of the release the game files were
-                        built over (dev's, its :golden:), fetched from the
-                        site by their sha256 (#3412), made over in the
-                        order records\load-order.json gives, the one the
-                        server runs this Release on (Reference-List.ps1,
-                        #6298)
+      config.json       the channel's settings from launcher\setup-channels.json.
+                        The install merges them into its own config.json.
+      profile\          plugins.txt and loadorder.txt from the same order the
+                        servers run (Reference-List.ps1, #6298, #7876).
       SOURCE CODE.txt,  where the source of the SkyMP files in Game is, the
       GPL-3.0.txt,      GNU GPL and AGPL texts, and the licence texts of the
       AGPL-3.0.txt,     libraries inside those files (Source-Notice.ps1, kind
@@ -38,36 +31,31 @@
   does not name with those bytes (launcher\app\VeloPackage.cs).
 
       setup-files.<channel>.json: { schema: 1, commit, channel,
-                          from: <the record id the game files were built over>,
+                          from: <the tag the game inventory came from>,
                           files: [ { path: "profile/plugins.txt", size, sha256 } ] }
 
   ONE PER CHANNEL. Every merge release that makes a package packs it for dev
-  and for main from the same launcher and game files (merge-release.yml), and
-  this runs once for each: config.json is the channel's own, and
-  everything else is the same. The game files are always built over
-  dev's last release, so the record checked and the load order are dev's for
-  both.
+  and for main from the same launcher and game files (merge-release.yml).
+  A Main hotfix uses the live build as its source. Build-GameFiles.ps1
+  verifies the source inventory, then records its tag and commit together
+  with this build's commit in channel.json. Both packages use that staging
+  folder. The settings differ by channel.
 
   No read me is carried: READ ME FIRST.txt told people which of Setup.bat
   and Install.bat to run, both retired with #4824, and it went with them.
   The install window says each step, and the join guide on the site is the
   long form (installer\README.md).
 
-  WHAT IT REFUSES. A -GameRoot New-FeedRoot did not stage (no record), a dev
-  feed whose record is not the one staged there (a Ship published between the
-  two steps: run the workflow again), a record with no reference load order,
-  and a golden list that does not hash to its name.
-
-  Talks to the site (https) for the feed and the two lists; never to the VPS.
-  Writes only under -Out.
+  Requires the staged game files and a matching channel.json. Missing
+  settings, reference records or required licences stop the build.
+  Reads only local files. Writes only under -Out.
 
 .PARAMETER Out
   The folder: files\ holds what is packed, setup-files.<channel>.json the
   list. Emptied first.
 
 .PARAMETER GameRoot
-  The folder Build-GameFiles.ps1 staged dev's last release in (its -Root),
-  holding Game and record\record.json as New-FeedRoot.ps1 left them.
+  The folder Build-GameFiles.ps1 staged, with Game and channel.json.
 
 .PARAMETER Channel
   The Velopack channel the package is for, dev or main: whose server, voice,
@@ -75,9 +63,6 @@
 
 .PARAMETER Commit
   The commit, 40 hex, written into the list. git rev-parse HEAD unless given.
-
-.PARAMETER SiteDir
-  A folder standing in for the site's root. Tests only.
 
 .EXAMPLE
   pwsh -File scripts/release/Build-SetupFiles.ps1 -Out $env:RUNNER_TEMP\setup-main -GameRoot $env:RUNNER_TEMP\game-root -Channel main
@@ -88,88 +73,61 @@ param(
     [Parameter(Mandatory = $true)][string]$Out,
     [Parameter(Mandatory = $true)][string]$GameRoot,
     [Parameter(Mandatory = $true)][ValidateSet('main', 'dev')][string]$Channel,
-    [string]$Commit,
-    [string]$SiteUrl = 'https://thornswood.net',
-    [string]$SiteDir
+    [string]$Commit
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $Here = $PSScriptRoot
 $RepoDir = (Resolve-Path (Join-Path $Here '..\..')).Path
 . (Join-Path $Here 'Read-JsonFile.ps1')
-. (Join-Path $Here 'Feed-Store.ps1')
-. (Join-Path $Here 'Release-Baseline.ps1')
+. (Join-Path $Here 'Reference-List.ps1')
 . (Join-Path $Here 'Source-Notice.ps1')
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 
 if (-not $Commit) { $Commit = (& git -C $RepoDir rev-parse HEAD).Trim() }
-if ($Commit -notmatch '^[0-9a-f]{40}$') { throw "commit $Commit is not 40 hex" }
-$recordFile = Join-Path (Join-Path $GameRoot 'record') 'record.json'
-$gameDir = Join-Path $GameRoot 'Game'
-if (-not (Test-Path -LiteralPath $recordFile -PathType Leaf)) { throw "$recordFile is not there. Build-GameFiles.ps1 (New-FeedRoot.ps1) stages it; run that first with this -Root." }
+if ($Commit -cnotmatch '\A[0-9a-f]{40}\z') { throw "commit $Commit is not 40 hex" }
 
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
-$files = Join-Path $Out 'files'
-$null = New-Item -ItemType Directory -Force -Path (Join-Path $files 'profile')
-$utf8 = New-Object Text.UTF8Encoding($false)
-
-# ---- dev's feed, held to the record the game files were built over
-$devFeed = Read-SiteFeed 'dev' $SiteDir $SiteUrl
-if ($null -eq $devFeed) { throw 'The site has no dev feed.' }
-$ptr = Get-FeedBaselinePointer $devFeed
-if ($null -eq $ptr) { throw 'The dev feed names no record of its last release.' }
-$staged = (Get-FileHash -LiteralPath $recordFile -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($staged -ne ([string]$ptr.sha256).ToLowerInvariant()) {
-    throw ("The dev feed names release $([string]$ptr.id) now, and the game files were built over another record ($staged). " +
-           'A Ship published while this ran; run the workflow again so both are the same release.')
+$gameDir = Join-Path $GameRoot 'Game'
+$receipt = Join-Path $GameRoot 'channel.json'
+if (-not (Test-Path -LiteralPath $gameDir -PathType Container) -or -not (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+    throw "Build-GameFiles.ps1 must stage Game and channel.json in $GameRoot first."
 }
-$map = Read-BaselineFile $recordFile
-
-# ---- the package's channel's own feed, for config.json
-$feed = $devFeed
-if ($Channel -ne 'dev') {
-    $feed = Read-SiteFeed $Channel $SiteDir $SiteUrl
-    if ($null -eq $feed) { throw "The site has no $Channel feed." }
+$stage = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($receipt)) $receipt -RequireObject
+if ($stage -isnot [pscustomobject] -or
+    @('schema','tag','commit','sourceCommit' | Where-Object { -not $stage.PSObject.Properties[$_] }).Count -or
+    $stage.schema -isnot [long] -or $stage.schema -ne 1 -or
+    $stage.tag -isnot [string] -or $stage.tag -cnotmatch '\Abuild-1\.3\.[0-9]+\z' -or
+    $stage.commit -isnot [string] -or $stage.commit -cne $Commit -or
+    $stage.sourceCommit -isnot [string] -or $stage.sourceCommit -cnotmatch '\A[0-9a-f]{40}\z') {
+    throw "$receipt must name the source release and the staged game files for commit $Commit."
 }
 
-# ---- config.json: the channel feed's server, voice and site, the fields
-# New-FeedRoot.ps1 writes from a feed, and the channel. The launcher reads its
-# Velopack channel from Channel (Velo.ChannelFor): 'dev', or empty for main,
-# as the old setup wrote it.
+# Keep the field order and CRLF of the signed setup packages. The launcher
+# uses an empty Channel for Main. Only this build's -Channel can select it.
+$Channel = $Channel.ToLowerInvariant()
+$settings = Join-Path $RepoDir 'launcher/setup-channels.json'
+$common = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($settings)) $settings -RequireObject
+if ($common -isnot [pscustomobject] -or -not $common.PSObject.Properties[$Channel] -or $common.$Channel -isnot [pscustomobject]) { throw "$settings has no $Channel settings." }
 $cfgOut = [ordered]@{}
-foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                    @('VoicePort', 'voicePort'),
-                    @('VoiceUrl', 'voiceUrl'), @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
-                    @('PresenceImage', 'presenceImage'), @('CollectionUrl', 'collectionUrl'))) {
-    if ($feed.PSObject.Properties[$pair[1]]) { $cfgOut[$pair[0]] = [string]$feed.($pair[1]) }
+foreach ($key in 'ServerAddress','ServerPort','VoicePort','VoiceUrl','DiscordAppId','SiteUrl','PresenceImage','CollectionUrl') {
+    $section = if ($key -in 'ServerPort','VoicePort','VoiceUrl') { $common.$Channel } else { $common }
+    if (-not $section.PSObject.Properties[$key] -or $section.$key -isnot [string] -or
+        ([string]::IsNullOrWhiteSpace($section.$key) -and -not ($key -eq 'VoiceUrl' -and $Channel -eq 'main' -and $section.$key -ceq ''))) {
+        throw "$settings has no valid $key for $Channel."
+    }
+    $cfgOut[$key] = $section.$key
 }
 $cfgOut['Channel'] = $(if ($Channel -eq 'dev') { 'dev' } else { '' })
-[IO.File]::WriteAllText((Join-Path $files 'config.json'), (([pscustomobject]$cfgOut) | ConvertTo-Json), $utf8)
-Say "  config.json: the $Channel feed's server, voice and site, and the $Channel channel" 'Green'
-
-# ---- profile\: the reference load order the release recorded (:golden:)
-$sd = Get-FeedStoreSiteDir $SiteDir
-foreach ($f in 'plugins.txt', 'loadorder.txt') {
-    $key = ":golden:$f"
-    if (-not $map.ContainsKey($key)) { throw "Release $([string]$ptr.id) recorded no $f, so the install would carry no reference load order." }
-    $sha = ([string]$map[$key]).Split(':')[-1].ToLowerInvariant()
-    $url = Get-RecordFileUrl ([string]$ptr.url) $sha
-    if (-not $url) { throw "The dev feed's record is not an asset on the site ($([string]$ptr.url)), so its $f cannot be fetched beside it." }
-    [void](Get-FeedAssetFile $url $sha (Join-Path (Join-Path $files 'profile') $f) $sd $SiteUrl)
-}
-# The reference list is the order this commit's records give, the one the
-# server is put on with this Release (#6298): the record's lists made over
-# from records\load-order.json (Reference-List.ps1).
-. (Join-Path $Here 'Reference-List.ps1')
-$added = @(Set-ThornswoodReferenceList (Join-Path $files 'profile') $RepoDir)
-Say ("  profile\: plugins.txt and loadorder.txt of release $([string]$ptr.id), made over in records\load-order.json's order" +
-     $(if ($added.Count) { ', enabling ' + ($added -join ', ') } else { '' })) 'Green'
+$files = Join-Path $Out 'files'
+$utf8 = [Text.UTF8Encoding]::new($false)
+Set-ThornswoodReferenceList (Join-Path $files 'profile') $RepoDir
+$config = ($cfgOut | ConvertTo-Json) -replace '\r?\n', "`r`n"
+[IO.File]::WriteAllText((Join-Path $files 'config.json'), $config, $utf8)
+Say "  $Channel settings and the servers' reference lists for $Commit" 'Green'
 
 # ---- SOURCE CODE.txt, the GPL and AGPL texts and licences\
-$carried = @()
-if (Test-Path -LiteralPath $gameDir) {
-    $carried = @(Get-ChildItem -LiteralPath $gameDir -Recurse -File -Force | ForEach-Object { [IO.Path]::GetRelativePath($gameDir, $_.FullName).Replace('/', '\') })
-}
+$carried = @(Get-ChildItem -LiteralPath $gameDir -Recurse -File -Force | ForEach-Object { [IO.Path]::GetRelativePath($gameDir, $_.FullName).Replace('/', '\') })
 $entries = @(Get-SourceNoticeEntries (Join-Path $RepoDir 'records\client-build.json') $carried 'setup' (Join-Path $RepoDir 'installer\licences') (Join-Path $RepoDir 'records\front-build.json'))
 if ($entries.Count -eq 0) { throw 'The game files carry none of the SkyMP files, so there is no source to name. That is not a release this builds.' }
 Write-SourceNoticeToFolder $files $entries
@@ -208,7 +166,7 @@ $list = foreach ($f in @(Get-ChildItem -LiteralPath $files -Recurse -File -Force
 }
 $sorted = [object[]]@($list)
 [Array]::Sort($sorted, [Comparison[object]] { param($a, $b) [string]::CompareOrdinal($a.path, $b.path) })
-$doc = [ordered]@{ schema = 1; commit = $Commit; channel = $Channel; from = [string]$ptr.id; files = $sorted }
+$doc = [ordered]@{ schema = 1; commit = $Commit; channel = $Channel; from = [string]$stage.tag; files = $sorted }
 $listName = "setup-files.$Channel.json"
 [IO.File]::WriteAllText((Join-Path $Out $listName), ($doc | ConvertTo-Json -Depth 4), $utf8)
 Say ("  {0} lists {1} files" -f $listName, $sorted.Count) 'Green'
