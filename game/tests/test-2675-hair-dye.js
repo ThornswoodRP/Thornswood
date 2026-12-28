@@ -49,6 +49,7 @@ function yes(what, cond, more) {
 function skipped(what, why) { skip++; console.log('SKIP  ' + what + ' (' + why + ')'); }
 
 const DATA_FILE = path.join(REPO_DIR, 'game', 'data', 'hair-dyes.json');
+const ITEM_STATS = path.join(REPO_DIR, 'game', 'data', 'item-stats.json');
 const MODULE_FILE = path.join(REPO_DIR, 'game', 'hair-dye.js');
 const data = JSON.parse(read(DATA_FILE));
 const dye = require(MODULE_FILE);
@@ -180,12 +181,37 @@ function scan(dir, filter) {
     const p = path.join(dir, n);
     // Not the game's harnesses in game\tests: this one names the base it looks for.
     if (fs.statSync(p).isDirectory()) { if (p !== path.join(REPO_DIR, 'game', 'tests')) scan(p, filter); continue; }
-    if (!filter.test(n) || p === DATA_FILE || /gamemode\.js$/.test(p) || p === GT.file('ADMIN_ITEMS')) continue;
+    if (!filter.test(n) || p === DATA_FILE || /gamemode\.js$/.test(p) || p === GT.file('ADMIN_ITEMS') || p === ITEM_STATS) continue;
     if (read(p).indexOf(base) >= 0) others.push(path.relative(REPO_DIR, p));
   }
 }
 scan(path.join(REPO_DIR, 'game'), /\.(js|json|txt|html|css)$/i);
 yes('B3 nothing else under game\\ names the dye base', others.length === 0, others.join(', '));
+// The content build's item stats table (#4558) is a catalogue of every item
+// record in the load order, as ADMIN_ITEMS is, so it names the base because
+// the record exists, not because anything hands it out or counts it. It is
+// left out of B3 only while that holds: the crafting comparison reads it,
+// and no file of the game does (B3b), so nothing can count the base off it.
+const gameReaders = [];
+(function readers(dir) {
+  for (const n of fs.readdirSync(dir)) {
+    const p = path.join(dir, n);
+    if (fs.statSync(p).isDirectory()) { if (p !== path.join(REPO_DIR, 'game', 'tests')) readers(p); continue; }
+    if (/\.(js|ts|html)$/i.test(n) && read(p).indexOf('item-stats') >= 0) gameReaders.push(path.relative(REPO_DIR, p));
+  }
+})(path.join(REPO_DIR, 'game'));
+yes('B3b ...and no file of the game reads the item stats table B3 leaves out', gameReaders.length === 0, gameReaders.join(', '));
+// B3 still sees a table it does not leave out: a copy of the base's line in
+// any other file under game\ is found.
+const probe = path.join(REPO_DIR, 'game', 'data', 'test-2675-probe.json');
+let caught = false;
+try {
+  fs.writeFileSync(probe, JSON.stringify({ items: { [base]: {} } }));
+  others.length = 0;
+  scan(path.join(REPO_DIR, 'game'), /\.(js|json|txt|html|css)$/i);
+  caught = others.indexOf(path.relative(REPO_DIR, probe)) >= 0;
+} finally { fs.rmSync(probe, { force: true }); }
+yes('B3c ...and a table it does not leave out that names the base is found', caught);
 const plainKey = Object.keys(ADMIN_T).find((k) => ADMIN_T[k][1] === '98626:Skyrim.esm');
 const plain = plainKey ? ADMIN_T[plainKey][0] : undefined;
 yes('B4 the dye names are none of the game\'s own item names', data.dyes.every((d) =>

@@ -492,8 +492,19 @@
     var srcId = (source && source.desc) ? idOfDesc(source.desc) : 0;
     if (!srcId || !reanimates(srcId)) { return false; }
     var target = Number(targetId) || 0;
-    if (!target || !personOf(target)) { return false; }
+    if (!target) { return false; }
     var caster = (aggressor && aggressor.desc) ? idOfDesc(aggressor.desc) : 0;
+    if (!personOf(target)) {
+      // Nor does a body rise in a warded building (#10548, rituals.ts), which
+      // lays down one raised before the Warding was held there.
+      var rituals = g.__thornswoodRituals;
+      if (!rituals) { return false; }
+      rituals.noteRaised(target);
+      if (!rituals.wardedAt(target)) { return false; }
+      try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e2) { clog('could not lay down', hex(target) + ':', e2); }
+      if (caster && personOf(caster)) { tell(caster, 'The Warding holds over this building, and the body stays down.'); }
+      return true;
+    }
     var book = P.spellByDesc(source.desc);
     var name = book ? book.name : 'That spell';
     try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e) { clog('could not lay down', hex(target) + ':', e); }

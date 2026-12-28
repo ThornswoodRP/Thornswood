@@ -134,6 +134,19 @@ Yes 'Install-Bridge takes -Status, -Record and -Wait, never -Remove or a site' (
 Yes 'Setup-Domain takes -TaskOnly and -SkipDnsCheck, never a domain, an address or another Caddy' ((Words 'Setup-Domain -TaskOnly') -eq '-TaskOnly' -and
     (Words 'Setup-Domain -Domain x.net') -eq 'REFUSED' -and (Words 'Setup-Domain -Email a') -eq 'REFUSED' -and (Words 'Setup-Domain -CaddyVersion 1') -eq 'REFUSED' -and (Words 'Setup-Domain -AsSystem') -eq 'REFUSED')
 Yes 'Read-Availability reads the box''s own alerts.jsonl over -Days, never a path' ((Words 'Read-Availability -Days 28') -eq '-NoPause|-Days|28' -and (Words 'Read-Availability -Path x') -eq 'REFUSED')
+# The watchdog's log further back than its report's 25 lines (#3217). A verb
+# of its own on Watch-Services.ps1, because that script takes -Lines together
+# with -Install, -Remove and -SetWebhook, and this one can name none of them.
+Yes 'Read-WatchLog takes -Lines, 1 to 20000, and nothing else' ((Words 'Read-WatchLog -Lines 18000') -eq '-NoPause|-Lines|18000' -and (Words 'Read-WatchLog') -eq '-NoPause' -and
+    (Words 'Read-WatchLog -Lines 1') -eq '-NoPause|-Lines|1' -and (Words 'Read-WatchLog -Lines 9999') -eq '-NoPause|-Lines|9999' -and (Words 'Read-WatchLog -Lines 20000') -eq '-NoPause|-Lines|20000')
+foreach ($bad in '20001', '30000', '100000', '0', '007', 'all', '1e4', '12.5', '-5') { Yes "  -Lines $bad is refused" ((Words "Read-WatchLog -Lines $bad") -eq 'REFUSED') }
+foreach ($change in 'Install', 'Remove', 'SetWebhook') {
+    Yes "  -$change, which changes the box, is refused with -Lines, before or after it, and alone" ((Words "Read-WatchLog -Lines 100 -$change") -eq 'REFUSED' -and
+        (Words "Read-WatchLog -$change -Lines 100") -eq 'REFUSED' -and (Words "Read-WatchLog -$change") -eq 'REFUSED')
+}
+Yes '  it goes to the read lane, and Watch-Services, which installs, takes no -Lines' ((Test-ThornswoodGateRequest -Line 'Read-WatchLog -Lines 100' -Verbs $verbs).Lane -eq 'read' -and
+    $verbs.verbs.'Read-WatchLog'.script -eq 'scripts/vps/Watch-Services.ps1' -and
+    (Words 'Watch-Services -Lines 100') -eq 'REFUSED' -and (Words 'Watch-Services -Install -Lines 100') -eq 'REFUSED')
 Yes 'Send-Backups installs with an IPv4 address only, reads its status, or sends; never another root, folder or user' ((Words 'Send-Backups -Install -VmHost 10.0.0.5') -eq '-NoPause|-Install|-VmHost|10.0.0.5' -and
     (Words 'Send-Backups') -eq '-NoPause' -and (Words 'Send-Backups -Status') -eq '-NoPause|-Status' -and
     (Words 'Send-Backups -Install -VmHost vm.example') -eq 'REFUSED' -and (Words 'Send-Backups -Root x') -eq 'REFUSED' -and
@@ -449,6 +462,9 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
 # What a content build's line is to a release (#10053).
 $parts = @('Build-Content -Stations', 'Build-Content -Stations -Branch x', 'Build-Content -Server dev -Queued x', 'Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', 'Get-Logs -Dev', '', 'Build-Content "' | ForEach-Object { Get-ThornswoodGateContentPart $_ })
 Yes 'a -Stations line is a trial, a -Queued one a queued merge''s, any other Build-Content a release''s, and nothing else is one' (($parts -join ',') -eq 'trial,trial,queued,release,release,,,')
+# A -Limited measurement counted as a release's own build, so it never gave
+# way: on 29 Nov 2026 one held Dev's content build for 43 minutes (#7624).
+Yes '  a -Limited line is a trial too, and a -Queued one stays a queued merge''s with -Limited beside it' ((@('Build-Content -Limited', 'Build-Content -Server dev -Limited', 'Build-Content -Server main -Limited', 'Build-Content -Limited -Queued x' | ForEach-Object { Get-ThornswoodGateContentPart $_ }) -join ',') -eq 'trial,trial,trial,queued')
 $k = 'a' * 64
 $asksOf = { param([string]$json, [string[]]$heads = @()) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json) $heads) | ForEach-Object { $_.id }) -join ',' }
 Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, and no queued merge''s while the queue holds none' (

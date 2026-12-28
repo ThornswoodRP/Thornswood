@@ -94,6 +94,14 @@ a master took on.
 
 Staff set all of these numbers on the XP page.
 
+## Frost
+
+Whoever frost strikes is slowed by a third, for as long as the spell
+says, 1 to 5 seconds. A second hit begins the time again and slows no
+further. It holds for everybody, a person or an enemy, and for a spell,
+a frost weapon and a trap alike. Somebody who resists frost entirely is
+not slowed.
+
 ## A semester
 
 A semester is 24 hours of real time.
@@ -220,6 +228,38 @@ and their list is learned by nobody.
 The Daedric Cults: Conjure Dremora Churl, Conjure Dremora Pit Fighter,
 Conjure Clannfear, Conjure Daedroth, Conjure Xivilai Sorcerer, Conjure
 Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
+
+## Two rituals
+
+Three mages together can hold a ritual (Patrick, 27 December 2026, on his
+page). One begins it on the Rituals page of Spells and recipes in the Esc
+menu, and the mages near are asked on a prompt. The first two who accept
+make three. Each gives one filled soul gem, the smallest they carry, never
+Azura's Star or the Black Star, and all three stay in the circle, about 7
+metres to each side, for two minutes. When one of them steps out, falls or
+goes offline the ritual fails and the gems are gone. A mage takes part in
+each ritual once in 24 hours, and one that failed does not count.
+
+The Circle of Mending cures every disease and closes every cut and bite of
+everybody inside when it ends, and puts somebody who is down back on their
+feet. A broken bone and a burn heal in their own time.
+
+The Warding is held inside a named building, never in a dungeon. For a day
+nothing summoned can be called, stand or be led in there, and no body rises:
+one raised before is laid down. The page shows when a building you stand in
+is warded, and a restart keeps it.
+
+## Two spells that work another way here
+
+Patrick, 27 December 2026, on his page.
+
+- Alter Body is a disguise for 30 minutes. The face, hair and build picked in
+  its menu go on; race, sex and name stay your own. Friends see a stranger:
+  no name over the head, in the party or in chat. Staff still see who it is.
+  Your own face comes back after the 30 minutes, also when you were offline
+  or the server restarted. Hair is not dyed while a disguise is worn.
+- Gonar's Greed takes only from the bodies of enemies you, your party or your
+  summoned creature killed, within about 18 metres.
 
 ## What you cannot do
 

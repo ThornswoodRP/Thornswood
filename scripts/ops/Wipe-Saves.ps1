@@ -129,7 +129,7 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books, office, courts, college) are marked done in it. 'saves', the
+  dungeon, cargo, stalls, carts, books, office, courts, college, contracts) are marked done in it. 'saves', the
   gamemode's last part (the characters themselves, #9567), is not among
   them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
@@ -324,7 +324,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
-$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college')
+$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'contracts')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }

@@ -311,6 +311,10 @@ WHAT IT PUTS IN THE PLUGIN
       hung over the statue. kept_switch_offs.py carries the winning copy
       switched off, and stops when the reference is no longer what was read.
 
+  10i. The pine growing through the paving outside Solitude (#9520).
+      kept_switch_offs.py switches off only Update.esm's fcc and checks
+      both it and the road it grew through before doing so.
+
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
       which the server never hears of, and the engine's world cleaner
@@ -361,7 +365,21 @@ WHAT IT PUTS IN THE PLUGIN
       to one that never runs (SILENT_QUEST), so the quest's roars stay. A
       topic there with both kinds of line stops the build, to be decided.
 
-  15. A mage's summons last, and a new mage can cast every Novice spell
+  15. Frost slows by a third (#10536; Patrick, 27 Dec 2026). Odin slows
+      whoever its frost spells strike by half, through one script whose
+      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50), and a
+      frost weapon and a vampire's ice storm slow by half through Skyrim's
+      own value effect, whose number is in every enchantment and spell that
+      has it. Every winning effect with that script is copied with its
+      number changed and nothing else, and those two value effects
+      (VALUE_FROST_SLOWS) become that same script effect, with its
+      conditions, so one number holds for every frost slow. Each also ends
+      an earlier one as it lands (Dispel Effects, by their keyword
+      MagicSlow), so two blows in a row slow no more than one. The server
+      runs the script (skymp, #9919) and holds the slow on whoever was
+      struck.
+
+  16. A mage's summons last, and a new mage can cast every Novice spell
       (#10542; Patrick's page, 27 Dec 2026). A familiar went after a
       minute and cost 107 of a new mage's 100 magicka, so nobody could
       cast it at all. Read here are the spells a tome teaches (a book
@@ -370,9 +388,9 @@ WHAT IT PUTS IN THE PLUGIN
       weapon and that ends before SUMMON_SECONDS lasts that long; one with
       no end, or a later one, is left. So is a spell whose own text never
       gives its length: Odin's Flaming Familiar runs at an enemy and
-      bursts within six seconds, an attack and not a companion. A Novice spell (its half cost perk,
-      or failing that its effects' skill level, as spell-tomes.ts ranks
-      it) that costs over NOVICE_COST is brought down to it. The game
+      bursts within six seconds, an attack and not a companion. A Novice
+      spell (its half cost perk, or failing that its effects' skill level,
+      as spell-tomes.ts ranks it) that costs over NOVICE_COST is brought down to it. The game
       works a spell's price out from its effects' lengths unless the
       spell carries the Manual Cost flag, so every spell changed here
       carries it, with the price it had or the new one: three minutes of
@@ -648,11 +666,13 @@ RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
 # A magic effect's DATA (#9538): its associated item (a summon's creature)
 # and its archetype, by their offsets, and the two archetypes this reads.
 MGEF_DATA_SIZE = 152
+MGEF_FLAGS = 0x00
 MGEF_ASSOCIATED = 0x08
 MGEF_ARCHETYPE = 0x40
+MGEF_ACTOR_VALUE = 0x44
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
-# What item 15 reads and writes (#10542): the two archetypes beside a summon
+# What item 16 reads and writes (#10542): the two archetypes beside a summon
 # that end with their spell, the length each lasts, half of a new mage's 100
 # magicka, where an effect keeps its base cost and its skill level, a spell's
 # Manual Cost flag, and a book's Teaches Spell flag.
@@ -698,6 +718,21 @@ FORM_VERSION = 44
 # than no gold, and a Story Manager event with no subject fails it as well.
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
+
+# Frost's slow (#10536), in points of a person's speed, 100 whole. The
+# script and its number on an effect (VMAD: the name's length, the name, a
+# float's type and state), the effect whose script and conditions the two
+# value effects take, and those two, as read on 27 Dec 2026.
+FROST_SLOW = -33.0
+SLOW_SCRIPT = b'ODN_Slow_Script'
+SLOW_PROPERTY = struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04'
+FROST_SLOW_MODEL = ('skyrim.esm', 0x0B729F)
+VALUE_FROST_SLOWS = {('skyrim.esm', 0x0B72A0): b'FrostSlowFFContact',
+                     ('dawnguard.esm', 0x014CC7): b'DLC1FrostSlowFFAimed'}
+VALUE_ARCHETYPES = (0, 34)
+DISPEL_EFFECTS = 0x100
+MAGIC_SLOW = ('skyrim.esm', 0x0B729E)
+SPEED_MULT = 30
 
 # A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
 # nothing (#9995).
@@ -2910,6 +2945,69 @@ def summon_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
 
 
+def slows_by_script(pairs):
+    return SLOW_SCRIPT in dict(pairs).get(b'VMAD', b'')
+
+
+def frost_slow_effects(plugins, win):
+    """Every winning magic effect that slows as frost does (#10536), sorted by
+    its id: [entry]. Those are the ones with Odin's slow script, and Skyrim's
+    and Dawnguard's own value effects."""
+    out, seen = [], set()
+    for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if tag != b'MGEF' or e.flags & DELETED:
+            continue
+        if g in VALUE_FROST_SLOWS or slows_by_script(subrecords(plugins[e.pi].data(e))):
+            out.append(e)
+            seen.add(g)
+    missing = sorted(({FROST_SLOW_MODEL} | set(VALUE_FROST_SLOWS)) - seen)
+    if missing:
+        raise SystemExit('STOP. The frost slow %x:%s is gone. Nothing was written.' % (missing[0][1], missing[0][0]))
+    return out
+
+
+def frost_slow_override(plugins, win, entry, rn, strings):
+    """The effect's winning record slowing by FROST_SLOW: its script's number
+    changed, or, for a value effect, the script given to it with its
+    conditions. It ends an earlier slow as it lands, by their keyword."""
+    src = plugins[entry.pi]
+    what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    pairs = list(subrecords(src.data(entry)))
+    if MAGIC_SLOW not in [src.gid(v) for t, b in pairs if t == b'KWDA' for v, in struct.iter_unpack('<I', b)]:
+        raise SystemExit('STOP. %s has no MagicSlow keyword to end an earlier slow by. Nothing was written.' % what)
+    lent = []
+    if not slows_by_script(pairs):
+        d = dict(pairs)
+        data = d.get(b'DATA', b'')
+        if d.get(b'EDID', b'').rstrip(b'\0') != VALUE_FROST_SLOWS.get(src.gid(entry.fid)) or b'VMAD' in d or \
+                b'CTDA' in d or len(data) != MGEF_DATA_SIZE or \
+                struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] not in VALUE_ARCHETYPES or \
+                struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0] != SPEED_MULT:
+            raise SystemExit('STOP. %s is not the frost slow that was read. Nothing was written.' % what)
+        data = bytearray(data)
+        struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
+        pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
+        model = win[(b'MGEF', FROST_SLOW_MODEL)]
+        lent = [(t, b) for t, b in copy_record(plugins[model.pi], model, rn, strings, what)
+                if t in (b'VMAD', b'CTDA', b'CIS1', b'CIS2')]
+    pairs = copy_record(src, entry, rn, strings, what, pairs)
+    if lent:
+        after = [t for t, _ in pairs].index(b'EDID') + 1
+        pairs = pairs[:after] + [p for p in lent if p[0] == b'VMAD'] + pairs[after:] + \
+            [p for p in lent if p[0] != b'VMAD']
+    out = []
+    for t, b in pairs:
+        if t == b'DATA':
+            b = struct.pack('<I', struct.unpack_from('<I', b, MGEF_FLAGS)[0] | DISPEL_EFFECTS) + b[4:]
+        if t == b'VMAD':
+            at = b.find(SLOW_PROPERTY) + len(SLOW_PROPERTY) + 1
+            if b.count(SLOW_PROPERTY) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
+                raise SystemExit('STOP. %s does not say once by how much it slows. Nothing was written.' % what)
+            b = b[:at] + struct.pack('<f', FROST_SLOW) + b[at + 4:]
+        out.append((t, b))
+    return rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(out), entry
+
+
 def game_cost(effects):
     """What the game charges for a spell without the Manual Cost flag, from
     its effects' [(base cost, magnitude, seconds)]. Each effect is rounded
@@ -2927,7 +3025,7 @@ def effect_text(src, fields, strings):
 
 
 def learned_spells(plugins, win, spells, strings):
-    """Every spell a tome teaches that item 15 changes, sorted by its id:
+    """Every spell a tome teaches that item 16 changes, sorted by its id:
     [{entry, pairs (its own fields, changed), cost, was, lasts}], lasts being
     the seconds each lengthened effect had."""
     taught = set()
@@ -2990,7 +3088,7 @@ def learned_spells(plugins, win, spells, strings):
 
 
 def learned_spell_override(plugins, row, rn, strings):
-    """The spell's winning record with item 15's lengths and price, every
+    """The spell's winning record with item 16's lengths and price, every
     other field as it was."""
     entry = row['entry']
     src = plugins[entry.pi]
@@ -3545,7 +3643,9 @@ def build(data_dir, tables_dir=None):
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
-    # 15. The spells a tome teaches (#10542).
+    # 15. Frost's slows (#10536).
+    frost_slows = frost_slow_effects(plugins, win)
+    # 16. The spells a tome teaches (#10542).
     learned = learned_spells(plugins, win, race_records, strings)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
@@ -4309,7 +4409,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons + [row['entry'] for row in learned] +
+                  [e for e, _, _ in hold_locs] + summons + frost_slows + [row['entry'] for row in learned] +
                   [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
@@ -4341,7 +4441,8 @@ def build(data_dir, tables_dir=None):
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
-               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
+               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
+                       [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
                'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
@@ -4895,6 +4996,12 @@ def build(data_dir, tables_dir=None):
                     for e in summons],
     }
     manifest['counts']['summonsMadeScript'] = len(summons)
+    manifest['frostSlows'] = {
+        'issue': 10536, 'speed': FROST_SLOW,
+        'effects': [{'effect': desc_of(plugins[e.pi].gid(e.fid), canon), 'editorId': edid_of(plugins, e),
+                     'wonBy': plugins[e.pi].name} for e in frost_slows],
+    }
+    manifest['counts']['frostSlows'] = len(frost_slows)
     # The learned spells made to last or brought down in price (#10542).
     manifest['learnedSpells'] = {
         'issue': 10542, 'seconds': SUMMON_SECONDS, 'noviceCost': NOVICE_COST,
@@ -5718,7 +5825,15 @@ def verify(data_dir, plugin_bytes, manifest):
     if left:
         fails.append('%d effects still summon a creature in the caster\'s own game: %s'
                      % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
-    # 15. Every learned spell is the one this made, and none is left that
+    # 15. Every frost slow is the one this made (#10536).
+    for entry in frost_slow_effects(source_plugins, effects):
+        fid, flags, data, _ = frost_slow_override(
+            source_plugins, effects, entry, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'MGEF'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the frost slow %s must slow by %d points'
+                         % (desc_of(source_plugins[entry.pi].gid(entry.fid), canon), -FROST_SLOW))
+    # 16. Every learned spell is the one this made, and none is left that
     # ends too soon or that a new mage cannot cast (#10542).
     everything = {b'BOOK', b'MGEF', b'NPC_', b'SPEL', b'PERK'}
     before = winners(source_plugins, everything)

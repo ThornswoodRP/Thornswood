@@ -18,8 +18,12 @@
 // ("queued"). The gate builds that commit as the box's limited account
 // (Build-Content -Queued, OnBox.ps1's THE LIMITED RUN), keeps it apart from
 // main's, and the agent puts it on a draft of its own, content-queue-<server>-
-// <key>, which no release ever takes: the merge group's content checks run
-// over it, and a red one drops the pull request from the queue.
+// <key>: the merge group's content checks run over it, and a red one drops
+// the pull request from the queue. No release reads that draft. Once the
+// merge is on main its release asks for main's build, and for dev the gate
+// answers with the queue's finished build of the same key, kept again as
+// main's (#7624, Build-ContentOnBox.ps1), so this reads main's folder and puts
+// up main's draft as for any build.
 //
 // A HOTFIX (#9810). hotfix.yml asks for the build of a commit of its own, the
 // live build plus a fix main has, its payload saying so ("hotfix": true). The
@@ -179,9 +183,9 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
                     ? await writer.CreateDraft(tag, commit, $"Hotfix content build {key[..12]} ({server})",
                         $"The content build of {commit}, a hotfix on the build Main runs, built on the box against the {server} server's plugins (#9810). Never published: hotfix.yml takes it.", ct)
                     : queued == "" ? await writer.CreateDraft(tag, commit, $"Content build {key[..12]} ({server})",
-                        $"The content plugin and every table read out of the load order, built on the box from {commit} against the {server} server's plugins, kept by their inputs (#5191). Never published: the merge release takes it.", ct)
+                        $"The content plugin and every table read out of the load order, built on the box from the inputs of {commit} against the {server} server's plugins, kept by their inputs (#5191). {RecordName} says when, and names the queued merge when the merge queue's build of the same inputs was taken (#7624). Never published: the merge release takes it.", ct)
                     : await writer.CreateDraft(tag, commit, $"Queued content build {key[..12]} ({server})",
-                        $"The content build of {commit}, a merge the queue held, built on the box as its limited account against the {server} server's plugins (#6879). Never published and never released: the merge group's content checks read it.", ct);
+                        $"The content build of {commit}, a merge the queue held, built on the box as its limited account against the {server} server's plugins (#6879). This draft is never published: the merge group's content checks read it. Once the merge is on main, its Dev release may carry the same build, from a draft of its own (#7624).", ct);
                 await writer.Upload(rel, ZipName, zip, ct);
                 await writer.Upload(rel, RecordName, record, ct);
                 rel.CreatedAt = DateTimeOffset.UtcNow;

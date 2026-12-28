@@ -13,14 +13,15 @@ theme. The install window is the launcher's own too (`launcher\app\Install*.cs`,
 
 Beside `app` are the icon (`app.ico`), the emblem (`logo.png`), the dev
 build's icon and emblem (`app-dev.ico`, `logo-dev.png`, picked in `Icons.cs`
-and `Art.cs`), the full Play backdrop (`launcher-banner.jpg`, copied from `site/public/banner.jpg`) and
-its animation (`launcher-banner.webp`, an animated WebP the launcher
-decodes itself with SkiaSharp, made from `site/public/banner.mp4`), and the key template the launcher writes
+and `Art.cs`), the full Play backdrop (`launcher-banner.jpg`) and
+the same picture as an animated WebP the launcher decodes itself with
+SkiaSharp (`launcher-banner.webp`), all made by `scripts\dev\Build-Logo.py`
+from the artist's drawings in `art`, and the key template the launcher writes
 when a machine has none (`Thornswood.ini`). `config.example.json` is an
 example `config.json` with the defaults in `launcher\app\Config.cs`
 (`tests\test-repo-docs.js` holds it to them); it is built into nothing and
 is not a launcher input, so a change to it is no new launcher (#6300).
-`logo-192.png` is the actual emblem embedded for the compact sidebar. `art` holds the source pictures for the main menu backdrop and its spec
+`logo-192.png` is the actual emblem embedded for the compact sidebar. `art` holds the artist's logo and banners, the main menu backdrop's picture and its spec
 (`BACKDROP-SPEC.md`, `ART-PROMPT.md`), which `scripts\dev\Build-Backdrop.py`
 reads; the launcher does not ship them (#3680).
 

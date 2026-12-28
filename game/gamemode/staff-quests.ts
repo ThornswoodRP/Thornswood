@@ -293,6 +293,6 @@
     }
   };
   g.__thornswoodCommandTools.register('staff-quests', { command: command,
-    help: [{ word: '/staffquests', role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
+    help: [{ word: '/staffquests', page: true, role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
 })();
 // ==== end thornswood staff quests page ====

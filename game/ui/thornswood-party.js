@@ -774,6 +774,8 @@
     if (kind === 'teach') { return 'offers to teach you ' + (about || 'a spell') + '. It costs you a spell point.'; }
     // A hair dye (#2675): nothing is used and nothing written until Accept.
     if (kind === 'dye') { return 'offers to dye your hair with ' + (about || 'a hair dye') + '.'; }
+    // Three mages for a ritual (#10548): Accept stands you in it.
+    if (kind === 'ritual') { return 'asks you to join ' + (about || 'a ritual') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.
     if (kind === 'book') { return 'invites you into ' + (about || 'a group book') + '.'; }
     return 'is offering to trade.';

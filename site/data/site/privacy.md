@@ -357,6 +357,12 @@ until 24 September 2026, and both are served from here now.
   came from, beside the Discord account it signed in as. It keeps nothing
   older than 30 days: the server checks every hour and deletes each line as
   it passes 30 days. Staff read it to look into a fault or a report.
+- **A game server's crash dump** is a small file Windows writes when a game
+  server crashes: which code was running, and the short stretch of memory
+  each of its threads was working in. That stretch can hold a scrap of what
+  was passing through at that moment, such as an address, a name or a line
+  of chat. It is not the server's whole memory. Only the people who run the
+  machine can open it, to find what crashed, and it is deleted after 30 days.
 - **The site's, voice's, gamemode's and bot's own logs** (site.log, voice.log,
   thornswood.log and bot.log) record what each service did, with profile
   numbers, character names and some Discord ids, never an address. Nothing in
