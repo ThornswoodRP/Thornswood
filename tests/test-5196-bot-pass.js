@@ -402,7 +402,12 @@ function standIn(root, break_, shipsLocked) {
           'Saved merchant ledger manifest cannot be verified\n');
       }
       const said = break_ === 'other gamemode' ? 'f'.repeat(40) : blob;
-      child.stdout.emit('data', 'gamemode.js is git blob ' + said + ', 40 bytes\r\n[thornswood] gamemode client scripts ab');
+      // #5348: the new load line includes a digest. On restart exercise
+      // the older server format too. Both still identify the same bytes.
+      const bytes = fs.readFileSync(path.join(root, 'gamemode.js'));
+      const digest = state.runs === 1 ? ', sha256 ' + crypto.createHash('sha256').update(bytes).digest('hex') : '';
+      child.stdout.emit('data', '[thornswood] gamemode.js is git blob ' + said + ', ' + bytes.length + ' bytes' + digest +
+        '\r\n[thornswood] gamemode client scripts ab');
       child.stdout.emit('data', 'cd (3), the first load in this process\n');
       state.up = true;
     }, 5);

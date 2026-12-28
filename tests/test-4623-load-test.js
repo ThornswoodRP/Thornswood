@@ -562,7 +562,8 @@ async function boxChecks() {
       st.thornswoodSite === undefined && st.discordWebhook === undefined && st.password === undefined && st.thornswoodLoadOrderRefuse === undefined);
     yes('its own ports, seats, a dev name, the pass held, and a pass key of its own', st.port === 7797 && st.thornswoodVoicePort === 7799 && st.maxPlayers === 50 &&
       st.thornswoodServer === 'dev' && st.thornswoodRequirePass === true && /^[0-9a-f]{64}$/.test(JSON.parse(fs.readFileSync(path.join(out, 'private', 'door.json'), 'utf8')).passKey));
-    yes('the server\'s program and gamemode are copied, its gamemode tables too, and not its world', fs.existsSync(path.join(out, 'dist_back', 'skymp5-server.js')) && fs.existsSync(path.join(out, 'gamemode.js')) &&
+    yes('the server\'s program and installed gamemode are copied, its tables too, and not its world', fs.existsSync(path.join(out, 'dist_back', 'skymp5-server.js')) &&
+      fs.readFileSync(path.join(out, 'gamemode.js'), 'utf8') === '// the gamemode' &&
       fs.existsSync(path.join(out, 'gamemode-tables', 'ADMIN_ITEMS.json')) &&
       !fs.existsSync(path.join(out, 'world')) && /^[0-9a-f]{64}$/.test(r.engine));
     yes('a copy with no world database named keeps its world in a folder of its own (#6237)', st.databaseDriver === undefined && st.databaseName === undefined);
@@ -754,15 +755,39 @@ async function serverChecks() {
     fs.mkdirSync(game);
     server.copyGame(game);
     const tables = fs.readdirSync(path.join(ROOT, 'game', 'gamemode-tables')).filter((n) => n.endsWith('.json'));
-    yes('the load server gets gamemode.js and every table of game/gamemode-tables beside it, byte for byte',
-      tables.length > 0 && fs.readFileSync(path.join(game, 'gamemode.js')).equals(fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'))) &&
+    yes('the load server gets the checkout\'s built gamemode and every table beside it, byte for byte',
+      tables.length > 0 && fs.readFileSync(path.join(game, 'gamemode.js'), 'utf8') === require('../scripts/dev/gamemode-source.js').build() &&
       tables.every((n) => fs.readFileSync(path.join(game, 'gamemode-tables', n)).equals(fs.readFileSync(path.join(ROOT, 'game', 'gamemode-tables', n)))));
     const bare = path.join(tmp, 'bare');
-    fs.mkdirSync(path.join(bare, 'game'), { recursive: true });
-    fs.writeFileSync(path.join(bare, 'game', 'gamemode.js'), '// the gamemode');
+    const parts = path.join(bare, 'game', 'gamemode');
+    fs.mkdirSync(parts, { recursive: true });
+    fs.writeFileSync(path.join(parts, 'order.json'), JSON.stringify({ parts: ['start.ts', 'end.ts'] }));
+    fs.writeFileSync(path.join(parts, 'start.ts'), 'const count: number = 3;\n');
+    fs.writeFileSync(path.join(parts, 'end.ts'), 'count + 1;\n');
     err = '';
     try { server.copyGame(path.join(tmp, 'game-out2'), bare); } catch (e) { err = e.message; }
     yes('a checkout with no gamemode tables is refused, by name, before anything is laid out', /no game\\gamemode-tables/.test(err) && !fs.existsSync(path.join(tmp, 'game-out2')));
+    // #5348: a fresh checkout has only the parts. A local build can leave
+    // an older gamemode.js behind when the developer changes branches.
+    const joined = path.join(bare, 'game', 'gamemode.js');
+    const tableDir = path.join(bare, 'game', 'gamemode-tables');
+    const fresh = path.join(tmp, 'game-out2');
+    fs.mkdirSync(tableDir);
+    fs.writeFileSync(path.join(tableDir, 'sample.json'), '[3]');
+    fs.mkdirSync(fresh);
+    server.copyGame(fresh, bare);
+    yes('the runner builds the listed parts in order without writing a joined file in the checkout',
+      !fs.existsSync(joined) && /^const count += 3;\ncount \+ 1;\n$/.test(fs.readFileSync(path.join(fresh, 'gamemode.js'), 'utf8')) &&
+      fs.readFileSync(path.join(fresh, 'gamemode-tables', 'sample.json'), 'utf8') === '[3]');
+    fs.writeFileSync(joined, '// stale');
+    fs.writeFileSync(path.join(parts, 'end.ts'), 'count + 2;\n');
+    server.copyGame(fresh, bare);
+    yes('a stale local build is neither copied nor overwritten',
+      fs.readFileSync(joined, 'utf8') === '// stale' && fs.readFileSync(path.join(fresh, 'gamemode.js'), 'utf8').endsWith('count + 2;\n'));
+    fs.unlinkSync(path.join(parts, 'end.ts'));
+    err = '';
+    try { server.copyGame(fresh, bare); } catch (e) { err = e.message; }
+    yes('a missing part stops the copy even with a local build present', /listed but not there: end\.ts/.test(err));
     const fake = path.join(tmp, 'Skyrim.esm');
     fs.writeFileSync(fake, 'not Skyrim.esm');
     err = '';
