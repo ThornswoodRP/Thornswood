@@ -98,10 +98,12 @@
 
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
   // The fewest people of a party going in together, by tier (#8107).
-  var GROUP_MIN = { 4: 3 };
+  // A Legend's 4 is Patrick's answer A on q-dun-legend-party, 27 Dec 2026.
+  var GROUP_MIN = { 4: 3, 5: 4 };
   var GROUP_WORDS = {
     3: 'It is best with 2 to 4 people.',
-    4: 'It needs 3 or more people from your party going in together.'
+    4: 'It needs 3 or more people from your party going in together.',
+    5: 'It needs 4 or more people from your party going in together.'
   };
   var SOLO_WORDS = 'It is made for one person. You go in alone, and nobody else goes in until you are out.';
   var SOLO_TAKEN = 'Somebody is in there on their own. One person goes in at a time.';
@@ -561,7 +563,7 @@
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemyKinds: foesLine(place, tier),
       runsLeft: limit, note: note || selectedReason || '',
-      group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
+      group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1, needOf(tier, cell, found, actorId), function () { return fightingIn(cell, found, tier); }),
       partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow && !solo(place, tier),
       canEnter: !selectedReason && (!member || !!rule.follow)
@@ -678,9 +680,31 @@
     return count;
   }
 
-  function groupLine(tier, here) {
+  /* How many living people are fighting in this tier of the place now, or how many of one party's. */
+  function fightingIn(cell, found, tier, party) {
+    var rooms = found ? roomsOfTier(found.place, tier) : placeOf(cell);
+    return (mp.get(0, 'onlinePlayers') || []).filter(function (id) {
+      return rooms[cellOfActor(id)] && mp.get(id, 'isDead') !== true && (!party || party.members.indexOf(profileOf(id)) >= 0);
+    }).length;
+  }
+  /*
+    The fewest going in together at this tier of the place. A Legend that is
+    cleared has nothing left to fight, so anybody walks in alone. One that
+    waits, and a faction's to somebody else, lets nobody in however many.
+  */
+  function needOf(tier, cell, found, actorId) {
+    if (tier === TOP_TIER) {
+      var legend = legendOf(found ? String(found.place.name) : legendName(cell), actorId);
+      if (legend.state === 'cleared' || legend.state === 'waiting' || (legend.factions || []).length && !legend.member) return 0;
+    }
+    return GROUP_MIN[tier] || 0;
+  }
+  function groupLine(tier, here, need, fightingNow) {
     var words = GROUP_WORDS[tier] || '';
     if (!GROUP_MIN[tier] || !words) return words;
+    if (!need) return '';
+    var fighting = fightingNow();
+    if (fighting >= need) return 'It needs ' + need + ' or more people, and ' + fighting + ' are fighting there now, so you can join them.';
     return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
@@ -861,10 +885,21 @@
         }
         group = [actorId];
       }
-      var need = GROUP_MIN[pickedTier] || 0;
-      if (need && !member && group.length < need) {
+      /*
+        Enough go in together, or enough are fighting in there already, whose
+        party they are in or not (Patrick, 27 Dec 2026). A leader who fell
+        and comes back is one more with those of the party still inside. At a
+        faction's Legend only its people count, since nobody else is let in.
+      */
+      var need = ask ? needOf(pickedTier, lower(ask.building), way, actorId) : 0;
+      var going = need && pickedTier === TOP_TIER ? group.filter(function (id) {
+        var legend = legendOf(sealedName(ask), id);
+        return legend.member || !(legend.factions || []).length;
+      }).length : group.length;
+      if (need && !member && going + (rule ? fightingIn(lower(ask.building), way, pickedTier, rule.party) : 0) < need &&
+          fightingIn(lower(ask.building), way, pickedTier) < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
-          (group.length === 1 ? 'you are on your own' : 'only ' + group.length + ' of you are') + '. Gather your party at the door, each ready.';
+          (going === 1 ? 'you are on your own' : 'only ' + going + ' of you are') + '. Gather your party at the door, each ready.';
         turnedAway(actorId, ask, pickedTier, refused);
         toProfile(profileId, refused);
         show(actorId, view(ask.building, actorId, refused));

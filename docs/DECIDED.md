@@ -326,8 +326,8 @@ link, and the old line goes.
   [#8105](https://github.com/ThornswoodRP/Thornswood/issues/8105),
   [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
 - **Tier 3 has no minimum party, and says 2 to 4 people are best. Tier 4 needs
-  3 or more.** Anybody may join a tier 4 fight while 3 or more are fighting. 13
-  and 27 Dec 2026,
+  3 or more, and a Legend 4 or more.** Anybody may join while that many are
+  fighting. 13 and 27 Dec 2026,
   [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
   [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
 - **What is in a dungeon fits the place.** Burial goods lie in a barrow and

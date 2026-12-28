@@ -151,8 +151,9 @@ const WORLD = '3c:Skyrim.esm';
 const OPEN_ROOM = 'e1:Skyrim.esm', DONE_ROOM = 'e3:Skyrim.esm';
 const DOORS = { 'd1:Skyrim.esm': OPEN_ROOM, 'd3:Skyrim.esm': DONE_ROOM };
 const ME = 0x14;
-function doorWorld(pid) {
+function doorWorld(pid, party) {
   const actors = { [ME]: { profileId: pid, cell: WORLD } };
+  (party || []).forEach((p, i) => { actors[0x21 + i] = { profileId: p, cell: WORLD }; });
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
   const mp = standInEngine({
@@ -161,7 +162,8 @@ function doorWorld(pid) {
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
     getDescFromId(id) { return byId[id] || (Number(id).toString(16) + ':Skyrim.esm'); },
     get(id, what) {
-      if (id === 0 && what === 'onlinePlayers') return [ME];
+      if (id === 0 && what === 'onlinePlayers') return Object.keys(actors).map(Number);
+      if (what === 'isDead') return false;
       if (actors[id]) { if (what === 'profileId') return actors[id].profileId; if (what === 'worldOrCellDesc') return actors[id].cell; if (what === 'pos') return [0, 0, 0]; }
       if (byId[id]) { if (what === 'worldOrCellDesc') return WORLD; if (what === 'pos') return [10, 0, 0]; }
       throw new Error('no ' + what);
@@ -180,10 +182,13 @@ function doorWorld(pid) {
   box.__thornswoodLegends = {
     placeOfRoom: r => (find(r) ? stand[find(r)][0] : ''),
     standing: name => { const k = Object.keys(stand).find(x => stand[x][0] === name); return k ? JSON.parse(JSON.stringify(stand[k][1])) : { state: '' }; },
-    mayFight: (name, p) => p === 11,
+    mayFight: (name, p) => p >= 11 && p <= 14,
     theFaction: n => 'the ' + n,
     eitherFaction: ns => ns.map(n => 'the ' + n).join(' or ')
   };
+  if (party) {
+    box.__thornswoodSocial = { partyOf: () => ({ leader: pid, members: [pid].concat(party) }), actorForProfile: () => ME };
+  }
   vm.createContext(box);
   vm.runInContext(ENTRY, box);
   return { api: box.__thornswoodDungeonEntry, sets, calls,
@@ -204,8 +209,18 @@ if (ENTRY) {
   const m = M.view();
   yes('B: a member sees it open, and who takes it',
     !m.status && m.canEnter !== false && /Whichever of the Volkihar Clan or the Dawnguard clears it takes it as its base\.$/.test(m.access));
-  M.api.command(['/dungeon', 'enter'], ME, 11, () => { });
-  yes('B: and goes in', M.calls.length === 1 && M.calls[0].self.desc === 'd1:Skyrim.esm');
+  // The leader of a party of four at the door, everybody ready.
+  const go = party => {
+    const P = doorWorld(11, party), heard = [];
+    [ME].concat(party.map((p, i) => 0x21 + i)).forEach(id => P.api.pressed(id, 0xd1, 'd1:Skyrim.esm'));
+    party.forEach((p, i) => P.api.command(['/dungeon', 'ready'], 0x21 + i, p, () => { }));
+    P.api.command(['/dungeon', 'enter'], ME, 11, (p, line) => heard.push(line));
+    return { calls: P.calls, heard };
+  };
+  const mixed = go([12, 13, 99]), all = go([12, 13, 14]);
+  yes('B: a party of four with one who may not go in is three of the four a Legend needs (' + mixed.heard[0] + ')',
+    mixed.calls.length === 0 && /needs 4 or more people from your party going in together, and only 3 of you are/.test(mixed.heard[0] || ''));
+  yes('B: and four of its people go in', all.calls.length === 4 && all.calls.every(c => c.self.desc === 'd1:Skyrim.esm'));
   W.api.pressed(ME, 0xd3, 'd3:Skyrim.esm');
   const c = W.view();
   yes('B: a cleared one says whose base it is, and lets anybody to the door (its locks are the claim\'s)',

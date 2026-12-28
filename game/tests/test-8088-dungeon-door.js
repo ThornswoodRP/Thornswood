@@ -123,6 +123,7 @@ function world(extra) {
         if (what === 'profileId') { return a.profileId; }
         if (what === 'worldOrCellDesc') { return a.cell; }
         if (what === 'pos') { return a.pos.slice(); }
+        if (what === 'isDead') { return !!a.dead; }
       }
       const d = byId[id];
       if (d) {
@@ -454,6 +455,27 @@ if (block) {
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+}
+
+{
+  // Whoever comes while enough are fighting in there joins them, and a leader who fell counts the party still inside.
+  const W = world(), api = W.api, said = [];
+  const last = function () { return W.views(ME)[W.views(ME).length - 1].v; };
+  const enter = function () { said.length = 0; api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); }); };
+  const inside = function (id, dead) { W.actors[id].cell = CRYPT; W.actors[id].dead = !!dead; };
+  W.party = [100];
+  W.actors[ME].pos = [6030, 0, 0];
+  inside(FRIEND); inside(STRANGER); inside(OTHER, true);
+  api.pressed(ME, 0xd7, DOOR_CRYPT); enter();
+  yes('G17 two fighting in there and one down are not enough to join at tier 4', W.calls.length === 0 && /Tier 4 needs 3 or more/.test(said[0] || ''));
+  inside(OTHER); api.pressed(ME, 0xd7, DOOR_CRYPT);
+  yes('G18 with three the panel says they can be joined', last().group === 'It needs 3 or more people, and 3 are fighting there now, so you can join them.');
+  enter();
+  yes('G19 and somebody on their own goes in', W.calls.length === 1);
+  W.calls.length = 0; W.party = [100, 101, 102];
+  W.actors[OTHER].cell = WORLD;
+  api.pressed(ME, 0xd7, DOOR_CRYPT); enter();
+  yes('G20 a leader who fell goes back in to the two of the party still fighting', W.calls.length === 1);
 }
 
 // ===================================================================== G2. a tier for one person

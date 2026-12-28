@@ -143,13 +143,13 @@ function box(jobs) {
   const LOOT = read('game/gamemode/dungeon-loot.ts');
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
-    at > 0 && /var boss = !!bronze \|\| BOSS_WORD\.test\(baseName\);\s+if \(boss && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
+    at > 0 && /var boss = !!bronze \|\| isEndChest\(reference, baseName\);\s+if \(boss && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
   const spent = LOOT.indexOf('if (isEmpty(left)) {', at);
   yes('B: before the chest says it is empty, so one somebody already emptied still counts', spent > 0 && at < spent);
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
-    ask > 0 && ask < ENTRY.indexOf('var need = GROUP_MIN[pickedTier] || 0;') && ask < ENTRY.indexOf('done = enter(id);'));
+    ask > 0 && ask < ENTRY.indexOf('var need = ask ? needOf(') && ask < ENTRY.indexOf('done = enter(id);'));
   yes('B: the block loads after the custom quests block it reads',
     gm.indexOf('// ==== thornswood dungeon quests ====') > gm.indexOf('// ==== end thornswood custom quests ===='));
 }

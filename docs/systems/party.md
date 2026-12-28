@@ -33,7 +33,7 @@ has left. So has somebody who comes back as another character.
 
 A party comes through a restart of the server the same way: everybody's
 ten minutes start when it is back up. A tier 4 dungeon asks for a party of
-three at its door, and a restart in the middle of one does not break it up.
+three at its door and a Legend for four, and a restart in the middle of one does not break it up.
 
 ## The bonus
 

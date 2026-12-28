@@ -255,13 +255,20 @@ They are listed in `game/data/dungeon-tiers.json` under `roadside`.
 ## How many go in
 
 Each tier says how many it is meant for. Tier 3 is best with 2 to 4
-people. Tier 4 needs 3 or more people from your party going in together,
-and the panel says how many of you stand at the door. The leader's Enter
-takes in the members at the door who are ready, so on tier 4 it is refused,
-and says how many are going in, when fewer than 3 would go in together;
-somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
-December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
-recommends, and anybody may go in (Patrick, 7 December, #8107).
+people. Tier 4 needs 3 or more people from your party going in together, a
+Legend 4 or more, and the panel says how many of you stand at the door. The
+leader's Enter takes in the members at the door who are ready, so it is
+refused, and says how many are going in, when fewer than that would go in
+together; somebody at the door who is not in your party does not count. This
+holds at every door into such a place. Decided by Patrick on 6 December 2026,
+and the Legend's 4 on 27 December 2026. Tier 3 has no hard minimum: 2 to 4 is
+what it recommends, and anybody may go in (Patrick, 7 December, #8107).
+
+While enough people are fighting in there, 3 at tier 4 and 4 in a Legend,
+anybody may go in and join them, in their party or not. A leader who fell
+counts those of the party still inside. A Legend that has been cleared has
+nothing left to fight, so anybody walks in alone. No place gets harder or
+pays more for a bigger group (Patrick, 27 December 2026).
 
 ## Places made for one person
 
