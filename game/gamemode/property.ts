@@ -8186,7 +8186,7 @@
       roomStations.roomCabbage = roomStation('bcf48:Skyrim.esm', 'cabbage', 448, 2304);
       roomStations.roomPotato = roomStation('bcf47:Skyrim.esm', 'potato', 448, 1792);
       roomStations.roomGourd = roomStation('be3e6:Skyrim.esm', 'gourd', 832, 1792);
-      roomStations.roomCarrot = roomStation('2493d:JKs Skyrim.esp', 'carrot', 832, 2352);
+      roomStations.roomCarrot = roomStation("1503ff:JK's Whiterun's Outskirts.esp", 'carrot', 832, 2352);
       roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
       roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
       roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);

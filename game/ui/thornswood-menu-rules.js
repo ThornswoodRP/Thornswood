@@ -71,7 +71,7 @@
     every field with the words it is found and refused by. A field no table has
     a place for goes under the server's own heading.
   */
-  var REST = 'The rest', made = {};
+  var REST = 'The rest', PAUSE = 'needs.paused', made = {};
   function placed(f, words, title, unit, cell) {
     return Object.assign({}, f, {label: words, group: title || f.group, unit: unit, times: cell[1] || 1, by: cell[2] || 1});
   }
@@ -79,7 +79,8 @@
     var page = pageOf(key), kept = made[key];
     if (kept && kept.page === page) return kept;
     var left = {}, all = [], parts = [];
-    fieldsOf(key).forEach(function (f) { left[f.key] = f; });
+    // The pause is a button over the page (pauseLine), not one of its numbers.
+    fieldsOf(key).forEach(function (f) { if (f.key !== PAUSE) left[f.key] = f; });
     function cellOf(cell, words, title, unit) {
       cell = Array.isArray(cell) ? cell : [cell];
       var f = own(left, cell[0]) ? left[cell[0]] : null;
@@ -147,10 +148,12 @@
   /* A number as the page shows it, and what is typed as the server keeps it. */
   function shown(f, value) { return fmt(Number(value) * f.times / f.by); }
   function kept(f, typed) { return String(typed).trim() && isFinite(Number(typed)) ? String(Number(typed) * f.by / f.times) : typed; }
+  /* The two ends as the page shows them: a loss shown as what is taken has them the other way round. */
+  function ends(f) { return f.times < 0 ? [shown(f, f.max), shown(f, f.min)] : [shown(f, f.min), shown(f, f.max)]; }
   function why(f, raw) {
     var n = Number(raw);
     return !String(raw).trim() || !isFinite(n) ? f.label + ' needs a number.'
-      : n < f.min || n > f.max ? f.label + ' is from ' + shown(f, f.min) + ' to ' + shown(f, f.max) + '.'
+      : n < f.min || n > f.max ? f.label + ' is from ' + ends(f).join(' to ') + '.'
       : f.integer && Math.floor(n) !== n ? f.label + ' is a whole number.' : '';
   }
   function told(words, kind) { S.status = words; S.statusKind = kind || ''; drawFoot(); }
@@ -163,7 +166,7 @@
       draw(true);
     });
     var box = el('input', 'num');
-    box.type = 'number'; box.min = shown(f, f.min); box.max = shown(f, f.max); box.step = shown(f, f.step);
+    box.type = 'number'; box.min = ends(f)[0]; box.max = ends(f)[1]; box.step = fmt(Math.abs(f.step * f.times / f.by));
     box.setAttribute('aria-label', f.label + (f.unit && f.label.toLowerCase().slice(-f.unit.length) !== f.unit.toLowerCase() ? ', ' + f.unit : '')); box.setAttribute('data-rule', f.key);
     box.title = 'Default ' + shown(f, f.def);
     box.value = String(now).trim() && isFinite(Number(now)) ? shown(f, now) : now;
@@ -185,6 +188,22 @@
       if (!skills) return [r.words, box, el('span', 'dim whole', f.unit)].concat(defaults ? [first] : [], [live]);
       return [el('span', 'dim', f.skill.tree), el('span', 'dim', f.skill.branch), f.skill.name, K.box('counted', [box, ' ', el('span', 'dim', f.skill.gives)], 'span'), first, f.skill.perk, el('span', 'dim', f.skill.needs), live];
     }))];
+  }
+
+  /*
+    Whether hunger, thirst and rest count on this server, and the button that
+    changes it at once. It is not typed and saved with the numbers, so what is
+    typed on the page stays.
+  */
+  function pauseLine(key) {
+    var f = fieldsOf(key).filter(function (x) { return x.key === PAUSE; })[0];
+    if (!f) return null;
+    var paused = Number(f.value) === 1;
+    var button = K.button(paused ? 'Unpause' : 'Pause', function () {
+      told(net('/menustaff save ' + key + ' ' + S.view.session + ' ' + S.view.revision + ' ' + PAUSE + '=' + (paused ? 0 : 1)) ? 'Sent.' : 'Could not send the change. Try again.', '');
+    });
+    button.setAttribute('data-pause', paused ? 'on' : 'off');
+    return K.line(el('span', '', 'Hunger, thirst and rest'), el('span', 'chip stat' + (paused ? ' unsaved' : ''), paused ? 'Paused' : 'Counting'), button);
   }
 
   function drawSettings(key) {
@@ -248,7 +267,7 @@
     var chips = parts.length > 1 && !(crafting && key === 'craftwork') ? K.chips(parts.map(function (p) { return [p.name, window.thornswoodTheme.title(p.name)]; }), words ? '' : part.name, function (name) { at[key] = name; find[key] = ''; draw(true); }) : null;
     var bar = K.line(crafting ? subnav : '', fields.length > 30 && !crafting ? K.search(key === 'treeRules' ? 'Find a skill' : 'Find a setting', find[key], function (t) { find[key] = t; draw(true); }) : '', null, count,
       K.button('Undo', function () { S.typed[key] = {}; told(''); draw(true); }), K.button('Reset to defaults', reset), K.button('Save', save, crafting ? '' : 'primary'));
-    K.show(said, crafting ? null : subnav, key === 'treeRules' ? [bar, chips] : [chips, bar],
+    K.show(said, pauseLine(key), crafting ? null : subnav, key === 'treeRules' ? [bar, chips] : [chips, bar],
       filled.length ? K.beside.apply(null, filled) : K.none('Nothing by that name'));
   }
 

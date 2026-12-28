@@ -764,10 +764,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   who caused it, which of the five, seconds, the spell,
                   enchantment or weapon). A handler changes the seconds by
                   writing the target's spellHoldSeconds; what it answers is
-                  not read. Nothing here hears it.
+                  not read. mp.onSpellHold is in the spell holds block.
     onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
                   #10535): (holder, caster, spell, how much was stopped, how
-                  much is left). It cannot refuse; nothing here hears it.
+                  much is left). It cannot refuse; mp.onWardHit is in the
+                  spell holds block.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,

@@ -35,14 +35,14 @@ const WAY_OUT = require('../gamemode-tables/WAY_OUT.json');
 
 const TAMRIEL = '3c:Skyrim.esm', WINDHELM = '1691d:Skyrim.esm', DOOR_BASE = '1a6f4:Skyrim.esm';
 const CITY_GATE = '55fca:Skyrim.esm', CITY_OUT = '55fcb:Skyrim.esm', OTHER_IN = 'a17d3:Skyrim.esm', OTHER_OUT = 'a17d2:Skyrim.esm';
-const HOLD_GATE = '135a:JKs Skyrim.esp', STABLES = '165a0:Skyrim.esm', STABLES_GATE = '10c00f:Skyrim.esm';
-const BARRACKS = '580a2:Skyrim.esm', IRON_HALLS = '12f61e:WindhelmSSE.esp', JORRVASKR = '165b5:Skyrim.esm', TOMB = '1f288:Dragonborn.esm';
+const HOLD_GATE = '7207d:Skyrim.esm', STABLES = '165a0:Skyrim.esm', STABLES_GATE = '10c00f:Skyrim.esm';
+const BARRACKS = '580a2:Skyrim.esm', LIGHTHOUSE = '16a00:Skyrim.esm', JORRVASKR = '165b5:Skyrim.esm', TOMB = '1f288:Dragonborn.esm';
 const doorInto = b => Object.keys(BY_DOOR).sort().filter(d => BY_DOOR[d] === b && !WAY_OUT[d])[0];
 
 const w = standIn.world({ name: 'gate-locks', files: { 'private/allowed.json': {
   profiles: [1000, 2000, 3000, 4000],
   accounts: { 1000: 'acct-hulda', 2000: 'acct-brill', 3000: 'acct-nenya', 4000: 'acct-brenuin' },
-  offices: { 2000: { steward: ['windhelm'] }, 3000: { steward: ['whiterun'] } }
+  offices: { 2000: { steward: ['windhelm'] }, 3000: { steward: ['whiterun'] }, 4000: { steward: ['solitude'] } }
 } } });
 w.record(DOOR_BASE, 'DOOR');
 w.record('15493:Thornswood-Content.esp', 'BOOK');
@@ -60,7 +60,7 @@ const stables = at(doorInto(STABLES), TAMRIEL, [40000, 0, 0]), stablesGate = at(
 // Every other door of the stables stands somewhere too: a lock turns on all of them or says it did not.
 Object.keys(BY_DOOR).filter(d => BY_DOOR[d] === STABLES && ![doorInto(STABLES), STABLES_GATE].includes(d))
   .forEach((d, i) => at(d, TAMRIEL, [41000 + i * 10, 500, 0]));
-const sites = [BARRACKS, IRON_HALLS, JORRVASKR, TOMB].map((b, i) => at(doorInto(b), TAMRIEL, [50000 + i * 9000, 0, 0]));
+const sites = [BARRACKS, LIGHTHOUSE, JORRVASKR, TOMB].map((b, i) => at(doorInto(b), TAMRIEL, [50000 + i * 9000, 0, 0]));
 
 const person = (id, profileId, name, town) => w.person(id, { profileId, name, town, cell: TAMRIEL, pos: [-9000, 0, 0] });
 const HULDA = person(0xff000801, 1000, 'Hulda', 'whiterun'), BRILL = person(0xff000802, 2000, 'Brill', 'windhelm');
@@ -71,6 +71,7 @@ if (!w.loaded()) { console.log(w.loadError()); t.done(w); return; }
 w.run(30000);
 w.say(BRILL, '/office hold steward windhelm');
 w.say(NENYA, '/office hold steward whiterun');
+w.say(BRENUIN, '/office hold steward solitude');
 const P = () => w.box().__thornswoodProperty;
 const last = a => { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; };
 const holder = b => (P().holderOf(b) || {}).by;
@@ -119,7 +120,7 @@ yes('D1 the Steward ends the claim, and both are unlocked (' + say(NENYA, '/evic
     !holder(STABLES) && !locked(stables) && !locked(stablesGate));
 
 // ------------------------------------------------- E. whose each kind is --
-[['a guard building', 0, NENYA, BARRACKS, 'a guard building'], ['a building of the hold\'s own', 1, BRILL, IRON_HALLS, 'a building of the hold\'s own'],
+[['a guard building', 0, NENYA, BARRACKS, 'a guard building'], ['a building of the hold\'s own', 1, BRENUIN, LIGHTHOUSE, 'a building of the hold\'s own'],
   ['a guild\'s home', 2, NENYA, JORRVASKR, 'the home of a guild or an order']].forEach(row => {
   yes('E1 ' + row[0] + ' is offered to its Steward alone', lookAt(HULDA, sites[row[1]]).x === '' && lookAt(row[2], sites[row[1]]).x === 'claim');
   yes('E1 and refused to anybody else (' + at2(HULDA, sites[row[1]], '/claim') + ')',

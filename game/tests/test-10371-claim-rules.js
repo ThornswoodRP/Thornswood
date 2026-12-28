@@ -67,8 +67,8 @@ const DRAGONSREACH = '165a3:Skyrim.esm', DUNGEON_JAIL = '4a376:Skyrim.esm', BREE
 const HEARTH = '13814:Skyrim.esm', CELLAR = '5d01d:Skyrim.esm', CELLAR_DOOR = '5d58a:Skyrim.esm';
 const BARRACKS = 'ef325:Skyrim.esm', FALKREATH_JAIL = 'ef324:Skyrim.esm', FALKREATH_JAIL_DOOR = 'ef3a1:Skyrim.esm';
 const TREVA = '15200:Skyrim.esm', MIDDEN = '2bcd7:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm', STEAMSCORCH = '13901:Skyrim.esm';
-const HOLD_GATE = '135a:JKs Skyrim.esp', STABLES = '165a0:Skyrim.esm', STABLES_GATE = '10c00f:Skyrim.esm', WILD_GATE = '10fc36:Skyrim.esm';
-const KYNARETH = '165a7:Skyrim.esm', HALL = '165aa:Skyrim.esm', FALION = '138d0:Skyrim.esm', FALION_CELLAR = '241f2:JKs Skyrim.esp';
+const HOLD_GATE = '7207d:Skyrim.esm', STABLES = '165a0:Skyrim.esm', STABLES_GATE = '10c00f:Skyrim.esm', WILD_GATE = '10fc36:Skyrim.esm';
+const KYNARETH = '165a7:Skyrim.esm', HALL = '165aa:Skyrim.esm', MAUHULAKH = '15238:Skyrim.esm', MAUHULAKH_CELLAR = '5015d:Skyrim.esm';
 const INN = '1605e:Skyrim.esm', TAMRIEL = '3c:Skyrim.esm';
 
 // ------------------------------------------------------------ T. the table --
@@ -80,7 +80,7 @@ const gates = Object.keys(DUNGEON).filter(d => BY_DOOR[d] === d);
 yes('T4 the gates that stand in a dungeon are (' + gates.length + ')', gates.length > 100);
 
 const WHITERUN = '1a26f:Skyrim.esm', STALL = require('../data/market-stalls.json').stalls.find(s => s.hold === 'falkreath');
-const GRANITE = '626a:aaaGraniteHill.esp';
+const DEAD_MANS = '3a184:Skyrim.esm';
 const DOOR_BASE = '1a6f4:Skyrim.esm', CHEST_BASE = '10fde4:Skyrim.esm', CHEESE = '64b32:Skyrim.esm';
 const GROUND = TAMRIEL + ' 50,50';
 const doorInto = b => Object.keys(BY_DOOR).sort().filter(d => BY_DOOR[d] === b && !WAY_OUT[d])[0];
@@ -152,8 +152,8 @@ const D = {
   wildGate: w.doorAt(WILD_GATE, TAMRIEL, [190000, 0, 0]),
   kynareth: w.doorAt(doorInto(KYNARETH), TAMRIEL, [200000, 0, 0]), hall: w.doorAt(doorInto(HALL), TAMRIEL, [210000, 0, 0]),
   cityGate: w.doorAt('1b1f3:Skyrim.esm', WHITERUN, [9000, 0, 0]), mare: w.doorAt(otherDoor(INN), WHITERUN, [0, 0, 0]),
-  byStall: w.doorAt(doorInto(GRANITE), STALL.world, [STALL.pos[0] + 400, STALL.pos[1], STALL.pos[2]]),
-  falion: w.doorAt(doorInto(FALION), TAMRIEL, [220000, 0, 0]), hatch: w.doorAt(doorInto(FALION_CELLAR), TAMRIEL, [220600, 0, 0])
+  byStall: w.doorAt(doorInto(DEAD_MANS), STALL.world, [STALL.pos[0] + 400, STALL.pos[1], STALL.pos[2]]),
+  longhouse: w.doorAt(doorInto(MAUHULAKH), TAMRIEL, [220000, 0, 0]), hatch: w.doorAt(doorInto(MAUHULAKH_CELLAR), TAMRIEL, [220600, 0, 0])
 };
 const C = {
   palace: w.chestAt(DRAGONSREACH), jail: w.chestAt(DUNGEON_JAIL), jailTwo: w.chestAt(DUNGEON_JAIL, [50, 0, 0]),
@@ -162,7 +162,7 @@ const C = {
   hearth: w.chestAt(HEARTH), cellar: w.chestAt(CELLAR, [0, 0, 0], [{ baseId: CHEESE_ID, count: 7 }, { baseId: 0xf, count: 120 }]),
   porch: w.chestAt(TAMRIEL, [150200, 100, 20]), over: w.chestAt(TAMRIEL, [150200, 100, 400]),
   yard: w.chestAt(TAMRIEL, [150000, 2000, 0]), far: w.chestAt(TAMRIEL, [150000, 2600, 0]),
-  kynareth: w.chestAt(KYNARETH), byKynareth: w.chestAt(TAMRIEL, [200000, 300, 0]), falionCellar: w.chestAt(FALION_CELLAR), nextDoor: w.chestAt(TAMRIEL, [150450, 0, 0]),
+  kynareth: w.chestAt(KYNARETH), byKynareth: w.chestAt(TAMRIEL, [200000, 300, 0]), longhouseCellar: w.chestAt(MAUHULAKH_CELLAR), nextDoor: w.chestAt(TAMRIEL, [150450, 0, 0]),
   // The Bannered Mare's door in Whiterun's own world: a barrel at it, one across the market, and one at a stall outside the walls.
   byMare: w.chestAt(WHITERUN, [0, 900, 0]), market: w.chestAt(WHITERUN, [0, 1100, 0]), atStall: w.chestAt(STALL.world, STALL.pos),
   falkreathJail: w.chestAt(FALKREATH_JAIL), barracks: w.chestAt(BARRACKS)
@@ -292,10 +292,10 @@ yes('H6 the stables\' own gate is a door of the stables', P().buildingOf(STABLES
 w.moveTo(BRENUIN, w.row(BRILL).worldOrCellDesc, w.row(BRILL).pos);
 w.say(BRILL, '/office grant 4000 ' + STABLES);
 yes('H6 and whoever holds them holds it', P().buildingOf(STABLES_GATE) === STABLES && holder(STABLES) === 4000 && !holder(STABLES_GATE));
-P().claims()[FALION] = { by: 4000, name: 'Brenuin', at: Date.now(), touched: Date.now() };
-yes('H7 what is in a cellar with a hatch on the street is the house\'s holder\'s', P().storageHouse(C.falionCellar) === FALION);
+P().claims()[MAUHULAKH] = { by: 4000, name: 'Brenuin', at: Date.now(), touched: Date.now() };
+yes('H7 what is in a cellar with a hatch on the street is the house\'s holder\'s', P().storageHouse(C.longhouseCellar) === MAUHULAKH);
 P().claims()[INN] = { by: 4000, name: 'Brenuin', at: Date.now(), touched: Date.now() };
-P().claims()[GRANITE] = { by: 4000, name: 'Brenuin', at: Date.now(), touched: Date.now() };
+P().claims()[DEAD_MANS] = { by: 4000, name: 'Brenuin', at: Date.now(), touched: Date.now() };
 yes('H8 inside a walled city a yard is 1,000 units: a barrel by the inn is its holder\'s, and one across the market is not',
     P().storageHouse(C.byMare) === INN && P().storageHouse(C.market) === '' && offers(w, NENYA, C.market));
 yes('H9 what stands at a market stall is not the house\'s behind it', P().storageHouse(C.atStall) === '');
