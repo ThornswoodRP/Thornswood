@@ -1772,6 +1772,54 @@ foreach ($scan in @(1,23,36)) {
   });
   yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
+// The counted fight (#8650): what one blow of each kind of weapon does, how
+// many of six fast swings the server refuses, and what a person takes with and
+// without armour. A blow counts only with god mode off, on an enemy of its own
+// that the step before it stood in front of.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'combat-count.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const tasks = [];
+  list.forEach(function (x) { if (x.task !== undefined && tasks.indexOf(x.task) < 0) { tasks.push(x.task); } });
+  const of = function (t) { return list.filter(function (x) { return x.task === t; }); };
+  const kinds = ['Iron Dagger', 'Iron Sword', 'Iron War Axe', 'Iron Mace', 'Iron Greatsword', 'Iron Battleaxe', 'Iron Warhammer', 'Hunting Bow'];
+  yes('combat-count.json: a task for each of seven blades and blunts and the bow, one for fast swings and one for blows taken',
+      JSON.stringify(tasks) === JSON.stringify(kinds.map(function (k) { return '8650 ' + k; }).concat('8650 fast swings', '8650 blows taken')));
+  yes('  whose steps follow each other, so one that fails leaves the others', tasks.every(function (t) {
+    const first = list.indexOf(of(t)[0]);
+    return of(t).every(function (x, k) { return list[first + k] === x; });
+  }));
+  const godAt = function (steps, k) {
+    return steps.slice(0, k).reduce(function (on, x) { return /\/godmode on/.test(x.js || '') ? true : /\/godmode off/.test(x.js || '') ? false : on; }, null);
+  };
+  yes('  each spawns an enemy of its own, healed and with god mode off, before the first blow', tasks.every(function (t) {
+    const steps = of(t), spawn = steps.findIndex(function (x) { return /'\/godmode off'.*'\/heal'.*'\/spawn restless draugr'/.test(x.js || ''); });
+    return spawn >= 0 && spawn < steps.findIndex(function (x) { return x.do === 'click'; });
+  }));
+  yes('  every counted blow is struck with god mode off, and the one that clears the enemy away with it on, last', tasks.every(function (t) {
+    const steps = of(t), watches = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch'; });
+    return watches.length >= 2 && watches.every(function (o, j) { return godAt(steps, o.k) === (j === watches.length - 1) && /clearing$/.test(o.x.label) === (j === watches.length - 1); });
+  }));
+  yes('  a weapon strikes with itself in hand: two swings and a held power attack, a bow two full draws, each straight after a face step', kinds.every(function (k) {
+    const steps = of('8650 ' + k), inHand = steps.filter(function (x) { return x.do === 'equip' && x.draw; });
+    const clicks = steps.map(function (x, i) { return { x: x, before: steps[i - 1] }; }).filter(function (o) { return o.x.do === 'click'; });
+    const holds = clicks.map(function (o) { return o.x.hold; });
+    return inHand.length === 1 && inHand[0].give === '/give ' + k.toLowerCase() &&
+      clicks.every(function (o) { return o.before.do === 'face' && o.before.name === 'Restless Draugr'; }) &&
+      JSON.stringify(holds) === JSON.stringify(k === 'Hunting Bow' ? [1800, 1800, 1800] : [150, 150, 1200, 150]);
+  }));
+  const taken = of('8650 blows taken'), waits = taken.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'wait' && o.x.ms === 12000; });
+  const wornAt = function (k) {
+    const worn = {};
+    taken.slice(0, k).forEach(function (x) { if (x.do === 'equip') { worn[x.form] = true; } else if (x.do === 'unequip') { delete worn[x.form]; } });
+    return Object.keys(worn).length;
+  };
+  yes('  it is struck for twelve seconds in no armour and twelve in four pieces, then blocks with a shield, and takes it all off again',
+      waits.length === 2 && wornAt(waits[0].k) === 0 && wornAt(waits[1].k) === 4 &&
+      taken.some(function (x, k) { return x.do === 'click' && x.button === 'right' && x.hold === 9000 && taken[k - 1].do === 'face' && taken.slice(0, k).some(function (y) { return y.do === 'equip' && y.form === '12eb6'; }); }) &&
+      ['12e49', '12e4b', '12e46', '12e4d', '12eb6'].every(function (f) { return taken.slice(-5).some(function (x) { return x.do === 'unequip' && x.form === f; }); }));
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || '') && list[list.length - 2].task === undefined);
+}
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
 // sent unless the game window is in front, a button sent down is always let

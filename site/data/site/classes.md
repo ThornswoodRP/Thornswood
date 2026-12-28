@@ -494,7 +494,7 @@ twice about if magic is not yours.
 
 | Sub-skill | What it raises | Filled |
 |---|---|---|
-| **Endurance** | Your stamina | **Tireless.** Sprints, power attacks and shield bashes cost half |
+| **Endurance** | Your stamina | **Tireless.** Sprints, swings, power attacks and shield bashes cost half |
 | **Vigor** | How fast it comes back | **Second Wind.** Empty it and it fills, once every five minutes |
 | **Agility** | Speed | **Windwalker.** Faster on your feet, and falls do not hurt you |
 | **Burden** | What you can carry | **Pack Mule.** Being overloaded stops slowing you down |
