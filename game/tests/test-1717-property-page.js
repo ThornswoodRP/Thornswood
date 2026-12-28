@@ -276,6 +276,19 @@ function send(p, text) {
       homes.length === 1 && homes[0].mine && homes[0].before === 150 && !homes[0].owes);
 }
 
+// A visit only moves the deadline when it gives the holder more time than staff did.
+{
+  const claim = W.claims()[HOME];
+  const added = inDir(() => W.staff.addDays(HOME, 2));
+  write(CAROL, true);
+  const deadline = () => refs[CAROL.a][C.PROPERTY].panel.property.find(r => r.b === HOME).lapses;
+  yes('F7 Claims shows the extra two days staff gave Carol', added.ok && deadline() === clock.t + 16 * DAY);
+  claim.touched = clock.t + 3 * DAY;
+  clock.t = claim.touched;
+  write(CAROL, true);
+  yes('F8 a later visit can move the deadline beyond the extension', deadline() === clock.t + 14 * DAY);
+}
+
 // --------------------------------------------------------- E. the source --
 {
   const writer = between(gm, '  function writeState(', '\n  }\n') || '';
