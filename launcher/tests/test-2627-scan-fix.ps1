@@ -314,12 +314,35 @@ namespace Thornswood
         // record and its files are kept by their sha256 (#3386).
         static readonly Dictionary<string, byte[]> served = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         static readonly List<string> asked = new List<string>();
-        static void RunCase(Action<int> check)
+        // Reserve every port before releasing the first. The OS can give a
+        // closed port straight back while Verify still has its answer cached.
+        static void RunCases(params Action<int>[] checks)
+        {
+            var reserved = new Queue<TcpListener>();
+            try
+            {
+                foreach (var check in checks)
+                {
+                    var listener = new TcpListener(IPAddress.Loopback, 0);
+                    reserved.Enqueue(listener);
+                    listener.Start();
+                }
+                foreach (var check in checks)
+                {
+                    using var listener = reserved.Dequeue();
+                    RunCase(check, listener);
+                }
+            }
+            finally
+            {
+                foreach (var listener in reserved) listener.Stop();
+            }
+        }
+
+        static void RunCase(Action<int> check, TcpListener listener)
         {
             lock (asked) asked.Clear();
             lock (served) served.Clear();
-            var listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
             var t = new Thread(delegate ()
             {
                 while (true)
@@ -367,7 +390,6 @@ namespace Thornswood
             }
             finally
             {
-                listener.Stop();
                 if (!finished || fail != before)
                 {
                     lock (asked) Console.WriteLine("      " + check.Method.Name + " on port " + port + " received " + asked.Count + " requests");
@@ -474,12 +496,7 @@ namespace Thornswood
             Put(Path.Combine(steamRoot, "config\\libraryfolders.vdf"), "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + steamRoot.Replace("\\", "\\\\") + "\"\n\t}\n}\n");
             Steam.RootForTest = steamRoot;
 
-            RunCase(MissingManifest);
-            RunCase(PatricksCase);
-            RunCase(NotOurs);
-            RunCase(NoFolderYet);
-            RunCase(ReleaseList);
-            RunCase(TheRest);
+            RunCases(MissingManifest, PatricksCase, NotOurs, NoFolderYet, ReleaseList, TheRest);
             OtherAccount();
 
             Console.WriteLine("driver: " + pass + " passed, " + fail + " failed");
