@@ -155,10 +155,6 @@
     delete watching[aActor]; delete watching[bActor];
     trades.push(t);
     push(t);
-    try {
-      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
-      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
-    } catch (e) { }
     return '';
   }
 
@@ -655,11 +651,7 @@
     // may invalidate approvals, but it is not activity that keeps a trade open.
     if (!(t.okA && t.okB)) { t.at = Date.now(); }
     push(t);
-    var them = other(t, actorId);
-    if (!(t.okA && t.okB)) {
-      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
-      return '';
-    }
+    if (!(t.okA && t.okB)) { return ''; }
     return swap(t, actorId);
   }
 
