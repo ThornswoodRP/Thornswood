@@ -2503,7 +2503,9 @@
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -2514,6 +2516,7 @@
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',

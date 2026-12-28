@@ -2099,6 +2099,29 @@
   }
 
   /*
+    THE PAGE THE WORLD'S BARS ARE ON (#10721).
+
+    The needs bars and the wounds box are drawn by the server's own scripts
+    (hudScript in game/gamemode/needs.ts and injury-and-disease.ts), which run
+    every frame and draw only what differs from the last thing they drew. That
+    memory is the game's and the drawing is the page's. The page loads after
+    the first frames in the world, and leaving the world takes the bars down,
+    so the memory said "drawn" of a page with nothing on it. On Dev, where
+    needs are paused and no number moves, the bars never came back.
+
+    So this says which page is up for the world: 0 while there is none, and a
+    new number each time one is, once the overlays are in and again on the way
+    back from the choice. The scripts draw on no page at 0, and draw again on
+    a new number.
+  */
+  let hudPages = 0;
+  globalThis.thornswoodHudPage = 0;
+  function hudPageUp() {
+    hudPages += 1;
+    globalThis.thornswoodHudPage = hudPages;
+  }
+
+  /*
     THE WORLD LEAVES THE SCREEN WITH THE CONNECTION (#8932).
 
     Every way out of the world (Change character, the idle check, a session
@@ -2113,10 +2136,12 @@
 
     So every window that belongs to the world (each name in WORLD_WINDOWS but
     the choice itself) is closed and its hold on the keyboard let go, and the
-    name tags, the marks over heads and the needs bars go. Until #8932 only
+    name tags, the marks over heads, the needs bars and the wounds box go.
+    Until #8932 only
     the main menu path took the tags down, and nothing closed the windows.
   */
   function worldOffScreen() {
+    globalThis.thornswoodHudPage = 0;
     const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
     // One window's close failing must not leave the rest up, so each has its
     // own catch, and it says which window and why in the page's console.
@@ -2135,7 +2160,7 @@
     }
     if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
     clearOverhead();
-    T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
+    T.js("['ts-hud','ts-hurt'].forEach(function(id){var old=document.getElementById(id);if(old){old.remove();}});");
   }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
@@ -11298,6 +11323,7 @@
     log('back in the world as profile', PROFILE, Math.round((now - relogAt) / 1000) + 's after the pick connected again');
     if (choiceUp()) { menuGone(); }
     setMenuPhase(9);
+    hudPageUp();
     return true;
   }
 
@@ -11393,6 +11419,7 @@
         chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
       }) + ';');
       OVERLAYS.forEach(inject);
+      hudPageUp();
       // The token itself is never logged. It is what somebody would need to
       // join as this person, and this log is a file on disk.
       log('overlays injected. host', HOST + ':' + VOICE_PORT, 'profile', PROFILE,

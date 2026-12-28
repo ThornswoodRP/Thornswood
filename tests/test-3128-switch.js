@@ -161,7 +161,7 @@ let G = game();
       departed.box.globalThis.__thornswoodInWorld === false && departed.box.menuPhase === 0 &&
       departed.box.menuAgain?.id === 4242 && departed.box.menuAgain?.switched === true);
   yes('return to title removes the old needs display before asking for a character',
-      departed.js.some(function (s) { return /getElementById\('ts-hud'\)/.test(s); }));
+      departed.js.some(function (s) { return /'ts-hud'/.test(s) && /\.remove\(\)/.test(s); }));
   yes('return to title removes the native labels and clears our overhead entries',
       departed.textsDestroyed.join() === '19,20' && departed.noticesCleared === 1 &&
       Object.keys(departed.box.sp.storage.idTextNickname).length === 0);
