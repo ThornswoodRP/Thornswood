@@ -168,15 +168,24 @@ const loot = w.box().__thornswoodDungeonLoot;
 const before = w.count(MAEL, GOLD);
 const line = cast(MAEL, GREED);
 yes('D3 it takes from their own kill and their party\'s, in one line (' + line + ')', /^Greed draws .* out of 2 bodies\.$/.test(line) && w.count(MAEL, GOLD) > before);
-function left(body, by) { w.moveTo(by, CAVE, w.row(body).pos); w.activate(body, by); const v = w.prop(by, 'thornswoodLootView'); return !!(v && v.open && v.rows.length); }
+function left(body, by) { w.moveTo(by, CAVE, w.row(body).pos); return w.loot(body, by).took.length > 0; }
 yes('D4 what somebody else killed is untouched', left(bodies[2], OSRIC));
 yes('D5 and what lies beyond 60 feet', left(bodies[3], OSRIC));
-yes('D6 and the emptied ones are empty', !(function () { w.say(OSRIC, '/loot close'); return false; })() && /Nothing you/.test(cast(MAEL, GREED)));
+yes('D6 and the emptied ones are empty', !left(bodies[0], OSRIC) && !left(bodies[1], OSRIC) && /Nothing you/.test(cast(MAEL, GREED)));
 w.dice(0.01);
 w.row(bodies[4]).pos = [0, 100, 0];
 w.die(bodies[4], summon, null);
 w.dice(null);
+// Somebody has the body open in Skyrim's own window (#10249) as the spell empties it.
+w.moveTo(OSRIC, CAVE, w.row(bodies[4]).pos);
+w.activate(bodies[4], OSRIC);
+const win = w.idOf(Object.values(w.readPrivate('dungeon-rewards-ledger.json').entries).filter(function (e) { return e.kind === 'body' && w.hasOpen(w.idOf(e.window), OSRIC); })[0].window);
+const seen = w.sees(win, OSRIC);
 yes('D7 a summoned creature\'s kill is its caster\'s', /out of one body\.$/.test(cast(MAEL, GREED)));
+yes('D7 and whoever had that body open is refused what the spell took', seen.length > 0 && seen.every(function (e) {
+  const had = w.count(OSRIC, e.baseId);
+  return !w.take(win, OSRIC, e.baseId, e.count).moved && w.count(OSRIC, e.baseId) === had;
+}));
 yes('D8 and there is a greed to call', typeof loot.greed === 'function');
 
 t.done(w);
