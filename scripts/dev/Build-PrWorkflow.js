@@ -359,7 +359,9 @@ function build(src) {
     '',
   ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
-  if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
+  // A job's own condition, four spaces in. A step may use it: its job is
+  // running already, so it holds no runner back (#10477).
+  if (/^    if:.*always\(\)/m.test(code(body))) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =
     '# GENERATED from build.yml by scripts/dev/Build-PrWorkflow.js. Do not edit:\n' +
     '# change build.yml and run  node scripts/dev/Build-PrWorkflow.js\n' +

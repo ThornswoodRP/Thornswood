@@ -1740,6 +1740,8 @@
         "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/release/Read-JsonFile.ps1",
+        "scripts/vps/Delete-Person.ps1",
+        "scripts/vps/Rehearse-Person.js",
         "scripts/vps/Restore-Backup.ps1",
         "scripts/vps/Restore-Server.ps1",
         "scripts/vps/world.js"
@@ -1751,6 +1753,7 @@
         "ProfileId": "^[0-9]{1,10}$",
         "Reorder": "switch",
         "KeepWorldMove": "switch",
+        "Deletion": "switch",
         "Insert": "^cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml](,cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml])*$"
       },
       "out": "-Out"
@@ -1860,6 +1863,65 @@
       "fixed": ["-FromGate", "-NoPause"],
       "params": {
         "Status": "switch"
+      }
+    },
+    "Check-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "fixed": ["-Check", "-NoPause"],
+      "params": {}
+    },
+    "Install-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "build": true,
+      "fixed": ["-NoPause"],
+      "params": {}
+    },
+    "Renew-SignalCerts": {
+      "script": "scripts/deploy/Renew-SignalCerts.ps1",
+      "reads": [
+        "records/cloudflare-tunnel.json",
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/Install-SignalProxy.ps1",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Seal.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "fixed": [
+        "-NoPause"
+      ],
+      "params": {
+        "Check": "switch",
+        "SealKey": "switch",
+        "Sealed": "^[A-Za-z0-9+/]{400,560}={0,2}$",
+        "Rehearse": "switch"
       }
     },
     "Install-Backup": {

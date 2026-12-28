@@ -80,7 +80,7 @@ Yes 'Nexus-Run.ps1 parses' (-not $err.Count)
 . (Join-Path $Repo 'scripts/vps/gate/GateRules.ps1')
 . (Join-Path $Repo 'scripts/ops/Sealed.ps1')
 $OwnParams = @('PackRoot', 'Pack', 'PackName')
-Invoke-Expression (Import-Functions $nr @('Test-NexusRunLine', 'ConvertTo-NexusRunParams', 'Test-NexusRunPath', 'Get-NexusRunTracked', 'Get-NexusRunLaid', 'New-NexusRunPack'))
+Invoke-Expression (Import-Functions $nr @('Test-NexusRunLine', 'ConvertTo-NexusRunParams', 'Test-NexusRunPath', 'Resolve-NexusRunGit', 'Get-NexusRunGit', 'Get-NexusRunTracked', 'Get-NexusRunLaid', 'New-NexusRunPack'))
 $verbs = Read-ThornswoodGateVerbs (Join-Path $Repo 'scripts/release/nexus-verbs.json')
 
 # ---- 1. nexus-verbs.json against the scripts --------------------------------------

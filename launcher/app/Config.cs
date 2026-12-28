@@ -237,12 +237,6 @@ namespace Thornswood
         // fetches it itself. Empty turns the picture off.
         [JsonInclude] public string PresenceImage = "https://thornswood.net/presence.png";
 
-        // Set the first time the launcher matches the game to this screen, so
-        // it never does it again and never argues with a choice made since.
-        // A plain bool is right here: absent means it has not happened, which
-        // is exactly what false means.
-        [JsonInclude] public bool DisplaySet = false;
-
         [JsonInclude] public bool KeepLauncherOpen = false;
 
         // A full crash snapshot (#2626, round seven R185). On by default,
@@ -252,10 +246,17 @@ namespace Thornswood
         [JsonInclude] public bool CrashSnapshots = true;
         [JsonInclude] public string CrashSnapshotFolder = "";
 
-        // Ticked, the launcher stops matching the game's resolution to the
-        // screen when you press Play. For anyone deliberately running the game
-        // at something other than what the monitor is set to.
+        // The Display card's choices (ShellDisplay.cs), written into the
+        // game's own files at every Play. Here and not only there: a refresh
+        // of the game folder puts the collection's file back over the game's.
+        // A blank mode is nobody having chosen yet, and then the other three
+        // are not read either. LockResolution is true when they picked a size,
+        // which is Resolution; false follows the screen. FrameLimit 0 is none.
+        [JsonInclude] public string DisplayMode = "";
         [JsonInclude] public bool LockResolution = false;
+        [JsonInclude] public string Resolution = "";
+        [JsonInclude] public int FrameLimit = 0;
+        [JsonInclude] public bool VSync = true;
 
         // The launcher's music: off, or a volume from 0 to 100. Asked for by
         // Patrick on 20 September, the day the dev test track went in
@@ -385,6 +386,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(SiteUrl)) SiteUrl = "https://thornswood.net";
             if (PresenceImage == null) PresenceImage = "https://thornswood.net/presence.png";
             if (VortexGame == null) VortexGame = "";
+            if (DisplayMode == null) DisplayMode = "";
         }
 
         public static Config Load(string path)

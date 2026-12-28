@@ -313,6 +313,25 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...allows the same record in WARMTH, which only describes it', got.some(function (h) { return h.allowed && h.table === 'WARMTH'; }));
   yes('...refuses a paid Creation Club file wherever it is', got.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file' && /ALMSIVI/.test(h.key); }));
   yes('...and lets a free one\'s form key through, even in a harvest row', !got.some(function (h) { return /Fish/.test(h.key); }));
+  // GROUND lists every room with water in it, Update.esm's own among them
+  // (30e6, #8318). It may, while the needs block alone reads it, to measure the
+  // cell somebody already stands in.
+  const inTable = function (name) {
+    return C.gamemodeUses(records, [{ name: path.join('game', 'gamemode-tables', name + '.json'),
+      text: '{ "placed": { "30e6:Update.esm": [] } }' }], true);
+  };
+  yes('GROUND may name a room of Update.esm\'s, and a table that sends people may not',
+      inTable('GROUND').length === 1 && inTable('GROUND')[0].allowed && inTable('PLACES').length === 1 && !inTable('PLACES')[0].allowed);
+  const paid = C.gamemodeUses(records, [{ name: path.join('game', 'gamemode-tables', 'GROUND.json'),
+    text: '{ "placed": { "801:ccBGSSSE014-SpellPack01.esl": [] } }' }], true);
+  yes('...and a paid Creation Club file is refused in GROUND too',
+      paid.length === 1 && !paid[0].allowed && paid[0].why === 'a paid Creation Club file');
+  const readsGround = fs.readdirSync(path.join(REPO, 'game', 'gamemode')).filter(function (f) {
+    if (!/\.ts$/.test(f)) { return false; }
+    const code = read('game/gamemode/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'[^'\n]*'/g, "''");
+    return /\bGROUND\b/.test(code);
+  }).sort();
+  yes('...and only the needs block reads GROUND (' + readsGround.join(', ') + ')', readsGround.join() === 'header.ts,needs.ts');
   const json = { name: 'harvests.json', text: [
     '{',
     '  "harvests": {',

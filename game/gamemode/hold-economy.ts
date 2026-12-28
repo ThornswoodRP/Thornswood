@@ -27,7 +27,7 @@
               it left, under the hold it went to (confirmHaul).
 
   THE HOLD is the one the work was done in: the room's hold, or in the open
-  world the nearest capital (holdAt, the same answer the respawn gives), with
+  world whose ground it is (holdAt, the same answer the respawn gives), with
   Solstheim's own worldspace as Raven Rock. Anywhere holdAt has no answer for
   (Blackreach, a room no hold names) is the hold of the door the person came
   in by, and with no door either it is counted under 'elsewhere', never

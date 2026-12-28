@@ -1,0 +1,96 @@
+{
+  "commit": "122a737cc0e3fddae9dc4b6f6ea9d9c8b390d72b",
+  "run": "49200826468",
+  "whisper": {
+    "repository": "https://github.com/ggml-org/whisper.cpp",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "version": "1.9.6"
+  },
+  "engine": {
+    "name": "thornswood-words.zip",
+    "bytes": 5219629,
+    "sha256": "e09d89d8250ce5a1b57800b97495a06c9a23e8229b2eb0baaa0880a8163326cf",
+    "files": [
+      {
+        "name": "ggml-base.dll",
+        "bytes": 897024,
+        "sha256": "c5a09d2a1d549d0673657d302e7ab73a2ab6e716cd82f85679c9a2e2a7f3c516"
+      },
+      {
+        "name": "ggml-cpu-alderlake.dll",
+        "bytes": 1154048,
+        "sha256": "7009d82dd8264665cc7415569b653213a89cbed728eabf82e38d75513a653436"
+      },
+      {
+        "name": "ggml-cpu-cannonlake.dll",
+        "bytes": 1199616,
+        "sha256": "ca85df37e94efe7fa5a407665c7d37ac7c35d4966e2b612ce98c48f72a20f111"
+      },
+      {
+        "name": "ggml-cpu-cascadelake.dll",
+        "bytes": 1200640,
+        "sha256": "c67184e96404e504175a3c64eaed5ee62608f85e9b246f3b20f05abab1ce0784"
+      },
+      {
+        "name": "ggml-cpu-haswell.dll",
+        "bytes": 1155072,
+        "sha256": "34395de26e2654d3571c8274e77f331a01e20577dc74e54646beb95de7095046"
+      },
+      {
+        "name": "ggml-cpu-icelake.dll",
+        "bytes": 1200640,
+        "sha256": "b487d1869d052cbc62e0da2d51b007d2604b5c2a257f9ba1748474701d82b3b7"
+      },
+      {
+        "name": "ggml-cpu-sandybridge.dll",
+        "bytes": 1176064,
+        "sha256": "e404b57f3e60cf77718a313540ffdf24817bd5868ed6e13ffab5ed86775ac07b"
+      },
+      {
+        "name": "ggml-cpu-skylakex.dll",
+        "bytes": 1199616,
+        "sha256": "fce571e719e5906f3578402009b961c4f1974cc59c712bc38150aefa4cc80e15"
+      },
+      {
+        "name": "ggml-cpu-sse42.dll",
+        "bytes": 946176,
+        "sha256": "0e188eac85106547781adc9583cffa201f64746fe0c0c05c891c5faa3cb2d092"
+      },
+      {
+        "name": "ggml-cpu-x64.dll",
+        "bytes": 947712,
+        "sha256": "b6392bd441c3c08f6c7c9d40a8a5eb4365288dc67acd8d2f2e5b8df2cc2f2661"
+      },
+      {
+        "name": "ggml.dll",
+        "bytes": 173568,
+        "sha256": "2d17ff38f80520689d0c938b0f77391ca4290e94ec4edbc9e07ae6f454fde6fe"
+      },
+      {
+        "name": "parakeet.dll",
+        "bytes": 648704,
+        "sha256": "0b3e72baed30a62f4dcd90cea15ea287f47f1d9feafa5c25ec6b8a2581f3a5de"
+      },
+      {
+        "name": "thornswood-words.dll",
+        "bytes": 105472,
+        "sha256": "77c6270ac6a6d8e2437ea3137f3a416a117e9be2bebfcd24cf67d8da220f6fdc"
+      },
+      {
+        "name": "whisper.dll",
+        "bytes": 966144,
+        "sha256": "0c5ebf940bb7252033c0f6b07904d292baed0c112e36926b66cf4c775d2f7ef7"
+      }
+    ]
+  },
+  "model": {
+    "name": "ggml-base.en-acft-q8_0.bin",
+    "bytes": 81781811,
+    "sha256": "e9b4b7b81b8a28769e8aa9962aa39bb9f21b622cf6a63982e93f065ed5caf1c8",
+    "url": "https://voiceinput.futo.org/VoiceInput/base_en_acft_q8_0.bin"
+  },
+  "licences": {
+    "name": "words-licences.zip",
+    "sha256": "8791b0bce0c37587800181eb1a1833babfba964d47f89cd597c6b7481895471a"
+  }
+}
