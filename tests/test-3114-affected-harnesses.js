@@ -623,6 +623,18 @@ try {
     yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
         sr.run.indexOf(n) >= 0);
   }
+  // The rule for the docs people write (#4336) judges no built page, so an
+  // older build is no reason to leave it for the release. Until 28 Dec 2026
+  // it held the built pages too and named one, so it was left out, and pages
+  // that broke it merged and stopped the Dev release. The harness that holds
+  // the built pages is still held back.
+  const writesNow = A.chainWrites(fs10.readFileSync(path.join(REPO, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
+  const docs = ['test-4336-long-docs-contents.js', 'test-6103-built-contents.js'];
+  const md = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of docs) md.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sd = A.staleChecks(md, docs, base10, head10, writesNow, ['scripts/dev']);
+  yes('  the rule for the docs people write is not held back over a build of other inputs (' + (sd.why[docs[0]] || 'not held') + ')', sd.run.indexOf(docs[0]) < 0);
+  yes('  and the one for the built pages is (' + (sd.why[docs[1]] || 'not held') + ')', sd.run.indexOf(docs[1]) >= 0);
 }
 
 // 11. the shares' traces joined (#8060)
