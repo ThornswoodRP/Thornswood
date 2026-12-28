@@ -26,9 +26,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
                '/where',
-               // The help is a panel, on its own key and on Help on the K, P
-               // and J panels (#1633). Typed out of habit, these two answer
-               // where it is (helpLine), and nothing tells anybody to type them.
+               // Every command the person can type, from the one list in
+               // command-tools.ts (#10369). The help itself is a page of the
+               // Esc menu (#1633).
                '/help', '/commands',
                // Asking staff for help and reporting somebody; see the asking
                // staff block at the end of this file.
@@ -198,8 +198,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                '/furniture',
                // Built dungeons (the Server Mechanics package, 14 Dec 2026):
                // /dungeons alone opens the dungeon panel, and its buttons
-               // send the rest. Not in PLAYER_WORDS until Patrick says where
-               // the panel's own button goes. See the dungeons block.
+               // send the rest. In PLAYER_WORDS because typing it is the only
+               // way in for most people (#10369). See the dungeons block.
                '/dungeons',
                // Hair dye (#2675): the Hair dye page of K and Dye hair under
                // Near you on P send it, never typed, and so NOT in
@@ -290,14 +290,16 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
   invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
-  /stuck and the lines that reach staff, /helpme and /report (Patrick,
-  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y and
-  /ooc, with /roll (#1639), and /needs, the needs bars as a line of text
+  /help, every command they can type (Patrick, 23 December, #10369), /stuck
+  and the lines that reach staff, /helpme and /report (Patrick,
+  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y,
+  /ooc, /p, /f and /b, with /roll (#1639), and /needs, the needs bars as a line of text
   for somebody who hid them (Patrick, 11 October, #2267). Everything else
   anybody does is a key, a prompt or a panel, and the help panel names
   those. /me, /do, /w, /s, /y and /ooc are said by the voice service and
   never reach this server (#4238), so they are named here and are not in WORDS. /need is
-  /needs and is not named twice. docs/systems/commands.md has the same list.
+  /needs and is not named twice. docs/systems/commands.md has the same list,
+  and command-tools.ts says what each one does.
 */
 // Not /plot, /plant or /claim: a farm is worked and claimed at the plot, and
 // a building at its door, with the line under the crosshair (#1636, #1637).
@@ -310,10 +312,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
 // lines (#1630). Not /friend, /mute, /hidename, /trade, /yes and /no: Y, H and
 // L on the look prompt, the P panel, the trade window and the prompt's Accept
 // and Refuse send them (#1628). Not /merchant: E on a trader opens its panel.
-// Not /help: the help is a panel (#1633). Not /where: a dev's and a tester's
-// tool, answered for them alone (#1633).
+// Not /where: a dev's and a tester's tool, answered for them alone (#1633).
 // /stuck, /helpme and /report are the one thing a person in trouble must be
 // able to find (#414).
-const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
-                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
+const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
+                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/f', '/b', '/roll', '/needs', '/dungeons'];
 

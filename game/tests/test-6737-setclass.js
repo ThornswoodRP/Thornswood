@@ -132,8 +132,8 @@ for (const server of ['dev', 'main']) {
     P.canDo(state(tester), 'loot') && !P.canDo(state(tester), 'mine'));
   const roleHelp = box.__thornswoodCommandTools;
   yes(server + ': playtest help lists self setclass, and admin help adds targeting',
-    roleHelp.help('playtester').filter(h => h.word === '/setclass').every(h => !h.syntax.includes('for <person>')) &&
-    roleHelp.help('admin').some(h => h.word === '/setclass' && h.syntax.includes('for <person>')));
+    roleHelp.list(1000).filter(h => h.word === '/setclass').every(h => !h.syntax.includes('for <person>')) &&
+    roleHelp.list(1004).some(h => h.word === '/setclass' && h.syntax.includes('for <person>')));
   command(tester, '/setclass miner');
   command(tester, '/setclass hunter');
   command(tester, '/setclass miner');

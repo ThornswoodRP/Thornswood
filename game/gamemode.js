@@ -26594,6 +26594,15 @@ log('gamemode loaded:',
       return !roles.length && doc.revision===0 && legacy(pid,tier);
     }catch(e){log('permission lookup failed',String(e));return false;}
   }
+  // Everything allows(pid, ...) answers from, as one string: the same string
+  // is the same rights (#10369).
+  function mark(pid) {
+    var facts=fresh(pid), roles=catalog(), legacyTiers=['playtester','staff','admin'];
+    var trusted=typeof g.__thornswoodPassTrusts!=='function'||!!g.__thornswoodPassTrusts(pid);
+    return JSON.stringify([trusted,error,doc.revision,roles.length>0,
+      facts&&roles.filter(r=>facts.roles.indexOf(r.name)!==-1).map(r=>[r.name,r.tier,!!r.council]),
+      legacyTiers.map(t=>[emergency(pid,t),legacy(pid,t)])]);
+  }
   function canStaff(pid) {
     return fields.some(f=>allows(pid,f[0],'staff'))||council(pid);
   }
@@ -26697,7 +26706,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
+  g.__thornswoodStaffPermissions={allows,mark,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -75735,9 +75744,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
                '/where',
-               // The help is a panel, on its own key and on Help on the K, P
-               // and J panels (#1633). Typed out of habit, these two answer
-               // where it is (helpLine), and nothing tells anybody to type them.
+               // Every command the person can type, from the one list in
+               // command-tools.ts (#10369). The help itself is a page of the
+               // Esc menu (#1633).
                '/help', '/commands',
                // Asking staff for help and reporting somebody; see the asking
                // staff block at the end of this file.
@@ -75907,8 +75916,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                '/furniture',
                // Built dungeons (the Server Mechanics package, 14 Dec 2026):
                // /dungeons alone opens the dungeon panel, and its buttons
-               // send the rest. Not in PLAYER_WORDS until Patrick says where
-               // the panel's own button goes. See the dungeons block.
+               // send the rest. In PLAYER_WORDS because typing it is the only
+               // way in for most people (#10369). See the dungeons block.
                '/dungeons',
                // Hair dye (#2675): the Hair dye page of K and Dye hair under
                // Near you on P send it, never typed, and so NOT in
@@ -75999,14 +76008,16 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
   invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
-  /stuck and the lines that reach staff, /helpme and /report (Patrick,
-  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y and
-  /ooc, with /roll (#1639), and /needs, the needs bars as a line of text
+  /help, every command they can type (Patrick, 23 December, #10369), /stuck
+  and the lines that reach staff, /helpme and /report (Patrick,
+  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y,
+  /ooc, /p, /f and /b, with /roll (#1639), and /needs, the needs bars as a line of text
   for somebody who hid them (Patrick, 11 October, #2267). Everything else
   anybody does is a key, a prompt or a panel, and the help panel names
   those. /me, /do, /w, /s, /y and /ooc are said by the voice service and
   never reach this server (#4238), so they are named here and are not in WORDS. /need is
-  /needs and is not named twice. docs/systems/commands.md has the same list.
+  /needs and is not named twice. docs/systems/commands.md has the same list,
+  and command-tools.ts says what each one does.
 */
 // Not /plot, /plant or /claim: a farm is worked and claimed at the plot, and
 // a building at its door, with the line under the crosshair (#1636, #1637).
@@ -76019,12 +76030,11 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
 // lines (#1630). Not /friend, /mute, /hidename, /trade, /yes and /no: Y, H and
 // L on the look prompt, the P panel, the trade window and the prompt's Accept
 // and Refuse send them (#1628). Not /merchant: E on a trader opens its panel.
-// Not /help: the help is a panel (#1633). Not /where: a dev's and a tester's
-// tool, answered for them alone (#1633).
+// Not /where: a dev's and a tester's tool, answered for them alone (#1633).
 // /stuck, /helpme and /report are the one thing a person in trouble must be
 // able to find (#414).
-const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
-                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
+const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
+                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/f', '/b', '/roll', '/needs', '/dungeons'];
 
 // ---------------------------------------------------------------------------
 // A teleport that actually teleports.
@@ -77315,24 +77325,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
 
     return 'journal: new, title, page, share, unshare, drop, list.';
-  }
-
-  /*
-    WHERE THE HELP IS, and the commands people still type (#1633). The answer
-    to /help and /commands, and the end of the answer to a word nobody has.
-
-    The help is the Help tab of the Esc menu. The commands are PLAYER_WORDS, the one list,
-    and nothing else. A tester or dev is told their own as well, and nobody
-    else is: naming /tp to somebody it then refuses was the first thing a new
-    person learned about this server.
-  */
-  function helpLine(profileId) {
-    return 'Help is in the Esc menu: press Escape, then Help. Typed in the chat: ' + PLAYER_WORDS.join(', ') + '.' +
-           (isPlaytester(profileId)
-             ? ' You are ' + roleOf(profileId) + ': /tp <place> moves you and /tp on ' +
-               'its own lists the places, /give and /spawn make things, and /where ' +
-               'says where you stand.'
-             : '');
   }
 
   function handle(cmd) {
@@ -79014,25 +79006,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
 
     /*
-      ------------------------------------------------------------- /help
-
-      THE HELP IS A PANEL (#1633). Patrick, 4 October: no chat commands for
-      anything people do. It was a menu and six topics typed into the chat,
-      each written as commands; it is the help panel now,
-      game/ui/thornswood-help.js, the Help tab of the Esc menu,
-      which opens without the chat and names every key
-      as that machine has it bound. Nothing tells anybody to type /help.
-
-      Somebody who types it anyway, out of habit, is told where the panel is
-      and the commands that are still typed, the same line a word nobody has
-      ends with (helpLine), so the two cannot drift apart.
+      EVERY COMMAND THIS PERSON CAN TYPE (Patrick, 23 December, #10369), from
+      the one list in command-tools.ts, and /help <command> for one of them.
+      How the world works is not here: that is Help in the Esc menu (#1633).
     */
     if (word === '/help' || word === '/commands') {
-      toProfile(profileId, helpLine(profileId));
-      if (commandTools && actorId && isPlaytester(profileId)) {
-        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
-        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
-      }
+      commandTools.answer(profileId, parts[1]).forEach(function (line) { toProfile(profileId, line); });
       return;
     }
 
@@ -79055,12 +79034,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
       This used to end "and /tp <place> for a playtester" to everybody,
       including everybody who is not one, so the first thing a new person
-      learned about this server was a command that answers "no". /help two
-      lines up has always filtered correctly; this simply forgot to. Since
-      #1633 both are helpLine: where the help panel is, and the commands
-      people still type, with a tester's own named to a tester alone.
+      learned about this server was a command that answers "no". It names no
+      command but /help now, which lists that person's own.
     */
-    toProfile(profileId, 'No command called ' + word + '. ' + helpLine(profileId));
+    toProfile(profileId, 'No command called ' + word + '. /help lists yours.');
   }
 
   /*
@@ -96305,6 +96282,7 @@ module.exports = {
     the same two of theirs.
   */
   var JOURNAL_PROPERTY = 'thornswoodSocialJournals';
+  var COMMANDS_PROPERTY = 'thornswoodSocialCommands';
 
   /** The profiles this person shares a journal or a page with, once a pass. */
   function sharesOf(actorId) {
@@ -96659,9 +96637,37 @@ module.exports = {
   var panelAt = {};
   var journalsWas = {};
   var journalsAt = {};
+  var commandsWas = {};
+  var commandsAt = {};
+
+  /*
+    What the chat box suggests while somebody types (#10369): the commands
+    they can run, from command-tools.ts. Sent when their rights move, as a
+    join pass or a staff role arriving moves them, and with every resend.
+  */
+  function commandsScript() {
+    return [
+      '(function(){',
+      '  var v = ctx.value, st = ctx.state;',
+      '  if (!v || !Array.isArray(v.rows) || !st || st.thornswoodCommandsAt === v.at) { return; }',
+      '  st.thornswoodCommandsAt = v.at;',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodCommands=" + JSON.stringify(v.rows) + ";");',
+      '})();'
+    ].join('\n');
+  }
+  function pushCommands(actorId, force) {
+    var tools = g.__thornswoodCommandTools, pid = profileOf(actorId);
+    var mark = pid + '|' + tools.mark(pid);
+    if (!force && commandsWas[actorId] === mark) { return; }
+    var at = Math.max(Date.now(), (commandsAt[actorId] || 0) + 1);
+    mp.set(actorId, COMMANDS_PROPERTY, { at: at, rows: tools.list(pid) });
+    commandsWas[actorId] = mark;
+    commandsAt[actorId] = at;
+  }
 
   /** Push changes, or resend after a panel opens or mounts (#1275). */
   function push(actorId, force) {
+    try { pushCommands(actorId, force); } catch (e) { slog('commands:', e); }
     var v;
     try { v = view(actorId); } catch (e) { return; }
     var sig = JSON.stringify(v);
@@ -96691,11 +96697,11 @@ module.exports = {
 
   /*
     WHAT A GAME WAS SENT ENDS WITH ITS CONNECTION (#8157). nearWas, partyWas,
-    panelWas and journalsWas say what each person's game was last sent, so a
-    pass writes only what changed. The engine forgets the four session
+    panelWas, journalsWas and commandsWas say what each person's game was last sent, so a
+    pass writes only what changed. The engine forgets the five session
     properties when that game's connection ends, so a person on a new
     connection, back after a logoff or a quick relog that no pass saw, has
-    been sent nothing: their four marks go and the pass sends everything.
+    been sent nothing: their five marks go and the pass sends everything.
     A connection is the user and the network's id for it (join-pass.ts reads
     it the same way); one that cannot be read is left as it was.
   */
@@ -96720,6 +96726,7 @@ module.exports = {
       delete partyWas[all[i]];
       delete panelWas[all[i]];
       delete journalsWas[all[i]];
+      delete commandsWas[all[i]];
     }
   }
 
@@ -96753,6 +96760,7 @@ module.exports = {
         delete sentOn[sentActor];
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
+        delete commandsWas[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -96784,9 +96792,9 @@ module.exports = {
   // ----------------------------------------------------------- properties --
 
   /*
-    THE FOUR VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
-    list, the party list, the P panel and the journals are built from what is
-    live, the last of them carrying the pages other people share with this
+    THE FIVE VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
+    list, the party list, the P panel, the commands and the journals are built
+    from what is live, the last of them carrying the pages other people share with this
     person right now. As ordinary properties the engine saved each with the
     character, so after a logoff the saved view kept a friend's page through
     an unshare, an unfriend or the friend's deletion request, until the next
@@ -96824,6 +96832,13 @@ module.exports = {
       updateOwner: panelScript(), updateNeighbor: ''
     });
   } catch (e) { }
+
+  try {
+    mp.makeProperty(COMMANDS_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      updateOwner: commandsScript(), updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
 
   try {
     mp.makeProperty(JOURNAL_PROPERTY, {
@@ -100042,12 +100057,14 @@ module.exports = {
 })();
 // ==== end thornswood stuck ====
 
-// Registered playtest/admin tools and their role-specific help (#6731).
+// Every command a person can type, in one list: /help, the chat box's
+// suggestions and the staff lists all read it (#6731, #10369).
 // Only modules loaded by the server can register an implemented command.
 (function () {
   'use strict';
   var g = globalThis;
   var levels = { playtester: 1, staff: 2, admin: 3 };
+  var refresh = 0;
   var modules = Object.create(null), routes = Object.create(null), entries = [];
 
   function register(id, definition) {
@@ -100065,7 +100082,7 @@ module.exports = {
         throw new Error('Command help needs a unique command, a known role, syntax and a description.');
       }
       own[entry.word + '|' + entry.role] = true;
-      return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text };
+      return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text, page: entry.page === true };
     });
     modules[id] = definition.command;
     added.forEach(function (entry) {
@@ -100075,6 +100092,7 @@ module.exports = {
       entries.push(entry);
       if (WORDS.indexOf(entry.word) === -1) { WORDS.push(entry.word); }
     });
+    refresh++;
   }
 
   function command(cmd, word, parts, pid, actorId) {
@@ -100088,53 +100106,139 @@ module.exports = {
     return true;
   }
 
-  function help(role) {
-    var level = levels[role] || 0;
-    return entries.filter(function (entry) { return levels[entry.role] <= level; })
-      .map(function (entry) { return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text }; });
-  }
-  g.__thornswoodCommandTools = { register: register, command: command, help: help };
+  /*
+    WHAT ANYBODY CAN TYPE is PLAYER_WORDS (chat-commands.ts), in its order;
+    this says what each one does. more is the other spellings the server
+    answers.
+  */
+  var about = {
+    '/help': { more: ['/commands'], syntax: '/help [command]', text: 'Your commands, or how to use one.' },
+    '/stuck': { syntax: '/stuck', text: 'Get out of a wedged spot.' },
+    '/helpme': { more: ['/help-me'], syntax: '/helpme <what>', text: 'Ask staff for help.' },
+    '/report': { syntax: '/report <person> <what>', text: 'Report somebody to staff.' },
+    '/me': { syntax: '/me <what you do>', text: 'Do something.' },
+    '/do': { syntax: '/do <what is there>', text: 'Describe the scene.' },
+    '/w': { more: ['/whisper'], syntax: '/w <words>', text: 'Whisper.' },
+    '/s': { more: ['/shout'], syntax: '/s <words>', text: 'Shout.' },
+    '/y': { more: ['/yell'], syntax: '/y <words>', text: 'Shout.' },
+    '/ooc': { more: ['/o'], syntax: '/ooc <words>', text: 'Talk out of character.' },
+    '/p': { syntax: '/p <words>', text: 'Talk to your party.' },
+    '/f': { syntax: '/f <words>', text: 'Talk to your faction or court.' },
+    '/b': { syntax: '/b <words>', text: 'Talk to your business.' },
+    '/roll': { more: ['/r'], syntax: '/roll [dice]', text: 'Roll dice: 20, 6x3 or 3d6.' },
+    '/needs': { more: ['/need'], syntax: '/needs', text: 'Your hunger, thirst, rest and warmth.' },
+    '/dungeons': { syntax: '/dungeons', text: 'Build a dungeon.' }
+  };
+  var anybody = PLAYER_WORDS.map(function (word) { return Object.assign({ word: word }, about[word]); });
 
-  // These predate the module catalog and are implemented by the existing
-  // router/staff blocks. Their canonical detailed reference is the guide.
-  var legacy = [
-    { role: 'playtester', syntax: '/give <item> [count]', text: 'Give yourself an item; for example /give iron ore 5.' },
-    { role: 'playtester', syntax: '/spawn <creature> [count] [keep]', text: 'Spawn nearby; for example /spawn troll 2.' },
-    { role: 'playtester', syntax: '/tp <place>, /goto <place>', text: 'Move yourself; for example /tp whiterun.' },
-    { role: 'playtester', syntax: '/where', text: 'Read your current location and facing.' },
-    { role: 'staff', syntax: '/silence <person> [length] [why], /unsilence <person>', text: 'Silence or restore speech.' },
-    { role: 'staff', syntax: '/freeze <person> [why], /unfreeze <person>', text: 'Hold someone in place or release them.' },
-    { role: 'staff', syntax: '/to <place or person>, /to <person> <place, person or here>', text: 'Move yourself or someone else. Use their name or #number, for example /to #123456789 Whiterun.' },
-    { role: 'staff', syntax: '/testroom, /testroom back', text: 'On Dev, visit the test room or return to the spot you left.' },
-    { role: 'staff', syntax: '/goto <person>, /bring <person>, /tp <person> <place or person>', text: 'Move yourself to someone, bring them to you, or send them somewhere.' },
-    { role: 'staff', syntax: '/give <person> <item> [count], /spawnat <person> <creature> [count]', text: 'Give items or spawn nearby.' },
-    { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
-    { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
-    { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
-    { role: 'staff', syntax: '/banish <person> <realm> <length> <why>, /unbanish <person>', text: 'Hold one character in the Misty Grove or Pelagius\' Mind for a set time, or end it.' },
-    { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
-    { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
-    { role: 'admin', syntax: '/watchtrade <person>', text: 'Watch the trade they are in. Each watch is on the staff record.' },
-    { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
-    { role: 'admin', syntax: '/embassy, /remnant', text: 'Read and manage the corresponding rolls.' }
+  // Implemented by the router and the staff blocks rather than registered.
+  // A row a form. key is the staff right it asks for where its word has none
+  // of its own in staff-permissions.ts, and on the one server that answers it.
+  var routed = [
+    { word: '/give', role: 'playtester', syntax: '/give <item> [count]', text: 'Give yourself an item: /give iron ore 5.' },
+    { word: '/spawn', role: 'playtester', syntax: '/spawn <creature> [count] [keep]', text: 'Spawn nearby: /spawn troll 2.' },
+    { word: '/tp', role: 'playtester', syntax: '/tp <place>', text: 'Move yourself: /tp whiterun. /tp lists places.' },
+    { word: '/goto', role: 'playtester', syntax: '/goto <place>', text: 'The same as /tp.' },
+    { word: '/where', role: 'playtester', syntax: '/where', text: 'Your location and facing.' },
+    { word: '/silence', role: 'staff', syntax: '/silence <person> [length] [why]', text: 'Stop their speech, 30 minutes if you give no length.' },
+    { word: '/unsilence', role: 'staff', syntax: '/unsilence <person>', text: 'Give their speech back.' },
+    { word: '/freeze', role: 'staff', syntax: '/freeze <person> [why]', text: 'Hold them in place.' },
+    { word: '/unfreeze', role: 'staff', syntax: '/unfreeze <person>', text: 'Release them.' },
+    { word: '/to', role: 'staff', syntax: '/to <place or person>', text: 'Move yourself.' },
+    { word: '/to', role: 'staff', syntax: '/to <person> <place, person or here>', text: 'Move them: /to #123456789 Whiterun.' },
+    { word: '/goto', role: 'staff', syntax: '/goto <person>', text: 'Move yourself to them.' },
+    { word: '/bring', role: 'staff', syntax: '/bring <person>', text: 'Move them to you.' },
+    { word: '/tp', role: 'staff', syntax: '/tp <person> <place or person>', text: 'Move them.' },
+    { word: '/testroom', role: 'staff', on: 'dev', syntax: '/testroom [back]', text: 'Go to the test room, or back.' },
+    { word: '/give', role: 'staff', syntax: '/give <person> <item> [count]', text: 'Give them an item.' },
+    { word: '/spawn', role: 'staff', syntax: '/spawn <creature> [count] on <person> [keep]', text: 'Spawn beside them.' },
+    { word: '/spawnat', role: 'staff', syntax: '/spawnat <person> <creature> [count] [keep]', text: 'Spawn beside them.' },
+    { word: '/despawn', role: 'staff', syntax: '/despawn', text: 'Remove the nearest spawned creature.' },
+    { word: '/warn', role: 'staff', syntax: '/warn <person> <why>', text: 'Warn them.' },
+    { word: '/kick', role: 'staff', syntax: '/kick <person> [why]', text: 'End their session.' },
+    { word: '/ban', role: 'staff', syntax: '/ban <person> <length> <why>', text: 'Ban this character: 30m, 2h, 3d, 1w or forever.' },
+    { word: '/unban', role: 'staff', syntax: '/unban <person>', text: 'Lift the ban on this character.' },
+    { word: '/banaccount', role: 'staff', syntax: '/banaccount <person> <length> <why>', text: 'Ban their whole account.' },
+    { word: '/unbanaccount', role: 'staff', syntax: '/unbanaccount <person>', text: 'Lift the ban on their account.' },
+    { word: '/banish', role: 'staff', syntax: '/banish <person> <realm> <length> <why>', text: 'Hold them in the Misty Grove or Pelagius\' Mind.' },
+    { word: '/unbanish', role: 'staff', syntax: '/unbanish <person>', text: 'End it.' },
+    { word: '/pk', role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; they play on only in the Soul Cairn.' },
+    { word: '/note', role: 'staff', syntax: '/note <person> <text>', text: 'Keep a staff note on them.' },
+    { word: '/hurt', role: 'staff', syntax: '/hurt <person> [what]', text: 'Their wounds, or give them one.' },
+    { word: '/unclaim', role: 'staff', syntax: '/unclaim <person> [property, farm, storage or all]', text: 'What they hold, or end that claim.' },
+    { word: '/book', role: 'staff', key: '', syntax: '/book reward <good> [gold or start]', text: 'What a good pays in guild work.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot add <name>', text: 'Put a fishing spot where you stand.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot remove <name>', text: 'Take one away.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot list', text: 'List them.' },
+    { word: '/watchtrade', role: 'admin', syntax: '/watchtrade <person>', text: 'Watch the trade they are in. It is logged.' },
+    { word: '/unpk', role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy', text: 'The embassy roll.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy add <name> [armed]', text: 'Put them on it.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy arm, disarm or remove <name>', text: 'Change or end their place.' },
+    { word: '/remnant', role: 'admin', key: 'world', syntax: '/remnant', text: 'The Thalmor remnant roll.' },
+    { word: '/remnant', role: 'admin', key: 'world', syntax: '/remnant add or remove <name>', text: 'Put them on it, or take them off.' }
   ];
+
+  // A row whose line a page of the Esc menu sends (page) is nobody's to type.
+  function typed() { return routed.concat(entries.filter(function (row) { return !row.page; })); }
+
+  // Asked the way authorizeTool asks it, so a command is named to exactly the
+  // people it then answers.
+  function may(pid, row) {
+    var policy = g.__thornswoodStaffPermissions, roles = g.__thornswoodCommandRoles;
+    if (row.on && row.on !== policy.realm()) { return false; }
+    var key = row.key === undefined ? policy.forCommand(row.word, [row.word]) : row.key;
+    return key ? policy.allows(pid, key, row.role) : !!roles[row.role](pid);
+  }
+  function rowsFor(pid) {
+    return anybody.concat(typed().filter(function (row) { return may(pid, row); }));
+  }
+
+  /** What the chat box suggests from: word, how it is used, what it does. */
+  function list(pid) {
+    return rowsFor(pid).map(function (row) { return { word: row.word, syntax: row.syntax, text: row.text }; });
+  }
+  /** Moves when list(pid) can: their rights, or a command registered since. */
+  function mark(pid) { return refresh + '|' + g.__thornswoodStaffPermissions.mark(pid); }
+
+  /*
+    THE ANSWER TO /help (#10369): every command this person can type, by who
+    it is for, each word once and in the lowest group that has it. /help
+    <command> is how that one is used.
+  */
+  function answer(pid, asked) {
+    var rows = rowsFor(pid);
+    if (asked) {
+      var word = '/' + String(asked).toLowerCase().replace(/^\/+/, '');
+      var of = rows.filter(function (row) { return row.word === word || (row.more && row.more.indexOf(word) !== -1); });
+      return of.length ? of.map(line) : ['You have no ' + word.slice(0, 30) + ' command. /help lists yours.'];
+    }
+    var seen = Object.create(null);
+    return [['', 'Yours'], ['playtester', 'Testing'], ['staff', 'Staff'], ['admin', 'Admin']].map(function (group) {
+      var words = rows.filter(function (row) { return (row.role || '') === group[0] && !seen[row.word] && (seen[row.word] = true); })
+        .map(function (row) { return row.word; });
+      return words.length ? group[1] + ': ' + words.join(' ') : '';
+    }).filter(Boolean).concat('/help <command> says how to use one. The rest is in Esc, Help.');
+  }
+  function line(row) { return row.syntax + ': ' + row.text; }
+
+  g.__thornswoodCommandTools = { register: register, command: command, answer: answer, list: list, mark: mark };
 
   function showHelp(cmd, word, parts, pid, actorId) {
     var role = word === '/adminhelp' ? 'admin' : word === '/staffhelp' ? 'staff' : 'playtester';
     var staff = g.__thornswoodStaff;
     if (parts.length !== 1) { staff.tell(pid, 'Usage: ' + word); return true; }
-    var title = role === 'admin' ? 'Admin commands' : role === 'staff' ? 'Staff commands' : 'Playtest commands';
-    staff.tell(pid, title + ': self-only playtest tools work on both Dev and Main.');
-    legacy.filter(function (entry) { return levels[entry.role] <= levels[role]; })
-      .concat(help(role)).forEach(function (entry) { staff.tell(pid, entry.syntax + ': ' + entry.text); });
+    staff.tell(pid, role === 'admin' ? 'Admin commands' : role === 'staff' ? 'Staff commands' : 'Playtest commands');
+    typed().filter(function (row) { return levels[row.role] <= levels[role] && may(pid, row); })
+      .forEach(function (row) { staff.tell(pid, line(row)); });
     return true;
   }
   register('help', {
     command: showHelp,
     help: [
-      { word: '/testhelp', role: 'playtester', syntax: '/testhelp', text: 'Show your self-only test commands.' },
-      { word: '/staffhelp', role: 'staff', syntax: '/staffhelp', text: 'Show the staff moderation commands.' },
-      { word: '/adminhelp', role: 'admin', syntax: '/adminhelp', text: 'Show the admin commands and the lower tiers.' }
+      { word: '/testhelp', role: 'playtester', syntax: '/testhelp', text: 'How each testing command is used.' },
+      { word: '/staffhelp', role: 'staff', syntax: '/staffhelp', text: 'How each staff command is used.' },
+      { word: '/adminhelp', role: 'admin', syntax: '/adminhelp', text: 'How every command is used.' }
     ]
   });
 })();
@@ -100223,7 +100327,7 @@ module.exports = {
       command: command,
       help: [{ word: '/rename', role: 'admin',
         syntax: '/rename self <newname> | /rename <person> <newname>',
-        text: 'Renames the same saved character. Names use 1 to 60 characters: letters, numbers, spaces, apostrophes, hyphens or periods.' }]
+        text: 'Rename a character.' }]
     });
   }
 })();
@@ -102890,9 +102994,9 @@ module.exports = {
   g.__thornswoodCommandTools.register('repair', {
     command: command,
     help: [{ word: '/repairgear', role: 'playtester', syntax: '/repairgear',
-      text: 'Repair your carried equipment below 100% for testing, preserving stronger pieces and every item extra.' },
+      text: 'Repair what you carry.' },
       { word: '/repairgear', role: 'admin', syntax: '/repairgear for <person>',
-        text: 'Repair another character\'s carried equipment for testing.' }]
+        text: 'Repair what they carry.' }]
   });
 })();
 // ==== end thornswood equipment testing repair ====
@@ -103170,18 +103274,18 @@ module.exports = {
   var tools = g.__thornswoodCommandTools;
   if (tools && tools.register) {
     tools.register('progression', { command: command, help: [{ word: '/rankup', role: 'playtester',
-      syntax: '/rankup class|profession [school]', text: 'Advance your current class or profession by one rank.' },
+      syntax: '/rankup class|profession [school]', text: 'Go up one rank.' },
       { word: '/rankup', role: 'admin', syntax: '/rankup class|profession [school] for <person>',
-        text: 'Advance another character\'s current class or profession by one rank.' },
-      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your gathering class at Novice.' },
+        text: 'Take them up one rank.' },
+      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your class, at Novice.' },
       { word: '/setclass', role: 'admin', syntax: '/setclass <class> for <person>',
-        text: 'Change another character\'s gathering class at Novice.' },
+        text: 'Change theirs.' },
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
-        text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
+        text: 'Change your profession, at Novice.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+        text: 'Change theirs.' },
       {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
-        text:'Restore a free class or profession change, or return spent tree points.'}] });
+        text:'Give back a free change, or tree points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====
@@ -103725,8 +103829,8 @@ module.exports = {
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [
-      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina, stand you up if you are down, and clear your wounds and diseases, for testing.' },
-      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal another character: their vitals, the down, their wounds and diseases, without undoing death or an agreed loss.' }
+      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Heal yourself, wounds and diseases too.' },
+      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal them. Agreed losses stay.' }
     ]
   });
 })();
@@ -106202,9 +106306,9 @@ module.exports = {
   g.__thornswoodCommandTools.register('setneeds', {
     command: command,
     help: [{ word: '/setneeds', role: 'playtester', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100>',
-      text: 'Set one of your needs for testing. Food, drink and rest are full at 100; temperature is comfortable at 50.' },
+      text: 'Set a need. 100 is full; 50 is a comfortable temperature.' },
       { word: '/setneeds', role: 'admin', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100> for <person>',
-        text: 'Set one need on another character for testing.' }]
+        text: 'Set theirs.' }]
   });
 })();
 // ==== end thornswood needs testing tools ====
@@ -106411,9 +106515,9 @@ catch(error) { log('Shared resource stock could not start: '+error); }
   g.__thornswoodCommandTools.register('inspect', {
     command: command,
     help: [{ word: '/inspect', role: 'playtester', syntax: '/inspect',
-      text: 'Read your own recorded gameplay state without changing it.' },
+      text: 'Read your own record.' },
       { word: '/inspect', role: 'admin', syntax: '/inspect for <person>',
-        text: 'Read another character\'s recorded gameplay state without changing it.' }]
+        text: 'Read theirs.' }]
   });
 })();
 // ==== end thornswood gameplay inspection ====
@@ -107046,7 +107150,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   g.__thornswoodPersonTeleport={command:command};
   g.__thornswoodCommandTools.register('person-teleport',{command:command,
-    help:[{word:'/tpto',role:'playtester',syntax:'/tpto <person>',text:'Teleport yourself to an online person; restraints still apply.'}]});
+    help:[{word:'/tpto',role:'playtester',syntax:'/tpto <person>',text:'Move yourself to somebody.'}]});
 })();
 // NPC POPULATION POLICY BEGIN
 /*
@@ -113784,12 +113888,12 @@ function questItemBlocked(baseId) {
   g.__thornswoodCommandTools.register('scene-tools',{
     command:function(cmd,word,parts,pid,actor){return command(cmd,word,parts.slice(1),pid,actor);},
     help:[
-      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Toggle collision-free flight for yourself; restraints still apply.'},
-      {word:'/phase',role:'playtester',syntax:'/phase',text:'Move a short distance forward within this cell; restraints still apply.'},
-      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Toggle god mode or its optional movement speed boost.'},
-      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show your character.'},
-      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Clear your alcohol and drug effects without removing injuries or disease.'},
-      {word:'/killall',role:'admin',syntax:'/killall',text:'End up to 40 nearby ordinary hostile NPCs; people and protected actors are excluded.'}
+      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Fly through anything.'},
+      {word:'/phase',role:'playtester',syntax:'/phase',text:'Step forward through a wall.'},
+      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Take no harm, or move faster too.'},
+      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show yourself.'},
+      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Sober up.'},
+      {word:'/killall',role:'admin',syntax:'/killall',text:'Kill up to 40 hostile NPCs near you.'}
     ]
   });
 })();
@@ -113888,7 +113992,7 @@ function questItemBlocked(baseId) {
   g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,detachedReady:detachedReady,active:isActive};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
-    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch an online character. Close the staff menu to end observation.'}]
+    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch somebody. Close the menu to stop.'}]
   });
   g.__thornswoodObservationTimer=setInterval(guard('staff observation lease',tick),1000);
 })();
@@ -115087,7 +115191,7 @@ function questItemBlocked(baseId) {
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+");if(window.thornswoodLoadscreen)window.thornswoodLoadscreen.staff("+JSON.stringify(d.text)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons|worldevents> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',page:true,role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons|worldevents> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
@@ -117865,7 +117969,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
         },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
-          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
+          text:'Set the wait after leaving guild work, or what a kill job pays.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});
@@ -119067,7 +119171,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     return true;
   }
   g.__thornswoodCommandTools.register('staff-guild', { command: command,
-    help: [{ word: '/staffguild', role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
+    help: [{ word: '/staffguild', page: true, role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
   g.__thornswoodStaffGuild = { command: command, describe: describe, page: page };
 })();
 // ==== end thornswood staff guild page ====
@@ -119366,7 +119470,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     }
   };
   g.__thornswoodCommandTools.register('staff-quests', { command: command,
-    help: [{ word: '/staffquests', role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
+    help: [{ word: '/staffquests', page: true, role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
 })();
 // ==== end thornswood staff quests page ====
 // ==== thornswood thalmor patrols ====
