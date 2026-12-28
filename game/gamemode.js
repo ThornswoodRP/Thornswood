@@ -56417,8 +56417,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     half sides, since a creature turns; both are times the race's height and
     rounded up. A record that is a list has the biggest of what it gives:
     the large frostbite spider (1.2 times), a draugr woman, a dragon priest
-    for the Overlord's height. scripts/dev/List-ModelNodes.py --models
-    "Actors\Troll\Character Assets\skeleton.nif" reads one again.
+    for the Overlord's height.
   */
   var MONSTERS = {
     frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 98, height: 129 },
