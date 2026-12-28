@@ -715,7 +715,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }

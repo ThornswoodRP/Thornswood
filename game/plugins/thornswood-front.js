@@ -1086,7 +1086,6 @@
   }
   setMenuPhase(0);
   let menuAt = 0;
-  const loadedAt = Date.now();
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -1309,8 +1308,9 @@
       shows it when ShowAtStart is off.
     */
     if (menuPhase === 0) {
-      // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
-      if (now - loadedAt < 100) { return; }
+      // The plugin can start with a world already up. Its first update
+      // may follow this tick, so do not open the selector over that world.
+      if (!menuAgain && globalThis.__thornswoodInWorld) { setMenuPhase(9); return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
       try {
         sp.browser.setVisible(true);
@@ -1321,6 +1321,10 @@
         return;
       }
       setMenuPhase(1); menuAt = now; menuAsked = 0;
+      // The page can already be on screen. Give it focus and its first
+      // answer together, on the first tick that can take a pick (#7763).
+      T.claimFocus('select', true);
+      menuWatch(now, true);
       log('menu: showing the page and asking where it is');
       return;
     }
@@ -1390,6 +1394,9 @@
     if (has === 'select') {
       try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
       setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
+      // A script sent before OnLoadEnd is silently dropped. This reply
+      // proves the page can receive one, even if its own ready word was lost.
+      menuWatch(menuAt, true);
       log('menu: the page is ours and the choice is up');
       return;
     }
@@ -2390,14 +2397,13 @@
     whoever happened to be lit. A page has no way to ask who has the keyboard.
     sp.win32.foregroundWindow does. So it is asked once a second here and the
     answer is handed to the page, which swallows every key while the game is
-    behind something else. A client with no win32 is never told and the page
-    keeps what it did before. Once a second and not four times, because this
-    is a Windows call and the page starts out swallowing keys anyway: the only
-    thing a slower answer costs is a moment before the keys of somebody really
-    at the game start working.
+    behind something else. The first answer also tells the page the front
+    can take a click (#7763). At the opening handshake, answer even if
+    Windows could not be asked, without granting the keyboard. After that
+    ask once a second, not on every tick.
   */
-  function menuWatch(now) {
-    if (now - menuFgAt > 1000) {
+  function menuWatch(now, opening) {
+    if (opening || now - menuFgAt > 1000) {
       menuFgAt = now;
       let fg = null;
       try {
@@ -2405,13 +2411,13 @@
           fg = sp.win32.foregroundWindow();
         }
       } catch (e) { fg = null; }
-      if (fg) {
-        const here = !!fg.isGame;
+      if (fg || opening) {
+        const here = !!(fg && fg.isGame);
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.keys(' +
              (here ? 'true' : 'false') + ');}catch(e){}');
         // Said when it changes and never on the repeats, so the log shows
         // when somebody left the game and came back and nothing else.
-        if (menuFgWas !== here) {
+        if (fg && menuFgWas !== here) {
           menuFgWas = here;
           log('menu: the keys are going to', here ? 'the game' : ('another window (' + (fg.exe || fg.title || 'unnamed') + '), so the choice page ignores them'));
         }
@@ -10624,6 +10630,8 @@
     // silence watch above; the alive beats are not written down, the rest are.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
+      // The page mounted after our first tick or reloaded while choosing.
+      if (choiceUp() && what.indexOf('select:ready ') === 0) { menuWatch(menuBeatAt, true); }
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
@@ -11704,6 +11712,7 @@
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
+  let lightFingersKept = null;      // whether the character was last given Light Fingers' perk, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
   let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
   let spellLengthKept = null;       // what the client was last told, null until a view has said
@@ -11816,6 +11825,27 @@
     }
   }
 
+  /* Light Fingers: the steal window lists a ring or a necklace somebody is
+     wearing only to a thief with this perk (scripts/mods/content_records/
+     light_fingers.py). The server holds the take to the same rule. */
+  const LIGHT_FINGERS_PERK = 0x71d3ed;   // ThornswoodPerkLightFingers, by content_ids.py
+  function lightFingersNow() {
+    const on = !!perksHeld.lightfingers;
+    if (lightFingersKept === on) { return; }
+    lightFingersKept = on;
+    try {
+      const perk = sp.Perk.from(sp.Game.getFormFromFile(LIGHT_FINGERS_PERK, 'Thornswood-Content.esp'));
+      const me = sp.Game.getPlayer();
+      if (!perk) { log('perks: Thornswood-Content.esp has no Light Fingers perk, so a worn ring is not offered'); return; }
+      if (on) { me.addPerk(perk); } else { me.removePerk(perk); }
+      log('perks: Light Fingers ' + (on ? 'held, so a worn ring or necklace can be taken from a pocket' : 'not held'));
+    } catch (e) {
+      /* Said once and not retried: the next view that changes what is
+         held comes through here again. */
+      log('perks: could not set Light Fingers:', e);
+    }
+  }
+
   /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
      shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
   const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
@@ -11909,6 +11939,14 @@
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
 
+  /* A character comes into the world from a save that holds no perk and no
+     changed value, so what was put on the last one is put on again. */
+  sp.on('loadGame', guard('perks after a load', () => {
+    lightFingersKept = null;
+    swingSpeedKept = null;
+    perksDirty = perksSig !== null;
+  }));
+
   sp.on('update', guard('perks', () => {
     if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
       const me = sp.Game.getPlayer();
@@ -11920,6 +11958,7 @@
       packMuleNow();
       overchargeNow();
       spellLengthNow();
+      lightFingersNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;

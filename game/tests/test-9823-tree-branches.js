@@ -180,6 +180,10 @@ for (let i = 0; i < 3; i++) { two = P.spendPoint(two, 'dualwield').state; ride =
 yes('F three in Dual wield is 15% faster, three in Mounted 15% more from the saddle',
   JSON.stringify(P.hitModsOf(two)) === mods({ dualWieldSpeedMult: 1 + 0.05 * 3 }) &&
   JSON.stringify(P.hitModsOf(ride)) === mods({ mountedMult: 1 + 0.05 * 3 }));
+let thief = P.buyUnlock(withPoints(plain, 20), 'rob').state;
+for (let i = 0; i < 5; i++) thief = P.spendPoint(thief, 'pickpocket').state;
+yes('F Light Fingers tells the engine a worn ring may be taken',
+  JSON.stringify(P.hitModsOf(thief)) === mods({ pickpocketWornJewellery: 1 }), JSON.stringify(P.hitModsOf(thief)));
 yes('F the view carries the speed for the person\'s own game to swing at',
   C.forPanel(two, false, who).swingSpeed === 1 + 0.05 * 3 && C.forPanel(plain, false, who).swingSpeed === 1);
 C.writeState(who, tank, true);
