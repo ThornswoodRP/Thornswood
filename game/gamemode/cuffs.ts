@@ -765,10 +765,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   who caused it, which of the five, seconds, the spell,
                   enchantment or weapon). A handler changes the seconds by
                   writing the target's spellHoldSeconds; what it answers is
-                  not read. Nothing here hears it.
+                  not read. mp.onSpellHold is in the spell holds block.
     onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
                   #10535): (holder, caster, spell, how much was stopped, how
-                  much is left). It cannot refuse; nothing here hears it.
+                  much is left). It cannot refuse; mp.onWardHit is in the
+                  spell holds block.
     onWeaponPoisoned
                   Somebody put a poison from their pack on the weapon in
                   their hand (fork WeaponPoisonedEvent, #10529): (who, the

@@ -561,6 +561,18 @@ function pick(tracesFile, treeFile, commit, gate) {
   first failed, on the script that change added in scripts/ops, for the
   next pull request.
 
+  A TABLE OF AN OLDER SOURCE (#9569). When the gate hands the build's tables
+  that are of an older source (Get-ThornswoodStaleWrites: what a game step
+  builds from a changed tool, read or load order, and what reads it), a
+  harness that opens one of those and reads anything the change changed is
+  held back too, input or not. A game step reads the plugins in the load
+  order the records make, so a harness holding the gamemode to its table
+  reads no input itself: PR 10739 took 36 plugins out of
+  records/collection-dropped.json and changed the gamemode's crops, and
+  test-3141-world-produce.js and test-milk.js ran over main's harvests.json
+  and hunts.json, which still had theirs. Held back here, they still run in
+  the merge queue, over the build of the merge itself (queue-content.yml).
+
   The files it requires count because a harness reads the build through
   them, and so does test code it names by its path and runs or compiles
   itself, not by require (#7819). test-merchant-role-stage.js reads the tables through
@@ -681,14 +693,22 @@ function chainWrites(text) {
   a traced content check that reads anything in, or lists, a folder that
   gains or loses a table is held back too.
 */
-function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
+function staleChecks(map, gate, base, head, writes, inputs, builtWrites, staleWrites) {
   const files = [...head.keys()];
   const checks = contentChecks(map, gate, files, writes);
-  const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
+  const all = changesBetween(base, head);
+  const changed = all.filter(c => under(c.path, inputs));
   const out = { run: [], why: {}, changed: changed.length };
   if (!changed.length) { return out; }
   const opens = new Set(select({ map: map, gate: checks.run, restat: false, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files }).run);
   const reach = select({ map: map, gate: checks.run, restat: false, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  // A table of an older source (staleWrites, Get-ThornswoodStaleWrites) held
+  // to anything this change changed, input or not: the gamemode's lists of
+  // what grows against harvests.json, where the old build still has the 36
+  // plugins revision 7 took out (#9569). Such a harness need read no input
+  // itself, as the plugins come to the step by the load order.
+  const opensOld = staleWrites ? select({ map: map, gate: checks.run, restat: false, changes: writtenFiles(staleWrites, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files }) : { run: [], why: {} };
+  const reachAll = staleWrites ? select({ map: map, gate: checks.run, restat: false, changes: all, baseFiles: [...base.keys()], headFiles: files }) : { run: [], why: {} };
   const named = (list) => (list || []).filter(w => path.extname(w));
   const among = (list, w) => list.some(x => lower(x) === lower(w));
   const had = named(builtWrites), has = named(writes);
@@ -742,7 +762,9 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   for (const n of checks.run) {
     const h = entryOf(map, n);
     if (h && !h.always) {
-      const by = opens.has(n) && reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
+      const old = opensOld.run.indexOf(n) >= 0 && reachAll.run.indexOf(n) >= 0
+        ? 'the build made that table of an older source, beside what this change changed (' + reachAll.why[n] + ')' : '';
+      const by = opens.has(n) && reach.run.indexOf(n) >= 0 ? reach.why[n] : old || beside(h);
       if (by) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + by; }
       continue;
     }
@@ -958,8 +980,9 @@ function cli() {
     console.log(`wrote the map of ${c.slice(0, 8)} into ${e}: ${r.counts.traced} harnesses traced here, ${r.counts.carried} carried from the map of ${r.from ? r.from.slice(0, 8) : 'nothing'} (the change cannot reach them), ${r.counts.always} always run (reached and not traced here)` + (r.platforms ? '; its platforms file carried' : '; no platforms file, so a pull request runs every harness on Windows'));
   } else if ((cmd === 'checks' || cmd === 'stale') && a && b && c && d && e && process.argv[8] && (cmd === 'checks' || process.argv[9])) {
     // checks <map> - <commit> <gate.txt> <writes.txt> <out.txt>
-    // stale  <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>
+    // stale  <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt> [<stale writes.txt>]
     //   <built> the commit the newest content build was built from, fetched
+    //   <stale writes.txt> the build's tables of an older source (Get-ThornswoodStaleWrites)
     const map = loadMap(a, c);
     const gate = readGate(d), writes = readList(e);
     const head = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD']));
@@ -977,7 +1000,7 @@ function cli() {
         ? chainWrites(git(['show', rev + ':' + CHAIN]).toString()) : []);
       const ours = chainAt('HEAD');
       const builtWrites = writes.filter(w => ours.indexOf(w) < 0).concat(chainAt(b));
-      r = staleChecks(map, gate, built, head, writes, readList(process.argv[8]), builtWrites);
+      r = staleChecks(map, gate, built, head, writes, readList(process.argv[8]), builtWrites, process.argv[10] ? readList(process.argv[10]) : undefined);
       console.log(`${r.run.length} content checks read a content input changed since the build's ${b.slice(0, 8)} (${r.changed} changed), measured on the gate traced on ${c.slice(0, 8)}.`);
     }
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
