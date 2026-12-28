@@ -304,11 +304,12 @@ yes('3 what a dungeon names outside its rooms is there, taken out of the world (
 for (const f of wrongOutside) { console.log('      ' + hex(f)); }
 const roomIds = new Set(allRefs.filter(r => tier.declares(r) ||
   (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && tier.inCell(r, cellarCell))).map(r => r.fid));
-const markers = allRefs.filter(r => embassyMarker(r, edid));
+const { portMarker } = require('../../tests/port-markers');
+const markers = allRefs.filter(r => embassyMarker(r, edid) || portMarker(r, edid));
 const refs = allRefs.filter(r => !markers.includes(r) && !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
 const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds, ...markers.map(r => r.fid)]);
-yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, Imperial Embassy marker, or a dungeon tier\'s (' +
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, public map marker, or a dungeon tier\'s (' +
     roomIds.size + ' in ' + tier.copies.size + ' copied rooms, the lowest tiers\' own rooms, what they take out or lock and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);

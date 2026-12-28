@@ -81,6 +81,10 @@ Fast travel is off. The carriage and ferry mod is in the collection.
 The patch that keeps drivers out of the rebuilt gates is in the
 collection with it.
 
+On the map, look for Solitude Docks at the North Coast ferry and the
+Northern Maiden on the pier in Raven Rock. Both dock symbols are visible
+before your first visit. Go to the pier to buy passage (#4796).
+
 The server keeps the route list for 46 drivers: 19 standing village
 coach drivers, nine seated drivers in the hold capitals, the North Coast, Lake Honrich, Lake
 Ilinalta and Solstheim ferries, and the Northern Maiden between
