@@ -40,6 +40,17 @@
   main's build on its word (scripts\dev\Tested-Tree.js). A queue run that
   did not pass is never read, so its tree is one that landed on main.
 
+  A CANCELLED TRACE IS NOT WHOLE (#10808). gate-map.yml keeps gate-map from
+  its job "map" and keeps it again with <key>.platforms.json from its last
+  job, "platforms", which says which harnesses run on Linux. When the run
+  is cancelled before that job ends (its checkout stood ten minutes, its
+  time, in run 52381910743 on 28 Dec 2026), the artifact is the Windows half
+  alone, and a pull request reading it put all 1,683 of the gate's
+  harnesses it could reach on four Windows shares of about 3,776 s each,
+  past their 1,200 s, so the merge queue dropped it. A run that finished
+  with no Linux run still keeps a whole map, which says nothing of Linux; a
+  cancelled one is passed over, and the one before it is read.
+
   BEFORE #5183. Until #4983 an administrator task on the box traced each
   main build and main's build printed the map into its log (-Hand, gone with
   it), which this read back; since then no build ran on the box, no map was
@@ -127,6 +138,10 @@ foreach ($entry in $runs) {
         [string]$run.path -notmatch ('^\.github/workflows/' + [regex]::Escape($src.Workflow) + '(@|$)') -or [string]$run.head_repository.full_name -ne $Repository -or
         ($src.Workflow -eq 'build-pr.yml' -and [string]$run.conclusion -ne 'success')) {
         Say ('Passed over run ' + $run.id + ': it is ' + $run.path + ' on ' + $run.event + ' to ' + $run.head_branch + ' (' + $run.conclusion + '), not ' + $src.Says + '.')
+        continue
+    }
+    if ($src.Workflow -eq 'gate-map.yml' -and [string]$run.conclusion -eq 'cancelled') {
+        Say ('Passed over ' + $what + ': it was cancelled, so its map may lack the Linux half (A CANCELLED TRACE IS NOT WHOLE above).')
         continue
     }
     try {
