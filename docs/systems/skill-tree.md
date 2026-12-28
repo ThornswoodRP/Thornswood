@@ -14,6 +14,16 @@ into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
 
+## Contents
+
+- [Swimming](#swimming)
+- [Riding](#riding)
+- [What one point is worth](#what-one-point-is-worth)
+- [Combat, Magic and Stealth](#combat-magic-and-stealth)
+- [Where the points come from](#where-the-points-come-from)
+- [Changing a class or a profession](#changing-a-class-or-a-profession)
+- [Where this is](#where-this-is)
+
 ## Swimming
 
 Swim in heavy armour costs one skill point. Untrained characters take off
