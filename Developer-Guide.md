@@ -32,6 +32,8 @@ Each page is one task. A first day reads them in this order; a later day opens t
 
 ## Table of Contents
 
+### To make a change and release it
+
 - [Glossary](#glossary)
 - [Set up a machine](docs/guide/set-up-a-machine.md)
   - [On every PC](docs/guide/set-up-a-machine.md#on-every-pc)
@@ -101,6 +103,9 @@ Each page is one task. A first day reads them in this order; a later day opens t
   - [A hotfix](docs/guide/release-to-main.md#a-hotfix)
   - [How a release goes out](docs/guide/release-to-main.md#how-a-release-goes-out)
 - [After a pull request is merged](docs/guide/after-a-merge.md)
+
+### To look something up
+
 - [How the system fits together](docs/guide/the-system.md)
   - [What Thornswood is](docs/guide/the-system.md#what-thornswood-is)
   - [The pieces](docs/guide/the-system.md#the-pieces)
