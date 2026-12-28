@@ -61,6 +61,8 @@ const DRAGONSREACH = '165a3:Skyrim.esm', DUNGEON_JAIL = '4a376:Skyrim.esm', BREE
 const HEARTH = '13814:Skyrim.esm', CELLAR = '5d01d:Skyrim.esm', CELLAR_DOOR = '5d58a:Skyrim.esm';
 const BARRACKS = 'ef325:Skyrim.esm', FALKREATH_JAIL = 'ef324:Skyrim.esm', FALKREATH_JAIL_DOOR = 'ef3a1:Skyrim.esm';
 const DUNSTAD = '15282:Skyrim.esm', MIDDEN = '2bcd7:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm', STEAMSCORCH = '13901:Skyrim.esm';
+// Ustengrav got its tier after the claim rules, Fort Fellhammer had one before them.
+const USTENGRAV = '152aa:Skyrim.esm', FELLHAMMER = '15284:Skyrim.esm';
 const INN = '1605e:Skyrim.esm', TAMRIEL = '3c:Skyrim.esm';
 
 // ------------------------------------------------------------ T. the table --
@@ -253,9 +255,11 @@ const old = town('claim-rules-once', { claims: { [DUNSTAD]: claim(1000, 'Hulda')
   storage: {
     '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: TRIBUNE, label: 'Storage in the Tribune' }),
     '1ff001:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: HEARTH, label: 'Storage in the Frozen Hearth' }),
-    '1ff002:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: INN, label: 'Storage in the Bannered Mare' })
+    '1ff002:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: INN, label: 'Storage in the Bannered Mare' }),
+    '1ff003:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: USTENGRAV, label: 'Storage in Ustengrav' }),
+    '1ff004:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: FELLHAMMER, label: 'Storage in Fort Fellhammer' })
   }, funds: {}, notices: {}, steps: { jailRule: T0 } });
-const three = [[TRIBUNE, 3], [HEARTH, 4], [INN, 5]].map(r => old.chestAt(r[0], [0, 0, 0], [{ baseId: old.idOf(CHEESE), count: r[1] }]));
+const three = [[TRIBUNE, 3], [HEARTH, 4], [INN, 5], [USTENGRAV, 6], [FELLHAMMER, 8]].map(r => old.chestAt(r[0], [0, 0, 0], [{ baseId: old.idOf(CHEESE), count: r[1] }]));
 old.doorAt(doorInto(DUNSTAD), TAMRIEL, [120000, 0, 0]);
 const them = people(old);
 yes('G0 a server with claims from before the rules starts', old.boot());
@@ -267,8 +271,12 @@ yes('G2 storage in the Tribune and in the held inn ended, the other inn\'s stand
     Object.keys(Q().storage()).join() === '1ff002:Skyrim.esm' && old.count(three[2], old.idOf(CHEESE)) === 5);
 yes('G3 both chests are empty', !old.row(three[0]).inventory.entries.length && !old.row(three[1]).inventory.entries.length);
 old.arrive(them.BRENUIN);
+old.arrive(them.BRILL);
 old.run(30000);
 yes('G4 and Brenuin has what was in them (' + old.count(them.BRENUIN, old.idOf(CHEESE)) + ')', old.count(them.BRENUIN, old.idOf(CHEESE)) === 7);
+yes('G7 a chest in a dungeon that had no tier before the rules is given back too, whatever tier it has now',
+    !old.row(three[3]).inventory.entries.length && old.count(them.BRILL, old.idOf(CHEESE)) === 6);
+yes('G8 and one the dungeon rule had already opened keeps the dungeon\'s loot', old.count(three[4], old.idOf(CHEESE)) === 8);
 Q().claims()[DUNSTAD] = claim(1000, 'Hulda');
 const step = (Q().steps ? Q().steps() : old.readPrivate('property.json').steps).claimRules;
 Q().claimRulesOnce();
