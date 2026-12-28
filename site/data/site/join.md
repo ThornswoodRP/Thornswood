@@ -147,10 +147,11 @@ Vortex.
 Thornswood's animation, body and outfit files are built once by the team, so
 nothing is built on your computer. They come from https://thornswood.net once
 you are signed in with Discord: the first Play fetches them, and the first Play
-after an update fetches any that changed, before the game starts. If a box says a body in
-Thornswood's game folder is nude, the game does not start: press **Fix** on the
-Diagnostics page, which puts Thornswood's own files back, and the
-[help](/help) page says more.
+after an update fetches any that changed, before the game starts.
+
+If a box says a body in Thornswood's game folder is nude or cannot be read,
+the game does not start. Follow the instructions in the box. See [Help](/help)
+if you need to send a report to staff.
 
 Then the game loads to its main menu and lists your characters, with an empty
 slot for a new one. Pick one and you are in. There is no address to type and

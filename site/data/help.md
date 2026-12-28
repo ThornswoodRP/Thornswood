@@ -279,12 +279,12 @@ using it to get out of a fight or to travel can mean a warning or a ban.
 3. If you have a screenshot or a crash log, drag it into your ticket in the
    Discord, or say in the report that you have one. Where the logs are is below.
 
-If a box says a body in Thornswood's game folder is nude, the game does not
-start. Open **Diagnostics**, press **Scan** and then **Fix**, which puts
-Thornswood's own files back, and press Play, which fetches the animation, body
-and outfit files from thornswood.net again where they are not right. If
-it stops again, press **Build the report** on Diagnostics and drag the zip
-into a ticket in the Discord, or [report it](/report).
+If a box says a body in Thornswood's game folder is nude or cannot be read,
+the game does not start. Follow the instructions in the box. **Fix** on
+**Diagnostics** can only fetch a covered body if this release includes one
+that's missing from your game folder. If the box asks you to contact staff
+or you still can't start the game, press **Build the report** on Diagnostics
+and attach the zip to a Discord ticket, or [report it](/report).
 
 A launcher last opened before 26 September says it cannot read the update
 source, or never offers an update. Updates are asked for at thornswood.net now
