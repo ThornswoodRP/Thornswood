@@ -2,7 +2,7 @@
 
 ## What is built today
 
-`scripts\dev\Build-Backdrop.py` builds the backdrop from `launcher\art\thornswood-mainmenu-1535.png` into `game\menu\Mainmenuwallpaper.dds`. `scripts\release\Go.ps1` copies it into every game folder as `Data\textures\interface\objects\Mainmenuwallpaper.dds`, and Ship carries it.
+`scripts\dev\Build-Backdrop.py` builds the backdrop from `launcher\art\mainmenu.png` into `game\menu\Mainmenuwallpaper.dds`. `scripts\release\Go.ps1` copies it into every game folder as `Data\textures\interface\objects\Mainmenuwallpaper.dds`, and Ship carries it.
 
 ```
 Dimensions       4096 x 4096
@@ -18,7 +18,7 @@ The script crops the picture, centred, to the plane's drawn aspect, 1.4807558229
 
 `tests\test-menu-backdrop.js` is the check. It reads `game\menu\logo.nif` and holds the plate shape to the script: the plate as drawn is `ASPECT`, its V reaches texel row 3004 so `ROWS` is 3005, and its UVs map it flat. It reads the texture's header for the 13 level chain, the format and the exact size, and decodes the BC7 pixels to prove that the rows under the picture repeat the last picture row and that no texel of the top level is at or below the plate's alpha test. `scripts\dev\Check-Backdrop.ps1 -Game <folder>` reads a game folder's two logo meshes and its texture (size, levels, format) against the repo's, read only.
 
-Still open: the picture is 1535 x 1024, so the build enlarges it 2.70 times and the menu reads soft until the artist's 4466 x 3016 render is built (section A), and the questions in section E.
+Still open: the picture is 2233 x 1508, itself enlarged from a 1500 x 500 banner, so the build enlarges it 1.83 times more and the menu reads soft until the artist's 4466 x 3016 render is built (section A), and the questions in section E.
 
 ## How it got here
 
@@ -90,14 +90,14 @@ The build centre-crops to the exact aspect. A source wider than 1.4807558229 los
 
 ### What is in the repo today
 
-The picture the build uses by default since 20 Sep, read from its own header on 5 Oct:
+The picture the build uses by default since 27 Dec 2026 (#10483), which `scripts\dev\Build-Logo.py` enlarges from the artist's 1500 x 500 banner:
 
 ```
-launcher\art\thornswood-mainmenu-1535.png
-  1535 x 1024
+launcher\art\mainmenu.png
+  2233 x 1508
   bit depth 8, colour type 2, interlace 0
-  3,132,374 bytes
-  aspect 1.4990234
+  6,532,351 bytes
+  aspect 1.4807692
   chunks: IHDR 13, caBX 23650, 48 IDAT, IEND 0
   no gAMA, no iCCP, no sRGB chunk
 ```
@@ -371,7 +371,7 @@ What it needs: Windows (texconv is a Windows program), Pillow (`python -m pip in
 ### 5. The default paths
 
 ```python
-DEFAULT_SRC = REPO / "launcher" / "art" / "thornswood-mainmenu-1535.png"
+DEFAULT_SRC = REPO / "launcher" / "art" / "mainmenu.png"
 DEFAULT_OUT = MENU / "Mainmenuwallpaper.dds"          # game\menu
 ```
 

@@ -139,8 +139,7 @@
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
-                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
       conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
@@ -645,12 +644,13 @@
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted and
-        Alteration have no value the game sets, so they are not here and take
-        no point yet (waits, in TREE). Backstab and Conjuration take points
-        but are not here either: Backstab's is a hit mod (hitMods below), and
+        the game, where the client sets them. Dual wield and Mounted have no
+        value the game sets, so they are not here and take no point yet
+        (waits, in TREE). Backstab, Conjuration and Alteration take points but
+        are not here either: Backstab's is a hit mod (hitMods below),
         Conjuration's is how long a summon lasts, which the server sets
-        because it makes every summon (summonLength below, summons.ts).
+        because it makes every summon (summonLength below, summons.ts), and
+        Alteration's is how long its spells hold (spellLength below).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -825,6 +825,18 @@
       the same summon for the same time. summonLengthOf below.
     */
     summonLengthPerPoint: 0.05,
+
+    /*
+      HOW LONG AN ALTERATION SPELL HOLDS (#9823). The drawing's "+5%
+      alteration length": a point in Alteration is a twentieth more of the
+      time an Alteration spell that holds (one cast and let go, with an
+      effect that lasts a time) gives its effects. A spell's effects run on
+      the machine that runs the actor they land on, so the front plugin gives
+      your own machine the number (setCastDurationSchool in the engine fork)
+      and the server answers every cast with it for everybody else's
+      (lengthOf in the skill perks block). spellLengthOf below.
+    */
+    spellLengthPerPoint: 0.05,
 
     hitMods: {
       backstabPerPoint: 0.1,
@@ -2685,6 +2697,16 @@
     return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
   }
 
+  /**
+    How many times its usual time this character's Alteration spells that
+    hold, hold (#9823): 1 and a twentieth a point in Alteration, 1 for none.
+  */
+  function spellLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'alteration') && Number(s.tree.alteration)) || 0;
+    return n > 0 ? 1 + TUNING.spellLengthPerPoint * n : 1;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -2734,7 +2756,7 @@
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,

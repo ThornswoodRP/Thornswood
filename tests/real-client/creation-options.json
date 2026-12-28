@@ -1,5 +1,5 @@
 {
-  "about": "Every option of character creation, in the real game (#9531, #10405, #10406, #10411). A new character, Menu Check, goes through every race, both sexes, every tab and every row of the creation menu; each row must change the character. The finished face is then read again after creation and after logging in again, with pictures of the character as other people see it, two war paints are put on at once, and Menu Check is forgotten. The slot named Adventurer is never touched. The results lines option, tab, race and look hold it all.",
+  "about": "Every option of character creation, in the real game (#9531, #10405, #10406, #10411), and the numbers over other people's heads (#10240). A new character, Menu Check, goes through every race, both sexes, every tab and every row of the creation menu; each row must change the character. The finished face is then read again after creation and after logging in again, with pictures of the character as other people see it, two war paints are put on at once, and Menu Check is forgotten. The slot named Adventurer is never touched. The results lines option, tab, race and look hold it all.",
   "minutes": 60,
   "steps": [
     {
@@ -32,7 +32,7 @@
       "do": "page",
       "why": "a new character of the run's own, Menu Check, in an empty slot. One an earlier run left is forgotten first; with no slot empty, a character a run left behind under the name box's default and a number (Adventurer2) is. Adventurer itself, which the other runs play, and every character somebody named are never touched",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;function forget(c,name){c.querySelector('.bin').onclick({});var i=document.querySelector('#ts-select .forgetname');i.value=name;i.oninput();document.querySelector('#ts-select .forgetyes').onclick();}var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){forget(cs[i],'Menu Check');return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)){forget(cs[k],m.textContent);return '';}}return '!no slot is empty to make Menu Check in, and none holds a character a run left behind: '+names.join(', ');})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;function forget(c,name){c.querySelector('.bin').onclick({});var i=document.querySelector('#ts-select .forgetname');i.value=name;i.oninput();document.querySelector('#ts-select .forgetyes').onclick();}var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){forget(cs[i],'Menu Check');return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].querySelector('.btn2').click();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)){forget(cs[k],m.textContent);return '';}}return '!no slot is empty to make Menu Check in, and none holds a character a run left behind: '+names.join(', ');})()"
     },
     {
       "do": "wait",
@@ -245,7 +245,7 @@
       "do": "page",
       "why": "the same character again",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}return '!Menu Check is in no slot: '+names.join(', ');})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){cs[i].querySelector('.btn2').click();return '';}if(n)names.push(n.textContent);}return '!Menu Check is in no slot: '+names.join(', ');})()"
     },
     {
       "do": "wait",
@@ -303,6 +303,14 @@
       "label": "after rejoining",
       "task": 10405,
       "why": "nothing chosen is lost by logging in again"
+    },
+    {
+      "do": "look",
+      "what": "people",
+      "timeout": 120000,
+      "task": 10240,
+      "name": "ids",
+      "why": "the number over other people's heads, which somebody reports a stranger by: a stranger and a friend, put in front of the character as the server puts them there, each with their number under their name"
     },
     {
       "do": "look",

@@ -22,8 +22,18 @@ in Discord. A headline of three words or more, then at least one line starting
 with "- " directly under it. Plain words: never the banned word, no em dashes, no issue
 or pull request numbers, no file or code names, no version in the headline.
 "Release note: none" when nobody would notice the change in the game, the
-launcher, the site or Discord. The "Release note" check reads it, and the
-release carries it as written.
+launcher, the site or Discord, or cannot use it yet because the rest of the
+feature is still to come: the pull request that lets them use it tells all of
+it. The "Release note" check reads it. The headline stands alone only when a
+release has no other change, so each "- " line says by itself what changed.
+Then say what it is about, in one of the words the News sorts by: Dungeons,
+Combat, Magic, Skills, Characters, Crafting, Trade, Homes, Factions, Quests,
+Travel, World, Creatures, Menus, Chat, Launcher, Website, Discord, Server or
+Other. "Staff only" when only staff can use it: only staff are told. "Dev only"
+when it repairs what only Dev ever had: Main is not told. A line about
+something else names it, "- [Magic] ...". Leave it empty when the note is none.
+The check also looks for the same news in what people were already told. When
+yours only sounds alike, add a line "Not a repeat: <why>".
 Show it: when the change alters what people look at (a page of the game, the
 launcher, the installer or the site), one more line under the headline is a
 picture of it. News-Picture.py in scripts/dev puts the picture in place and
@@ -33,6 +43,8 @@ When nothing looks different, write "No picture: <why>" on a line of its own
 below the note instead. The check asks for one of the two. -->
 
 Release note: 
+
+News area: 
 
 ## Before you send it
 
@@ -99,7 +111,7 @@ out and the few steps still done by hand. -->
 - [ ] The site's app or `site\public`
 - [ ] The public pages (`site\data\site\*.md`)
 - [ ] The bot's code or join card art (`bot`)
-- [ ] The bot's avatar (`bot\thornswood-bot-*.png`), which no script sends
+- [ ] The Discord pictures (`bot\server-*.png`, `bot\invite-splash-*.jpg`, `bot\thornswood-bot-1024.png`)
 - [ ] The voice service (`voice\voice-server.js`, `voice\headlines.js`)
 - [ ] Only scripts that change how a release is built
 - [ ] Docs only

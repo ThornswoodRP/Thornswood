@@ -34,6 +34,14 @@
 # through the API, and the pictures its note names are looked for in the
 # checked out tree, so the note never names one the site will not have.
 #
+# WHO IS TOLD, AND TOLD ONCE (#10489). The note names its news area, which
+# puts it under a heading, in the title, or before staff alone (NewsArea in
+# NoteRules.cs). And it is compared with what people were already told
+# (tools/ReleaseNotes/told.js, NoteRepeats.cs), about five calls, so only for a
+# note that is otherwise right, on an open pull request, and not again in the
+# queue. The engine pin's note is the engine's own notes, each compared in the
+# engine's pull request.
+#
 # A MERGE THAT WOULD START NOTHING (#10242). The same job fails a pull request
 # whose title or commits hold one of GitHub's skip instructions, and in the
 # queue one whose merge commit does: main's push workflows, the release first,
@@ -102,6 +110,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.ref_name }}
           QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+          COMPARE: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.head_ref != 'engine-pin/next' }}
           DOTNET_CLI_TELEMETRY_OPTOUT: '1'
           DOTNET_NOLOGO: '1'
         run: |
@@ -137,5 +147,14 @@ jobs:
           [IO.File]::WriteAllLines($list, [string[]]$changed)
           $with = @('pr', '--body-file', $f, '--files-from', $list, '--root', $env:GITHUB_WORKSPACE, '--number', $num)
           if ($author) { $with += @('--author', $author) }
-          dotnet (Join-Path $env:RUNNER_TEMP 'notes/thornswood-notes.dll') @with
+          $notes = Join-Path $env:RUNNER_TEMP 'notes/thornswood-notes.dll'
+          $said = @(dotnet $notes @with)
+          $ok = $LASTEXITCODE
+          $said | ForEach-Object { Write-Host $_ }
+          if ($ok -ne 0 -or $env:COMPARE -ne 'true' -or -not ($said -match 'as the release will carry it')) { exit $ok }
+          $env:NUMBER = $num
+          $told = Join-Path $env:RUNNER_TEMP 'told.json'
+          node tools/ReleaseNotes/told.js $told
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet $notes @with --told $told
           exit $LASTEXITCODE

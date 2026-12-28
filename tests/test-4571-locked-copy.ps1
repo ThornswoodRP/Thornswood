@@ -163,7 +163,7 @@ try {
         ${function:Get-LockedRules} = $realRules
         Reset-Site
         Put 'feed/assets' 'one'
-        Remove-Item -LiteralPath (Join-Path $site 'feed/locked') -Recurse -Force
+        foreach ($c in 'feed', 'feed-dev') { Remove-Item -LiteralPath (Join-Path $site "$c/locked") -Recurse -Force }
         $sid = New-Object Security.Principal.SecurityIdentifier($siteSid)
         $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
         $tree = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
@@ -181,7 +181,7 @@ try {
         }
         $r = Run
         if ($r.Code -ne 0) { Write-Host $r.Said }
-        Yes 'a folder and files this step makes take the site''s rules, and the site can read them' ($r.Code -eq 0 -and (Has 'feed/locked' 'one') -and $r.Said.Contains('The site can read all of what is there.'))
+        Yes 'folders and files this step makes take the site''s rules, and the site can read them' ($r.Code -eq 0 -and (Has 'feed/locked' 'one') -and (Has 'feed-dev/locked' 'one') -and $r.Said.Contains('The site can read all of what is there.'))
         $file = Join-Path $site ('feed/locked/' + $shaOf['one'])
         $a = New-Object Security.AccessControl.FileSecurity
         $a.SetAccessRuleProtection($true, $false)

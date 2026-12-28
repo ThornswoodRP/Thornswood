@@ -25,6 +25,13 @@
   since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
+  A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
+  run falls, so every slot of the event is on the dead list, the world
+  stage block is asked to put the next war stage on the staff card
+  (suggestAfter in world-stage.ts). That is a proposal only: staff confirm
+  or drop it there, and nothing here moves the world. Switching an event
+  off is staff's own act, not a beat, so it proposes nothing.
+
   A RUN. Switching an event on starts a run with an id of its own. Each slot
   of each group gets a member, marked {event, group, slot, run} before the
   NPC population admits it (eventRule in the policy gives it its point, the
@@ -55,6 +62,10 @@
   EVERYTHING AT ONCE (Patrick, "both actually please", on whether staff get
   one switch for each city or one for everything): setAll switches every
   event on or off in one press, beside each event's own switch.
+
+  A MEMBER'S BODY has a key of its own (bodyOf), its slot's, so what is on it
+  is rolled at the event's tier and searched like any body in the world
+  (dungeon-loot.ts, #10494).
 
   WHAT IT NEVER DOES. With the data or the state file unreadable it stands
   nobody up, takes nobody down, writes nothing and locks nothing, and the
@@ -221,6 +232,8 @@
       mp.set(ref, 'locationalData', { cellOrWorldDesc: gr.world, pos: gr.points[slot].slice(), rot: [0, 0, 0] });
       // Before admission, so the population reads it (eventRule).
       mp.set(ref, MARK, { event: ev.id, group: gr.id, slot: slot, run: state.events[ev.id].run });
+      // A new member has nothing of the last one's body in its slot.
+      if (g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.onStand) g.__thornswoodDungeonLoot.onStand(ref);
       if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
       if (runtime && typeof runtime.enroll === 'function') runtime.enroll(ref);
       return ref;
@@ -339,11 +352,37 @@
     if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
       var next = JSON.parse(JSON.stringify(state));
       delete next.slots[key];
-      if (next.dead.indexOf(key) < 0) next.dead.push(key);
-      commit(next);
+      var wasDead = next.dead.indexOf(key) >= 0;
+      if (!wasDead) next.dead.push(key);
+      if (commit(next) && !wasDead) cleared(mark.event);
     }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     return true;
+  }
+
+  // Every slot of the event fell in this run: people cleared it (#9737).
+  function cleared(id) {
+    var ev = eventOf(id);
+    if (!ev || !state) return;
+    var slots = 0;
+    ev.groups.forEach(function (gr) { slots += gr.points.length; });
+    var fallen = state.dead.filter(function (k) { return parseKey(k).event === id; }).length;
+    if (!slots || fallen < slots) return;
+    var S = g.__thornswoodWorldStage;
+    if (!S || typeof S.suggestAfter !== 'function') { wlog(id + ': cleared, and the world stage is not loaded, so nothing is proposed'); return; }
+    var r = S.suggestAfter(ev.name + ' cleared');
+    wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
+  }
+
+  // What the loot block asks of a body, a member's of the run that is on: its
+  // key and its tier, or null.
+  function bodyOf(actorId) {
+    var mark = null;
+    // Asked of every body in the world, so nothing is read while no event is on.
+    if (!state || !Object.keys(state.events).some(isOn)) return null;
+    try { mark = mp.get(actorId, MARK); } catch (e) { return null; }
+    var ev = mark && typeof mark === 'object' && state && isOn(mark.event) && state.events[mark.event].run === mark.run ? eventOf(mark.event) : null;
+    return ev ? { key: 'event:' + slotKey(ev.id, mark.group, mark.slot), tier: ev.tier } : null;
   }
 
   // The event that keeps a building from being claimed, or null.
@@ -380,7 +419,7 @@
     };
   }
 
-  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, bodyOf: bodyOf, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====

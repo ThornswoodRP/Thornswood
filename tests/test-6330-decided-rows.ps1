@@ -14,6 +14,10 @@
     2. a lay whose cut-kept.json holds rows the checkout's lacks names them
        (DECIDED, with the rows it holds and lacks), warns, writes the paths to
        decided= and every row to the run's summary, and still lays the build;
+       2b. a build of other content inputs leaves the checkout's decisions be
+       (#9974); 2c. a build of the checkout's own inputs, made of another
+       commit, brings the rows it decided, since its tables hold them (#10503:
+       the release's content checks laid the tables without the decisions);
     3. a cut-items.json row marked another way is named with both marks;
     4. a decision file that is not a list of rows is named as differing;
     5. content-tables.json's "committed" is the list it reads, and holds the
@@ -25,6 +29,7 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $script = Join-Path $root 'scripts\release\Get-ContentBuild.ps1'
+. (Join-Path $root 'scripts\mods\ContentPaths.ps1')
 $pass = 0; $fail = 0
 function Check([string]$What, [bool]$Ok) {
     if ($Ok) { $script:pass++; Write-Host "PASS  $What" } else { $script:fail++; Write-Host "FAIL  $What" }
@@ -55,8 +60,13 @@ try {
     function Reset-Repo { TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null; TGit $repo @('clean', '--quiet', '-fdx') | Out-Null }
     function Here([string]$N) { [IO.File]::ReadAllBytes((Join-Path $repo $N)) }
 
+    # The checkout's own content key: what a build of its inputs is kept by.
+    $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+    function Get-Key { (Get-ThornswoodContentKey -Repo $repo -Commit (TGit $repo @('rev-parse', 'HEAD'))[0] -Server 'dev' -Paths $paths).Key }
+    $own = Get-Key
+
     # A build kept the way the merge release keeps one (-Newest -ArtifactDir).
-    function Plant([hashtable]$Files) {
+    function Plant([hashtable]$Files, [string]$Key = $own) {
         $dir = Join-Path $tmp ('build-' + [Guid]::NewGuid().ToString('n').Substring(0, 6))
         New-Item -ItemType Directory -Path $dir | Out-Null
         Add-Type -AssemblyName System.IO.Compression
@@ -68,7 +78,7 @@ try {
             $names[$n] = Sha $Files[$n]
         }
         $za.Dispose(); $fs.Dispose()
-        $rec = [ordered]@{ issue = 5191; server = 'dev'; key = ('b' * 64); commit = $head; built = '2026-12-14T00:00:00Z'; files = $names }
+        $rec = [ordered]@{ issue = 5191; server = 'dev'; key = $Key; commit = $head; built = '2026-12-14T00:00:00Z'; files = $names }
         [IO.File]::WriteAllText((Join-Path $dir 'content-build.json'), ($rec | ConvertTo-Json -Depth 4))
         return $dir
     }
@@ -106,7 +116,7 @@ try {
     Reset-Repo
 
     # An older artifact can both lack our decision and bring one of its own.
-    $older = Plant $more
+    $older = Plant $more ('b' * 64)
     TGit $repo @('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'newer checkout') | Out-Null
     $out = Join-Path $tmp 'older.txt'; $sum = Join-Path $tmp 'older.md'
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $older, '-Output', $out) $sum
@@ -117,6 +127,17 @@ try {
         (Get-Content -LiteralPath $sum -Raw) -match 'kept the checkout')
     $laid = Get-Content -LiteralPath (Join-Path $repo 'temp/content-laid.json') -Raw | ConvertFrom-Json -AsHashtable
     Check '2b the receipt names only the bytes actually laid' ($laid.files.Contains($esp) -and -not $laid.files.Contains($kept))
+    Reset-Repo
+
+    # The build a merge release takes, made of an earlier merge with the same
+    # inputs: its tables hold the new rows, so its decisions come with them.
+    $same = Plant $more
+    TGit $repo @('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'a later merge') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $same, '-BuildKey', (Get-Key), '-Output', '') ''
+    $laid = Get-Content -LiteralPath (Join-Path $repo 'temp/content-laid.json') -Raw | ConvertFrom-Json -AsHashtable
+    Check '2c a build of the same inputs from another commit brings the rows it decided, and says to commit them' (
+        $r.Code -eq 0 -and $r.Text -match 'SAME KEY' -and (Sha (Here $kept)) -eq (Sha $more[$kept]) -and
+        $laid.files.Contains($kept) -and $r.Text -match 'decided cut rows git does not hold yet')
     Reset-Repo
 
     # ---------------------------------------- 3. a row marked another way

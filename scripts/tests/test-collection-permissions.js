@@ -21,7 +21,9 @@
 //      and every plugin there but the game's own (the six, and what
 //      records/creation-plugins.json names) is named by a mod in it,
 //      so a plugin cannot reach the servers from a mod nobody read;
-//   3. every mod in it has a reading, or is one of Thornswood's own two;
+//   3. every mod in it has a reading, or is one of Thornswood's own two, and
+//      a reading of Nexus's own list of permissions since 20 December 2026
+//      has its AI and forks terms (#10518);
 //   4. the check refuses a mod with no reading, a mod the record does not
 //      have and a mod whose page does not allow it in a collection, and lets
 //      through "allowed", "not stated" and ours, on planted records;
@@ -78,6 +80,23 @@ yes('every mod\'s page has been read (' + (record.mods.length - unread.length) +
 const ours = record.mods.filter(m => m.ours === true).map(m => m.modId);
 yes('only Thornswood\'s own mods are marked ours', ours.length === OURS.length && OURS.every(id => ours.indexOf(id) >= 0), 'ours: ' + ours.join(', '));
 
+// 3b. Nexus's two newer terms (#10518). Nexus added them to its own list of
+// permissions after the readings of 27 October, so those readings lacked them
+// and nothing said so. A page that shows Nexus's list shows both; one with
+// the author's own instructions in its place shows neither, and is not held
+// to them. 20 December is the first reading here that has them.
+const NEWER = ['AI Modification & Training permission', 'Forks/Parallel versions permission'];
+const NEWER_SINCE = '2026-12-20';
+function lacksNewer(rec) {
+  return rec.mods.concat(rec.others || []).filter(m => m.reading && m.reading.terms && m.reading.terms['Modification permission'] !== undefined &&
+    NEWER.some(t => m.reading.terms[t] === undefined));
+}
+function since(m) { return m.reading.read >= NEWER_SINCE; }
+const lacks = lacksNewer(record);
+yes('every reading of Nexus\'s list of permissions since ' + NEWER_SINCE + ' has both the AI and the forks term', !lacks.some(since),
+  lacks.filter(since).map(m => m.modId + ' ' + m.name).join('; '));
+for (const m of lacks.filter(m => !since(m))) console.log('NOTE  mod ' + m.modId + ' (' + m.name + '): its page was last read ' + m.reading.read + ', before Nexus showed the AI and forks terms');
+
 const no = record.mods.filter(m => m.reading && m.reading.collections === 'not allowed');
 for (const m of no) console.log('NOTE  mod ' + m.modId + ' (' + m.name + '): its page, read ' + m.reading.read + ', does not allow it in a collection; revision ' + record.revision + ' carries it');
 
@@ -104,6 +123,18 @@ yes('a reading with a mail address in it is a shape problem', bad(c => { c.mods[
 yes('a reading with no date is a shape problem', bad(c => { delete c.mods[0].reading.read; }).length > 0);
 yes('a page that is not the mod\'s own is a shape problem', bad(c => { c.mods[0].page = 'https://www.nexusmods.com/skyrimspecialedition/mods/99?tab=description'; }).length > 0);
 yes('a mod of ours with a reading is a shape problem', bad(c => { c.mods[4].reading = read('allowed'); }).length > 0);
+function newer(date, terms) {
+  const x = read('not stated');
+  x.read = date;
+  x.terms = Object.assign({ 'Modification permission': 'x' }, terms);
+  return lacksNewer({ mods: [mod(20, x)] }).filter(since).length;
+}
+yes('#10518 a new reading of Nexus\'s list with neither newer term is caught', newer('2026-12-27', {}) === 1);
+yes('#10518 and one with only one of the two', newer('2026-12-27', { [NEWER[0]]: 'x' }) === 1 && newer('2026-12-27', { [NEWER[1]]: 'x' }) === 1);
+yes('#10518 one with both is not, nor one from before Nexus had them', newer('2026-12-27', { [NEWER[0]]: 'x', [NEWER[1]]: 'x' }) === 0 && newer('2026-10-27', {}) === 0);
+const own = read('not stated');
+own.read = '2026-12-27';
+yes('#10518 a page with the author\'s own instructions in place of the list is not held to them', lacksNewer({ mods: [mod(20, own)] }).length === 0);
 
 // 4b. What makes a reading (#4190). SKSE Menu Framework's page points to
 // its licence file, GPL-3.0, without naming it, and was read "not stated",

@@ -237,8 +237,9 @@ w.moveTo(BOB, ROOM, [40, 0, 0]);
 ask(ADA, '/staffworld dungeons view');
 yes('S1 the page has twenty of the places found, and how many there are (' + (page() && page().places) + ')',
     !!page() && page().rows.length === 20 && page().places === all.length && page().total === all.length && page().restMinutes === 30);
-yes('S2 every place has a tier, and most a name (' + all.filter(function (x) { return x.name; }).length + ' of ' + all.length + ')',
-    all.every(function (x) { return x.tiers.length > 0; }) && all.filter(function (x) { return x.name; }).length > all.length * 0.8);
+const nameless = all.filter(function (x) { return !x.name; });
+yes('S2 every place has a tier and a name (' + all.length + ' places, without a name: ' + (nameless.map(function (x) { return x.key; }).join(', ') || 'none') + ')',
+    all.length > 100 && all.every(function (x) { return x.tiers.length > 0; }) && nameless.length === 0);
 yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);
