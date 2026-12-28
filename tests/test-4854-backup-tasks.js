@@ -38,5 +38,13 @@ const NUMBER = /\b(?:\d+|one|two|three|four|five|six|seven|eight) scheduled task
 yes('C  the header gives no number of tasks', takes.length > 0 && !NUMBER.test(takes), (NUMBER.exec(takes) || [''])[0]);
 yes('C  the check sees the old line', NUMBER.test('the three scheduled tasks   exported as xml'));
 
+// The nightly log describes the next step, without promising it has finished (#5965).
+const nightly = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'vps', 'vps-nightly-backup.ps1'), 'utf8');
+const finish = nightly.slice(nightly.lastIndexOf('if ($Plain) {')).split('} else {');
+yes('D  a plain copy stays on the box', /Note .*stays on the box/.test(finish[0]) && !/Send-Backups/.test(finish[0]));
+yes('D  encrypted copies go to the Oracle VM and Google Drive after this task ends',
+    /Note .*After the task ends.*Send-Backups\.ps1.*Oracle VM.*Google Drive/.test(finish[1]));
+yes('D  the nightly no longer sends staff to the old backup pull', !nightly.includes('Fetch-Backups.ps1'));
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

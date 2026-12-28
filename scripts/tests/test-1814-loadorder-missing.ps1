@@ -49,15 +49,15 @@ function Put([string]$file, [string]$text) {
     [IO.File]::WriteAllText($file, $text, $utf8)
 }
 
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-1814-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Force -Path $T | Out-Null
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-1814-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 $settingsText = '{"port":7777,"name":"Thornswood"}'
 
 # A scratch tree laid out like the repository, with what Deploy-Gamemode.ps1
 # loads before the revision check, and a fresh build folder. $lo is the
 # LoadOrder.ps1 to put in scripts\mods: 'real', a stub's text, or '' for none.
 function New-Tree([string]$name, [string]$lo) {
-    $t = Join-Path $T $name
+    $t = Join-Path $scratch $name
     # Read-JsonFile.ps1 and RecordShape.ps1 too: Deploy-Gamemode loads them
     # under Stop since #3006, so a tree without them stops on the load, where
     # before it printed an error and went on.
@@ -177,6 +177,6 @@ try {
     Yes '  and says nothing about a missing file' ($r.Text -notmatch 'NOT checked')
 }
 finally {
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 Done

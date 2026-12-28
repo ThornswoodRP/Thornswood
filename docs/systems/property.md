@@ -716,7 +716,9 @@ Hut the Reach's own. Each is a copy of the record that wins the load
 order with only its parent or its location changed, so the game, the
 server and this table all read the same hold. The roster's place name,
 the main menu's Last location and the launcher's "last seen in", reads
-the same parents and names the hold: "Volkihar Keep, Haafingar".
+the same parents and names the hold: "Volkihar Keep, Haafingar". Outdoors
+it names the ground by the square of the map (#10246): "Rorikstead,
+Whiterun Hold", and in the wild the hold alone.
 
 Claiming, locking, unlocking and cutting a key are the lock key, with
 nothing typed (#1637). The server writes the door's word, Claim, Lock or
