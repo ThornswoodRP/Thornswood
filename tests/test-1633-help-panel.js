@@ -321,8 +321,9 @@ attempt('C', function () {
       help.isOpen() && root.className === 'on esc-embedded themed' && /warrior's maneuvers/.test(body()) && asked === 0);
   help.close();
   yes('C9 and closing it is closing the menu', asked === 1 && help.isOpen());
-  const css = h.doc.head.querySelectorAll('style').map(function (s) { return s.textContent; }).join('\n');
-  yes('C9 like every panel, no :hover and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
+  // The theme's sheet has the one :hover every menu's buttons share (#10431).
+  const css = h.doc.head.querySelectorAll('style').filter(function (s) { return s.id !== 'ts-theme'; }).map(function (s) { return s.textContent; }).join('\n');
+  yes('C9 like every panel, no :hover of its own and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
 });
 
 // ================================================== D. Help on the panels
