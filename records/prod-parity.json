@@ -188,7 +188,7 @@
     {
       "name": "Thornswood Bot Pass",
       "user": "LOCAL SERVICE",
-      "why": "Install-DeployAgent.ps1, the bot pass every dev Deployment waits on (#5196): on demand, started by the deploy agent, LOCAL SERVICE, Limited, with a SID of its own and rights in C:\\Thornswood-BotPass only, below normal priority; never SYSTEM"
+      "why": "Install-DeployAgent.ps1, the bot pass every dev Deployment waits on (#5196): on demand, started by the deploy agent, LOCAL SERVICE, Limited, with a SID of its own and rights in C:\\Thornswood-BotPass only, at priority 4, with Bot-Pass.js lowering its own processor priority (#10762); never SYSTEM"
     },
     {
       "name": "Thornswood Mongo",

@@ -351,9 +351,14 @@ a copy of dev that nobody plays on:
 3. It starts the task **Thornswood Bot Pass**, which runs
    [Bot-Pass.js](../scripts/bot/Bot-Pass.js) from the same Release. The
    task runs as LOCAL SERVICE, Limited, with a SID of its own and rights in
-   `C:\Thornswood-BotPass` only, at below normal priority, the way the game
-   servers run (ServiceAccount.ps1). The agent never runs node or loads the
-   engine itself; it reads the result the task writes.
+   `C:\Thornswood-BotPass` only, the way the game servers run
+   (ServiceAccount.ps1). It is registered at priority 4, so its disk and
+   memory priority are normal, and Bot-Pass.js lowers its own processor
+   priority to below normal, which the copy and its voice service take on.
+   Until #10762 it was at 7, where Windows holds the disk back too, and a
+   content build beside it could keep the copy's saves past their deadline.
+   The agent never runs node or loads the engine itself; it reads the result
+   the task writes.
 4. Bot-Pass.js starts a copy of the voice service in `run\voice` on the
    copy's voice port (the Release's own `voice-server.js` and
    `headlines.js`, which the bot part carries), with a site of its own on
