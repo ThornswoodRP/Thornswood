@@ -236,20 +236,50 @@ def _axes(poly):
             yield -ey, ex
 
 
-def overlap(A, B):
+def _span(poly, ax, ay):
+    """The interval the outline covers along this axis."""
+    points = iter(poly)
+    p = next(points)
+    lo = hi = p[0] * ax + p[1] * ay
+    for p in points:
+        d = p[0] * ax + p[1] * ay
+        if d < lo:
+            lo = d
+        elif d > hi:
+            hi = d
+    return lo, hi
+
+
+def _projections(poly):
+    # Keep each edge's own normal, including the opposite edges. The
+    # tolerance below applies to the projection on that unscaled normal.
+    for ax, ay in _axes(poly):
+        lo, hi = _span(poly, ax, ay)
+        yield ax, ay, lo, hi
+
+
+def overlap(A, B, projections_a=None):
     """Whether two convex outlines overlap by more than their edges. Either
-    may be flat (a wall's triangle seen from above is a line) or a point."""
+    may be flat (a wall's triangle seen from above is a line) or a point.
+    When testing many triangles against A, its projections can be reused."""
     if not A or not B:
         return False
-    axes = list(_axes(A)) + list(_axes(B))
-    if not axes:
-        return False
-    for ax, ay in axes:
-        pa = [p[0] * ax + p[1] * ay for p in A]
-        pb = [p[0] * ax + p[1] * ay for p in B]
-        if max(pa) <= min(pb) + 1e-9 or max(pb) <= min(pa) + 1e-9:
+    if projections_a is None:
+        projections_a = _projections(A)
+    have_axis = False
+    for ax, ay, alo, ahi in projections_a:
+        have_axis = True
+        blo, bhi = _span(B, ax, ay)
+        if ahi <= blo + 1e-9 or bhi <= alo + 1e-9:
             return False
-    return True
+    # Most misses end on a station edge, before any triangle axes are needed.
+    for ax, ay in _axes(B):
+        have_axis = True
+        alo, ahi = _span(A, ax, ay)
+        blo, bhi = _span(B, ax, ay)
+        if ahi <= blo + 1e-9 or bhi <= alo + 1e-9:
+            return False
+    return have_axis
 
 
 def _point_box(px, py, box):
@@ -479,6 +509,7 @@ class Placed(object):
             band = self._bands[(zlo, zhi)] = {}
         sh, b, C = self.shape, self.shape.b, Shape.CELL
         seen = set()
+        projections = None
         for gx in range(int(math.floor(box[0] / C)), int(math.floor(box[2] / C)) + 1):
             for gy in range(int(math.floor(box[1] / C)), int(math.floor(box[3] / C)) + 1):
                 held = band.get((gx, gy))
@@ -496,7 +527,11 @@ class Placed(object):
                     if x1 <= box[0] or x0 >= box[2] or y1 <= box[1] or y0 >= box[3] or i in seen:
                         continue
                     seen.add(i)
-                    if overlap(poly, part):
+                    # Only this query shares a station outline. Wait until
+                    # a triangle passes the box check before projecting it.
+                    if projections is None:
+                        projections = tuple(_projections(poly))
+                    if overlap(poly, part, projections):
                         return True
         return False
 
