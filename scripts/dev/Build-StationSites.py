@@ -158,6 +158,8 @@ Usage:
 """
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 import importlib.util
 import io
 import json
@@ -704,6 +706,9 @@ class Ground(object):
             if not v or v[0] != space:
                 continue
             _, vs, ts = v
+            if (not ts or max(vs[0::3]) < cx - radius or min(vs[0::3]) > cx + radius or
+                    max(vs[1::3]) < cy - radius or min(vs[1::3]) > cy + radius):
+                continue
             for t in ts:
                 P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
                 path = bool(t[3] & PREFERRED)
@@ -711,7 +716,14 @@ class Ground(object):
                 y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
                 if x1 < cx - radius or x0 > cx + radius or y1 < cy - radius or y0 > cy + radius:
                     continue
-                tri = (P, x0, x1, y0, y1, path)
+                # Only x and y change between samples of this triangle.
+                a, b, c = P
+                bx, by = b[0] - c[0], b[1] - c[1]
+                ax, ay = a[0] - c[0], a[1] - c[1]
+                d = by * ax - bx * ay
+                if abs(d) < 1e-9:
+                    continue
+                tri = (x0, x1, y0, y1, path, ax, ay, bx, by, d, c[0], c[1], a[2], b[2], c[2])
                 for bx in range(int(math.floor(x0 / self.CELL)), int(math.floor(x1 / self.CELL)) + 1):
                     for by in range(int(math.floor(y0 / self.CELL)), int(math.floor(y1 / self.CELL)) + 1):
                         self.buckets.setdefault((bx, by), []).append(tri)
@@ -723,19 +735,17 @@ class Ground(object):
         """The height of the navmesh at x, y nearest zref, and whether the
         triangle there is a preferred path: (None, False) off the navmesh."""
         best, path = None, False
-        for P, x0, x1, y0, y1, on in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
+        bucket = self.buckets.get((math.floor(x / self.CELL), math.floor(y / self.CELL)), ())
+        for x0, x1, y0, y1, on, ax, ay, bx, by, d, cx, cy, az, bz, cz in bucket:
             if x < x0 or x > x1 or y < y0 or y > y1:
                 continue
-            a, b, c = P
-            d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-            if abs(d) < 1e-9:
-                continue
-            l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d
-            l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d
+            dx, dy = x - cx, y - cy
+            l1 = (by * dx - bx * dy) / d
+            l2 = (ax * dy - ay * dx) / d
             l3 = 1 - l1 - l2
-            if min(l1, l2, l3) < -1e-6:
+            if l1 < -1e-6 or l2 < -1e-6 or l3 < -1e-6:
                 continue
-            z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+            z = l1 * az + l2 * bz + l3 * cz
             if abs(z - zref) < LAYER and (best is None or abs(z - zref) < abs(best - zref)):
                 best, path = z, on
         return best, path
@@ -847,6 +857,8 @@ class Spot(object):
         self.ground = ground
         self.outdoors = outdoors
         self.things = things
+        self.probes = {}
+        self.sample_offsets = {}
         self.zref = anchor_z
         self.water = water
         self.storey = kind.get('shore') or STOREY
@@ -910,6 +922,45 @@ class Spot(object):
                 return True
         return False
 
+    def floor_possible(self, x, y, a, ob):
+        """Cheap necessary conditions for indoor positions. Use only
+        points checked by check() itself, even on a non-centred grid."""
+        key = (a, tuple(ob))
+        samples = self.probes.get(key)
+        if samples is None:
+            boxes = [self.k['user']] if self.k.get('embedded') else self.boxes(ob)
+            floors = []
+            for box in boxes:
+                points = list(grid(*box, self.k.get('sample', SAMPLE)))
+                floors.extend(wb.turn_xy(*points[i], a) for i in (0, -1))
+            back = []
+            if self.k.get('wall'):
+                by = ob[4] + self.k['wall']
+                back = [wb.turn_xy(lx, by, a) for lx, _ in grid(ob[0] + 8.0, by, ob[3] - 8.0, by, SAMPLE)]
+            samples = self.probes[key] = (floors, back)
+
+        floors, back = samples
+        flat = self.k['flat']
+        lo, hi = math.inf, -math.inf
+        for dx, dy in floors:
+            g = self.ground.at(x + dx, y + dy, self.zref)
+            if g is None:
+                return False
+            lo = min(lo, g)
+            hi = max(hi, g)
+            # Keep check()'s order of subtraction even at the slope limit.
+            if hi - lo > flat or lo < self.zref - self.storey or hi > self.zref + self.storey + flat:
+                return False
+
+        # The final floor may be lower than lo by at most flat. If a
+        # point behind the station is walkable for that whole interval,
+        # the back cannot be against a wall. Leave ties to the full check.
+        for dx, dy in back:
+            g = self.ground.at(x + dx, y + dy, lo)
+            if g is not None and abs(g - lo) + flat < self.storey:
+                return False
+        return True
+
     def check(self, x, y, a, ob):
         mine = [wb.rect(x, y, a, bx) for bx in self.boxes(ob)]
         boxes = [box_of(m) for m in mine]
@@ -928,23 +979,28 @@ class Spot(object):
         embedded = self.k.get('embedded')
         # A vein's ground is only the miner's standing place; the vein itself
         # is looked at after, against that floor.
-        sampled = [self.k['user']] if embedded else self.boxes(ob)
-        for x0, y0, x1, y1 in sampled:
-            for lx, ly in grid(x0, y0, x1, y1, step):
-                dx, dy = wb.turn_xy(lx, ly, a)
-                z, path = self.ground.under(x + dx, y + dy, self.zref)
-                if z is None:
-                    return None, 'off the navmesh'
-                if path and self.outdoors and not self.k.get('roads'):
-                    return None, 'on a road or street (a preferred path of the navmesh)'
-                if self.water is not None and z < self.water + DRY:
-                    return None, 'in the water'
-                lo = z if lo is None else min(lo, z)
-                hi = z if hi is None else max(hi, z)
-                if hi - lo > flat:
-                    return None, 'the ground runs %.0f to %.0f' % (lo, hi)
-                if lo < self.zref - storey or hi > self.zref + storey + flat:
-                    return None, 'its ground is more than %d from the anchor\'s height' % storey
+        key = (a, tuple(ob))
+        samples = self.sample_offsets.get(key)
+        if samples is None:
+            sampled = [self.k['user']] if embedded else self.boxes(ob)
+            samples = self.sample_offsets[key] = [wb.turn_xy(lx, ly, a) for box in sampled
+                                                  for lx, ly in grid(*box, step)]
+        for dx, dy in samples:
+            z, path = self.ground.under(x + dx, y + dy, self.zref)
+            if z is None:
+                return None, 'off the navmesh'
+            if path and self.outdoors and not self.k.get('roads'):
+                return None, 'on a road or street (a preferred path of the navmesh)'
+            if self.water is not None and z < self.water + DRY:
+                return None, 'in the water'
+            if lo is None or z < lo:
+                lo = z
+            if hi is None or z > hi:
+                hi = z
+            if hi - lo > flat:
+                return None, 'the ground runs %.0f to %.0f' % (lo, hi)
+            if lo < self.zref - storey or hi > self.zref + storey + flat:
+                return None, 'its ground is more than %d from the anchor\'s height' % storey
         z = lo
         if abs(z - self.zref) > storey:
             return None, 'its ground is %.0f from the anchor\'s height' % (z - self.zref)
@@ -1053,8 +1109,8 @@ class CellGate(object):
     """Whether a copy of Bethesda's own CELL or WRLD record in the content
     plugin changes anything in the game."""
 
-    def __init__(self, order, data, scan, plugins):
-        self.order, self.data, self.scan, self.plugins = order, data, scan, plugins
+    def __init__(self, order, data, scan):
+        self.order, self.data, self.scan = order, data, scan
         self.ci = [n for _, n in order].index(CONTENT)
         self.readers, self.tables, self.memo = {}, {}, {}
 
@@ -1264,6 +1320,85 @@ def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None
 
 def norm_deg(a):
     return round(((a % 360) + 360) % 360, 2)
+
+
+def start_worker(names, bases, cells, order, data, scan, crops, benches, boards, skip):
+    # Only the decoded tables cross process boundaries. Each worker opens
+    # its own model archives and cell readers when it first needs them.
+    global worker
+    world = wb.World([])
+    world.names, world.bases, world.cells = names, bases, cells
+    world.shapes = model_shapes.Models(data, [name for path, name in order])
+    CROPS.update(crops)
+    worker = world, scan, CellGate(order, data, scan), benches, boards, skip
+
+
+def try_site(job):
+    s, kind, anchors, ob, chair_ob = job
+    world, scan, gate, benches, boards, skip = worker
+    answers = []
+    world.shaped = {}
+    for k, r in anchors:
+        r = scan.refs.get(k, r)
+        answer = search(s, kind, r, world, scan, gate, benches, boards, {}, ob, skip, chair_ob)
+        if isinstance(answer, str):
+            answers.append(answer)
+            continue
+        # The table only names the neighbour. Leave its model here.
+        near = answer[7]
+        if near:
+            answer = answer[:7] + ({'edid': near['edid'], 'ref': near['ref']},) + answer[8:]
+        answers.append(answer)
+        break
+    # The archive cache outlives one job. A shared well might later be
+    # skipped, so return diagnostics only for this site's measurements.
+    missed = {world.bases[scan.refs[k]['base']][5].lower() for k, ok in world.shaped.items() if not ok}
+    return answers, world.shaped, {m: world.shapes.unread[m] for m in missed if m in world.shapes.unread}
+
+
+def measure_sites(candidates, world, gate, bases, benches, boards, skip):
+    jobs = {}
+    for site, anchors in candidates.items():
+        s = SITES[site]
+        if not anchors or s.get('desk'):
+            continue
+        kind = dict(KINDS[s['kind']], **s.get('widen', {}))
+        chair = bases[kind['chair']][2] if kind.get('chair') else None
+        jobs[site] = s, kind, anchors, bases[s['kind']][2], chair
+    cpus = getattr(os, 'process_cpu_count', os.cpu_count)() or 1
+    if hasattr(os, 'sched_getaffinity'):
+        cpus = min(cpus, len(os.sched_getaffinity(0)))
+    count = min(8, len(jobs), cpus)
+    if count < 2:
+        return {}
+    # Start the multi-anchor searches first. Consume the results below
+    # in the original order so neither timing nor core count breaks ties.
+    sites = sorted(jobs, key=lambda site: -len(candidates[site]))
+    inputs = (world.names, world.bases, world.cells, gate.order, gate.data, gate.scan,
+              CROPS, benches, boards, skip)
+    with ProcessPoolExecutor(count, initializer=start_worker, initargs=inputs) as pool:
+        return dict(zip(sites, pool.map(try_site, (jobs[site] for site in sites))))
+
+
+def independent(kind, r, ob, prior, answer):
+    """Could an earlier station change any rejection, or the winner's
+    nearest neighbour? Enclose both rotated footprints at every offset,
+    plus the required gap. If in doubt, repeat with prior stations in
+    place. A desk also has to clear its own offset chair."""
+    if not prior:
+        return True
+    if kind.get('chair') or kind.get('at'):
+        return False
+    boxes = ((ob[0], ob[1], ob[3], ob[4]), kind['user'])
+    radius = max(math.hypot(x, y) for box in boxes for x in box[::2] for y in box[1::2])
+    gap = MARGIN if isinstance(answer, str) else max(MARGIN, answer[6])
+    limit = kind['reach'] + radius + gap + 1
+    ax, ay = r['pos'][:2]
+    for t in prior:
+        x0, y0, x1, y1 = t['box']
+        if math.hypot(max(0, x0 - ax, ax - x1), max(0, y0 - ay, ay - y1)) <= limit:
+            return False
+    return True
 
 
 def main():
@@ -1477,10 +1612,18 @@ def main():
         print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
               'this table would have to read it.' % ', '.join(wrecked[:6]))
         return 1
+    del first
     scan = Scan(plugins, world, keys, regions, interiors, set())
-    gate = CellGate(order, args.data, scan, plugins)
+    # The two scans are complete. Keep the provenance for the table, but
+    # free the raw plugin bytes before workers open their model archives.
+    built_against = [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
+                     for pl in plugins if pl.name != CONTENT]
+    world.plugins = []
+    del plugins
+    gate = CellGate(order, args.data, scan)
     skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases} | {key_of(d) for d in last_off}
 
+    trials = measure_sites(candidates, world, gate, bases, benches, boards, skip)
     rows = {}
     taken = {}   # space -> the stations already chosen
     placed = {}   # site -> where it stands, as an anchor for a site set at it
@@ -1522,10 +1665,19 @@ def main():
                 passed.append({'anchor': r['label'], 'why': got})
             else:
                 found = (None, r, got)
-        for k, r in candidates[site]:
+        answers = []
+        if site in trials:
+            answers, measured, unread = trials[site]
+            world.__dict__.setdefault('shaped', {}).update(measured)
+            world.shapes.unread.update(unread)
+        ob = bases[s['kind']][2]
+        for i, (k, r) in enumerate(candidates[site]):
             r = scan.refs.get(k, r)
-            got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip,
-                         bases[kind['chair']][2] if kind.get('chair') else None)
+            if i < len(answers) and independent(kind, r, ob, taken.get(r['space']), answers[i]):
+                got = answers[i]
+            else:
+                got = search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip,
+                             bases[kind['chair']][2] if kind.get('chair') else None)
             if isinstance(got, str):
                 passed.append({'anchor': world.desc(k), 'why': got})
                 continue
@@ -1698,8 +1850,7 @@ def main():
                          'measures them (#6623).'
                          % (BOARD['flat'], BOARD['lean'], STOREY, MARGIN, BOARD['user'][1], BOARD['user'][3],
                             BOARD['flat'], BOARD['reach'], BOARD['step'])),
-        'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
-                         for pl in plugins if pl.name != CONTENT],
+        'builtAgainst': built_against,
     }
     text = json.dumps(payload, indent=1, sort_keys=True) + '\n'
     if args.check:
@@ -1718,6 +1869,7 @@ def main():
 
 
 GRID = {}
+MASTER_KEYS = frozenset(m.lower() for m in MASTERS)
 
 
 def cell_at(world, wk, x, y):
@@ -1730,8 +1882,10 @@ def cell_at(world, wk, x, y):
     found = GRID.get((wk, int(math.floor(x / 4096)), int(math.floor(y / 4096))))
     if not found:
         return None
-    own = [k for k in found if k[0] in [m.lower() for m in MASTERS]]
-    return (own or found)[0]
+    for k in found:
+        if k[0] in MASTER_KEYS:
+            return k
+    return found[0]
 
 
 # How many of a rule's anchors are tried, nearest first, before a site stops.
@@ -1944,13 +2098,43 @@ def chair_clear(ckind, cob, ground, stuff, water, spot, x, y, z, a):
     got, w = cspot.check(x + cx, y + cy, a, cob)
     if not got:
         return w.split(' (')[0] if w.startswith('touches') else re.sub(r' \(.*\)$|[-0-9]+', '#', w)
-    dist, near = cspot.nearest(x + cx, y + cy, a, got[0], cob)
+    dist, near = cspot._nearest(x + cx, y + cy, a, got[0], cob, MARGIN)
     if near and dist < MARGIN:
         return 'under %d units from %s' % (MARGIN, near['edid'])
     return None
 
 
-def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chair_ob=None):
+@lru_cache(maxsize=8)
+def offset_groups(reach, step):
+    """Sort offsets once per grid, not once per angle and anchor (#10628).
+    Group on the actual score after the turn cost. On a tie the facing
+    wins before the offset, just as in sorted((score, turn, dx, dy))."""
+    straight, turned = {}, {}
+    steps = range(-reach, reach + 1, step)
+    for dx in steps:
+        for dy in steps:
+            d = math.hypot(dx, dy)
+            if d <= reach:
+                offset = (dx, dy)
+                straight.setdefault(d, []).append(offset)
+                turned.setdefault(d + TURN_COST, []).append(offset)
+    return sorted([(d, False, pairs) for d, pairs in straight.items()] +
+                  [(d, True, pairs) for d, pairs in turned.items()])
+
+
+def station_tries(kind, indoors):
+    if kind.get('at'):
+        # A writing chair has a single offset, not a search radius.
+        yield (0.0, 0, kind['at'][0], kind['at'][1])
+        return
+    other = turns_of(kind, indoors)[1:]
+    for score, turned, pairs in offset_groups(kind['reach'], kind['step']):
+        for t in (other if turned else (0,)):
+            for dx, dy in pairs:
+                yield score, t, dx, dy
+
+
+def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chair_ob=None, screen=True):
     """The nearest clear spot beside one anchor, or why there is none. A
     kind with a chair (the study desk) takes a spot only where that chair,
     of bounds chair_ob, is clear at it too."""
@@ -1980,26 +2164,20 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
     zref = (water + kind['shore']) if kind.get('shore') and water is not None else az
     spot = Spot(kind, ground, stuff, zref, water, space[0] == 'world')
     fa = r['rot'][2]
-    tries = []
-    step = kind['step']
-    if kind.get('at'):
-        # Set at its anchor the one way Skyrim sets it there (a writing chair).
-        tries.append((0.0, 0, kind['at'][0], kind['at'][1]))
-    for t in (() if kind.get('at') else turns_of(kind, space[0] == 'cell')):
-        for dx in range(-reach, reach + 1, step):
-            for dy in range(-reach, reach + 1, step):
-                d = math.hypot(dx, dy)
-                if d <= reach:
-                    tries.append((d + (0 if t == 0 else TURN_COST), t, dx, dy))
-    tries.sort()
+    indoors = space[0] == 'cell'
+    screen = screen and indoors and not kind.get('at')
+    screened = False
     refused = {}
 
     def say_no(why):
         refused[why] = refused.get(why, 0) + 1
-    for score, t, dx, dy in tries:
+    for score, t, dx, dy in station_tries(kind, indoors):
         ox, oy = wb.turn_xy(dx, dy, fa)
         x, y = ax + ox, ay + oy
         a = fa + math.radians(t)
+        if screen and not spot.floor_possible(x, y, a, ob):
+            screened = True
+            continue
         # The walled cities share Tamriel's coordinates, so every bench counts.
         if s['kind'] == 'kiln' and any(math.hypot(v['pos'][0] - x, v['pos'][1] - y) < KILN_FROM_BENCH
                                       for v in benches.values()):
@@ -2031,7 +2209,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
         if kind.get('river') and not at_the_edge(ground, x, y, spot.water):
             say_no('not at the water\'s edge')
             continue
-        dist, near = spot.nearest(x, y, a, z, ob)
+        dist, near = spot._nearest(x, y, a, z, ob, MARGIN)
         if near and dist < MARGIN:
             say_no('under %d units from %s' % (MARGIN, near['edid']))
             continue
@@ -2061,8 +2239,14 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
             okw, wwords = gate.judge(b'WRLD', space[1])
             if not okw:
                 return 'its worldspace %s: %s' % (world.desc(space[1]), wwords)
+        if near is None:
+            dist, near = spot._nearest(x, y, a, z, ob, 1e9)
         outline = wb.hull([p for bx in spot.boxes(ob) for p in wb.rect(x, y, a, bx)])
         return (x, y, z, a, glo, ghi, dist, near, dx, dy, t, ck, words, outline)
+    if screened:
+        # A site with no winner records its first reason at each position.
+        # Collision takes priority over missing ground in that report.
+        return search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chair_ob, screen=False)
     most = sorted(refused.items(), key=lambda x: (-x[1], x[0]))[:4]
     return 'no clear spot within %d units (%s)' % (reach, '; '.join('%d %s' % (n, w) for w, n in most))
 

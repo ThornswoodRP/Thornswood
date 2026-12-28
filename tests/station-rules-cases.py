@@ -381,6 +381,62 @@ front, why_f, _ = st.board_check(espot, 0.0, -300.0 - 40.0, a + math.pi, board_o
 yes('B6 a board whose back overhangs the navmesh\'s edge is clear, and one whose front is off it is not',
     back is not None and off > 0 and front is None and 'front' in why_f, '%s (%d of %d off); %s' % (why_b, off, n, why_f))
 
+# #10628. Compare every position with a small exhaustive sort, including
+# the 60-unit tie between a straight offset and a turn at the anchor.
+for reach, step, indoors in [(64, 4, True), (17, 8, False), (60, 12, False)]:
+    spec = {'reach': reach, 'step': step, 'wall': 24}
+    turns = st.turns_of(spec, indoors)
+    steps = range(-reach, reach + 1, step)
+    expected = sorted((math.hypot(dx, dy) + (st.TURN_COST if t else 0), t, dx, dy)
+                      for t in turns for dx in steps for dy in steps if math.hypot(dx, dy) <= reach)
+    yes('S1 candidate order, reach %d, step %d, %d turns' % (reach, step, len(turns)),
+        list(st.station_tries(spec, indoors)) == expected)
+yes('S2 a fixed offset is tried once even when outside the grid',
+    list(st.station_tries({'reach': 0, 'step': 8, 'at': (-9, -89)}, True)) == [(0.0, 0, -9, -89)])
+
+# A candidate with no ground can still touch something first. If every
+# candidate fails, the recorded reasons must include all those touches.
+blocked = st.thing('block', 'cabinet', wb.rect(0, 0, 0, (-250, -250, 250, 250)), -100, 200, True)
+spec = {'reach': 8, 'step': 4, 'user': (-10, -25, 10, -5), 'flat': 8}
+anchor = {'pos': (0, 0, 0), 'rot': (0, 0, 0), 'space': hall}
+answer = st.search({'kind': 'test'}, spec, anchor, FakeWorld(), FakeScan({}), FakeGate(),
+                   {}, {}, {hall: [blocked]}, ob, set())
+yes('S3 an exhausted search records the first refusal at every position',
+    answer == 'no clear spot within 8 units (104 touches cabinet)', answer)
+
+# The exact comparison is (highest - lowest) > flat. Subtracting flat
+# from the highest first rounds differently at this boundary.
+class EdgeFloor:
+    def at(self, x, y, z):
+        return -0.3 if x <= 0 else 7.7
+
+    def under(self, x, y, z):
+        return self.at(x, y, z), False
+
+
+edge = st.Spot({'flat': 8.0, 'user': (-4, -8, 4, 0)}, EdgeFloor(), [], 0, None, False)
+edge_ob = (-6, -6, 0, 6, 6, 4)
+yes('S4 the exact slope limit survives the early floor check',
+    edge.check(0, 0, 0, edge_ob)[0] and edge.floor_possible(0, 0, 0, edge_ob))
+
+# For answers from parallel workers a previous station may obstruct
+# the user, change a refusal, or only change the nearest named thing.
+def earlier_station(x):
+    return st.thing('earlier', 'station', wb.rect(x, 0, 0, (-3, -3, 3, 3)), -40, 300, True)
+
+
+winner = (0, 0, 0, 0, 0, 0, 200)
+yes('S5 a far station cannot change the result, a nearby one can change a refusal',
+    st.independent(spec, anchor, edge_ob, [earlier_station(400)], winner)
+    and not st.independent(spec, anchor, edge_ob, [earlier_station(20)], 'no room'))
+yes('S6 include a distant station when it could be the new nearest neighbour',
+    st.independent(spec, anchor, edge_ob, [earlier_station(140)], 'no room')
+    and not st.independent(spec, anchor, edge_ob, [earlier_station(140)], winner))
+yes('S7 the place for a user counts even outside the station footprint',
+    not st.independent(dict(spec, user=(-125, -10, 125, 0)), anchor, edge_ob, [earlier_station(115)], 'no room'))
+yes('S8 paired furniture rechecks earlier stations in its cell',
+    not st.independent(dict(spec, chair='write'), anchor, edge_ob, [earlier_station(400)], winner))
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
