@@ -830,7 +830,7 @@ function told(d) {
   function buttons(name, words) { return d[name].buttons.filter(function (b) { return b === words; }).length; }
   yes('H1 with no office there is no Office page (' + tabs('none') + ')', tabs('none') === '');
   yes('H2 the Steward of Whiterun has Door and Notice board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
-      tabs('steward').indexOf('office-door,office-board') === 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
+      ['office-door', 'office-board'].every(function (t) { return d.steward.tabs.indexOf(t) >= 0; }) && d.steward.tabs.indexOf('office-jail') < 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
   yes('H7 the Door page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
       has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held ByAlice/) && has('steward', /30 gold every 7 days/));
   yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);

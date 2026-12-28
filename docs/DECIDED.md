@@ -269,6 +269,9 @@ link, and the old line goes.
 
 ## Items and coin
 
+- **An enchanted weapon runs out by Skyrim's own numbers, and anybody fills it
+  again** with a filled soul gem from their pack. 27 Dec 2026,
+  [#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528).
 - **Every character gets 40 gold once.** Forgotten and deleted characters
   never count against a new one. Remaking characters for gold is against
   the rules. Patrick, 23 Dec 2026,
@@ -556,6 +559,13 @@ link, and the old line goes.
   the list; Reopen All lifts what Shut Down All shut and nothing else. A
   dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
   [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Office has one entry for each court, faction and business, and New group
+  after them all.** What somebody may do in one is a tab inside it, never a page
+  of its own beside it: the jail ledger, which is called Jails, is in the hold's
+  court, and the College's page in its faction. 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
+- **No page says how long something has been locked.** 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
 
 ## The box
 

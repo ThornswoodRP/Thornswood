@@ -3,9 +3,9 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Office, Steward, Notice board: where the hold's one board stands and its fees
-  (Patrick, 18 Dec, R144, R145, R209, R210). It is moved with the button on the
-  board itself (Patrick, 28 Dec, #10727).
+  Office, Notice board in a hold's court: where the hold's one board stands and
+  its fees (Patrick, 18 Dec, R144, R145, R209, R210). It is moved with the
+  button on the board itself (Patrick, 28 Dec, #10727).
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
@@ -36,9 +36,8 @@
       return [f[1], box, el('span', 'unit', 'gold')];
     })), K.line(K.press('Save the fees', save, 'primary'))];
   }
-  function page() {
-    var o = K.officePage() || {};
-    K.show.apply(null, (o.boards || []).map(function (b) {
+  function page(t) {
+    K.show.apply(null, K.officeOf(t, 'boards').map(function (b) {
       var name = K.cap(b.where);
       return [K.officeHead(b.hold, name + ' board', 'Steward of ' + name), K.beside([
         K.heading('Where it stands'),

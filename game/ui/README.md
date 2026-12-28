@@ -78,13 +78,13 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
-| `thornswood-menu-office.js` | Office: Your office and Drop box, and which office has which page |
+| `thornswood-menu-office.js` | Office: Your office and Drop box in a hold's court, and which office has which tab there |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
-| `thornswood-menu-doors.js` | Office, Door: a hold's buildings and stalls, their rent and who holds them |
-| `thornswood-menu-boards.js` | Office, Notice board: where it stands, turning it into place, and its fees |
-| `thornswood-menu-jail.js` | Office, Jail cells |
+| `thornswood-menu-doors.js` | Office, Door in a hold's court: its buildings and stalls, their rent and who holds them |
+| `thornswood-menu-boards.js` | Office, Notice board in a hold's court: where it stands, turning it into place, and its fees |
+| `thornswood-menu-jail.js` | Office, Jails in a hold's court: who is in each cell and who locked it |
 | `thornswood-menu-company.js` | Staff, Trading company: its terms |
 | `thornswood-menu-transport.js` | Staff, Carriages and Routes and roads: the ships' ports, the carts' stops |
 | `thornswood-menu-war.js` | Staff, War stage |

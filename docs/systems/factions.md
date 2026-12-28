@@ -70,7 +70,7 @@ A business has no role in Discord.
 
 ## Starting one
 
-New group is a page under Office. Business Owner may start one business,
+New group is the last page under Office. Business Owner may start one business,
 and name it. A second is refused. It is the account's, so another character
 on the same account does not get a second, and any character on that account
 opens it as its owner. A Dev may start one business without holding
