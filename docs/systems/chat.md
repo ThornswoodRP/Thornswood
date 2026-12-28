@@ -84,7 +84,9 @@ Count-d-sides notation works too: `/roll 1d20` is one twenty sided die,
 and `/roll 3d6` is three six sided ones. A leading `d` is fine.
 `/roll` alone is a twenty. Up to 1000 sides and
 100 dice. The server rolls it, so nobody can make a number up, and
-the result goes to the same people `/ooc` reaches.
+the result goes to the same people `/ooc` reaches. Each of them reads the roller
+by name only once they are friends, and "A stranger rolls 20: 11" until
+then.
 
 ## Above the head
 

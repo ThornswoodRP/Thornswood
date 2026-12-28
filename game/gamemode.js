@@ -81565,19 +81565,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         total += v;
       }
 
-      var rwho = '';
-      try {
-        var rap = mp.get(actorId, 'appearance');
-        rwho = String((rap && rap.name) || '');
-      } catch (e) { }
-      if (!rwho) { rwho = 'Somebody'; }
-
+      // What follows the roller's name, which each listener reads their own way (below).
       var rline;
-      if (rcount === 1) { rline = rwho + ' rolls ' + rsides + ': ' + total; }
+      if (rcount === 1) { rline = ' rolls ' + rsides + ': ' + total; }
       else if (rcount <= 12) {
-        rline = rwho + ' rolls ' + rcount + 'x' + rsides + ': ' + rolls.join(' + ') + ' = ' + total;
+        rline = ' rolls ' + rcount + 'x' + rsides + ': ' + rolls.join(' + ') + ' = ' + total;
       } else {
-        rline = rwho + ' rolls ' + rcount + 'x' + rsides + ': ' + total;
+        rline = ' rolls ' + rcount + 'x' + rsides + ': ' + total;
       }
 
       var rPos = [0, 0, 0], rCell = '';
@@ -81613,7 +81607,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
           var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
           if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
-        toProfile(rpid, rline, 'roll');
+        /*
+          Each listener reads the roller the way they know them (#10662):
+          by name once they are friends, "A stranger" until then (#7476),
+          as /me and /ooc say it. The roller reads their own name.
+        */
+        var rName = rSocial && rSocial.nameInLine ? rSocial.nameInLine(rid, actorId, true) : 'Somebody';
+        toProfile(rpid, rName + rline, 'roll');
         rHeard++;
       }
       log('command: /roll', actorId.toString(16), spec, '=', total, 'heard by', rHeard);
