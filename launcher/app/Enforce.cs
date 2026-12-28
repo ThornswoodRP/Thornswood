@@ -216,25 +216,44 @@ namespace Thornswood
         /// </summary>
         internal static bool SetOrAdd(string file, string section, string key, string value, string sep)
         {
+            return Change(file, section, key, value, sep);
+        }
+
+        /// <summary>
+        /// Replaces the first live occurrence of a key, leaving any later one
+        /// alone: these files repeat the same key under several headings and a
+        /// rule owns the first of them. Commented out lines are not live.
+        /// Returns true only when something actually changed.
+        /// </summary>
+        internal static bool Set(string file, string key, string value, string sep)
+        {
+            return Change(file, null, key, value, sep);
+        }
+
+        static bool Change(string file, string section, string key, string value, string sep)
+        {
             try
             {
-                if (File.Exists(file))
-                {
-                    if (Set(file, key, value, sep)) return true;
-                    // Nothing changed: either the key is already right, or it
-                    // is not there at all. Tell those two apart.
-                    var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
-                    foreach (string line in File.ReadAllLines(file))
-                    {
-                        string t = line.TrimStart();
-                        if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                        if (rx.IsMatch(line)) return false;
-                    }
-                }
-
-                var lines = new List<string>();
                 bool existing = File.Exists(file);
-                if (existing) { MakeItOurs(file); lines.AddRange(File.ReadAllLines(file)); }
+                if (!existing && section == null) return false;
+                if (existing) MakeItOurs(file);
+                var lines = existing ? new List<string>(File.ReadAllLines(file)) : new List<string>();
+                var rx = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
+
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    string t = lines[i].TrimStart();
+                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
+                    Match m = rx.Match(lines[i]);
+                    if (!m.Success) continue;
+
+                    if (string.Equals(m.Groups[2].Value, value, StringComparison.OrdinalIgnoreCase)) return false;
+
+                    lines[i] = key + sep + value;
+                    WritePrivate(file, lines, true);
+                    return true;
+                }
+                if (section == null) return false;
 
                 // Find the section header; insert right after it, or append a
                 // new section when the file has none.
@@ -255,40 +274,7 @@ namespace Thornswood
                 WritePrivate(file, lines, existing);
                 return true;
             }
-            catch (Exception ex) { Swallow.Note("Enforce.SetOrAdd, " + file, ex); }
-            return false;
-        }
-
-        /// <summary>
-        /// Replaces the first live occurrence of a key, leaving any later one
-        /// alone: these files repeat the same key under several headings and a
-        /// rule owns the first of them. Commented out lines are not live.
-        /// Returns true only when something actually changed.
-        /// </summary>
-        internal static bool Set(string file, string key, string value, string sep)
-        {
-            try
-            {
-                if (!File.Exists(file)) return false;
-                MakeItOurs(file);
-                var lines = new List<string>(File.ReadAllLines(file));
-                var rx = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
-
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    string t = lines[i].TrimStart();
-                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    Match m = rx.Match(lines[i]);
-                    if (!m.Success) continue;
-
-                    if (string.Equals(m.Groups[2].Value, value, StringComparison.OrdinalIgnoreCase)) return false;
-
-                    lines[i] = key + sep + value;
-                    WritePrivate(file, lines, true);
-                    return true;
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Enforce.Set, " + file, ex); }
+            catch (Exception ex) { Swallow.Note((section == null ? "Enforce.Set, " : "Enforce.SetOrAdd, ") + file, ex); }
             return false;
         }
     }
