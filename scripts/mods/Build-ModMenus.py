@@ -14,6 +14,8 @@ mods (#3113, #3127), the way it makes the main menu from the game's (#2827).
     Data\\Interface\\quest_journal.swf         SkyUI's journal (#3127)
     Data\\Interface\\inventorymenu.swf         SkyUI's mapped inventory close (#6721)
     Data\\Interface\\racesex_menu.swf          RaceMenu's character creation menu (#7087)
+    Data\\meshes\\actors\\character\\FaceGenMorphs\\RaceMenu.esp\\sliders\\human.ini
+                                              its extra face sliders (#10406)
 
 WHY
 
@@ -138,6 +140,16 @@ only Papyrus slider, in BODY beside Weight. Each native color slider is
 listed once (#8018): skin tone in BODY and hair color in HAIR (#9531), war
 paint under PAINTS, the face's other tints under COLORS. NiOverride
 overlay slots are not part of the multiplayer appearance record.
+THE EXTRA FACE SLIDERS (#10406). RaceMenu.esp's sliders\\human.ini in
+RaceMenu.bsa lists the sliders RaceMenu adds past Skyrim's own, a line each:
+name=category,kind,low shape,high shape or name=category,Preset,shape,count.
+Measured 27 Dec 2026 against every shape file the collection has: for men,
+CME_EyesType, CME_LipType, CME_NoseType, ECE_EarShape and CME_ForeheadFix name
+shapes that are in no men's file, and so does the low half of
+CME_JawBackForward (RM_JawBack), so moving them changes nothing; for women
+RANs_Age is listed twice, under the face and the head. Those lines come out,
+and the jaw slider keeps the half it has.
+
 insert_actions recalculates the branches and function lengths affected by
 new actions and every edited tag is checked again.
 
@@ -157,6 +169,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 import zlib
@@ -1042,6 +1055,47 @@ def edit_config(text):
     return edits, 'the value columns taken out of %d views' % len(edits)
 
 
+# ---------------------------------------------------------- the face sliders
+
+# The lines of human.ini that do nothing or say again what another says, by
+# section, and what stands in their place.
+SLIDERS_OUT = {
+    'Male': {
+        'CME_EyesType=32,Preset,ece_HumEyesType,25': None,
+        'CME_LipType=128,Preset,ece_HumLipType,28': None,
+        'CME_NoseType=16,Preset,ece_HumNoseType,30': None,
+        'ECE_EarShape=8,Preset,ece_HumEarType,7': None,
+        'CME_ForeheadFix=8,Slider,None,CME_ForeheadFix': None,
+        'CME_JawBackForward=16,Slider,RM_JawBack,RM_JawForward': 'CME_JawBackForward=16,Slider,None,RM_JawForward',
+    },
+    'Female': {
+        'RANs_Age=8,Slider,RANs_AgeYoung,RANs_AgeAdult': None,
+    },
+}
+
+
+def edit_sliders(text):
+    """RaceMenu's own list of extra face sliders, without SLIDERS_OUT."""
+    edits, at, section = [], 0, ''
+    left = {s: dict(lines) for s, lines in SLIDERS_OUT.items()}
+    for line in text.split(b'\n'):
+        s = re.sub(r'\s*([=,])\s*', r'\1', line.decode('latin-1').strip())
+        if s.startswith('['):
+            section = s.strip('[]')
+        elif s in left.get(section, {}):
+            put = left[section].pop(s)
+            if put is None:
+                edits.append((at, len(line) + 1, ''))
+            else:
+                end = b'\r' if line.endswith(b'\r') else b''
+                edits.append((at, len(line), (put.encode('latin-1') + end).hex()))
+        at += len(line) + 1
+    missed = [section + ' ' + s for section, lines in left.items() for s in lines]
+    if missed:
+        raise SystemExit('STOP. RaceMenu\'s human.ini has no line %s.' % '; '.join(missed))
+    return edits, 'the sliders with no shape for men, and the second age slider for women, taken out'
+
+
 # --------------------------------------------------------------------- recipes
 
 # (C# name, mod, archive, path in it, path in the game folder, edit, kind)
@@ -1054,6 +1108,8 @@ MENUS = [
     ('SkyUIJournal', 'SkyUI', 'SkyUI_SE.bsa', 'interface\\quest_journal.swf', 'Data\\Interface\\quest_journal.swf', edit_journal, 'movie'),
     ('SkyUIInventory', 'SkyUI', 'SkyUI_SE.bsa', 'interface\\inventorymenu.swf', 'Data\\Interface\\inventorymenu.swf', edit_inventory, 'movie'),
     ('RaceMenuMenu', 'RaceMenu', 'RaceMenu.bsa', 'interface\\racesex_menu.swf', 'Data\\Interface\\racesex_menu.swf', edit_racemenu, 'movie'),
+    ('RaceMenuSliders', 'RaceMenu', 'RaceMenu.bsa', 'meshes\\actors\\character\\facegenmorphs\\racemenu.esp\\sliders\\human.ini',
+     'Data\\meshes\\actors\\character\\FaceGenMorphs\\RaceMenu.esp\\sliders\\human.ini', edit_sliders, 'text'),
 ]
 
 

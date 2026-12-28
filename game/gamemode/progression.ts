@@ -141,8 +141,7 @@
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
       alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
                      waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
-                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
@@ -646,9 +645,12 @@
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted,
-        Alteration, Conjuration and Backstab have no value the game sets, so
-        they are not here and take no point yet (waits, in TREE).
+        the game, where the client sets them. Dual wield, Mounted and
+        Alteration have no value the game sets, so they are not here and take
+        no point yet (waits, in TREE). Backstab and Conjuration take points
+        but are not here either: Backstab's is a hit mod (hitMods below), and
+        Conjuration's is how long a summon lasts, which the server sets
+        because it makes every summon (summonLength below, summons.ts).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -815,6 +817,15 @@
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
     */
+    /*
+      HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
+      point in Conjuration is a twentieth more of the summoning effect's own
+      duration. The server makes every summon and sends it away when its time
+      is up (summons.ts, #9538), so nobody's game sets this and everybody sees
+      the same summon for the same time. summonLengthOf below.
+    */
+    summonLengthPerPoint: 0.05,
+
     hitMods: {
       backstabPerPoint: 0.1,
       assassin:   { daggerSneakAttackMult: 3 },
@@ -2664,6 +2675,16 @@
     return out;
   }
 
+  /**
+    How many times its effect's own duration this character's summons last
+    (#9823): 1 and a twentieth a point in Conjuration, 1 for none.
+  */
+  function summonLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'conjuration') && Number(s.tree.conjuration)) || 0;
+    return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -2713,7 +2734,7 @@
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,

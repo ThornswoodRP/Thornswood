@@ -3,18 +3,18 @@
 
       pwsh -NoProfile -File .\tests\test-9937-collection-published.ps1
 
-  #9937: records/collection-published.json was made from a publish's
+  #9937: the records that follow a publish were made from its
   collection-record artifact by a person by hand, and an artifact nobody
   carried before GitHub deleted it left its revision with no published record.
-  .github\workflows\collection-published.yml makes it after each publish, and
-  by hand for a past run, and opens its pull request. This holds that file's
-  shape:
+  .github\workflows\collection-published.yml moves them after each publish, and
+  by hand for a past run, and opens their pull request. This holds that file's
+  shape (test-9937-published-records.ps1 runs the script that moves them):
     1. it starts after a Collection record run on main, and by hand with a run
        id, from main's copy, and only on main;
     2. it takes only a green collection-record.yml run on main, and its
        collection-record artifact by that run's id with this run's own token;
-    3. main's New-CollectionPublished.ps1 makes the file, and the commit is
-       held to that one file;
+    3. main's New-PublishedRecords.ps1 moves the records, the commit is held
+       to the ten it moves, and the pull request says when its merge publishes;
     4. the run's own token reads only; the pin robot's token is minted after
        the commit, in the engine-pin environment, and used only to push and
        open the pull request;
@@ -55,9 +55,14 @@ Yes '2 a publish that kept no artifact ends green with nothing made; a dispatch 
 Yes '2 the artifact is downloaded by that run''s id with this run''s own token' ($code -match "(?m)^          name: collection-record\n          path: \$\{\{ runner\.temp \}\}/collection-record\n          run-id: \$\{\{ steps\.run\.outputs\.run \}\}\n          github-token: \$\{\{ github\.token \}\}$")
 
 # 3. What is made and committed.
-Yes '3 New-CollectionPublished.ps1 makes records/collection-published.json from the artifact folder' ($code.Contains('./scripts/release/New-CollectionPublished.ps1 -From $env:FROM -Out records/collection-published.json'))
-Yes '3 a file main already has opens nothing' ($code.Contains('git status --porcelain -- records/collection-published.json') -and $code.Contains("'changed=no'"))
-Yes '3 the commit is held to that one file' ($code.Contains("if ((`$files -join ',') -ne 'records/collection-published.json') {"))
+Yes '3 New-PublishedRecords.ps1 moves the records from the artifact folder' ($code.Contains('./scripts/release/New-PublishedRecords.ps1 -From $env:FROM -Run $env:RUN -Published $env:ENDED'))
+Yes '3 records main already has open nothing' ($code.Contains('if (-not @(git status --porcelain).Count) {') -and $code.Contains("'changed=no'"))
+$list = [regex]::Match($code, "(?s)\`$records = @\((.*?)\n          \)").Groups[1].Value
+$held = @([regex]::Matches($list, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+$moves = @('THIRD-PARTY.md', 'docs/COLLECTION-REVISIONS.md', 'records/collection-dropped.json', 'records/collection-modlist.wabbajack', 'records/collection-page.json',
+    'records/collection-permissions.json', 'records/collection-plugins.json', 'records/collection-published.json', 'records/collection.json', 'records/load-order.json')
+Yes '3 the commit is held to the ten records that follow a publish' (($held -join ',') -ceq ($moves -join ',') -and $code.Contains('git diff --name-only HEAD~1 HEAD | Where-Object { $records -cnotcontains $_ }') -and $code.Contains('-or $other.Count) {'))
+Yes '3 the pull request says when merging it publishes a waiting change' ($code.Contains('WAITING: ${{ steps.make.outputs.waiting }}') -and $code.Contains("if (`$env:WAITING -eq 'yes') { ""Merging this publishes on Nexus:"))
 Yes '3 on a branch named for the run' ($code.Contains('git switch -c "collection-published/run-$env:RUN"') -and $code.Contains('$branch = "collection-published/run-$env:RUN"'))
 Yes '3 the branch is pushed without force' ($code -notmatch 'push\s+(--force|-f)\b' -and $code -notmatch 'push origin \+')
 
@@ -65,7 +70,7 @@ Yes '3 the branch is pushed without force' ($code -notmatch 'push\s+(--force|-f)
 Yes '4 the run''s own token reads only' ($code -match "(?m)^    permissions:\n      contents: read\n      actions: read\n    steps:$" -and -not @($code -split "`n" | Where-Object { $_ -match ':\s*write\s*$' -and $_ -notmatch '^\s+permission-(contents|pull-requests): write$' }).Count -and $code -match "(?m)^permissions:\n  contents: read$")
 Yes '4 the job is in the engine-pin environment, main only' ($code -match '(?m)^    environment: engine-pin$')
 $app = $code.IndexOf("- name: The pin robot's token")
-$make = $code.IndexOf('- name: Make records/collection-published.json and commit it')
+$make = $code.IndexOf('- name: Move the records to that revision and commit them')
 $push = $code.IndexOf('- name: Push it and open its pull request')
 Yes '4 the pin robot''s token is minted after the commit and before the push' ($make -ge 0 -and $app -gt $make -and $push -gt $app)
 Yes '4 with contents and pull requests write, nothing else' ($code -match "(?m)^          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n\n")

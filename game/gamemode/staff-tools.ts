@@ -427,12 +427,12 @@
   g.__thornswoodCommandTools.register('scene-tools',{
     command:function(cmd,word,parts,pid,actor){return command(cmd,word,parts.slice(1),pid,actor);},
     help:[
-      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Toggle collision-free flight for yourself; restraints still apply.'},
-      {word:'/phase',role:'playtester',syntax:'/phase',text:'Move a short distance forward within this cell; restraints still apply.'},
-      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Toggle god mode or its optional movement speed boost.'},
-      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show your character.'},
-      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Clear your alcohol and drug effects without removing injuries or disease.'},
-      {word:'/killall',role:'admin',syntax:'/killall',text:'End up to 40 nearby ordinary hostile NPCs; people and protected actors are excluded.'}
+      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Fly through anything.'},
+      {word:'/phase',role:'playtester',syntax:'/phase',text:'Step forward through a wall.'},
+      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Take no harm, or move faster too.'},
+      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show yourself.'},
+      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Sober up.'},
+      {word:'/killall',role:'admin',syntax:'/killall',text:'Kill up to 40 hostile NPCs near you.'}
     ]
   });
 })();

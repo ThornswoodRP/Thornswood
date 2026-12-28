@@ -144,7 +144,7 @@ namespace Thornswood
         static StackPanel galleryChosenList;
         static CardGrid galleryApprovedList;
         static ComboBox boxResolution, boxFrameLimit;
-        static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen, chkLockRes;
+        static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen;
         static CheckBox chkCrashSnapshots; static Button btnCrashFolder;
         static CheckBox chkMusic; static Slider sldMusic; static TextBlock txtMusic;
         static CheckBox chkDeleteMods;
@@ -177,7 +177,7 @@ namespace Thornswood
         static Ellipse discordAvatar;
         static Button btnPlay, btnUpdate, btnMin, btnMax, btnClose,
                       btnCheckNow, btnFolder, btnOpenLog,
-                      btnIcons, btnScan, btnFix, btnInstallNow, btnSaveDisplay,
+                      btnIcons, btnScan, btnFix, btnInstallNow,
                       btnQuitGame;
         static Button[] navButtons;
         static Control[] pages;
@@ -622,17 +622,6 @@ namespace Thornswood
                 if (seeded > 0) Log("Kept " + seeded + " of " + cfg.BuildName + "'s own game files from earlier updates, to put back if another server or build changes them.");
             }
 
-            // Same check the Play button does, run on the way in as well, so
-            // somebody who changed monitor sees it corrected before they get
-            // as far as pressing anything.
-            if (!cfg.LockResolution)
-            {
-                string failed;
-                string res = Display.MatchScreen(out failed);
-                if (res != null) Log("Set the game to " + res + " to match your screen.");
-                if (failed != null) Log(failed);
-            }
-
             // The shortcut points at whatever icon file the last build wrote,
             // and an update brings a new one. Quiet unless it actually had to
             // move something. A launcher that changed since the last pass (an
@@ -696,7 +685,6 @@ namespace Thornswood
             // This does nothing at all when the six are the recorded build,
             // which is every start but the one that needed it.
             HealClientBackground();
-            AutoDisplayOnce();
             StartPing();
             StartGallery();
             WirePlayPauses();
@@ -864,9 +852,7 @@ namespace Thornswood
             displayModeRow = win.DisplayModeRow;
             boxResolution = win.BoxResolution; boxFrameLimit = win.BoxFrameLimit;
             chkVSync = win.ChkVSync; chkKeepOpen = win.ChkKeepOpen;
-            btnSaveDisplay = win.BtnSaveDisplay;
             btnQuitGame = win.BtnQuitGame;
-            chkLockRes = win.ChkLockRes;
             chkCrashSnapshots = win.ChkCrashSnapshots;
             btnCrashFolder = win.BtnCrashFolder;
             chkMusic = win.ChkMusic; sldMusic = win.SldMusic; txtMusic = win.TxtMusic;
@@ -2720,7 +2706,7 @@ namespace Thornswood
             if (btnServerDev != null) btnServerDev.Click += delegate { SwitchToDev(); };
             if (btnServerMain != null) btnServerMain.Click += delegate { SwitchToMain(); };
 
-            btnSaveDisplay.Click += delegate { SaveDisplay(); };
+            WireDisplay();
             btnQuitGame.Click += async delegate
             {
                 if (!Checks.GameRunning()) { Log("Skyrim is not running."); DrawStatus(); return; }
@@ -2742,15 +2728,6 @@ namespace Thornswood
                     : "Crash snapshots off. From the next Play none are written. Any already saved are left where they are.");
             };
             btnCrashFolder.Click += delegate { PickCrashFolder(); };
-            chkLockRes.Click += delegate
-            {
-                cfg.LockResolution = chkLockRes.IsChecked == true;
-                try { cfg.Save(Paths.CfgFile); } catch (Exception ex) { Swallow.Note("Shell.Wire, cfg save", ex); }
-                Log(cfg.LockResolution
-                    ? "Resolution locked. Play will leave it exactly as you set it."
-                    : "Resolution unlocked. Play will match it to your screen.");
-                BuildDisplay();
-            };
 
             // Scan looks at everything and Fix puts right what it found, then
             // looks again and says what is left (#2627, ShellScanFix.cs).
@@ -4041,107 +4018,6 @@ namespace Thornswood
 
         // ------------------------------------------------------------- display
         /// <summary>
-        /// Matches the game to this screen, once, on a machine that has never
-        /// played it.
-        ///
-        /// The build ships with whatever resolution it was packaged on, which
-        /// is one particular ultrawide, and on anyone else's monitor that is
-        /// the wrong shape. Setting it on the first run gets everybody a
-        /// correct picture without ever touching it again, so a choice made in
-        /// Settings afterwards is the last word.
-        /// </summary>
-        static void AutoDisplayOnce()
-        {
-            if (cfg.DisplaySet) return;
-
-            // Written before anything else is attempted, so a failure below
-            // cannot turn this into something that runs on every start.
-            cfg.DisplaySet = true;
-            try { cfg.Save(Paths.CfgFile); } catch (Exception ex) { Swallow.Note("Shell.AutoDisplayOnce, cfg save", ex); }
-
-            // Somebody who has already played has settings of their own by now,
-            // whether they chose them or not, and this is not the moment to
-            // start moving them around.
-            if (File.Exists(Paths.PlayedFile) || Stats.Sessions > 0) return;
-            if (!Display.Available) return;
-
-            Display.ScreenMode m = Display.Detect();
-            if (m == null) return;
-
-            string want = m.ToString();
-            if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            string why = Display.Set("Resolution", want);
-            if (why != null)
-            {
-                Log("Could not set the display to " + want + " to match your screen: " + why);
-                return;
-            }
-
-            BuildDisplay();
-            Log("Display set to " + want + " to match your screen"
-                + (m.Hz > 0 ? ", " + m.Hz + " Hz" : "")
-                + ". Change it in Settings if you want something else.");
-        }
-
-        static void BuildDisplay()
-        {
-            displayModeRow.Children.Clear();
-
-            // The field of view is not here: it is set in the game, on
-            // Settings, where it can be seen while it changes (#3126).
-            // Without Display Tweaks there is nothing to set, so the card
-            // says so and shows none of the controls.
-            win.DisplayControls.IsVisible = Display.Available;
-            if (!Display.Available)
-            {
-                txtDisplayNote.Text = "SSE Display Tweaks is not in this build.";
-                return;
-            }
-
-            string current = Display.Mode;
-            foreach (string mode in new string[] { "Borderless", "Fullscreen", "Windowed" })
-            {
-                string captured = mode;
-                var b = new Button();
-                b.Content = mode;
-                AutomationProperties.SetName(b, mode + " display mode" + (mode == current ? ", in use" : ""));
-                b.Theme = Look("Segment");
-                b.Height = 30;
-                b.Tag = mode == current ? "on" : "off";
-                b.Click += delegate
-                {
-                    string why = Display.SetMode(captured);
-                    BuildDisplay();
-                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
-                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
-                };
-                if (displayModeRow.Children.Count > 0)
-                    displayModeRow.Children.Add(new Border { Width = 1, Background = Res("Hair") });
-                displayModeRow.Children.Add(b);
-            }
-
-            string res = Display.Get("Resolution");
-            Display.ScreenMode screen = Display.Detect();
-
-            // Blank is auto detect, so the box stays blank. Filling it with the
-            // screen we found would look helpful and would be a value somebody
-            // could then lock by accident.
-            //
-            // What was wrong was the wording. A blank box under a line opening
-            // "Resolution as 1920x1080" reads as a field that failed to load,
-            // and the old note said blank "leaves it to the game", which is not
-            // what happens: unless Lock resolution is ticked, pressing Play
-            // sets the game to whatever the screen is running at. Lock is what
-            // pins a resolution, not typing one.
-            FillDisplayChoices(res, Display.GetInt("FramerateLimit", 0));
-            txtDisplayNote.Text = cfg.LockResolution && !string.IsNullOrEmpty(res)
-                ? "Locked to " + res + "."
-                : "Follows the screen" + (screen == null ? "." : ": " + screen + (screen.Hz > 0 ? " at " + screen.Hz + " Hz." : "."));
-            chkVSync.IsChecked = Display.GetBool("EnableVSync", true);
-            chkLockRes.IsChecked = cfg.LockResolution;
-        }
-
-        /// <summary>
         /// The Dev build card: shown on the dev channel, whose button goes back
         /// to Main, and on a dev copy made before the channel (#5608), which no
         /// longer updates and whose button removes it.
@@ -4226,52 +4102,6 @@ namespace Thornswood
             {
                 Log("Could not delete the crash snapshot " + snapshot + ": " + Failure.Say("Shell, deleting a crash snapshot", ex, snapshot));
             }
-        }
-
-        static void SaveDisplay()
-        {
-            if (!Display.Available)
-            {
-                BuildDisplay();
-                return;
-            }
-
-            string res = boxResolution.SelectedItem as string ?? "";
-            if (res == "Auto") { res = ""; chkLockRes.IsChecked = false; cfg.LockResolution = false; cfg.Save(Paths.CfgFile); }
-            if (res.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(res, @"^\d{3,5}x\d{3,5}$"))
-            {
-                Log("Resolution has to look like 1920x1080, or be left blank.");
-                return;
-            }
-            // Each line in turn, stopping at the first that is not written
-            // (they are all one file, so the next would fail the same way),
-            // and the person told which were and why the rest were not
-            // (#8268): a bare "written" here hid a locked or read-only file.
-            var lines = new List<KeyValuePair<string, string>>();
-            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
-            int fps;
-            if (int.TryParse(boxFrameLimit.SelectedItem as string == NoFrameLimit ? "0" : boxFrameLimit.SelectedItem as string ?? "0", out fps) && fps >= 0)
-            {
-                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
-                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
-            }
-            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
-
-            int written = 0;
-            string why = null;
-            foreach (KeyValuePair<string, string> l in lines)
-            {
-                why = Display.Set(l.Key, l.Value);
-                if (why != null) break;
-                written++;
-            }
-            BuildDisplay();
-            if (why != null)
-            {
-                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
-                return;
-            }
-            Log("Display settings written. They apply next time the game starts.");
         }
 
         // ------------------------------------------------------------- ping

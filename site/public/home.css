@@ -310,32 +310,23 @@ footer .base{width:min(75.5rem,100%);margin:1.75rem auto 0;color:var(--faint);fo
 
 /* ----------------------------------------------------------------- hero -- */
 /*
-  The hero is the painted banner, the same picture the game's main menu and
-  its loading screens use: a 24 second loop at 1600 by 900 with its first
-  frame under it as the still (banner-*.webp, #3218).
-
-  THE WORDS ARE UNDER THE PAINTING AT EVERY WIDTH (Patrick, 26 Oct: "the text
-  be covering the logo some"). The painting carries its own title and emblem,
-  so there is no second Thornswood over it and nothing sits on it: the title
-  is in its top 42%, and at 1920 by 950 the era line and the pitch used to
-  cover its thorns. The painting is a band of its own, the whole picture
-  (16:9 of the width) when that fits, kept to the top, never under 27vw so
-  the whole title fits in it even on an ultrawide and with the slow drift,
-  and otherwise no taller than 45vh so the buttons are still on a 1366 by 768
-  screen.
+  The hero is the banner with the trees and the name (#10483), the whole
+  picture at 3 to 1. The words are under it at every width (Patrick, 26 Oct:
+  "the text be covering the logo some"), and it is no taller than 45vh or 27vw
+  so the buttons are still on a 1366 by 768 screen. Cut to that, it loses rows
+  above and below the name, never the name.
 */
 .hero{position:relative;overflow:hidden;isolation:isolate}
-.hero > .paint{position:relative;overflow:hidden;height:min(56.25vw,max(45vh,27vw))}
+.hero > .paint{position:relative;overflow:hidden;height:min(33.34vw,max(45vh,27vw))}
 .hero .art{position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;object-position:50% 0}
+  object-fit:cover;object-position:50% 35%}
+/* A banner across the page, over what it belongs to (#10483). */
+.wide{display:block;width:100%;height:auto;margin:0 0 1.25rem;border-radius:3px}
 /* the foot of the painting fades into the page the words are on */
 .hero > .paint::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30%;
   background:linear-gradient(180deg,rgba(12,20,15,0),var(--pine));pointer-events:none}
 .hero .words{width:min(80rem,100%);margin:0 auto;padding:.5rem 2.25rem 0;
   display:flex;flex-direction:column;gap:1.125rem}
-/* A video ignores prefers-reduced-motion on its own, so it is stopped in
-   script and the still under it is what stays on screen. This only covers the
-   slow drift on top of it. */
 @media(prefers-reduced-motion:no-preference){
   .hero .art{animation:drift 60s ease-in-out infinite alternate}
   @keyframes drift{ from{transform:scale(1.04) translateY(0)} to{transform:scale(1.09) translateY(-14px)} }
@@ -344,22 +335,12 @@ footer .base{width:min(75.5rem,100%);margin:1.75rem auto 0;color:var(--faint);fo
 .chips{display:flex;gap:.625rem;flex-wrap:wrap;align-items:center}
 .chip{display:inline-flex;align-items:center;font-size:var(--t-note);line-height:1.6;padding:3px 1rem;border-radius:2px;
   border:1px solid var(--line);background:rgba(12,20,15,.55);color:var(--text)}
+/* A sentence with a link in it: flex would take the space between the two. */
+.chip.line{display:inline-block}
 .chip[hidden]{display:none}
 .chip b{color:var(--gold-hot);font-weight:600;margin-right:.35em}
 .dot{width:.625rem;height:.625rem;border-radius:50%;background:var(--faint);margin-right:.625rem}
 .dot.on{background:#8fd07a;box-shadow:0 0 8px #8fd07a}
-/* The motion button keeps its box from the first paint (#4333). It goes out
-   with the hidden attribute, which the browser's own stylesheet makes
-   display:none, so it took no room until home.js cleared it after load, and
-   on a phone the hero then grew by the button's height and pushed the page
-   down. Hidden, it is now only unseen: the same box, no paint, no focus and
-   nothing for a screen reader, and clearing hidden changes nothing but that.
-   It is a small button in the painting's bottom corner, clear of its title. */
-.hero-motion{position:absolute;right:1.125rem;bottom:1.125rem;z-index:2;width:2.75rem;min-height:2.75rem;padding:0;
-  display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;
-  background:rgba(12,20,15,.6);color:var(--bright);cursor:pointer;font:var(--t-note)/1 var(--sans)}
-.hero-motion:hover{border-color:var(--gold)}
-.hero-motion[hidden]{display:grid;visibility:hidden}
 
 /* ------------------------------------------------------------- the page -- */
 /* The front page's column and every other page's. */
@@ -469,12 +450,40 @@ details.q > summary::marker{color:var(--gold)}
 .issue > details > summary:hover h2{color:var(--gold-hot)}
 .issue .prose{padding:0 0 1.125rem}
 
-/* roadmap */
-.lane{display:flex;flex-direction:column;gap:.875rem}
-.lane .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(18rem,100%),1fr));gap:.875rem}
-.lane .r{border-left:2px solid var(--gold);background:var(--card);padding:.875rem 1.125rem}
-.lane .r b{display:block;color:var(--bright);font-weight:600}
-.lane .r span{display:block;color:var(--dim);font-size:var(--t-note);line-height:1.5}
+/* The roadmap (roadmapBody in site/lib/written.js): what is being worked on
+   now in a panel under the banner's own view, and what comes later as a road
+   with a marker at each stop. The numbers run on through both. */
+#pagebody{counter-reset:lane}
+.lane ol{list-style:none;margin:0;padding:0}
+.lane li{counter-increment:lane}
+.lane li b{display:block;font:400 var(--t-item)/1.35 var(--carve);color:var(--bright)}
+.lane li em{display:block;margin-top:.125rem;font-style:normal;font-size:var(--t-note);line-height:1.5;color:var(--gold)}
+.lane li span{display:block;margin-top:.375rem;color:var(--dim);font-size:var(--t-small);line-height:1.55}
+.lane.now{margin-top:.5rem;border:1px solid var(--accline);border-radius:3px;overflow:hidden;background:var(--pine2)}
+/* The foot of the banner, under its lettering: the stone and a tree's trunk. */
+.lane.now .view{--h:clamp(11rem,25vw,19rem);height:var(--h);
+  background:url(/banner-trees-1500.webp) 100% 100%/auto 300%}
+.lane.now .view::after{content:"";display:block;height:100%;
+  background:linear-gradient(180deg,rgba(17,28,21,.1) 35%,var(--pine2))}
+.lane.now h2{position:relative;margin-top:-2.75rem;padding:0 2rem;font-size:var(--t-step);text-shadow:0 1px 14px #000}
+.lane.now ol{display:flex;flex-wrap:wrap;gap:1px;
+  margin-top:1.375rem;border-top:1px solid var(--line);background:var(--line)}
+.lane.now li{flex:1 1 17rem;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 1.125rem;align-content:start;
+  padding:1.625rem 2rem 1.875rem;background:var(--pine2)}
+.lane.now li::before{content:counter(lane);grid-row:1/4;font:400 var(--t-h1)/1 var(--carve);color:var(--gold)}
+.lane.now li b{font-size:var(--t-h3);align-self:center}
+.lane.now li b:last-child{grid-row:1/4}
+.lane.later{margin-top:2.25rem}
+.lane.later ol{columns:2;column-gap:3.5rem;margin-top:1.25rem}
+.lane.later li{position:relative;break-inside:avoid;padding:.5rem 0 1.625rem 4.25rem}
+.lane.later li::before{content:counter(lane);position:absolute;left:0;top:.375rem;width:1.75rem;text-align:right;
+  font:400 var(--t-item)/1.5 var(--carve);color:var(--gold)}
+/* The road, and the marker the page's title has too. */
+.lane.later li::after{content:"";position:absolute;left:2.875rem;top:1.0625rem;width:.5625rem;height:.5625rem;
+  transform:rotate(45deg);border:1px solid var(--gold);background:var(--pine)}
+.lane.later li > i{position:absolute;left:3.125rem;top:0;bottom:0;width:1px;background:var(--accline)}
+@media(max-width:57em){ .lane.later ol{columns:1} }
+@media(max-width:42em){ .lane.now h2{padding:0 1.25rem;font-size:var(--t-h2)} .lane.now li{padding:1.25rem} }
 
 /* the steps on Download */
 .step{display:grid;grid-template-columns:3.75rem minmax(0,1fr);gap:.375rem 1.125rem;padding:1.125rem 0;

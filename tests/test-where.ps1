@@ -211,6 +211,7 @@ try {
 
     # ---- the scripts --------------------------------------------------------
     # A string naming C:\Thornswood-Dev: scripts\oneoff is parked history.
+    # That folder and no other: C:\Thornswood-DevSignal is the voice and chat proxy's.
     $named = @()
     $keys = @('Repo', 'MachineData', 'Engine', 'ServerDist', 'ClientDist', 'ServerSettings', 'ChangeForms', 'Out', 'Dist', 'Package', 'Payload', 'ServerZip', 'Local', 'Backups', 'Releases', 'ReleasesDev', 'Install', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'ShipRootNamed', 'ShipRootNamedDev', 'EngineBuild', 'EngineBuilds', 'EngineArtifact')
     $badKeys = @()
@@ -222,7 +223,7 @@ try {
             $tokens = $null; $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
             foreach ($t in $tokens) {
-                if (($t.Kind -eq 'StringLiteral' -or $t.Kind -eq 'StringExpandable') -and $t.Text -match '(?i)C:[\\/]+Thornswood-Dev(?!Build)') {
+                if (($t.Kind -eq 'StringLiteral' -or $t.Kind -eq 'StringExpandable') -and $t.Text -match '(?i)C:[\\/]+Thornswood-Dev(?![\w-])') {
                     $named += ('{0}:{1}' -f $f.Name, $t.Extent.StartLineNumber)
                 }
             }
@@ -237,7 +238,7 @@ try {
             foreach ($line in ($text -split "`n")) {
                 $i++
                 $codePart = ($line -replace '#.*$', '')
-                if ($codePart -match '(?i)["''][^"'']*C:\\+Thornswood-Dev(?!Build)') { $named += ('{0}:{1}' -f $f.Name, $i) }
+                if ($codePart -match '(?i)["''][^"'']*C:\\+Thornswood-Dev(?![\w-])') { $named += ('{0}:{1}' -f $f.Name, $i) }
             }
         }
     }
