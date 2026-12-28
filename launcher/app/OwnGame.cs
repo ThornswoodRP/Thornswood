@@ -312,9 +312,11 @@ namespace Thornswood
             // The holder can leave between the final log and this error.
             // Only a refusal without that log (a read-only file) needs a lookup here.
             if (err == 32 || err == 5) holders ??= RenameHolders(next, path);
+            // Failure.Say reads the HRESULT. Use the rename's error, saved before the holder queries.
+            int hr = unchecked((int)0x80070000) | (err & 0xFFFF);
             throw new IOException(path + " could not be replaced by " + next + ": " +
                                   new System.ComponentModel.Win32Exception(err).Message +
-                                  (holders == null ? "" : " (" + path + " held by " + holders + ")"));
+                                  (holders == null ? "" : " (" + path + " held by " + holders + ")"), hr);
         }
 
         // A rename can fail because either file is held. A player who

@@ -34,7 +34,8 @@
            runner the driver's own start can take longer than 150 ms, and
            the rename would then meet no lock at all (#9144);
          - a lock released as the last refusal is logged, on either file:
-           the error still names the holder seen then (#8512);
+           the error still names the holder seen then, and Failure.Say
+           distinguishes a sharing violation from access denied (#8512);
          - DeleteName takes a read only link's name off and the other name
            keeps its bytes and its mark;
          - SwapCopyIn over a stale read only copy from a stopped run: done,
@@ -135,7 +136,18 @@ __BLOCK__
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool CreateHardLink(string name, string existing, IntPtr security);
 
-        static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
+        static int Try(Action a, string path = null)
+        {
+            try { a(); return 0; }
+            catch (IOException e)
+            {
+                Console.WriteLine(e.Message);
+                if (path != null)
+                    Console.WriteLine("ERROR " + e.HResult.ToString("X8") + " " + Failure.Say("ReplaceName", e, Path.GetFileName(path)));
+                return 3;
+            }
+            catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; }
+        }
 
         // Holds path open without letting anyone delete or rename over it,
         // without delete sharing, until the rename's first refusal is logged and
@@ -159,7 +171,7 @@ __BLOCK__
         static int Main(string[] args)
         {
             string mode = args[0], path = args[1];
-            if (mode == "swap") return Try(delegate { ReplaceName(args[2], path, args[3] == "clear"); });
+            if (mode == "swap") return Try(delegate { ReplaceName(args[2], path, args[3] == "clear"); }, path);
             if (mode == "namein") return Try(delegate { SwapNameIn(args[2], path, args[3] == "clear"); });
             if (mode == "copyin") return Try(delegate { SwapCopyIn(path, args[2]); });
             if (mode == "delname") return Try(delegate { DeleteName(path); });
@@ -176,7 +188,7 @@ __BLOCK__
                 using var file = new FileStream(args[3], FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
                 LauncherLog.OnLast = () => { file.Dispose(); Console.WriteLine("released"); };
                 Console.WriteLine("PID " + Environment.ProcessId);
-                return Try(delegate { ReplaceName(args[2], path, false); });
+                return Try(delegate { ReplaceName(args[2], path, false); }, path);
             }
             if (mode == "lockedswap" || mode == "lockednamein" || mode == "lockedsource")
             {
@@ -220,7 +232,7 @@ __BLOCK__
 '@
     $driver = $driver.Replace('__REGION__', $region.Groups[1].Value.TrimEnd()).Replace('__BLOCK__', $block.Groups[1].Value.TrimEnd())
     $dll = $null
-    try { $dll = Build-LauncherCode -Source $driver -Exe }
+    try { $dll = Build-LauncherCode -File (Join-Path $App 'Failure.cs') -Source $driver -Exe }
     catch { Write-Host ('      ' + $_.Exception.Message) }
     Yes "the real code compiles with the .NET SDK the launcher builds with, C# $LauncherLangVersion" ($null -ne $dll)
     if (-not $dll) { Done }
@@ -246,6 +258,7 @@ __BLOCK__
     Yes 'a link to the Steam copy goes in while Steam reads that file, with no write handle asked of it' ((Run @('steamheld', $sharedAt, $n, $steam)) -eq 0 -and (Text $sharedAt) -eq 'STEAM' -and (Text $steam) -eq 'STEAM')
     $r = Join-Path $work 'r.ini'; Put $r 'old'; SetRO $r; Put $n 'new'
     Yes 'a read only file, not told to clear the mark: refused, and left as it was, mark and all' ((Run @('swap', $r, $n, 'keep')) -eq 3 -and (Text $r) -eq 'old' -and (RO $r))
+    Yes 'the launcher explains the denied rename and the read-only mark' ($script:out -match '(?m)^ERROR 80070005 .*r\.ini.*read-only')
     Yes '...told to clear the mark: replaced' ((Run @('swap', $r, $n, 'clear')) -eq 0 -and (Text $r) -eq 'new' -and -not (Test-Path -LiteralPath $n))
 
     # A read only hard link the rename cannot replace even with the mark off.
@@ -296,6 +309,11 @@ __BLOCK__
             $code -eq 3 -and (Text $l) -eq 'new' -and (Text $n) -eq 'staged' -and
             $after.Success -and $holder -and $snapshot -match ([regex]::Escape($held) + ' held by [^;]*\b' + $holder + '\b') -and
             $after.Groups[2].Value.Contains('(' + $snapshot + ')'))
+        # Windows can refuse a rename with either 32 or 5. Use the final
+        # refusal as the independent record of what the launcher should say.
+        Yes ('the launcher explains the final refusal on ' + [IO.Path]::GetFileName($held)) (
+            ($script:out -match 'still refused \(32\)' -and $script:out -match '(?m)^ERROR 80070020 locked\.ini .*another program') -or
+            ($script:out -match 'still refused \(5\)' -and $script:out -match '(?m)^ERROR 80070005 .*locked\.ini.*read-only'))
     }
     Remove-Item -LiteralPath $n -Force
 
