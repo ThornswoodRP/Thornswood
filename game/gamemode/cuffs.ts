@@ -733,6 +733,14 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   everybody else's machine (Overcharge, #2848); it is 1, the
                   game's own, until a handler sets it. A false refuses
                   nothing: the cast was made on the caster's own machine.
+    onSpellHealed What a spell gave back to somebody else (fork
+                  SpellHealedEvent, #10541): the healed, who cast it, the
+                  spell and the health points. It cannot refuse.
+    onSpellHold   A spell is about to hold somebody (fork SpellHoldEvent,
+                  #10534): whom, who cast it, which of frozen, calm, fear,
+                  frenzy and rally, the seconds and the spell. mp.onSpellHold
+                  in the spell holds block writes spellHoldSeconds, how long
+                  it lasts, 0 for not at all. What it answers is not read.
     onReadBook    Reading a book. A spell tome teaches only under the Mage
                   rules (a spell point, the rank, a spell of the rank below),
                   and mp.onReadBook refuses it otherwise, keeping the tome
