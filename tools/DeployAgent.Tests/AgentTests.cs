@@ -364,9 +364,12 @@ sealed class FakeGate : IGate
 {
     public readonly List<string> Asked = new();
     public readonly Dictionary<string, GateRun> Answers = new();
+    /// <summary>What a test looks at while the verb runs.</summary>
+    public Action? During;
     public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
     {
         Asked.Add(line);
+        During?.Invoke();
         var a = Answers.TryGetValue(line, out var got) ? got : new GateRun(0, []);
         foreach (var l in a.Lines) log("  gate: " + l);
         return Task.FromResult(a);

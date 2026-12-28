@@ -688,17 +688,21 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// environment's turn first, so a restart never cuts an apply short.</summary>
     public async Task Run(CancellationToken ct)
     {
-        await Start(ct);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
-        // A hotfix's try has a loop of its own (#9810): Dev's and Main's
-        // Deployments never wait behind it, nor an urgent fix behind them.
-        if (TriesHotfixes) envs.Add(HotfixTurn);
-        var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
-        var loops = envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)).ToList();
-        if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
+        var loops = new List<Task>();
+        // Before Start, which can be a while putting a cut-short swap back:
+        // the gate reads what this one keeps (#10818).
+        if (Content != null) loops.Add(ContentAsksLoop(stop.Token));
         try
         {
+            await Start(ct);
+            var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            // A hotfix's try has a loop of its own (#9810): Dev's and Main's
+            // Deployments never wait behind it, nor an urgent fix behind them.
+            if (TriesHotfixes) envs.Add(HotfixTurn);
+            var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
+            loops.AddRange(envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)));
+            if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
             // The first to end is the update loop with a newer agent in place
             // (RestartException), or all of them when the service stops.
             var first = await Task.WhenAny(loops);
@@ -912,11 +916,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return "";
     }
 
-    /// <summary>The asks to Content that have an answer, so each is read from
-    /// GitHub once and a pass can look past the newest few: true for an ask
-    /// for main that a newer one stood for, marked inactive and never applied.
-    /// An answered Deployment never goes back to unanswered.</summary>
-    readonly Dictionary<long, bool> contentAnswered = new();
+    ContentAsks? contentAsks;
+    /// <summary>What is known of the asks to Content, kept in a file for the
+    /// gate as well (#10818).</summary>
+    public ContentAsks Asks => LazyInitializer.EnsureInitialized(ref contentAsks, () => new ContentAsks(gh, cfg, log));
+
+    /// <summary>Reads the asks for the gate's file each pollSeconds. It takes
+    /// no environment's turn: a content build holds its own for as long as it
+    /// runs, and a trial has its turn at the gate right after one.</summary>
+    async Task ContentAsksLoop(CancellationToken ct)
+    {
+        string said = "";
+        while (!ct.IsCancellationRequested)
+        {
+            try { await Asks.Read(ct); said = ""; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                var s = $"{ContentAsks.Name}, which the gate reads, stays as it was: {e.Message}";
+                if (s != said) { said = s; log(s); }
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(cfg.PollSeconds), ct); } catch (OperationCanceledException) { return; }
+        }
+    }
 
     /// <summary>The content build's asks (#6879). The newest ask for main's
     /// build stands for every older one, which are marked inactive: the gate
@@ -933,10 +955,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var open = new List<Deployment>();
         foreach (var d in deps)
         {
-            if (contentAnswered.ContainsKey(d.Id)) continue;
+            if (Asks.HasAnswer(d.Id)) continue;
             var states = await gh.Statuses(d.Id, ct);
             if (states.Count == 0) open.Add(d);
-            else contentAnswered[d.Id] = states.All(s => s.State == "inactive");
+            else Asks.Found(d.Id, states);
         }
         if (open.Count == 0) return;
         // Newest first, as GitHub lists them, answered or not.
@@ -946,11 +968,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
             open.Remove(d);
-            contentAnswered[d.Id] = true;
+            Asks.Gave(d.Id, inactive: true);
         }
         if (open.Count == 0) return;
         var place = newestMain?.Id ?? 0;
-        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => contentAnswered.GetValueOrDefault(d.Id))) place = d.Id;
+        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => Asks.WasStoodFor(d.Id))) place = d.Id;
         await Apply(env, open.OrderBy(d => d.Id == newestMain?.Id ? place : d.Id).First(), ct);
     }
 
@@ -1008,6 +1030,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         try
         {
             await gh.SetStatus(d.Id, "in_progress", "the deploy agent on the box is applying this", "", ct);
+            // Before the gate is asked for the build (ContentAsks).
+            if (cfg.Environments[env].Kind == ContentBuild.Kind) Asks.Gave(d.Id, inactive: false);
             Logf($"deploy agent {version} on {Host}, deployment {d.Id} of {Short(d.Sha)} by {d.Creator?.Name}");
             Outcome outc;
             var tag = "";

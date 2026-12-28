@@ -245,7 +245,11 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     /// <summary>Check the current heads, as the build gate does. A group can
     /// leave while the box builds its files (#10693). Only a readable answer
     /// can say that a group is gone.</summary>
-    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct)
+    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct) => (await QueueHeads(ct)).Contains(commit);
+
+    /// <summary>The commits of the merge groups main's queue holds now. Throws
+    /// IOException when the answer does not read whole.</summary>
+    public async Task<List<string>> QueueHeads(CancellationToken ct)
     {
         const string heads = "heads/gh-readonly-queue/main/";
         const string prefix = "refs/" + heads;
@@ -255,15 +259,15 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         {
             throw new IOException("Could not read the merge queue heads: " + e.Message, e);
         }
+        var held = new List<string>();
         foreach (var r in refs)
         {
             if (string.IsNullOrEmpty(r?.Name) || r.Target?.Type != "commit" ||
                 r.Target.Sha is not { Length: 40 } sha || !sha.All(char.IsAsciiHexDigitLower))
                 throw new IOException("GitHub returned an invalid merge queue head");
-            if (r.Name.StartsWith(prefix, StringComparison.Ordinal) && r.Name.Length > prefix.Length && sha == commit)
-                return true;
+            if (r.Name.StartsWith(prefix, StringComparison.Ordinal) && r.Name.Length > prefix.Length) held.Add(sha);
         }
-        return false;
+        return held;
     }
 
     sealed class Ref
