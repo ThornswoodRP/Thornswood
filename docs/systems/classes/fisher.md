@@ -10,7 +10,7 @@ traps stayed.
 
 ## The cast and the catch
 
-Once the line is in, a fish bites in 3 to 8 seconds. Then hold the
+A fish bites 6 to 11 seconds after you press E, including the cast. Then hold the
 left mouse button or Space to raise the zone, and let go to lower it.
 Keep the fish inside the zone until the bar is full and it is yours.
 Let the bar run empty and it escapes. A cast has a minute.

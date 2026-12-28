@@ -221,6 +221,55 @@ public sealed partial class AgentTests
         Assert.True(s.Running);
     }
 
+    void TryDrafts(Agent a, FakeGitHub gh)
+    {
+        var http = new HttpClient(gh);
+        owned.Add(http);
+        a.DraftGh = new GitHub(FakeGitHub.Api, "O/R", new StaticToken(FakeGitHub.Writer), http);
+    }
+
+    // A draft's trial (#10109) is on what its Deployment to Dev will run, the
+    // changed plugin with it, so that Deployment plays no second pass.
+    [Fact]
+    public async Task ADraftIsTriedWithTheChangedPluginAndItsDeploymentPutsThatIn()
+    {
+        var (a, gh, s, bp, _, seen) = MakeStale();
+        TryDrafts(a, gh);
+        var before = s.Read("server-settings.json");
+        var id = Trial(gh, "build-25", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(EyesEsp, File.ReadAllBytes(Path.Combine(bp.PluginDir, Eyes)));
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+
+        gh.Publish("build-25");
+        var dep = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-25\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, dep, "in_progress,success");
+        Assert.Contains($"this copy is the one deployment-{id} passed on", s.Read(Path.Combine("data", $"deploy-{dep}.log")));
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task ADraftWhoseChangedPluginTheStoreLostFailsItsTrial()
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        TryDrafts(a, gh);
+        Directory.Delete(Path.Combine(store, "7essxf-8"), true);
+        var id = Trial(gh, "build-26", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
     static byte[] GameList(params string[] names)
     {
         var files = new JsonObject();

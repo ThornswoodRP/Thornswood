@@ -88,7 +88,6 @@ namespace Thornswood
         VoiceCaptions captions;
         volatile VoiceCaptions captionInput;
         bool captionAllowed;
-        long captionTailUntil;
         int captionEpoch;
         long audioSince;
         int closing;
@@ -239,17 +238,13 @@ namespace Thornswood
                 if (captions == null && now)
                 {
                     int epoch = captionEpoch;
-                    captions = new VoiceCaptions(text => Post(() => Caption(epoch, text)),
-                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }));
+                    captions = new VoiceCaptions((text, until) => Post(() => Caption(epoch, text, until)),
+                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }), Now);
                 }
                 if (captions != null)
                 {
                     if (now) captionInput = captions;
-                    else
-                    {
-                        captionInput = null;
-                        if (micLive) captionTailUntil = Now() + 2000;
-                    }
+                    else captionInput = null;
                     captions.Talking(now);
                 }
             }
@@ -261,17 +256,16 @@ namespace Thornswood
         void ResetCaptions()
         {
             captionInput = null;
-            captionTailUntil = 0;
             if (captions == null) return;
             captionEpoch++;
             captions.Dispose();
             captions = null;
         }
 
-        void Caption(int epoch, string text)
+        void Caption(int epoch, string text, long until)
         {
             if (Closing || mix.Silent || !captionAllowed || myPeer <= 0 || captionEpoch != epoch ||
-                hushed.Contains(myProfile) || (!talking && Now() > captionTailUntil)) return;
+                hushed.Contains(myProfile) || Now() > until) return;
             Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 

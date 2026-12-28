@@ -48,18 +48,18 @@ function Defined([string]$text) {
 . (Join-Path $repo 'scripts\vps\Send-Script.ps1')
 . (Join-Path $repo 'scripts\deploy\GamemodeId.ps1')
 
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-9668-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-9668-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 try {
     # ---- A ---------------------------------------------------------------
     $text = Get-ThornswoodFunctionText 'Get-ThornswoodTablesTree'
     $names = Defined $text
     Yes 'A  the tables tree goes with Get-ThornswoodGamemodeBlob, which it calls' ((@($names) -contains 'Get-ThornswoodTablesTree') -and (@($names) -contains 'Get-ThornswoodGamemodeBlob') -and @($names).Count -eq 2)
-    $tables = Join-Path $T 'tables'
+    $tables = Join-Path $scratch 'tables'
     New-Item -ItemType Directory -Force -Path $tables | Out-Null
     [IO.File]::WriteAllText((Join-Path $tables 'ONE_TABLE.json'), "{`"a`":1}`r`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $tables 'TWO.json'), "[]`n", $utf8)
     $here = Get-ThornswoodTablesTree $tables
-    $far = Join-Path $T 'far.ps1'
+    $far = Join-Path $scratch 'far.ps1'
     [IO.File]::WriteAllText($far, $text + "Get-ThornswoodTablesTree '" + $tables.Replace("'", "''") + "'`n", $utf8)
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { $there = (@(& (Get-BoxPowerShell) -NoProfile -File $far 2>&1 | ForEach-Object { [string]$_ }) -join "`n").Trim() } finally { $ErrorActionPreference = $eap }
@@ -67,7 +67,7 @@ try {
     if ($there -ne $here) { Write-Host ('      it said: ' + $there) }
 
     # ---- B ---------------------------------------------------------------
-    $lib = Join-Path $T 'lib.ps1'
+    $lib = Join-Path $scratch 'lib.ps1'
     [IO.File]::WriteAllText($lib, @'
 function Test-T9668Top { $x = Test-T9668Middle 1; mkdir -Force 'nowhere' | Out-Null; Write-Output (Test-T9668Middle $x) }
 function Test-T9668Middle([int]$n) { if ($n -gt 5) { return Test-T9668Top } ; return Test-T9668Bottom $n }
@@ -133,7 +133,7 @@ function Test-T9668Unused { Test-T9668Bottom 2 }
     Yes "E  each of the $senders scripts that send functions by name sends every function they call" ($senders -gt 0 -and -not $short.Count)
     foreach ($s in $short) { Write-Host ('      ' + $s) }
 } finally {
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 
 Write-Host ''

@@ -95,8 +95,19 @@ Your normal profession and rank still apply.
 The grindstone and armour bench should both refuse tempering. The closed
 pot beside the anvil is scenery.
 
-Farming plots, mining, fishing, housing and the notice board still need
-separate fixtures. Use the ordinary locations for those checks. The command
+Between the benches, a Miner can work the iron seam with a pickaxe.
+A Fisher can cast with a rod at the fishing supplies west of the entrance.
+Bring a shovel for the farm plots. After the first harvest, press the plant
+again to sow what you picked.
+
+| Farmer rank | What grows here |
+| --- | --- |
+| Novice | Cabbage and potatoes beside the seam, carrots and gourds beside the cooking spit, and a leek near the middle |
+| Advanced | Wheat and ash yams either side of the leek, then tomatoes towards the fishing supplies |
+
+Use an orchard for red and green apples. Each tree spans more than the gap
+between the benches. The room still needs a house with a door and bed, a
+notice board and a drop box to test ownership and delivery. The command
 moves only the staff member using it.
 
 | Command | What it does |
@@ -107,7 +118,7 @@ moves only the staff member using it.
 | `/rankup class`, `/rankup profession [school]` | Advance your current class, or the chosen half or school of your profession, by one rank. Admins may add `for <person>`. See [Test progression](#test-progression) |
 | `/setclass <class>`, `/setprofession <profession> <half or school,school>` | Replace your gathering class or your profession at Novice. Admins may add `for <person>` |
 | `/tp` | Lists the towns you can name |
-| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its door, on the spot the game puts somebody walking out of it (#8306). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives, and `/tp sovngarde` onto the steps outside the Hall of Valor (#9175). Use `/tp apocrypha`, `/tp forgotten vale` or `/tp solitude arena floor` for the Black Book starting point, the Vale or the fighting floor respectively; `/tp <person> <place>` sends somebody there or back out (#9767) |
+| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives, and `/tp sovngarde` onto the steps outside the Hall of Valor (#9175). Use `/tp apocrypha`, `/tp forgotten vale` or `/tp solitude arena floor` for the Black Book starting point, the Vale or the fighting floor respectively; `/tp <person> <place>` sends somebody there or back out (#9767) |
 | `/give <item> [count]` | Puts it in your pack. Any named item in the load order, gold included, or a form id: `/give iron ore 5`, `/give 12eb7:Skyrim.esm`. Up to 100,000 |
 | `/spawn <creature> [count] [keep]` | Puts it a few steps in front of you, several spread round you. Any named actor, or a form id: `/spawn troll`, `/spawn skeleton 3`, `/spawn 23aba`. Up to 40. It is temporary unless the line ends in `keep`: when it dies its body lies the usual time and then it is gone, and a restart takes it too. `/spawn troll keep` stays (#2623) |
 | `/where` | Your cell, position and facing, for a bug report or a new place. Refused to anybody who is not a tester (#1633) |
@@ -136,7 +147,7 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
-| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the benches and return to where you left. |
+| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the test room and return to where you left. |
 | `/goto <person>` | Moves you to them |
 
 For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.

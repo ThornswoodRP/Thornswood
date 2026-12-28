@@ -259,6 +259,11 @@ namespace Thornswood
                 if (!await ClearStuckGame(true)) return;
                 await sessionLogCapture;
 
+                // The channel is asked at every Play (#10247): the server may
+                // have moved to the next build since the last check, and its
+                // files are not the ones here then.
+                if (await PlayWaitsForUpdate()) return;
+
                 // A real Skyrim settings folder and its backup both there
                 // (#4698): either can hold the person's saves, so Play waits
                 // for them to keep one, before anything is parked or moved.
@@ -324,28 +329,6 @@ namespace Thornswood
                 }
                 if (blockers > 0)
                 {
-                    // The server already runs a newer Release's plugin of ours
-                    // (#7045): the box puts a Release's content plugin on its
-                    // server minutes after the Release is out, so the update
-                    // that carries it is asked for now and taken, rather than
-                    // sending anybody to a Fix that cannot have it.
-                    string ahead = null;
-                    await OffThread(delegate { ahead = Verify.ServerAheadOfRelease(found, Updater.ReleaseCopy(cfg)); });
-                    if (ahead != null)
-                    {
-                        await AskForServersRelease(ahead);
-                        if (pendingLauncher != null)
-                        {
-                            Log("Not launching yet. The server already runs launcher " + pendingLauncher.Version + "'s " + ahead +
-                                ", which this launcher, " + Updater.Version + ", does not have. Play works once that update is in.");
-                            if (cfg.AutoUpdate) UpdateBySelf();
-                            else if (await Ask.YesNoAsync(
-                                "The server is on launcher " + pendingLauncher.Version + ".\n\nIts " + ahead + " is not the one this launcher has, so the game would not match the server.",
-                                "Update the launcher first", Ask.Icon.Warning, yes: "Install now", no: "Close")) AfterThisPlay(InstallNowPressed);
-                            return;
-                        }
-                    }
-
                     Log("Not launching. " + blockers + " problem" + (blockers == 1 ? "" : "s") + " with your mod list would desync everyone.");
                     await RunScanAsync(false);
                     DrawStatus();

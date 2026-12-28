@@ -524,20 +524,24 @@ const creation = {};
       // the run makes it again in an empty slot, after looking for it by
       // name, and with none empty it fails naming the slots; it never falls
       // back to a taken slot.
-      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+      // creation-options.json makes a new character of its own every time and
+      // forgets it at the end; tests/test-9531-creation-options.js runs its
+      // steps at the choice page and holds whose character they touch.
+      const ownOnly = n === 'creation-options.json';
+      if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
             return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
-          }));
+          })); }
       // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
       // character. It still takes only one made with the name box's default,
       // Adventurer and a number, after the name and the empty slot, so it
       // never joins as a character somebody named.
-      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+      if (!ownOnly) { yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
           picks.length > 0 && picks.every(function (s) {
             const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
             return byEmpty >= 0 && byDefault > byEmpty;
-          }));
+          })); }
       yes(n + ': an empty slot is drawn with the class empty',
           /\(c \? '' : ' empty'\)/.test(sel));
     }
@@ -566,7 +570,9 @@ const creation = {};
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        // A look step reads the finished face and a shot takes it, moving nothing.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
             face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
@@ -1704,6 +1710,22 @@ foreach ($scan in @(1,23,36)) {
       st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
   yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
 
+  const gone = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000 },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(gone);
+  for (let k = 0; k < 5; k++) { gone.frame(); }
+  gone.box.skyrimPlatform.Game.getFormEx = () => null;
+  gone.ack();
+  for (let k = 0; k < 13; k++) { gone.frame(200); }
+  const missing = gone.lines().find(l => l.t === 'watch' && l.what === 'hit');
+  yes('a vanished target cannot reuse the health from before the click as the result',
+      missing && missing.before && missing.before.hp === 100 && missing.after === null);
+
   const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
   pc.x = 0; pc.y = 0; pc.z = 0;
   arm(g3);
@@ -1745,6 +1767,10 @@ foreach ($scan in @(1,23,36)) {
   };
   yes('  godmode is off for each blow whose label says off, and on for each that says on',
       watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  each creature has a sword and bow comparison with godmode both off and on',
+      ['Restless Draugr', 'Werewolf'].every(t => [true, false].every(on =>
+        ['Hunting Bow', 'Iron Sword'].every(weapon => watches.some(o =>
+          o.x.label.startsWith(t + ', ' + weapon + ',') && godAt(o.k) === on)))));
   yes('  a bow is held long enough to draw, a swing is a tap',
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
