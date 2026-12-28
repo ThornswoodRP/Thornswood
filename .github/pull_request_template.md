@@ -99,7 +99,7 @@ out and the few steps still done by hand. -->
 - [ ] The site's app or `site\public`
 - [ ] The public pages (`site\data\site\*.md`)
 - [ ] The bot's code or join card art (`bot`)
-- [ ] The bot's avatar (`bot\thornswood-bot-*.png`), which no script sends
+- [ ] The Discord pictures (`bot\server-*.png`, `bot\invite-splash-*.jpg`, `bot\thornswood-bot-1024.png`)
 - [ ] The voice service (`voice\voice-server.js`, `voice\headlines.js`)
 - [ ] Only scripts that change how a release is built
 - [ ] Docs only

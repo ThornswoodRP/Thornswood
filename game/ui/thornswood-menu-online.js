@@ -129,7 +129,7 @@
     }, 200);
   }
 
-  K.css(['.requests{gap:6px;margin-bottom:10px;padding:10px 14px}', '.talk{margin-left:6px;color:var(--ok);font-size:12px}', '.talk::before{content:"\\25CF "}',
+  K.css(['.requests{gap:6px;margin-bottom:10px;padding:10px 14px}', '.talk{margin-left:6px;color:var(--ok);font-size:max(12px,calc(var(--size,15px) - 2px))}', '.talk::before{content:"\\25CF "}',
     '.talk[hidden]{display:none}'].map(function (r) { return '#' + K.ID + ' ' + r; }).join('\n'));
   K.page({
     name: 'online', views: {'from:online': view},

@@ -13,6 +13,7 @@ link, and the old line goes.
 
 - [The world is run by people](#the-world-is-run-by-people)
 - [Items and coin](#items-and-coin)
+- [Dungeons](#dungeons)
 - [Buttons, not commands](#buttons-not-commands)
 - [Voice and the in-game UI](#voice-and-the-in-game-ui)
 - [The box](#the-box)
@@ -296,6 +297,98 @@ link, and the old line goes.
   (dec_jZf48-EYtx2aomUpbTUjxQ) 27 Dec 2026,
   [#10479](https://github.com/ThornswoodRP/Thornswood/issues/10479#issuecomment-8132736020).
 
+## Dungeons
+
+### Settled for every dungeon
+
+- **A dungeon has up to five tiers, and the leader of the party picks one at
+  the door.** Tier 1 is for scavenging alone, 2 for delving, 3 an expedition, 4
+  a storyline, 5 a Legend. Each tier is one copy of the dungeon, live only
+  while somebody is inside. 6 Dec 2026,
+  [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100),
+  [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **About 100 dungeons near towns and roads offer tiers 1 and 2, and about 50
+  of them tier 3 too. About 50 far and hidden ones are the hard ones.** 6 Dec
+  2026, [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **A character gets three tier 1 runs in a dungeon.** It counts for the
+  character, not the person. After that its chests pay that character nothing
+  at tier 1. 6 and 13 Dec 2026,
+  [#8103](https://github.com/ThornswoodRP/Thornswood/issues/8103).
+- **From tier 2 the end chest is locked and stays shut until the boss is
+  dead.** A boss of the same kind stands in where Skyrim has none, and the door
+  names it. 6 and 13 Dec 2026,
+  [#8105](https://github.com/ThornswoodRP/Thornswood/issues/8105),
+  [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **Tier 3 has no minimum party, and says 2 to 4 people are best. Tier 4 needs
+  3 or more.** Anybody may join a tier 4 fight while 3 or more are fighting. 13
+  and 27 Dec 2026,
+  [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **What is in a dungeon fits the place.** Burial goods lie in a barrow and
+  hunting gear in a den, each body has one thing that fits it, and the
+  designer's tables for Bleak Falls Barrow are the template for every dungeon.
+  6 and 13 Dec 2026,
+  [#8104](https://github.com/ThornswoodRP/Thornswood/issues/8104),
+  [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **A chest or a body shows a list to take from, first come, first served.** It
+  replaced shares and rolls. 13 Dec 2026,
+  [#8989](https://github.com/ThornswoodRP/Thornswood/issues/8989).
+- **A room holds as many enemies as its tier allows: 14, 28, 35, 42 and 49.**
+  13 Dec 2026, [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **Thirty dungeons are active at once over tiers 1 to 4, and they take
+  turns.** A dungeon that is not active is empty and its door shows no panel.
+  The ten Legends are counted apart. 27 Dec 2026,
+  [#10367](https://github.com/ThornswoodRP/Thornswood/issues/10367).
+- **An active dungeon stays open an hour, and the clock stops while somebody is
+  inside. It rests 5 minutes after the last person leaves, for 30 minutes.** 21
+  Dec 2026, [#9570](https://github.com/ThornswoodRP/Thornswood/issues/9570).
+- **Chests and enemies come back only when the dungeon opens again,** never on
+  a clock of their own. 27 Dec 2026,
+  [#10484](https://github.com/ThornswoodRP/Thornswood/issues/10484).
+- **Whoever is inside when a dungeon is cleared keeps the loot until they
+  leave.** To anybody who comes later it is not active. 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Staff can open or close one dungeon or all of them, and shut one or all
+  down until staff open them again.** 27 Dec 2026,
+  [#10484](https://github.com/ThornswoodRP/Thornswood/issues/10484).
+- **An outdoor camp follows the dungeons' rules with no copies.** Coming near
+  one that is active opens the same panel. The easiest tier's enemies stand
+  there, and a harder tier brings more and makes the ones standing stronger. 27
+  Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+
+### Legends, clues and quests
+
+- **Ten Legends are open at once. Each is cleared once, and then another
+  opens.** Whoever clears one is its champion, and the lore timeline says so. 6
+  Dec 2026, [#8111](https://github.com/ThornswoodRP/Thornswood/issues/8111),
+  [#8112](https://github.com/ThornswoodRP/Thornswood/issues/8112).
+- **A faction's Legend is its winner's to keep as a base.** 6 Dec 2026,
+  [#8110](https://github.com/ThornswoodRP/Thornswood/issues/8110).
+- **Tiers 4 and 5 give things there is one of in the world, made once and never
+  again.** Wuuthrad, at Ysgramor's Tomb, is the first. 6 Dec 2026,
+  [#8114](https://github.com/ThornswoodRP/Thornswood/issues/8114).
+- **A place that is a Legend keeps its lower tiers.** Labyrinthian has tiers 1
+  to 5, and Morokei's chamber is its tier 5. 13, 20 and 23 Dec 2026,
+  [#9540](https://github.com/ThornswoodRP/Thornswood/issues/9540),
+  [#9583](https://github.com/ThornswoodRP/Thornswood/issues/9583).
+- **Clues lead up: tier 1 to tier 3, tier 3 to tier 4, tier 4 to a Legend.** A
+  clue only points, and the guild's traders tell rumours. Some tier 4 places
+  ask for a key, a clue or an earlier quest. 6 and 7 Dec 2026,
+  [#8113](https://github.com/ThornswoodRP/Thornswood/issues/8113).
+- **Dungeon quests come from the Merchant's Guild's traders.** Tier 3 has short
+  ones and tier 4 bigger ones. No new kind of NPC is made for them, and no NPC
+  follows anybody. 6 Dec 2026,
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
+- **Pets are found in dungeons.** 6 Dec 2026,
+  [#8109](https://github.com/ThornswoodRP/Thornswood/issues/8109).
+- **The Golden Claw is a guild quest for warriors, once for each character, and
+  others can buy it.** The top door of Bleak Falls Barrow only leads out. 10
+  and 13 Dec 2026,
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
+- **Somebody the designer did not list by name is not in the designer's
+  dungeons.** 20 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+
 ## Buttons, not commands
 
 - **Nothing people do in the world is a chat command**; commands are for
@@ -328,6 +421,33 @@ link, and the old line goes.
   picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
   23 Dec 2026, Patrick's answer on the report page,
   [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
+- **Every menu looks like the character choice:** its dark green, 30 percent
+  see-through, inside D'ren's thorns, with a gem at the top and the bottom.
+  Small questions have the thorns too. The top gem shines while the Inbox has
+  something new. Beige words, gold for what matters, book letters for titles
+  and tabs, corners slightly rounded, a light line under every row. The other
+  themes stay in Settings. 27 Dec 2026, Patrick's answers on the report page,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **A menu takes the same share of the screen's height at every resolution,**
+  and its words, buttons, pictures and gaps grow with it. On a screen wider
+  than 16:9 everything is drawn a little larger and the rest of the width goes
+  to more columns. No word is under 12 pixels at the normal scale. 27 Dec
+  2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Scale, width, height and font size are four choices in Settings,** each on
+  its own and for every menu, with ready sizes. A menu is as tall as the screen
+  unless somebody picks three quarters or short, which leave the middle of the
+  game in view. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **No filler words in a menu:** nothing that says the obvious or describes the
+  menu itself. A price, a limit or why a button is off stays. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The Character page:** the live picture fills a little under half of it, with
+  Change character under it and the boxes in two columns beside it, and a box
+  with nothing in it is left out. The mouse turns and zooms the character: no
+  buttons for it, and no words that say so. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff is a gold button at the end of the top row.** It opens one page with
+  every staff page on it, and each of those has the list of them down its left
+  side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 
@@ -663,6 +783,79 @@ link, and the old line goes.
   near.** 21 Dec 2026,
   [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 
+### Magic
+
+Patrick's answers on his report page. Staff can change the numbers later.
+
+- **Enemy mages cast their own spells, by tier.** Tier 1 throws one simple
+  bolt or stream, tier 2 also heals itself and wards, tier 3 and up adds area
+  spells and one summoned creature. They keep their distance. 27 Dec 2026,
+  [#10536](https://github.com/ThornswoodRP/Thornswood/issues/10536).
+- **An enemy's frost slows people by a third, and only a tier 4 or 5 mage can
+  freeze somebody: 2 seconds, once in 20.** 27 Dec 2026,
+  [#10536](https://github.com/ThornswoodRP/Thornswood/issues/10536),
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **A ward stops spells until it breaks, never arrows or blades.** Lesser
+  stops 50 damage, Steadfast 100 and Greater 250, and the spell that breaks
+  one staggers whoever held it. 27 Dec 2026,
+  [#10535](https://github.com/ThornswoodRP/Thornswood/issues/10535).
+- **A person can be frozen by magic for 3 seconds and is then safe from it for
+  30.** On a boss, a giant, a mammoth or a dragon a freeze lasts 1 second and
+  stops its swing, and Calm, Fear and Frenzy fail. 27 Dec 2026,
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **A spell on somebody's mind tells them how it feels, and how they act is
+  theirs.** The line stays on their screen for as long as the spell lasts. 27
+  Dec 2026,
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **Somebody invisible is a shimmer to people within about 3 metres, and
+  enemies do not see them until they attack or touch something.** Speaking,
+  attacking, casting or opening something ends it. 27 Dec 2026,
+  [#10550](https://github.com/ThornswoodRP/Thornswood/issues/10550).
+- **A rank in a school makes its spells cheaper, never stronger:** 10% at
+  Advanced, 20% at Expert, 30% at Master. 27 Dec 2026,
+  [#10540](https://github.com/ThornswoodRP/Thornswood/issues/10540).
+- **Using magic for others is work.** Teaching somebody a spell counts 5,
+  healing somebody who is hurt 2, once a day for each person, and clearing a
+  dungeon where the school was cast 3. Casting at nothing still counts for
+  nothing. 27 Dec 2026,
+  [#10541](https://github.com/ThornswoodRP/Thornswood/issues/10541).
+- **Summons, raised dead and bound weapons last 3 minutes, and no Novice spell
+  costs more than half of a new Mage's magicka.** 27 Dec 2026,
+  [#10542](https://github.com/ThornswoodRP/Thornswood/issues/10542).
+- **A master Mage can open a lesson in a College hall.** Whoever stays 15
+  minutes gets their semester with 1 point more, and the teacher gets work.
+  The study desks stay. 27 Dec 2026,
+  [#10543](https://github.com/ThornswoodRP/Thornswood/issues/10543).
+- **Mages write scrolls at the writing desk, up to their rank, and anybody can
+  read a Novice or Advanced one.** A scroll is used up, and reading one needs
+  no robe. 27 Dec 2026,
+  [#10537](https://github.com/ThornswoodRP/Thornswood/issues/10537).
+- **Ten spells are lost.** The College's book does not list them, each has one
+  tome in a tier 4 or 5 chest, and whoever learns one can write more. One that
+  nobody has known for 60 days goes back into a chest. 27 Dec 2026,
+  [#10544](https://github.com/ThornswoodRP/Thornswood/issues/10544).
+- **Traders have work only a Mage can do,** three jobs for each school at each
+  rank, in place of the ones that asked Mages for helmets and cloaks. 27 Dec
+  2026,
+  [#10545](https://github.com/ThornswoodRP/Thornswood/issues/10545).
+- **The Archmage has a College page:** up to five Master Wizards, the members,
+  the doors and the lessons. It gives no spells and no points. 27 Dec 2026,
+  [#10546](https://github.com/ThornswoodRP/Thornswood/issues/10546).
+- **Forbidding magic in a hold is roleplay, and nothing in the game enforces
+  it.** 27 Dec 2026, Patrick's answer on his report page.
+- **A faction's own clothes count as a robe for casting, for its members
+  only.** 27 Dec 2026,
+  [#10547](https://github.com/ThornswoodRP/Thornswood/issues/10547).
+- **Mages work rituals together: the Circle of Mending and the Warding
+  first.** Each takes three Mages, filled soul gems and two minutes, once a
+  day. 27 Dec 2026,
+  [#10548](https://github.com/ThornswoodRP/Thornswood/issues/10548).
+- **Alter Body is a 30 minute disguise, Gonar's Greed takes only from enemies
+  you or your party killed, and Clairvoyance points at your own map mark.**
+  Friends see a disguised person as a stranger, and staff see who it is. 27
+  Dec 2026,
+  [#10549](https://github.com/ThornswoodRP/Thornswood/issues/10549).
+
 ## The site
 
 - **In the staff hub, staff who are not admins have Gallery and Live, and
@@ -673,9 +866,6 @@ link, and the old line goes.
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,
   [#10140](https://github.com/ThornswoodRP/Thornswood/issues/10140).
-- **Phones get the home page's still picture only;** the video plays on
-  wider screens. 22 Oct 2026,
-  [#2777](https://github.com/EvilPatrick06/Thornswood/issues/2777#issuecomment-6335267427).
 - **A gallery upload asks for a short description**, required, and staff
   check it at Accept. 22 Oct 2026,
   [#2770](https://github.com/EvilPatrick06/Thornswood/issues/2770#issuecomment-6335267652).
@@ -1052,6 +1242,10 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A Dev release uses the content build the merge queue already made when
+  its key is the same, and builds its own when it is not.**
+  (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,
+  [#7624](https://github.com/ThornswoodRP/Thornswood/issues/7624#issuecomment-8135461338).
 
 ### The engine
 
@@ -1145,6 +1339,10 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **The Client Runtime's Nexus page takes the corrected text in
+  records/client-runtime-page.md, in one edit of that page's description and
+  nothing else.** (dec_qu0u65VgmvFHDLvufSqftg) 28 Dec 2026,
+  [#4596](https://github.com/ThornswoodRP/Thornswood/issues/4596#issuecomment-8142576884).
 - **Thornswood's animation, body and outfit files are built once, on the
   machine that ships, and every release carries them; no person's computer
   builds them.** Pandora's behaviour files, the six covered bodies, and every
@@ -1167,6 +1365,13 @@ issue where the card did.
   This is the one exception to CONTRIBUTING's "Bethesda's files" rule
   (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **GitHub's Windows machine may build Thornswood's animation, body and
+  outfit files, starting with a trial that returns only counts and
+  checksums; after that the finished files may wait on GitHub for at most one
+  day, encrypted so that only our box can open them.** This is the one
+  exception to "never on GitHub" for these files (#4571): no readable copy
+  goes there. (dec_1CSqUpPWUFijs1gWO_wRLw) 28 Dec 2026,
+  [#10582](https://github.com/ThornswoodRP/Thornswood/issues/10582#issuecomment-8142772710).
 - **Thornswood is Skyrim Special Edition plus its four free Creation Club
   plugins**, which every 1.6.1170 copy has: ccBGSSSE001-Fish.esm,
   ccQDRSSE001-SurvivalMode.esl, ccBGSSSE037-Curios.esl and
@@ -1196,14 +1401,34 @@ issue where the card did.
   Test-ShipLocked). Somebody new gets them after signing in, which they need
   to play anyway. 15 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **The 122 women's outfit files that only the old site feed's record holds
+  stay on thornswood.net behind sign-in, and each release reads a signed
+  list of them from its own channel, with no base part on a GitHub
+  Release.** This replaces Patrick's answer of 23 Dec 2026 on the same
+  issue. (dec_nyqgcS9DSrnrCYOg_uZ4Sg) 28 Dec 2026,
+  [#7876](https://github.com/ThornswoodRP/Thornswood/issues/7876#issuecomment-8142690157).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **Nexus is not asked whether its AI term covers how Thornswood uses mods:
+  by its policy page, what runs on each person's own PC is not covered, and
+  work carries on as now.** Whether AI tools reading a mod's files counts
+  stays unanswered. (dec_xTmZsrxIzy0FQpQ8Qw7RXw) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142481574).
+- **Improved Eyes Skyrim's author is not sent the message their page asks
+  for, and the permission record keeps saying that they ask for one.**
+  (dec_MhbPN2CKcG4tzD7LgRGW-w) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142547491).
 - **#9569's collection revision is built from the revision record the
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **The belt loops that float beside the left hip on Immersive Weapons'
+  weapons are fixed by the launcher on each person's own copy, without asking
+  the mod's author first; none of the mod's files are handed out.**
+  (dec_pzMEROTzWF324xFI9-yCZQ, dec_fxDblXiGhJn2fe5qo4Xi-A) 28 Dec 2026,
+  [#9976](https://github.com/ThornswoodRP/Thornswood/issues/9976#issuecomment-8142821247).
 
 ### The launcher and updates
 
@@ -1237,6 +1462,11 @@ issue where the card did.
   by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
   21 Dec 2026,
   [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
+- **Play and the join take only the launcher build the server runs.** The
+  join gets no further check of the files on a PC: what a game can do in the
+  world is held by the server, which decides hits, items, movement and money
+  itself (q-10247-changed-launcher, answer A). 27 Dec 2026,
+  [#10247](https://github.com/ThornswoodRP/Thornswood/issues/10247#issuecomment-8128617502).
 
 ### The site, the bot and voice
 
@@ -1405,10 +1635,10 @@ issue where the card did.
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
   [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
-- **Patrick allows pull_request_target in Thornswood's Actions policy for
-  .github/workflows/pr-events.yml only, and no other setting or workflow
-  changes.** (dec_ZCLAsvG7ZuRdi_zW_QULwQ) 21 Dec 2026,
-  [#9630](https://github.com/ThornswoodRP/Thornswood/issues/9630#issuecomment-7915186210).
+- **Patrick allows pull_request_target for pr-events.yml and pr-dropped.yml
+  in .github/workflows, and for no other workflow; no other setting
+  changes.** (dec__RB_oVtIqEuzg2msDCXzOw) 27 Dec 2026,
+  [#5111](https://github.com/ThornswoodRP/Thornswood/issues/5111#issuecomment-8135744548).
 
 ### Turned down
 

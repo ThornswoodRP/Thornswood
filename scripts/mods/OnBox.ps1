@@ -69,8 +69,14 @@ $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'S
 # was one pack a PC made and sent by hand, which no collection change
 # remade, so the box kept the pack of 26 Oct through every revision after
 # it, six of the collection's scripts short (#10103). A run with -Collection
-# links both parts into its data folder beside the archives, where
-# scripts\dev\Audit-PapyrusEvents.py reads them in their place. A run with
+# puts both parts in its data folder beside the archives, where
+# scripts\dev\Audit-PapyrusEvents.py reads them in their place: the base
+# part linked like the archives, and the collection part copied, as the
+# collection's plugins from the same store are. The collection's store is in
+# C:\Thornswood-Deploys, a place no service may read (ServiceAccount.ps1), so
+# a link to it, which keeps the store file's own rules, is a file the limited
+# account cannot open: every queued build stopped at the crime table with the
+# mods' 1,077 scripts missing (#10613). A copy takes the run folder's rules. A run with
 # no -Collection runs on the server's plugins, so it takes the server's
 # scripts too: a copy of the folder the deploy agent laid for the server
 # (<data>\game-scripts, ServerScripts.cs) as the run's loose scripts, the
@@ -540,8 +546,8 @@ if (`$collection) {
   } else { 'scripts   not the game''s: ' + `$store + ' holds no $ThornswoodScriptBase, so a tool that reads the scripts stops' }
   `$part = Join-Path `$collection '$ThornswoodScriptPart'
   if (Test-Path -LiteralPath `$part) {
-    `$null = New-Item -ItemType HardLink -Path (Join-Path `$data (Split-Path -Leaf `$part)) -Value `$part
-    'scripts   the collection''s, from ' + `$part + ', linked, read only'
+    Copy-Item -LiteralPath `$part -Destination (Join-Path `$data (Split-Path -Leaf `$part))
+    'scripts   the collection''s, from ' + `$part + ', copied'
   } else { 'scripts   not the collection''s: ' + `$collection + ' holds no $ThornswoodScriptPart, so a tool that reads the scripts stops' }
 } else {
   # The server's data folder, by its settings' dataDir alone (they hold its

@@ -314,6 +314,11 @@ try:
     put(os.path.join(box, 'papyrus-scripts.zip'), b'PK\x05\x06' + b'\x00' * 18)
     have, err = index_of(box)
     yes('A4 the whole pack beside the two parts stops it: two sources for one script', have is None and err and 'papyrus-scripts.zip' in err, err)
+    os.remove(os.path.join(box, 'papyrus-scripts.zip'))
+    put(os.path.join(box, 'papyrus-scripts-collection.zip'), b'not a zip, as a part the account cannot open reads')
+    have, err = index_of(box)
+    yes('A5 a part that cannot be read stops it, naming the part, and the audit does not read on without its scripts (#10613)',
+        have is None and err and 'papyrus-scripts-collection.zip' in err and 'cannot be read' in err, err)
 
     # ------------------------------------- which archives hold a script --
     # --holding (#9908): the layout keeps only the archives that hold one.

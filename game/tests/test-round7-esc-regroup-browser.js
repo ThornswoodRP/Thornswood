@@ -7,7 +7,7 @@ const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (function (sources) {
   var lines = [], messages = [], results = [];
-  function yes(test, ok) { results.push([test, !!ok]); }
+  function yes(test, ok, got) { results.push([test + (ok || got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]); }
   window.skyrimPlatform = {sendMessage:function () { messages.push(Array.from(arguments)); }};
   window.thornswoodNet = {say:function (line) {lines.push(line);}};
   sources.forEach(function (url) {(0,eval)(readText(url));});
@@ -75,10 +75,15 @@ const expression = C.readText + ';(' + (function (sources) {
   picture.dispatchEvent(new PointerEvent('pointermove',{pointerId:77,clientX:70}));
   picture.dispatchEvent(new PointerEvent('pointerup',{pointerId:77}));
   yes('portrait turns use accessible keys and drag without a visible turn button',messages.filter(m=>String(m[1]).startsWith('menu:portrait turn 41 ')).length>=2&&!picture.querySelector('button'));
+  function wheel(by){var ev=new WheelEvent('wheel',{deltaY:by,cancelable:true,bubbles:true});picture.dispatchEvent(ev);return ev.defaultPrevented;}
+  yes('the wheel brings the character closer and leaves the page where it is',wheel(-100)&&messages.some(m=>m[1]==='menu:portrait zoom 41 1.125'));
+  wheel(100);var zooms=messages.filter(m=>String(m[1]).startsWith('menu:portrait zoom ')).length;wheel(100);
+  yes('and back to the whole of them, no further',zooms===2&&messages.filter(m=>String(m[1]).startsWith('menu:portrait zoom ')).length===2);
   menu.openTab('records');yes('leaving Character closes the camera and restores opaque menus',messages.some(m=>m[1]==='menu:portrait close')&&!root.classList.contains('portrait-live'));
   menu.openTab('identity');menu.setPortrait(41,false);yes('unavailable old client still shows actual facts with no fake portrait',!root.classList.contains('portrait-live')&&root.textContent.includes('Ada'));
 
-  yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('41 \u00b7 Nord') >= 0);
+  yes('character opens for ordinary character',root.querySelector('.cols .big').textContent === 'Ada' && root.querySelector('.cols .dim').textContent.indexOf('Nord') === 0);
+  yes('the character number is at the top of the menu, not under the name too',root.textContent.split('41').length === 2);
   yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','made ','hours played','Guard of Riften','Patron','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
   menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Fish caught17')&&root.textContent.includes('2 \u00b7 last in The Rift')&&root.textContent.includes('2 h'));menu.openTab('identity');
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
@@ -155,7 +160,7 @@ const expression = C.readText + ';(' + (function (sources) {
   window.thornswoodTheme.set(saved);window.thornswoodSettings.setState({menuLook:saved});
   const look = getComputedStyle(root), is = function(name){return look.getPropertyValue(name).trim();};
   yes('saved look controls update the actual menu',is('--width')==='1000px' && is('--size')==='15px' &&
-    is('--acc')===window.thornswoodTheme.THEMES[1].values.acc);
+    is('--acc')===window.thornswoodTheme.THEMES.find(function(t){return t.id===1;}).values.acc,[is('--width'),is('--size'),is('--acc'),window.thornswoodTheme.THEMES.find(function(t){return t.id===1;}).values.acc]);
   click('#ts-settings [data-what=panels]');
   yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-what=MenuTab_identity_1]').textContent === 'not set' &&
     root.querySelector('#ts-settings [data-what=MenuTab_identity_2]').textContent === 'not set');
@@ -220,22 +225,22 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('the rewards go to the people ticked and nobody else',lines.includes('/event-v1 '+JSON.stringify(['reward',eventRow.id,2,[[43,0]]])));
   events(false,eventRow);yes('role revocation removes staff Event page and signup identities',!root.querySelector('[data-tab=staff-events]')&&!root.textContent.includes('Bjorn #43'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
-  var baseTabs=[{key:'player-base',label:'Player base',ready:true,via:'playerBase'}];
+  var baseTabs=[{key:'player-base',label:'Base stats',ready:true,via:'playerBase'}];
   var basePage={revision:1,error:'',fields:[{key:'health',label:'Health',min:1,max:10000},{key:'healRate',label:'Health regeneration',min:0,max:100}],global:{health:120},races:[{desc:'13746:Skyrim.esm',name:'Nord',original:{health:100,healRate:.7},value:{health:130,healRate:.7},overrides:{health:130}}]};
   menu.setData({at:12,tabs:baseTabs,playerBase:basePage});menu.openTab('player-base');
   var baseHealth=root.querySelector('input[aria-label=Health]');
-  yes('Player base reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('needs a newer server'));
+  yes('Base stats reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('needs a newer server'));
   baseHealth.value='150';baseHealth.dispatchEvent(new Event('input'));
   choose('Race','Nord');
   yes('per-race scope retains its independent current and default values',root.querySelector('input[aria-label=Health]').value==='130'&&root.textContent.includes('100'));
   var rate=root.querySelector('input[aria-label="Health regeneration"]');rate.value='0';rate.dispatchEvent(new Event('input'));
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
   var baseLine=lines.find(l=>l.startsWith('/menustaff playerbase 1 '));
-  yes('Player base saves explicit race and global changes with one revision',baseLine&&JSON.stringify(JSON.parse(decodeURIComponent(baseLine.split(' ')[3])))===JSON.stringify([['*','health',150],['13746:Skyrim.esm','healRate',0]]));
+  yes('Base stats saves explicit race and global changes with one revision',baseLine&&JSON.stringify(JSON.parse(decodeURIComponent(baseLine.split(' ')[3])))===JSON.stringify([['*','health',150],['13746:Skyrim.esm','healRate',0]]));
   menu.setData({at:13,tabs:baseTabs,playerBase:Object.assign({},basePage,{revision:2,global:{health:150}}),ok:true});
   yes('server receipt clears the submitted draft',root.textContent.includes('Saved')&&!root.textContent.includes('2 unsaved'));
   menu.setData({at:14,tabs:[],playerBase:null});
-  yes('Player base role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label=Race]'));
+  yes('Base stats role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label=Race]'));
   var fareTabs=[{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}];
   var feeRules={fares:[{key:'ferry',amount:10,shares:[33,33,34]}],boards:[{hold:'windhelm',name:'Windhelm',rows:[{kind:'notice',amount:20,deleted:50}]}]};
   menu.setData({at:15,tabs:fareTabs,feeRules:feeRules});menu.openTab('fee-rules');

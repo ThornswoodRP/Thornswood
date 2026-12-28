@@ -36,6 +36,18 @@ function ask(actor, command) {
   return view.at > before ? String(view.said || '') : '';
 }
 const MARKARTH = 'held-markarth', A_BUILDING = '15237:Skyrim.esm';
+// A death in the Reach (#10494): any room the load order puts in that hold.
+const DATA = require('../gamemode-tables/DATA.json');
+const REACH_ROOM = Object.keys(DATA.cellToHold).find(c => DATA.cellToHold[c] === 'ReachHoldLocation');
+const spot = (desc, pos) => desc + ' ' + JSON.stringify(pos);
+const markarthWakes = Object.values(DATA.destinations.markarth).map(p => spot(p.desc, p.pos));
+function wakesInMarkarth() {
+  w.moveTo(STAFF, REACH_ROOM, [0, 0, 0]); w.run(500);
+  w.die(STAFF, 0, null); w.run(500);
+  const at = w.prop(STAFF, 'spawnPoint');
+  w.run(26000); w.respawn(STAFF); w.run(500);
+  return at ? markarthWakes.includes(spot(at.cellOrWorldDesc, at.pos)) : null;
+}
 
 yes('the events block is there and its table read', !!events() && !events().view().error);
 yes('every event ships off', rows().length === 9 && rows().every(r => !r.on && r.standing === 0));
@@ -53,13 +65,18 @@ const on = row(MARKARTH);
 yes('its occupiers stand (' + on.standing + ' of ' + on.slots + ')', on.on && on.standing === on.slots && on.slots > 0);
 yes('its buildings cannot be claimed while it is held', /nobody can claim this until it is over/.test(events().claimRefusal(A_BUILDING) || ''));
 yes('its creation cellar door is shut while it is held', !!events().heldBy('markarth'));
+yes('a death in the Reach wakes somewhere else while Markarth is held', wakesInMarkarth() === false);
 yes('the other events stay off', rows().filter(r => r.id !== MARKARTH).every(r => !r.on && r.standing === 0));
 
 const state = w.readPrivate('world-events.json');
 const firstKey = Object.keys(state.slots).find(k => k.indexOf(MARKARTH + '/') === 0);
 const member = parseInt(state.slots[firstKey], 16) >>> 0;
+const loot = () => w.box().__thornswoodDungeonLoot;
 // The engine asks onRespawn when the actor's time down is up (w.die runs it).
 w.die(member, 0);
+w.moveTo(ADMIN, w.row(member).worldOrCellDesc, w.row(member).pos);
+yes('its body has something on it', loot().onBody(ADMIN, member) === '' && /^You take /.test(loot().take(ADMIN, 'all', '').line));
+yes('once', loot().onBody(ADMIN, member) === null);
 w.run(5000);
 yes('a member killed is not stood up again while the event is on', row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 
@@ -74,6 +91,7 @@ w.run(5000);
 yes('every occupier is taken down', row(MARKARTH).standing === 0 && row(MARKARTH).fallen === 0);
 yes('its buildings can be claimed again and the door opens',
   events().claimRefusal(A_BUILDING) === null && events().heldBy('markarth') === null);
+yes('and a death in the Reach wakes in Markarth again', wakesInMarkarth() === true);
 
 yes('an admin switches every event on at once', /Every event is on/.test(ask(ADMIN, '/staffworld worldevents all ' + wire([rev(), true]))));
 w.run(5000);

@@ -43,7 +43,12 @@
     8. Promote-Collection.ps1 copies every revision the main collection
        lacks from Dev, as the main collection's revision of the same number,
        once, says so for a Release with no Dev collection, and stops before
-       anything is sent on a manifest the records do not agree with.
+       anything is sent on a manifest the records do not agree with;
+    9. a publish and a copy give the collection's own page the summary and
+       description of the revision that goes out, also when the page had
+       text already, and send nothing for a page that says it already
+       (#4234: both filled in an empty page only, so revision 18 went out
+       and main's page still had the text of September).
 
   Needs node and 7-Zip, and says SKIP without 7-Zip. Everything it writes is
   under its own temp folder, which it removes.
@@ -188,6 +193,18 @@ Yes '5. records/collection-page.json holds, with its name and Dev''s' ($LASTEXIT
 
 # ---- the stand-in -----------------------------------------------------------------
 . (Join-Path $rel 'Nexus.ps1')
+# ---- 9: what a collection's own page takes from a revision -------------------------
+function PageKeys([string]$summary, [string]$description, $info) {
+    if (-not (Get-Command Get-NexusPageChanges -ErrorAction SilentlyContinue)) { return 'no Get-NexusPageChanges' }
+    return (@((Get-NexusPageChanges $summary $description $info).Keys) -join ',')
+}
+$goes = [pscustomobject]@{ summary = 'New summary.'; description = "## About`n`nNew text." }
+Yes '9. a page with other text takes the revision''s summary and description' ((PageKeys 'Old summary.' 'Old text.' $goes) -eq 'summary,description')
+Yes '9. a page with one of the two takes the other' ((PageKeys 'New summary.' 'Old text.' $goes) -eq 'description')
+Yes '9. an empty page takes both' ((PageKeys '' '' $goes) -eq 'summary,description')
+Yes '9. a page that says it already takes nothing, whatever its line ends' ((PageKeys 'New summary.' "## About`r`n`r`nNew text.`r`n" $goes) -eq '')
+Yes '9. a change of capitals alone is a change' ((PageKeys 'new summary.' $goes.description $goes) -eq 'summary')
+Yes '9. a revision with no text of its own leaves the page''s' ((PageKeys 'Old summary.' 'Old text.' ([pscustomobject]@{ summary = ''; description = '' })) -eq '')
 $sz = Find-SevenZip
 if (-not $sz) { Skip '1-4: 7-Zip is not on this machine (pwsh scripts/release/Get-SevenZip.ps1 fetches it)'; Done }
 $archive = Join-Path $T 'collection_7essxf_2_.7z'
@@ -302,6 +319,11 @@ Control @{ addRevision = @{ slug = 'nosum'; n = 1; id = 857992; status = 'draft'
 $r = RunNew @('-Slug', 'nosum', '-Publish', '1')
 $ns = @((State).others) | Where-Object { $_.slug -eq 'nosum' } | Select-Object -First 1
 YesR '2. a draft of a collection with no summary or description gives it the draft''s and is published' ($r.Code -eq 0 -and $ns.summary -eq 'Old summary.' -and $ns.description -eq 'Old text.' -and $ns.category.id -eq 1 -and $ns.latest -eq 1) $r
+Control @{ addCollection = @{ id = 556836; slug = 'oldtext'; name = 'Thornswood Dev'; summary = 'What the page said before.'; description = 'What it said at length.'; category = @{ id = 1; name = 'Total Overhaul' } } }
+Control @{ addRevision = @{ slug = 'oldtext'; n = 1; id = 857993; status = 'draft'; archive = $archive } }
+$r = RunNew @('-Slug', 'oldtext', '-Publish', '1')
+$ot = @((State).others) | Where-Object { $_.slug -eq 'oldtext' } | Select-Object -First 1
+YesR '9. -Publish gives a page that had other text the draft''s summary and description, and publishes it' ($r.Code -eq 0 -and $ot.summary -eq 'Old summary.' -and $ot.description -eq 'Old text.' -and $ot.latest -eq 1) $r
 $r = RunNew @('-Slug', 'nocat', '-CategoryFrom', '7essxf')
 YesR '2. -CategoryFrom without -Publish is refused' ($r.Code -eq 1 -and $r.Out -match 'goes with -Publish') $r
 
@@ -313,6 +335,7 @@ $r = Run @('-Slug', $dev.slug, '-Revision', '1', '-To', '7essxf', '-Number', '3'
 $st = State
 YesR '3. -To copies Dev''s revision 1 into 7essxf as revision 3 and publishes it' ($r.Code -eq 0 -and $st.collection.latest -eq 3 -and $null -eq $st.collection.draft) $r
 Yes '3. named Thornswood again, with main''s summary' ($st.collection.revisions.'3'.data.collection_manifest.info.name -eq 'Thornswood' -and $st.collection.revisions.'3'.data.collection_manifest.info.summary -eq 'A made-up collection.')
+Yes '9. and 7essxf''s own page, which had text, has the copy''s summary and description now' ($st.collection.summary -eq 'A made-up collection.' -and $dev.description -and $st.collection.description -eq $dev.description)
 $colRec = Join-Path $T 'collection.json'
 Put $colRec ('{"collection":"7essxf","revision":3,"dev":{"collection":"' + $dev.slug + '","offset":2}}')
 $r = Run @('-Slug', '7essxf', '-Revision', '3', '-To', $dev.slug, '-Number', '2', '-CollectionRecord', $colRec)
@@ -347,8 +370,10 @@ $mNew = Join-Path $T 'manifest-new.json'
 Put $mNew ('{"schema":1,"tag":"build-1.3.3","collectionRevision":4,"devCollection":{"slug":"' + $dev.slug + '","revision":2},"parts":{}}')
 $r = Promote $mNew -WhatIf
 YesR '8. -WhatIf names the copy and sends nothing' ($r.Code -eq 0 -and $r.Out -match ('would copy the Dev collection ' + $dev.slug + '''s revision 2 to the main collection 7essxf as revision 4') -and @(Writes).Count -eq $n0) $r
+$pages0 = @(Writes | Where-Object { $_.method -eq 'PATCH' }).Count
 $r = Promote $mNew
 $st = State
+Yes '9. a copy whose text the page has already sends no edit of the page' (@(Writes | Where-Object { $_.method -eq 'PATCH' }).Count -eq $pages0)
 YesR '8. it copies Dev''s revision 2 to 7essxf as revision 4 and publishes it' ($r.Code -eq 0 -and $st.collection.latest -eq 4 -and $null -eq $st.collection.draft -and $r.Out -match ('copied ' + $dev.slug + ' 2 to 7essxf 4')) $r
 Yes '8. named Thornswood, with main''s summary' ($st.collection.revisions.'4'.data.collection_manifest.info.name -eq 'Thornswood' -and $st.collection.revisions.'4'.data.collection_manifest.info.summary -eq 'A made-up collection.')
 $n0 = @(Writes).Count

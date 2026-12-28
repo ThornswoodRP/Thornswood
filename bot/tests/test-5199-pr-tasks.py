@@ -500,9 +500,16 @@ yes('a line for an issue the body also closes is refused',
     any('also closes issue 301' in r for r in rp('Closes #301\nNo test task for #301: x.\n')))
 yes('a line for an issue with no Refs line is refused',
     any('no Refs line' in r for r in rp('No test task for #301: x.\n')))
-yes('"No test task" for a closed issue or a pull request is refused, since the merge writes nothing there',
-    any(r.startswith('Issue') for r in rp('Refs #302\nNo test task for #302: x.\n'))
-    and any(r.startswith('Issue') for r in rp('Refs #303\nNo test task for #303: x.\n')))
+yes('"No test task" for an issue that closed meanwhile passes: no main release has it left to close (#10511)',
+    rp('Refs #302\nNo test task for #302: x.\n') == [])
+yes('  but a test task for it is still refused, since the merge would lose it',
+    any(r.startswith('Issue: issue 302 is closed') for _b, rs in pr_tasks.problems(
+        'Refs #302\n' + MAIN.replace('#101', '#302'), lambda n: REFS_ISSUES.get(n))[0] for r in rs))
+yes('  and an open issue beside it still has to say which it is',
+    any(r.startswith('Refs: issue 301 is open') for r in rp('Refs #301, #302\nNo test task for #302: x.\n')))
+yes('"No test task" for a pull request, or for a number that is no issue, is refused',
+    any(r.startswith('Issue') for r in rp('Refs #303\nNo test task for #303: x.\n'))
+    and any(r.startswith('Issue') for r in rp('Refs #304\nNo test task for #304: x.\n')))
 yes('the engine pin\'s pull request is not asked about a bare Refs', rp('Refs #301\n', head='engine-pin/next') == [])
 yes('with no issue reader a bare Refs is said to be skipped',
     pr_tasks.refs_problems('Refs #301\n', None)[1] == ['refs'])
@@ -537,6 +544,11 @@ try:
     code, out = run_env()
     yes('main() passes it with a "No test task" line, with exit 0',
         code == 0 and 'PASS  what the body says of issue 301' in out)
+    REFS_ISSUES[301]['state'] = 'closed'
+    code, out = run_env()
+    yes('  and still does once the issue has closed by itself while the pull request waited',
+        code == 0 and 'PASS  what the body says of issue 301' in out)
+    REFS_ISSUES[301]['state'] = 'open'
 finally:
     pr_tasks._get = real_get
     for key, value in saved_refs_env.items():

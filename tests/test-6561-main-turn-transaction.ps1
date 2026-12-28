@@ -6,7 +6,7 @@ $tokens = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errorsFound)
 if ($errorsFound.Count) { throw 'The Main relay transaction must parse.' }
 
-$functions = 'Add-MainTurnSetting','Restore-MainIssuer','Stop-MainVoice'
+$functions = 'Add-MainTurnSetting','Test-MainVoiceKey','Restore-MainIssuer','Stop-MainVoice'
 $definitions = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)
 foreach ($name in $functions) {
     $definition = @($definitions | Where-Object Name -CEQ $name)
