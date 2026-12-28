@@ -137,6 +137,9 @@ jobs:
           GIT_TRACE: ${{ runner.temp }}/fetch-trace.txt
           GIT_TRACE_PACKET: ${{ runner.temp }}/fetch-trace.txt
           GIT_TRACE_PERFORMANCE: ${{ runner.temp }}/fetch-trace.txt
+        # The fetch keeps its five minutes (#10477) while the queue's wait
+        # for the box's build lengthens the job's (#6879).
+        timeout-minutes: 5
       # #10477: on 27 Dec 2026 this fetch used up the job's five minutes and
       # the log could not say on what. always(), so it runs after the job's
       # limit cut the fetch off too; it takes a second and holds no newer run
