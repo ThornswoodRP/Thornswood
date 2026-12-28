@@ -44,6 +44,7 @@
     "dungeon-puzzles.ts",
     "start-poses.ts",
     "dungeons.ts",
+    "dragon-claws.ts",
     "legends.ts",
     "dungeon-rumours.ts",
     "trade-ships.ts",

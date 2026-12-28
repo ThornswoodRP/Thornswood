@@ -56,6 +56,7 @@ const ORDERS = 'what the server tells your game to do';
 const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
+  thornswoodClawGateOpened: { not: 'a claw pedestal, whether its gate was opened (dragon-claws.ts)' },
   thornswoodDelves: { page: 'the quests you finished' },
   thornswoodLootView: { page: PANELS },
   thornswoodDungeonRune: { page: PANELS },
