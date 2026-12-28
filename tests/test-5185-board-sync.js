@@ -475,12 +475,22 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
     { number: 6040, title: 'Check in game: second step', body: 'Step 4584-look-prompt-log#1 of deploy/after.', labels: ['check: in game'] },
     { number: 5798, title: 'The install window says Thornswood runs from its own folder', body: '', labels: [] },
     { number: 5528, title: 'Staff notice from claude', body: 'x', labels: ['notice: staff'] },
+    { number: 6041, title: 'Check in game: third', body: 'The step file deploy/after/4600-after-fish-log.json, Step 4600-after-fish-log#1 of deploy/after.', labels: ['check: in game'] },
   ];
   const ex = (n, t, b, l) => D.exactRepeat({ number: n, title: t, body: b || '', labels: l || [] }, EX);
   yes('#6111 is a repeat of #6039: it names the same step file',
       (ex(6111, 'Dev check: front log lines after one mining swing', 'The step file deploy/after/4549-after-mining-log.json asks for them.') || {}).number === 6039);
   yes('  another step of the same file is not', ex(6200, 'Check in game: a later step', 'Step 4584-look-prompt-log#2 of deploy/after.') === null);
   yes('  the same step again is', (ex(6201, 'Check in game: again', 'Step 4584-look-prompt-log#1 of deploy/after.') || {}).number === 6040);
+  // #10650: an issue that names a step file and one of its steps asks for
+  // that step only, so another step of the file is still not a repeat.
+  yes('  an older issue naming a file and its step 1 does not take a new one about step 2 (#10650)',
+      ex(6203, 'Check in game: fish step two', 'Step 4600-after-fish-log#2 of deploy/after.') === null);
+  yes('  while one about its step 1 is a repeat of it', (ex(6204, 'Check in game: fish again', 'Step 4600-after-fish-log#1 of deploy/after.') || {}).number === 6041);
+  yes('  and one naming the file with no step matches it, whichever step it gave',
+      (ex(6205, 'Fish log check', 'The step file deploy/after/4600-after-fish-log.json asks for it.') || {}).number === 6041);
+  yes('  a new issue naming the file and its step 2 is not a repeat of it either',
+      ex(6206, 'Fish log, step two', 'deploy/after/4600-after-fish-log.json, Step 4600-after-fish-log#2 of deploy/after.') === null);
   yes('#5799 is a repeat of #5798: the same title, read without case or punctuation',
       (ex(5799, 'The install window says thornswood runs from its own folder.') || {}).number === 5798);
   yes('  an older issue is never closed for a newer one', ex(5700, EX[2].title) === null);
