@@ -192,7 +192,7 @@ Avalonia draws through on Windows, under the BSD licence; MicroCom, by
 Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
-on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
+on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `70751fcf`,
 [Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `f82550b9` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits

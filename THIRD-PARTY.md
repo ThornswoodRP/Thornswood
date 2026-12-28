@@ -142,8 +142,8 @@ names the ones in the first table, and the others come with them.
 
 | Package | Version | What the launcher uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
-| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
-| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
+| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.16 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `3c07afb2bfe5057887dae91609d26bb9896479b9ee124a3643b583da035e2ac6` |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.16 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `cf244d7d2c70fde200a1e16168af1b562829284a0c20b0e62e249d31b97ae030` |
 | System.Security.Cryptography.ProtectedData | 11.0.1 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `0048f4590d6b83d5ba844bbfb70f0debb58816b9e9d1d674e68c0cd9e088059f` |
 | Avalonia | 12.2.1 | The window, its controls and the compiled markup | MIT | `5eafe18d86b8577ee23d9e5b12cb91dc205c07d80cf0df2d07400270cae3847e` |
 | Avalonia.Desktop | 12.2.1 | Picks the Windows platform at start | MIT | `c2a035d193b391188a8b3b3a1d941059826af2e00f9a1f22d561612db44f3f87` |
@@ -171,10 +171,19 @@ Brought in by those:
 | MicroCom.Runtime | 0.11.7 | The COM calls Avalonia makes on Windows | MIT | `5b9c78efe19f4670c324e9df1201b6ef8dce34f30786f7d776578565b6b46ae4` |
 | Tmds.DBus.Protocol | 0.94.1 | D-Bus, for Avalonia on Linux; the launcher never calls it | MIT, its repository's `COPYING` | `4f71d06ac40e725ffbcf1b79853dd93218695a84f23d36fafc85f477a4c9580f` |
 
-Avalonia.BuildServices 12.0.0 and Microsoft.NET.ILLink.Tasks 10.0.15 run
-during the build only; nothing of either goes into the exe.
+Launchers built with .NET 10.0.15 carry these two instead,
+from https://github.com/dotnet/dotnet at commit
+`8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`.
 
-Three of these are native libraries that go beside `Thornswood.exe` as files
+| Package | Version | sha256 of the .nupkg |
+| --- | --- | --- |
+| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
+
+Avalonia.BuildServices 12.0.0 and Microsoft.NET.ILLink.Tasks 10.0.16
+(previously 10.0.15) run only during the build.
+
+Three of the launcher packages provide native libraries that go beside `Thornswood.exe` as files
 of their own, in the folder Build-Launcher.ps1 publishes and in every
 Velopack package of it, each signed for Thornswood by the build before it is
 packed (VeloPackage.cs refuses an update with a program in it that
@@ -209,8 +218,8 @@ whose text the file carries.
 The sources from the packages’ nuspec files:
 
 - .NET (the runtime packages), by Microsoft and the .NET Foundation:
-  https://github.com/dotnet/dotnet at commit `8e0f8ed2` (in full,
-  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.1 is from
+  https://github.com/dotnet/dotnet at commit `70751fcf` (in full,
+  `70751fcf866e05a69b085a8d9e233b5da81aef80`). ProtectedData 11.0.1 is from
   the same repository at commit `d203efbc` (in full,
   `d203efbcc95e6e682202de9bfe890a1bfd20a3f9`).
 - Avalonia (every Avalonia package at 12.2.1), by the AvaloniaUI project:
@@ -242,11 +251,14 @@ Skia and ANGLE ask for theirs with every binary copy, so the licences of
 and MicroCom are reproduced in full at the end of this file and on the
 public credits page. Avalonia's package carries no licence file; its text is
 `licence.md` at the commit above. Velopack's and MicroCom's are `LICENSE` at
-theirs. The .NET runtime packages and the two SkiaSharp native packages also
-carry a `THIRD-PARTY-NOTICES` file for the code inside them that others wrote
-(the .NET one is 1418 lines, sha256 `6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21`;
-SkiaSharp's and HarfBuzzSharp's are the same 2716 lines, sha256
-`21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5`).
+theirs. The .NET runtime, SkiaSharp and HarfBuzzSharp also carry
+third-party notices. The 10.0.16 runtime adds ICU to the .NET notices.
+
+| File in installer\licences | Source package | Version | Lines | sha256 of the file |
+| --- | --- | --- | --- | --- |
+| dotnet-THIRD-PARTY-NOTICES.txt | Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.16 | 1524 | `30223b42688d7bd349b4dcf0008ee14b4f2364a6a7fc504ee2e4276f873c7e20` |
+| SkiaSharp-THIRD-PARTY-NOTICES.txt | SkiaSharp.NativeAssets.Win32 and HarfBuzzSharp.NativeAssets.Win32 | See above | 2716 | `21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5` |
+
 Tmds.DBus.Protocol's package carries no licence file; its text is `COPYING`
 at its commit (MIT).
 
@@ -2144,7 +2156,7 @@ development."
 
 ## .NET licence
 
-The text of `LICENSE.TXT` in Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 10.0.15, as the package carries it; the other .NET packages above name the same licence.
+The text of `LICENSE.TXT` in Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 10.0.16, unchanged from 10.0.15, as the package carries it; the other .NET packages above name the same licence.
 
 ```
 The MIT License (MIT)
