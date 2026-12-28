@@ -106,6 +106,9 @@ Different 'a run finished during the read' $latest status completed
 Different 'a run retried during the read' $latest run_attempt 2
 Different 'a different run returned during the read' $latest id $second
 $run.event = $latest.event = 'push'
+$argsForRun.Event = 'push'
+Check 'two automatic pushes for the same pair share the checks' ((Owner) -eq $first)
+$argsForRun.Event = 'deployment_status'
 foreach ($work in 'Content checks (1 of 5)','Starting save against the content build','Build, sign and release the merge') {
     $share.name = $work
     Check "a Content success leaves a push to finish $work" ((Owner) -eq $first)
@@ -136,6 +139,9 @@ foreach ($result in 'failure','cancelled','timed_out') {
     $share.conclusion = $result
     Check "a $result beside a queued share leaves the checks on" (-not (Owner))
 }
+$list.total_count = 0
+$list.workflow_runs = @()
+Check 'a later event runs when the earlier failure is complete' (-not (Owner))
 $argsForRun.Read = { throw 'read failed' }
 Check 'GitHub unavailable, run the checks' (-not (Owner))
 
@@ -160,4 +166,4 @@ foreach ($name in 'checks','checks-linux','starting-save','release') {
     Check "$name needs a successful pick, even if a job output goes missing" (
         (Job $name) -match "(?m)^    needs: \[.*checks-pick.*\]\n(?:    #.*\n)*    if: .*needs\.checks-pick\.outputs\.picked == 'success'")
 }
-Write-Host "$pass passed"
+Write-Host "$pass passed, 0 failed"
