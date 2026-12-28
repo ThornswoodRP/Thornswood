@@ -64,7 +64,7 @@
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 820) + '\n' + [
     '#' + ID + ' .down{display:flex;align-items:center;gap:16px;border:1px solid var(--badline);background:var(--badsoft);border-radius:8px;padding:12px 16px}',
-    '#' + ID + ' .down .clock{font:34px/1.2 var(--head);color:var(--bad);min-width:90px}',
+    '#' + ID + ' .down .clock{font:calc(var(--size,15px) + 20px)/1.2 var(--head);color:var(--bad);min-width:90px}',
     '#' + ID + ' tr.u3 td:first-child{box-shadow:inset 4px 0 0 #d0553a}',
     '#' + ID + ' tr.u2 td:first-child{box-shadow:inset 4px 0 0 #d9a441}',
     '#' + ID + ' tr.u1 td:first-child{box-shadow:inset 4px 0 0 #7fa86a}',
@@ -102,16 +102,17 @@
     var d = data || {};
     var who = d.who ? String(d.who) : '';
     var wounds = d.wounds || [], ills = d.illnesses || [];
-    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? 'You are down' : 'Your wounds');
+    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? (d.down.ko ? 'You are knocked out' : 'You are down') : 'Your wounds');
     root.querySelector('#' + ID + '-sub').textContent = who ? 'within reach' : (d.down ? '' : 'from your pack');
     var out = '';
     if (d.down) {
       var words = d.down.held ? 'held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
+                              : d.down.ko ? (who ? 'until ' + who + ' gets up' : 'until you get up')
                               : (who ? 'until ' + who + ' wakes' : 'until you wake') + ' at the temple';
       out += '<div class="down"><span class="clock">' + (d.down.held ? K.time(d.down.left, 'ms') : K.until(d.down.left, 'ms')) + '</span>' +
         '<span class="sp">' + esc(words) + '</span>' +
         (who ? '<button type="button" class="btn main" data-focus-key="up" data-do="up">Help up</button>'
-             : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press again to give up' : 'Give up') + '</button>') + '</div>';
+             : d.down.ko ? '' : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press again to give up' : 'Give up') + '</button>') + '</div>';
     }
     if (d.note) { out += '<div class="said" role="status">' + esc(d.note) + '</div>'; }
 

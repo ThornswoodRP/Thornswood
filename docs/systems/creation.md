@@ -49,7 +49,7 @@ defers that choice. Begin on Review ends creation and sends them to the hold
 of the door they opened. Review lists the actual
 starting pack for your selected race, profession half and class, including
 quantities, tool uses, farmer seeds and Mage spell choices. It uses the same
-server rules that grant these items and checks starting purse eligibility.
+server rules that grant these items and shows the 40 gold each character gets once.
 Changing a choice updates the preview without issuing anything.
 
 New characters receive two pieces of Bread and two bottles of clean water

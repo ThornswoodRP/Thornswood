@@ -409,12 +409,12 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // one; and the content build the pick laid, handed to the shares for a
   // day so they lay the same one and hold no token (#5191, stage 4); and,
   // for the merge queue's map (#5961), the map the pick measured from and
-  // each share's traces, for a day, and the map the job "map" keeps. The
-  // note is never one (#3399).
+  // each share's traces, for a day, Windows and Linux (#8975), and the map
+  // the job "map" keeps. The note is never one (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
   const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' ||
-    n === 'gate-map-base' || n === 'gate-trace-${{ matrix.shard }}' || n === 'gate-map');
-  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queue\'s map, and the note is never one (#3399, #5295, #5191, #5961)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 7 && !/tested-tree/i.test(uploads(build).join(' ')));
+    n === 'gate-map-base' || n === 'gate-trace-${{ matrix.shard }}' || n === 'gate-trace-linux-${{ matrix.shard }}' || n === 'gate-map');
+  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queue\'s map, and the note is never one (#3399, #5295, #5191, #5961)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 8 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));
@@ -455,6 +455,8 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
     'scripts/dev/Launcher-Reach.ps1': 'the pick\'s path rule (#5292): the event chooses only whether the launcher job builds, and a pull request build that built nothing keeps no note, so main builds',
     'tests/test-5292-path-rule.ps1': 'sets those names for Launcher-Reach.ps1 in scratch processes, to hold what it says on each event',
     'tests/test-5179-merge-release.ps1': 'sets GITHUB_SHA for merge-release.yml\'s notes step, run in a scratch process over a stand-in; merge-release.yml runs on main after a merge and is no check of a build (#5179)',
+    'scripts/release/Release-Stopped.ps1': 'records on the board which commit a stopped release was of (#10177); only merge-release.yml runs it, on main after a merge or a content build, never in a check of a build',
+    'tests/test-release-stopped.ps1': 'sets GITHUB_SHA for Release-Stopped.ps1 over a stand-in GitHub, to hold which commit it records (#10177)',
     'tests/test-5191-content-take.ps1': 'reads merge-release.yml\'s text to hold that the release names the merge the box built and not the run\'s own commit (#7050); merge-release.yml runs on main after a merge and is no check of a build',
     'tests/test-8283-newest-content-name.ps1': 'reads merge-release.yml\'s text to hold that name-content passes the run\'s own id to Set-NewestContent.ps1 (#8283); merge-release.yml runs on main after a merge and is no check of a build',
     'scripts/ops/Box-Step.js': 'box-step.yml\'s issue event: which issue was opened, edited or closed (#5611); it runs on issues and a schedule, never in a check of a build',

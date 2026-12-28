@@ -41,12 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
-  A harness that runs a hundred scripts at one commit works the launcher
-  number out once, as this does, and gives it to them in
-  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
-  Application-Version, main's launcher number (LauncherVersion.ps1), as
+  Application-Version, the script client's version, as
   the acceptable use policy asks
   (https://help.nexusmods.com/article/114-api-acceptable-use-policy).
 
@@ -61,6 +58,9 @@
       Invoke-NexusGraph query [variables] one request to the v2 GraphQL API
       Edit-NexusCollection id fields      a collection's own category, summary
                                           and description, which a publish needs
+      Get-NexusPageChanges summary description info
+                                          which of the two a collection's page
+                                          takes from the revision going out
       Get-NexusArchiveFacts path          size and md5 of a local archive
       Send-NexusUpload facts said seconds onNexus carryOn
                                           the whole upload: create, send,
@@ -90,23 +90,9 @@ function Get-NexusField($obj, [string]$name) {
   return $p.Value
 }
 
-# Main's launcher number for this checkout (LauncherVersion.ps1, #5179): git
-# holds 0.0.0 in Updater.cs, so the number is worked out from the history,
-# which a shallow checkout does not have and says so. Worked out once in a
-# run, the first time a request needs it: the checkout does not move under a
-# run, so every request sends the same number. Asked of git for each request,
-# as it was from #5179 until 1 Nov, every request started two git processes,
-# and tests\test-2914-nexus-scripts.ps1 went from about 390 processes to
-# about 1300 and past its 300 seconds on a Windows runner.
-$script:NexusAppVersion = ''
-function Get-NexusAppVersion {
-  if ($script:NexusAppVersion) { return $script:NexusAppVersion }
-  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
-  . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
-  try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
-  catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }
-  return $script:NexusAppVersion
-}
+# Nexus requires Application-Version. These scripts are not a numbered
+# launcher release, so identify them with the unversioned marker.
+function Get-NexusAppVersion { return '0.0.0' }
 
 # The address every request goes to: Nexus itself, or the harness's stand-in.
 function Get-NexusBase {
@@ -315,6 +301,23 @@ function Edit-NexusCollection([string]$CollectionId, $Fields, [string]$What = ''
   if (-not $body.Count) { throw 'Nothing to set on the collection.' }
   if (-not $What) { $What = 'Setting the ' + (@($body.Keys) -join ', ') + ' of collection ' + $CollectionId }
   [void](Invoke-NexusApi 'PATCH' ('/v3/collections/' + $CollectionId) ($body | ConvertTo-Json -Compress) $What)
+}
+
+# What a collection's own page has to be given so it says what the revision
+# going out says (#4234): the summary and the description of the revision's
+# collection.json, $Info, each only when the page's differs. The page shows the
+# collection's own text, which publishing a revision does not change. Line ends
+# and space at the two ends are not a difference. Text the revision does not
+# carry is left out, so the page keeps its own.
+function Get-NexusPageChanges([string]$Summary, [string]$Description, $Info) {
+  $has = @{ summary = $Summary; description = $Description }
+  $changes = [ordered]@{}
+  foreach ($k in @('summary', 'description')) {
+    $t = [string](Get-NexusField $Info $k)
+    if (-not $t.Trim()) { continue }
+    if ($t.Replace("`r`n", "`n").Trim() -cne ([string]$has[$k]).Replace("`r`n", "`n").Trim()) { $changes[$k] = $t }
+  }
+  return $changes
 }
 
 # ------------------------------------------------------------ the archive ---

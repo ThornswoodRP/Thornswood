@@ -17,7 +17,7 @@
   without the game, the checks that read its records print SKIP and the rest,
   the manifest's, still run:
 
-    P  the plugin: light, exactly the declared new records, the manifest's bytes
+    P  the plugin: full, not light (#10186), exactly the declared new records, the manifest's bytes
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
        switch it on again; every kept spot drawn from a leveled list places
@@ -96,7 +96,7 @@ const hflags = esp ? esp.readUInt32LE(8) : 0;
 const head = esp ? subs(esp.subarray(24, 24 + hs)) : [];
 const masters = esp ? head.filter((s) => s.t === 'MAST').map((s) => s.b.toString('latin1').replace(/\0+$/, '')) : manifest.masters;
 yesR('P1 the plugin starts with a TES4 header', () => esp.toString('latin1', 0, 4) === 'TES4');
-yesR('P2 it is flagged light, so it takes no full load order slot', () => (hflags & LIGHT) !== 0);
+yesR('P2 it is a full plugin, so its own records can take more than 2,048 ids (#10186)', () => (hflags & LIGHT) === 0);
 yesR('P3 it is not localised: every name in it is written out', () => (hflags & 0x80) === 0);
 yesR('P4 the manifest names its size and sha256', () =>
     manifest.plugin.name === NAME && manifest.plugin.size === esp.length &&

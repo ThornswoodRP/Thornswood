@@ -82,9 +82,9 @@ Yes 'Ship''s untracked-file gate looks past tools' ($s -match "\`$moreRoots = @\
 # ---- every file these lines name is tracked --------------------------------------
 if (Get-Command git -ErrorAction SilentlyContinue) {
     $tracked = @(& git -C $repo ls-files 2>$null)
-    foreach ($f in 'launcher/logo.png', 'launcher/launcher-header.jpg', 'launcher/launcher-header.mp4', 'launcher/Thornswood.ini',
+    foreach ($f in 'launcher/logo.png', 'launcher/launcher-banner.jpg', 'launcher/launcher-banner.webp', 'launcher/Thornswood.ini',
                    'records/client-build.json', 'records/ui-gone.json',
-                   'game/ui/index.html', 'site/public/banner.webm', 'site/public/banner.mp4', 'site/public/banner.jpg',
+                   'game/ui/index.html', 'site/public/banner.webm', 'site/public/banner.jpg',
                    'game/menu/logo.nif', 'game/menu/logo01ae.nif', 'game/menu/Mainmenuwallpaper.dds', 'scripts/release/Sync-Client.ps1') {
         Yes "$f is tracked, so its absence is a wrong path" ($tracked -contains $f)
     }

@@ -16,6 +16,9 @@ still has to be in this book.
 A mage casts the spells they know, in the schools they hold, up to
 their rank in that school.
 
+Casting from the hands takes a robe, worn. Any robe does, and a new
+mage starts with one. A staff, a scroll and a power need none.
+
 Anybody else casts nothing until a master mage apprentices them. Then
 they hold 2 spells at most, novice, one school, learned from the tome.
 Those 2 places never become a third school and never climb past novice.
@@ -57,6 +60,14 @@ spell one rank below is still required.
 
 A spell learned is 5 work in its school. Casting the spell afterwards
 is not work and is not a rank.
+
+## Frost
+
+Whoever frost strikes is slowed by a third, for as long as the spell
+says, 1 to 5 seconds. A second hit begins the time again and slows no
+further. It holds for everybody, a person or an enemy, and for a spell,
+a frost weapon and a trap alike. Somebody who resists frost entirely is
+not slowed.
 
 ## A semester
 
@@ -112,6 +123,12 @@ The spell book in the Esc menu shows a member their factions' spells beside the
 College's, each marked with the faction's name. A spell learned stays
 known after its holder leaves the faction.
 
+A spell from the hand needs a worn robe. A faction's own clothes count as
+one for its members, and for nobody else: Volkihar armour and robes for the
+Volkihar Clan, Forsworn furs for the Forsworn, and the cultists' robes for
+the Daedric Cults (Patrick, 27 December 2026, on his page). Somebody who
+joins casts in them at once, and somebody who leaves stops.
+
 A faction's place is its College. A member takes a semester there
 instead of at a study desk: the same points, and the same 24 hours, so
 a semester at one is a semester at both. Standing at the place, with
@@ -156,6 +173,41 @@ and their list is learned by nobody.
 The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Daedric Thrall,
 Conjure Gloom Wraith, Conjure Houndmaster, Destroy Living and Soul
 Shroud.
+
+## Two rituals
+
+Three mages together can hold a ritual (Patrick, 27 December 2026, on his
+page). One begins it on the Rituals page of Spells and recipes in the Esc
+menu, and the mages near are asked on a prompt. The first two who accept
+make three. Each gives one filled soul gem, the smallest they carry, never
+Azura's Star or the Black Star, and all three stay in the circle, about 7
+metres to each side, for two minutes. When one of them steps out, falls or
+goes offline the ritual fails and the gems are gone. A mage takes part in
+each ritual once in 24 hours, and one that failed does not count.
+
+The Circle of Mending cures every disease and closes every cut and bite of
+everybody inside when it ends, and puts somebody who is down back on their
+feet. A broken bone and a burn heal in their own time.
+
+The Warding is held inside a named building, never in a dungeon. For a day
+nothing summoned can be called, stand or be led in there, and no body rises:
+one raised before is laid down. The page shows when a building you stand in
+is warded, and a restart keeps it.
+
+## Three spells that work another way here
+
+Patrick, 27 December 2026, on his page.
+
+- Alter Body is a disguise for 30 minutes. The face, hair and build picked in
+  its menu go on; race, sex and name stay your own. Friends see a stranger:
+  no name over the head, in the party or in chat. Staff still see who it is.
+  Your own face comes back after the 30 minutes, also when you were offline
+  or the server restarted. Hair is not dyed while a disguise is worn.
+- Gonar's Greed takes only from the bodies of enemies you, your party or your
+  summoned creature killed, within about 18 metres.
+- Clairvoyance points at the mark on your own map, or at the first door on
+  the way there. With no mark it says so and stops. Somebody else's cast
+  shows you nothing.
 
 ## What you cannot do
 

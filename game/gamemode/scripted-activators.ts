@@ -2804,19 +2804,13 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   }
 
   /*
-    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
-    so it comes after the spoils block like the rest of the quest presses
-    (test-502-jail-rules.js, K6). The pedestal is no container, so the
-    spoils block has nothing to do with it.
+    A DRAGON CLAW (#8742, #8492; dragon-claws.ts). A quest press, so it
+    comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). A claw is no container, so the spoils
+    block has nothing to do with it.
   */
-  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
-    const quests = globalThis.__thornswoodQuests;
-    const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
-      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
-    }
-    return false;
-  }
+  const claws = globalThis.__thornswoodClaws;
+  if (claws && claws.pressed(casterRefrId, refrId, baseDesc)) { return false; }
 
   try {
     const quests = globalThis.__thornswoodQuests;
@@ -3143,6 +3137,30 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
 // their bases. The puzzles block checks each one is a puzzle lever at load.
 const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
+// The claws people take where they lie (#8742, #8492; dragon-claws.ts says
+// what each field is). Up here because the list of bases below needs them.
+const DRAGON_CLAWS = {
+  ivory: { claw: 'ab7bb:Skyrim.esm', name: 'Ivory Dragon Claw', base: 'ff1:Thornswood-Last.esp', kept: 'folgunthurIvoryClaw',
+    cell: '15280:Skyrim.esm', pos: [5929.91, 9054.87, 830.35], angle: [0, 0, 14.35], beside: 'ad868:Skyrim.esm', placed: true },
+  iron: { claw: '8cdfa:Skyrim.esm', name: 'Iron Dragon Claw', base: '795be0:Thornswood-Content.esp', kept: 'ironClaw',
+    cell: '336fb:Skyrim.esm', pos: [-435.96, -4732.42, 6858.14], angle: [305.51, 319.25, 64.87], beside: 'e3909:Skyrim.esm',
+    pedestal: 'e3909:Skyrim.esm' },
+  ebony: { claw: '5af48:Skyrim.esm', name: 'Ebony Dragon Claw', base: '768816:Thornswood-Content.esp', kept: 'ebonyClaw',
+    cell: '2954d:Skyrim.esm', pos: [27.03, 3556.64, -669.26], angle: [63.29, 302.67, 29.03], beside: 'eacc4:Skyrim.esm' },
+  ruby: { claw: '4b56c:Skyrim.esm', name: 'Ruby Dragon Claw', base: 'bfe5a3:Thornswood-Content.esp', kept: 'rubyClaw',
+    cell: '1529d:Skyrim.esm', pos: [-2672.1, 8490.95, -155.5], angle: [295.9, 359.67, 92.26], beside: '5d690:Skyrim.esm',
+    pedestal: '18328:Skyrim.esm', gate: '5d412:Skyrim.esm' },
+  emerald: { claw: 'ed417:Skyrim.esm', name: 'Emerald Dragon Claw', base: '91fb58:Thornswood-Content.esp', kept: 'emeraldClaw',
+    cell: '15226:Skyrim.esm', pos: [-991.33, -6484.82, 1197.26], angle: [50.63, 19.04, 263.65], beside: 'ed404:Skyrim.esm' },
+  glass: { claw: '7c260:Skyrim.esm', name: 'Glass Dragon Claw', base: 'be97d3:Thornswood-Content.esp', kept: 'glassClaw',
+    cell: '22f52:Skyrim.esm', pos: [1543.8, 9151.87, 1252.29], angle: [291.21, 308.85, 344.57], beside: '93cde:Skyrim.esm',
+    pedestal: '93cde:Skyrim.esm', gate: '93cc8:Skyrim.esm' },
+  coral: { claw: 'b634c:Skyrim.esm', name: 'Coral Dragon Claw', base: '6fd41b:Thornswood-Content.esp', kept: 'coralClaw',
+    cell: '151f5:Skyrim.esm', pos: [142.92, -9356.77, 1026.19], angle: [51.24, 46.4, 241.7], beside: '34e61:Skyrim.esm' },
+  sapphire: { claw: '663d7:Skyrim.esm', name: 'Sapphire Dragon Claw', base: '9897b7:Thornswood-Content.esp', kept: 'sapphireClaw',
+    cell: '6ccbb:Skyrim.esm', pos: [1122.16, 5669.64, -1632.67], angle: [297.11, 345.85, 84.84], beside: '6bd00:Skyrim.esm' }
+};
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -3156,7 +3174,7 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  for (const claw in DRAGON_CLAWS) { add(DRAGON_CLAWS[claw].base); } // The claws people take (dragon-claws.ts).
   // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
   for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,

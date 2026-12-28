@@ -130,7 +130,7 @@
       , '#' + ID + ' .kc{display:inline-block;min-width:1.5em;padding:0 .35em;margin:0 .1em;border:1px solid rgba(228,217,191,.55);border-bottom-width:3px;border-radius:5px;',
       'background:rgba(20,16,10,.7);font:600 .82em "Segoe UI",sans-serif;line-height:1.45;vertical-align:.08em;text-shadow:none}'
       , '#' + ID + ' .ann{position:absolute;left:50%;bottom:calc(7% + 3.4em);transform:translateX(-50%);max-width:84vw;overflow:hidden;text-overflow:ellipsis;',
-      'font:600 15px "Segoe UI",sans-serif;letter-spacing:.06em;color:#e9d19b;background:rgba(0,0,0,.5);border:1px solid rgba(198,170,109,.45);padding:5px 14px;border-radius:4px;white-space:nowrap}',
+      'font:600 calc(15*var(--hud)) "Segoe UI",sans-serif;letter-spacing:.06em;color:#e9d19b;background:rgba(0,0,0,.5);border:1px solid rgba(198,170,109,.45);padding:5px 14px;border-radius:4px;white-space:nowrap}',
       '#' + ID + ' .ann:empty{display:none}'
     ].join('');
     (document.head || document.documentElement).appendChild(css);

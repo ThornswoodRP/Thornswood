@@ -52,15 +52,18 @@
   }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
-    that waits sealed in the line, or that was cleared, is told of by nobody
-    (#8112, legends.ts).
+    that waits sealed in the line, that was cleared, or that rests between
+    two clears, is told of by nobody (#8112, #9577, legends.ts). Nor is
+    one staff shut down (dungeon-rest.ts).
   */
   function goesIn(place) {
+    var rest = g.__thornswoodDungeonRest;
+    if (rest && rest.isShut && (place.cells || []).some(rest.isShut)) return false;
     var t = (place.tiers || []).map(Number);
     if (!(t.length && t[0] === 5)) return true;
     var L = g.__thornswoodLegends;
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
-    return state !== 'waiting' && state !== 'cleared';
+    return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
   function deepest(place) {
     var t = (place.tiers || []).map(Number);

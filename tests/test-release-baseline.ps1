@@ -67,7 +67,7 @@ if (-not (Test-Path -LiteralPath $lib)) { Done }
 . $lib
 . (Join-Path $repo 'scripts\release\Feed-Store.ps1')
 
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-release-baseline-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-release-baseline-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Put([string]$path, [string]$text) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
@@ -142,11 +142,11 @@ function Wait-OwnLine($proc, $err, [string]$mark, [ref]$port, [string]$what) {
 $procs = @()
 
 try {
-    New-Item -ItemType Directory -Force -Path $T | Out-Null
+    New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
     # ---- 1. entries -------------------------------------------------------------
     Write-Host ''; Write-Host 'entries'
-    $a = Join-Path $T 'one\Data\a.esp'; $b = Join-Path $T 'two\Data\a.esp'
+    $a = Join-Path $scratch 'one\Data\a.esp'; $b = Join-Path $scratch 'two\Data\a.esp'
     Put $a 'the same bytes'; Put $b 'the same bytes'
     [IO.File]::SetLastWriteTimeUtc($a, [datetime]'2026-09-01T10:00:00Z')
     [IO.File]::SetLastWriteTimeUtc($b, [datetime]'2026-09-27T22:13:07Z')
@@ -168,7 +168,7 @@ try {
     Write-Host ''; Write-Host 'the record'
     $map = @{ 'Data\b.esp' = '3:' + ('b' * 64); 'Data\a.esp' = $ea; 'Data\Q "quoted" it''s.txt' = '1:' + ('c' * 64)
               "Data\na$([char]0xEF)ve.txt" = '2:' + ('d' * 64); ':order:plugins' = ('e' * 64) }
-    $f1 = Join-Path $T 'rec\one.json'; $f2 = Join-Path $T 'rec\two.json'
+    $f1 = Join-Path $scratch 'rec\one.json'; $f2 = Join-Path $scratch 'rec\two.json'
     $s1 = Write-BaselineFile $map $f1
     $copy = @{}; foreach ($k in @($map.Keys | Sort-Object -Descending)) { $copy[$k] = $map[$k] }
     $s2 = Write-BaselineFile $copy $f2
@@ -179,36 +179,36 @@ try {
     Yes 'odd names read back exactly' (Same $map (Read-BaselineFile $f1))
     $others = @()
     foreach ($exe in 'powershell', 'pwsh') { $c = Get-Command $exe -ErrorAction SilentlyContinue; if ($c) { $others += $c.Source } }
-    $script1 = Join-Path $T 'rec\write.ps1'
+    $script1 = Join-Path $scratch 'rec\write.ps1'
     Put $script1 ('. ''' + $lib.Replace("'", "''") + '''' + "`r`n" +
                   '$m = Read-BaselineFile $args[0]; [void](Write-BaselineFile $m $args[1]); Get-BaselineFileSha $args[1]')
     foreach ($exe in $others) {
-        $out = Join-Path $T ('rec\' + [IO.Path]::GetFileNameWithoutExtension($exe) + '.json')
+        $out = Join-Path $scratch ('rec\' + [IO.Path]::GetFileNameWithoutExtension($exe) + '.json')
         $got = (& $exe -NoProfile -ExecutionPolicy Bypass -File $script1 $f1 $out | Out-String).Trim()
         Yes ("{0} writes the same bytes" -f [IO.Path]::GetFileName($exe)) ($got -eq $s1)
     }
 
     # ---- 3. what a release is diffed against ---------------------------------
     Write-Host ''; Write-Host 'what a release is diffed against'
-    $site = Join-Path $T 'site'
-    $rel = Join-Path $T 'rel'
-    $work = Join-Path $T 'work'
+    $site = Join-Path $scratch 'site'
+    $rel = Join-Path $scratch 'rel'
+    $work = Join-Path $scratch 'work'
     New-Item -ItemType Directory -Force -Path $rel, $work | Out-Null
     $vf = Join-Path $rel 'version.json'; $sf = Join-Path $rel 'published.json'
     # Two releases' worth of packs: the first adds a and b, the second changes
     # b, removes a and adds c.
-    $p1 = Join-Path $T 'packs\p1.zip'; $p2 = Join-Path $T 'packs\p2.zip'
+    $p1 = Join-Path $scratch 'packs\p1.zip'; $p2 = Join-Path $scratch 'packs\p2.zip'
     New-Pack $p1 @{ 'Data\a.esp' = 'aaa'; 'Data\b.esp' = 'bbb' } @()
     New-Pack $p2 @{ 'Data\b.esp' = 'bbb two'; 'Data\Sub Dir\c.dll' = 'ccc' } @('Data\a.esp', 'Data\never.esp')
     $sha1 = Put-Asset $site 'feed' $p1; $sha2 = Put-Asset $site 'feed' $p2
     $packs = @(@{ id = 'p1'; url = (Url 'feed' $sha1); sha256 = $sha1 }, @{ id = 'p2'; url = (Url 'feed' $sha2); sha256 = $sha2 })
     function Entry-Of([string]$text) {
-        $p = Join-Path $T 'entry.tmp'; [IO.File]::WriteAllText($p, $text, $utf8); $e = Get-BaselineEntry $p; Remove-Item -LiteralPath $p; return $e
+        $p = Join-Path $scratch 'entry.tmp'; [IO.File]::WriteAllText($p, $text, $utf8); $e = Get-BaselineEntry $p; Remove-Item -LiteralPath $p; return $e
     }
     $replayWant = @{ 'Data\b.esp' = (Entry-Of 'bbb two'); 'Data\Sub Dir\c.dll' = (Entry-Of 'ccc') }
     # The record of the last release, on the site.
     $last = @{ 'Data\b.esp' = (Entry-Of 'bbb two'); 'Data\Sub Dir\c.dll' = (Entry-Of 'ccc'); 'Data\installer-only.esp' = '9:' + ('9' * 64) }
-    $recFile = Join-Path $T 'last.json'
+    $recFile = Join-Path $scratch 'last.json'
     $recSha = Write-BaselineFile $last $recFile
     [void](Put-Asset $site 'feed' $recFile)
     function Feed([bool]$pointer, [bool]$withPacks) {
@@ -326,12 +326,12 @@ try {
         . (Join-Path $repo 'scripts\release\Feed-Rules.ps1')
         function Say($x, $c) { }
         function Die($x) { throw "DIE $x" }
-        $site5 = Join-Path $T 'site5'
+        $site5 = Join-Path $scratch 'site5'
         New-Item -ItemType Directory -Force -Path (Join-Path $site5 'feed'), (Join-Path $site5 'feed-dev') | Out-Null
         $block = $m.Value
         function Run-Manifest([bool]$noUpload, [bool]$dev, [string]$notes = "Keys open their own doors`n- A house key opens the house it is named for.") {
             $Here = Join-Path $repo 'scripts\release'
-            $DistDir = Join-Path $T 'dist5'
+            $DistDir = Join-Path $scratch 'dist5'
             New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
             $now = $last; $Id = '20260928-2200'; $NoUpload = $noUpload; $Dev = $dev; $SiteDir = $site5; $Notes = $notes
             Invoke-Expression $block
@@ -356,7 +356,7 @@ try {
 
     # ---- 6. the real Publish-Update.ps1 ---------------------------------------------
     Write-Host ''; Write-Host 'the real Publish-Update.ps1'
-    $fake = Join-Path $T 'repo'
+    $fake = Join-Path $scratch 'repo'
     # Fresh-Checkout.ps1 too: Publish-Update loads its freshness guard under
     # Stop since #3006, where before a tree without it walked past the guard.
     foreach ($f in 'scripts\release\Publish-Update.ps1', 'scripts\deploy\Fresh-Checkout.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1', 'scripts\release\RepoPlugins.ps1', 'scripts\release\CollectionRevision.ps1', 'scripts\release\Ship-Rules.ps1', 'scripts\mods\LoadOrder.ps1', 'scripts\release\SevenZip.ps1',
@@ -379,8 +379,8 @@ try {
     # No signing setup here: the catalog Publish-Update signs (#2163, phase B) is left unsigned, and the stub answers that it passed.
     Put (Join-Path $fake 'scripts\release\Sign-ReleaseCatalog.ps1') "function Invoke-ReleaseCatalogSign { param([string]`$Catalog, [string]`$RepoDir) return '' }`r`n"
     $Shell = (Get-Process -Id $PID).Path
-    $inst = Join-Path $T 'install'
-    $site6 = Join-Path $T 'site6'
+    $inst = Join-Path $scratch 'install'
+    $site6 = Join-Path $scratch 'site6'
     foreach ($d in 'Game\Data', 'Profile\OwnGame', 'rel', 'dist', 'appdata') { New-Item -ItemType Directory -Force -Path (Join-Path $inst $d) | Out-Null }
     [IO.File]::WriteAllLines((Join-Path $inst 'Profile\OwnGame\files.txt'), @('F|V|1024|638000000000000000|Data\collection.esp'))
     $ours = Join-Path $inst 'Game\Data\Platform\UI\thornswood-ours.bsa'
@@ -477,8 +477,8 @@ try {
     YesR 'an old size and time baseline still finds nothing of ours to publish' ((Nothing $r) -and $r.Out -match 'compared by size and time') $r
 }
 finally {
-    foreach ($p in $procs) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
-    Start-Sleep -Milliseconds 200
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    # A process holds its files until it has ended, so its end comes first.
+    foreach ($p in $procs) { if (-not $p.HasExited) { $p.Kill() }; $p.WaitForExit() }
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 Done

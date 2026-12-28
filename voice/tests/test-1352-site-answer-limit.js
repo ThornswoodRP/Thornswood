@@ -20,7 +20,9 @@
     is not a checked one, it is answered at once, and the service lives;
     an answer that trickles is given up on at three seconds, unchecked, and
     the service says it was its own deadline, due three seconds after it
-    asked (#9962);
+    asked (#9962), and never before it was due, though every three second
+    timer of the service's ends 10 ms short here: node's own end up to one
+    millisecond short, which failed this check now and then;
     a slow answer that is whole inside the three seconds still counts;
     and (#1339) the service's output never carries the ticket or a token it
     minted.
@@ -169,7 +171,11 @@ const checked = (r) => r.status === 200 && !!r.doc && typeof r.doc.token === 'st
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-1352-'));
   fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
-  const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir,
+  // A three second timer that ends short, every time and by more than node's.
+  fs.writeFileSync(path.join(dir, 'short-timers.js'),
+    'const real = global.setTimeout;\n' +
+    'global.setTimeout = Object.assign((f, ms, ...a) => real(f, ms > 2990 && ms <= 3000 ? ms - 10 : ms, ...a), real);\n');
+  const srv = spawn(process.execPath, ['-r', './short-timers.js', 'voice-server.js'], { cwd: dir,
     env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
                                           THORNSWOOD_SITE: 'http://127.0.0.1:' + SITE_PORT,
                                           THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') }) });

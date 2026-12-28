@@ -112,13 +112,16 @@ $WipeRequestText = if ($wr.Count -eq 1) { [string](& ([scriptblock]::Create($wr[
 # Not 'merchants', the ledger a wipe keeps, nor 'saves' (the characters
 # themselves, which act only on a profile, #9567). Nor 'social' (#7835), whose records are
 # on the characters in the world the wipe sets aside: it keeps no register
-# file, runs on the fresh world and finds nothing.
-$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -ne 'events' })
+# file, runs on the fresh world and finds nothing. Nor 'gifts' (#10493): a
+# wipe keeps private/staff-gifts.json, whose waiting gifts are by profile, so
+# a profile the wipe's list names still has its gifts let go.
+$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -ne 'events' -and $_ -ne 'gifts' })
 Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + ($WipeDone -join ', ') + ')') (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
                 dungeon = @('dungeon-rewards-ledger.json'); cargo = @('trade-cargo.json'); stalls = @('market-stalls.json'); carts = @('trade-carts.json')
-                books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json') }
+                books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json')
+                contracts = @('contracts.json') }
 $all = $true
 foreach ($p in $WipeDone) {
     if (-not $registers.ContainsKey($p)) { $all = $false; Write-Host "      no register known for $p"; continue }
@@ -461,7 +464,7 @@ const logged = [];
 const box = { require: require, console: { log: (s) => logged.push(s) }, log: (s) => logged.push(s) };
 // The world the release asks whether a listed id is held now: the thrown-away
 // characters are gone, said in the engine's own words (WorldState::GetFormAt, #5036).
-box.mp = { get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
+box.mp = { hasForm: () => false, get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
 box.globalThis = box;
 vm.createContext(box);
 const was = process.cwd(); process.chdir(dir);
@@ -488,10 +491,10 @@ try {
             $G.resetFresh -and -not $G.resetFresh.unread -and (@($G.resetFresh.seen) -join ',') -eq 'True,False,False')
         Yes ('G2b a reset''s list with no profile has every part but the saves waiting on it, the saves being done already (' + (@($G.resetFresh.waiting) -join ', ') + ')') (
             $G.resetFresh -and (@($G.resetFresh.waiting) -join ',') -eq (@($others | Where-Object { $_ -ne 'saves' }) -join ','))
-        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, merchants and events parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
-            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,merchants,events')
-        Yes ('G4 a wipe''s list with no profile has only the social, restraints, merchants and events parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
-            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,merchants,events')
+        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, gifts, merchants and events parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
+            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,gifts,merchants,events')
+        Yes ('G4 a wipe''s list with no profile has only the social, restraints, gifts, merchants and events parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
+            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,gifts,merchants,events')
     }
 }
 catch {

@@ -50,6 +50,11 @@
 //      statement with a semicolon, so any join above the word counted. Nor
 //      does a ', '.join(...) there, which puts no path together.
 //      One held back is a content check too, which the release runs.
+//      One the map can clear is held back only when it opens a built file
+//      and a changed input, or a name came or went beside what it reads: a
+//      folder it only listed tells it a file's size and times, which is no
+//      read (#10173: test-temp-folder.ps1 was left out of the queue's run of
+//      the change that broke it).
 //   9. a trace that holds no read of the harness's own file lost its run
 //      (#4722: main's map of 30 Nov held six harnesses with no reads at
 //      all): a map built from one always runs it, and an entry like that in
@@ -77,6 +82,13 @@
 //      whole gate, untraced harnesses with no Windows base, or traces that
 //      are not Windows ones that saw the enumerations make no map; with every
 //      harness traced no base is needed.
+//  13. a Linux share of the queue's gate traced with eBPF (#8975) joins that
+//      map: each of its entries is marked Linux and read by Linux rules (a
+//      folder only looked at counts as listed, and a file changed in place
+//      reruns no harness that listed its folder, a Linux listing carrying
+//      no sizes), the reader's refusals always run, and the queue's map is
+//      made from Linux shares' traces alone or with Windows ones, never from
+//      strace's.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -457,6 +469,27 @@ try {
   const beside = A.staleChecks(tmap, [plain, lister], base, head, built.concat(['game/data/new-cells.json']), ['scripts/dev'], built);
   yes('  in a folder git holds files in, a read of another file there is not held back by a new one', beside.run.indexOf(plain) < 0);
   yes('  but a listing of that folder is (' + (beside.why[lister] || 'not held') + ')', beside.run.indexOf(lister) >= 0);
+  // A folder listed on Windows gives the size and times of each file in it,
+  // which is no read of the file (#10173: test-temp-folder.ps1).
+  const fix = 'tests/fixtures/built-records.json', ops = 'tests/test-ops-folder.ps1', holds = 'tests/test-holds-table.js', names = 'tests/test-names.js', source = 'tests/test-source.js';
+  const wmap = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {} };
+  wmap.harnesses[ops] = { seconds: 1, reads: [ops, 'scripts/dev', 'scripts/ops', 'tests/fixtures'], lists: ['scripts/dev', 'scripts/ops', 'tests/fixtures'] };
+  wmap.harnesses[holds] = { seconds: 1, reads: [holds, 'scripts/dev/Build-X.py', fix], lists: [] };
+  wmap.harnesses[names] = { seconds: 1, reads: [names, fix, 'scripts/dev'], lists: ['scripts/dev'] };
+  wmap.harnesses[source] = { seconds: 1, reads: [source, 'scripts/dev/Build-X.py', 'tests/fixtures'], lists: ['tests/fixtures'] };
+  const wall = [ops, holds, names, source];
+  const listed = A.staleChecks(wmap, wall, base, head, [fix], ['scripts/dev'], [fix]);
+  yes('a harness that only listed the folder of a built file, and the folder of a changed input, runs over a build of other inputs (' + (listed.why[ops] || 'not held') + ')', listed.run.indexOf(ops) < 0);
+  yes('  as does one that opens the built file and only lists the inputs, and one that opens the input and only lists the built file\'s folder',
+      listed.run.indexOf(names) < 0 && listed.run.indexOf(source) < 0);
+  yes('  one that opens both is held back (' + (listed.why[holds] || 'not held') + ')', listed.run.indexOf(holds) >= 0);
+  yes('  and the release still runs all four over its own build, where a listing counts',
+      A.contentChecks(wmap, wall, [...head.keys(), fix], [fix]).run.length === 4);
+  const newer = tree({ 'scripts/dev/Build-X.py': '100644 4', 'scripts/dev/Build-Y.py': '100644 5' });
+  const grown = A.staleChecks(wmap, wall, base, newer, [fix], ['scripts/dev'], [fix]);
+  yes('  an input added to the folder it lists is a new name, so one that opens the built file is held back (' + (grown.why[names] || 'not held') + ')', grown.run.indexOf(names) >= 0 && grown.run.indexOf(ops) < 0);
+  const tabled = A.staleChecks(wmap, wall, base, head, [fix, 'tests/fixtures/new-records.json'], ['scripts/dev'], [fix]);
+  yes('  and a built file the change adds to the folder it lists holds it back (' + (tabled.why[ops] || 'not held') + ')', tabled.run.indexOf(ops) >= 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
@@ -636,6 +669,54 @@ try {
     try { A.compose(opts({ traced: linux })); } catch (e) { threw = e.message; }
     yes('  and traces that are not a Windows trace that saw the enumerations make none', /not a Windows trace that saw the enumerations/.test(threw));
   } finally { fs12.rmSync(d12, { recursive: true, force: true }); }
+}
+
+// 13. Linux shares traced with eBPF in the queue's map (#8975)
+{
+  const fs13 = require('fs'), os13 = require('os'), zlib13 = require('zlib');
+  const d13 = fs13.mkdtempSync(path.join(os13.tmpdir(), 'affected-ebpf-'));
+  try {
+    const win = (o) => JSON.stringify(Object.assign({ platform: 'windows', listings: 'enumerated', exit: 0, seconds: 1, skipped: false, execs: ['pwsh.exe'], paths: {} }, o));
+    const lin = (o) => JSON.stringify(Object.assign({ platform: 'linux', tracer: 'eBPF', exit: 0, seconds: 1, skipped: false, blind: false, windowsPaths: [], execs: ['node'], paths: {} }, o));
+    const put = (name, lines) => { const f = path.join(d13, name); fs13.writeFileSync(f, zlib13.gzipSync(lines.map(l => l + '\n').join(''))); return f; };
+    const was = 'e'.repeat(40), now = 'f'.repeat(40);
+    const mixed = A.build(put('mixed.jsonl.gz', [
+      win({ harness: 'test-w.ps1', paths: { 'tests/test-w.ps1': 'read', 'docs/w.md': 'read', 'site': 'list' } }),
+      lin({ harness: 'test-l.js', paths: { 'tests/test-l.js': 'read', 'docs/l.md': 'read', 'site': 'stat' } }),
+      lin({ harness: 'test-r.js', always: 'a name the trace cut short (x...)', paths: { 'tests/test-r.js': 'read' } }),
+    ]), REPO, now);
+    const mh = mixed.harnesses;
+    yes('a map of Windows and eBPF Linux traces marks each Linux entry, and stays a Windows map that saw the enumerations',
+        mixed.platform === 'windows' && mixed.listings === 'enumerated' && mh['test-l.js'].platform === 'linux' && mh['test-w.ps1'].platform === undefined);
+    yes('  names both tracers (' + mixed.tracer + ')', /ETW on Windows/.test(mixed.tracer) && /eBPF on Linux, scripts\/dev\/Trace-GateLinux\.js/.test(mixed.tracer));
+    yes('  and a Linux trace the reader refused always runs, saying why', /^a name the trace cut short/.test(mh['test-r.js'].always || '') && mh['test-r.js'].platform === 'linux');
+    const files = ['tests/test-w.ps1', 'tests/test-l.js', 'tests/test-r.js', 'docs/w.md', 'docs/l.md', 'site/a.md'];
+    const gate = ['test-w.ps1', 'test-l.js', 'test-r.js'];
+    const sel = (map, changes, head) => A.select({ map: map, gate: gate, base: map.commit, changes: changes, baseFiles: files, headFiles: head || files });
+    const added = sel(mixed, [{ status: 'A', path: 'site/b.md' }], files.concat(['site/b.md']));
+    yes('a folder a Linux entry only looked at, gaining an entry, runs it, as a Linux map reads it; the Windows entry ran because it listed it (' + added.run.join(' ') + ')',
+        added.run.indexOf('test-l.js') >= 0 && added.run.indexOf('test-w.ps1') >= 0 && /looks at the folder site/.test(added.why['test-l.js'] || ''));
+    const inPlace = sel(mixed, [{ status: 'M', path: 'site/a.md' }]);
+    yes('  a file changed in place in that folder runs the Windows entry, whose listing gives sizes and times, and not the Linux one (' + inPlace.run.join(' ') + ')',
+        inPlace.run.indexOf('test-w.ps1') >= 0 && inPlace.skipped.indexOf('test-l.js') >= 0);
+    const baseMap = A.build(put('base13.jsonl.gz', [
+      win({ harness: 'test-w.ps1', paths: { 'tests/test-w.ps1': 'read', 'docs/w.md': 'read' } }),
+      win({ harness: 'test-l.js', paths: { 'tests/test-l.js': 'read', 'docs/l.md': 'read' } }),
+      win({ harness: 'test-r.js', paths: { 'tests/test-r.js': 'read' } }),
+    ]), REPO, was);
+    const tree = (over) => new Map(files.map(f => [f, '100644 ' + (over[f] || 'o-' + f)]));
+    const opts = (o) => Object.assign({ base: baseMap, baseTree: { tree: tree({}), shape: 's'.repeat(64) }, gate: gate, commit: now, headTree: tree({ 'docs/l.md': 'o-new' }), headShape: 's'.repeat(64) }, o);
+    const onlyLinux = A.build(put('only-linux.jsonl.gz', [lin({ harness: 'test-l.js', paths: { 'tests/test-l.js': 'read', 'docs/l.md': 'read' } })]), REPO, now);
+    const r = A.compose(opts({ traced: onlyLinux }));
+    yes('the queue\'s map takes a Linux share\'s eBPF traces with no Windows share traced (' + JSON.stringify(r.counts) + ')',
+        r.counts.traced === 1 && r.counts.carried === 2 && r.map.harnesses['test-l.js'].platform === 'linux' && r.map.platform === 'windows' && r.map.listings === 'enumerated');
+    const both = A.compose(opts({ traced: mixed, base: null, baseTree: null }));
+    yes('  and Windows and Linux shares\' traces together', both.counts.traced === 3 && both.map.harnesses['test-w.ps1'].platform === undefined && both.map.harnesses['test-l.js'].platform === 'linux');
+    const strace = A.build(put('strace.jsonl.gz', [JSON.stringify({ harness: 'test-l.js', exit: 0, seconds: 1, skipped: false, blind: false, windowsPaths: [], execs: ['node'], paths: { 'tests/test-l.js': 'read' } })]), REPO, now);
+    let threw = '';
+    try { A.compose(opts({ traced: strace })); } catch (e) { threw = e.message; }
+    yes('  but not strace traces, which are no share of the gate', /nor eBPF traces of Linux shares/.test(threw));
+  } finally { fs13.rmSync(d13, { recursive: true, force: true }); }
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

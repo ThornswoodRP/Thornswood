@@ -136,7 +136,10 @@ namespace Thornswood
             foreach (VelopackAsset d in info.DeltasToTarget) deltas += d.Size;
             u.Size = deltas > 0 && deltas <= info.TargetFullRelease.Size ? deltas : info.TargetFullRelease.Size;
             LastLauncherCheck = info.IsDowngrade
-                ? "The " + channel + " channel is on launcher " + u.Version + " now, a lower number than this one, " + Version + "."
+                // Main's and Dev's packages of one build are two (#10475).
+                ? (u.Version == Version
+                    ? "The " + channel + " channel is on launcher " + Version + " as well, in a package of its own."
+                    : "The " + channel + " channel is on launcher " + u.Version + " now, a lower number than this one, " + Version + ".")
                 : "Launcher " + u.Version + " is out on the " + channel + " channel; this one is " + Version + ".";
             return u;
         }
@@ -425,6 +428,15 @@ namespace Thornswood
             return found;
         }
 
+        /// <summary>
+        /// The next read of an environment's Deployments asks GitHub, not the
+        /// minute's answer: Play has to know the build the server runs now.
+        /// </summary>
+        internal static void AskDeploymentsAgain()
+        {
+            lock (deployLock) deployedRead.Clear();
+        }
+
         /// <summary>Forgets what DeployedRelease read, so a harness can start over.</summary>
         internal static void ForgetDeployed()
         {
@@ -556,6 +568,9 @@ namespace Thornswood
                 if (on == null)
                     throw new Exception("No Deployment of a release to " + environment + " has ended in success on GitHub, so the " + channel + " channel is on no release yet.");
                 long top = BuildKey(on);
+                // The Release is published before its Deployment is made, so a
+                // kept list without it was read before it was out.
+                GitHub.ListWith(channel == "main" ? "main-" + on : on);
                 Func<GitHub.Release, bool> carries = r => (includePrereleases || !r.Prerelease) && r.File(feedName) != null && OnChannel(channel, r.TagName, top);
                 var picked = new List<GithubRelease>();
                 foreach (GitHub.Release r in GitHub.Releases(carries, take).Where(carries).Take(take))

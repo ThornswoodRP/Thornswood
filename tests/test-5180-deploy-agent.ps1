@@ -261,8 +261,10 @@ $h = @{}; $want = ''
     $aw = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\deploy-agent.yml'))
     foreach ($w in @(@{ N = 'deploy-agent.yml'; T = $aw }, @{ N = 'merge-release.yml'; T = $gw })) {
         Yes ("$($w.N) signs through Sign-OnRunner.ps1 in the release environment") ($w.T.Contains('Sign-OnRunner.ps1') -and $w.T -match '(?m)^\s+environment: release\s*$')
-        Yes ("  and publishes from a draft, never as latest") ($w.T.Contains('--draft') -and $w.T.Contains('--draft=false') -and $w.T.Contains('--latest=false'))
     }
+    Yes '  and deploy-agent.yml publishes from a draft, never as latest' ($aw.Contains('--draft') -and $aw.Contains('--draft=false') -and $aw.Contains('--latest=false'))
+    Yes '  and so does merge-release.yml, whose draft the agent tries first (#10109)' ($gw -match '(?m)^\s+draft = \$true$' -and $gw.Contains('-F draft=false') -and $gw.Contains("make_latest = 'false'") -and $gw.Contains('-f make_latest=false') -and
+        $gw.Contains("environment = '" + [regex]::Match([IO.File]::ReadAllText((Join-Path $Repo 'tools/DeployAgent/Agent.cs')), 'const string TrialEnvironment = "([^"]+)"').Groups[1].Value + "'"))
     $iso = Get-Content -Raw (Join-Path $Repo 'records\runner-isolation.json') | ConvertFrom-Json
     Yes 'runner-isolation.json keeps every runner account out of C:\Thornswood-Agent' (@($iso.noReach) -contains 'C:\Thornswood-Agent')
 
@@ -270,29 +272,13 @@ $h = @{}; $want = ''
     . (Join-Path $Repo 'scripts\vps\gate\GateRules.ps1')
     $agentCs = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\Agent.cs'))
     $verbs = Read-ThornswoodGateVerbs (Join-Path $Repo 'scripts\vps\gate\verbs.json')
-    $lo = [regex]::Match($agentCs, 'LoadOrderLine = "([^"]+)"').Groups[1].Value
+    Yes 'the agent asks the gate for no load order move: the order and the plugins go in with the Release (#9605)' (-not $agentCs.Contains('Deploy-DevGamemode -LoadOrder') -and $agentCs.Contains('stale = ServerOrder.Stale('))
     # The rules read verbs.json the way the broker does, which is not strict.
     function Ask([string]$line) { Set-StrictMode -Off; Test-ThornswoodGateRequest -Line $line -Verbs $verbs }
-    # The agent names the Deployment's commit with -At (#6166).
-    $loAt = $lo + ' -At 0123456789abcdef0123456789abcdef01234567'
-    $req = Ask $loAt
-    Yes "the agent's load order line, with -At and a commit, is one the gate takes: $lo" ($lo -ne '' -and $req.Ok -and $req.Verb -eq 'Deploy-DevGamemode' -and -not $req.Build)
-    Yes '  and it sends only the order (-OrderOnly), at the commit the agent names' ($lo.Contains(' -OrderOnly') -and $agentCs.Contains('LoadOrderLine + " -At " + commit') -and $agentCs.Contains('var line = LoadOrderLineAt(commit);'))
-    Yes '  and it runs no longer than the 50 minutes the agent waits for the gate' ($req.Minutes -le 50 -and $agentCs.Contains('Gate!.Run(line, TimeSpan.FromMinutes(50)'))
-    Yes '  and the gate refuses an -At that is not a whole commit' (-not (Ask ($lo + ' -At main')).Ok)
     $req = Ask 'Check-ProdParity'
     Yes 'the gate takes the parity line the agent sends, Check-ProdParity' ($req.Ok -and $agentCs.Contains('Gate!.Run("Check-ProdParity"'))
     $parity = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\vps\Check-ProdParity.ps1'))
     Yes '  and it prints the REVIEW rows the agent reads' ($parity.Contains('"REVIEW  {0} {1}: expected {2}, found {3}"') -and $agentCs.Contains('^REVIEW  (\S+) (.+?): expected (.*?), found (.*)$'))
-    $dg = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\deploy\Deploy-DevGamemode.ps1'))
-    $cp = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\mods\ContentPaths.ps1'))
-    foreach ($f in 'records/collection.json', 'records/collection-plugins.json', 'records/collection-dropped.json', 'records/load-order.json') {
-        $win = $f.Replace('/', '\')
-        # -FromRecord reads the order Get-ThornswoodContentOrder makes (#6209), from these.
-        Yes "  the agent moves the order when $f changes, a file -LoadOrder -FromRecord reads" ($agentCs.Contains('"' + $f + '"') -and $dg.Contains("'" + $f + "'") -and ($cp.Contains("'" + $f + "'") -or $dg.Contains($win)))
-    }
-    $lop = [regex]::Match($agentCs, '(?s)LoadOrderPaths =\s*\[(.*?)\];').Groups[1].Value
-    Yes '  and not when our own plugins change: they are the Release''s (#6175)' ($lop -ne '' -and -not $lop.Contains('Thornswood-Content.esp') -and -not $lop.Contains('last-plugin.recipe'))
     $prog = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\Program.cs'))
     Yes 'only the service takes the gate steps, never a deploy by tag inside a gate verb' ($prog -match '(?s)if \(verb == "service"\)\s*\{\s*agent\.Gate = new GatePipe\(\);')
 

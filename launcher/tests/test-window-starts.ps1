@@ -24,6 +24,10 @@
   ring, and the arrow keys move it. Its theme had made it unfocusable, so Tab
   passed it by and only a mouse could set the volume.
 
+  And it works the Display card on Settings (#10481): each choice is saved as
+  it is made and keeps the others, Play writes them into the game's files,
+  and every dropdown's list is drawn in the launcher's own colours.
+
   Builds under out\harness\ (which git ignores) and deletes its own folder.
 #>
 $ErrorActionPreference = 'Stop'
@@ -55,7 +59,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
                 # Keep the original window/theme checks on their headless
                 # drawing backend. Decode pictures on real Skia separately.
                 # Stream progress so a hung child names the check it reached.
-                foreach ($mode in @('window', 'news-pictures', 'gallery-pictures', 'microphone-picker')) {
+                foreach ($mode in @('window', 'news-pictures', 'gallery-pictures', 'microphone-picker', 'display-card')) {
                     $lines = [Collections.Generic.List[string]]::new()
                     & $LauncherDotnet $exe $mode 2>&1 | ForEach-Object {
                         $l = [string]$_

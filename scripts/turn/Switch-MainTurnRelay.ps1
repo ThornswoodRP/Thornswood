@@ -31,18 +31,23 @@ $settingsRoot = Join-Path $relayRoot 'rollback'
 $base = 'http://127.0.0.1:7778'
 $portSetting = 'set THORNSWOOD_VOICE_PORT=7778&& '
 
-function Get-MainVoiceTask {
-    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
-    Assert-PionTaskPrincipal $task
-    $action = @($task.Actions)[0]
-    $currentOwner = Get-PionOwnerIdentity
-    if (@($task.Actions).Count -ne 1 -or $currentOwner.sha256 -cne $owner.sha256 -or
-        $action.Execute -ine $owner.path -or $action.WorkingDirectory -ine $voiceRoot -or
+function Assert-MainVoiceAction($action) {
+    if ($action.Execute -ine $owner.path -or $action.WorkingDirectory -ine $voiceRoot -or
         !$action.Arguments.StartsWith($taskSid + ' "', [StringComparison]::Ordinal) -or
         $action.Arguments -match 'THORNSWOOD_TURN_(SECRET|PASS|USER|KEY_FILE)=' -or
         [regex]::Matches($action.Arguments, [regex]::Escape($portSetting)).Count -ne 1) {
         throw 'Main voice does not use the reviewed restricted task action.'
     }
+}
+
+function Get-MainVoiceTask {
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+    Assert-PionTaskPrincipal $task
+    $currentOwner = Get-PionOwnerIdentity
+    if (@($task.Actions).Count -ne 1 -or $currentOwner.sha256 -cne $owner.sha256) {
+        throw 'Main voice does not use the reviewed restricted task action.'
+    }
+    Assert-MainVoiceAction (@($task.Actions)[0])
     return $task
 }
 
@@ -134,12 +139,26 @@ function Wait-MainIssuer([bool]$TurnEnabled) {
     throw 'Main issuer did not prove the expected authentication and relay state.'
 }
 
+# True when the key this transaction added is there. Any other key is refused.
+function Test-MainVoiceKey($receipt) {
+    if (!(Test-Path -LiteralPath $voiceKey)) { return $false }
+    Assert-PionSecretAcl $voiceKey $taskSid
+    if ((Get-FileHash -LiteralPath $voiceKey).Hash -cne $receipt.keyHash) { throw 'Main turn-key.txt has changed since this transaction.' }
+    return $true
+}
+
+# What a rollback puts back. Everything Restore-MainIssuer and Start-MainVoice
+# would refuse is refused here, while Main voice still runs (#10466).
+function Get-MainRollbackAction($receipt) {
+    $action = Get-PionRestoredAction $receipt.original $owner.path
+    Assert-MainVoiceAction $action
+    if ($action.Arguments -match 'THORNSWOOD_TURN_URL=') { throw 'The Main rollback receipt holds a relay address, not the settings before one.' }
+    $null = Test-MainVoiceKey $receipt
+    return $action
+}
+
 function Restore-MainIssuer($receipt) {
-    if (Test-Path -LiteralPath $voiceKey) {
-        Assert-PionSecretAcl $voiceKey $taskSid
-        if ((Get-FileHash -LiteralPath $voiceKey).Hash -cne $receipt.keyHash) { throw 'Main turn-key.txt has changed since this transaction.' }
-        Remove-Item -LiteralPath $voiceKey
-    }
+    if (Test-MainVoiceKey $receipt) { Remove-Item -LiteralPath $voiceKey }
     Start-MainVoice $receipt.original
     Wait-MainIssuer $false
 }
@@ -177,6 +196,7 @@ if ($Step -eq 'Switch') {
     Assert-PionSecretAcl $file
     $receipt = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
     if ($receipt.source -cne $ExpectedMainCommit -or $receipt.sid -cne $taskSid -or $receipt.relay -cne $relayUrl) { throw 'Main rollback receipt does not match this deployment.' }
+    $receipt.original = Get-MainRollbackAction $receipt
 }
 
 $holdPath = Get-ThornswoodHoldFile -Target $taskName

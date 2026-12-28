@@ -26,8 +26,7 @@ same panel. What waiting means is further down.
 
 The same pages, under You in the Esc menu, are where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once (as many characters
-as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once, and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 
@@ -495,7 +494,7 @@ twice about if magic is not yours.
 
 | Sub-skill | What it raises | Filled |
 |---|---|---|
-| **Endurance** | Your stamina | **Tireless.** Sprints, power attacks and shield bashes cost half |
+| **Endurance** | Your stamina | **Tireless.** Sprints, swings, power attacks and shield bashes cost half |
 | **Vigor** | How fast it comes back | **Second Wind.** Empty it and it fills, once every five minutes |
 | **Agility** | Speed | **Windwalker.** Faster on your feet, and falls do not hurt you |
 | **Burden** | What you can carry | **Pack Mule.** Being overloaded stops slowing you down |

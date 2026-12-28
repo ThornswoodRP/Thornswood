@@ -141,7 +141,7 @@ function realmClock(now) {
    cpp/server_guest_lib/MpActor.cpp (runtime-bound getter/dead-enable refusal),
    cpp/addon/ScampServer.cpp GetNpcAIState (NPC safety flags).
    This models that compiled addon, not availability in an older engine pin. */
-const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOutput', 'craftStock', 'craftWork',
+const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'blowDamage', 'craftOutput', 'craftStock', 'craftWork',
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
@@ -643,6 +643,7 @@ function world(opts) {
   let craftWorkFor = null;       // the actor inside its own onCraftWork
   let craftOutputFor = null;
   let eatScaleFor = null;        // the actor inside its own onEatItem
+  let openBlow = null;           // what a blow takes, inside its own onBlow
 
   w.record = function (desc, type, extra) {
     const id = w.idOf(desc) >>> 0;
@@ -800,16 +801,18 @@ function world(opts) {
       else observations.delete(owner);
       return true;
     },
+    // ScampServer::HasForm: whether the world holds a form, with nothing thrown for one it does not.
+    hasForm: function (id) { return store.has(id >>> 0); },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
       if (k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
       if (BUILT_IN.indexOf(k) < 0) {
-        if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+        if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
         return customGet(id, k);
       }
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       switch (k) {
         case 'locationalData': return { cellOrWorldDesc: row.worldOrCellDesc, pos: copy(row.pos), rot: copy(row.angle) };
         case 'isOnline': return online.indexOf(id) >= 0;
@@ -821,6 +824,7 @@ function world(opts) {
         case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
+        case 'blowDamage': return openBlow && openBlow.target === id ? openBlow.damage : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
         // ValueAddsBinding (#8416): what was written, {} for none.
@@ -837,7 +841,7 @@ function world(opts) {
       godModeFormId(id, k);
       id = id >>> 0;
       const row = store.get(id);
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       saw(id, 'set', k, copy(v));
       if (BUILT_IN.indexOf(k) < 0) {
         if (k.indexOf(PRIVATE) !== 0 && !made.has(k)) { throw new Error('Property \'' + k + '\' doesn\'t exist'); }
@@ -883,6 +887,11 @@ function world(opts) {
           if (v && v.count !== undefined) { craftOutputFor.out.count = v.count >>> 0; }
           if (v && v.name === null) { delete craftOutputFor.out.name; } else if (v && v.name !== undefined) { craftOutputFor.out.name = String(v.name); }
           return;
+        case 'blowDamage':
+          // BlowDamageBinding (#10527, #10530): only inside its own onBlow, a finite number of 0 or more.
+          if (!openBlow || openBlow.target !== id) { fault('blowDamage set on ' + id.toString(16) + ' outside its own onBlow'); return; }
+          if (typeof v !== 'number' || !isFinite(v) || v < 0) { throw new Error('blowDamage'); }
+          openBlow.damage = v; return;
         case 'eatItemScale': {
           // EatItemScaleBinding: outside its own onEatItem the engine warns and does nothing.
           if (!eatScaleFor || eatScaleFor.actor !== id) { fault('eatItemScale set on ' + id.toString(16) + ' outside its own onEatItem'); return; }
@@ -917,12 +926,12 @@ function world(opts) {
           return;
         case 'hitMods': {
           // HitModsBinding::Set (#9823, HitMods::FromNames): an object of
-          // the six names to numbers, written whole; another name, a number
+          // these names to numbers, written whole; another name, a number
           // that is not finite or one under 0 is refused with a throw, and
           // the actor keeps what it had.
           if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('hitMods must be an object'); }
           const NAMES = ['sneakAttackMult', 'daggerSneakAttackMult', 'heavySetIncomingMult', 'blockStopsShots',
-            'afterBlockMult', 'afterBlockSeconds'];
+            'afterBlockMult', 'afterBlockSeconds', 'swordCriticalChance', 'bluntArmourMult', 'bowArmourMult'];
           const out = {};
           for (const name of Object.keys(v)) {
             const n = v[name];
@@ -945,6 +954,12 @@ function world(opts) {
           row.percentages = p;
           return;
         }
+        case 'isDead':
+          // MpActor::SetIsDead(false) goes through Respawn, so onRespawn may
+          // refuse it, and it stands up where it lies (kShouldTeleport).
+          if (!v && row.isDead) { w.respawn(id, true); return; }
+          row.isDead = !!v;
+          return;
         default: row[k] = copy(v);
       }
     },
@@ -961,7 +976,13 @@ function world(opts) {
     },
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
-    getIdFromDesc: function (d) { return w.idOf(d); },
+    // LoadOrder::FindByFileName compares the plugin's name letter for letter, so a
+    // descriptor somebody lower-cased names nothing here either.
+    getIdFromDesc: function (d) {
+      const file = String(d).split(':').slice(1).join(':');
+      if (file && !SLOTS.some(function (x) { return x.file === file; })) { throw new Error(file + ' not found in loaded files'); }
+      return w.idOf(d);
+    },
     // StableIds over an inventory (#6245): an id a plugin owns as its
     // descriptor and back. A brewed bottle's id stays the number it is,
     // since this world has one load order and nothing to work it out again.
@@ -1289,6 +1310,18 @@ function world(opts) {
       return id;
     },
     kick: function (u) { const a = impl.getUserActor(u); if (a) { w.leave(a); saw(a, 'kicked', '', null); } },
+    // A blow's own balance and a wound somebody else opened (skymp 511,
+    // #9823): ScampServer::StaggerNpc, StandStill and DamageActor, which
+    // hurts as `by`'s doing and answers whether there was anybody to hurt.
+    staggerNpc: function (id) { const row = store.get(id >>> 0); if (!row || row.isDead || row.profileId > 0) { return false; } saw(id >>> 0, 'stagger', '', true); return true; },
+    setEnabled: function (id, on) { const row = store.get(id >>> 0); if (row) { row.isDisabled = !on; } saw(id >>> 0, 'enabled', '', !!on); },
+    standStill: function (id) { saw(id >>> 0, 'stand still', '', true); },
+    damageActor: function (id, points, by) {
+      const row = store.get(id >>> 0);
+      if (!row || row.isDead) { return false; }
+      w.hurtBy(id, Math.max(0, Number(points) || 0), by);
+      return true;
+    },
     callPapyrusFunction: function (kind, cls, fn, self, args) { return papyrus(kind, cls, fn, self, args || []); },
     clear: function () { },
     getLocalizedString: function (s) { return String(s); }
@@ -1523,7 +1556,11 @@ function world(opts) {
     }
     function clear(t) { timers.delete(t); }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
-    const box = {
+    // Give the gamemode its own ordinary global object. Over the two
+    // days of #7738 the same timers read globals millions of times. Going
+    // through the extra proxy on each read cost 52 seconds on Windows.
+    const box = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+    Object.assign(box, {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
       setInterval: function (fn, ms) {
@@ -1539,9 +1576,7 @@ function world(opts) {
       clearImmediate: clear,
       queueMicrotask: queueMicrotask,
       Date: FakeDate, URL: URL, URLSearchParams: URLSearchParams, TextEncoder: TextEncoder, TextDecoder: TextDecoder
-    };
-    box.globalThis = box;
-    vm.createContext(box);
+    });
     /*
       The dice (w.dice) go in before the gamemode loads, so a block that keeps
       Math.random itself (the durability block's api.random) rolls them too.
@@ -1704,11 +1739,16 @@ function world(opts) {
   };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
+    // The fork's spawn.ts asks the gamemode first whether the character stays
+    // in the world (#9823). w.leave answers what it said.
+    const asks = proc && proc.box && proc.box.__thornswoodSpawn;
+    const stays = !!(asks && typeof asks.leaving === 'function' && asks.leaving(actorId) === true);
     online = online.filter(function (a) { return a !== actorId; });
     observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
+    return stays;
   };
   /* A line from their game, through the voice service, then the poll's two seconds. */
   /*
@@ -2052,9 +2092,11 @@ function world(opts) {
   /*
     A blow (ActionListener::OnWeaponHit): the server decides a block, sends
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
-    abSneakAttack, abBashAttack, abHitBlocked), then works out the damage and
-    writes health in the same call. opts: { power, sneak, bash, blocked,
-    damage } with damage in health points. A source of 0 is a fist or a claw.
+    abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
+    onBlow what lands (BlowEvent, #10530) and writes health in the same call.
+    opts: { power, sneak, bash, blocked, perfect, spell, stamina, damage, stopped } with damage
+    and stopped (what a block kept off) in health points. A source of 0 is a
+    fist or a claw.
   */
   w.hit = function (targetId, aggressorId, source, opts) {
     opts = opts || {};
@@ -2062,7 +2104,21 @@ function world(opts) {
     fire('onPapyrusEvent:OnHit', [targetId, { type: 'form', desc: w.descOf(aggressorId >>> 0) },
       source ? { type: 'espm', desc: typeof source === 'string' ? source : w.descOf(source) } : null, null,
       !!opts.power, !!opts.sneak, !!opts.bash, !!opts.blocked]);
-    if (opts.damage) { w.hurtBy(targetId, opts.damage, aggressorId >>> 0); }
+    if (!opts.damage && !opts.stopped) { return; }
+    const row = store.get(targetId);
+    if (!row || row.isDead) { return; }
+    const from = typeof source === 'string' ? proc.box.mp.getIdFromDesc(source) : (source || 0);
+    openBlow = { target: targetId, damage: opts.damage || 0 };
+    fire('onBlow', [targetId, aggressorId >>> 0, from, {
+      damage: opts.damage || 0, stopped: opts.stopped || 0,
+      health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
+      stamina: opts.stamina === undefined ? 100 : opts.stamina,
+      power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked,
+      perfect: !!opts.perfect, spell: !!opts.spell
+    }]);
+    const lands = openBlow.damage;
+    openBlow = null;
+    if (lands > 0) { w.hurtBy(targetId, lands, aggressorId >>> 0); }
   };
   /*
     The dice: while a scenario holds them at a number, every Math.random in
@@ -2090,7 +2146,7 @@ function world(opts) {
     or a placed reference's own place in the plugin (GetEditorLocationalData),
     wherever it fell.
   */
-  w.respawn = function (actorId) {
+  w.respawn = function (actorId, whereItLies) {
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row.isDead) { return; }
@@ -2100,6 +2156,7 @@ function world(opts) {
     runtimeIds.delete(actorId);
     // SendAndSetDeathState: the respawn percentages, full unless written.
     row.percentages = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.respawnPercentages || {});
+    if (whereItLies) { return; }
     const sp = row.spawnPoint;
     const placed = records.get(actorId);
     if ((row.profileId || actorId >= 0xff000000) && sp && sp.cellOrWorldDesc && Array.isArray(sp.pos)) {

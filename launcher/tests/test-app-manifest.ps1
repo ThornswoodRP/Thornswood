@@ -34,7 +34,7 @@
        100 percent one: never bigger than the screen, never smaller than it
        has to be, and the full size wherever it fits.
   All of it runs on Linux as well as Windows. With no -Exe, step 2 on Windows
-  builds the release way (Build-Launcher.ps1, Native AOT, which links on
+  builds an unsigned Native AOT exe with Build-Launcher.ps1 (links on
   Windows only), and elsewhere publishes the same project for win-x64 without
   Native AOT, which embeds the same stamped manifest.
   What a person still checks: a real mixed-DPI desktop, window sharp on both
@@ -43,9 +43,8 @@
   Usage:
     pwsh -File launcher\tests\test-app-manifest.ps1 -Exe <Thornswood.exe> [-Version <a.b.c>]
     pwsh -File launcher\tests\test-app-manifest.ps1 -Root <scratch folder>    builds there first
-  -Version is the number the exe was built with; without it, the number this
-  checkout's history gives (scripts\release\LauncherVersion.ps1), which is the
-  one Build-Launcher.ps1 takes when it is given none.
+  -Version is the number the exe was built with; without it, expect 0.0.0,
+  the default for an unnumbered build.
   With neither -Exe nor -Root, on the build runner it reads the exe the build
   step made ($env:RUNNER_TEMP\Thornswood\Launcher\Thornswood.exe), and
   otherwise it builds one of its own in the temp folder.
@@ -74,16 +73,9 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" }
 }
 
-# The number the built exe should carry: -Version, else the one this
-# checkout's history gives (LauncherVersion.ps1, #5179), worked out only
-# where there is an exe to read, so a shallow checkout's text checks still run.
+# The expected version is supplied explicitly for a release build.
 function Get-WantVersion {
-    $v = $Version
-    if (-not $v) {
-        . (Join-Path $repo (Join-Path 'scripts' (Join-Path 'release' 'LauncherVersion.ps1')))
-        try { $v = Get-LauncherVersion -RepoDir $repo }
-        catch { Yes ("the launcher's number for this checkout is known (pass -Version): " + $_.Exception.Message) $false; $v = '' }
-    }
+    $v = if ($Version) { $Version } else { '0.0.0' }
     $four = $v
     while ($four -and ($four -split '\.').Count -lt 4) { $four = "$four.0" }
     if ($v) { Write-Host "      launcher version $v" }
@@ -213,7 +205,7 @@ if (-not $want[0]) { $Exe = $null; $Root = $null }
 elseif (-not $Exe -and $Root) {
     if ($OnWindows) {
         Write-Host "      building into $Root"
-        & pwsh -NoProfile -File (Join-Path $repo 'scripts\release\Build-Launcher.ps1') -Root $Root -NoPause -Version $want[0] | Out-Null
+        & pwsh -NoProfile -File (Join-Path $repo 'scripts\release\Build-Launcher.ps1') -Root $Root -NoPause -NoSign -Version $want[0] | Out-Null
         Yes 'Build-Launcher built' ($LASTEXITCODE -eq 0)
     } else {
         # Native AOT links on Windows only; the same project published for

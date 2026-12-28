@@ -489,7 +489,7 @@ const portrait=(async()=>{
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
   yes('portrait lights nothing before the character shows',lights.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
-  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
+  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45,1]');
   yes('portrait puts one light before them and one behind, at their own height',JSON.stringify(lights.map(l=>l.at))==='[[60,0,70],[-60,0,70]]'&&lights.every(l=>!l.on));
   tick();yes('portrait keeps no picture before the lights are on',saves.length===0);
   slowOn=true;await settle();tick();yes('nor while the game has yet to switch them on',saves.length===0&&lights.every(l=>l.on));
@@ -498,6 +498,8 @@ const portrait=(async()=>{
   yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
+  msg('menu:portrait zoom 41 2.500');tick();yes('portrait comes as close as the wheel asked',holes.at(-1)[4]===2.5);
+  msg('menu:portrait zoom 41 9');msg('menu:portrait zoom 42 1.5');tick();yes('and no closer than the face, nor for another character',holes.at(-1)[4]===2.5);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
   yes('portrait takes its lights away with it, and made no more than two',lights.length===2&&lights.every(l=>l.gone&&!l.on));
   kept['Data/Platform/thornswood-portrait-41.jpg']='ab';
@@ -516,10 +518,11 @@ const portrait=(async()=>{
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
-    const h = { on: {}, blocked: [], js: [], claims: [], said: [], focused: false, claim: false, busy: '' };
+    const h = { on: {}, blocked: [], js: [], claims: [], said: [], taps: [], focused: false, claim: false, busy: '' };
     const sp = {
       on: (n, f) => { (h.on[n] = h.on[n] || []).push(f); },
       setMenuOpenKeyBlocked: (ev, code, on) => h.blocked.push([ev, code, on]),
+      Input: { tapKey: (code) => h.taps.push(code) },
       browser: { isFocused: () => h.focused }
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
@@ -545,7 +548,15 @@ const portrait=(async()=>{
       press({ code: 1, userEventName: 'Pause' }) === false && h.js.length === 1);
     tick();
     yes('F9 and only that one: the one after opens the menu again', lastBlock()[2] === true && press({ code: 1, userEventName: 'Pause' }) === true);
-    msg('menu:skyrim'); now += 6000; tick();
+    msg('menu:skyrim'); h.claim = true; tick();
+    yes('F10 "Skyrim\'s menu" waits until our menu has let the keyboard go', lastBlock()[2] === false && h.taps.length === 0);
+    h.claim = false; tick(); tick();
+    yes('F10 then presses Escape once, and that press is the game\'s', h.taps.join() === '1' && press({ code: 1, userEventName: 'Pause' }) === false);
+    tick();
+    yes('F10 and the next Escape is ours again', lastBlock()[2] === true && h.taps.length === 1);
+    msg('menu:skyrim'); h.busy = 'InventoryMenu'; tick(); h.busy = ''; tick();
+    yes('F10 nothing is pressed when one of the game\'s menus came up first', h.taps.length === 1);
+    now += 6000; tick();
     yes('F10 a pass not used in five seconds runs out', lastBlock()[2] === true);
     h.claim = true;
     yes('F11 not while a panel of ours holds the keyboard', press({ code: 1, userEventName: 'Pause' }) === false);

@@ -754,8 +754,16 @@ async def test_queue_cmd(interaction: discord.Interaction,
     if area:
         threads = [thread for thread in threads
                    if any(tag.name == area for tag in thread.applied_tags)]
+    # Bot-created tasks already passed their posting rules. Native starters
+    # did not, even if Discord accepted a server or area tag.
+    bot_id = getattr(guild.me, 'id', None)
+
+    def native(thread):
+        return bot_id is None or thread.owner_id != bot_id
+
     starters = {}
-    deferred = any(requested[1:]) and bool(threads)
+    body_query = any(requested[1:])
+    deferred = bool(threads) and (body_query or any(map(native, threads)))
     unread = 0
     if deferred:
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -763,21 +771,40 @@ async def test_queue_cmd(interaction: discord.Interaction,
 
         async def match(thread):
             async with sem:
-                cached = TEST_REQUIREMENTS_CACHE.get(thread.id)
+                direct = native(thread)
+                if not direct and not body_query:
+                    return True
+                if direct:
+                    names = [tag.name for tag in thread.applied_tags]
+                    areas = [name for name in names if name in TEST_AREAS]
+                    if len(areas) != 1 or [name for name in names if name in HAND_TAGS] != [server]:
+                        return False
+                cached = TEST_REQUIREMENTS_CACHE.get(thread.id) if not direct else None
                 if cached and time.monotonic() < cached[0]:
                     return matches_filters(cached[1], requested)
                 try:
                     starter = await thread.fetch_message(thread.id)
-                    values = message_filters(starter)
-                    if len(TEST_REQUIREMENTS_CACHE) >= 1024:
-                        TEST_REQUIREMENTS_CACHE.clear()
-                    TEST_REQUIREMENTS_CACHE[thread.id] = (time.monotonic() + 300, values)
+                    if direct:
+                        # Discord can withhold user-authored content. Do not
+                        # treat an unreadable starter as validated or cache it.
+                        if not starter.content:
+                            return None
+                        values = bound_filters(starter.content)
+                        if values is None or values[0] != areas[0]:
+                            return False
+                    else:
+                        values = message_filters(starter)
+                        if len(TEST_REQUIREMENTS_CACHE) >= 1024:
+                            TEST_REQUIREMENTS_CACHE.clear()
+                        TEST_REQUIREMENTS_CACHE[thread.id] = (time.monotonic() + 300, values)
                     if matches_filters(values, requested):
                         starters[thread.id] = starter
                         return True
                     return False
-                except (discord.HTTPException, ValueError):
+                except discord.HTTPException:
                     return None
+                except ValueError:
+                    return False if direct else None
 
         found = await asyncio.gather(*(match(thread) for thread in threads))
         unread = found.count(None)

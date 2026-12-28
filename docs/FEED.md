@@ -206,6 +206,7 @@ the VPS now, beside the feed the site already serves:
 | `C:\Thornswood-Docs\feed\releases.json` | the record of each of the last thirty releases, newest first, which `Rollback-Feed.ps1` goes back to (#442); `"releases"` in version.json until #1050. Received and sent by name beside the feed (`Get-StoreReleases`, `Save-StoreReleases` in `Release-Baseline.ps1`) | no |
 | `C:\Thornswood-Docs\feed\history\<utc stamp>-<name>` | each of the other files as it was before it was replaced (version.json's history is `version\`) | no |
 | `C:\Thornswood-Docs\feed\assets\<sha256>` | the downloads | yes |
+| `C:\Thornswood-Docs\feed\locked\<sha256>` | the files the ship root builds (#4571). `Check-LockedFiles`, a gate verb that only reads, checks them against a Release's signed list | only by `POST /api/play/locked`, to a launcher the site lets in |
 
 and the same under `feed-dev` for dev. `site\lib\serve.js` answers only
 `/feed[-dev]/version.json` and `/feed[-dev]/assets/<64 hex>`, so nothing else

@@ -81,7 +81,7 @@
   }
 
   var CSS = K.css(ID, 1100) + '\n' + [
-    ['.panel', 'height:760px;background:none;border:0;border-radius:0;box-shadow:none'],
+    ['.panel', 'box-sizing:border-box;height:760px;padding:14px 22px 14px'],
     ['.ph', 'justify-content:center;min-height:0;padding:0 0 10px;border:0;flex-wrap:wrap'],
     ['.ph .sp', 'display:none'],
     ['.ph h2', 'font:13px/1.5 var(--font);letter-spacing:0;color:var(--bright)'],
@@ -90,7 +90,7 @@
     ['.pf', 'justify-content:center;gap:18px;padding:12px 0 0;border:0'],
     ['.pf .sp', 'display:none'],
     ['.chest', 'display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:18px;flex:1 1 0;min-height:0'],
-    ['.side', 'display:flex;flex-direction:column;min-height:0;padding:12px 16px;background:var(--win);' +
+    ['.side', 'display:flex;flex-direction:column;min-height:0;padding:12px 16px;background:var(--panel);' +
       'border-top:1px solid var(--accline);border-bottom:1px solid var(--accline)'],
     ['.side h3', 'margin:0 0 8px;padding:0;border:0;font:400 18px/1.3 var(--head);letter-spacing:.12em;text-transform:uppercase;text-align:center;color:var(--bright)'],
     ['.kinds', 'display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-bottom:8px'],

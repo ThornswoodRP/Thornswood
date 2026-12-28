@@ -241,7 +241,7 @@ function build(from, root, commitArg) {
   const commit = got.commit;
   if (!/^[0-9a-f]{40}$/.test(commit || '')) { throw new Error('the traces name no full commit (' + commit + ')'); }
   const harnesses = {};
-  let windows = false, enumerated = true;
+  let windows = false, enumerated = true, ebpf = false;
   const codeCache = new Map();
   function platformLine(rel) {
     if (codeCache.has(rel)) { return codeCache.get(rel); }
@@ -260,8 +260,16 @@ function build(from, root, commitArg) {
   for (const t of got.traces) {
     const onWindows = t.platform === 'windows';
     if (onWindows) { windows = true; if (t.listings !== 'enumerated') { enumerated = false; } }
+    // A Linux share of the merge queue's gate traced with eBPF (#8975,
+    // scripts/dev/Trace-GateLinux.js): its entries say so, since the map
+    // they join is a Windows one and a Linux entry is read by Linux rules
+    // (select below).
+    const onEbpf = t.platform === 'linux' && t.tracer === 'eBPF';
+    if (onEbpf) { ebpf = true; }
     const reads = [], lists = [];
-    let why = onWindows && t.always ? t.always : '';
+    // What a tracer refused to vouch for (the Windows trace's, or the eBPF
+    // reader's) always runs.
+    let why = t.always ? t.always : '';
     for (const [p, kinds] of Object.entries(t.paths)) {
       if (p === '.git' || p.startsWith('.git/')) {
         // Finding the repository is a look at .git and its HEAD and config;
@@ -277,7 +285,7 @@ function build(from, root, commitArg) {
     if (!why) { why = lostTrace(t.harness, reads); }
     if (!onWindows) {
       if ((t.windowsPaths || []).length && !why) { why = 'looks for a Windows path (' + t.windowsPaths[0] + ')'; }
-      if (t.blind && !why) { why = 'set up an io_uring, whose file work strace does not see'; }
+      if (t.blind && !why) { why = 'set up an io_uring, whose file work no trace sees'; }
       if (t.skipped && !why) { why = 'says SKIP or NOT RUN on Linux, so part of it was not traced'; }
     }
     if (!why && !onWindows) {
@@ -296,8 +304,13 @@ function build(from, root, commitArg) {
     harnesses[t.harness] = why
       ? { always: why, seconds: t.seconds }
       : { seconds: t.seconds, reads: reads.sort(), lists: lists.sort() };
+    if (onEbpf) { harnesses[t.harness].platform = 'linux'; }
   }
-  const map = { format: 1, commit: commit, tracer: windows ? 'ETW on Windows, scripts/dev/Trace-Gate-Box.ps1' : 'strace on Linux, scripts/dev/Trace-HarnessReads.js', harnesses: harnesses };
+  const tracers = [];
+  if (windows) { tracers.push('ETW on Windows, scripts/dev/Trace-Gate-Box.ps1'); }
+  if (ebpf) { tracers.push('eBPF on Linux, scripts/dev/Trace-GateLinux.js'); }
+  if (!tracers.length) { tracers.push('strace on Linux, scripts/dev/Trace-HarnessReads.js'); }
+  const map = { format: 1, commit: commit, tracer: tracers.join('; '), harnesses: harnesses };
   if (windows) { map.platform = 'windows'; }
   // A Windows trace reads each folder's enumerations, so a folder in lists was
   // listed and one only in reads was opened and never listed.
@@ -389,13 +402,19 @@ function select(opts) {
     // whatever it holds), and its times move on every checkout anyway, since
     // the runner writes every file again (#3029), so no result can lean on
     // them.
-    const enumerated = map.platform === 'windows' && map.listings === 'enumerated';
+    // An entry a Linux share traced in a Windows map (#8975) is read as a
+    // Linux map's: its trace saw a folder's listing as getdents, and a
+    // Linux listing carries no sizes or times.
+    const onWindows = map.platform === 'windows' && h.platform !== 'linux';
+    const enumerated = onWindows && map.listings === 'enumerated';
     const folders = enumerated || opts.dirStat === 'existence' ? h.lists : h.reads;
     for (const r of folders) {
       if (hit) { break; }
       if (relisted.has(lower(r))) { hit = 'looks at the folder ' + r + ', which gains or loses an entry'; }
     }
-    if (map.platform === 'windows') {
+    // opts.restat false: only what a listing names counts, not the size and
+    // times it gives beside a name (staleChecks says why).
+    if (onWindows && opts.restat !== false) {
       for (const r of enumerated ? h.lists : h.reads) {
         if (hit) { break; }
         const f = restated.get(lower(r));
@@ -529,6 +548,19 @@ function pick(tracesFile, treeFile, commit, gate) {
   The merge release runs them all over the merge's own build before
   anything carries it.
 
+  A LISTING IS NO READ (#10173). A harness is held back only when it opens
+  something of the build and something of the changed inputs, or a table
+  came or went beside what it reads (builtWrites below). A folder it only
+  listed counts for the names in it, never for the size and times a file in
+  it now has. By the argument at the top of this file such a harness ends
+  the same way over either build, or over either version of the input, so
+  over this one it judges the rest of the change as it always does. Until
+  then the listing counted as a read: test-temp-folder.ps1 opens no built
+  file, but it listed tests/fixtures, where one lies, and scripts/dev, where
+  an input had changed, so it was left out of the queue's run of #10136 and
+  first failed, on the script that change added in scripts/ops, for the
+  next pull request.
+
   The files it requires count because a harness reads the build through
   them, and so does test code it names by its path and runs or compiles
   itself, not by require (#7819). test-merchant-role-stage.js reads the tables through
@@ -655,7 +687,8 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
   const out = { run: [], why: {}, changed: changed.length };
   if (!changed.length) { return out; }
-  const reach = select({ map: map, gate: checks.run, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  const opens = new Set(select({ map: map, gate: checks.run, restat: false, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files }).run);
+  const reach = select({ map: map, gate: checks.run, restat: false, changes: changed, baseFiles: [...base.keys()], headFiles: files });
   const named = (list) => (list || []).filter(w => path.extname(w));
   const among = (list, w) => list.some(x => lower(x) === lower(w));
   const had = named(builtWrites), has = named(writes);
@@ -709,7 +742,7 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   for (const n of checks.run) {
     const h = entryOf(map, n);
     if (h && !h.always) {
-      const by = reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
+      const by = opens.has(n) && reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
       if (by) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + by; }
       continue;
     }
@@ -748,11 +781,11 @@ function loadMap(tracesFile, commit) {
   It traces only what it has to. Its pick measures the group's change from
   the newest map (base), as a pull request's does, and every harness that
   change reaches, every one that always runs and every one the base does not
-  name runs on a Windows share under the trace (Run-Gate.ps1 -Pick). The rest
+  name runs on a share under the trace (Run-Gate.ps1 -Pick): ETW on Windows,
+  eBPF on Linux since #8975, whose entries say platform linux. The rest
   read nothing the change touched, so by the argument at the top of this
   file each makes the same calls on this tree as on the base's and reads the
-  same paths: its base entry is its entry here, unchanged. Those may run on
-  Linux, untraced. compose puts the two together: a traced harness's new
+  same paths: its base entry is its entry here, unchanged. compose puts the two together: a traced harness's new
   entry, else its base entry when the change cannot reach it. A harness
   neither traced nor carried (a content check the run left out, since the
   content build is not of this tree, Run-Gate.ps1 -Content) always runs,
@@ -764,7 +797,11 @@ function loadMap(tracesFile, commit) {
 function compose(opts) {
   const traced = opts.traced, gate = opts.gate, base = opts.base;
   const enumerated = m => !!m && m.format === 1 && m.platform === 'windows' && m.listings === 'enumerated';
-  if (!enumerated(traced)) { throw new Error('this run\'s traces are not a Windows trace that saw the enumerations'); }
+  // This run's traces: a Windows trace that saw the enumerations, eBPF
+  // traces of Linux shares (#8975), or both; every entry not a Linux one is
+  // then of a Windows trace that saw them.
+  const linuxOnly = !!traced && traced.format === 1 && traced.platform === undefined && Object.values(traced.harnesses).every(h => h.platform === 'linux');
+  if (!enumerated(traced) && !linuxOnly) { throw new Error('this run\'s traces are not a Windows trace that saw the enumerations, nor eBPF traces of Linux shares'); }
   const untraced = gate.filter(n => !traced.harnesses[n]);
   let r = null;
   if (untraced.length) {

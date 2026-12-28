@@ -101,8 +101,13 @@
   and the rows whose mark changed, names them all in the run's summary and
   a warning, and writes decided=<paths> to -Output. Committing the build's
   copy puts those decisions in git, where a person can read and change them.
-  With -Newest from another commit, differing decision files stay as they
-  are in the checkout and their paths stay out of the laid record (#9974).
+  With -Newest from a build of other content inputs, differing decision files
+  stay as they are in the checkout and their paths stay out of the laid
+  record (#9974): that build may be older than the checkout's decisions. A
+  build of the checkout's own inputs started from these very decisions,
+  whichever commit it was made of, so its copies are laid with its tables
+  (#10503). A merge release's content checks lay such a build: the one it
+  takes, made of an earlier merge with the same key.
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -139,8 +144,10 @@
   same build) or one built for the queue (content-queue-<server>-<key>),
   and -Ask asks the agent for the queue's, the Deployment's payload naming
   the merge as "queued": the gate builds it as the box's limited account
-  (Build-ContentOnBox.ps1 -Queued), and the merge release never takes it
-  (merge-release.yml passes over a queued Deployment's status). -Ask writes
+  (Build-ContentOnBox.ps1 -Queued). The merge release never reads the
+  queue's draft (merge-release.yml passes over a queued Deployment's
+  status): it asks for main's, and the box answers with the queue's finished
+  build when the key is the same (#7624, Build-ContentOnBox.ps1). -Ask writes
   asked=<the Deployment's id> to -Output for Wait-Deployment.ps1.
   .github/workflows/queue-content.yml runs these with main's scripts, holds
   what it took as the artifact content-queue-<server>-<commit>, and the
@@ -339,10 +346,11 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
         foreach ($n in $left) { $got.Remove($n) }
         if ($left.Count) { Write-Host ("left $($left.Count) file(s) of the build that this checkout's chain does not write: " + (@($left | Select-Object -First 5) -join ', ') + $(if ($left.Count -gt 5) { ', ...' } else { '' })) }
     }
-    # A fallback build supplies generated tables. Its cut decisions may
+    # A build of other inputs supplies generated tables. Its cut decisions may
     # predate the checkout's. Compare before excluding changed sources from
-    # both the write and its receipt. The exact build still supplies new rows.
-    $keepSources = $Newest -and [string]$rec.commit -ne $sha
+    # both the write and its receipt. A build of this checkout's own key ($mine)
+    # still supplies the rows it decided, whichever commit it was made of.
+    $keepSources = $Newest -and [string]$rec.key -cne $mine
     $decided = Show-DecidedSources $got $From ([string]$rec.commit) -KeepSources:$keepSources
     if ($keepSources) {
         foreach ($n in $decided) { $got.Remove($n) }

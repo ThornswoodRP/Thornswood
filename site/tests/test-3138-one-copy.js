@@ -11,8 +11,8 @@
 // others point at it.
 //
 // Two: the pages said what was built yet. Every merge left a "not yet" or a
-// "being built" behind, while the roadmap and Known Issues, which are built
-// from the board, already say what is coming and what is broken. The public
+// "being built" behind, while the roadmap and Known Issues
+// already say what is coming and what is broken. The public
 // pages now say how the world works, and nothing about when.
 //
 // It also holds #2763: every cookie the site sets and every key it keeps in
@@ -101,8 +101,7 @@ pages.forEach(function (rel) {
 // ------------------------------------- the words under the painting ------
 /* Patrick, 26 Oct: "the text be covering the logo some". On a wide screen the
    words sat over the painting's foot and covered the painted title's thorns
-   and crest. The painting is a band of its own at every width now, kept to
-   its top, and the words follow it (home.css, the hero). */
+   and crest. The picture is a band of its own at every width now, and the words follow it (home.css, the hero). */
 {
   const css = read('site/public/home.css') || '';
   const rule = function (sel) {
@@ -112,10 +111,10 @@ pages.forEach(function (rel) {
   const paint = rule('.hero > .paint');
   yes('the painting is a band in the page, not a layer under the words',
       /position:relative/.test(paint) && !/position:absolute|inset:0/.test(paint));
-  yes('the band is the whole 16:9 picture when it fits, and never under 27vw, so the title is in it',
-      /height:min\(56\.25vw,max\([0-9.]+vh,27vw\)\)/.test(paint));
-  yes('the picture is kept to its top, where the title is painted',
-      /object-position:50% 0\b/.test(rule('.hero .art')));
+  yes('the band is the whole 3 to 1 banner when it fits, and never under 27vw, so the title is in it',
+      /height:min\(33\.34vw,max\([0-9.]+vh,27vw\)\)/.test(paint));
+  yes('cut to the band, it is kept to where the title is',
+      /object-position:50% 35%/.test(rule('.hero .art')));
   yes('no wide-screen rule lays the words over the painting again',
       !/\.hero\{[^}]*align-items:end/.test(css) && css.indexOf('.hero .wrap::before{') < 0);
 }

@@ -27,24 +27,17 @@
     B  game/data/building-holds.json: the 13 buildings of those places are
        measured in the hold Patrick named; the named exceptions still have
        no hold, and every current property site is counted once
-    L  the place name, run out of gamemode.js against the committed plugin's
-       own records: a room or worldspace of those places is named with its
-       hold, and one no hold covers is named without one
+    L  the place name, run out of gamemode.js on the PLACES table built from
+       the load order with that plugin last (#10246): each of those places is
+       named with its hold, and one no hold covers is named without one
 
-  No repository holds the plugin since #2791 step 3, so P2 to P4 and L read
+  No repository holds the plugin since #2791 step 3, so P2 to P4 read
   it made from its recipe out of the game's plugins (tests/last-plugin-made.js),
   and print SKIP without the game; the rest still run.
-
-  On a machine with the game (C:\Thornswood\Game\Data, or THORNSWOOD_DATA)
-  the place name is also run over the whole load order, for every one of the
-  13 buildings, with Thornswood-Last.esp and without it: before, no hold;
-  after, the hold Patrick named.
 */
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const zlib = require('zlib');
-const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('').replace(/^\uFEFF/, '');
@@ -52,7 +45,9 @@ const made = require('../../tests/last-plugin-made.js').made();
 const POLICY = JSON.parse(read(path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')));
 const MANIFEST = JSON.parse(read(path.join(ROOT, 'game', 'data', 'last-plugin.json')));
 const TABLE = JSON.parse(read(path.join(ROOT, 'game', 'data', 'building-holds.json')));
-const NAMES = require('../../tests/gamemode-tables.js').table('BUILDING_NAME');
+const TABLES = require('../../tests/gamemode-tables.js');
+const NAMES = TABLES.table('BUILDING_NAME');
+const DATA = TABLES.table('DATA');
 const gm = read(path.join(ROOT, 'game', 'gamemode.js'));
 
 let pass = 0, fail = 0;
@@ -135,70 +130,18 @@ function fieldsOf(pl, r) {
   if (r.flags & 0x40000) { d = zlib.inflateSync(d.subarray(4)); }
   return subs(d).map((s) => ({ type: s.type, data: Array.from(s.data) }));
 }
-/* A stand-in for the server's espm lookup over plugins in load order, the
-   last that has a record winning (CombineBrowser::LookupById). A global id
-   is the owning plugin's place in the order, then the object id. */
-function espm(plugins, extra) {
-  const order = [];
-  const slot = {};
-  function slotOf(owner) {
-    if (!(owner in slot)) { slot[owner] = order.length; order.push(owner); }
-    return slot[owner];
-  }
-  plugins.forEach((pl) => pl.files.forEach(slotOf));
-  Object.keys(extra || {}).forEach((k) => slotOf(k.split('|')[0]));
-  function lookup(gid) {
-    const key = order[gid >>> 24] + '|' + (gid & 0xFFFFFF);
-    let won = null;
-    for (const pl of plugins) { if (pl.recs[key]) { won = { pl: pl, r: pl.recs[key] }; } }
-    if (!won) {
-      if (extra && extra[key]) {
-        return { record: extra[key], toGlobalRecordId: () => 0 };
-      }
-      return null;
-    }
-    const pl = won.pl;
-    return {
-      record: { type: won.r.tag, fields: fieldsOf(pl, won.r) },
-      toGlobalRecordId: (local) => (slotOf(pl.files[Math.min(local >>> 24, pl.files.length - 1)]) * 0x1000000) + (local & 0xFFFFFF)
-    };
-  }
-  return standInEngine({
-    getIdFromDesc: (desc) => {
-      const at = desc.indexOf(':');
-      return slotOf(desc.slice(at + 1).toLowerCase()) * 0x1000000 + parseInt(desc.slice(0, at), 16);
-    },
-    lookupEspmRecordById: lookup
-  });
-}
-
 // --------------------------------------------- the place name, out of gamemode
-function lift() {
-  const a = gm.indexOf('  function spaced(editorId) {');
-  const b = gm.indexOf('  var places = {};', a);
-  const end = '    places[desc] = out;\n    return out;\n  }\n';
-  const c = gm.indexOf(end, b);
-  const n0 = gm.indexOf('const BUILDING_NAME = ');
-  const n1 = gm.indexOf('\n', n0);
-  if (a < 0 || b < 0 || c < 0 || n0 < 0) { return null; }
-  return { spaced: gm.slice(a, gm.indexOf('\n  }\n', a) + 5), place: gm.slice(b, c + end.length),
-           names: gm.slice(n0, n1).replace(/^const /, 'var ') };
+function lift(from, to) {
+  const a = gm.indexOf(from), b = a < 0 ? -1 : gm.indexOf(to, a);
+  return a < 0 || b < 0 ? '' : gm.slice(a, b);
 }
-const code = lift();
-yes('L0 the place name and BUILDING_NAME are in gamemode.js', !!code);
-function placeNamer(mp) {
-  const box = { mp: mp, String: String, Number: Number, Object: Object, table: (name) => {
-    if (name !== 'BUILDING_NAME') throw new Error('Unexpected place-name table: ' + name);
-    return NAMES;
-  } };
-  vm.createContext(box);
-  vm.runInContext(code.names + '\n' + code.spaced + '\n' + code.place + '\nthis.placeName = placeName;', box);
-  return box.placeName;
-}
+const arrival = lift('\nfunction dist2(', '\nfunction ensureProperties(');
+const naming = lift('\n  var buildingNames = null;', '\n  /*\n    Into a file beside it');
+yes('L0 the place name and what it reads are in gamemode.js', !!arrival && !!naming);
 
 // ---------------------------------------------------------------------- P
 const last = made.buf ? index(made.path, 'Thornswood-Last.esp') : null;
-if (!last) { console.log('SKIP  P2, P3, P4, L: ' + made.why); }
+if (!last) { console.log('SKIP  P2, P3, P4: ' + made.why); }
 const rules = POLICY.placeHolds || {};
 const locs = rules.locations || [], rooms = rules.cells || [];
 yes('P1 the policy gives 6 locations and 1 room a hold', locs.length === 6 && rooms.length === 1);
@@ -259,53 +202,22 @@ yes('B3 the table accounts for every mapped property site once',
     refused.every((id) => typeof TABLE.refused[id].why === 'string' && TABLE.refused[id].why.trim().length > 0));
 
 // ---------------------------------------------------------------------- L
-if (code && last) {
-  // The hold locations as the masters have them, by their editor ids alone,
-  // from the table's own record of where each is.
-  const holds = {};
-  for (const edid of Object.keys(TABLE.holdLocations)) {
-    holds[keyOf(TABLE.holdLocations[edid].location)] = { type: 'LCTN', fields: [{ type: 'EDID', data: Array.from(Buffer.from(edid + '\0', 'latin1')) }] };
-  }
-  const name = placeNamer(espm([last], holds));
+if (arrival && naming) {
+  const name = new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'BUILDING_NAME',
+    arrival + '\n' + naming + '\nreturn placeName;')(DATA, TABLES.table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', NAMES);
   const cases = [
-    ['1b262:The Great City of Solitude.esp', 'Jakob\'s House, Haafingar'],
-    ['1b3cc:The Great City of Solitude.esp', 'Frederik\'s House, Haafingar'],
     ['35604:Skyrim.esm', 'Ironbind Barrow, Winterhold'],
-    ['660d:Solitude Arena.esp', 'Lost Hut, The Reach'],
-    ['7202:Dawnguard.esm', 'DLC1 Vampire Castle Courtyard, Haafingar'],
-    ['1db8:Dawnguard.esm', 'DLC1 Hunter HQWorld, The Rift'],
-    ['3c:Skyrim.esm', 'Tamriel']
+    ['7202:Dawnguard.esm', 'Volkihar Courtyard, Haafingar'],
+    ['1db8:Dawnguard.esm', 'Dayspring Canyon, The Rift']
   ];
   for (const c of cases) {
-    const said = name(c[0]);
+    const said = name(c[0], [0, 0, 0]);
     yes('L1 ' + c[0] + ' reads "' + c[1] + '"' + (said !== c[1] ? ' (said "' + said + '")' : ''), said === c[1]);
   }
-}
-
-// ------------------------------------------------- the whole load order, if here
-const data = process.env.THORNSWOOD_DATA || 'C:\\Thornswood\\Game\\Data';
-if (code && last && fs.existsSync(path.join(data, 'Skyrim.esm'))) {
-  const order = MANIFEST.loadOrder;
-  const missing = order.filter((n) => !(n.startsWith('Thornswood-') || fs.existsSync(path.join(data, n))));
-  if (missing.length) {
-    console.log('SKIP  R: the game at ' + data + ' lacks ' + missing.slice(0, 3).join(', '));
-  } else {
-    const plugins = order.map((n) => index(n.startsWith('Thornswood-') ? path.join(ROOT, 'game', 'content', n) : path.join(data, n), n));
-    const before = placeNamer(espm(plugins));
-    const after = placeNamer(espm(plugins.concat([last])));
-    let bad = [];
-    for (const b of Object.keys(NAMED)) {
-      const was = before(b), now = after(b);
-      console.log('      ' + b + ': before "' + was + '", after "' + now + '"');
-      if (/, (Haafingar|The Rift|Winterhold|Falkreath Hold|The Reach)$/.test(was) || !now.endsWith(', ' + TOWN_NAME[NAMED[b]])) { bad.push(b); }
-    }
-    yes('R1 over the whole load order, each of the 13 is named with no hold before and with its hold after' +
-        (bad.length ? ' (not: ' + bad.join(', ') + ')' : ''), bad.length === 0);
-    bad = stay.filter((b) => / (Haafingar|The Rift|Winterhold|Falkreath Hold|The Reach|Whiterun Hold|Eastmarch|Hjaalmarch|The Pale|Solstheim)$/.test(after(b)));
-    yes('R2 and the 22 that stay in no hold are named without one' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : ''), bad.length === 0);
-  }
-} else {
-  console.log('SKIP  R: no game at ' + data + ' (a machine with the game names the 13 over the whole load order)');
+  let bad = Object.keys(NAMED).filter((b) => !name(b).endsWith(', ' + TOWN_NAME[NAMED[b]]));
+  yes('L2 each of the 13 is named with its hold' + (bad.length ? ' (not: ' + bad.map((b) => b + ' "' + name(b) + '"').join(', ') + ')' : ''), bad.length === 0);
+  bad = stay.filter((b) => !name(b) || /(Haafingar|The Rift|Winterhold|Falkreath Hold|The Reach|Whiterun Hold|Eastmarch|Hjaalmarch|The Pale|Solstheim)$/.test(name(b)));
+  yes('L3 and the 22 that stay in no hold are named without one' + (bad.length ? ' (not: ' + bad.map((b) => b + ' "' + name(b) + '"').join(', ') + ')' : ''), bad.length === 0);
 }
 
 console.log('');
