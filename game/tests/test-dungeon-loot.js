@@ -198,6 +198,8 @@ function rig(random, seed, extraKeep, themes, rumours) {
   api.idOf = idOf;
   api.clock = function (n) { if (n !== undefined) clock = n; return clock; }
   api.advance = function (ms) { clock += ms; };
+  // The place opens again, after a day of its chests paying nothing.
+  api.reopen = function (cell) { clock += 24 * 60 * 60 * 1000; return api.opened({ [cell.toLowerCase()]: true }); };
   api.putActor = function (id, cell) {
     store[id] = { worldOrCellDesc: cell };
   };
@@ -271,9 +273,10 @@ if (block) {
     kilkreath.putChest(chest, 'TreasDraugrChest');
     const first = kilkreath.onChest(who, chest);
     yes(cell + ' grants standard Tier ' + tier + ' rewards', first && first.tier === tier);
-    yes(cell + ' chest cannot pay again during its rest', kilkreath.onChest(who, chest) === null);
-    kilkreath.advance(60 * 60 * 1000);
-    yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(who, chest));
+    kilkreath.advance(24 * 60 * 60 * 1000);
+    yes(cell + ' chest does not pay again while the dungeon stays open, a day on', kilkreath.onChest(who, chest) === null);
+    kilkreath.reopen(cell);
+    yes(cell + ' chest pays again once the dungeon opens again', !!kilkreath.onChest(who, chest));
   }
   // #8628: Kilkreath's end chest stands on the balcony, out in Tamriel, and
   // pays as the Temple room it belongs to (the Codex lane's harness, with
@@ -291,13 +294,11 @@ if (block) {
   yes('the Kilkreath balcony chest earns the Temple\'s Tier 3 end pile',
       balconyFirst && balconyFirst.tier === 3 && balconyFirst.gold === balcony.PILES[3].end.gold[0] &&
       balconyFirst.title === 'End Chest');
-  yes('the balcony chest has one shared rest, including for a different character',
+  yes('the balcony chest pays once for everybody, a different character too',
       balcony.onChest(2, balconyChest) === null);
-  balcony.advance(60 * 60 * 1000 - 1);
-  yes('the chest waits for a full Tier 3 hour', balcony.onChest(2, balconyChest) === null);
-  balcony.advance(1);
+  balcony.reopen('15255:Skyrim.esm');
   const balconyNext = balcony.onChest(2, balconyChest);
-  yes('the balcony chest pays again after just the normal Tier 3 hour',
+  yes('the balcony chest pays again as the Temple opens again',
       balconyNext && balconyNext.tier === 3);
   yes('every chest outside its rooms names a room with a tier', Object.keys(balcony.CHEST_ROOMS).every(function (k) {
     return balcony.tierOf(balcony.CHEST_ROOMS[k]) > 0;
@@ -366,20 +367,17 @@ if (block) {
   yes('the ledger remembers the pay', (api.ledger().entries[chest.toString(16) + ':Skyrim.esm'] || {}).at === api.clock());
 
   const before = api.given.length;
-  yes('the same chest does not pay twice inside the rest', api.onChest(actor, chest) === null);
+  yes('the same chest does not pay twice', api.onChest(actor, chest) === null);
   yes('nothing else was handed over', api.given.length === before);
-  yes('a resting chest says it is empty for now and when it fills again (#8606)',
-    api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 30 minutes.');
-  api.advance(29 * 60 * 1000 + 30 * 1000);
-  api.onChest(actor, chest);
-  yes('with half a minute left it says one minute', api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 1 minute.');
-  api.advance(-(29 * 60 * 1000 + 30 * 1000));
-
-  api.advance(29 * 60 * 1000);
-  yes('twenty nine minutes is still the same rest', api.onChest(actor, chest) === null);
-  api.advance(2 * 60 * 1000);
+  yes('an emptied chest says so and when it fills again (#8606)',
+    api.said[api.said.length - 1] === 'This chest is empty. It fills again the next time this dungeon opens.');
+  api.advance(7 * 24 * 60 * 60 * 1000);
+  yes('no clock fills it: a week on in the same opening it is still empty', api.onChest(actor, chest) === null);
+  api.opened({ '15255:skyrim.esm': true });
+  yes('another place opening does not fill it', api.onChest(actor, chest) === null);
+  api.reopen('371de:Skyrim.esm');
   const again = api.onChest(actor, chest);
-  yes('thirty minutes later the chest pays again', again && again.gold >= api.PILES[1].chest.gold[0]);
+  yes('and as its own place opens it pays again', again && again.gold >= api.PILES[1].chest.gold[0]);
 
   const mid = api.given.length;
   yes('a barrel in the same place does not pay', api.onChest(actor, barrel) === null);
@@ -410,7 +408,7 @@ if (block) {
   yes('a chest of drawers is still a dresser', api.onChest(actor, 0x1009) === null);
   api.putChest(0x100a, 'SackSmall01');
   yes('a sack still does not pay', api.onChest(actor, 0x100a) === null);
-  yes('the knapsack keeps its rest like any chest', api.onChest(actor, 0x1003) === null);
+  yes('the knapsack pays once like any chest', api.onChest(actor, 0x1003) === null);
 
   // #8854: the boss chest at the end of a place pays its own tier's end
   // pile, the designer's (it paid the tier above since #510). The rest is
@@ -433,9 +431,9 @@ if (block) {
   yes('the boss chest gold goes into the pack', bossRig.given.some(function (g) {
     return g.desc === 'f:Skyrim.esm' && g.count === bossRig.PILES[1].end.gold[0];
   }));
-  bossRig.advance(31 * 60 * 1000);
+  bossRig.reopen('371de:Skyrim.esm');
   const boss1Again = bossRig.onChest(1, 0x2000);
-  yes('the boss chest keeps the rest of the place, thirty minutes at tier 1',
+  yes('the boss chest pays again as its place opens, tier 1 still',
     !!boss1Again && boss1Again.tier === 1);
   yes('the paid tier is what the ledger keeps',
     bossRig.ledger().entries['2000:Skyrim.esm'].tier === 1);
@@ -493,14 +491,14 @@ if (block) {
     yes('#8105 the catalogue\'s boss of the room is found by its mark', end.bossesIn(sanctum2.toUpperCase()).join() === overlord);
     yes('#8105 an end chest at tier 2 stays shut while its boss stands', end.onChest(1, 0x2600) === null);
     yes('#8105 and says why', end.said.some(function (l) { return /end chest/.test(l) && /boss/.test(l); }));
-    yes('#8105 nothing is paid and the chest does not start its rest',
+    yes('#8105 nothing is paid and the chest is not spent',
       !end.ledger().entries['2600:Skyrim.esm'] && !end.given.length);
     yes('#8105 an ordinary chest in that room still pays', !!end.onChest(1, 0x2601));
     end.setAi(bossId, { isHuman: false, isDead: true, isDisabled: false });
     const opened = end.onChest(1, 0x2600);
     yes('#8105 once the boss is down the end chest opens and pays its end pile', !!opened && opened.tier === 2 &&
       opened.gold === end.PILES[2].end.gold[0]);
-    end.advance(46 * 60 * 1000);
+    end.reopen(sanctum2);
     end.setAi(bossId, { isHuman: false, isDead: false, isDisabled: false });
     yes('#8105 when the boss has come back, the refilled chest waits for it again', end.onChest(1, 0x2600) === null);
     end.setAi(bossId, null);
@@ -535,9 +533,9 @@ if (block) {
   yes('the tier above is gone: nothing pays another tier\'s pile (#8854)', bossRig.payTierFor === undefined &&
     bossRig.roll === undefined && bossRig.GOLD_SPAN === undefined);
   // #8102: tier 5 is a whole row, the next step of every column.
-  yes('tier 5 has a row in every table', [bossRig.RETURN_MIN, bossRig.PILES, bossRig.TOME_CHANCE,
+  yes('tier 5 has a row in every table', [bossRig.PILES, bossRig.TOME_CHANCE,
     bossRig.EXCL_CHANCE].every(function (t) { return t[5] !== undefined; }));
-  yes('tier 5 rests longest and pays the most gold', bossRig.RETURN_MIN[5] > bossRig.RETURN_MIN[4] &&
+  yes('tier 5 pays the most gold',
     ['urn', 'chest', 'end'].every(function (k) {
       return bossRig.PILES[5][k].gold[0] > bossRig.PILES[4][k].gold[0] && bossRig.PILES[5][k].gold[1] > bossRig.PILES[4][k].gold[1];
     }));
@@ -702,7 +700,7 @@ if (block) {
   const failed = rig();
   failed.refuseWrite();
   failed.checkRunes([at(1, '260000', ice)], failed.clock());
-  yes('#10158 no blast until the clock is saved', !failed.blasts.length && !failed.ledger().entries.runes);
+  yes('#10158 no blast until it is saved as spent', !failed.blasts.length && !failed.ledger().entries.runes);
   const a = at(1, '260000', near), b = at(2, '260000', near), c = at(3, '264000', near);
   r.checkRunes([a, b, c], r.clock());
   yes('#10158 one frost mark per copy, no blast a floor above',
@@ -723,12 +721,12 @@ if (block) {
   again.store(3).thornswoodDungeonRune = { room: 0x260000 };
   again.checkRunes([at(3, '260000', near)], again.clock());
   yes('#10158 reconnect clears a mark spent while away', !again.store(3).thornswoodDungeonRune.room);
-  again.advance(45 * 60000 - 1);
+  again.advance(24 * 60 * 60000);
   again.checkRunes([a, b], again.clock());
-  yes('#10158 the wait survives a restart', !again.blasts.length);
-  again.advance(1);
+  yes('#10158 it stays spent over a restart, and a day on', !again.blasts.length);
+  again.reopen('260000:Thornswood-Content.esp');
   again.checkRunes([a, b], again.clock());
-  yes('#10158 tier 2 returns after 45 minutes and fires once', again.blasts.length === 1);
+  yes('#10158 it is set again as its place opens, and fires once', again.blasts.length === 1);
   const copies = ['2ec002','2f0002','2f4002','2f8002'];
   copies.forEach((room, i) => {
     const p = at(i + 6, room, [-27119, 37156, 420]);
@@ -741,12 +739,12 @@ if (block) {
       r.blasts.length === 2 + i && r.blasts[i + 1][4][0].desc === '73326:Skyrim.esm' && !mark(p.id).room);
   });
   r.checkRunes([Object.assign({}, c, { pos: ice })], r.clock());
-  yes('#10158 all six copies have their own rest', Object.keys(r.ledger().entries.runes).length === 6);
+  yes('#10158 all six copies are spent apart', Object.keys(r.ledger().entries.runes).length === 6);
 }
 
-// A used trap comes back when its room has rested (#8918): the first stage
-// destruction takes a reference to is answered with the room's rest, the
-// chests' and enemies' rest, as the reference's reloot time in seconds.
+// A used trap comes back after some minutes (#8918): the first stage
+// destruction takes a reference to is answered with the minutes of its room's
+// tier, as the reference's reloot time in seconds.
 if (block) {
   const api = rig();
   function setOff(id, cell, oldStage) {
@@ -758,7 +756,7 @@ if (block) {
     setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
   yes('one in a tier 4 room after 90 minutes',
     setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
-  yes('one in a room with no tier rests as tier 1 does',
+  yes('one in a room with no tier as in tier 1',
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
   yes('the room is read with its case ignored, as the chests read it',
     setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
@@ -769,13 +767,11 @@ if (block) {
   api.putActor(0x504, '142f0:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
     api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
-  yes('every tier rests as its chests do',
-    [1, 2, 3, 4, 5].every(t => api.RETURN_MIN[t] > 0) && api.trapRestSeconds('') === api.RETURN_MIN[1] * 60);
   const after = src.slice(b);
   yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
     /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
   const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
-  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back when its room has rested/.test(page));
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back by itself/.test(page));
 }
 
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
@@ -835,7 +831,7 @@ if (block) {
   const outside = [];
   let themed = 0, paid = 0;
   for (let i = 0; i < 40; i++) {
-    r.advance(31 * 60 * 1000);
+    r.reopen('371de:Skyrim.esm');
     r.release({ actor: function (n) { return n === 9; } });
     const got = r.onChest(9, 0x4000);
     if (got) paid++;
@@ -1048,20 +1044,20 @@ if (block) {
     r.uniqueHolder(WUUTHRAD).actor === 1 && r.uniqueHolder(WUUTHRAD).at === r.clock() && r.uniqueHolder(WUUTHRAD).place === '15254:skyrim.esm' &&
     r.ledger().entries['unique:956b5:skyrim.esm'].kind === 'unique' && r.ledger().entries['unique:956b5:skyrim.esm'].actor === 1);
   yes('#8114 and says what it is', r.said.some(function (l) { return /Wuuthrad/.test(l) && /only one Wuuthrad/.test(l); }));
-  r.advance(121 * 60 * 1000);
+  r.reopen(tomb);
   const second = r.onChest(2, 0x5000);
   yes('#8114 a second clear pays the end chest\'s pile and no second Wuuthrad',
     !!second && !second.items.some(function (it) { return it.desc === WUUTHRAD; }) && !got(r, 2, WUUTHRAD));
   const back = rig(function () { return 0; }, r.ledger());
   back.putActor(3, tomb);
   back.putChest(0x5000, 'TreasDraugrChestBoss');
-  back.advance(121 * 60 * 1000);
+  back.reopen(tomb);
   back.onChest(3, 0x5000);
   yes('#8114 after a restart it is still made only once', !got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 1);
   const out = back.release({ actor: function (n) { return n === 1; } });
   yes('#8114 a deleted character\'s item is gone with them, and the name goes from the ledger',
     out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD).actor === 0);
-  back.advance(121 * 60 * 1000);
+  back.reopen(tomb);
   back.onChest(3, 0x5000);
   yes('#8114 and it is never made again', !got(back, 3, WUUTHRAD));
   // Bleak Falls Barrow: no tier's end chest makes the Golden Claw (Patrick, 10 Dec: a guild quest's).
@@ -1121,13 +1117,13 @@ if (block) {
     shown.rows[0].desc === GOLD && shown.rows[0].count === shown.gold &&
     shown.rows.slice(1).every(function (row, i) { return row.desc === shown.items[i].desc && row.count === shown.items[i].count; }));
   yes('#8989 and the ledger keeps the whole roll as what is left', kept.left.gold === shown.gold &&
-    JSON.stringify(kept.left.items) === JSON.stringify(shown.items) && kept.takers.length === 0);
+    JSON.stringify(kept.left.items) === JSON.stringify(shown.items));
   yes('#8989 a tier 1 run starts at a take, not at a look', !r.ledger().entries['runs:1']);
   const one = shown.rows[1];
   yes('#8989 a take is that one thing and nothing else', r.take(chest, 1, one.desc, one.count) && r.given.length === 1 && r.given[0].desc === one.desc);
   yes('#8989 what is left is the rest, in the ledger and in the chest',
     r.ledger().entries[ref].left.items.length === shown.items.length - 1 && r.rowsIn(chest, 1).length === shown.rows.length - 1);
-  yes('#8989 the take starts the run, with this chest on it', r.ledger().entries['runs:1'].runs[0].chests.indexOf(ref) >= 0);
+  yes('#8989 the take starts the run', r.ledger().entries['runs:1'].runs.length === 1 && r.ledger().entries['runs:1'].runs[0].over === false);
   const both = r.press(2, chest), last1 = both.rows[both.rows.length - 1];
   yes('#10249 while one person has it open, another opens it too and sees what is left',
     !r.heldBack && JSON.stringify(both.rows) === JSON.stringify(r.rowsIn(chest, 1)) && both.rows.length === shown.rows.length - 1);
@@ -1157,30 +1153,31 @@ if (block) {
   r.shut(chest, 2);
   r.said.length = 0;
   yes('#8989 an emptied chest opens empty and says when it fills again',
-    r.press(1, chest) === null && !r.heldBack && /empty for now\. It fills again in 30 minutes\./.test(r.said[0] || ''));
-  // What is left goes when the place has rested.
+    r.press(1, chest) === null && !r.heldBack && /is empty\. It fills again the next time this dungeon opens\./.test(r.said[0] || ''));
+  // What is left goes when the place opens again.
   const r2 = rig(function () { return 0; });
   r2.putActor(1, '371de:Skyrim.esm');
   r2.putChest(chest, 'TreasureChestLarge');
   const roll1 = r2.press(1, chest);
   r2.take(chest, 1, roll1.items[0].desc, roll1.items[0].count);
+  r2.reopen('371de:Skyrim.esm');
+  yes('#10249 a window left open over that gives nothing of the old roll', r2.take(chest, 1, GOLD, 1) === false && /has changed\. Open it again\.$/.test(r2.said.pop() || ''));
   r2.shut(chest, 1);
-  r2.advance(31 * 60000);
   const roll2 = r2.press(1, chest);
-  yes('#8989 after its rest the chest rolls afresh, and what was left of the old roll goes',
+  yes('#8989 as its place opens the chest rolls afresh, and what was left of the old roll goes',
     !!roll2 && r2.ledger().entries[ref].at === r2.clock() && roll2.rows.length === 1 + roll2.items.length &&
-    r2.ledger().entries[ref].left.items.length === roll2.items.length && r2.ledger().entries[ref].takers.length === 0);
+    r2.ledger().entries[ref].left.items.length === roll2.items.length);
+  yes('#8103 and the tier 1 run there is over, so the next take starts another', r2.ledger().entries['runs:1'].runs[0].over === true);
   // The server stopped with the chest open: the ledger says what is in it.
   const back = rig(function () { return 0; }, r2.ledger());
   back.putActor(1, '371de:Skyrim.esm');
   back.putChest(chest, 'TreasureChestLarge');
-  back.advance(31 * 60000);
   yes('#10249 after a restart a press shows what the ledger says is left', JSON.stringify(back.press(1, chest).rows) === JSON.stringify(roll2.rows));
   back.box.__thornswoodPackWindow.closed(chest, 1);
   yes('#10249 a take from a window the block no longer answers for is refused', back.take(chest, 1, GOLD, 1) === false &&
     /Open it again/.test(back.said.pop() || ''));
-  // A built dungeon's run (#9179) is made at its door; a take inside it adds
-  // the chest to that run and never starts a second one.
+  // A built dungeon's run (#9179) is made at its door; a take inside it
+  // never starts a second one.
   const rm = rig(function () { return 0; });
   rm.putActor(1, '371de:Skyrim.esm');
   rm.putChest(chest, 'TreasureChestLarge');
@@ -1189,8 +1186,8 @@ if (block) {
   rm.reserveManaged([1], '371de:Skyrim.esm', 'built-run');
   const mroll = rm.onChest(1, chest);
   const mruns = rm.ledger().entries['runs:1'].runs;
-  yes('#8989 a take inside a built dungeon\'s run adds the chest to that run and starts no other',
-    !!mroll && mruns.length === 1 && mruns[0].managed === 'built-run' && mruns[0].chests.indexOf(ref) >= 0);
+  yes('#8989 a take inside a built dungeon\'s run is part of that run and starts no other',
+    !!mroll && mruns.length === 1 && mruns[0].managed === 'built-run');
   // A body.
   const dead = { isHuman: false, profileId: 0, isDead: true, isDisabled: false };
   const b = rig(function () { return 0; });
@@ -1231,7 +1228,8 @@ if (block) {
   yes('#8114 #8989 the end chest holds the one-of-a-kind item, and nobody holds it yet',
     end.title === 'End Chest' && end.rows.some(function (row) { return row.desc === WUUTHRAD; }) && u.uniqueHolder(WUUTHRAD).actor === 0);
   u.shut(0x5000, 1);
-  u.advance(121 * 60000);
+  u.reopen(tomb);
+  yes('#8114 left untaken as the place opens again, it is not made yet', u.uniqueHolder(WUUTHRAD) === null);
   yes('#8114 #8989 left untaken, it is in the next roll, made once',
     u.press(1, 0x5000).rows.filter(function (row) { return row.desc === WUUTHRAD && row.count === 1; }).length === 1);
   yes('#8114 #8989 the one who takes it holds it, and is told what it is',
@@ -1242,13 +1240,14 @@ if (block) {
   yes('#10249 the spoils press answers false when the block holds the press', /dungeonLoot\.onChest\(actorId, refrId\)\) \{ return false; \}/.test(sp));
   yes('#10249 and onActivate refuses that press', /listed = spoils\.activate\(casterRefrId, refrId, baseDesc\);[\s\S]{0,200}if \(listed === false\) \{ return false; \}/.test(sa));
   // The ledger checks what is left as it loads.
-  const bad = rig(function () { return 0; }, { version: 1, entries: { [ref]: { at: 1, actor: 1, tier: 1, gold: 2, items: [], left: { gold: -1, items: [] }, takers: [] } } });
+  const bad = rig(function () { return 0; }, { version: 1, entries: { [ref]: { at: 1, actor: 1, tier: 1, gold: 2, items: [], left: { gold: -1, items: [] }, cell: '371de:skyrim.esm' } } });
   bad.putActor(1, '371de:Skyrim.esm');
   bad.putChest(chest, 'TreasureChestLarge');
   yes('#8989 a saved roll whose left does not read right turns rewards off', bad.press(1, chest) === null);
 }
 
 // #8112: a cleared Legend's chests do not fill again. Labyrinthian is tier 5.
+// dungeon-rest.ts leaves its rooms out of what opens (test-9570, test-10367).
 if (block) {
   const r = rig(function () { return 0.5; });
   const LAB_ROOM = '83559:Skyrim.esm';
@@ -1257,17 +1256,36 @@ if (block) {
   const chest = 0x1201;
   r.putActor(1, LAB_ROOM);
   r.putChest(chest, 'TreasureChestLarge');
+  r.putChest(chest + 1, 'TreasureChestLarge');
   yes('#8112 a Legend chest pays before the clear', !!r.onChest(1, chest));
-  r.advance(r.RETURN_MIN[5] * 60000 + 1000);
-  cleared = r.clock() - 500;
+  cleared = r.clock();
   r.advance(1000);
-  yes('#8112 one that last paid before the clear pays once after it', !!r.onChest(1, chest));
-  r.advance(r.RETURN_MIN[5] * 60000 * 3);
+  yes('#8112 one nobody opened before the clear pays once after it', !!r.onChest(1, chest + 1));
+  r.advance(7 * 24 * 60 * 60 * 1000);
   const given = r.given.length;
-  const shut = r.onChest(1, chest);
-  yes('#8112 and then, its rest long past, pays nothing again and says why (' + r.said[r.said.length - 1] + ')',
+  const shut = r.onChest(1, chest + 1) || r.onChest(1, chest);
+  yes('#8112 and then neither pays again, and it says why (' + r.said[r.said.length - 1] + ')',
     shut === null && r.given.length === given &&
     r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
+}
+
+// ONE SHOT, 27 Dec 2026, deleted in the next release with dropOldClocks: the
+// record from when a chest filled again after some minutes.
+if (block) {
+  const NOW = rig().clock(), MIN = 60000, chest = { actor: 1, tier: 1, gold: 2, items: [], left: { gold: 1, items: [] } };
+  const old = rig(function () { return 0; }, { version: 1, entries: {
+    '1000:Skyrim.esm': Object.assign({ at: NOW - 40 * 24 * 60 * MIN }, chest),
+    '1001:Skyrim.esm': Object.assign({ at: NOW - MIN, takers: [1], cell: '371de:skyrim.esm' }, chest),
+    'runs:1': { kind: 'runs', actor: 1, runs: [
+      { place: '1382e:skyrim.esm', at: NOW - 90 * MIN, last: NOW - 60 * MIN, chests: [] },
+      { place: '371de:skyrim.esm', at: NOW - 20 * MIN, last: NOW - 10 * MIN, chests: ['1001:Skyrim.esm'] }] } } });
+  const e = old.ledger().entries;
+  yes('a chest that paid before its record said its room is free to pay', !e['1000:Skyrim.esm']);
+  yes('one that says its room stays as it was', e['1001:Skyrim.esm'].left.gold === 1 && e['1001:Skyrim.esm'].takers === undefined);
+  yes('a run that last paid over half an hour ago is over and still counts, and one inside it goes on',
+    e['runs:1'].runs.length === 2 && e['runs:1'].runs[0].over === true && e['runs:1'].runs[1].over === false &&
+    e['runs:1'].runs.every(function (run) { return run.chests === undefined && run.last === undefined; }));
+  yes('and the rewards run', old.runsRemaining(1) === old.TIER1_RUNS - 2);
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

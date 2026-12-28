@@ -87,9 +87,9 @@ w.run(30000);
 yes('the switch and the fallen member are kept over a restart',
   events().isOn(MARKARTH) && row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 
-// A body whose window was not in the world's last save when the server stopped.
-const slots = w.readPrivate('world-events.json').slots;
-const second = parseInt(slots[Object.keys(slots).find(k => k.indexOf(MARKARTH + '/') === 0)], 16) >>> 0;
+// What the record of rewards holds of a member's body is read back at every start.
+yes('and the dungeons still pay after it', w.logged(/rewards unavailable/).length === 0);
+const second = parseInt(state.slots[Object.keys(state.slots).filter(k => k.indexOf(MARKARTH + '/') === 0)[1]], 16) >>> 0;
 const press = () => {
   w.moveTo(ADMIN, w.row(second).worldOrCellDesc, w.row(second).pos);
   w.activate(second, ADMIN);
@@ -99,12 +99,18 @@ const press = () => {
 };
 w.die(second, 0, null);
 const before = press();
+// The window was not in the world's last save when the server stopped.
 w.mp().callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: w.descOf(before.held) }, []);
 yes('the server restarts without the window of a body', w.restart().loaded && !w.row(before.held));
 [ADMIN, STAFF].forEach(w.arrive);
 w.run(5000);
 const after = press();
 yes('the body has a window again, with the same in it', before.any && !!after.held && after.sees === before.sees);
+
+const third = parseInt(state.slots[Object.keys(state.slots).filter(k => k.indexOf(MARKARTH + '/') === 0)[2]], 16) >>> 0;
+w.die(third, ADMIN, null);
+w.moveTo(ADMIN, w.row(third).worldOrCellDesc, w.row(third).pos);
+yes('Gonar\'s Greed empties a member\'s body for whoever killed it', /^Greed draws/.test(w.box().__thornswoodDungeonLoot.greed(ADMIN)) && w.loot(third, ADMIN).took.length === 0);
 
 yes('an admin switches Markarth off', /The event is off/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, false]))));
 w.run(5000);

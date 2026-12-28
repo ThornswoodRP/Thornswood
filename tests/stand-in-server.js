@@ -983,6 +983,12 @@ function world(opts) {
           row.percentages = p;
           return;
         }
+        case 'isDead':
+          // MpActor::SetIsDead(false) goes through Respawn, so onRespawn may
+          // refuse it, and it stands up where it lies (kShouldTeleport).
+          if (!v && row.isDead) { w.respawn(id, true); return; }
+          row.isDead = !!v;
+          return;
         default: row[k] = copy(v);
       }
     },
@@ -999,7 +1005,13 @@ function world(opts) {
     },
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
-    getIdFromDesc: function (d) { return w.idOf(d); },
+    // LoadOrder::FindByFileName compares the plugin's name letter for letter, so a
+    // descriptor somebody lower-cased names nothing here either.
+    getIdFromDesc: function (d) {
+      const file = String(d).split(':').slice(1).join(':');
+      if (file && !SLOTS.some(function (x) { return x.file === file; })) { throw new Error(file + ' not found in loaded files'); }
+      return w.idOf(d);
+    },
     // StableIds over an inventory (#6245): an id a plugin owns as its
     // descriptor and back. A brewed bottle's id stays the number it is,
     // since this world has one load order and nothing to work it out again.
@@ -2180,7 +2192,7 @@ function world(opts) {
     or a placed reference's own place in the plugin (GetEditorLocationalData),
     wherever it fell.
   */
-  w.respawn = function (actorId) {
+  w.respawn = function (actorId, whereItLies) {
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row.isDead) { return; }
@@ -2190,6 +2202,7 @@ function world(opts) {
     runtimeIds.delete(actorId);
     // SendAndSetDeathState: the respawn percentages, full unless written.
     row.percentages = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.respawnPercentages || {});
+    if (whereItLies) { return; }
     const sp = row.spawnPoint;
     const placed = records.get(actorId);
     if ((row.profileId || actorId >= 0xff000000) && sp && sp.cellOrWorldDesc && Array.isArray(sp.pos)) {
