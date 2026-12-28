@@ -393,11 +393,11 @@ function menuPage() {
     p.api.isOpen() && p.tabs().join(',') === 'office-door,office-board' && p.sent.indexOf('/pick refresh') >= 0 &&
     p.told.indexOf('thornswood-front menu:opened') >= 0 && p.sent.indexOf('/menustaff view') < 0);
   p.tab('office-board');
-  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move it here');
+  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move It Here');
   yes('M5 the steward\'s board button is on Notice board', !!board);
   if (board) board.click();
   yes('M6 its first press sends nothing', !p.sent.some((l) => l.indexOf('/board move') === 0));
-  const set = p.doc.querySelectorAll('button').find((n) => /^Set it here/.test(n.textContent));
+  const set = p.doc.querySelectorAll('button').find((n) => /^Set It Here/.test(n.textContent));
   if (set) set.click();
   yes('M6 and Set it here sends the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
   p.key('Escape');
@@ -549,7 +549,7 @@ const portrait=(async()=>{
     tick();
     yes('F9 and only that one: the one after opens the menu again', lastBlock()[2] === true && press({ code: 1, userEventName: 'Pause' }) === true);
     msg('menu:skyrim'); h.claim = true; tick();
-    yes('F10 "Skyrim\'s menu" waits until our menu has let the keyboard go', lastBlock()[2] === false && h.taps.length === 0);
+    yes('F10 "Skyrim\'s Menu" waits until our menu has let the keyboard go', lastBlock()[2] === false && h.taps.length === 0);
     h.claim = false; tick(); tick();
     yes('F10 then presses Escape once, and that press is the game\'s', h.taps.join() === '1' && press({ code: 1, userEventName: 'Pause' }) === false);
     tick();

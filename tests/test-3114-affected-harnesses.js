@@ -512,6 +512,26 @@ try {
   yes('  an input added to the folder it lists is a new name, so one that opens the built file is held back (' + (grown.why[names] || 'not held') + ')', grown.run.indexOf(names) >= 0 && grown.run.indexOf(ops) < 0);
   const tabled = A.staleChecks(wmap, wall, base, head, [fix, 'tests/fixtures/new-records.json'], ['scripts/dev'], [fix]);
   yes('  and a built file the change adds to the folder it lists holds it back (' + (tabled.why[ops] || 'not held') + ')', tabled.run.indexOf(ops) >= 0);
+  // A change to the load order leaves every table a game step builds of the
+  // old plugins, and a harness holding the gamemode to one of them reads no
+  // input itself (#9569: revision 7 took 36 plugins out, and the gamemode's
+  // crops were held to the old harvests.json, which still had theirs).
+  const produce = 'game/tests/test-produce.js', quiet = 'game/tests/test-quiet.js', beside2 = 'game/tests/test-other-table.js';
+  const harvests = 'game/data/harvests.json', ts = 'game/gamemode/scripted-activators.ts', dropped = 'records/collection-dropped.json';
+  const omap = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {} };
+  omap.harnesses[produce] = { seconds: 1, reads: [produce, harvests, ts], lists: [] };
+  omap.harnesses[quiet] = { seconds: 1, reads: [quiet, harvests], lists: [] };
+  omap.harnesses[beside2] = { seconds: 1, reads: [other, 'game/data/doors.json', ts], lists: [] };
+  const otree = (o) => new Map(Object.entries(Object.assign({ [ts]: '100644 1', [dropped]: '100644 2' }, o || {})));
+  const obase = otree(), ohead = otree({ [ts]: '100644 3', [dropped]: '100644 4' });
+  const owrites = [harvests, 'game/data/doors.json'], oall = [produce, quiet, beside2];
+  const before = A.staleChecks(omap, oall, obase, ohead, owrites, ['records']);
+  yes('without the stale tables a harness that holds a changed gamemode part to a table of the old load order runs (as on 28 Dec)', before.run.indexOf(produce) < 0);
+  const order = A.staleChecks(omap, oall, obase, ohead, owrites, ['records'], undefined, [harvests]);
+  yes('  with them it is held back, saying why (' + (order.why[produce] || 'not held') + ')',
+      order.run.indexOf(produce) >= 0 && /older source/.test(order.why[produce]) && /scripted-activators\.ts/.test(order.why[produce]));
+  yes('  one that reads the old table and nothing the change changed runs', order.run.indexOf(quiet) < 0);
+  yes('  as does one that reads a changed part beside a table the change leaves as it was', order.run.indexOf(beside2) < 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }

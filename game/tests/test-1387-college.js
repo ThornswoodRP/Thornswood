@@ -716,19 +716,19 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
     if (m.tabs().indexOf('skill-spells') < 0) { return false; }
     m.open('skill-spells');
     m.press('College');   // with nothing else on the page the College is all of it, and has no button
-    return /Semesters taken/.test(m.text());
+    return /Semesters Taken/.test(m.text());
   };
   yes('H1: somebody magic is not open to has no College page', !show(SMITH2));
   yes('H1: somebody a Master mage taught has one', show(OUT2));
   yes('H1: and so has a mage', show(MAGE2));
   yes('H2: the page says a semester is open, what it hands this mage and where the desks are (' + m.text() + ')',
-      /Next opensnow/.test(m.text()) && /Gives2 spell points/.test(m.text()) &&
+      /Next OpensNow/.test(m.text()) && /Gives2 spell points/.test(m.text()) &&
       ['the Hall of the Elements', 'the Hall of Countenance', 'the Hall of Attainment', 'the Arcanaeum'].every(function (h) { return m.text().indexOf(h.replace(/^the /, '')) >= 0; }));
   const before = m.lines.length;
   srv.desk(MAGE2, deskId('attainment'));
   show(MAGE2);
   yes('H3: after a desk, the page counts to the next semester, and nothing was sent (' + m.text() + ')',
-      /\d+:\d\d:\d\d/.test(m.text()) && !/Next opensnow/.test(m.text()) && m.lines.length === before);
+      /\d+:\d\d:\d\d/.test(m.text()) && !/Next Opensnow/.test(m.text()) && m.lines.length === before);
 }
 
 // ------------------------------- I. the Raven Rock shrine blessings (#8580) --

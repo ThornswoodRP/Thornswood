@@ -205,7 +205,9 @@ public sealed class Server(EnvConfig env, HttpClient http)
         }
         if (why == "")
         {
-            var sick = await Unhealthy(ct);
+            // The new files are in, so a stop of the agent no longer ends this
+            // (#10700): cancelled, the question read as a server that is sick.
+            var sick = await Unhealthy(CancellationToken.None);
             if (sick != "") why = "the health check failed after the load: " + sick;
             else log($"health: {env.Health} answers 200");
         }
@@ -322,7 +324,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// game's scripts folder laid out for the server (ServerScripts, #8189),
     /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
     public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
-        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null)
+        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null)
     {
         plugins ??= new Dictionary<string, string>();
         foreach (var n in ReloadFiles)
@@ -419,17 +421,14 @@ public sealed class Server(EnvConfig env, HttpClient http)
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
         }
-        Outcome swapped;
-        try { swapped = await SwapUnderHold(); }
-        catch (OperationCanceledException)
-        {
-            RestartNotice.Write(env.Store, Which, noticeId, RestartNotice.Down, downAt, about, log);
-            throw;
-        }
+        // Once the server is stopped, a stop of the agent waits for this
+        // (#10700): it ends on the new build, or on the old one put back.
+        // Cancelled part way, it left the new files in unchecked.
+        var swapped = await SwapUnderHold(CancellationToken.None);
         RestartNotice.Write(env.Store, Which, noticeId, swapped.State == "error" ? RestartNotice.Down : RestartNotice.Back, downAt, about, log);
         return swapped;
 
-        async Task<Outcome> SwapUnderHold()
+        async Task<Outcome> SwapUnderHold(CancellationToken ct)
         {
         Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
         try
@@ -496,7 +495,12 @@ public sealed class Server(EnvConfig env, HttpClient http)
             if (why == "")
             {
                 log($"swapped in {placed.Count} file(s); the ones they replaced are in {prevName}");
-                why = await StartAndCheck(port, resPort, newBlob, newHeld, log, quote, ct);
+                // What has to happen to the saves while the server is stopped
+                // and the new settings are in (#9569, the one-time swap of a
+                // forgotten plugin's items): a reason here is a failed start,
+                // and the old files go back the same way.
+                if (beforeStart != null) why = await beforeStart(log, ct);
+                if (why == "") why = await StartAndCheck(port, resPort, newBlob, newHeld, log, quote, ct);
             }
             if (why == "")
             {

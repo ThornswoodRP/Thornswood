@@ -510,7 +510,7 @@ exit 0
     # both, test-c always runs and names b.txt in its text.
     $mods = Join-Path (Join-Path $sr 'scripts') 'mods'
     $null = New-Item -ItemType Directory -Force -Path $mods, (Join-Path $sr 'tests')
-    Set-Content -LiteralPath (Join-Path $mods 'ContentPaths.ps1') -Value "function Get-ThornswoodContentPaths { param([string]`$Repo, [string]`$Tool) [pscustomobject]@{ Paths = @('d.txt'); Writes = @('b.txt') } }; function Get-ThornswoodStaleInputs([string]`$Repo, [string]`$Tool, [string]`$Built) { if (`$Built -notmatch '^[0-9a-f]{40}`$') { throw 'the pick handed no build commit' }; if (`$env:STUB_REBUILT) { return , [string[]]@('no-such-input') }; return , [string[]]@('d.txt') }; function Assert-ThornswoodLaidTableOrders {}"
+    Set-Content -LiteralPath (Join-Path $mods 'ContentPaths.ps1') -Value "function Get-ThornswoodContentPaths { param([string]`$Repo, [string]`$Tool) [pscustomobject]@{ Paths = @('d.txt'); Writes = @('b.txt') } }; function Get-ThornswoodStaleInputs([string]`$Repo, [string]`$Tool, [string]`$Built) { if (`$Built -notmatch '^[0-9a-f]{40}`$') { throw 'the pick handed no build commit' }; if (`$env:STUB_REBUILT) { return , [string[]]@('no-such-input') }; return , [string[]]@('d.txt') }; function Get-ThornswoodStaleWrites([string]`$Repo, [string]`$Tool, [string]`$Built) { return , [string[]]@('b.txt') }; function Assert-ThornswoodLaidTableOrders {}"
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'tests') 'test-c.js') -Value "// reads b.txt"
     $cm = Join-Path $scratch 'content-map'
     $null = New-Item -ItemType Directory -Path $cm

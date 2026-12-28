@@ -216,6 +216,14 @@ try {
     & $Gen -Scripts $ToolsPath -Check
     Yes 'scripts\README.md is what New-ScriptIndex.ps1 writes (if not, run it and commit the file)' ($LASTEXITCODE -eq 0)
 
+    # It writes LF, as git stores the file: a CRLF copy committed with
+    # core.autocrlf off changed every line and clashed with any other change
+    # to the list (#9569).
+    $lfOut = Join-Path $work 'index-lf.md'
+    & $Gen -Scripts $ToolsPath -Out $lfOut | Out-Null
+    $lfText = if (Test-Path -LiteralPath $lfOut) { [IO.File]::ReadAllText($lfOut, $Utf8) } else { '' }
+    Yes 'New-ScriptIndex.ps1 writes LF line ends and no CR' ($lfText.Length -gt 0 -and -not $lfText.Contains([char]13))
+
     $rows = @()
     if (Test-Path -LiteralPath $Readme) {
         $rows = @([IO.File]::ReadAllText($Readme, $Utf8) -split "\r?\n" | Where-Object { $_ -match '^\| \[' })

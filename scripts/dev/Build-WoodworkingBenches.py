@@ -191,11 +191,6 @@ SITES = {
     'dawnstar': {
         'where': 'Dawnstar', 'forge': 'cadf6:Skyrim.esm', 'cell': '3c:Skyrim.esm', 'offset': (-240, -380), 'turn': 0,
         'why': 'Rustleif\'s forge. Behind the smith and to the left, on the flat yard, clear of the barrels.'},
-    'morthal': {
-        'where': 'Morthal', 'forge': '24588:JKs Skyrim.esp', 'cell': '3c:Skyrim.esm', 'offset': (-400, 120), 'turn': 0,
-        'why': 'Morthal has no forge of Skyrim\'s own. JK\'s Skyrim gives it a smithing anvil, which opens the same '
-               'menu as a forge and is where Morthal\'s smiths work, so the bench stands beside that: to the '
-               'smith\'s left, on the flat ground, clear of the fire pit.'},
     'riverwood': {
         'where': 'Riverwood', 'forge': 'd6987:Skyrim.esm', 'cell': '3c:Skyrim.esm', 'offset': (-320, 240), 'turn': 0,
         'why': 'Alvor\'s forge in the open. To the smith\'s left, on the flat yard, nowhere near the charcoal kiln '
@@ -205,14 +200,18 @@ SITES = {
 # Towns in the placement brief with no bench, and why. Measured 15 October over
 # the same load order: every placed reference carrying CraftingSmithingForge.
 SKIPPED = {
-    'winterhold': 'no forge: JK\'s Skyrim\'s smithing anvil (89c2:JKs Skyrim.esp) stands inside a shack of its own, '
-                  'and no clear flat ground of the bench\'s size lies within 640 units of it on its floor.',
-    'rorikstead': 'no forge of Skyrim\'s own. JK\'s Skyrim\'s anvil yard (62b1:JKs Skyrim.esp) sits on a raised '
-                  'ledge, and no clear flat ground of the bench\'s size lies within 640 units of it on that ledge.',
+    'winterhold': 'no forge and no anvil of Skyrim\'s own. JK\'s Skyrim gave it a smithing anvil, and it left the '
+                  'collection on 20 Dec 2026 (#9569).',
+    'morthal': 'no forge and no anvil of Skyrim\'s own. JK\'s Skyrim gave it a smithing anvil, and it left the '
+               'collection on 20 Dec 2026 (#9569). Thornswood places Skyrim\'s own anvil and forge where JK\'s '
+               'stood (Patrick, 27 Dec 2026, A on q-9569-morthal-forge), and the bench stands beside them once '
+               'their spot is measured over the new load order.',
+    'rorikstead': 'no forge and no anvil of Skyrim\'s own. JK\'s Skyrim gave it an anvil yard, and it left the '
+                  'collection on 20 Dec 2026 (#9569).',
     'ivarstead': 'no forge and no anvil: no placed reference carrying CraftingSmithingForge stands in Ivarstead.',
-    'dragonbridge': 'its forge (531b:JKs Skyrim.esp) stands on sloping ground; the nearest clear flat spot is '
-                    '725 units away out in the field, which is not beside a forge. The second forge, aa57 in '
-                    'Thornswood-Content.esp, was the other server\'s and left with its placements (#2553).',
+    'dragonbridge': 'no forge of Skyrim\'s own. JK\'s Skyrim gave it one, and it left the collection on 20 Dec '
+                    '2026 (#9569). The second forge, aa57 in Thornswood-Content.esp, was the other server\'s and '
+                    'left with its placements (#2553).',
 }
 
 
