@@ -192,6 +192,8 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
       },
       callPapyrusFunction(kind, cls, fn, self) { calls.push(self.desc); }
     }),
+    // No place here has a claim rule (#9586).
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodDungeonLoot: { tierOf: d => d === CAVE ? 5 : 0, TIER_PLACES: [], GOLD_SPAN: { 5: [1, 2] } },
     __thornswoodLegends: { placeOfRoom: () => CAMP, standing: () => legend, mayFight: () => true, eitherFaction: n => n.join(' or ') }
   };
