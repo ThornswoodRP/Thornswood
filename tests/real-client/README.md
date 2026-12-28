@@ -333,6 +333,15 @@ that met nothing, and against what. A reported blow on a miss would explain
 the impact sound. If there is none, the sound comes from the swing itself,
 which on the server's plugins is Immersive Sounds - Compendium's.
 
+`functions-dump.json` makes the game's function dump for #9061. Once in the
+world it holds 9, O and L together for a second, the keys the engine's dump
+listens for, and waits fifteen seconds while the game stops to write it. On
+a build whose engine carries skymp 515 that writes
+`Data\Platform\Output\FunctionsDump.txt` in the install's game folder, and
+`skyrim-platform.log` says how many classes and functions it wrote, or why
+it wrote nothing. The run does not copy the dump: it is taken from the game
+folder afterwards and read for anything private before it goes on the issue.
+
 ## A minute in an ordinary seat
 
 `bench-seat.json` is a separate Dev acceptance fixture for #6621. It is not
