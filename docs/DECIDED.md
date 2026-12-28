@@ -1204,6 +1204,11 @@ issue where the card did.
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **Nexus is not asked whether its AI term covers how Thornswood uses mods:
+  by its policy page, what runs on each person's own PC is not covered, and
+  work carries on as now.** Whether AI tools reading a mod's files counts
+  stays unanswered. (dec_xTmZsrxIzy0FQpQ8Qw7RXw) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142481574).
 - **#9569's collection revision is built from the revision record the
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
