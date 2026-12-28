@@ -1,4 +1,5 @@
 'use strict';
+const counted = require('./count-lines');
 /*
   Playable Rieklings' two race controller quests name RieklingRaceController,
   a script the mod does not ship, and the server said it was not found
@@ -38,3 +39,4 @@ for (const row of read('game', 'data', 'last-plugin-policy.json').questScriptsOf
   assert(names.includes(row.script.toLowerCase()), row.quest + ' ' + row.script + ' is not a missing script');
 }
 console.log('PASS each script taken off is one records/papyrus-missing.json lists');
+counted.end();

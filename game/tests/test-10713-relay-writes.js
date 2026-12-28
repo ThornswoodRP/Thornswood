@@ -1,4 +1,5 @@
 'use strict';
+const counted = require('../../tests/count-lines');
 // #10713. Run the server's command poll and both paths that write a chat
 // line. Model Node 24.21 with an idle loopback socket which the relay has
 // closed while a slow turn keeps the server from reading its FIN. Advancing
@@ -96,3 +97,4 @@ run(false, true, false);
 run(true, true, true);
 console.log('PASS  command reply, acknowledgement and direct chat survive a stale socket and a busy turn');
 console.log('PASS  a silent relay still times out and receives no second copy');
+counted.end();
