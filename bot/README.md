@@ -67,7 +67,7 @@ playtest application is approved, opens everything else that is not staff.
 The bot posts its message in `#rules` and reacts to it itself, so there is
 something to press. Adding the reaction gives Member and taking it off takes
 Member off; each goes to the site's record of who accepted the rules against
-the Discord id, with a line in the staff inbox. A reaction added or taken off
+the Discord id, with a line on the staff inbox's Done tab. A reaction added or taken off
 while the bot was down reaches no event, so every start reads who has
 reacted and sets Member to match: given to everybody who reacted, taken from
 everybody else who holds it, apart from Playtesters and staff, whose own
@@ -141,8 +141,7 @@ so the two cannot disagree.
 
 `#choose-your-hold` in In Character has the bot's hold buttons, where a
 Member opens as many holds as they like and presses one again to close it
-(#7053), and, under them, the office panel, where a Jarl gives and takes their hold's Court,
-Steward and Guards (#2551). Each hold then has a category of its own:
+(#7053). Each hold then has a category of its own:
 `#<hold>-announcements`, the hold's hall, `#<hold>-court`, `#<hold>-guard`
 and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 
@@ -164,18 +163,24 @@ renamed News Pings and Updates Pings to match, so each kept its holders.
 Each of the sixteen factions in `factions.json` has a category of its own
 (#3317, Patrick, 22 Oct; page card q-3317-faction-category, C):
 `#<faction>-announcements` (its members read; the Leader and Officers post),
-the faction's chat, `#<faction>-leadership` (the Leader and Officers),
-`#<faction>-seats` and a voice room. The faction's member role opens its
-category.
+the faction's chat, `#<faction>-leadership` (the Leader and Officers) and a
+voice room. The faction's member role opens its category.
 
-`#<faction>-seats` is the Leader's panel, and only the Leader and the faction
-staff see it: Add and Remove for the faction's members and its Officers
-(`<short> Officer`, one role per faction; Patrick picked it over a Court and
-a Steward, and named the channel leadership "since it's not a court"). The
-panel's faction is the channel's. The Officer role goes only to a member,
-and taking somebody's membership takes it with it.
-The one shared seats channel and its panel, in the old Factions category, are
-retired; until `-Prune` deletes it, the old panel says where the panels went.
+People join and leave a faction in the game only (Patrick, 21 Dec 2026,
+docs/systems/factions.md). The game tells the site who is in the faction's
+book, and the site sets the member role, and `<short> Officer` for those whose
+role in the book holds Discord Officer, with the bot's token (`changeFaction`
+in `site/lib/members.js`). The seats channels the Leaders' buttons were in are
+retired: the bot takes the buttons down when it starts (`bot_panels_down.py`)
+and `-Prune` deletes the channels.
+
+`/logo` sends the logo picture of somebody's business, faction or hold
+(`bot_logos.py`, #9838), after they press Send a picture on its Overview page
+in the game. The bot cuts it to 128 pixels square and posts it in
+`#staff-updates` with Approve and Refuse, which only staff may press. The site
+holds whose turn it is and the approved picture until the game takes it
+(`site/lib/logos.js`). Anybody may run `/logo`; with no picture asked for, it
+says where to press.
 
 ### Testing
 
@@ -431,6 +436,16 @@ into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `bot\tests\test-5505-report-issue-private.py` that nothing of who or where
 reaches the issue.
 
+**The hub's inbox follows the ticket or the issue** (Patrick, 23 Dec,
+#10140). A ticket's row holds its thread and a problem's row its issue.
+`watch_inbox` (`bot_inbox.py`) looks at the threads every minute and at the
+issues every `KNOWN_ISSUES_EVERY` seconds, and tells the site which opened or
+closed, so closing either marks its row done and opening it again puts the
+row back. A ticket Discord put away by itself after a quiet week was not
+closed by anybody, so its row stays new.
+`bot\tests\test-10140-inbox-done.py` holds the bot's half and
+`site\tests\test-10140-inbox-done.js` the site's.
+
 **Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
 nothing read these two forums: every suggestion and finding posted there
 reached the board only when somebody copied it by hand, and no post was told
@@ -448,7 +463,7 @@ person's posts are filed five an hour; more wait on the forum for the next
 hour.
 
 The post is answered with its issue at once, and again whenever the issue's
-outcome changes: put on the roadmap (with its column), closed as done,
+outcome changes: closed as done,
 closed without the change, closed as a duplicate, or opened again. Once every
 issue a post is on is closed and the post has been told, the post is
 archived, so the forum's open list is what is still being worked on (Patrick,
@@ -505,35 +520,23 @@ dev test tasks until the next apply makes it again. `Apply-Discord.py` names
 it in the Dev space with `make=False` and in its never-delete list, so
 `-Prune` leaves it. `test-testing-channels.py` holds all of this.
 
-### The site's known issues and roadmap
+### The site's known issues
 
-The site's Known Issues page (`/known`) and its roadmap (`/roadmap`, and the
-front page's) are written from the issue board, so they cannot go stale
-(Patrick, #3140). The bot writes both into `data\from-bot\lists.json` under
-the site's folder (`PUBLIC_LISTS_FILE`), which the site makes and reads, after
-every pass over the board (every five minutes, `KNOWN_ISSUES_EVERY`), the
-whole file at once.
+The site's Known Issues page (`/known`) is written from the issue board, so it
+cannot go stale (Patrick, #3140). The bot writes it into
+`data\from-bot\lists.json` under the site's folder (`PUBLIC_LISTS_FILE`),
+which the site makes and reads, after every pass over the board (every five
+minutes, `KNOWN_ISSUES_EVERY`), the whole file at once.
 
 - The known list is the `#known-issues` posts above, word for word, with where
   each was found. Nothing is typed into the site for it.
-- The roadmap has three lanes: Being built now, Next and Later. An open
-  issue labelled `roadmap: now`, `roadmap: next` or `roadmap: later` is in
-  that lane. Once it closes, however, it leaves the roadmap: there is no
-  Done section (Patrick, 26 Oct, "Done section needs removed from the
-  roadmap"). Its words are the issue's last comment that starts `Roadmap:`:
-
-      Roadmap: <what, at most 45 characters>
-      <where it stands, in a sentence or two>
-
-- What keeps a row off: no `Roadmap:` comment, two lane labels, a title over
-  45 characters, nothing under the first line, an issue number, a link or
-  code, an em dash, or the word for the people who play that docs/guide/rules.md
-  bans in its Words section. The last two hold for known issue text too,
-  since the site shows it to anybody. The issue gets one comment naming the rule, the same as a test
-  task; fixing the comment puts the row on at the next pass.
-- A "---" and "Generated by" footer under the comment is left off the row.
-- Comments are read again only for an issue whose update time moved.
-- A part the bot could not read on a pass is left out of the file rather than
+- An em dash, or the word for the people who play that docs/guide/rules.md
+  bans in its Words section, keeps a known issue off, since the site shows it
+  to anybody. The issue gets one comment naming the rule, the same as a test
+  task; fixing the comment puts it up at the next pass.
+- What GitHub hides in a comment, a note between `<!--` and `-->` that a
+  program left there, is never part of the words.
+- A list the bot could not read on a pass is left out of the file rather than
   written empty, and the site says the list could not be read rather than
   showing nothing. The bot writes the folder with Modify rights that
   `Bot-Service.ps1` gives it, and `Install-Bot.ps1` stops if the site has not
@@ -547,6 +550,18 @@ confirmed message IDs in `data\report-posts.json` and
 `data\prayer-posts.json`. Unacknowledged input from while the bot was down
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
+
+Copies made before #6803 had no saved message ID. Once per source, the first
+time a watcher reads that source whole, it reads the staff channel for its
+own posts before 25 Nov 2026 at 09:53:11 UTC, when #6803 merged. A post
+must have the source's heading and no receipt or copy reference (#4308).
+Unreadable or ambiguous posts are left alone and the scan stays incomplete.
+A copy of a row still held is written into the index as
+`old:<source>:<message id>` and goes when that row goes; one whose row is
+gone is deleted then. Every other post is left alone and counted in
+`bot.log`. `data\report-copies-looked.json` and
+`data\moderation-copies-looked.json` mark the look done, and only when
+nothing failed; otherwise it runs again at the next start.
 
 Before sending, each watcher saves a pending attempt with an opaque copy
 reference. That reference is the small footer on the staff message, without
@@ -595,7 +610,7 @@ sender in front and no pings, adds `notice: pin` to pin its first message,
 and `notice: take back` deletes what it became. A line holding only
 `<!-- next message -->` starts another message, each under 2,000
 characters, and a message may start with one site picture,
-`![its description](https://thornswood.net/news-<name>.png)` as
+`[its description](https://thornswood.net/news-<name>.png)` as
 docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
 description, which screen readers read out, and waits until the site serves
 it. This is how the team posts a changelog, a flyer with its text or a
@@ -637,15 +652,15 @@ two different servers stitched together.
 | Content Creator | Thornswood's own social media and content |
 | Support | Answers help tickets and playtest applications, and gives Playtester |
 | Clanker | Every bot in the server, shown in a group of its own under staff. A build gives it to each bot, those added later too |
-| Jarl of *hold* | Holds that hold. Ten of them, one each: the nine holds and Raven Rock |
+| Jarl of *hold*, Councilor of Raven Rock | Holds that hold. Ten of them, one each: the nine holds and Raven Rock, which a councilor leads |
 | *Faction* Leader | Leads that faction, one for each of the sixteen |
 | Server Booster | Boosted the server. Discord's own role, never made here |
 | Patreon | Patreon gives and takes it, never made here |
 | Playtester | Plays the main build. Opens the Discord past Information |
 | Thalmor Boot-Licker, Talos Worshiper, Milk Drinker | The three Patreon tiers |
 | Citizen of *hold* | Opens that hold's channels. Picked in `#choose-your-hold`, as many as somebody wants (#7053); not where a character lives in the game |
-| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl gives (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
-| *Faction*, *Faction* Officer | A faction's members and its Officers, which its Leader gives and takes |
+| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl, or staff, give in the game (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
+| *Faction*, *Faction* Officer | A faction's members and its Officers, as its book in the game has them |
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
@@ -708,27 +723,29 @@ Jarl, the Court, the Steward and the Guards of each hold from them and
 nothing else. The builder never deletes any of them (KEEP). The running bot
 makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
-the token at a prompt. In the game the office is held by one character of the
-account: the one the Jarl named there, or the one its holder chooses on the
-Office page of K.
+the token at a prompt. It keeps each one's id in `data\office-roles.json`, so
+one that somebody renamed in Discord is not taken for missing: no second one
+is made, and the staff channel is told once which name the game reads. A new
+name goes in the plan, with the old one in `ROLE_WAS`: a build renames the
+role, and takes off an empty one left under the old name. In the game the office is held by one character of the
+account: the one named there, or the one its holder chooses on the Office page
+of the Esc menu.
 
-The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. An attached
-roster lists actual Discord role holders and refreshes when office membership
-or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
-who, Remove offers who holds it, and the bot gives or takes the role with the
-reason in Discord's audit log. If two accounts hold the same hold's Jarl
-role, neither can use it until staff take it from all but one. Each change is
-said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office tab is made by the site with the bot's token
-and comes to the same channel through the site's `moderation.log`, and so do
-two accounts holding one Jarl role and the end of that (`office_text`).
+The offices are given and taken in the game only (Patrick, 21 Dec 2026): a
+Jarl names their own hold's on the court's pages in the Esc menu, and staff any
+hold's on Courts. The site sets the role with the bot's token and the
+reason in Discord's audit log. If two accounts hold the same hold's Jarl role,
+neither names anybody until staff take it from all but one. Each change comes
+to the staff channel, with who changed what, through the site's
+`moderation.log`, and so do two accounts holding one Jarl role and the end of
+that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
 (#2551) comes from the game's own `moderation.log` as `evict`, `rent` and
 `norent`, said like the other staff actions with the building and its hold.
-`test-2551-hold-offices.py` holds the roles and the panel.
+`test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
+`test-role-panels-down.py` the old buttons coming down.
 
-Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
+Twenty hold roles, a seat and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a
 hoisted group in the member list when somebody in it is online, so the empty
 ones stay invisible until they are not.

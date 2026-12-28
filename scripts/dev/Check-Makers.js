@@ -31,10 +31,13 @@
 // 0xff000000 (docs/systems/professions/alchemist.md), so a potion record the
 // world hands out needs a maker of its own like anything else.
 //
-// AN ITEM NOBODY MAKES YET is a failure unless Check-Makers.waiting.json names
-// it with the open issue that gives it a maker. An entry that now has a maker,
-// or that the world no longer hands out, is a failure too, so the file cannot
-// grow stale. Named uniques and quest items go in its exempt list with why.
+// AN ITEM NOBODY MAKES YET is a failure unless it has a file in
+// scripts/dev/makers-waiting that names the open issue that gives it a maker.
+// A file whose item now has a maker, or that the world no longer hands out, is
+// a failure too, so the folder cannot grow stale. Named uniques and quest
+// items have a file that says exempt, and why. One file for each item (#9900):
+// while they were rows of one list, any two pull requests that gave an item a
+// maker conflicted in it. Its README says how a file is written.
 //
 // Read only apart from docs/systems/who-makes-it.md with --write. The content
 // chain writes that generated page through Write-SystemLists.js (#6531).
@@ -46,7 +49,7 @@ const { layout } = require('./DocSections.js');
 
 const SOURCES = path.join('game', 'data', 'item-sources.json');
 const PAGE = path.join('docs', 'systems', 'who-makes-it.md');
-const WAITING = path.join('scripts', 'dev', 'Check-Makers.waiting.json');
+const WAITING = 'scripts/dev/makers-waiting';
 const GOLD = { desc: 'f:Skyrim.esm', name: 'Gold' };
 // The kinds of source item-sources.json has that make or gather an item. A
 // company ware is a riekling recipe, which its race row already names.
@@ -101,13 +104,33 @@ function askerText(rec, sources, by) {
   return by;
 }
 
+/** The file of an item in the waiting folder. */
+function waitingFile(desc) { return WAITING + '/' + String(desc).replace(':', '.') + '.json'; }
+
+/**
+ * What the waiting folder holds: items, each waiting on an issue, and exempt,
+ * each with desc, the item's id, read from the file's name. misnamed is the
+ * files whose name is no item's id.
+ */
+function waitingList(root) {
+  const out = { items: [], exempt: [], misnamed: [] };
+  for (const f of fs.readdirSync(path.join(root, WAITING)).sort()) {
+    if (f === 'README.md') continue;
+    const m = /^([1-9a-f][0-9a-f]*)\.(.+\.es[mpl])\.json$/.exec(f);
+    if (!m) { out.misnamed.push(WAITING + '/' + f); continue; }
+    const e = Object.assign({ desc: m[1] + ':' + m[2] }, readJson(root, WAITING + '/' + f));
+    (e.exempt === true ? out.exempt : out.items).push(e);
+  }
+  return out;
+}
+
 function measure(root) {
   root = root || path.join(__dirname, '..', '..');
   const sources = readJson(root, SOURCES.split(path.sep).join('/'));
   const rec = readJson(root, 'game/data/recipes.json');
-  const waiting = readJson(root, WAITING.split(path.sep).join('/'));
-  const exempt = new Map((waiting.exempt || []).map(e => [key(e.desc), e]));
-  const wait = new Map((waiting.items || []).map(e => [key(e.desc), e]));
+  const waiting = waitingList(root);
+  const exempt = new Map(waiting.exempt.map(e => [key(e.desc), e]));
+  const wait = new Map(waiting.items.map(e => [key(e.desc), e]));
   const who = new Map();
   const rows = new Map();
   function handed(desc, name, by, recipe) {
@@ -135,17 +158,17 @@ function measure(root) {
     const n = String(sources.items[written.get(k)].name || '').toLowerCase();
     if (n && !madeByName.has(n)) madeByName.set(n, k);
   }
-  const problems = [];
+  const problems = waiting.misnamed.map(f => f + ' is not named for an item: <id>.<plugin>.json, as 63b45.Skyrim.esm.json.');
   for (const row of rows.values()) {
     const k = key(row.desc);
     if (row.makers.length) {
-      if (wait.has(k)) problems.push(row.name + ' (' + row.desc + ') is in ' + WAITING + ' but ' + row.makers.join('; ') + ' makes it now. Take its entry out.');
+      if (wait.has(k)) problems.push(row.name + ' (' + row.desc + ') waits for a maker but ' + row.makers.join('; ') + ' makes it now. Delete ' + waitingFile(wait.get(k).desc) + '.');
       continue;
     }
     if (exempt.has(k)) { row.exempt = exempt.get(k); continue; }
     if (wait.has(k)) {
       const w = wait.get(k);
-      if (!/^#\d+$/.test(String(w.issue || ''))) problems.push(row.name + ' (' + row.desc + ') waits in ' + WAITING + ' with no issue number.');
+      if (!/^#\d+$/.test(String(w.issue || ''))) problems.push(row.name + ' (' + row.desc + ') waits with no issue number in ' + waitingFile(w.desc) + '.');
       row.waiting = w;
       continue;
     }
@@ -157,13 +180,13 @@ function measure(root) {
       continue;
     }
     problems.push(row.name + ' (' + row.desc + '), from ' + row.by.join(', ') + ', has nobody who makes or gathers it. ' +
-      'Give it a maker, or name it in ' + WAITING + ' with the issue that will.');
+      'Give it a maker, or name the issue that will in ' + waitingFile(row.desc) + '.');
   }
   for (const [k, w] of wait) {
-    if (!rows.has(k)) problems.push(w.name + ' (' + w.desc + ') is in ' + WAITING + ' but the world no longer hands it out. Take its entry out.');
+    if (!rows.has(k)) problems.push(w.name + ' (' + w.desc + ') waits for a maker but the world no longer hands it out. Delete ' + waitingFile(w.desc) + '.');
   }
   for (const [k, e] of exempt) {
-    if (!rows.has(k)) problems.push(e.name + ' (' + e.desc + ') is exempt in ' + WAITING + ' but the world no longer hands it out. Take its entry out.');
+    if (!rows.has(k)) problems.push(e.name + ' (' + e.desc + ') is exempt but the world no longer hands it out. Delete ' + waitingFile(e.desc) + '.');
     if (!e.why) problems.push(e.name + ' (' + e.desc + ') is exempt with no reason.');
   }
   return { rows: Array.from(rows.values()), problems: problems, trades: trades(rec, sources) };
@@ -212,7 +235,7 @@ function page(result) {
     'a new character\'s clothes, the tool a class pick hands over, a farmer\'s first seeds, and whatever a recipe in the open book, a hair dye or a bottle of water asks for. A trader sells only what somebody sold or hauled to it, so traders are not on this page.');
   L.push('');
   L.push('What the world hands out and who makes it both come from [Where every item comes from](lists/item-sources.md) (`game/data/item-sources.json`). A maker is a recipe in the open book (not cut and not tempering), a class that gathers the item, or the scarce work or rare seam a class works. A bottle the alchemy lab brews is a new form, not a record, so the lab is the maker of no record. ' +
-    'The build fails when the world hands out something with no maker that `scripts/dev/Check-Makers.waiting.json` does not name with the issue that will give it one.');
+    'The build fails when the world hands out something with no maker and no file in `scripts/dev/makers-waiting` that names the issue that will give it one.');
   L.push('');
   L.push(rows.length + ' items handed out. ' + (rows.length - none.length) + ' have a maker. ' + none.length + ' have none yet.');
   L.push('');
@@ -282,7 +305,7 @@ function run(root, write) {
   return result;
 }
 
-module.exports = { measure: measure, page: page, run: run };
+module.exports = { measure: measure, page: page, run: run, waitingList: waitingList };
 
 if (require.main === module) {
   process.exitCode = cli();

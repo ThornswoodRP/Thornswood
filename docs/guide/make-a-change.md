@@ -41,14 +41,17 @@ The content plugin `Thornswood-Content.esp`, `Thornswood-Last.esp` and the table
 
 New records go in a file of their own in `scripts\mods\content_records`, whose README shows one. Never pick a form id and never write a line for the plugin's description: a record's id is `own_id('<its editor id>')` (`scripts\mods\content_ids.py`; a new row of `SITES` in `scripts\dev\Build-StationSites.py` leaves `ref` out and gets one the same way), and the description is made from the types of record the plugin holds. That is what lets two pull requests that add content merge without a conflict. `node tests\test-content-form-ids.js` says when an id is taken twice.
 
+When a record gives an item its first maker, delete the item's file in `scripts\dev\makers-waiting`; an item that nobody makes yet gets one there, naming the issue that will (its README shows one).
+
 Your pull request's gate leaves out the content checks that read a file you changed, since they would hold your change to the old tables. To see what one builder makes of it before the merge, commit first, then run that builder on the VPS box against the dev server's plugins, its load order and Skyrim's archives there, from any machine with box access (a cloud thread runs `pwsh scripts/vps/Setup-CloudSsh.ps1` first). What it writes comes back into your checkout to read; it is ignored by git and is not committed:
 
 ```powershell
-pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Build-LastPlugin.py --data '{data}'
-pwsh scripts/mods/Run-OnBox.ps1 scripts/dev/Build-NpcPopulation.py --settings '{settings}' --strings-dir '{data}'
+pwsh scripts/release/Get-ContentBuild.ps1 -Take -Server dev
+pwsh scripts/mods/Run-OnBox.ps1 -WithContent scripts/mods/Build-LastPlugin.py --data '{data}'
+pwsh scripts/mods/Run-OnBox.ps1 -WithContent scripts/dev/Build-NpcPopulation.py --settings '{settings}' --strings-dir '{data}'
 ```
 
-`{data}` is the run's copy of the plugins with this commit's own in their place and `{settings}` the server's load order as a server-settings.json. The tables of main's newest build come back over your checkout with `pwsh scripts/release/Get-ContentBuild.ps1 -Newest`.
+`{data}` is the run's copy of the plugins with this commit's own in their place and `{settings}` the server's load order as a server-settings.json. Use one builder per clean checkout. `-WithContent` sends the generated files that `-Take` laid alongside the committed sources. It checks the server, build inputs and file hashes before sending anything. If this commit has no matching build yet, wait for the content build. A builder that changes a table makes that copy differ from the recorded build. Save the output you want to compare and lay the matching build again before the next run.
 
 ### Switch between branches
 
@@ -186,7 +189,7 @@ If the stop was a rebase rather than a merge, the last step is `git rebase --con
 
 ### Merge your own pull request
 
-Wait until the check named `Build check result` is green on the commit you are merging. It passes only when `Tree checks`, `Bot harnesses` and `Launcher builds` passed, and every `Gate harnesses (n of N)` and `Gate harnesses on Linux (n of N)` check passed or was skipped because the pick said the change gave it nothing to check. `Launcher builds` is never skipped for that: a change it cannot see runs it on Linux, where it passes and says why (#5292) (on a pull request the gate's names end in ", what the change reaches" when they ran only that). Main also requires `Test tasks in the pull request`, which holds the test tasks in the body to the bot's rules; when it is red, fix the body, and the edit runs it again. It also requires `Release note`, which holds the body's `Release note:` line to its rules, on the pull request and again in the merge queue, because that line becomes the Release's notes and the news post in Discord; when it is red, fix that line the same way. If a published note turns out wrong, Patrick edits the Release's notes on GitHub, and the bot brings any news post from the last seven days to the edited notes within about ten minutes (#7040). Pending means it is still running. A red check means the branch is not ready. Fix it on the same branch and push again.
+Wait until the check named `Build check result` is green on the commit you are merging. It passes only when `Tree checks`, `Bot harnesses` and `Launcher builds` passed, and every `Gate harnesses (n of N)` and `Gate harnesses on Linux (n of N)` check passed or was skipped because the pick said the change gave it nothing to check. `Launcher builds` is never skipped for that: a change it cannot see runs it on Linux, where it passes and says why (#5292) (on a pull request the gate's names end in ", what the change reaches" when they ran only that). Main also requires `Test tasks in the pull request`, which holds the test tasks in the body to the bot's rules; when it is red, fix the body, and the edit runs it again. It also requires `Release note`, which holds the body's `Release note:` line to its rules, on the pull request and again in the merge queue, because that line becomes the Release's notes and the news post in Discord; when it is red, fix that line the same way. The same check is red when the title or a commit of yours holds one of GitHub's skip instructions (`[skip ci]` and the like, #10242): the merge would carry it to main, and GitHub would start no release for it. Reword that commit on your own branch, or the title. If a published note turns out wrong, Patrick edits the Release's notes on GitHub, and the bot brings any news post from the last seven days to the edited notes within about ten minutes (#7040). Pending means it is still running. A red check means the branch is not ready. Fix it on the same branch and push again.
 
 ```powershell
 gh pr checks --watch

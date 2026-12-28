@@ -43,6 +43,12 @@
   back your own where you loaded it, is not a charter. With no company rule
   running, nobody charters, and the panel says why.
 
+  FREIGHT (Patrick, 22 Dec 2026, #4627). A load into a hold pays the company's
+  freight from the loader, and a sail pays it from the charterer once for each
+  load aboard; the gold leaves the server. The view says what each costs
+  (freight, and each route's freight); the trade ships block of gamemode.js
+  takes it out of the pack.
+
   TAKING (Patrick, 22 Oct 2026, 12:28 AM, #511: A). Anyone who opens a docked
   hold sees what is aboard and can take from it. The manifest writes it as
   taken, with their character, and staff see it in their panel (takenOf).
@@ -157,7 +163,7 @@ function charterOf(tc, who) {
   { why } for anything it does not know.
 
     /ship close
-    /ship load <hold> <base hex> <nth> <count> <for actor hex>
+    /ship load <hold> <base hex> <mark> <count> <for actor hex>
     /ship sail <hold> <port>
     /ship collect <hold> <line> <count>
     /ship return <hold> <line> <count>
@@ -180,8 +186,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.hold || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.hold || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'sail') {
@@ -338,8 +344,8 @@ function staffView(cargo, reg, draft, crate, names) {
     var h = reg.state.holds[id];
     (holdsAt[h.port] = holdsAt[h.port] || []).push({ id: id, sailing: !!h.sailing });
     // Every ship, where it stands or where it is bound, for staff to move (#4686).
-    ships.push(h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
-                         : { id: id, at: placeName(h.port), port: h.port });
+    ships.push(Object.assign({ used: reg.ships.used(reg.state, id), max: reg.ships.MAX_LINES }, h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
+                         : { id: id, at: placeName(h.port), port: h.port }));
   });
   return {
     open: true, mode: 'staff',
@@ -367,13 +373,14 @@ function staffView(cargo, reg, draft, crate, names) {
     port      the port key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     charter   charterOf()'s answer for them
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
+    freight   the Trading Company's freight on one load, in gold (#4627)
   Everything aboard a docked hold is shown to whoever opened it, because
-  anyone there can take it (Patrick's A). Who a line is for is shown only to
+  anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
   (input.staff). Anybody else reads someone else.
 */
@@ -382,6 +389,7 @@ function dockView(input) {
   if (!port) { return { open: false }; }
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
+  var freight = Number.isSafeInteger(input.freight) && input.freight > 0 ? input.freight : 0;
   var itemName = input.itemName || function () { return 'Goods'; };
   var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
@@ -409,6 +417,7 @@ function dockView(input) {
       return {
         line: l.line, item: itemName(l.entry), count: l.entry.count,
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
+        byName: !l.by ? 'nobody now' : (loaded ? 'you' : (concerns ? (nameOf(l.by) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
         canTake: !canCollect && !canReturn,
@@ -422,7 +431,7 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length, freight: freight * lines.length };
       }) : []
     });
   });
@@ -431,8 +440,9 @@ function dockView(input) {
     port: { key: port.key, name: port.name },
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
+    freight: freight,
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
     people: input.charter.may ? (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };

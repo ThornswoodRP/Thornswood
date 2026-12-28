@@ -61,6 +61,8 @@ const records = read('scripts/mods/content_records/furniture.py');
   yes('limits.smithReach is how near a Smith must stand to a station being made', typeof L.smithReach === 'number' && L.smithReach > 0);
   const masters = /^[0-9a-f]+:(Skyrim|Update|Dawnguard|HearthFires|Dragonborn)\.esm$/;
   const cats = doc.categories || {};
+  // Patrick, 21 Dec 2026, on his page (#9896): crafters can make the fishing plugin's fish tanks.
+  const FISH_TANKS = ['d6c:ccBGSSSE001-Fish.esm', 'd6d:ccBGSSSE001-Fish.esm'];
   const inputsOk = (list) => Array.isArray(list) && list.length > 0 && list.every(function (i) {
     return masters.test(i[0]) && Number.isInteger(i[1]) && i[1] > 0;
   });
@@ -86,7 +88,7 @@ const records = read('scripts/mods/content_records/furniture.py');
     const cat = cats[r.category];
     if (!/^[a-z0-9]+$/.test(r.key || '') || !/^ThornswoodFurniture[A-Za-z0-9]+$/.test(r.edid || '') || !r.name || !cat ||
         !(r.own ? /^[0-9a-f]+:Thornswood-Content\.esp$/.test(r.base) && masters.test(r.like || '') && r.type === 'CONT'
-                : masters.test(r.base) || (cat.smith && /^[0-9a-f]+:(Thornswood-Content|MoreCraftableEquipment)\.esp$/.test(r.base))) ||
+                : masters.test(r.base) || FISH_TANKS.includes(r.base) || (cat.smith && /^[0-9a-f]+:(Thornswood-Content|MoreCraftableEquipment)\.esp$/.test(r.base))) ||
         ['FURN', 'CONT', 'STAT'].indexOf(r.type) < 0 || !(r.value > 0) || !(r.weight > 0)) { said.shape.push(r.key); }
     const inputs = r.inputs || (cat && (Array.isArray(cat.inputs) ? cat.inputs : (cat.inputs || {})[r.size]));
     if (!inputsOk(inputs)) { said.cost.push(r.key); }
@@ -100,7 +102,10 @@ const records = read('scripts/mods/content_records/furniture.py');
   yes('every row knows what it takes' + (said.cost.length ? ': ' + said.cost.join(', ') : ''), !said.cost.length);
   yes('every form id is its editor id\'s own' + (said.id.length ? ': ' + said.id.join(', ') : ''), !said.id.length);
   yes('no key, name, id or base is used twice' + (said.twice.length ? ': ' + said.twice.join(', ') : ''), !said.twice.length);
-  yes('no Creation Club piece is offered', !(doc.pieces || []).some(function (r) { return /:cc/i.test(r.base + ' ' + (r.like || '')); }));
+  const cc = (doc.pieces || []).filter(function (r) { return /:cc/i.test(r.base + ' ' + (r.like || '')); });
+  yes('the only Creation Club pieces are the fishing plugin\'s two fish tanks, made at the forge',
+    JSON.stringify(cc.map(function (r) { return r.base; })) === JSON.stringify(FISH_TANKS) &&
+    cc.every(function (r) { return !r.like && cats[r.category].bench === 'forge'; }));
   const stations = (doc.pieces || []).filter(function (r) { return cats[r.category] && cats[r.category].smith; });
   yes('the crafting stations are made at the forge by a Master with a Smith there (' + stations.length + ')', stations.length > 10 &&
     stations.every(function (r) { return cats[r.category].bench === 'forge' && cats[r.category].rank === 'master' && r.maker; }));

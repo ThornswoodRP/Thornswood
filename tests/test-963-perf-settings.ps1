@@ -85,8 +85,23 @@ __OWNGAME__
         // Hold's lines arrive on the watcher's thread, where a PowerShell
         // script block cannot run, so they are collected here.
         public static readonly List<string> Said = new List<string>();
-        public static int HoldTake() { return Hold.Take(delegate (string s) { lock (Said) Said.Add(s); }); }
+        static readonly System.Threading.ManualResetEventSlim SaidOne = new System.Threading.ManualResetEventSlim(false);
+        public static int HoldTake() { return Hold.Take(delegate (string s) { lock (Said) { Said.Add(s); SaidOne.Set(); } }); }
         public static string[] HoldSaid() { lock (Said) return Said.ToArray(); }
+        // #10290: Hold counts a wake before it logs the file, so once a line
+        // naming the file is said, the wake for it is counted too. This waits
+        // for that line, the watcher's own word that it saw the file, instead
+        // of a sleep that hopes it came in time.
+        public static bool HoldSaidWait(string text, int ms)
+        {
+            var end = DateTime.UtcNow.AddMilliseconds(ms);
+            while (true)
+            {
+                lock (Said) { foreach (var s in Said) if (s.Contains(text)) return true; SaidOne.Reset(); }
+                var left = end - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero || !SaidOne.Wait(left)) { lock (Said) { foreach (var s in Said) if (s.Contains(text)) return true; } return false; }
+            }
+        }
         public static void HoldRelease() { Hold.Release(); }
         public static int HoldWakes() { return Hold.Wakes; }
         // The game writing a file a moment from now, from another thread.
@@ -353,11 +368,11 @@ try {
     $w0 = $Api::HoldWakes()
     Yes "#979 500 log lines and the voice files in Data\Platform wake it $w0 times (every one did before)" ($w0 -eq 0)
     [IO.File]::WriteAllText((Join-Path $plat 'Plugins\another-server.js'), '// not ours')
-    [Threading.Thread]::Sleep(500)
-    Yes '#979 a file written into Plugins still wakes it' ($Api::HoldWakes() -gt 0)
+    $seen = $Api::HoldSaidWait('another-server.js', 30000)
+    Yes '#979 a file written into Plugins still wakes it' ($seen -and $Api::HoldWakes() -gt 0)
     Yes '#979 and is still named in the log' (@($Api::HoldSaid() | Where-Object { $_ -match 'another-server\.js' }).Count -eq 1)
     [IO.File]::WriteAllText((Join-Path $plat 'UI\index.html'), '<!-- theirs -->')
-    [Threading.Thread]::Sleep(500)
+    $null = $Api::HoldSaidWait('UI\index.html', 30000)
     Yes '#979 as is one written into UI' (@($Api::HoldSaid() | Where-Object { $_ -match 'UI\\index\.html' }).Count -eq 1)
     $Api::HoldRelease()
     } else {

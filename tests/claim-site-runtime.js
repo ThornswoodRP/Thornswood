@@ -3,6 +3,7 @@
 // server-owned actor/reference positions. No game, private save or network I/O.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.resolve(__dirname, '..');
 const folder = process.argv[2];
 assert.ok(folder, 'give the compiler fixture folder');
@@ -41,7 +42,7 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false,
   });
   for (const d of doors) refs.set(idOf(d), Object.assign({ worldOrCellDesc: '3c:Skyrim.esm', pos: [0, 0, 0] }, d in locked ? { isLocked: locked[d] } : {}));
   const copy = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
-  const mp = {
+  const mp = standInEngine({
     makeProperty() {}, getDescFromId: id => descs.get(id) || '',
     lookupEspmRecordById: () => null, getNeighborsByPosition: () => [],
     get(id, name) {
@@ -51,7 +52,7 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false,
     },
     set(id, name, value) { if (!refs.has(id)) refs.set(id, {}); refs.get(id)[name] = copy(value); },
     writeFileWhole(file, text) { fakeFs.writeFileSync(file, text); },
-  };
+  });
   const box = vm.createContext({ console: { log() {} }, mp, idOf,
     BUILDING_BY_DOOR: sourceTables.BUILDING_BY_DOOR, BUILDING_NAME: sourceTables.BUILDING_NAME, WAY_OUT: sourceTables.WAY_OUT,
     BUILDING_CODE: sourceTables.BUILDING_CODE,

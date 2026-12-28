@@ -245,7 +245,7 @@ Object.keys(T.tree).forEach(function (attr) {
   const skills = T.tree[attr].skills;
   const onPage = r.map(function (x) { return bolds(x[0])[0]; });
   const inRules = Object.keys(skills).map(function (k) { return skills[k].name; });
-  yes(T.tree[attr].name + ': the page lists the five sub-skills the rules have', sameSet(onPage, inRules));
+  yes(T.tree[attr].name + ': the page lists the sub-skills the rules have', sameSet(onPage, inRules));
   Object.keys(skills).forEach(function (k) {
     const line = r.filter(function (x) { return bolds(x[0])[0] === skills[k].name; })[0];
     yes('  ' + skills[k].name + ' fills to the perk the rules name (' + skills[k].perk + ')',

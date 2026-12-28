@@ -36,6 +36,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); }
@@ -91,7 +92,7 @@ function world(opts) {
   const guarded = {};
   const said = [];
   const online = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
@@ -104,7 +105,7 @@ function world(opts) {
       if (!props[id]) { props[id] = {}; }
       props[id][key] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const g = {};
 
@@ -113,12 +114,12 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
-                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics',
+                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'savePicks', 'picksOf',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => []);
+      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => false, () => null);
   }
 
   const api = new Function(
@@ -331,11 +332,14 @@ function chatPage() {
   };
   // The front, which answers the page's ask for a join token (#1322) a
   // moment later, the way the launcher's fetch does, as a timer here.
-  let minted = 0;
+  let minted = 0, waiting = [];
   const win = {
     // The https address the launcher writes; there is no ws:// fallback (#1304).
     THORNSWOOD: { host: 'voice.test', port: 7778, profileId: 7, name: 'Traveller', token: 't', base: 'https://voice.test/voice' },
-    thornswoodChat: { add: function (parts) { notes.push(parts.map(function (r) { return r.text; }).join('')); } },
+    thornswoodChat: {
+      add: function (parts) { notes.push(parts.map(function (r) { return r.text; }).join('')); },
+      waiting: function (rows) { waiting = rows.map(function (parts) { return parts.map(function (r) { return r.text; }).join(''); }); }
+    },
     skyrimPlatform: { sendMessage: function (to, what) {
       if (to !== 'thornswood-front' || String(what).indexOf('token? ') !== 0) { return; }
       timers.push(function () { win.thornswoodNet.setToken('front-' + (++minted)); });
@@ -351,7 +355,7 @@ function chatPage() {
   vm.createContext(box);
   vm.runInContext(CHAT, box);
   return {
-    box: box, notes: notes, sockets: sockets, net: win.thornswoodNet,
+    box: box, notes: notes, sockets: sockets, waiting: function () { return waiting.join('|'); }, net: win.thornswoodNet,
     ws: function () { return sockets[sockets.length - 1]; },
     up: function () {
       const s = sockets[sockets.length - 1];
@@ -374,9 +378,9 @@ function chatPage() {
 const TELL = between(FRONT, 'function tellServer(line) {', '\n  }\n');
 yes('3 tellServer is in thornswood-front.js', !!TELL);
 
-const QUEUED = 'Not connected yet, that is queued.';
-const LOST = 'Chat lost the server. Trying again.';
-const ON = 'Chat is on. Press enter to talk.';
+const QUEUED = 'Thornswood Chat is not connected. That is queued.';
+const LOST = 'Thornswood Chat lost its connection. Lines wait until it is back.';
+const ON = 'Thornswood Chat is back.';
 
 if (TELL) {
   const c = chatPage();
@@ -392,20 +396,21 @@ if (TELL) {
       c.count(QUEUED) === 0);
 
   c.net.typed('hello, is anybody here');
-  yes('3 a line the person typed is told it is queued, once', c.count(QUEUED) === 1);
+  yes('3 a line the person typed is shown waiting, and only that one', c.waiting() === 'Traveller: hello, is anybody here');
 
   c.up();
   yes('3 on connect every queued line goes out, in order',
       JSON.stringify(c.chatSent(c.ws())) === JSON.stringify(
         ['/place indoors - 0 1 0 -', '/pick refresh', '/face done', 'hello, is anybody here']));
-  yes('3 and chat says it is on, once', c.count(ON) === 1);
+  yes('3 and nothing is shown waiting any more', c.waiting() === '');
+  yes('3 nothing was lost, so nothing says chat is back', c.count(ON) === 0);
 
   // The name arrives after the race menu, and setName reconnects on purpose.
   c.net.setName('Aela of the Hall');
   c.retry();
   c.up();
   yes('3 the reconnect setName does on purpose does not say the server was lost', c.count(LOST) === 0);
-  yes('3 nor that chat is on a second time', c.count(ON) === 1);
+  yes('3 nor that chat is back', c.count(ON) === 0);
   yes('3 and the new socket joined under the new name',
       c.ws().sent[0].t === 'join' && c.ws().sent[0].name === 'Aela of the Hall');
 
@@ -416,13 +421,13 @@ if (TELL) {
   yes('3 a real outage is said once, not once per failed retry', c.count(LOST) === 1);
   tellServer('/place outdoors - 1 0 0 -');
   c.net.typed('/me waits');
-  yes('3 during it, the plugin\'s line is quiet and the typed one is told',
-      c.count(QUEUED) === 2);
+  yes('3 during it, the plugin\'s line is quiet and the typed one is shown waiting, as it will read',
+      c.count(QUEUED) === 0 && c.waiting() === '* Aela of the Hall waits');
   c.retry();
   c.up();
   yes('3 and both go out when it comes back',
       JSON.stringify(c.chatSent(c.ws())) === JSON.stringify(['/place outdoors - 1 0 0 -', '/me waits']));
-  yes('3 which is when chat says it is on again', c.count(ON) === 2);
+  yes('3 which is when chat says it is back', c.count(ON) === 1 && c.waiting() === '');
 }
 
 // ------------------------------------------------ who else calls say, by text

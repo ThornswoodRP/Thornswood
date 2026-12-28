@@ -139,7 +139,9 @@
     the same extra.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -541,7 +543,7 @@
         var left = leftOf(e);
         // The item by its plugin, never the raw id, in what the view keeps (#6245).
         return { base: descWord(e.baseId), left: left < 0 ? lifeOf(e.baseId) : left,
-                 name: bareName(e), count: Number(e.count) || 0, leftMs: Math.max(0,(left < 0 ? lifeOf(e.baseId) : left)*DAY_MS-dayRemainder) };
+                 name: bareName(e), count: Number(e.count) || 0, keeps: lifeOf(e.baseId), leftMs: Math.max(0,(left < 0 ? lifeOf(e.baseId) : left)*DAY_MS-dayRemainder) };
       });
       rows.sort(function (a, b) { return a.left - b.left; });
       var now = Date.now();

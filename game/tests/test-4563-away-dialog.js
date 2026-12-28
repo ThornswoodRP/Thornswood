@@ -36,13 +36,15 @@ function rig(preset=0, audio=false){
   p.timers=timers;p.baselineTimers=timers.size-(preset?1:0);return p;
 }
 {
-  const p=rig(0,true);p.api.idle(1000000);
+  const p=rig(0,true);p.api.idle(0);
   const badge=p.doc.getElementById('ts-afk-idle');
-  yes('the live badge starts at the authoritative idle timestamp',badge.textContent==='Idle 0:00'&&badge.className==='');
+  yes('no idle time from the front shows no clock (#10160)',badge.className==='gone');
+  p.api.idle(700000);
+  yes('the live badge counts from the authoritative idle timestamp',badge.textContent==='Idle 5:00 · AFK'&&badge.className==='');
   p.advance(300);
-  yes('the badge reports five minutes of idle with the AFK status',badge.textContent==='Idle 5:00 · AFK'&&badge.className==='away');
-  p.api.idle(1300000);
-  yes('new input replaces the idle clock',badge.textContent==='Idle 0:00');
+  yes('the badge counts on by itself',badge.textContent==='Idle 10:00 · AFK');
+  p.api.idle(1240000);
+  yes('a newer timestamp replaces the idle clock',badge.textContent==='Idle 1:00 · AFK');
   p.api.ask(60);
   const ring=p.doc.querySelector('.ring-value');
   const number=p.doc.querySelector('.ring-number');

@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const root=path.join(__dirname,'..','..'),read=name=>JSON.parse(fs.readFileSync(path.join(root,'game/data',name+'.json'),'utf8'));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const {prepareMerchantRoleStage}=require('../../game/merchant-role-stage');
@@ -92,13 +93,14 @@ for(const merchant of roster.merchants.filter(row=>row.bookHold==='whiterun')) {
   for(const [desc,type] of Object.entries(stage.types)){const value=id(desc);records.set(value,{id:value,type,flags:0,fields:[]});}
   const box=fixtureContext.worldOf({on:true}),merchantId=id(merchant.reference);
   box.actors[character]=box.actors[10];delete box.actors[10];
-  const native={getIdFromDesc:id,getDescFromId:value=>value===character?characterDesc:descs.get(value) || value.toString(16)+':Skyrim.esm',
+  const native=standInEngine({getIdFromDesc:id,getDescFromId:value=>value===character?characterDesc:descs.get(value) || value.toString(16)+':Skyrim.esm',
     lookupEspmRecordById:value=>({record:records.get(value),toGlobalRecordId:raw=>raw}),
     validateInventoryTransaction:()=>true,makeProperty(){},getActorRuntimeIdentity:()=> '100',
     getNpcAIState:value=>box.actor(value===merchantId?1:value),
     get:(value,key)=>key==='inventory'?box.transfer.inventory(value):undefined,
     getInventoryReceipt:value=>box.transfer.receipt(value),getSavedInventoryReceipt:value=>box.transfer.saved(value),
-    compareAndSetInventory:(...args)=>box.transfer.cas(...args)};
+    compareAndSetInventory:(...args)=>box.transfer.cas(...args),
+    compareAndSetInventoryAndProperty:(...args)=>box.transfer.cas(...args.slice(0,6))});
   const prepared=bundleContext.bundle.prepareRoles(currentPopulation,native);
   const allowed=tables[merchant.role].supply[0],forbidden=Object.values(tables).flatMap(row=>row.buy)
     .find(desc=>!tables[merchant.role].buy.includes(desc));
@@ -139,10 +141,10 @@ console.log('PASS production bundled installer enforces all six role tables for 
   const ctx={require,Buffer,Uint8Array,setTimeout,clearTimeout,NPC_POPULATION_DATA:currentPopulation,
     MERCHANT_TRADING:bundleContext.bundle,log(){},
     createNpcMerchantPurses(){writers++;},createPrivateMerchantLedger(){writers++;},
-    mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:currentPopulation.plugins}),prepareNpcLoad(){},
+    mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:currentPopulation.plugins}),prepareNpcLoad(){},
       getIdFromDesc(){reads++;ctx.__thornswoodNpcStartupOwner={};return 100;},
       getDescFromId(){throw Error('revoked native read');},lookupEspmRecordById(){throw Error('revoked native read');},
-      validateInventoryTransaction:()=>true}};
+      validateInventoryTransaction:()=>true})};
   vm.createContext(ctx);vm.runInContext(startup,ctx);
   assert.equal(reads,1);assert.equal(writers,0,'native role lookup revocation stops before any private writer construction');
 }

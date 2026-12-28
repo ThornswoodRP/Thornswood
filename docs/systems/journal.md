@@ -1,111 +1,85 @@
 # Journals
 
 Your pages, on the character. Not a book in the world, and not a
-quest log. Vanilla quests do not run.
+quest log. Vanilla quests are stopped.
 
 ## How many
 
-12 journals. 60 pages in one journal. 4000 characters on a page. A
-page title is 60 characters. Save refuses a page or title past its
-limit instead of cutting it short. The unsaved draft stays in the editor.
+12 journals. 60 pages in one journal. 4,000 letters on a page. A
+journal's name and a page's name are 60 characters each. A page past
+its limit is not saved and never cut short: the count under the page
+turns red and says Too long to save, and the words stay on the page.
 
-Journal in the Esc menu opens it, and everything on this page is done there. New
-journal starts one, and Rename gives it its title. Nothing here is
-typed into the chat.
+People, Journal in the Esc menu opens them, and everything on this
+page is done there. Your journals are on the left, the open one's
+pages beside them, and the page itself on the right. New journal and
+New page start one, and the name of what is open is written where it
+stands in its list. Nothing is typed into the chat.
 
-The title, a page's title, and the page itself can be typed. While
-the panel is open the keyboard stays in it, including in those
-fields.
+## Writing
 
-Saving a page keeps literal backslashes, colons, repeated spaces, indentation,
-Unicode and line breaks as written. An update about an older save does
-not replace newer text. If a save is refused or cannot be confirmed,
-the current page stays marked Unsaved. Keep that draft until you have
-checked or saved it; a matching live copy alone is not a save receipt.
+The tools above the page make bold, italic, underlined and struck out
+words, two sizes of heading, lists, boxes to tick, quotes, lines
+across, left, centre and right, five inks, four sizes and three
+hands. Date writes the game's own date. Read only view hides the
+tools and keeps the page from being changed until it is pressed
+again.
 
-Before leaving an unsaved page for another page, book, shared book, group or
-board, the panel asks whether to Keep editing or Discard and continue. Keep
-editing returns to the draft and its cursor. Typing cancels a pending discard
-choice. A changed destination or a command that could not be sent leaves the
-draft intact. Nothing is saved or sent
-again by this choice.
+A page saves itself when the writing stops, and before another page,
+journal or tab is opened. If it could not be saved, the count under
+the page says Not saved, and leaving it asks first. Backslashes,
+colons, repeated spaces, Unicode and line breaks are kept as written.
+If the page is thrown away or taken from you while you write in it,
+your words stay on the screen to be copied until you leave them.
 
-Closing and reopening the panel keeps the current draft in the same browser.
-Escape cancels a displayed choice first; a held repeat does not close the
-panel immediately afterwards. If the source page disappears, its unsaved text
-stays available for copying and its former Save button cannot write it back.
-The draft is not a disk save.
+Map pin puts where you are standing on the page. Press the pin to see
+it with the nearest places round it, to open the world map there, or
+to leave a marker. One page has one pin, and rubbing it out of the
+words takes it away.
 
-Throw away names the journal before deleting it. With no unsaved page, press
-it again within five seconds to confirm. Editing, a new owner update,
-redrawing or closing the panel cancels that first press. With an unsaved
-page, the existing Keep editing choice instead explicitly asks to throw
-away the journal and its unsaved changes; that choice is the confirmation.
-Nothing is saved automatically, and holding Enter or Space cannot confirm.
+Delete takes the journal and all its pages, after a question that
+names it.
 
 ## Who else can read it
 
-Nobody, until you share. You share with a friend, and with nobody
-else. See [Friends](friends.md). Pick the friend under Share with,
-then press one of two buttons:
+Nobody, until you share. You share with a friend, or with an office
+you belong to, and with nobody else. See [Friends](friends.md). Press
+Share, then pick what they get:
 
-- **Share this page:** they read that page and no other.
-- **Whole journal:** they read every page in the journal, and every
-  page you add to it later, as long as it stays shared.
+- **Whole journal:** every page in the journal, and every page added
+  to it later, as long as it stays shared.
+- **This page:** that page and no other.
 
-Either way they read the page as it is now, so a page you correct is
-corrected for them. It stays yours: they cannot change it.
+And what they can do with it:
 
-To take a share back, press **Stop sharing it** on the page, or
-**Stop sharing** on the journal. Each stops it for every friend you
-shared it with, not just one. Stop sharing on the journal takes back
-the whole-journal share only: a page you also shared on its own stays
-shared until you press Stop sharing it on that page.
+| Access | What it lets them do |
+| --- | --- |
+| Read | Read the page as it is now, so a page you correct is corrected for them. |
+| Read and write | Change it too, and add pages to a whole journal. |
+| Read, write and share | Also share it with a friend of theirs. |
+| Write only | Add pages to a whole journal, and correct those, without seeing what others wrote. |
 
-The panel's Share with list is your friends, including one who is
-not online. The name stored with them is enough. If no friend is
-picked, the panel says so and the share does not go out. A shared
-page still only appears for them while you are online. When you
-leave, it waits until you are back.
+Everybody who has it is listed in the same box. What each can do is
+changed there, and **Take away** ends it for that one person or, set
+to Nobody, for that office. A page also shared on its own stays shared
+until it is taken away there. An office's share follows who is in the
+office now.
+
+A friend who is offline can be picked. What you share appears under
+Shared with me while you are in the world, and waits until you are
+back when you leave. Somebody you shared a whole journal with can
+leave it. Removing a friend ends every share with them.
 
 ## Factions and businesses
 
-The Esc menu has a second tab for a group book: prices, members, and a chat for
-when the group is not standing together. The tab is absent until the
-Discord account holds Business Owner or a faction's Leader role, or
-the role named Dev, or this character has accepted an invite, or the
-account is staff. The book itself is on [Factions and businesses](factions.md).
-It does not use one of the 12 journals. Someone with Prices stands
-at that hold's notice board, which is the drop box, and leaves a
-copy from the board's panel. The list stays in the book.
-
-The owner's Disband also names the group and needs a second fresh press
-within five seconds. A changed book or ownership cancels that confirmation.
-
-Remove also names the person and group before acting. Press it again within
-five seconds to confirm. Editing the name, a changed book, closing the panel
-or pressing Escape cancels it. Someone with Invite can still remove a member
-without Read; the server keeps its usual name matching and permission checks.
-
-## Boards
-
-It also has Boards: the ten towns, and the notice board of the one you
-pick, read only, from anywhere, with the jobs you have taken under it.
-Posting and taking stay at the board itself. See
-[Notice boards](noticeboards.md).
+A group's pages are not in the journal. They are in the Esc menu under the group's
+name: see [Factions and businesses](factions.md). A group does not use one
+of the 12 journals.
 
 ## Where this is
 
-The caps, the panel, typing in the title and the page, and sharing
-with a friend are in the server. The panel sends the server a line
-for each button; nobody is told to type it, and no help names it
-(#1630). A friend who is offline can be named, and the share is
-kept. The page still only appears
-while the person who wrote it is online. A journal survives a
-restart. It is not a quest. The group tab is on the same panel. A price list is left from the
-notice board's panel, while you are standing at it, and the list
-stays in the book.
+All of it is in the server, on the character, and survives a restart.
+The page sends the server a line for each button; nobody is told to
+type one, and no help names it (#1630).
 
-### Shared access
-
-The share selector offers Read, Read and write, Read, write and share, and Write only. A Write only reader can add an entry without seeing the existing page. Read and write can edit a shared page or add a page to a whole shared journal. Read, write and share can also grant a friend access. A business or faction office appears in the recipient selector when you belong to it. Access follows its current membership. The owner must be in the world for a shared journal to be available.
+A hold's notice board is on [Notice boards](noticeboards.md).

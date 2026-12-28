@@ -70,7 +70,7 @@
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -201,7 +201,7 @@
   // staff and admin too), before it ever asks for a character.
   var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
     '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk',
-    '/banish', '/unbanish'];
+    '/banish', '/unbanish', '/watchtrade'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
   function passHeld(profileId) {
@@ -398,11 +398,22 @@
       out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
                             town: 'the Soul Cairn' };
     }
+    // Staff travel only (#9175). REALMS is also the list of places a
+    // sentence can send someone to. These destinations have no such rule.
+    // The two player markers are DLC2BlackBook01PlayerStartMarker and
+    // DLC1VQ08PlayerQuickStartMarkerRef. The arena lobby door points back
+    // at 23e6 on the fighting floor. Read their winning DATA and XTEL.
+    var visits = [
+      { key: 'apocrypha', name: 'Apocrypha', desc: '1c0b2:Dragonborn.esm', marker: '16e2e:Dragonborn.esm' },
+      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' },
+      { key: 'solitude arena floor', name: 'Solitude Arena floor', desc: '1a654:Solitude Arena.esp', door: '16f0:Solitude Arena.esp' }
+    ];
     // The realms only a quest carries somebody into (#9767).
-    for (var q = 0; q < REALMS.length; q++) {
-      var spot = realmSpot(REALMS[q]);
+    var destinations = REALMS.concat(visits);
+    for (var q = 0; q < destinations.length; q++) {
+      var spot = realmSpot(destinations[q]);
       if (!spot) { continue; }
-      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+      out[destinations[q].key] = { desc: destinations[q].desc, pos: spot.pos, rot: spot.rot, town: destinations[q].name, part: true };
     }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
@@ -442,10 +453,18 @@
     Pelagius' Mind the heading marker made with the quest's teleport trigger
     (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
     staff send. Nothing opens a door to either.
+
+    SOVNGARDE (#9175). It is a world of its own (2ee41) that the game enters
+    only through the end of the main quest, so `/tp sovngarde` found no
+    place: no town, ride stop or building is called that. Its one building,
+    the Hall of Valor, is entered from it, and the hall's door 227c9 leads
+    out onto the steps in front of the hall (its XTEL: door bd061 in 2ee41,
+    measured on the box 26 Dec 2026), so that is where /tp stands people.
   */
   var REALMS = [
     { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
-    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' },
+    { key: 'sovngarde', name: 'Sovngarde', desc: '2ee41:Skyrim.esm', door: '227c9:Skyrim.esm' }
   ];
 
   /** Where somebody arrives in a realm, or null when the records do not say. */
@@ -491,6 +510,8 @@
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  // Every door into each building, by the building's interior cell (#4935).
+  var doorsOfBuilding = {};
   var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
@@ -542,6 +563,8 @@
     try {
       var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
+      // Every door, not the first few: Hjerim's first six all stand inside it,
+      // so a cap left it no street door to find (#4935).
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
@@ -555,8 +578,9 @@
         if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
-        if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
+        byBuilding[building].push(door);
       }
+      doorsOfBuilding = byBuilding;
 
       /*
         A site issued after the frozen set goes by its name and its code, as
@@ -606,13 +630,13 @@
           }
         }
         if (namedDoors[key]) { continue; }
-        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+        namedDoors[key] = { name: shown, plain: base, building: b, doors: byBuilding[b] };
       }
       // People call the Temple Bleak Falls Barrow, the name the demo room
       // above holds, so that name leads to the Temple's doors (#8558).
       if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
         namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
-                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
+                                             building: BLEAK_FALLS_TEMPLE, doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -902,11 +926,22 @@
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that has a spot in front
-    of it wins, with an OUTSIDE door preferred over an inside one. A door in
-    a plugin that is not in this load order simply answers 0 from idOf and
-    is skipped, which is how this stays correct when the collection changes
-    without anybody maintaining a second list.
+    Every door into the building is tried, and a door that stands on the
+    street wins. A door in a plugin that is not in this load order simply
+    answers 0 from idOf and is skipped, which is how this stays correct when
+    the collection changes without anybody maintaining a second list.
+
+    NEVER INSIDE A BUILDING THEY MAY NOT PASS INTO (#4935). A lock only works
+    at the doors, so landing inside a locked house is walking past its lock.
+    So, in this order:
+      - a door into it that stands on the street;
+      - else, for a room reached only from inside another building (the
+        Bannered Mare Cellar), that building's street door, followed up as
+        far as it goes, where they can walk in through the doors;
+      - else a door inside, and only when the property block says this
+        person may pass that building's doors (mayPass); with no property
+        block running no door is locked, so nothing is walked past.
+    Nothing else: no street door and a lock they do not hold answers why.
 
     WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
     door's position. A door reference's position is the middle of its mesh,
@@ -975,20 +1010,60 @@
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
-  function namedPlace(key) {
+  function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
+
+  /*
+    A street door into building, or into a building it is reached from, or
+    null. A door with no spot to stand on (none) still tells which building
+    it opens onto, so the walk outward goes through it.
+  */
+  function streetDoorOf(building, seen) {
+    if (!building || seen[building]) { return null; }
+    seen[building] = true;
+    var doors = doorsOfBuilding[building] || [];
+    var around = [];
+    for (var i = 0; i < doors.length; i++) {
+      var at = doorAt(doors[i]);
+      if (!at) { continue; }
+      if (!isBuilding(at.desc)) {
+        if (!at.none) { return { at: at, via: building }; }
+        continue;
+      }
+      if (at.desc !== building && around.indexOf(at.desc) === -1) { around.push(at.desc); }
+    }
+    for (var j = 0; j < around.length; j++) {
+      var out = streetDoorOf(around[j], seen);
+      if (out) { return out; }
+    }
+    return null;
+  }
+
+  function mayPassInto(actorId, profileId, building) {
+    var prop = g.__thornswoodProperty;
+    if (!prop || typeof prop.mayPass !== 'function') { return true; }
+    try { return prop.mayPass(actorId, Number(profileId) || 0, building) === true; } catch (e) { return false; }
+  }
+
+  function namedPlace(key, actorId, profileId) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null, noSpot = false;
+    var street = streetDoorOf(entry.building, {});
+    if (street) {
+      var found = street.at;
+      found.town = street.via === entry.building ? entry.name
+        : entry.name + ', at the door of ' + String(BUILDING_NAME[street.via]);
+      return found;
+    }
+    var locked = false, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
       var at = doorAt(entry.doors[i]);
       if (!at) { continue; }
       if (at.none) { noSpot = true; continue; }
+      if (!mayPassInto(actorId, profileId, at.desc)) { locked = true; continue; }
       at.town = entry.name;
-      // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
-      if (!inside) { inside = at; }
+      return at;
     }
-    if (inside) { return inside; }
+    if (locked) { return { why: entry.name + ' has no door to the street the server can find, and it is locked to you.' }; }
     return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
                            'no spot in front of one to stand on.' } : null;
   }
@@ -1001,7 +1076,7 @@
     the article. Several matches are listed rather than guessed between:
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
-  function findPlace(want) {
+  function findPlace(want, actorId, profileId) {
     want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
     // The exterior is Serpent's Bluff Redoubt, while its destination doors
     // are indexed under the interior name Serpent's Bluff Ruins.
@@ -1012,7 +1087,7 @@
     }
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
-      var exact = namedPlace(want);
+      var exact = namedPlace(want, actorId, profileId);
       if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
@@ -1035,7 +1110,7 @@
     }
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
-      var one = namedPlace(hits[0].key);
+      var one = namedPlace(hits[0].key, actorId, profileId);
       if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
@@ -1044,6 +1119,17 @@
     for (var h = 0; h < hits.length && h < 10; h++) { names.push(hits[h].name); }
     return { why: 'Which one: ' + names.join(', ') +
                   (hits.length > 10 ? ', and more' : '') + '.' };
+  }
+
+  /* Every place whose name has the words in it, by name, for the quest editor. */
+  function searchPlaces(want) {
+    var q = String(want || '').trim().toLowerCase().slice(0, 80), names = {};
+    if (!q) { return []; }
+    var table = places(), named = buildNamedDoors(), key;
+    for (key in table) { if (table[key].stop || key.indexOf(' inn') < 0) { names[key] = table[key].town; } }
+    for (key in named) { if (!names[key]) { names[key] = named[key].name; } }
+    return Object.keys(names).filter(function (k) { return k.indexOf(q) !== -1; }).sort().slice(0, 40)
+      .map(function (k) { return { key: k, name: names[k] }; });
   }
 
   function round1(v) { return Math.round(Number(v) * 10) / 10; }
@@ -1154,6 +1240,7 @@
       return '';
     }
 
+    if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
     if(verb==='delegate') {
       if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
       return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
@@ -1167,6 +1254,7 @@
       if (!book) { return 'No such journal.'; }
 
       if (verb === 'unshare') {
+        if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
         if (pid2 === '-') { book.shared = {}; }
         else {
           for (var p = 0; p < book.pages.length; p++) {
@@ -1226,6 +1314,10 @@
     var parts = commandParts(cmd.text);
     var word = parts[0].toLowerCase();
     var arg = (parts[1] || '').toLowerCase();
+    var observation=g.__thornswoodObservation;
+    // Relay commands bypass the native gameplay packet fence. The spectator
+    // menu can only close locally via its exact native session receipt.
+    if(observation&&observation.active(actorOf(profileId))){return;}
 
     // The plugin, not a person: the race menu just closed on this client.
     // Answered with nothing, whatever the state, and never echoed.
@@ -1303,6 +1395,14 @@
       return;
     }
 
+    // The Office pages of a business, a faction or a court: the office block.
+    if (word === '/group-v1') {
+      if (!needCharacter()) return;
+      var officeSaid = g.__thornswoodOffice.command(actorId, profileId, String(cmd.text || ''));
+      if (officeSaid) toProfile(profileId, officeSaid);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;
@@ -1326,8 +1426,8 @@
         var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
         toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
       }
-      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
-        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===5&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2],parts[4]],actorId,profileId,toProfile);
       }
       var characterApi=g.__thornswoodCharacter;
       if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
@@ -1347,8 +1447,8 @@
       if (!journalPayload || !journalPayload.every(function (x) { return typeof x === 'string'; }) ||
           !/^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[0]) ||
           !(journalPayload[1] === '' || /^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[1])) ||
-          journalPayload[2].length > 60 || journalPayload[3].length > 4000) {
-        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still in J.');
+          journalPayload[2].length > 60) {
+        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still on the page.');
         return;
       }
       if (!journals || !journals.writePageExact) {
@@ -1363,7 +1463,7 @@
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // Its length is the kind's (a letter 6, a haul 8, a parcel 9), and
       // submitBoard checks it, so it is read here whatever its length: a
       // count here as well left out the parcel, which no board could send
       // (#9818).
@@ -1380,7 +1480,9 @@
       if (!needCharacter()) return;
       var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
+      if (!postPayload || (postPayload[0] === 'notice' && postPayload.length !== 5) ||
+          (postPayload[0] === 'wanted' && typeof postPayload[5] !== 'boolean') ||
+          (postPayload[0] === 'job' && postPayload.length === 6 && !/^[A-Za-z0-9_-]{1,80}$/.test(String(postPayload[5]))) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
           ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
           (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
@@ -1519,6 +1621,21 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      What a dungeon container or body holds (#8989). Sent by the list's
+      Take, Take all and Close as /loot take, /loot all and /loot close;
+      nobody types it. The dungeon loot block answers it.
+    */
+    if (word === '/loot') {
+      var dungeonLoot = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonLoot;
+      if (!dungeonLoot || !dungeonLoot.command) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonLoot.command(parts, actorId, profileId, toProfile); } catch (eLoot) {
+        log('/loot threw:', eLoot);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -1687,6 +1804,30 @@
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var trapSaid = trapsApi.command(parts, actorId);
       if (trapSaid) { toProfile(profileId, trapSaid); }
+      return true;
+    }
+
+    /*
+      Fishing (fishing.ts): /fishing is the catch game's page and the rod's
+      plugin, never typed. /fishingspot places, takes away and lists the spots,
+      for staff.
+    */
+    if (word === '/fishing') {
+      var fishingApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFishing;
+      if (!fishingApi) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      var fishingSaid = fishingApi.command(parts, actorId);
+      if (fishingSaid) { toProfile(profileId, fishingSaid); }
+      return true;
+    }
+    if (word === '/fishingspot') {
+      var spotsG = typeof globalThis !== 'undefined' ? globalThis : this, spotRoles = spotsG.__thornswoodCommandRoles;
+      var spotStaff = spotsG.__thornswoodStaffPermissions ? spotsG.__thornswoodStaffPermissions.allows(profileId, 'world', 'staff')
+        : !!(spotRoles && spotRoles.staff && spotRoles.staff(profileId));
+      if (!spotStaff) { toProfile(profileId, 'Fishing spots are placed by staff.'); return true; }
+      if (!spotsG.__thornswoodFishingSpots) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      spotsG.__thornswoodFishingSpots.command(parts, actorId).forEach(function (line) { toProfile(profileId, line); });
       return true;
     }
 
@@ -1974,6 +2115,12 @@
             'Could not change the block.');
           soc.push(actorId); return true;
         }
+        // Mute all strangers on Online in the Esc menu: the state its button names.
+        var strangers = /^strangers (on|off)$/.exec(rest);
+        if (strangers) {
+          toProfile(profileId, soc.setStrangersOff(actorId, strangers[1] === 'on') ? 'Strangers muted.' : 'Strangers unmuted.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -2034,6 +2181,8 @@
           }
           return true;
         }
+        // Close on the window of a trade staff are watching.
+        if (verb === 'unwatch') { tr2.unwatch(actorId); return true; }
         var live = tr2.tradeOf(actorId);
         if (live || verb === 'cancel' || verb === 'agree' || verb === 'add' ||
             verb === 'remove' || verb === 'gold' || verb === 'pack' || verb === 'sale') {
@@ -2133,6 +2282,17 @@
       }
       if (!needCharacter()) { return true; }
       toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
+      return true;
+    }
+
+    // The wheel's slots are the character's (the emote slots block). Said
+    // back only when it was not kept: the wheel shows it otherwise.
+    if (word === '/emoteslot') {
+      var wheelSlots = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEmoteSlots;
+      if (!needCharacter()) { return true; }
+      if (!wheelSlots || !wheelSlots.put(actorId, parts[1], parts.slice(2).join(' '))) {
+        toProfile(profileId, 'That slot was not kept.');
+      }
       return true;
     }
 
@@ -2301,7 +2461,7 @@
       var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
         .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
         .replace(/\s+/g, ' ').trim().slice(0, 300);
-      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      if (!partyWords) { toProfile(profileId, '/p and what to say.'); return; }
       party.members.forEach(function (reader) {
         var readerActor = partyChat.actorForProfile(reader);
         if (!readerActor) return;
@@ -2309,6 +2469,25 @@
         if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
         toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
       });
+      return;
+    }
+
+    /*
+      A line to their own faction or business (Patrick, R68), as /p is to the
+      party. The office block picks the group, keeps the line and sends it to
+      everybody who may read it; what comes back is only why it did not go.
+    */
+    if (word === '/f' || word === '/b') {
+      if (!needCharacter()) { return; }
+      if (cmd.proven !== true) return;
+      var office = g.__thornswoodOffice;
+      if (!office || !staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Group chat is unavailable right now.'); return;
+      }
+      var groupWhy = office.sayTo(actorId, profileId, word === '/f' ? 'faction' : 'business',
+        String(cmd.text || '').replace(/^\s*\/[fb](?:\s+|$)/i, '')
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' '));
+      if (groupWhy) { toProfile(profileId, groupWhy); }
       return;
     }
 
@@ -2378,7 +2557,7 @@
                   'Part of the name is enough.');
         return;
       }
-      var found = findPlace(wanted);
+      var found = findPlace(wanted, actorId, profileId);
       if (!found.where) {
         toProfile(profileId, found.why);
         return;
@@ -2671,7 +2850,7 @@
           var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
           if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
-        toProfile(rpid, rline);
+        toProfile(rpid, rline, 'roll');
         rHeard++;
       }
       log('command: /roll', actorId.toString(16), spec, '=', total, 'heard by', rHeard);
@@ -2722,6 +2901,16 @@
       if (!tending || !tending.panel) { toProfile(profileId, 'Tending wounds is not running on this server.'); return; }
       var tended = tending.panel(actorId, parts.slice(1));
       if (tended) { toProfile(profileId, tended); }
+      return;
+    }
+
+    // Take the cuffs off, from the look prompt's key on a cuffed person
+    // (#10365). The work and every check are in the cuffs block.
+    if (word === '/uncuff') {
+      if (!needCharacter()) { return; }
+      var cuffsOff = g.__thornswoodCuffs;
+      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
       return;
     }
 
@@ -2999,7 +3188,7 @@
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, beastName: beastName };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and

@@ -37,7 +37,11 @@ Authored corpses are excluded from live encounters.
 A placement in a place no door people can use leads into is cut too (#7474):
 `reachable_places` walks the load doors from Tamriel and from each world a
 kept ride stops in, counting a door only when it is not deleted and does not
-start switched off, by its own flag or its enable parent. The Soul Cairn and
+start switched off, by its own flag or its enable parent. A way into a dungeon
+with tiers (`waysIn` in `game/data/dungeon-tiers.json`) leads into each tier's
+copy of the room as well, since the door panel puts people there, and a room
+that table names is a dungeon also where Skyrim's own location does not say so
+(Fort Dunstad). The Soul Cairn and
 its Boneyard are cut whatever door leads in (Patrick, 28 Nov 2026).
 The native eligibility filter excludes mannequins and permits retained vampires
 and their traders. Humans, profiles and connected identities are protected.

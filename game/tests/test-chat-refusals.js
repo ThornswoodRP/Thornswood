@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const GM = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 // The whole gamemode loads below, and it reads its tables from the folder it
@@ -48,7 +49,7 @@ const HOLD_OFF = { thornswoodRequirePass: false };
 let settings = Object.assign({}, HOLD_OFF);
 const properties = new Set();
 
-const mpBase = {
+const mp = standInEngine({
   get: function (id, prop) {
     if (id === 0 && prop === 'onlinePlayers') { return [ME]; }
     if (actors[id] && prop in actors[id]) { return actors[id][prop]; }
@@ -82,13 +83,6 @@ const mpBase = {
   makeProperty: function (name) { properties.add(name); },
   makeEventSource: function () {},
   clear: function () {},
-};
-const mp = new Proxy(mpBase, {
-  get: function (t, k) {
-    if (k in t) { return t[k]; }
-    if (typeof k === 'string' && /^on[A-Z]/.test(k)) { return undefined; }
-    return function () { return undefined; };
-  },
 });
 
 // ------------------------------------------- the voice service's two ends ---
@@ -194,8 +188,8 @@ if (loaded && pollTimer) {
   // the refusal is the answer and not the "not back in the world" hold.
   actors[0x15] = { profileId: OTHER, pos: [0, 0, 0], angle: [0, 0, 0],
                    worldOrCellDesc: CELL, inventory: { entries: [] } };
-  const online = mpBase.get;
-  mpBase.get = function (id, prop) {
+  const online = mp.get;
+  mp.get = function (id, prop) {
     if (id === 0 && prop === 'onlinePlayers') { return [ME, 0x15]; }
     return online(id, prop);
   };
@@ -228,7 +222,7 @@ if (loaded && pollTimer) {
   yes('while the admin, a playtester by design, can: ' + one(r), r.said.length === 2 && r.said[0] === "Gold × 5" && /^Given 5 Gold\.$/.test(r.said[1]));
   yes('the proved admin request adds exactly five gold to the actual pack',
       actors[ME].inventory.entries.some(function (entry) { return entry.baseId === 15 && entry.count === 5; }));
-  mpBase.get = online;
+  mp.get = online;
   // ------------------------- an unproven line runs nothing (#410, #1319) ---
   settings = { thornswoodPlaytesters: [PID], thornswoodRequirePass: true };
   r = send('/spawn troll');

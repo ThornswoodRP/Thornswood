@@ -379,11 +379,13 @@
     // the board, not for whoever is on shift.
     var told = 0, keptOut = 0;
     if (kind !== 'problem') {
-      var line = kind === 'help'
-        ? '[staff] ' + mine + ' asks for help at ' + (cell || 'somewhere unknown') +
-          (said ? ': ' + said : '.')
-        : '[staff] ' + mine + ' reported ' + about.name + ': ' + said +
-          ' (at ' + (cell || 'somewhere unknown') + ')';
+      // The place in words, as the staff page names it; the cell's own
+      // reference where no name is known.
+      var named = '';
+      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell) || '') : ''; } catch (e) { named = ''; }
+      var line = (kind === 'help' ? '[Help] ' + mine + ': ' + (said ? said + ' ' : '')
+                                  : '[Report] ' + mine + ': ' + about.name + ': ' + said + ' ') +
+        '(' + (named || cell || 'somewhere unknown') + ')';
       for (var i = 0; i < people.length; i++) {
         var p = people[i];
         if (p.profileId === profileId) { continue; }

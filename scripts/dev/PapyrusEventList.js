@@ -69,13 +69,26 @@ const FILES = {
 const STANDARD_DIR = 'skymp5-server/standard_scripts';
 const DATA_PEX_DIR = 'skymp5-scripts/pex';
 const SERVER_CPP = 'skymp5-server/cpp';
+// Game natives that put a bounty on somebody, jail them, report a crime or
+// take a bounty off. A script that calls one the server has not registered
+// does nothing there, so the record says which of them it has (#8866).
+const BOUNTY_NATIVES = ['ModCrimeGold', 'PayCrimeGold', 'PlayerPayCrimeGold', 'SendAssaultAlarm',
+  'SendPlayerToJail', 'SendStealAlarm', 'SendTrespassAlarm', 'SetCrimeGold', 'SetCrimeGoldViolent'];
+// Where a native is registered: a script class by AddMethod or AddStatic,
+// which IPapyrusClass.h hands to RegisterFunction, a script class that calls
+// RegisterFunction itself (registeredDirectly), and the gamemode's own.
+const REGISTERS = ['AddMethod(', 'AddStatic(', 'RegisterFunction('];
+const REGISTER_FILES = {
+  helper: 'skymp5-server/cpp/server_guest_lib/script_classes/IPapyrusClass.h',
+  addon: 'skymp5-server/cpp/addon/ScampServer.cpp',
+};
 // The searches readClient and readServer make, read together up front.
 const SEARCHES = [
   ['blockPapyrusEvents(false)', 'skymp5-client/src'],
   ['SendPapyrusEvent', SERVER_CPP],
   ['AddObject(', SERVER_CPP],
   ['disableVanillaScriptsInExterior', 'skymp5-server'],
-];
+].concat(REGISTERS.map(function (n) { return [n, SERVER_CPP]; }));
 
 // ------------------------------------------------------------- reading git --
 
@@ -503,9 +516,80 @@ function readServer(src) {
     forwards: forwards,
     dropsByName: sortedUnique(drops),
     exterior: exterior,
+    bountyNatives: readBountyNatives(src),
     loads: { builtIn: builtIn, dataScripts: dataScripts, foldersSetting: foldersSetting },
     storageFingerprint: fingerprint(storage),
     attachFingerprint: fingerprint(attachCode + '\n' + forwardCode),
+  };
+}
+
+// The names a script class hands to RegisterFunction itself, as PapyrusActor.cpp
+// does for the CritStage properties (fork #450). The name is written out in the
+// call, or it is the variable of a for loop round the call that goes over a
+// list of names written out in the loop. Any other name stops the reader.
+function registeredDirectly(code, file) {
+  const loops = [];
+  const head = /\bfor\s*\(([^(){};:]*):\s*\{([^{}]*)\}\s*\)\s*\{/g;
+  let m;
+  while ((m = head.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    const body = braceBody(code, open);
+    if (body === null) { throw new Error(file + ': a loop over script function names does not close'); }
+    // A list with anything in it but written out names is not a list of names.
+    const items = m[2].trim().replace(/,$/, '').split(',').map(function (n) { return /^"([^"\\]+)"$/.exec(n.trim()); });
+    if (items.indexOf(null) >= 0) { continue; }
+    loops.push({
+      variable: m[1].trim().split(/[\s*&]+/).pop(), names: items.map(function (n) { return n[1]; }),
+      from: open, to: open + body.length,
+    });
+  }
+  const names = [];
+  const call = /\bRegisterFunction\s*\(/g;
+  while ((m = call.exec(code)) !== null) {
+    const start = m.index + m[0].length;
+    const script = firstArg(code, start);
+    const comma = script === null ? -1 : code.indexOf(',', code.indexOf(script, start) + script.length);
+    const name = comma < 0 ? null : firstArg(code, comma + 1);
+    const written = /^"([^"\\]+)"$/.exec(name || '');
+    if (written) { names.push(written[1]); continue; }
+    // The innermost loop with that variable is the one the name comes from.
+    const from = loops.filter(function (l) { return l.variable === name && m.index > l.from && m.index < l.to; }).pop();
+    if (!from) { throw new Error(file + ': a script function is registered under a name this cannot read'); }
+    from.names.forEach(function (n) { names.push(n); });
+  }
+  return names;
+}
+
+// Which of BOUNTY_NATIVES the server has registered. A registration whose name
+// is not written out, or one made somewhere new, stops the reader.
+function readBountyNatives(src) {
+  const files = sortedUnique([].concat.apply([], REGISTERS.map(function (n) { return src.grepFiles(n, SERVER_CPP); })));
+  src.read(files);
+  const registered = [];
+  let seen = 0;
+  files.forEach(function (file) {
+    if (file === REGISTER_FILES.helper) { return; }
+    const code = stripComments(src.show(file));
+    if (file !== REGISTER_FILES.addon) {
+      registeredDirectly(code, file).forEach(function (n) { registered.push(n.toLowerCase()); });
+    }
+    const re = /\bAdd(?:Method|Static)\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,/g;
+    const calls = (code.match(/\bAdd(?:Method|Static)\s*\(/g) || []).length;
+    let m, read = 0;
+    while ((m = re.exec(code)) !== null) {
+      // A property is registered as "get Value", with a space in it.
+      const name = /^"([^"\\]+)"$/.exec(m[2]);
+      if (!name) { break; }
+      read++;
+      registered.push(name[1].toLowerCase());
+    }
+    if (read !== calls) { throw new Error(file + ': a script function is registered under a name this cannot read'); }
+    seen += read;
+  });
+  if (!seen) { throw new Error('no script function is registered in ' + SERVER_CPP + ' any more'); }
+  return {
+    asked: BOUNTY_NATIVES.slice(),
+    registered: BOUNTY_NATIVES.filter(function (n) { return registered.indexOf(n.toLowerCase()) >= 0; }),
   };
 }
 
@@ -568,7 +652,7 @@ function forkPart(rec) {
     },
     server: {
       sends: s.sends, attachesTo: s.attachesTo, objectSends: s.objectSends, forwards: s.forwards,
-      dropsByName: s.dropsByName, exterior: s.exterior,
+      dropsByName: s.dropsByName, exterior: s.exterior, bountyNatives: s.bountyNatives,
       loads: {
         builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts,
         foldersSetting: (s.loads || {}).foldersSetting,
@@ -613,7 +697,9 @@ const NOTE = 'The fork\'s Papyrus event list, both halves, read out of the fork\
   'the server\'s own Papyrus machine is sent, and which scripts it can load and what it attaches them to ' +
   '(attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; ' +
   'objectSends: the events each of those is sent by name; forwards: the kinds a reference\'s or an actor\'s ' +
-  'events are passed on to, all but the names in except). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
+  'events are passed on to, all but the names in except). bountyNatives: the game\'s functions that add, report ' +
+  'or pay off a crime (asked), and which of them the server has (registered); a script that calls one it does ' +
+  'not have does nothing there (issue #8866). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
   'loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork\'s: they are ' +
   'the "archives" and "scriptFolders" settings Thornswood writes. exterior.on false with nothing else: the ' +
   'fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. ' +

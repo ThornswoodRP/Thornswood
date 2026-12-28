@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
-  noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
+  listText, listTime, noComments, pageHtml, pageMarkdown, readLines, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -28,13 +28,12 @@ const DOCS = {
 /* The hub's boards (Active Issues, Suggestions, Archive and Patrick's to do)
    went in #4359, with their editor and their save.
 
-   KNOWN ISSUES AND THE ROADMAP ARE NOT BOARDS ANY MORE (#3140). Both were
-   typed here, and both went stale: the known board kept NPC behaviour #504
-   had fixed, and the roadmap called the emote wheel unstarted while it
-   shipped. Patrick: build them from the board's labels. The bot, which reads
-   the issue board for #known-issues, writes both into data/from-bot/lists.json
-   and the site draws them from there (THE KNOWN ISSUES PAGE AND THE ROADMAP,
-   below). */
+   KNOWN ISSUES IS NOT A BOARD ANY MORE (#3140). It was typed here and went
+   stale: it kept NPC behaviour #504 had fixed. The bot, which reads the issue
+   board for #known-issues, writes it into data/from-bot/lists.json and the
+   site draws it from there (THE KNOWN ISSUES PAGE, below). The roadmap is a
+   written page of the team's own list, not the issue board's (Patrick,
+   23 Dec 2026, #10150; site/lib/roadmap.js). */
 
 /* Who may see what. 'member' is the password, 'admin' is Discord (the
    access.admin pair), 'staff' is every access.dev role. The server decides
@@ -46,7 +45,7 @@ const DOCS = {
    instead, so a playtester never needs this page at all and the gate can be
    one role check rather than two tiers. */
 /* Hub trimmed (#433): Gallery (uploads), Sessions, Linked Accounts, Inbox.
-   Issue boards, tests, help, roadmap, news, link, archive, todo left the hub.
+   Issue boards, tests, help, news, link, archive, todo left the hub.
    Public /known /help /roadmap /news stay as PUBLIC_PAGES. */
 /* The Gallery page is 'staff' rather than 'admin' (#742). Every gallery door
    it calls asks for w.dev, so a Gamemaster, Moderator or Loremaster could
@@ -62,8 +61,8 @@ const DOCS = {
    every staff role's in the game, so they are on the site; its server log
    is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
-  uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff', live: 'staff'
+  uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin',
+  ledger: 'admin', live: 'staff', roadmap: 'admin'
 };
 
 /* The public front lives at / and needs no password. The working area moved
@@ -120,7 +119,7 @@ const BLURB = {
   '/known':     ['Known issues', 'What is broken right now that the team already knows about, each one on the board to be fixed. Read this before reporting anything.'],
   '/help':      ['Help', 'Installing, the collection, LOAD ORDER ERROR, and where the logs are.'],
   '/downloads': ['Download', 'What you need, the installer, and the collection in Vortex.'],
-  '/roadmap':   ['Roadmap', 'What is being worked on and roughly in what order.'],
+  '/roadmap':   ['Roadmap', 'What the team is working on now and what comes later, in order.'],
   '/news':      ['Every release', 'What changed, newest first. The same list the launcher shows.'],
   '/report':    ['Report a problem', 'Something broken, or an idea, with no account needed. Or somebody behaving badly, signed in.'],
   '/gallery':   ['From the world', 'Pictures taken by people playing.'],
@@ -233,8 +232,8 @@ function fillPage(html, body) {
   return html
     .replace(/<div id="landing">[\s\S]*?<\/div><!-- \/landing -->/,
              () => '<div id="landing" hidden></div><!-- /landing -->')
-    .replace('<div class="page" id="page" hidden><div class="wrap" id="pagebody"></div></div>',
-             () => '<div class="page" id="page"><div class="wrap" id="pagebody">' + body + '</div></div>')
+    .replace('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>',
+             () => '<div id="page"><div class="pgw" id="pagebody">' + body + '</div></div>')
     .replace('<title>Thornswood</title>',
              () => '<title>' + (name ? name + ' · Thornswood' : 'Thornswood') + '</title>');
 }
@@ -243,7 +242,7 @@ function fillPage(html, body) {
 /* The addresses that are a markdown page. The same list as PAGES in
    home.html, and site/tests/test-site-render.js checks that the two agree. */
 const MD_PAGES = ['/world', '/rules', '/join', '/credits', '/classes',
-                  '/known', '/help', '/privacy', '/terms', '/cookies'];
+                  '/known', '/help', '/roadmap', '/privacy', '/terms', '/cookies'];
 const MARKED = 'marked-12.0.2.min.js';
 let renderMd = null;
 try { renderMd = makePageRenderer(require(path.join(PUBLIC, MARKED))); }
@@ -263,35 +262,29 @@ function pageHtml(md) {
   return '<pre class="pre-wrap">' + escAttr(md) + '</pre>';
 }
 /*
-  THE KNOWN ISSUES PAGE AND THE ROADMAP, FROM THE ISSUE BOARD (#3140).
+  THE KNOWN ISSUES PAGE, FROM THE ISSUE BOARD (#3140).
 
-  Both used to be boards typed into the hub, and both went stale. Now the
-  bot builds them from the board each time it reads it for #known-issues
-  (bot.py, "the site's known issues and roadmap") and writes them into
-  data/from-bot/lists.json:
+  It used to be a board typed into the hub, and it went stale. Now the bot
+  builds it from the board each time it reads it for #known-issues
+  (bot_known.py) and writes it into data/from-bot/lists.json:
 
     { at: when the bot read the board,
-      known: [{ title, text, where: ['Main', 'Dev'] }],
-      roadmap: { lanes: [{ name, rows: [{ title, text }] }] } }
+      known: [{ title, text, where: ['Main', 'Dev'] }] }
 
   known is the #known-issues forum's list, word for word: an open issue
   labelled Main Findings or Dev Findings whose fix has not landed, in the
-  words of its last "Known issue:" comment. roadmap is every open issue
-  labelled roadmap: now, next or later, in that lane, in the words of its
-  last "Roadmap:" comment; there is no Done lane (Patrick, 26 Oct).
+  words of its last "Known issue:" comment.
 
-  These two turn the file into what /known (and /api/page/known) and /roadmap
-  (and /api/roadmap) serve. A part the file does not hold, or a file that is
-  not there or will not read, is said on the page as not read, never drawn as
-  an empty list: an empty list says nothing is broken. The time of the read is
-  on both pages, so a bot that stopped writing shows as an old date.
+  This turns the file into what /known (and /api/page/known) serves. A list
+  the file does not hold, or a file that is not there or will not read, is
+  said on the page as not read, never drawn as an empty list: an empty list
+  says nothing is broken. The time of the read is on the page, so a bot that
+  stopped writing shows as an old date.
 */
 // ==== thornswood lists ====
 const KNOWN_INTRO = 'What is broken right now that the team already knows about. Each one is\n' +
   'on the issue board to be fixed, and comes off this page as soon as work on\n' +
   'it is merged.';
-const ROADMAP_INTRO = 'What is being built and roughly in what order. Nothing here has a date on it, because a date would be a guess.\n\n' +
-  'Things move up this list when somebody starts on them, not when they are announced.';
 const LIST_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "26 Oct 2026, 8:05 AM UTC", or null for a time that will not read.
 function listTime(at) {
@@ -332,40 +325,83 @@ function knownMarkdown(lists) {
   out.push('*Read from the issue board ' + at + '.*');
   return out.join('\n') + '\n';
 }
-// The roadmap as /api/roadmap hands it to the front page and /roadmap draws
-// it: its intro, a section per lane (columns What and Where it stands, so a
-// lane reads like the board it replaced), when it was read, and unread when
-// the file held no roadmap.
-function roadmapBoard(lists) {
-  const at = listTime(lists && lists.at);
-  const rm = lists && lists.roadmap && Array.isArray(lists.roadmap.lanes) ? lists.roadmap : null;
-  const board = { intro: ROADMAP_INTRO, sections: [], at: at || '', unread: !rm || !at };
-  if (board.unread) return board;
-  rm.lanes.forEach((lane, i) => {
-    if (!lane || !listText(lane.name)) return;
-    board.sections.push({
-      id: 'lane' + i, name: listText(lane.name), note: '',
-      columns: [{ id: 'what', name: 'What' }, { id: 'where', name: 'Where it stands' }],
-      rows: (Array.isArray(lane.rows) ? lane.rows : []).filter((r) => r && listText(r.title)).map((r, j) => ({
-        id: 'lane' + i + 'r' + j, done: false,
-        cells: { what: listText(r.title), where: listText(r.text) } }))
-    });
-  });
-  return board;
-}
 // ==== end thornswood lists ====
+
+/*
+  THE LORE TIMELINE ON THE WORLD PAGE (#8112).
+
+  Patrick's dungeon design, 6 Dec 2026: "Whatever happens in these dungeons
+  is added to the lore timeline." The game server keeps the timeline: every
+  tier 5 dungeon, a Legend, that opens and every one that is cleared, oldest
+  first, and writes it whole into its data folder as lore-timeline.json
+  (legends.ts in the gamemode): { at, entries: [{ at, date, line }] }, the
+  date by the game's calendar and the line in words, naming nobody. The
+  world page shows it under its own heading, above the Accord, newest first.
+  No file yet is the world before any Legend opened, and says so; a file
+  that will not read is said as not read, never drawn as an empty timeline.
+*/
+// ==== thornswood lore timeline ====
+const LORE_HEAD = '## Legends of the age';
+const LORE_INTRO = 'The tier 5 dungeons, the Legends, as they open and as they are cleared. A Legend that is\n' +
+  'cleared stays cleared, and another opens in its place.';
+function loreText(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+// The section's markdown out of the timeline file's text (null: no file).
+function loreMarkdown(text) {
+  const out = [LORE_HEAD, '', LORE_INTRO, ''];
+  if (text === null) {
+    out.push('No Legend has opened yet.');
+    return out.join('\n') + '\n';
+  }
+  let doc = null;
+  try { doc = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { doc = null; }
+  const entries = doc && Array.isArray(doc.entries) ? doc.entries : null;
+  if (!entries) {
+    out.push('The timeline could not be read from the game server just now. Try again in a few minutes.');
+    return out.join('\n') + '\n';
+  }
+  const rows = entries.filter((e) => e && loreText(e.date) && loreText(e.line));
+  if (!rows.length) out.push('No Legend has opened yet.');
+  for (let i = rows.length - 1; i >= 0; i--) {
+    out.push('- **' + loreText(rows[i].date).replace(/[*_`\[\]<>]/g, '') + '.** ' +
+      loreText(rows[i].line).replace(/[*_`\[\]<>]/g, ''));
+  }
+  return out.join('\n') + '\n';
+}
+// The world page with the timeline put in above the Accord, or at the end.
+function worldWithLore(world, lore) {
+  const at = world.indexOf("<a id='accord'></a>");
+  if (at < 0) return world.replace(/\s*$/, '\n\n') + lore;
+  return world.slice(0, at) + lore + '\n' + world.slice(at);
+}
+// ==== end thornswood lore timeline ====
+function readLore() {
+  try { return fs.readFileSync(cfg.loreFile, 'utf8'); }
+  catch (e) {
+    if (e && e.code === 'ENOENT') return null;
+    console.error('[thornswood-docs] could not read the lore timeline in ' + cfg.loreFile + ': ' + e.message);
+    return '';
+  }
+}
 
 // A written page's markdown, or null. Help lives in the data folder with the
 // other documents, not under site; Known Issues is written from the issue
-// board, by way of the bot's lists.json (#3140).
+// board, by way of the bot's lists.json (#3140). The world page carries the
+// lore timeline the game server writes (#8112).
 function pageMarkdown(name) {
   if (name === 'known') {
     try { return forMode(knownMarkdown(readLists()), cfg.open); } catch (e) { return null; }
   }
+  if (name === 'roadmap') {
+    const list = roadmapNow();
+    return list && roadmapMarkdown(list);
+  }
   const dir = PUBLIC_DOCS.indexOf(name) >= 0 ? DATA : SITE;
   const file = path.join(dir, name + '.md');
   if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
-  try { return forMode(fs.readFileSync(file, 'utf8'), cfg.open); } catch (e) { return null; }
+  let md;
+  try { md = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+  if (name === 'world') md = worldWithLore(md, loreMarkdown(readLore()));
+  try { return forMode(md, cfg.open); } catch (e) { return null; }
 }
 
 // The hints and lore lines (#3147): data\site\lines.md is the one copy of
@@ -559,3 +595,4 @@ Object.assign(module.exports, { AGE_PAGES, BLURB, DOCS, escAttr, LEVEL,
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
 const { readLists } = require('./store');
+const { roadmapMarkdown, roadmapNow } = require('./roadmap');

@@ -32,9 +32,10 @@ people's attackStart plays 1HM_AttackRight with a sword in the right hand
 (iRightHandType 1) and 2HM_AttackRightNPC with a greatsword (5), each with
 walking and running forms of the same timing, and an attack within the
 combo window of the one before plays its left-handed follow-up. A server
-NPC's swing is a first swing by a third person NPC, not sneaking, with
-nothing in its left hand (NPC_VALUES), for what is in its right hand
-(HANDS). So the graph is walked from its root with those values: a selector
+NPC's swing is a first swing by a third person NPC, not sneaking
+(NPC_VALUES), for what is in its right hand (HANDS) and nothing in its left,
+unless the weapon takes both hands: the game then sets iLeftHandType to that
+weapon as well (hand_values). So the graph is walked from its root with those values: a selector
 or a state machine's start state bound to one of them takes that child or
 state, any other state machine may be in any of its states. The attack's
 transitions are those of the machines the walk reaches (from a state the
@@ -66,9 +67,20 @@ with its animation index, playback speed, crop at the start and the end, and
 its triggers ("HitFrame:0.633333"), then each animation's length. A clip's
 length is the animation's, less the crops, over the speed; a trigger's time
 is from the clip's start, over the speed.
+
+THE TABLE (event_rows, find_projects, Archives). Build-AttackTimings.py
+reads every project this way and writes, for each attack event, a row per
+hand the engine looks up (or "any" when every hand plays it alike).
 """
+import os
 import re
 import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import bsa  # noqa: E402
 
 SINGLEFILE = 'meshes\\animationdatasinglefile.txt'
 # The events that start an attack: attackStart, attackStart_Bite1,
@@ -77,13 +89,22 @@ ATTACK_EVENT = re.compile(r'^(?!attackwin)(attack|bash)[a-z0-9_]*start', re.IGNO
 TO_NESTED = 0x2000
 DISABLED = 0x20
 # How the game's graph sees a server NPC swinging: third person, not the
-# player, not sneaking, not a beast race, nothing in its left hand.
+# player, not sneaking, not a beast race, and nothing in its left hand until
+# hand_values puts a weapon that takes both there.
 NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0}
 # iRightHandType, as the game sets it for what is in the right hand. The
 # engine's weapon kinds (WEAP DNAM) are the same numbers up to the bow and
 # the staff; its crossbow (9) is the game's 12.
 HANDS = {0: 'fists', 1: 'sword', 2: 'dagger', 3: 'waraxe', 4: 'mace', 5: 'greatsword', 6: 'battleaxe',
          7: 'bow', 8: 'staff', 12: 'crossbow'}
+# The weapons held in both hands. The game notes a worn item under each hand
+# its equip slot (WEAP ETYP) contains, and sets iLeftHandType and
+# iRightHandType from the two, so one of these is in both (Actor's graph
+# variables, SkyrimSE.exe 1.6.1170). Every greatsword, battleaxe, bow and
+# crossbow of the game's masters has the slot BothHands; no staff has. The
+# people's bash picks its clip by iLeftHandType, so read with nothing there an
+# archer's bash was the one-handed 0.27 s, not the bow's 0.83 s (#10192).
+BOTH_HANDS = {5, 6, 7, 12}
 WEAPON_SPEED = 'weaponSpeedMult'
 # Hit frames of the forms of one attack (standing, walking, running) agree
 # to within a frame at 30 frames a second.
@@ -543,13 +564,17 @@ def swing(played, clips):
             'clips': sorted({n for n, _s, _t in swings})}
 
 
+def hand_values(hand):
+    """The graph's variables for a server NPC holding hand (HANDS)."""
+    return dict(NPC_VALUES, iRightHandType=hand, iLeftHandType=hand if hand in BOTH_HANDS else 0)
+
+
 def swings(project, root, event, clips):
     """{hand: swing(...) or a reason} of the event for each hand in
     HANDS, as a server NPC swings it."""
     out = {}
     for hand in HANDS:
-        values = dict(NPC_VALUES, iRightHandType=hand)
-        out[hand] = swing(first_swing(project, root, event, values), clips)
+        out[hand] = swing(first_swing(project, root, event, hand_values(hand)), clips)
     return out
 
 
@@ -608,3 +633,121 @@ def timing(clip):
     hits = [round((t - start) / speed, 4) for ev, t in clip['triggers'] if ev.lower() == 'hitframe']
     stops = [round((t - start) / speed, 4) for ev, t in clip['triggers'] if ev.lower() == 'attackstop']
     return {'length': round(length, 4), 'hits': hits, 'stop': min(stops) if stops else None}
+
+
+class Archives:
+    """Every file under meshes in the archives of a Data folder, read a
+    folder at a time when asked for. An archive later in name order does not
+    replace an earlier one's file: the first holds it. say(archive, count or
+    the reason it could not be read) is told of each archive."""
+
+    def __init__(self, data, say=lambda archive, got: None):
+        self.data = data
+        self.where = {}
+        self.folders = {}
+        for archive in sorted(n for n in os.listdir(data) if n.lower().endswith('.bsa')):
+            try:
+                entries = bsa.names(os.path.join(data, archive))
+            except Exception as e:  # said, not hidden
+                say(archive, 'could not be read: %s' % e)
+                continue
+            say(archive, len(entries))
+            for name in entries:
+                key = norm(name)
+                if key.startswith('meshes\\'):
+                    self.where.setdefault(key, (archive, name))
+
+    def read(self, key):
+        key = norm(key)
+        if key not in self.where:
+            return None
+        archive, name = self.where[key]
+        folder = norm(name).rsplit('\\', 1)[0]
+        if (archive, folder) not in self.folders:
+            self.folders[(archive, folder)] = {
+                norm(k): v for k, v in bsa.read(os.path.join(self.data, archive), folder).items()}
+        return self.folders[(archive, folder)].get(key)
+
+
+def root_behaviour(raw):
+    """The behaviour file a character file starts in, as its string data
+    names it."""
+    _v, objects, body, local, _g = packfile(raw)
+    for start, size, cls in objects:
+        if cls != 'hkbCharacterStringData':
+            continue
+        for src, dst in sorted(local):
+            if start <= src < start + size:
+                text = cstring(body, dst)
+                if text and text.lower().endswith('.hkx') and 'behavior' in text.lower():
+                    return text
+    return None
+
+
+def find_projects(store, projects):
+    """Each project of the animation data that has clips, as (name, info,
+    where), where is {'folder', 'file', 'character', 'root'} or the reason
+    it was not found. The project file is the one beside which its character
+    file is: DefaultMale.hkx is both the project, in actors\\character, and
+    the character, in actors\\character\\characters. file is the project
+    file's path under meshes, as a race's record names its behaviour graph
+    (RACE NAM3: Actors\\Character\\DefaultMale.hkx), in lower case."""
+    by_name = {}
+    for key in store.where:
+        if key.startswith('meshes\\actors\\') and key.endswith('.hkx'):
+            by_name.setdefault(key.rsplit('\\', 1)[1], []).append(key)
+    for name, info in projects.items():
+        if not info['clips']:
+            continue
+        base = name[:-4] if name.lower().endswith('.txt') else name
+        character = next((f for f in info['files'] if norm(f).split('\\')[0].startswith('character')
+                          and not norm(f).startswith('character assets')), None)
+        found = [k for k in by_name.get(base.lower() + '.hkx', [])
+                 if character and joined(k.rsplit('\\', 1)[0], character) in store.where]
+        if len(found) != 1:
+            yield name, info, '%d project files named %s.hkx under meshes\\actors with its character file %s beside them' % (
+                len(found), base, character or '(none listed)')
+            continue
+        folder = found[0].rsplit('\\', 1)[0]
+        craw = store.read(joined(folder, character))
+        yield name, info, {'folder': folder, 'file': found[0][len('meshes\\'):], 'character': character,
+                           'root': root_behaviour(craw) if craw else None}
+
+
+def behaviour_files(files):
+    """The behaviour files of a project's list: every file it lists but its
+    character files and their assets (find_projects). Most projects keep
+    them in Behaviors, the wolf's in "Behaviors Wolf", which until the trial
+    content build of 23 Dec 2026 was passed over, so the wolf, the fox and
+    the death hound had no timing and would never have swung (#8986)."""
+    return [f for f in files if not norm(f).split('\\')[0].startswith('character')]
+
+
+def attack_events(project, files):
+    """{event in lower case: the event as the graphs spell it} of every
+    attack event a transition in the project's behaviour files answers."""
+    events = {}
+    for f in behaviour_files(files):
+        graph = project.behaviour(f)
+        for event in graph.events if graph is not None else []:
+            if event and ATTACK_EVENT.search(event) and graph.transitions(event):
+                events.setdefault(event.lower(), event)
+    return events
+
+
+def event_rows(by_hand):
+    """The rows of an event the engine looks up, from swings(): {hand name:
+    {'length', 'hits', 'speed'}} for each hand with a swing, or {'any': ...}
+    when every hand has the same one; and {hand name: reason} of the hands
+    with none."""
+    timed = {h: r for h, r in by_hand.items() if not isinstance(r, str)}
+    untimed = {HANDS[h]: r for h, r in by_hand.items() if isinstance(r, str)}
+
+    def row(r):
+        return {'length': r['length'], 'hits': r['hits'], 'speed': r['speed']}
+
+    rows = [row(r) for r in timed.values()]
+    if len(timed) == len(HANDS) and all(r == rows[0] for r in rows):
+        return {'any': rows[0]}, untimed
+    return {HANDS[h]: row(r) for h, r in timed.items()}, untimed
+

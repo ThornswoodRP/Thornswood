@@ -58,7 +58,7 @@ const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var
 const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
-const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
+const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('seatTitle'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
                     fnSrc('settleWhere'), fnSrc('staffRecord')];
 
 yes('the office readers are in the gamemode, each once', readerSrc.every(function (s) { return !!s; }));
@@ -249,9 +249,9 @@ if (evictBlock !== null) {
       /'\/evict', '\/rent',/.test(code) && /'\/office',/.test(code) && !/'\/box'/.test(code));
   yes('and the dispatcher hands /office and /evict to the property block',
       /word === '\/office'/.test(code) && /word === '\/evict'/.test(code));
-  yes('the roles are read from outside, and the register keeps only which character holds an office: no stewards register, no guards or seats',
+  yes('the roles are read from outside, and the register keeps only the cells and which character holds an office: no stewards register, no guards or seats',
       /g\[onRecord \? '__thornswoodOfficesOnRecord' : '__thornswoodOffices'\]/.test(code) && !/claims: claims, stewards: stewards/.test(code) &&
-      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held,cellTimes:law\.cellTimes\|\|\{\} \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
+      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held, cellTimes: law\.cellTimes, cellBy: law\.cellBy, cellIn: law\.cellIn \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
   yes('__thornswoodOffices is defined on the door loader (not only read), and the Jarl answer that came before it is gone',
       /__thornswoodOffices = function\s*\(/.test(code) && !/__thornswoodIsJarl/.test(code));
   yes('no office is on the character any more: nothing writes or reads s.office',

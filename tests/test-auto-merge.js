@@ -87,6 +87,13 @@ const worker = { author: { login: 'thornswood-workers' }, headRefName: 'claude/y
 for (const f of ['.github/workflows/build-pr.yml', 'scripts/vps/gate/GateRules.ps1', 'scripts/vps/gate/verbs.json', 'scripts/release/nexus-verbs.json', 'scripts/ops/Reset-Npcs.ps1']) {
   yes('5 one that changes ' + f + ', not Patrick\'s, stays off', !on5(pr(30, Object.assign({}, worker, { paths: ['README.md', f] }))));
 }
+// #9769: the deploy gate sends this whole bundle, including data. A
+// change to any one input on its own must reach the same hold as the verb.
+for (const file of ['bot/Apply-Discord.py', 'bot/content.py', 'bot/trust.py', 'bot/staff-channel.txt',
+  'bot/factions.json', 'site/data/site/join.md', 'site/data/site/rules.md', 'lore/factions.md']) {
+  yes('5 a change to ' + file + ' alone stays off the queue',
+    !on5(pr(30, Object.assign({}, worker, { paths: [file] }))));
+}
 // #5726: Grant-BoxKey puts on the box the key main carries in
 // scripts/vps/box-keys/, so a change there is held like the script.
 yes('5 the verb lists\' reads are read too: Grant-BoxKey reads scripts/vps/box-keys/', scripts.indexOf('scripts/vps/box-keys/') >= 0);
@@ -221,7 +228,7 @@ function fake(pages, refuse) {
     (code_.match(/secrets\.\w+/g) || []).every(x => x === 'secrets.PIN_APP_KEY'));
   yes('4 it runs the script with the App\'s token, never the run\'s own (whose queue entries start no checks)',
     /\n        env:\n          GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Auto-Merge\.js\n/.test(wf) && !/github\.token/.test(sweepJob));
-  yes('4 one at a time, the newest wins', /\nconcurrency:\n  group: auto-merge\n  cancel-in-progress: true\n/.test(wf));
+  yes('4 one at a time, and a new run never cancels one that waits for a runner', /\nconcurrency:\n  group: auto-merge\n  cancel-in-progress: false\n/.test(wf));
   // ---- 5. the sweep reads every file
   const many = pr(40, { author: { login: 'thornswood-workers' }, files: { nodes: [{ path: 'README.md' }], pageInfo: { hasNextPage: true, endCursor: 'c1' } } });
   f = fake([[many, pr(41, { files: { nodes: [{ path: 'README.md' }], pageInfo: { hasNextPage: false } } })]]);

@@ -28,6 +28,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const TABLES = require('../../tests/gamemode-tables.js');
@@ -73,7 +74,7 @@ const POTION = '3eadd:Skyrim.esm';     // Potion of Minor Healing
 
 function rig() {
   const needs = {}, bars = {}, down = {}, dead = {}, writes = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -86,7 +87,7 @@ function rig() {
       if (key === 'percentages') { writes.push(id); bars[id] = JSON.parse(JSON.stringify(v)); return; }
       needs[id] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const hurt = {
     exposed: function () { return false; },
     read: function (id) { return { down: down[id] ? { at: 1, until: 2 } : null }; }

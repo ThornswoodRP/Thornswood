@@ -26,8 +26,7 @@
   the first turn after they leave.
 
   The part "saves" goes last, here: the roster's row and the take counts
-  (the books part takes when they last left), the starting purse mark
-  (deleted-purse-marks.json), then each character's record is deleted
+  (the books part takes when they last left), then each character's record is deleted
   (ObjectReference.Delete, which leaves the record holding only its form id
   and the deletion mark, the engine's #9567) and the character taken out of
   the world (destroyActor), after every other part has read the world with
@@ -61,6 +60,8 @@
               trade carts block, #3158)
     books     members, their book chat, books they own, when they last left
               (the books)
+    courts    a title, a rank and the time on shift in a hold's court (the
+              courts block)
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
@@ -182,7 +183,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -222,26 +223,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
   }
   /*
-    Whether the world holds a form at this id now, from the engine's own
-    answer (#5036). mp.get reaches WorldState::GetFormAt, which throws
-    exactly "Form with id 0x<id> doesn't exist" for an id it does not hold,
-    and "Form with id 0x<id> is not <type> (actually it is <type>)" for one
-    it holds as another kind of form; ScampServer::Get passes either on
-    word for word. Those two are answers. Any other throw is not one: it is
-    thrown on, so the list is not read this start rather than an id being
-    taken for nobody's.
+    Whether the world holds a form of any kind at this id now (#5036), as
+    the engine says it (hasForm), with no error in the server's log for an
+    id nobody holds (#10195). A throw is no answer: it is thrown on, so the
+    list is not read this start rather than an id being taken for nobody's.
   */
-  function formHeld(n) {
-    var gone = "Form with id 0x" + n.toString(16) + " doesn't exist";
-    var other = 'Form with id 0x' + n.toString(16) + ' is not ';
-    try { mp.get(n, 'profileId'); return true; }
-    catch (e) {
-      var said = String((e && e.message) || e);
-      if (said === gone) { return false; }
-      if (said.indexOf(other) === 0) { return true; }
-      throw e;
-    }
-  }
+  function formHeld(n) { return mp.hasForm(n); }
 
   // The list's shape, field by field. A profile that is not a whole number
   // above 0, an actor that is not a runtime form id (isFormId), or a done mark
@@ -401,23 +388,17 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     it: it is let go on the first turn after they leave. A part whose block
     is not running, or whose write did not take, leaves the profile on the
     queue, said once, and only the parts not yet done run on a later turn.
-    Starting purses: a character that had one is marked in
-    deleted-purse-marks.json before it goes, as server-log.js did, so its
-    account is not paid again (the spoils block).
-
     The log says counts and nothing else: never a name, a profile or a form
     id.
   */
   /*
     The part 'saves' for some profiles, last: the roster's row, the take
-    counts, the starting purse mark, then each character's record deleted
+    counts, then each character's record deleted
     and the character out of the world. Answers null when all of it is done,
     or what it waits on. Each step that took is kept in done, so a later turn
     runs only the rest.
   */
   function charactersGo(pids, done) {
-    var spoils = g.__thornswoodSpoils;
-    var purseProperty = spoils && spoils.PURSE_PROPERTY;
     var waiting = [];
     var actorsOf = {};
     for (var i = 0; i < pids.length; i++) {
@@ -440,17 +421,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     });
     if (waiting.length) { return waiting.join(', '); }
-    // Its purse mark, then the characters themselves, last: every part
-    // before this reads the world as it is, the characters still in it.
-    var paid = [];
-    if (purseProperty) {
-      pids.forEach(function (pid) {
-        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
-      });
-    }
-    if (paid.length) {
-      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
-    }
+    // Remove characters last so each earlier step can still read them.
     var gone = 0;
     for (var j = 0; j < pids.length; j++) {
       var actors = actorsOf[pids[j]];

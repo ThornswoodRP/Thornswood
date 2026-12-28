@@ -608,7 +608,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return next;
   }
   function offeredTiers(def) {
-    return (def.offeredTiers||[def.tier]).filter(function(tier){
+    // Older builds saved only the starting tier. Honour explicit staff choices,
+    // otherwise use the approved copies for this place (#9535).
+    var place = !def.offeredTiers && tierPlaceOf(def);
+    var choices = def.offeredTiers || (place ? place.tiers.map(Number) : [def.tier]);
+    return choices.filter(function(tier){
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }
@@ -717,13 +721,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!bytes || bytes.length < at + 4) { throw new Error('Missing actor safety metadata'); }
     return ((bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16)) >>> 0) + bytes[at + 3] * 16777216;
   }
-  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base. */
+  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base.
+     Placed initially disabled (0x800) is no reason against one: Thornswood-Last.esp places every enemy the server
+     makes that way (#8886), and one the server did not make is passed by below as not in the world (#9850). */
   function inspectVanilla(actor) {
     if (actor.protected) { throw new Error('Protected dungeon actor cannot be suppressed'); }
     var id = idOfDesc(actor.id);
     if (!int(id) || id <= 0 || id >= 0xff000000) { throw new Error('Dungeon suppression only takes the world\'s own references'); }
     var r = mp.lookupEspmRecordById(id);
-    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400 | 0x800)) ||
+    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400)) ||
         ['VMAD', 'XESP', 'XOWN'].some(function (t) { return fieldsOf(r, t).length; })) { throw new Error('Unsafe placed actor'); }
     try { if (mp.get(id, 'type') !== 'MpActor') { return undefined; } } catch (e) { return undefined; }
     return id;
@@ -1244,7 +1250,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let somebody choose the tier of this dungeon first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
@@ -1946,6 +1952,22 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
+  // The director takes one step a second. A running person can cross the
+  // 300 unit rune in less than that. Between those steps, read only people
+  // already in one of the six rooms. Never trust the last room or position.
+  var runeWatch = [];
+  function betweenSteps() {
+    if (!alive || !runeWatch.length) return;
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.checkRunes) return;
+    var near = [];
+    runeWatch.forEach(function (id) {
+      var cell = cellOf(id), pos = cell && posOf(id);
+      if (pos) near.push({ id: id, cell: cell, pos: pos });
+    });
+    loot.checkRunes(near, Date.now());
+  }
+
   var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
@@ -1961,6 +1983,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -1976,6 +2000,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   g.__thornswoodDungeonsTimer = setInterval(function () {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
+  var runeTimer = setInterval(function () {
+    try { betweenSteps(); } catch (e) { dlog('could not check a rune:', String(e)); }
+  }, 100);
 
   function entryDefinition(cell) {
     var key=String(cell||'').toLowerCase();
@@ -2017,6 +2044,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     ACTOR_MARK: ACTOR_MARK, TOP_TIER: TOP_TIER, MAX_OWN: MAX_OWN,
     shutdown: function () {
       alive = false;
+      clearInterval(runeTimer);
       if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the clock did not stop:', e); } g.__thornswoodDungeonsTimer = null; }
       engine.detach();
       g.__thornswoodDungeonStore = null;

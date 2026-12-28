@@ -26,8 +26,7 @@ same panel. What waiting means is further down.
 
 The same pages, under You in the Esc menu, are where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once (as many characters
-as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once, and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 
@@ -243,7 +242,7 @@ verb that nobody else in the game has.
 | Class | What only they can do |
 |---|---|
 | **Hunter** | Loot an animal body. Everyone else walks past the carcass |
-| **Fisher** | Fish: with a fishing pole in your pack, press E at salmon, clams, pearl oysters, horker meat and slaughterfish egg nests in the water. A crude pole fishes novice water, a fine one fishes through expert, and a master one fishes every water |
+| **Fisher** | Fish: with a fishing pole in your pack, press E at a set of fishing supplies by the water and play the catch. Fish traps go in salmon, clam and other waters, and quests open the pearl bed and the longfin water |
 | **Gatherer** | Gather material out of the world |
 | **Miner** | Mine |
 | **Farmer** | Farm |
@@ -505,9 +504,10 @@ A day, for Cheat Death, Archmage's Vessel and Font of Magic, is 24 real hours
 from when it fired, and the skill tree says beside each one whether it is ready.
 Font of Magic is the one you start yourself, with the Use button beside it.
 
-Precision also raises the critical chance on your character sheet, and that
-number does nothing here: the server works out every blow, and none of them is
-a critical hit.
+Precision also raises your critical chance. The game counts a fifth of it with
+a weapon and all of it with bare fists, so with Precision full one blow in
+fifty from a bow is a critical hit, and one punch in ten. A critical hit adds
+the weapon's own critical damage, and a critical punch counts twice.
 
 ### Weapons
 

@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const pluginPass = require('../../tests/fixtures/plugin-pass');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO, p), 'utf8').split(String.fromCharCode(13)).join(''); }
 const plugin = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-emotes.js'));
@@ -144,11 +145,11 @@ yes('R1 the content builder makes the Wave power (ThornswoodEmote + Wave) and it
   const CHARACTER = between('// ==== thornswood character ====', '// ==== end thornswood character ====');
   const store = {}, put = [];
   const ctx = {
-    mp: {
+    mp: standInEngine({
       makeProperty() { }, getDescFromId: () => 'x:Nowhere.esp', lookupEspmRecordById: () => ({}),
       get(id, key) { if (key === 'profileId') { return 1000 + (id & 0xff); } const p = store[id] || {}; return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined; },
       set(id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-    },
+    }),
     JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
     console: { log() { }, error() { } }, guard: (n, fn) => fn, notify() { }, say() { }, log() { },
     spellOn(actorId, desc, on) { put.push([actorId, desc, on]); return true; }

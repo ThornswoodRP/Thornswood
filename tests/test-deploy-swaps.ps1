@@ -519,7 +519,8 @@ Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/con
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
 const VERSION = '@@V@@';
-if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
+// Six seconds, as a busy machine takes to get there: Deploy-Docs says why by what it does, not by when.
+if (VERSION.indexOf('will-not-start') >= 0) { setTimeout(function () { console.error('this site will not start'); process.exitCode = 1; }, 6000); return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
 setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
@@ -968,7 +969,7 @@ if ($Part -eq 'SiteVoice') {
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
     # The site's data\for-bot and data\from-bot, which Install-Bot waits for
     # before it sends the bot (#1102, and #3140 for from-bot, where the bot
-    # writes the site's known issues and roadmap): a site that has not made
+    # writes the site's known issues): a site that has not made
     # one yet is refused below.
     $siteForBot = Join-Path $box 'Thornswood-Docs'
     $null = [IO.Directory]::CreateDirectory((Join-Path $siteForBot 'data\for-bot'))
@@ -1213,8 +1214,15 @@ if ($Part -eq 'SiteVoice') {
     $launcher = Join-Path $work 'launcher'
     $null = [IO.Directory]::CreateDirectory($launcher)
     $devNote = "The dev gamemode deploy test`n- This line is long enough for the shape check to pass."
+    # The countdown before a stop is as long as the caller says (-Minutes,
+    # a minute by default), and an empty room still waits all of it out
+    # (#5784), plus the twenty seconds the scripts add so its last line lands.
+    # Nobody listens to the stand-in, so a minute here was a minute of nothing
+    # in every swap. Three seconds runs the same countdown, and the checks
+    # below read that it was said and waited out.
+    $countdown = 0.05
     $dev = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $devRoot; Task = ($TaskPrefix + ' Dev Server')
-              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote }
+              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote; Minutes = $countdown }
     function DevUp { return ((UdpOwner $devPort) -gt 0) -and ((Listener ($devPort + 1)) -gt 0) }
     Yes 'Deploy-DevGamemode: the stand-in dev server is up' (WaitFor { DevUp })
 
@@ -1242,6 +1250,9 @@ if ($Part -eq 'SiteVoice') {
         $r.Ok -and $r.Said -match 'runs the build this commit records' -and $r.Said -match 'SWAP OK' -and
         (Get (Join-Path $devRoot 'gamemode.js')) -eq "// dev v2`n" -and
         (WaitFor { DevUp }) -and ((UdpOwner $devPort) -ne $pidBefore))
+    Yes '  and with nobody on, the stop was said in Discord and its countdown waited out (#5784)' (
+        $r.Said -match ('nobody is on the dev server; saying it in Discord, then ' + $countdown + ' minutes before the stop') -and
+        $r.Said -match 'the countdown has run out in the game, going now')
     Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
         $r.Said -match "pid $pidBefore wrote every save and stopped")
     Yes '  and its stamp went in beside it, and the settings were edited in the stage, not in place' (
@@ -1309,11 +1320,13 @@ if ($Part -eq 'SiteVoice') {
     $null = WaitFor { LiveUp }
     $pidBefore = UdpOwner $livePort
     $r = Deploy 'Deploy-Server.ps1' @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $liveRoot; Task = ($TaskPrefix + ' Live Server')
-                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true }
+                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true; Minutes = $countdown }
     $failed = $script:fail
     Yes 'Deploy-Server -PutBack puts the newest .prev back, and the server answers as a new process' (
         $r.Ok -and (Get (Join-Path $liveRoot 'gamemode.js')) -eq '// live before' -and (WaitFor { LiveUp }) -and ((UdpOwner $livePort) -ne $pidBefore))
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
+    Yes '  and with nobody on, the stop was said in Discord before the countdown (#5784)' (
+        $r.Said -match ('nobody is online; saying it in Discord, then ' + $countdown + ' minutes before the stop'))
     if ($script:fail -gt $failed) { Show }
 }
 }

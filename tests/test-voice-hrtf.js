@@ -123,13 +123,10 @@ function partThree() {
 
 // --------------------------------------------------------------- 4. Chrome --
 /*
-  A move takes effect from the quantum it is set in, on both sides. Chrome
-  takes a position set while an OfflineAudioContext is suspended as an
-  automation event at currentTime, and where currentTime times the rate
-  comes out a hair above the quantum's first frame (q = 210 does) the event
-  starts a frame in and the k-rate panner reads it a quantum later. So the
-  moves are on quanta where that product is exact or below, and the harness
-  says so if one is not.
+  Chrome samples HRTF positions once per 128-frame block. Schedule each
+  change halfway between two reads before starting the render. This avoids
+  racing the render thread at resume and rounds to the same block even if
+  conversion from seconds to frames is off by a fraction of a sample.
 */
 const MOVES = [
   { q: 0, x: 0, y: 0, z: -1 }, { q: 30, x: 1, y: 0, z: 0 }, { q: 45, x: 1, y: 0, z: 1 },
@@ -165,6 +162,28 @@ function chromePage(input, moves) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const input = new Float32Array(bytes.buffer);
     const moves = ${JSON.stringify(moves)};
+    // Chrome reads its impulse responses on a thread of their own, begun when a
+    // panner is set to HRTF, and an offline render waits for that thread. Up to
+    // Chrome 161 the wait takes the lock the thread needs to begin, so a render
+    // that comes first holds both for good (#10050; HRTFDatabaseLoader's
+    // WaitForLoaderThreadCompletion and LoadTask). A live context never waits:
+    // its panner gives both ears the same until the responses are there. So one
+    // of the same rate is listened to until the ears differ, and it is kept
+    // until the render is done, since the responses go with their last user.
+    const live = new AudioContext({ sampleRate: ${RATE} });
+    const beside = live.createPanner();
+    beside.panningModel = 'HRTF';
+    beside.positionX.value = 1;
+    const steady = live.createConstantSource();
+    const ears = live.createScriptProcessor(256, 2, 1);
+    steady.connect(beside).connect(ears).connect(live.destination);
+    await new Promise((ok) => {
+      ears.onaudioprocess = (e) => {
+        const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
+        if (left.some((v, i) => v !== right[i])) { ears.onaudioprocess = null; ok(); }
+      };
+      steady.start();
+    });
     const ctx = new OfflineAudioContext(2, ${input.length}, ${RATE});
     const buf = ctx.createBuffer(1, ${input.length}, ${RATE});
     buf.copyToChannel(input, 0);
@@ -177,13 +196,15 @@ function chromePage(input, moves) {
     p.refDistance = 1;
     p.rolloffFactor = 0;
     src.connect(p).connect(ctx.destination);
-    const at = (m) => { p.positionX.value = m.x; p.positionY.value = m.y; p.positionZ.value = m.z; };
     for (const m of moves) {
-      if (m.q === 0) { at(m); continue; }
-      ctx.suspend(m.q * ${Q} / ${RATE}).then(() => { at(m); ctx.resume(); });
+      const time = Math.max(0, m.q - 0.5) * ${Q} / ${RATE};
+      p.positionX.setValueAtTime(m.x, time);
+      p.positionY.setValueAtTime(m.y, time);
+      p.positionZ.setValueAtTime(m.z, time);
     }
     src.start(0);
     const out = await ctx.startRendering();
+    await live.close();
     const l = out.getChannelData(0), r = out.getChannelData(1);
     const both = new Float32Array(l.length * 2);
     for (let i = 0; i < l.length; i++) { both[2 * i] = l[i]; both[2 * i + 1] = r[i]; }
@@ -206,8 +227,6 @@ function compare(a, b) {
 
 async function partFour() {
   console.log('\n4. against Chrome\'s own PannerNode:');
-  const late = MOVES.filter((m) => (m.q * Q / RATE) * RATE > m.q * Q);
-  if (late.length) { throw new Error('moves on quanta Chrome takes a quantum late: ' + late.map((m) => m.q).join(', ')); }
   const exe = Chrome.find();
   const what = ['every frame of both ears matches Chrome\'s to within -80 dB', 'in the silent stretch the launcher is exactly silent in every quantum Chrome is', 'and a render with every place mirrored does not'];
   if (!exe) { what.forEach((w) => skipped(w, 'no Chrome or Chromium on this machine; CHROME names one')); return; }
@@ -219,6 +238,10 @@ async function partFour() {
   const theirs = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
   yes('Chrome rendered the same length (' + theirs.length / 2 + ' frames, the launcher ' + mine.length / 2 + ')', theirs.length === mine.length);
   const c = compare(mine, theirs);
+  // A one-block slip as a crossfade ends must be visible to this comparison.
+  const late = MOVES.map((m) => m.q === 62 ? { ...m, q: 63 } : m);
+  const slip = compare(launcherRender(input, late), theirs);
+  yes('a one-block delay at the end of a turn fails the same comparison', slip.db >= -80);
   yes(what[0] + ' (worst ' + c.db.toFixed(1) + ' dB, in quantum ' + c.quantum + ', peak ' + c.peak.toFixed(3) + ')', c.peak > 0.1 && c.db < -80);
   // In the silent stretch the panner skips work once its filters are empty.
   // Just after the voice stops, both sides play its tail and then a few

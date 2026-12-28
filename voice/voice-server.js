@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -160,6 +160,12 @@ function nameFor(reader, speaker) {
   for as long as it kept sending. So reading stops past OWNS_REPLY_MAX, and
   the whole exchange has OWNS_WAIT_MS from the moment it is asked; either is
   unchecked, like anything else unexpected here.
+
+  The reason says when the deadline was due and when it was given up, both
+  counted from the moment of asking by this service's own clock (#9962). A
+  /token answered at 9.5 s instead of 3 s on a busy machine could not say
+  whether the deadline was wrong or this process was not run in time; a
+  timer given up well after it was due is the second.
 */
 const OWNS_REPLY_MAX = 64 * 1024;
 const OWNS_WAIT_MS = 3000;
@@ -168,6 +174,7 @@ function owns(ticket, profileId, then) {
   const mod = /^https:/i.test(SITE) ? require('https') : require('http');
 
   const payload = JSON.stringify({ ticket: ticket, profileId: profileId });
+  const asked = Date.now();
   let done = false;
   let late = null;
   const finish = (v, why) => { if (!done) { done = true; clearTimeout(late); then(v, why || ''); } };
@@ -212,8 +219,10 @@ function owns(ticket, profileId, then) {
     });
   } catch (e) { finish('unchecked', 'could not start the ownership request'); return; }
 
+  const due = Date.now() + OWNS_WAIT_MS;
   late = setTimeout(() => {
-    finish('unchecked', 'ownership request reached its deadline');
+    finish('unchecked', 'ownership request reached its deadline (due at ' + (due - asked) +
+                        ' ms, given up at ' + (Date.now() - asked) + ' ms)');
     req2.destroy();
   }, OWNS_WAIT_MS);
   req2.on('error', () => finish('unchecked', 'ownership request failed in transit'));
@@ -439,6 +448,13 @@ function silencedLeft(profileId, now) {
   const until = silenced.get(pid);
   if (!until || now >= until) return 0;
   return until - now;
+}
+
+/* What a silenced person is told when a line of theirs is held back, with the
+   time left as the chat box counts it. */
+function silencedLine(ms) {
+  const left = Math.max(1, Math.ceil(ms / 1000));
+  return 'Silenced: ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left. Not sent.';
 }
 
 /* Staff silence is a moderation tool, so every connection is told, including
@@ -699,6 +715,9 @@ const PLUGIN_REPORTS = [
   // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
   /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
+  // The rod is in the water, and how the catch game was held (#9809): the
+  // plugin's and the fishing page's own. Cast again and Close are pressed.
+  /^\/fishing (?:cast [0-9a-f]+|finish [0-9a-f]+ \d+-[0-9a-f]+)$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
   // The chest under the crosshair, asked about on a look the same way (#7471).
@@ -1113,8 +1132,8 @@ function tellMode(me, now) {
     - a voice place on both sides, and a connection that carries voice
       (not a game page whose launcher holds the audio, #1925);
     - each on the other's roster (hears, #5516);
-    - the same cell, within the speaker's mode reach: 7, 30 or 85 metres,
-      the reach captions and the speaking marks use (headlines.captionReach);
+    - the same cell, strictly inside the launcher's audible distance for
+      the speaker's mode. Captions and speaking marks reach farther (#10143);
     - a listener who has not muted the speaker's voice (/voicemute, #4605).
   Nothing goes from a speaker staff have silenced. A listener's launcher
   still sets the level and the direction from the positions, as before; it
@@ -1137,10 +1156,15 @@ const AUDIO_REFILL_MS = 18;
 const audioLimit = limiter(AUDIO_BURST, AUDIO_REFILL_MS);
 const audioCounts = { in: 0, out: 0, silenced: 0, tooFast: 0, bad: 0, backed: 0, nobody: 0 };
 
+// VoiceSession.LevelFor returns zero at Quiet, including the edge itself.
+// test-4665-voice-forward reads the launcher's table and checks both sides.
+const AUDIO_METRES = { whisper: 1.7, local: 6, yell: 30 };
+
 /* The connections a packet from me goes to, now. */
 function audioTargets(me) {
   const pid = Number(me.profileId) || 0;
-  const reach = headlines.captionReach(voiceOf(pid).mode);
+  const mode = voiceOf(pid).mode;
+  const reach = (AUDIO_METRES[mode] || AUDIO_METRES.local) * UNITS_PER_METRE;
   const to = [];
   for (const [, p] of peers) {
     const them = Number(p.profileId) || 0;
@@ -1148,7 +1172,7 @@ function audioTargets(me) {
     if (!hasVoice(p) || p.voice === false) continue;
     if (!hears(p, me) || !hears(me, p)) continue;
     if (voiceBlocked(them, pid)) continue;
-    if (!inSpeech(pid, them, reach)) continue;
+    if (!inSpeech(pid, them, reach, false)) continue;
     to.push(p);
   }
   return to;
@@ -1917,7 +1941,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // §5.5.3: the reply carries identical application bytes.
+            // Â§5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
@@ -2049,15 +2073,74 @@ function cleanMode(v) {
   carries voice (#1925, over roster).
 */
 const SDP_TYPES = ['offer', 'answer', 'pranswer'];
+
+/*
+  AND HOW MUCH OF IT, HOW FAST (#4532).
+
+  Signalling was passed on at any size up to the one-megabyte frame and at
+  any rate, and everything sent to a page waits in that page's own queue.
+  So one connection could aim a burst of near-megabyte offers at one person
+  and fill their queue past QUEUE_CEILING, and the service closed the
+  person who was sent them, voice or the game's chat socket, while the one
+  sending stayed. Now the limits are on the sender:
+
+  An offer or answer may be SIGNAL_SDP_CHARS long. A real one, audio only,
+  is two to six thousand characters from a browser or the launcher, so
+  32,768 leaves room for every candidate written into it. A candidate line
+  may be SIGNAL_CANDIDATE_CHARS; a real one is about two hundred. One past
+  either goes nowhere.
+
+  And what one profile's connections pass on comes out of one allowance
+  (bucketFor, as the chat limit does, so a reconnect finds the one it left),
+  counted in SIGNAL_UNIT bytes: SIGNAL_BURST units (512 KB) at once, then
+  one every SIGNAL_REFILL_MS (about 32 KB a second). Joining a room of
+  sixty in reach is about sixty offers of a few kilobytes and a few
+  candidates each, some 400 KB, inside the burst. The burst is half of
+  QUEUE_CEILING, and the most one position message can be is about 200 KB,
+  so one sender can no longer fill anybody's queue. Past it, the sender's
+  signalling goes nowhere until the allowance comes back, and the service
+  log says so once for each time it runs out.
+*/
+const SIGNAL_SDP_CHARS = 32768;
+const SIGNAL_CANDIDATE_CHARS = 1024;
+const SIGNAL_UNIT = 512;
+// Settable like the chat limit, and for the same reason. voice/tests/
+// test-backpressure.js sets it high to reach QUEUE_CEILING from one sender,
+// which is what it measures; test-4532-signal-flood.js holds this one.
+const SIGNAL_BURST = Number(process.env.THORNSWOOD_SIGNAL_BURST) || 1024;
+const SIGNAL_REFILL_MS = 16;
+const signalLimit = limiter(SIGNAL_BURST, SIGNAL_REFILL_MS);
+
+/* Whether this signalling message, cost units of it, may go. */
+function signalAllow(me, peerId, cost, now) {
+  const b = bucketFor(signalLimit, me, now);
+  if (b.tokens >= cost) {
+    b.tokens -= cost;
+    me.signalSlowed = false;
+    return true;
+  }
+  if (!me.signalSlowed) {
+    me.signalSlowed = true;
+    console.log('[voice] held back signalling from peer ' + peerId + ' (profile ' + me.profileId + '): more than ' +
+                (SIGNAL_BURST * SIGNAL_UNIT / 1024) + ' KB at once, or more than ' + SIGNAL_UNIT +
+                ' bytes every ' + SIGNAL_REFILL_MS + 'ms');
+  }
+  return false;
+}
+
 function signal(msg) {
   const to = pageNumber(msg.to);
   if (msg.t === 'sdp') {
     const d = msg.sdp;
     if (!d || typeof d !== 'object' || SDP_TYPES.indexOf(d.type) === -1 || typeof d.sdp !== 'string') return null;
+    if (d.sdp.length > SIGNAL_SDP_CHARS) return null;
     return { t: 'sdp', to: to, sdp: { type: d.type, sdp: d.sdp } };
   }
   const c = msg.candidate;
   if (!c || typeof c !== 'object' || typeof c.candidate !== 'string') return null;
+  if (c.candidate.length > SIGNAL_CANDIDATE_CHARS) return null;
+  if (typeof c.sdpMid === 'string' && c.sdpMid.length > 64) return null;
+  if (typeof c.usernameFragment === 'string' && c.usernameFragment.length > 256) return null;
   const out = { candidate: c.candidate };
   if (typeof c.sdpMid === 'string' || c.sdpMid === null) out.sdpMid = c.sdpMid;
   if (Number.isInteger(c.sdpMLineIndex) || c.sdpMLineIndex === null) out.sdpMLineIndex = c.sdpMLineIndex;
@@ -2290,13 +2373,13 @@ function actorOf(profileId) {
 
 /* Same cell, then a straight line. The speaker is always inside their own
    reach, so they see the line above their own head. */
-function inSpeech(aPid, bPid, reach) {
+function inSpeech(aPid, bPid, reach, includeEdge = true) {
   if (Number(aPid) && Number(aPid) === Number(bPid)) return true;
   const now = Date.now();
   const a = positions.get(Number(aPid) || 0);
   const b = positions.get(Number(bPid) || 0);
   if (!a || !b || now - a.at > STALE_MS || now - b.at > STALE_MS) return false;
-  return headlines.sameCellWithin(a, b, reach);
+  return headlines.sameCellWithin(a, b, reach, includeEdge);
 }
 
 function snapshot() {
@@ -3293,7 +3376,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'party', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
@@ -3660,6 +3743,10 @@ server.on('upgrade', (req, socket, head) => {
       if (!hears(me, to) || !hears(to, me)) return;
       const out = signal(msg);
       if (!out) return;
+      // On the sender's allowance, before anything reaches the other's
+      // queue. See AND HOW MUCH OF IT, HOW FAST.
+      const cost = Math.max(1, Math.ceil(JSON.stringify(out).length / SIGNAL_UNIT));
+      if (!signalAllow(me, myId, cost, Date.now())) return;
       out.from = myId;
       to.ws.send(out);
       return;
@@ -3742,10 +3829,8 @@ server.on('upgrade', (req, socket, head) => {
       if (hush) {
         if (me && (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS)) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }
@@ -3831,10 +3916,8 @@ server.on('upgrade', (req, socket, head) => {
           chatWrite('silenced', myId, me, text);
           if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
             me.hushTold = Date.now();
-            const mins = Math.max(1, Math.ceil(hush / 60000));
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                      text: 'Staff have silenced you for another ' + mins +
-                            (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                      text: silencedLine(hush) });
           }
           return;
         }
@@ -3963,10 +4046,8 @@ server.on('upgrade', (req, socket, head) => {
         chatWrite('silenced', myId, me, text);
         if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }

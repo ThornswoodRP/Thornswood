@@ -17,10 +17,12 @@
 //
 // This proves:
 //   1. the content builder writes the altar: an activator wearing Skyrim's
-//      HagravenDeadSpriggan01 with that mesh's bounds, its crosshair saying
+//      HagravenBloodbowl01 with that mesh's bounds, its crosshair saying
 //      Study, at its own form id, named by a row of the plugin's
 //      description, which still fits its 512 bytes; and the placements
-//      writer knows it for a station
+//      writer knows it for a station; and nothing the plugin makes itself
+//      wears a body model Patrick had taken out of the world (#8646), which
+//      Build-LastPlugin.py stops on once it is placed (#9902)
 //   2. the station builder has the kind and the one site, in Druadach
 //      Redoubt Cave, anchored on the hagravens' own dressing there, under a
 //      placement id no other site uses
@@ -61,13 +63,14 @@ const dump = python(['-I', '-c', [
   'import importlib.util, json, sys',
   'spec = importlib.util.spec_from_file_location("content", sys.argv[1])',
   'c = importlib.util.module_from_spec(spec); spec.loader.exec_module(c)',
-  'out = []',
+  'out, worn = [], []',
   'for r in c.needs_records():',
-  '    if r.tag != b"ACTI": continue',
   '    f = {}',
   '    for t, b in c.subrecords(r.bytes()[24:]): f.setdefault(t.decode(), []).append(b.hex())',
+  '    if "MODL" in f: worn.append([r.editor_id(), f["MODL"][0]])',
+  '    if r.tag != b"ACTI": continue',
   '    out.append({"fid": r.fid, "edid": r.editor_id(), "f": f})',
-  'print(json.dumps({"acti": out, "unnamed": c.description_of(["ACTI ThornswoodActivatorHagravenAltar"])[1],',
+  'print(json.dumps({"acti": out, "worn": worn, "unnamed": c.description_of(["ACTI ThornswoodActivatorHagravenAltar"])[1],',
   '                  "widest": len(c.longest_description()), "most": c.DESCRIPTION_MOST,',
   '                  "altar": c.HAGRAVEN_ALTAR, "station": c.HAGRAVEN_ALTAR in c.STATION_BASES}))'
 ].join('\n'), path.join(REPO, 'scripts', 'mods', 'Add-ContentRecords.py')]);
@@ -81,13 +84,17 @@ const altar = C.acti.filter(function (r) { return r.edid === 'ThornswoodActivato
 yes('1 the altar is an activator at its own form id, 18033 of the content plugin',
     !!altar && C.altar === 0x5018033 && altar.fid === C.altar &&
     C.acti.filter(function (r) { return r.fid === C.altar; }).length === 1);
-yes('1 it wears Skyrim\'s HagravenDeadSpriggan01, is called Hagraven Altar, and the crosshair says Study',
-    !!altar && text(altar.f.MODL[0]) === 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif' &&
+yes('1 it wears Skyrim\'s HagravenBloodbowl01, is called Hagraven Altar, and the crosshair says Study',
+    !!altar && text(altar.f.MODL[0]) === 'Clutter\\Hagraven\\HagravenBloodbowl01.nif' &&
     text(altar.f.FULL[0]) === 'Hagraven Altar' && text(altar.f.RNAM[0]) === 'Study');
 const ob = altar && altar.f.OBND ? Buffer.from(altar.f.OBND[0], 'hex') : null;
 const obnd = ob ? [0, 2, 4, 6, 8, 10].map(function (i) { return ob.readInt16LE(i); }) : [];
-yes('1 with the bounds Skyrim\'s own static of that mesh carries (STAT acb01, read on the box): ' + obnd.join(' '),
-    obnd.join(',') === '-37,-15,-5,17,15,115');
+yes('1 with the bounds Skyrim\'s own static of that mesh carries (STAT acafc): ' + obnd.join(' '),
+    obnd.join(',') === '-24,-24,-6,24,24,68');
+const bodies = new Set(JSON.parse(read('game/data/last-plugin-policy.json')).corpses.models.map(function (m) { return m.toLowerCase(); }));
+const wearing = C.worn.filter(function (w) { return bodies.has(text(w[1]).replace(/\\/g, '/').toLowerCase()); });
+yes('1 none of the ' + C.worn.length + ' records with a model that the plugin makes itself wears a body (' + bodies.size + ' models)' +
+    wearing.map(function (w) { return ' ' + w[0]; }).join(''), C.worn.length > 0 && bodies.size > 0 && wearing.length === 0);
 yes('1 the plugin\'s description has words for it, and the widest description still fits (' + C.widest + ' of ' + C.most + ')',
     C.unnamed.length === 0 && C.widest + 1 <= C.most);
 yes('1 the placements writer counts it a station, so a row of the table places it', C.station === true);

@@ -231,7 +231,10 @@ function Get-ThornswoodBotOwned {
 function Remove-ThornswoodBotLoop([string]$Root, [string]$Task) {
   $t = Get-ScheduledTask -TaskName $Task -EA SilentlyContinue
   if ($t) {
-    Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+    # A refusal is said with Windows' answer; it is taken off either way, and
+    # Stop-ThornswoodBotStrays below ends whatever it ran (#9712).
+    try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+    catch { 'the old scheduled task ' + $Task + ' would not stop: ' + $_.Exception.Message }
     Unregister-ScheduledTask -TaskName $Task -Confirm:$false -EA SilentlyContinue
     if (Get-ScheduledTask -TaskName $Task -EA SilentlyContinue) { 'COULD NOT REMOVE the old scheduled task ' + $Task }
     else { 'removed the old scheduled task ' + $Task + ', which ran the bot as SYSTEM' }
@@ -357,7 +360,7 @@ function Move-ThornswoodBotRecords([string]$Root) {
 #     else. The rule the bot had on the site's whole data folder before, where
 #     sessions.json and the other records are, is taken off.
 #   the site's data\from-bot, Modify (issue #3140): lists.json, the site's
-#     Known Issues page and roadmap, which the bot builds from the board and
+#     Known Issues page, which the bot builds from the board and
 #     the site shows. The one folder of the site's the bot writes.
 #   each game server's for-bot folder, read on it and everything in it
 #     (issue #2321): the gamemode's staff log, moderation.log, which the
@@ -496,7 +499,7 @@ function Grant-ThornswoodBotAccess {
     if (Test-Path -LiteralPath $forBot) { Give $forBot 'Read' 'tree' 'the bot''s account read' }
     else { 'not there yet, nothing granted: ' + $forBot + '. Run Deploy-Docs.ps1, whose site makes it, then Install-Bot.ps1 again' }
     $fromBot = Join-Path $DocsData 'from-bot'
-    if (Test-Path -LiteralPath $fromBot) { Give $fromBot 'Modify' 'tree' 'the bot''s account Modify, on the known issues and roadmap it writes for the site,' }
+    if (Test-Path -LiteralPath $fromBot) { Give $fromBot 'Modify' 'tree' 'the bot''s account Modify, on the known issues it writes for the site,' }
     else { 'not there yet, nothing granted: ' + $fromBot + '. Run Deploy-Docs.ps1, whose site makes it, then Install-Bot.ps1 again' }
   }
   foreach ($s in $ServerRoots) {

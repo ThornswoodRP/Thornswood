@@ -2,7 +2,7 @@
 test-4348-refusal-said.py
 
 A refusal is remembered as said only once GitHub took the comment (#4348).
-bot_post_rules.refuse() comments on the issue why the bot did not post it,
+bot_post_rules.refuse_off_loop() comments on the issue why the bot did not post it,
 and remembers the rules it named so it does not say them twice. It used to
 remember them when the comment failed as well, so a comment GitHub refused
 was never tried again and nobody learned the post was refused.
@@ -28,6 +28,7 @@ os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
 os.environ.pop('GITHUB_TOKEN', None)
 os.environ['GITHUB_TOKEN_FILE'] = ''  # nor the box admin service's (#5184)
 
+import asyncio  # noqa: E402
 import harness_bot  # noqa: E402
 
 bot = harness_bot.whole()
@@ -57,10 +58,14 @@ def taken_by_github(num, text):
     return {'id': 1}
 
 
+def refuse(*a, **k):
+    return asyncio.run(bot.refuse_off_loop(*a, **k))[0]
+
+
 st = {}
 
 # A
-kept = bot.refuse(st, 'dev', 7, RULES, say=refused_by_github)
+kept = refuse(st, 'dev', 7, RULES, say=refused_by_github)
 yes('A1 the post is still held back', kept is True)
 yes('A2 the comment was tried', tried == [7])
 yes('A3 the failure is in the log, naming the issue',
@@ -69,15 +74,15 @@ yes('A4 a comment GitHub refused is not remembered as said',
     'dev:7' not in st.get('refused', {}))
 
 # B
-kept = bot.refuse(st, 'dev', 7, RULES, say=taken_by_github)
+kept = refuse(st, 'dev', 7, RULES, say=taken_by_github)
 yes('B1 the next pass says it again', tried == [7, 7] and kept is True)
 yes('B2 and once GitHub took it, it is remembered',
     st.get('refused', {}).get('dev:7') == '\n'.join(RULES) and st.get('_dirty') is True)
 
 # C
-kept = bot.refuse(st, 'dev', 7, RULES, say=taken_by_github)
+kept = refuse(st, 'dev', 7, RULES, say=taken_by_github)
 yes('C1 a pass after that says nothing more', tried == [7, 7] and kept is True)
-kept = bot.refuse(st, 'dev', 7, RULES + ['Format: x'], say=taken_by_github)
+kept = refuse(st, 'dev', 7, RULES + ['Format: x'], say=taken_by_github)
 yes('C2 a different rule broken is said again', tried == [7, 7, 7] and kept is True)
 
 print('\n%d failed' % len(FAIL) if FAIL else '\nall passed')

@@ -23,16 +23,15 @@ Heavy pieces can be equipped again on shore. Wading and dry interiors do not
 require training. The trained character may keep heavy armour worn in deep
 water and the skill stays with their character.
 
-## Mounted travel testing
+## Riding
 
-The paid riding and saddle skills stay unavailable until mounted travel has
-been checked in the game. Dev servers can temporarily test the underlying
-native behavior with `thornswoodMountedTestCharacters` in their server
-settings. The default is empty. Each row requires an exact character
-`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
-Those permissions are specific to the named Dev character, are rechecked as
-character state is refreshed, and spend no points or grant a permanent skill.
-Main ignores this setting. Removing the row ends the test permission.
+Ride a horse (1 point) and Fight from the saddle (2 points, after Ride a
+horse) are on the Unlocks tab of the Skill tree, at character creation and
+in the Esc menu, on every server. The engine seats a rider only when they
+hold Ride a horse, and lets them swing or shoot from the saddle only with
+Fight from the saddle. No setting turns them off (Patrick, 23 Dec 2026:
+they were offered on Dev only, behind a setting and a test list of named
+characters, and both are gone).
 
 ## What one point is worth
 
@@ -40,7 +39,7 @@ Main ignores this setting. Removing the row ends the test permission.
 | --- | --- | --- |
 | Vitality | +10 health | Cheat Death. Once a day, the blow that would kill you leaves you at 1 health |
 | Fortitude | +10% health recovery | Troll's Blood. During a fight, health returns at 2 a second |
-| Might | +0.05 melee damage | Devastating Blow. A power attack deals 25% more |
+| Might | +5% melee damage | Devastating Blow. A power attack deals 25% more |
 | Resilience | +10 armour | Unshakeable. Nothing staggers you while you block |
 | Toughness | +10 poison resistance and +10 disease resistance | Purified Blood. Disease does not take. Poison deals 25% |
 | Capacity | +10 magicka | Archmage's Vessel. Drop below a tenth of magicka and it returns to half, once a day |
@@ -75,11 +74,13 @@ Might is refused by the server before it is saved: the weapon stays in your
 pack and you are told "You are not strong enough to wield this." and
 "Needs Might N". The Esc menu's Might row shows both thresholds.
 
-Critical chance is promised by Precision. The point is recorded and put
-on your character, and the game ignores it. The server works out what
-every blow deals, and there is no critical hit in that sum. Spending a
-point in Precision says so, and so does the Esc menu. No hit is ever called
-a critical one.
+Critical chance is what Precision raises, and the server rolls it on every
+blow the way the game does (#9089). The game counts a fifth of it with a
+weapon and all of it with bare fists, so a full Precision is one blow in
+fifty with a bow and one in ten with your fists. A critical hit adds the
+weapon's own critical damage, about half its damage, and a critical punch
+counts twice. A few weapons, the iron sword among them, are never critical
+from it. Spending a point in Precision says so.
 
 ## Combat, Magic and Stealth
 
@@ -117,52 +118,40 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. Thirteen take points now. Dual wield, Mounted,
-Alteration, Conjuration and Backstab take none yet and say why: what their
-point gives is a value the game does not set yet (attack speed with two
-weapons, a spell's length, sneak attack damage), and Mounted waits for
-fighting from the saddle. The eighteen perks are on the page and marked as
-not in the game yet; a filled skill does not count its perk held until it
-is. #9823 tracks both.
+draws, with its words. Fourteen take points now. Dual wield, Mounted,
+Alteration and Conjuration take none yet and say why: what their point
+gives is a value the game does not set yet (attack speed with two weapons,
+a spell's length), and Mounted waits for fighting from the saddle. A point
+in Backstab is a tenth more on every sneak attack, which the server counts
+in the hits it works out. Four of the eighteen perks are in the game:
+Riposte (the next hit within two seconds of a blocked one deals 30% more),
+Shield Wall, Juggernaut (a cuirass and only heavy pieces) and Assassin (a
+dagger sneak attack deals triple the game's own, so nine times a plain hit;
+Patrick, 22 December 2026). The other fourteen are on the page and marked
+as not in the game yet; a filled skill does not count its perk held until
+it is. #9823 tracks them.
 
 ## Where the points come from
 
-Choosing places points. They cannot be moved.
+Everybody starts with the same 5 points, placed on the Skill tree step
+of character creation (Patrick, 17 December 2026: "make it so you start
+with 5 points that you can choose", and again on 23 December 2026). A
+class, a profession, a half or a school places none. The 5 go into any
+skill that takes points, or into an unlock on the Unlocks tab beside the
+branches, which costs from the same 5. Until you arrive in a town, every
+one of them can be taken back, one at a time or all at once. More come
+from ranks once you are in the world.
 
-| Pick | Points placed |
-| --- | --- |
-| Hunter | Precision 1 |
-| Fisher | Vigor 1 |
-| Gatherer | Burden 1 |
-| Miner | Might 1 |
-| Farmer | Endurance 1 |
-| Warrior | Vitality 1, Might 1 |
-| Mage | Capacity 1, Clarity 1 |
-| Alchemist | Toughness 1, Clarity 1 |
-| Cook | Fortitude 1, Endurance 1 |
-| Smith | Might 1, Burden 1 |
-| Enchanter | Capacity 1, Ward 1 |
-| Tailor | Agility 1, Efficiency 1 |
-| Woodworker | Endurance 1, Burden 1 |
-| Bulwark | Resilience 1 |
-| Berserker | Might 1 |
-| Blightbrewer | Potency 1 |
-| Physicker | Clarity 1 |
-| Hearthcook | Vitality 1 |
-| Confectioner | Fortitude 1 |
-| Platewright | Resilience 1 |
-| Edgewright | Precision 1 |
-| Bladebinder | Potency 1 |
-| Wardweaver | Ward 1 |
-| Liverywright | Efficiency 1 |
-| Haberdasher | Agility 1 |
-| Charburner | Toughness 1 |
-| Woodwright | Precision 1 |
-| Each mage school | 1 in that school's placed sub-skill: Destruction potency, Restoration clarity, Alteration ward, Conjuration capacity, Illusion efficiency |
-
-A class places 1, a profession 2, a half 1. A mage also places 1 per
-school they took. Nobody starts with more than a handful, and no
-sub-skill starts near the cap of 5.
+Characters made before 23 December 2026 had points placed by their pick,
+and those on Main never had the 5. Once, at the first server start with
+this change, every saved character, offline ones too, loses the points its
+pick placed and is given the 5 if it never had them; what was bought or
+earned stays. A skill that was full drops below 5 when one of its points
+was placed, and its perk waits until it is filled again. Each changed
+character finds a notice in the Inbox of the Esc menu, which stays until it
+is marked read, and a line in the corner at login points to it (Patrick, 23
+December 2026, answer B). This runs once and goes in the release after Main
+has run it.
 
 ## Changing a class or a profession
 
@@ -172,14 +161,10 @@ first change of each is free. Every later one costs skill points: 5, then 10, th
 be made at any time once the character is made.
 
 A change starts the new class or profession at novice with its work at
-0, and the old one's ranks and work go. The tree stays. The points the
-old pick placed come off the tree and come back as free points to
-spend anywhere, and the new pick places none of its own (Patrick,
-20 December 2026, answer A on q-prof-change-points-2). A Miner who
-becomes a Hunter gets the Miner's 1 in Might back as a free point, not
-1 in Precision. Points spent from ranks and from the creation points
-stay where they are, so a change is also a way to earn more points:
-the new ladder hands a point at every rank again.
+0, and the old one's ranks and work go. The tree stays: no pick places
+points, so nothing on it moves, and the points spent from ranks and from
+the creation points stay where they are. A change is also a way to earn
+more points: the new ladder hands a point at every rank again.
 
 Keeping the profession and swapping its half (a Blightbrewer becoming a
 Physicker) is a profession change, and costs the same (Patrick, 16
@@ -211,6 +196,9 @@ current limit can keep or store the extra gear until it is back within the
 limit. Acquiring a further bow through loot, crafting or trading is refused
 before the items or payment move.
 
+A Fisher sees eight fishing skills on the same tab, 1 point each. Some
+wait for another skill and for a fishing level, and the first is free. [Fisher](classes/fisher.md) has the table.
+
 Above the tree in the Esc menu, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a
@@ -220,8 +208,9 @@ kill of something that is not a person, and nothing else.
 
 ## Where this is
 
-The fifteen sub-skills, the cap of 5, the per-point numbers, the placed
-points and the free point per rank are in the server and in the Esc menu.
+The fifteen sub-skills, the cap of 5, the per-point numbers, the 5
+creation points and the free point per rank are in the server and in the
+Esc menu.
 
 A perk is ticked here when it fires. Each time the server fires one, it
 writes `perks: <name> fired` to its log, so a tester can see it happen. Troll's Blood and Leyline Attunement write one line a fight

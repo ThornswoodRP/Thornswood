@@ -29,6 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -179,7 +180,7 @@ function rig(state, missing) {
   const props = {};
   const said = [];
   const credited = [];
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -191,7 +192,7 @@ function rig(state, missing) {
       if (key === 'inventory') { packs[a] = v.entries.map(function (e) { return Object.assign({}, e); }); return; }
       (props[a] = props[a] || {})[key] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, nameOf: function (h) { return h; }, weaveOf: function () { return ''; } },
@@ -410,8 +411,8 @@ attempt('the pick', function () {
         typeof TOOLS[k].use === 'string' && TOOLS[k].use.length > 20 &&
         line.indexOf('It works from your pack, so there is nothing to equip or use. ' + TOOLS[k].use) > 0);
   });
-  yes('P5 the crude fishing pole names the press and that plain water has nothing',
-      /Press E on a salmon or a clam in the water/.test(TOOLS.fisher.use) && /Plain water has nothing/.test(TOOLS.fisher.use));
+  yes('P5 the crude fishing pole names the press and where to cast',
+      /Press E on a set of fishing supplies by the water/.test(TOOLS.fisher.use));
 });
 
 done();

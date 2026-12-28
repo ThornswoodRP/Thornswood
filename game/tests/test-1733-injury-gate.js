@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -106,7 +107,7 @@ function rig(opts) {
   const clock = { now: Date.UTC(2026, 9, 4, 20, 0, 0) };
   const bases = {};
   bases[FORGE_REF] = FORGE_BASE; bases[POT_REF] = POT_BASE; bases[KILN_REF] = KILN_BASE;
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0].slice(2), 16); },
@@ -125,7 +126,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function () { }
-  };
+  });
   const D = { now: function () { return clock.now; } };
   const common = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
                   'guard', 'notify', 'say', 'Math', 'idOf'];
@@ -154,11 +155,11 @@ function menu(r, bench, recipeId) {
   const said = [];
   const reached = [];
   const writes = [];
-  const mp = {
+  const mp = standInEngine({
     getDescFromId: function () { reached.push('desc'); return 'abc:Skyrim.esm'; },
     set: function (id, key) { writes.push(key); },
     get: function () { return null; }
-  };
+  });
   const handler = new Function('globalThis', 'mp', 'guard', 'notify', 'say', 'log',
     'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake', 'unownedRefusal',
     'var onCraft;\n' + CRAFT_SRC.replace('mp.onCraft = guard(', 'onCraft = guard(') + '\nreturn onCraft;')(

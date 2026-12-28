@@ -136,7 +136,7 @@ There is no command to type (Patrick, 4 October). When a cook opens
 the inventory carrying raw, smoking, preserved or spoiled food, a line at
 the bottom reads "Salt or smoke your food" and names the friend key,
 Y. Y closes the inventory and opens the preserving panel. The panel
-lists each stack of raw food, nearest to spoiling first, with its remaining time and quantity. Smoking and Preserved have their own tabs; spoiled food is marked in Raw. A button that cannot work says why: no salt, no fire, or no firewood.
+lists each stack of raw food, nearest to spoiling first, with its count and the time it has left, counting down. Smoking and Preserved have their own tabs; spoiled food is marked in Raw. The salt, the firewood and the fire you have are at the top, and Salt all salts every stack the salt you carry covers. A button that cannot work says why: no salt, no fire, or no firewood.
 
 ## Crafting with food that has days on it
 

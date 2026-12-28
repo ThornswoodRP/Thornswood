@@ -10,8 +10,10 @@ a Script effect that makes nothing in anybody's game. This runs its two steps
 over made-up plugins:
 
   S1  the effects found are the winning ones whose archetype is
-      SummonCreature; one a later plugin made something else, a fire effect,
-      and a deleted one are left;
+      SummonCreature and that name their creature; one a later plugin made
+      something else, a fire effect, a deleted one and one that names no
+      creature (#9871: Dawnguard's werewolf howl, whose script places its
+      wolves) are left;
   S2  the copy differs from its winner only in its archetype, Script, with
       its creature kept and every form id in its DATA, sounds, keywords and
       menu object in this plugin's numbering;
@@ -108,7 +110,8 @@ files = {
                         mgef(0x102, 'SummonLater', mgef_data(18, 0x201)),
                         mgef(0x103, 'SummonGone', mgef_data(18, 0x200)),
                         mgef(0x104, 'SummonOdd', mgef_data(18, 0x200, size=120)),
-                        mgef(0x105, 'SummonBroken', mgef_data(18, 0x200), [sub(b'XXXY', b'\0' * 4)])]),
+                        mgef(0x105, 'SummonBroken', mgef_data(18, 0x200), [sub(b'XXXY', b'\0' * 4)]),
+                        mgef(0x106, 'SummonByScript', mgef_data(18, 0))]),
         group(b'NPC_', [record(b'NPC_', 0x200, [sub(b'EDID', z('Dremora'))]),
                         record(b'NPC_', 0x201, [sub(b'EDID', z('Atronach'))])]),
     ]),

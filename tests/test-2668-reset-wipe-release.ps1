@@ -118,7 +118,7 @@ Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
                 dungeon = @('dungeon-rewards-ledger.json'); cargo = @('trade-cargo.json'); stalls = @('market-stalls.json'); carts = @('trade-carts.json')
-                books = @('books.json', 'last-left.json') }
+                books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json') }
 $all = $true
 foreach ($p in $WipeDone) {
     if (-not $registers.ContainsKey($p)) { $all = $false; Write-Host "      no register known for $p"; continue }
@@ -461,7 +461,7 @@ const logged = [];
 const box = { require: require, console: { log: (s) => logged.push(s) }, log: (s) => logged.push(s) };
 // The world the release asks whether a listed id is held now: the thrown-away
 // characters are gone, said in the engine's own words (WorldState::GetFormAt, #5036).
-box.mp = { get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
+box.mp = { hasForm: () => false, get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
 box.globalThis = box;
 vm.createContext(box);
 const was = process.cwd(); process.chdir(dir);

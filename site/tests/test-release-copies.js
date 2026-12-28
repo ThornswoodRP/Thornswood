@@ -92,7 +92,11 @@ function deploysOf(by) {
   for (const env of Object.keys(by)) for (const [id, , state] of by[env]) states[id] = state;
   return (p) => {
     const e = /^\/deployments\?environment=([A-Za-z]+)&/.exec(p);
-    if (e) return releases((by[e[1]] || []).map(([id, tag]) => ({ id, environment: e[1], payload: { release: tag } })));
+    if (e) {
+      const each = Number((/[?&]per_page=(\d+)/.exec(p) || [])[1] || 30), page = Number((/[?&]page=(\d+)/.exec(p) || [])[1] || 1);
+      return releases((by[e[1]] || []).slice((page - 1) * each, page * each)
+        .map(([id, tag]) => ({ id, environment: e[1], payload: tag ? { release: tag } : {} })));
+    }
     const st = /^\/deployments\/(\d+)\/statuses/.exec(p);
     if (st && states[st[1]]) return releases([{ state: states[st[1]] }]);
     return { status: 404, why: 'GitHub answered 404' };
@@ -259,7 +263,7 @@ async function main() {
   const look5b = async (by) => {
     const t5 = load((p) => p.startsWith('/releases?') ? releases(list5b) : { status: 404, why: 'GitHub answered 404' }, {});
     t5.env.deploys = deploysOf(by);
-    t5.api.newestSetup('main'); for (let n = 0; n < 12; n++) await tick();
+    t5.api.newestSetup('main'); for (let n = 0; n < 40; n++) await tick();
     return t5;
   };
   t = await look5b({ Dev: [[902, 'build-1.3.22', 'failure'], [901, 'build-1.3.21', 'success']],
@@ -269,8 +273,8 @@ async function main() {
   yes('  nor one whose Deployment is still running: main is ' + (t.api.newestSetup('main') || {}).tag,
       (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.21');
   yes('  asked of each environment\'s Deployments, and only the statuses up to the first success: ' + t.env.deployCalls.join(' '),
-      t.env.deployCalls.join(' ') === '/deployments?environment=Main&per_page=20 /deployments/812/statuses?per_page=1 /deployments/811/statuses?per_page=1 ' +
-        '/deployments?environment=Dev&per_page=20 /deployments/902/statuses?per_page=1 /deployments/901/statuses?per_page=1');
+      t.env.deployCalls.join(' ') === '/deployments?environment=Main&per_page=100&page=1 /deployments/812/statuses?per_page=1 /deployments/811/statuses?per_page=1 ' +
+        '/deployments?environment=Dev&per_page=100&page=1 /deployments/902/statuses?per_page=1 /deployments/901/statuses?per_page=1');
   t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']], Main: [[813, 'build-1.3.22', 'success']] });
   yes('once the server runs it, the newer build is the download, on dev and on main',
       (t.api.newestSetup('dev') || {}).tag === 'build-1.3.22' && (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
@@ -278,6 +282,19 @@ async function main() {
   yes('a promotion of an older build to main makes that build main\'s download again', (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.21');
   t = await look5b({ Dev: [[904, 'build-1.3.22', 'failure']], Main: [[813, 'build-1.3.22', 'success']] });
   yes('a channel whose server has run no build has no download', t.api.newestSetup('dev') === null && (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
+  // A promotion waiting on Patrick leaves a Deployment that names no build.
+  // On 23 Dec 2026 45 of them stood in front of the one Main runs.
+  const waits = (n) => Array.from({ length: n }, (_, i) => [5000 - i, '', 'waiting']);
+  for (const n of [45, 100, 250]) {
+    t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']], Main: [...waits(n), [813, 'build-1.3.22', 'success']] });
+    yes(n + ' promotions waiting do not hide the build Main runs: main is ' + (t.api.newestSetup('main') || {}).tag,
+        (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
+  }
+  yes('  and no status is asked of one that names no build', t.env.deployCalls.filter((c) => /\/50\d\d\/|\/4\d\d\d\//.test(c)).length === 0);
+  const refused = Array.from({ length: 9 }, (_, i) => [990 - i, 'build-1.3.22', 'failure']);
+  t = await look5b({ Dev: [...refused, [901, 'build-1.3.21', 'success']], Main: [[813, 'build-1.3.22', 'success']] });
+  yes('nine Deployments refused on Dev hide neither channel\'s installer: dev is ' + (t.api.newestSetup('dev') || {}).tag,
+      (t.api.newestSetup('dev') || {}).tag === 'build-1.3.21' && (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
   t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']] });
   t.env.deploys = () => ({ status: 403, why: 'GitHub answered 403' });
   t.clock.now += t.api.RELEASE_LOOK_MS;

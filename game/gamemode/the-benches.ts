@@ -729,7 +729,6 @@ function craftAnswer(actorId, row) {
   const owner = String(row.owner || '').toLowerCase();
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
-  const halfName = C.nameOf ? C.nameOf(half) : half;
 
   /*
     A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
@@ -807,6 +806,7 @@ function craftAnswer(actorId, row) {
     profession is asked first, then the school, then the rank.
   */
   if (owner === 'mage') {
+    const halfName = C.nameOf ? C.nameOf(half) : half;
     const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
     if (s.prof !== 'mage') {
       out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
@@ -858,6 +858,14 @@ function craftAnswer(actorId, row) {
     return out;
   }
 
+  // recipesRefused supplies the shared character reader. Once canWork
+  // refuses a row, the menu only needs that verdict. A direct attempt still
+  // gets the full explanation, including the name of the trade (#3149).
+  if (readCharacter) {
+    out.refusal = 'Rank or profession required.';
+    return out;
+  }
+  const halfName = C.nameOf ? C.nameOf(half) : half;
   const mineName = professionName(s.prof);
 
   // Your own half, above your rank. The rank it wants is named, because 'no' on
@@ -2221,6 +2229,8 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The soul gem bench's own family (#4673): 5 seconds, as before it had a size.
+  'Soul gems': 'medium',
   // The furniture (#9255): its families are the categories of furniture.json.
   'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
   'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',

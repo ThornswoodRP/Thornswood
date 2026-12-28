@@ -35,12 +35,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
 // The word a view hands the page for an item, and the page sends back (#6245).
-function word(id) { return encodeURIComponent((id >>> 0).toString(16) + ':Skyrim.esm'); }
+const stackMark = require('./fixtures/stack-mark');
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -94,7 +95,7 @@ function engine() {
   return e;
 }
 function mpOf(e) {
-  return {
+  return standInEngine({
     encodeInventory: function (inv) {
       const out = copy(inv);
       for (const entry of out.entries) {
@@ -163,7 +164,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 26, 18, 0, 0) };
@@ -237,12 +238,12 @@ function ownerOf(W, who) {
 }
 let ids = 0;
 function sendParcel(dir, W, fields) {
-  const f = Object.assign({ to: String(CARA.pid), words: 'For the road.', pay: '25', slot: '1', baseId: word(DAGGER), count: '1' }, fields || {});
+  const f = Object.assign({ to: String(CARA.pid), words: 'For the road.', pay: '25', mark: stackMark({ baseId: DAGGER }), count: '1' }, fields || {});
   const id = (++ids).toString(16).padStart(32, 'c');
   const said = [];
   inDir(dir, function () {
     if (typeof W.submitBoard !== 'function') { said.push('no submitBoard'); return; }
-    W.submitBoard(['parcel', id, HOLD, ownerOf(W, ALICE), f.to, f.words, f.pay, f.slot, f.baseId, f.count],
+    W.submitBoard(['parcel', id, HOLD, ownerOf(W, ALICE), f.to, f.words, f.pay, f.mark, f.count],
                   ALICE.a, ALICE.pid, function (pid, m) { said.push(m); });
   });
   return said.join(' ');
@@ -288,10 +289,10 @@ try {
         before === 0 && p.length === 1 && p[0].parcel.count === 1 && p[0].parcel.entry.baseId === DAGGER &&
         p[0].pay === 25 && p[0].to === 'Cara Stone' && p[0].toPid === CARA.pid && p[0].letter === true && p[0].job === true);
     yes('A3 the 25 reward is held and the court receives 10, and the pack was written once with a receipt',
-        doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
+        doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
     const wall = (W.boardPanel ? W.boardPanel(ALICE.a, ALICE.pid) : null);
     yes('A4 the board\'s pack list offers the dagger and not the gold or what is worn',
-        !!wall && Array.isArray(wall.pack) && wall.pack.length === 1 && wall.pack[0].baseId === word(DAGGER) && wall.pack[0].slot === 1);
+        !!wall && Array.isArray(wall.pack) && wall.pack.length === 1 && wall.pack[0].what === 'Iron Dagger' && wall.pack[0].mark === stackMark({ baseId: DAGGER }));
     const sub = W.boardSubmissions(ALICE.a, ALICE.pid);
     yes('A5 the sender\'s page is told the parcel was posted', !!sub && sub.results.some(function (r) { return r.kind === 'parcel' && r.status === 'posted'; }));
   }
@@ -299,12 +300,12 @@ try {
     const dir = folder(), e = engine();
     const W = boot(dir, e);
     const low = sendParcel(dir, W, { pay: '14' });
-    const worn = sendParcel(dir, W, { slot: '2', baseId: word(0x12eb7) });
+    const worn = sendParcel(dir, W, { mark: stackMark({ baseId: 0x12eb7 }) });
     const many = sendParcel(dir, W, { count: '3' });
-    const wrong = sendParcel(dir, W, { slot: '1', baseId: word(0x1397f) });
+    const wrong = sendParcel(dir, W, { mark: stackMark({ baseId: 0x1397f }) });
     e.savePack(ALICE.a);
     settle(dir, W);
-    yes('A6 a pay under 15, a worn piece, more than the pack holds or a changed slot are refused, nothing taken (' +
+    yes('A6 a pay under 15, a worn piece, more than the pack holds or a stack that is gone are refused, nothing taken (' +
         [low, worn, many, wrong].map(function (s) { return s.slice(0, 40); }).join(' | ') + ')',
         /15 or more/.test(low) && /Nothing was taken/.test(worn) && /Nothing was taken/.test(many) && /Nothing was taken/.test(wrong) &&
         e.count(ALICE.a, DAGGER) === 2 && e.count(ALICE.a, GOLD) === 500 && parcels(register(dir)).length === 0 && e.writes === 0);
@@ -334,7 +335,7 @@ try {
     yes('B a restart ' + stage + ' finds the dagger in one place, ' + (stage[0] === 'b' ? 'the pack' : 'the board') +
         ' (packs ' + at[0] + ', board ' + at[1] + ', box ' + at[2] + ')',
         stage[0] === 'b' ? (at[0] === 2 && at[1] === 0 && e.count(ALICE.a, GOLD) === 500 && (doc.funds[HOLD] || 0) === 0)
-                         : (at[0] === 1 && at[1] === 1 && e.count(ALICE.a, GOLD) === 455 && doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10));
+                         : (at[0] === 1 && at[1] === 1 && e.count(ALICE.a, GOLD) === 455 && doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10));
   }
   // ------------------------------------------------------------------ C
   {
@@ -352,7 +353,7 @@ try {
         inPackBefore === 1 && !upBefore.down && s.e.plain === 0);
     yes('C2 once her pack is saved it is off the board as delivered to her, once, and Bob is owed the 25 off the ledger',
         !!n && !!n.down && n.deliveredTo === CARA.pid && n.owed === 25 && n.owedTo === BOB.pid && n.owedFor === 'carried' &&
-        n.pay === 0 && doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10 && (doc.debits || []).length === 0);
+        n.pay === 0 && doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10 && (doc.debits || []).length === 0);
     yes('C3 one dagger, in Cara\'s pack and nowhere else', s.e.count(CARA.a, DAGGER) === 1 && places(s.e, doc).join() === '2,0,0' &&
         s.e.count(ALICE.a, DAGGER) === 1);
     const again = command(dir, s.W, BOB, '/deliver ' + (CARA.a >>> 0).toString(16));
@@ -377,7 +378,7 @@ try {
     e.people[ALICE.a].live.inv.entries.push({ baseId: PARCEL_BEFORE, count: 1, name: 'Keepsake', health: 1.2 });
     e.savePack(ALICE.a);
     const first = boot(dir, e);
-    sendParcel(dir, first, { slot: '3', baseId: encodeURIComponent(PARCEL_ITEM) });
+    sendParcel(dir, first, { mark: stackMark(e.people[ALICE.a].live.inv.entries[3]) });
     e.savePack(ALICE.a);
     e.restart();
     e.parcelId = 0;

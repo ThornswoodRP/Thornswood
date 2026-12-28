@@ -59,7 +59,7 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here '..\vps\Vps.ps1')
-. (Join-Path $Here 'Close-Launcher.ps1')   # Test-GameRunning, asked below
+. (Join-Path $Here 'Close-Launcher.ps1')   # Test-GameRunning and the launcher's, asked below
 $ErrorActionPreference = 'Continue'
 if (-not $ServerIp) { $ServerIp = Get-ThornswoodVpsAddress }
 $Data = Join-Path $Root 'Game\Data'
@@ -100,6 +100,40 @@ $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEa
 $Skip = @($Skip | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 
 if ($SkipBody) { $Skip += 'body' }
+
+# Ask before the first write. A failure at the final launcher step would
+# otherwise leave newer content beside the old program (#4758).
+$writes = @('content', 'client', 'gamemode', 'launcher' | Where-Object { (@($Only).Count -eq 0 -or $Only -contains $_) -and $Skip -notcontains $_ })
+if ($writes.Count -gt 0) {
+    $open = Get-LauncherProcesses -Root $Root
+    $mine = @($open.Mine | Where-Object { $null -ne $_ })
+    if ($mine.Count -gt 0) {
+        Write-Host ''
+        Say "The Thornswood launcher is open from $($open.Exe)." 'Yellow'
+        Say 'It has to close before anything is written, or its program cannot be replaced and this stops part way.' 'Yellow'
+        if ($NoPause) {
+            Say 'STOP. Nothing was changed. Close the launcher, then run this again.' 'Red'
+            exit 1
+        }
+        $answer = Read-Host '  Close the launcher now? (y/n)'
+        if ($answer -notmatch '^\s*(y|yes)\s*$') {
+            Say 'STOP. Nothing was changed. Close the launcher, then run this again.' 'Red'
+            [void](Read-Host 'Enter to exit')
+            exit 1
+        }
+        $null = Stop-Launcher -Root $Root
+        if ((Get-LauncherProcesses -Root $Root).Mine.Count -gt 0) {
+            Say "STOP. The launcher did not close, so nothing was changed. End Thornswood.exe in Task Manager, then run this again." 'Red'
+            [void](Read-Host 'Enter to exit')
+            exit 1
+        }
+        if (-not (Test-LauncherExeWritable -Path $open.Exe)) {
+            Say 'STOP. The launcher file is still in use. Nothing was changed. Try again once it is free.' 'Red'
+            if (-not $NoPause) { [void](Read-Host 'Enter to exit') }
+            exit 1
+        }
+    }
+}
 
 # ---------------------------------------------------------------- the steps --
 $launcherBuild = & (Join-Path $Here '..\release\Get-ScratchDir.ps1') ('Thornswood-launcher-' + (Split-Path -Leaf $Root.TrimEnd('\')))

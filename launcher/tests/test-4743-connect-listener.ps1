@@ -303,7 +303,7 @@ namespace Thornswood
 }
 '@
 
-$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
+$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'Reach.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
 
 function Build-With([string]$text, [string]$name) {
     $copyDir = Join-Path $tmp ($name + '-src')

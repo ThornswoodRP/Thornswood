@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').split('\r\n').join('\n');
 
@@ -49,7 +50,7 @@ const W = {
 };
 const context = {
   STAFF_DATA: { 'furniture.json': doc },
-  mp: { get: (id, k) => k === 'onlinePlayers' ? W.online : k === 'worldOrCellDesc' ? W.cell[id] : k === 'pos' ? W.pos[id] : k === 'baseDesc' ? FORGE : null },
+  mp: standInEngine({ get: (id, k) => k === 'onlinePlayers' ? W.online : k === 'worldOrCellDesc' ? W.cell[id] : k === 'pos' ? W.pos[id] : k === 'baseDesc' ? FORGE : null }),
   BENCH_BY_BASE: { [FORGE]: KEY }, BENCH_ACCESS: { [KEY]: { name: 'CraftingSmithingForge', halves: { hearthcook: 'novice', edgewright: 'novice' }, rows: ['oven', 'sword'] } },
   NO_PROFESSION_AT_A_BENCH: 'none', log() {}, rankWord: (r) => r, professionOfHalf: () => 'smith',
   craftRow: (id) => ROWS[id], benchToolKey: () => '', toolGate: () => null,
@@ -97,7 +98,7 @@ yes('the craft asks for the Smith again when it starts and when it is done',
   const e = gm.indexOf('\n});\n', s);
   const said = [];
   const box = {
-    mp: {}, guard: (n, f) => f, say: (id, t) => said.push(t), notify() {}, log() {}, questItemBlocked: () => false,
+    mp: standInEngine({}), guard: (n, f) => f, say: (id, t) => said.push(t), notify() {}, log() {}, questItemBlocked: () => false,
     __thornswoodFurniture: { leaving: (ref) => ref === 7 }
   };
   box.globalThis = box;

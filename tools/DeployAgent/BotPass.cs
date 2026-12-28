@@ -437,6 +437,8 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
             var folders = put?[ServerScripts.Setting];
             if (folders is JsonArray) settings[ServerScripts.Setting] = folders.DeepClone();
             else settings.Remove(ServerScripts.Setting);
+            // Where a new character starts is a form id of that order.
+            if (put?["startPoints"] is JsonArray starts) settings["startPoints"] = starts.DeepClone();
         }
         if (settings["archives"] is JsonArray ar)
         {

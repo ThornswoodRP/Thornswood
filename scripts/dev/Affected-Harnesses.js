@@ -395,7 +395,9 @@ function select(opts) {
       if (hit) { break; }
       if (relisted.has(lower(r))) { hit = 'looks at the folder ' + r + ', which gains or loses an entry'; }
     }
-    if (map.platform === 'windows') {
+    // opts.restat false: only what a listing names counts, not the size and
+    // times it gives beside a name (staleChecks says why).
+    if (map.platform === 'windows' && opts.restat !== false) {
       for (const r of enumerated ? h.lists : h.reads) {
         if (hit) { break; }
         const f = restated.get(lower(r));
@@ -529,6 +531,19 @@ function pick(tracesFile, treeFile, commit, gate) {
   The merge release runs them all over the merge's own build before
   anything carries it.
 
+  A LISTING IS NO READ (#10173). A harness is held back only when it opens
+  something of the build and something of the changed inputs, or a table
+  came or went beside what it reads (builtWrites below). A folder it only
+  listed counts for the names in it, never for the size and times a file in
+  it now has. By the argument at the top of this file such a harness ends
+  the same way over either build, or over either version of the input, so
+  over this one it judges the rest of the change as it always does. Until
+  then the listing counted as a read: test-temp-folder.ps1 opens no built
+  file, but it listed tests/fixtures, where one lies, and scripts/dev, where
+  an input had changed, so it was left out of the queue's run of #10136 and
+  first failed, on the script that change added in scripts/ops, for the
+  next pull request.
+
   The files it requires count because a harness reads the build through
   them, and so does test code it names by its path and runs or compiles
   itself, not by require (#7819). test-merchant-role-stage.js reads the tables through
@@ -554,7 +569,20 @@ function writtenFiles(writes, files) {
   return [...new Set(out)];
 }
 function contentChecks(map, gate, files, writes) {
-  return select({ map: map, gate: gate, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files });
+  const paths = new Set(writtenFiles(writes, files));
+  // Git has no list of books in a generated folder. Include the ones a
+  // trace read even when it never opened the folder itself (#10068).
+  const folders = writes.filter(w => !path.extname(w));
+  if (folders.length) {
+    for (const n of gate) {
+      const h = entryOf(map, n);
+      if (!h || h.always) { continue; }
+      for (const p of h.reads.concat(h.lists || [])) {
+        if (under(p, folders)) { paths.add(p); }
+      }
+    }
+  }
+  return select({ map: map, gate: gate, changes: [...paths].map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files });
 }
 function harnessFile(name) { return name.indexOf('/') >= 0 ? path.join(REPO, name) : path.join(REPO, 'tests', name); }
 // The code files of this repository a file names: by a relative require, and
@@ -642,20 +670,30 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
   const out = { run: [], why: {}, changed: changed.length };
   if (!changed.length) { return out; }
-  const reach = select({ map: map, gate: checks.run, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  const opens = new Set(select({ map: map, gate: checks.run, restat: false, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files }).run);
+  const reach = select({ map: map, gate: checks.run, restat: false, changes: changed, baseFiles: [...base.keys()], headFiles: files });
   const named = (list) => (list || []).filter(w => path.extname(w));
   const among = (list, w) => list.some(x => lower(x) === lower(w));
   const had = named(builtWrites), has = named(writes);
   const moved = builtWrites ? has.filter(w => !among(had, w)).map(w => [w, 'adds'])
     .concat(had.filter(w => !among(has, w)).map(w => [w, 'no longer writes'])) : [];
+  // A step that writes a whole folder does not name its individual files.
+  // A new recipe can add a book there without changing the chain. A page
+  // can link it, and the old trace saw only the old books (#10068).
   // In a folder that is all build (game/gamemode-tables) a read of any
   // table is a read of the set; in one git holds files in (game/data) only
   // the folder's listing, or the file itself, is.
   const allBuild = (d) => !files.some(f => lower(f).startsWith(lower(d) + '/'));
+  const whole = writes.filter(w => !path.extname(w) && allBuild(w));
   const beside = (h) => {
+    const reads = h.reads.concat(h.lists || []);
+    for (const d of whole) {
+      const read = reads.find(p => under(p, [d]));
+      if (read) { return 'reads ' + read + ', and the build writes all of ' + d; }
+    }
     for (const [w, how] of moved) {
       const d = w.split('/').slice(0, -1).join('/');
-      const r = allBuild(d) ? (h.reads || []).concat(h.lists || []).find(x => under(x, [d]))
+      const r = allBuild(d) ? reads.find(x => under(x, [d]))
         : (h.lists || []).concat(h.reads || []).find(x => lower(x) === lower(d) && (h.lists || []).indexOf(x) >= 0) ||
           (h.reads || []).find(x => lower(x) === lower(w));
       if (r) { return 'reads ' + r + ', and this change ' + how + ' ' + w + ' beside it, which the build ' + (how === 'adds' ? 'has not got' : 'still holds'); }
@@ -667,19 +705,27 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   // build though it names no one file in it. test-5191-gamemode-tables.js
   // lists that folder and holds it to the gamemode's table() calls, so a
   // pull request that adds a table failed it over the old build (#6893).
-  const folders = [...new Set(writes.filter(w => path.extname(w)).map(w => w.split('/').slice(0, -1).join('/')))]
+  // A folder the chain writes whole, docs/systems/lists, is one too, by its
+  // own path. Until #10028 only the folders round a named file counted, so
+  // test-4443-profession-counts.js, which joins 'lists' to a path and had
+  // not passed when main was traced, ran over a build with no Wardweaver
+  // book and stopped the merge queue.
+  const folders = [...new Set(writes.map(w => (path.extname(w) ? w.split('/').slice(0, -1).join('/') : w)))]
     .filter(d => d && !files.some(f => lower(f).startsWith(lower(d) + '/')));
   // And such a folder by its own name as a part of a path.join, as a harness
   // lays it beside the gamemode it boots: test-server-tick-cost.js copies
   // path.join(path.dirname(SRC), 'gamemode-tables'), the tables the gamemode
   // reads as it loads, and names no other path of the build (#7819).
+  // A statement ends at its line in anything but JavaScript, where nothing
+  // else marks the end of the join the name has to be in, and Python's
+  // ', '.join(...) puts words together, not a path.
   const segments = folders.map(d => d.split('/').pop());
-  const inJoin = (text) => segments.find(s => new RegExp('join\\([^;]*?[\'"]' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(text));
+  const inJoin = (text, file) => segments.find(s => new RegExp('(?<![\'"]\\.)join\\([^;' + (/\.(c|m)?js$/i.test(file) ? '' : '\\n') + ']*?[\'"]' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(text));
   const marks = writes.map(w => (path.extname(w) ? path.basename(w) : w)).concat(folders);
   for (const n of checks.run) {
     const h = entryOf(map, n);
     if (h && !h.always) {
-      const by = reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
+      const by = opens.has(n) && reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
       if (by) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + by; }
       continue;
     }
@@ -688,7 +734,7 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
       let text = '';
       try { text = fs.readFileSync(f, 'utf8'); } catch (e) { text = ''; }
       m = marks.find(k => text.indexOf(k) >= 0 || text.indexOf(k.split('/').join('\\')) >= 0);
-      if (!m) { const s = inJoin(text); if (s) { m = s + ' in a path'; } }
+      if (!m) { const s = inJoin(text, f); if (s) { m = s + ' in a path'; } }
       if (m) { by = f === path.resolve(harnessFile(n)) ? '' : ' through ' + path.relative(REPO, f).split(path.sep).join('/'); break; }
     }
     if (m) { out.run.push(n); out.why[n] = (h ? 'the map cannot clear it (' + h.always + ')' : 'not in the read map') + ', and it names ' + m + by + ', which the build writes'; }
