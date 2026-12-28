@@ -30,9 +30,8 @@
        (#9668);
     F  the far side's line stays short of cmd.exe's 8191 characters.
 
-  The runs need a stand-in ssh, which on Windows would have to be ssh.exe,
-  so they run off Windows (the Linux runs check them). Writes only under the
-  temp folder.
+  A PowerShell function stands in for ssh on Windows and Linux. Both
+  commands run against temporary folders without contacting a server.
 #>
 $env:THORNSWOOD_HARNESS = '1'
 Set-StrictMode -Version Latest
@@ -57,11 +56,8 @@ $src = [IO.File]::ReadAllText((Join-Path $repo 'scripts\vps\Check-LiveGamemode.p
 $help = $src.Split('#>')[0]
 Yes 'the help says it reads the build record to tell which is newer' ($help -match 'thornswood-build\.json' -and $help -match 'which side is newer')
 
-if ($OnWindows) {
-    Write-Host 'SKIP  the runs of Check-LiveGamemode.ps1: they need a stand-in ssh, which here would have to be ssh.exe (the Linux runs check them)'
-} else {
+& {
     $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4829-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-    $savedPath = $env:PATH
     try {
         # ---- the scratch checkout -------------------------------------------
         $co = Join-Path $T 'checkout'
@@ -77,7 +73,15 @@ if ($OnWindows) {
             if ($LASTEXITCODE -ne 0) { throw ("git " + ($words -join ' ') + ": " + ($o -join ' ')) }
             return (($o | ForEach-Object { [string]$_ }) -join "`n").Trim()
         }
-        $gm = Join-Path $co 'game/gamemode.js'
+        $gm = Join-Path $co 'game/gamemode/part.ts'
+        Put (Join-Path $co 'game/gamemode/order.json') '{"parts":["part.ts"]}'
+        $dev = Join-Path $co 'scripts/dev'
+        New-Item -ItemType Directory -Force -Path $dev | Out-Null
+        foreach ($f in 'gamemode-source.js', 'Build-Gamemode.js') {
+            Copy-Item -LiteralPath (Join-Path $repo "scripts/dev/$f") -Destination $dev
+        }
+        Put (Join-Path $co '.gitattributes') '*.ts text eol=lf'
+        Put (Join-Path $co 'game/gamemode.js') "// stale shadow`n"
         $text = @{ A = "// gamemode A`n"; B = "// gamemode B`n"; C = "// gamemode C`n" }
         G @('init', '-q', '-b', 'main') | Out-Null
         Put $gm $text.A; G @('add', '-A') | Out-Null; G @('commit', '-q', '-m', 'A') | Out-Null
@@ -107,27 +111,26 @@ if ($OnWindows) {
         }
 
         # ---- the stand-in ssh ------------------------------------------------
-        $bin = Join-Path $T 'bin'
-        $far = Join-Path $T 'far.ps1'
         $longest = Join-Path $T 'longest.txt'
-        $farText = @'
-$cmd = [string]$args[-1]
-[IO.File]::WriteAllText('LONGEST', [string]$cmd.Length)
-if ($cmd -notmatch '^pwsh -NoProfile -EncodedCommand (\S+) -OutputFormat Text$') { "not a far side script: $cmd"; exit 9 }
-$text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
-$f = Join-Path ([IO.Path]::GetTempPath()) ('ts-4829-far-' + [Guid]::NewGuid().ToString('N') + '.ps1')
-[IO.File]::WriteAllText($f, $text)
-try { & (Get-Process -Id $PID).Path -NoProfile -File $f } finally { Remove-Item -LiteralPath $f -Force }
-'@
-        Put $far $farText.Replace("'LONGEST'", "'" + $longest + "'")
-        Put (Join-Path $bin 'ssh') ("#!/bin/sh`nexec '" + (Get-BoxPowerShell) + "' -NoProfile -File '" + $far + "' `"`$@`"`n")
-        & chmod +x (Join-Path $bin 'ssh')
-        $env:PATH = $bin + [IO.Path]::PathSeparator + $savedPath
-
         $script = Join-Path $co 'scripts/vps/Check-LiveGamemode.ps1'
+        $runner = Join-Path $T 'run.ps1'
+        Put $runner @'
+param($Check, $Lengths, $Remote)
+function ssh {
+    $cmd = [string]$args[-1]
+    [IO.File]::AppendAllText($Lengths, [string]$cmd.Length + [Environment]::NewLine)
+    if ($args[-2] -ne 'nobody@box.invalid' -or
+        $cmd -notmatch '^pwsh -NoProfile -EncodedCommand (\S+) -OutputFormat Text$') {
+        throw 'unexpected ssh target or command'
+    }
+    & ([Environment]::ProcessPath) -NoProfile -EncodedCommand $Matches[1] -OutputFormat Text
+}
+& $Check -Vps 'box.invalid' -User 'nobody' -Remote $Remote -NoPause
+exit $LASTEXITCODE
+'@
         function Run {
             $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-            try { $o = @(& (Get-BoxPowerShell) -NoProfile -File $script -Vps 'box.invalid' -User 'nobody' -Remote (Join-Path $srv 'gamemode.js') -NoPause 2>&1 | ForEach-Object { [string]$_ }) }
+            try { $o = @(& (Get-BoxPowerShell) -NoProfile -File $runner $script $longest (Join-Path $srv 'gamemode.js') 2>&1 | ForEach-Object { [string]$_ }) }
             finally { $ErrorActionPreference = $eap }
             return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($o -join "`n") }
         }
@@ -178,11 +181,46 @@ try { & (Get-Process -Id $PID).Path -NoProfile -File $f } finally { Remove-Item 
         $r = Run
         Yes 'E  the same file and tables still say MATCH and exit 0' ($r.Code -eq 0 -and $r.Text -match 'MATCH\.')
 
+        $serverLog = Join-Path $srv 'server.log'
+        $prefix = '[2026-12-28T12:01:02.000Z] [2026-12-28 05:01:02.000] [console] [info] [thornswood] '
+        $idLine = $prefix + 'gamemode.js is git blob ' + ('a' * 40) + ', 14 bytes, sha256 '
+        $loaded = $prefix + "gamemode client scripts 123abc (1), first load`n"
+        $success = $idLine + (Sha $text.B) + "`n" + $loaded
+        Remove-Item -LiteralPath (Join-Path $co 'game/gamemode.js')
+        Put $serverLog ($idLine + (Sha $text.A) + "`n" + $loaded + $success)
+        $r = Run
+        Yes 'E  latest completed load agrees with the build and its record without a joined file' ($r.Code -eq 0 -and $r.Text -match 'LOAD MATCH')
+        if ($r.Code -ne 0) { Show $r }
+
+        foreach ($trial in @(
+            @('stale loaded bytes', ($idLine + (Sha $text.A) + "`n" + $loaded)),
+            @('interrupted reload', ($idLine + (Sha $text.B) + "`n")),
+            @('rejected script', ($prefix + "gamemode did not load`n"))
+        )) {
+            Put $serverLog ($success + $trial[1])
+            $r = Run
+            $ok = $r.Code -eq 2 -and $r.Text -match 'LOAD UNVERIFIED' -and -not (Deploys $r.Text)
+            Yes ("E  " + $trial[0] + " cannot pass as the previous load") $ok
+            if (-not $ok) { Show $r }
+        }
+        Put $serverLog $success
+        Server 'B' $cB (Sha $text.A)
+        $r = Run
+        Yes 'E  identical files do not excuse a stale stamp' ($r.Code -eq 2 -and $r.Text -match 'record' -and -not (Deploys $r.Text))
+        Server 'B' $cB
+        Put $serverLog ($success + $prefix + "chat " + $idLine + (Sha $text.A) + "`n")
+        $r = Run
+        Yes 'E  a line inside a chat message cannot supply proof' ($r.Code -eq 0 -and $r.Text -match 'LOAD MATCH')
+
+        Put ($serverLog + '.2026122800000000') ($idLine + (Sha $text.B) + "`n")
+        Put $serverLog $loaded
+        $r = Run
+        Yes 'E  both halves of a load still count across a log roll' ($r.Code -eq 0 -and $r.Text -match 'LOAD MATCH')
+
         # ---- F ---------------------------------------------------------------
-        $len = [int]([IO.File]::ReadAllText($longest))
+        $len = (Get-Content $longest | ForEach-Object { [int]$_ } | Measure-Object -Maximum).Maximum
         Yes ("F  the far side's line is $len characters, short of 8191") ($len -gt 0 -and $len -lt 8191)
     } finally {
-        $env:PATH = $savedPath
         Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

@@ -154,15 +154,11 @@ function log() {
   the repo right now, but a line in last night's thornswood.log could not be
   tied to any commit, and 28 commits changed this file on 23 September alone.
 
-  So at load the file names itself the way git names it: SHA-1 over
-  "blob <length>", a NUL, and the bytes. That is the id
-      git hash-object tools\gamemode.js
-  prints on the machine that shipped it, and
-      git log --all --oneline --find-object=<id>
-  names the commit that made gamemode.js exactly this file. Nothing is stamped
-  into the file at deploy time instead: Check-LiveGamemode.ps1 compares the two
-  copies byte for byte and a stamp would make them differ, and a file cannot
-  hold the id of the commit it is in.
+  The SHA256 is the one in thornswood-build.json, over the actual bytes
+  including their line endings. Keep the git blob and byte count first on
+  that same line for existing reload and put-back checks. Only the loaded
+  script needs the extra hash. The tables also use gamemodeId for each
+  file's blob, so they do not pay for it.
 
   The bytes are read from __filename. requireTemp() in skymp5-server copies
   gamemode.js to a temp file, requires that, and deletes it afterwards, so this
@@ -195,8 +191,10 @@ function gamemodeId(bytes) {
 }
 
 try {
-  const me = gamemodeId(require('fs').readFileSync(__filename));
-  log('gamemode.js is git blob ' + me.blob + ', ' + me.size + ' bytes');
+  const bytes = require('fs').readFileSync(__filename);
+  const me = gamemodeId(bytes);
+  const hash = require('crypto').createHash('sha256').update(bytes).digest('hex');
+  log('gamemode.js is git blob ' + me.blob + ', ' + me.size + ' bytes, sha256 ' + hash);
 } catch (e) {
   log('could not name this gamemode.js: ' + e);
 }
