@@ -208,7 +208,7 @@ jobs:
   # queue's, below, or gate-map.yml's nightly one; Gate-Map.ps1 -Fetch reads
   # it with this job's token, actions: read), each with why in its log; on
   # main and on a run by hand the whole gate; in the queue what its change
-  # from the newest map reaches, all on Windows (#5961). In the queue, and
+  # from the newest map reaches, each on its platform (#5961). In the queue, and
   # in a run by hand, it also says which harnesses run under the trace
   # (trace and base, the job "map" says why). The
   # split is by the seconds each harness took when traced, so the shares end
@@ -252,6 +252,67 @@ jobs:
           # The whole history: lay-content asks git which named build's
           # commit this checkout holds, never GitHub (#8283).
           fetch-depth: 0
+        env:
+          # #10477: when each part of this fetch happened: git's commands, its
+          # protocol lines and its timings, on one clock. None of the three
+          # records HTTP headers, where the token travels, so GIT_TRACE_CURL,
+          # which does, stays out of here.
+          GIT_TRACE: ${{ runner.temp }}/fetch-trace.txt
+          GIT_TRACE_PACKET: ${{ runner.temp }}/fetch-trace.txt
+          GIT_TRACE_PERFORMANCE: ${{ runner.temp }}/fetch-trace.txt
+      # #10477: on 27 Dec 2026 this fetch used up the job's five minutes and
+      # the log could not say on what. always(), so it runs after the job's
+      # limit cut the fetch off too; it takes a second and holds no newer run
+      # back. It prints times and sizes, never a line of the trace, and one
+      # that fails costs the job nothing. merge-release.yml has the same step:
+      # a checkout that failed leaves no script here to run
+      # (tests/test-10477-fetch-phases.js holds the two alike and runs them).
+      - name: Say where the fetch spent its time
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $now = (Get-Date).TimeOfDay
+          $trace = Join-Path $env:RUNNER_TEMP 'fetch-trace.txt'
+          if (-not (Test-Path -LiteralPath $trace)) { Write-Host 'fetch phases: git left no trace'; exit 0 }
+          function Gap($from, $to) {
+            $s = ($to - $from).TotalSeconds
+            if ($s -lt -43200) { $s += 86400 }
+            return '{0:N1} s' -f [Math]::Max(0, $s)
+          }
+          # Each phase ends at the first line its pattern finds.
+          $names = 'connection', 'list of refs', 'server wait', 'pack transfer', 'local pack processing'
+          $marks = ' packet: +\S+< version 2$', ' packet: +fetch> command=fetch$', ' packet: +sideband< PACK ', ' packet: +sideband< 0000$', ' performance: [\d.]+ s: git command: .* (index-pack|unpack-objects) '
+          $start = $null; $last = $null; $over = $null; $tries = 0; $at = @($null) * 5
+          # Git may still be running and writing it.
+          $reader = [IO.StreamReader]::new([IO.FileStream]::new($trace, 'Open', 'Read', 'ReadWrite'))
+          while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line -notmatch '^(\d\d:\d\d:\d\d\.\d+) ') { continue }
+            $t = [timespan]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+            # The action tries a failed fetch again: the last try is the one told.
+            if ($line -match ' trace: built-in: git fetch ') { $start = $t; $over = $null; $tries++; $at = @($null) * 5 }
+            if ($null -eq $start -or $null -ne $over) { continue }
+            $last = $t
+            for ($i = 0; $i -lt 5; $i++) { if ($null -eq $at[$i] -and $line -match $marks[$i]) { $at[$i] = $t; break } }
+            if ($line -match ' performance: [\d.]+ s: git command: .* fetch ') { $over = $t }
+          }
+          $reader.Dispose()
+          if ($null -eq $start) { Write-Host 'fetch phases: git ended before the fetch began'; exit 0 }
+          if ($tries -gt 1) { Write-Host "fetch phases: try $tries, the last one" }
+          $from = $start
+          for ($i = 0; $i -lt 5; $i++) {
+            if ($null -ne $at[$i]) { Write-Host ('fetch phases: {0}: {1}' -f $names[$i], (Gap $from $at[$i])); $from = $at[$i]; continue }
+            if ($null -ne $over) { Write-Host ('fetch phases: {0}: git ended {1} into it, without finishing it' -f $names[$i], (Gap $from $over)) }
+            else { Write-Host ('fetch phases: {0}: NOT FINISHED after {1}; git wrote its last trace line {2} ago' -f $names[$i], (Gap $from $now), (Gap $last $now)) }
+            # Git traces the start of the pack and not the rest, so the file it
+            # writes says how much came and when the last of it did.
+            $packs = Join-Path $env:GITHUB_WORKSPACE '.git/objects/pack'
+            $part = if (Test-Path -LiteralPath $packs) { Get-ChildItem -LiteralPath $packs -Filter 'tmp_pack_*' | Sort-Object LastWriteTime | Select-Object -Last 1 }
+            if ($part) { Write-Host ('fetch phases: pack received so far: {0:N1} MB, the last of it {1} ago' -f ($part.Length / 1MB), (Gap $part.LastWriteTime.TimeOfDay $now)) }
+            break
+          }
+          if ($null -ne $over) { Write-Host ('fetch phases: the whole fetch: {0}' -f (Gap $start $over)) }
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -661,6 +722,26 @@ jobs:
           ./scripts/release/Rebuild-RunnerTables.ps1
           exit $LASTEXITCODE
 
+      # THE QUEUE'S MAP ON LINUX (#8975). In the merge queue, and in a run by
+      # hand, this share runs under an eBPF trace for the job "map", as the
+      # Windows shares run under ETW: on 200 Linux gate harnesses it took
+      # 278 s against 289 s and 260 s untraced (run 49210816225). Every
+      # trace step continues on error: a trace that fails costs this commit
+      # its map, never the share its verdict.
+      - name: Start the trace for this commit's map
+        id: trace
+        if: ${{ needs.pick.outputs.trace == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A probe on every processor runs under a trace of its own first;
+          # every call it makes must come back, or no map from this runner
+          # is kept.
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode selftest
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace''s self-test failed on this runner, so this commit keeps no gate map'; exit 1 }
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode start
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace did not start, so this commit keeps no gate map'; exit 1 }
+
       - name: Run the gate harnesses
         id: gate
         # Issue #8485. Its own limit, under the job's 30 minutes: a share that
@@ -676,11 +757,55 @@ jobs:
           SHARD: ${{ matrix.shard }}
           OF: ${{ strategy.job-total }}
           GATE_PLAN: ${{ needs.pick.outputs.plan }}
+          TRACE: ${{ steps.trace.outcome }}
         run: |
           # This share's part of the plan's Linux shares, as the Windows
           # shares run theirs, report and all (the job above says how and why).
-          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml')
+          # Under the trace (#8975) it also says which process is which
+          # harness's, for the trace's reading.
+          $traced = @{}
+          if ($env:TRACE -eq 'success') {
+            $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+            $null = New-Item -ItemType Directory -Force -Path $keep
+            $traced.StartLog = Join-Path $keep 'starts.jsonl'
+          }
+          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
           exit $LASTEXITCODE
+
+      - name: Stop the trace
+        id: stop
+        if: ${{ !cancelled() && steps.trace.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A trace that ended early or lost a line is refused here, and this
+          # share keeps no traces, so the job "map" keeps no map.
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode stop
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace is not whole, so this commit keeps no gate map'; exit 1 }
+
+      # Only a share that passed: a map is of a gate that passed.
+      - name: Read the trace
+        id: read
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' && steps.stop.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile (Join-Path $keep 'traces.jsonl.gz')
+          exit $LASTEXITCODE
+
+      # Paths inside the checkout and which harness opened them, no file
+      # contents.
+      - name: Keep this share's traces for the job "map"
+        if: ${{ !cancelled() && steps.read.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-trace-linux-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-trace/traces.jsonl.gz
+          if-no-files-found: error
+          # Read by this run's job "map", minutes later, and by nothing after it.
+          retention-days: 1
 
       - name: Keep this share's report for the gate report
         if: ${{ !cancelled() }}
@@ -789,8 +914,9 @@ jobs:
   # issues/5961.md). The merge queue's run already runs the whole gate on
   # the tree that lands, so it keeps a map of that tree: the harnesses its
   # change from the map it read can reach, and those that always run, ran
-  # on a Windows share under the trace (the pick put them there, and since
-  # option 2 runs nothing else in the queue), and every
+  # on a share under the trace (the pick put each on its own platform; ETW
+  # on Windows, eBPF on Linux since #8975, and since option 2 the queue runs
+  # nothing else), and every
   # other harness read nothing that changed, so it makes the same calls and
   # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
   # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change
@@ -800,12 +926,14 @@ jobs:
   # by hand traces the whole gate and keeps a map of it.
   # It never fails the run: main's "tested" job takes only a queue run that
   # passed, so a map lost here would cost main a whole build. It warns
-  # instead, and the next queue run or the nightly keeps one. The job
-  # "result" waits for it so the run has ended when main's build looks for it.
+  # instead, and the next queue run or the nightly keeps one. In build-pr.yml
+  # its steps, and the job "report"'s below, are the last ones of the job
+  # "result" (Build-PrWorkflow.js says why).
   map:
     name: Keep this commit's gate map
-    needs: [pick, gate]
-    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && needs.gate.result == 'success' }}
+    needs: [pick, gate, gate-linux]
+    # Either platform's shares may be none, and their job skipped.
+    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -839,6 +967,7 @@ jobs:
         shell: pwsh
         env:
           SHARES: ${{ needs.pick.outputs.shares }}
+          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
           BASE: ${{ needs.pick.outputs.base }}
           RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
@@ -847,15 +976,19 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'gate-map'
           $null = New-Item -ItemType Directory -Force -Path $keep, $out
           $commit = (git rev-parse HEAD).Trim()
+          # Every Windows and every Linux share's traces (#8975), or none.
           $of = @(ConvertFrom-Json $env:SHARES)
+          $lof = @(ConvertFrom-Json $env:LINUX_SHARES)
           $traces = @()
-          foreach ($n in $of) {
-            $t = Join-Path (Join-Path $shares ('gate-trace-' + $n)) 'traces.jsonl.gz'
-            if (-not (Test-Path -LiteralPath $t)) {
-              Write-Host ('::warning::share ' + $n + ' of ' + $of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
-              exit 0
+          foreach ($want in @(@{ Of = $of; Name = 'gate-trace-'; Says = '' }, @{ Of = $lof; Name = 'gate-trace-linux-'; Says = 'Linux ' })) {
+            foreach ($n in $want.Of) {
+              $t = Join-Path (Join-Path $shares ($want.Name + $n)) 'traces.jsonl.gz'
+              if (-not (Test-Path -LiteralPath $t)) {
+                Write-Host ('::warning::' + $want.Says + 'share ' + $n + ' of ' + $want.Of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
+                exit 0
+              }
+              $traces += $t
             }
-            $traces += $t
           }
           $base = '-'
           if ($env:BASE) {
@@ -1164,6 +1297,14 @@ jobs:
           # Issue #4650: scripts/mods/Build-LastPlugin.py's keyword steps read
           # against small plugins it builds, and the committed policy.
           & python tests/test-4650-armour-keywords.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the ratings Thornswood-Last.esp gives
+        shell: pwsh
+        run: |
+          # Issue #4558: scripts/mods/Build-LastPlugin.py's ratings steps read
+          # against small plugins it builds, and the committed policy.
+          & python tests/test-4558-ratings.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the attack timing reader

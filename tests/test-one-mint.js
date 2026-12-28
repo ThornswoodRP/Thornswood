@@ -17,9 +17,7 @@ const observedOfferVersion = require('./fixtures/trade-version');
 // spoils block in gamemode.js records it: "all weapons, armour, tools, and
 // gold are not spawned in the world at all", and "everyone starts with 40
 // gold, and we can add a job for gold later but that's just to start." So
-// today the one mint is purse() in the spoils block: forty gold for each of
-// an account's character slots on each server, with the mark on the
-// character (#4670, #8982).
+// The starting purse pays each character once (#10370).
 //
 // An economy with a floor is only as good as that staying true, and nothing
 // checked it. The entry's own check was Select-String for 'f:Skyrim\.esm'.
@@ -288,49 +286,16 @@ function bodyOf(key, text) {
 const spoils = lift('// ==== thornswood spoils ====', '// ==== end thornswood spoils ====');
 yes('the spoils block is in the gamemode', spoils !== null);
 
-// The door list's accounts (#4670): profile -> every profile of its account
-// on this server, forgotten ones included, as __thornswoodAccountProfiles
-// answers; the account's slots (#8982) as __thornswoodAccountSlots answers;
-// and the engine's profile -> actors.
-function accountsOver(store, kin, slots) {
-  const acctOf = (pid) => { for (const acct in kin) if (kin[acct].indexOf(Number(pid)) >= 0) return acct; return null; };
-  return {
-    __thornswoodAccountProfiles: function (pid) { const a = acctOf(pid); return a ? kin[a].slice() : null; },
-    __thornswoodAccountSlots: function (pid) { const a = acctOf(pid); return (a && slots && slots[a] > 0) ? slots[a] : null; }
-  };
-}
-function spoilsOver(store, kin, said, slots, removed) {
-  try {
-    const fn = new Function(
-      'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout', 'require',
-      spoils + '\nreturn globalThis.__thornswoodSpoils;');
-    const actorsOf = function (pid) {
-      return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
-    };
-    const api = fn(accountsOver(store, kin || {}, slots || {}), fakeMp(store, { getActorsByProfileId: actorsOf }),
-                   { log: function () { if (said) said.push([].slice.call(arguments).join(' ')); } },
-                   function () { return 0; }, {}, function () { }, function (name) {
-                     if (name === 'path') return path;
-                     if (name === 'fs') return {
-                       readFileSync: function (file) {
-                         if (file === 'server-settings.json') return '{}';
-                         return JSON.stringify(removed || []);
-                       }
-                     };
-                     throw new Error('unexpected require ' + name);
-                   });
-    return (api && typeof api.purse === 'function') ? api : null;
-  } catch (e) {
-    return null;
-  }
+function spoilsOver(store, overrides, globals = {}) {
+  const fn = new Function(
+    'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
+    spoils + '\nreturn globalThis.__thornswoodSpoils;');
+  return fn(globals, fakeMp(store, overrides || {}), { log: function () {} },
+            function () { return 0; }, {}, function () {});
 }
 
 const packs = {};
-// Account one holds profiles 501 (A), 502 (B) and 503, forgotten (C), and
-// has one slot; 600 is on no account the door list names.
-const KIN = { one: [501, 502, 503] };
-const SLOTS = { one: 1 };
-const first = spoils !== null ? spoilsOver(packs, KIN, null, SLOTS) : null;
+const first = spoils !== null ? spoilsOver(packs) : null;
 yes('and it hands out a purse', first !== null);
 if (first !== null) {
   const A = 0xff000058, B = 0xff000059;
@@ -342,7 +307,7 @@ if (first !== null) {
   yes('a second time they are handed nothing',
       first.purse(A) === false && goldIn(packs[A].inventory) === 40);
 
-  const afterRestart = spoilsOver(packs, KIN, null, SLOTS);
+  const afterRestart = spoilsOver(packs);
   yes('AFTER A RESTART they are still handed nothing, because the mark is on the character',
       afterRestart !== null && afterRestart.purse(A) === false &&
       goldIn(packs[A].inventory) === 40);
@@ -351,59 +316,35 @@ if (first !== null) {
   yes('when the mark cannot be read, nothing is handed over',
       first.purse(B) === false && goldIn(packs[B].inventory) === 0);
 
-  // #4670: forget a character and make the next one on the same account.
+  // #10370. One slot, with A retired. B is playable again after its read recovers.
+  delete packs[B].broken;
+  const account = spoilsOver(packs, { getActorsByProfileId: id => id === 501 ? [A] : [B] }, {
+    __thornswoodAccountProfiles: () => [501, 502],
+    __thornswoodAccountSlots: () => 1
+  });
+  yes('a replacement character gets forty despite a paid retired character',
+      account.purse(B) && goldIn(packs[B].inventory) === 40);
+  delete packs[A];
   const C = 0xff00005a;
-  packs[C] = { inventory: { entries: [] }, profileId: 503 };
-  yes('FORGET AND REMAKE: an account whose one slot was paid hands its next character nothing (#4670)',
-      first.purse(C) === false && goldIn(packs[C].inventory) === 0);
+  packs[C] = { inventory: { entries: [{ baseId: 15, count: 7 }] }, profileId: 503 };
+  yes('a character after deletion gets forty on top of existing gold',
+      first.purse(C) && goldIn(packs[C].inventory) === 47);
+  packs[C].inventory.entries = [];
+  yes('spending the gold does not reset the grant', !first.purse(C) && goldIn(packs[C].inventory) === 0);
 
-  const replaced = { [C]: { inventory: { entries: [] }, profileId: 503 } };
-  const afterDelete = spoilsOver(replaced, KIN, null, SLOTS, [501]);
-  yes('permanent deletion cannot reset the starter purse allowance',
-      afterDelete !== null && afterDelete.purse(C) === false && goldIn(replaced[C].inventory) === 0);
-
-  // #8982, Patrick's B: each character gets forty while fewer of the
-  // account's characters were paid than it has slots.
-  const said = [];
-  const KIN2 = { two: [701, 702, 703, 704] };
-  const second = spoilsOver(packs, KIN2, said, { two: 3 });
-  const D = 0xff00005b, E = 0xff00005c, G = 0xff00005e, H = 0xff00005f;
-  packs[D] = { inventory: { entries: [] }, profileId: 701 };
-  packs[E] = { inventory: { entries: [] }, profileId: 702 };
-  packs[G] = { inventory: { entries: [] }, profileId: 703 };
-  packs[H] = { inventory: { entries: [] }, profileId: 704 };
-  yes('the first character of a three slot account is handed forty',
-      second !== null && second.purse(D) === true && goldIn(packs[D].inventory) === 40);
-  yes('A SECOND CHARACTER ON THE ACCOUNT IS HANDED FORTY TOO (#8982)',
-      second.purse(E) === true && goldIn(packs[E].inventory) === 40);
-  yes('and the third, the last slot',
-      second.purse(G) === true && goldIn(packs[G].inventory) === 40);
-  yes('a fourth, made after one was forgotten, is handed nothing: the forgotten one\'s purse counts',
-      second.purse(H) === false && goldIn(packs[H].inventory) === 0);
-  const F = 0xff00005d;
-  packs[F] = { inventory: { entries: [] }, profileId: 600 };
-  yes('a profile the door list names no account for is handed nothing',
-      second.purse(F) === false && goldIn(packs[F].inventory) === 0);
-  const noSlots = spoilsOver(packs, { three: [801] }, said, {});
-  const J = 0xff000060;
-  packs[J] = { inventory: { entries: [] }, profileId: 801 };
-  yes('an account the door list gives no slots for is handed nothing',
-      noSlots.purse(J) === false && goldIn(packs[J].inventory) === 0);
-
-  // Why none is said, once per character, so the log tells the slots rule
-  // from an account that cannot be told.
-  const refused = (id) => said.filter((l) => l.indexOf((id >>> 0).toString(16) + ' was not handed a starting purse') >= 0);
-  yes('WHY NONE (#8982): the fourth is said to be refused with the slots and who had them',
-      refused(H).length === 1 && /3 slot\(s\) and 3 of its characters had one \(ff00005b, ff00005c, ff00005e\)/.test(refused(H)[0]));
-  yes('and a profile with no account is said to be one the door list names no account for',
-      refused(F).length === 1 && /names no account for profile 600/.test(refused(F)[0]));
-  yes('and an account with no slots is said to be one the door list names no slots for',
-      refused(J).length === 1 && /names no slots for the account of profile 801/.test(refused(J)[0]));
-  second.purse(H); second.purse(F);
-  yes('and each is said once, though purse() runs for them every tick',
-      refused(H).length === 1 && refused(F).length === 1);
-  yes('a character that was paid has no refusal line',
-      refused(D).length === 0 && refused(E).length === 0);
+  const D = 0xff00005b;
+  packs[D] = { inventory: { entries: [] }, profileId: 504 };
+  const engine = fakeMp(packs);
+  let failed = first.PURSE_PROPERTY;
+  const retry = spoilsOver(packs, { set(id, key, value) {
+    if (key === failed) throw new Error('write failed');
+    engine.set(id, key, value);
+  } });
+  yes('a failed mark cannot give free gold every tick', !retry.purse(D) && goldIn(packs[D].inventory) === 0);
+  failed = 'inventory';
+  yes('a failed pack write releases the mark', !retry.purse(D) && !packs[D][first.PURSE_PROPERTY]);
+  failed = null;
+  yes('the next successful tick pays once', retry.purse(D) && !retry.purse(D) && goldIn(packs[D].inventory) === 40);
 }
 
 // ---------------------------------------------- 2. every write into a pack
@@ -427,13 +368,16 @@ const WRITERS = {
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
+  'rituals/spendGem': [1, 'a mage gives one filled soul gem to a ritual (#10548): writes back the pack it has just read with that one stack a gem lower, or without it; no base is added and no count grows (test-10548-rituals.js)'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
+  'property/emptyChest': [1, 'empties a chest whose things are owed back to whoever claimed it (#10371). It writes no entry'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
+  'property/finishTaking': [1, 'empties a chest in a city that fell (#10494), once what lay in it is on the register\'s lost book: it adds nothing (test-scenario-fallen-city.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
-  'spoils/purse': [1, 'THE MINT: forty gold a character, no more characters paid than the account has slots'],
+  'spoils/purse': [1, 'THE MINT: forty gold once per character'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
   'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
   'trade/bothPacks': [1, 'sets the two packs moveById or saleById worked out, both or neither, through mp.setInventoriesTogether (#5814); it adds nothing of its own, and a new caller of it is a new writer this list fails on'],
@@ -740,9 +684,16 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And the drop box (#2298): boxTake owes back what a row holds, gold a
   // pack or a fare put in, and takes the row down by the same.
-  yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
+  // And staff giving back what a fallen city took (#10494): the stacks its
+  // row holds, which were taken out of their chests, once, off the row in the
+  // same write.
+  yes('owe\'s callers are payHeld, the haul, the drop box, its direct letter collection refund and a fallen city\'s things',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
+      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld,property/staffGiveLost');
+  const lost = bodyOf('property/staffGiveLost') || '';
+  yes('a fallen city\'s things are given once: refused when given, taken off the row in the same write, and both put back when it fails',
+      /if \(r\.given\) \{ return \{ ok: false/.test(lost) && /delete kept\.entries; return kept;/.test(lost) &&
+      /if \(!owed \|\| !save\(true\)\) \{\s*if \(had\) \{ owing\[key\] = had; \} else \{ delete owing\[key\]; \}\s*delete r\.given;\s*r\.chests = chests;/.test(lost));
   const collect = bodyOf('property/dropboxCmd') || '';
   yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
       /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
@@ -800,7 +751,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -822,7 +773,7 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n');
   const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');
@@ -1084,7 +1035,7 @@ function goldDescriptors(text) {
     'NEEDS.waterItems.full': 'a bottle of water for the empty bottle a well took a line before, a constant of the needs block (#1382); Clean Water, not a coin',
     'fullDesc': 'the bottle of water fillBottle hands over for the empty bottle it took a line before, NEEDS.waterItems.full at a well or NEEDS.waterItems.river at the water bucket (#4790); water, not a coin',
     'NEEDS.waterItems.empty': 'puts back the empty bottle a well took, when the water could not be handed over (#1382); not a coin',
-    'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): issued to a guard with none at most once a day, or moved from guard to prisoner and back, never gold'
+    'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): forged by a smith (#10365), and here only moved from a guard\'s pack to the prisoner\'s, never made and never gold'
   };
   const re = /\baddItem\(\s*[^,()]+,\s*([^,]+?),/g;
   const unknown = [];

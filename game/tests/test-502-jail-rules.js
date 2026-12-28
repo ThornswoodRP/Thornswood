@@ -2,20 +2,21 @@
 /*
   test-502-jail-rules.js
 
-  #502 retains the cell rules, while #7071 makes the building an ordinary
-  claim: no timer, release by that
+  #502 keeps the cell rules, while the building is its hold's Steward's to
+  claim (#10371; an ordinary claim from #7071 until then): no timer, release by that
   hold's guards, lockpicking allowed, the game's jail keys open nothing,
   /stuck does not move someone out of a locked cell, dying in a cell wakes
   at a temple.
 
   The real property block runs over a pretend engine with the real door,
   building and jail tables, a Jarl of Whiterun, a Jarl of Riften, a guard of
-  Whiterun and a prisoner, each office by its Discord role since #2551 (the
+  Whiterun, a Steward of Whiterun and a prisoner, each office by its Discord role since #2551 (the
   door hands the block the roles as __thornswoodOffices). The real spoils block, the real stuck block and
   the real respawn resolver run beside it. It checks:
     - the tables: each hold's jail building and the compiled cell defaults,
       and game/data/jails.json saying the same;
-    - ordinary ownership and valid deed transfers grant no guard authority;
+    - only the hold's Steward claims it, its Jarl and guards do not; the
+      Steward's holding and a valid deed transfer grant no guard authority;
       a house anywhere is as it was, and startup preserves existing claims;
     - the keys: none lies on the floor (#3077) and a press on one is not
       refused, one in a chest is taken out with the swords, any other key is
@@ -154,7 +155,8 @@ const JARL_W = { a: 0xff000501, pid: 501, name: 'Balgruuf', hold: 'whiterun' };
 const JARL_R = { a: 0xff000502, pid: 502, name: 'Laila', hold: 'riften' };
 const GUARD_W = { a: 0xff000503, pid: 503, name: 'Hrongar' };
 const PRISONER = { a: 0xff000504, pid: 504, name: 'Lucan' };
-const PEOPLE = [JARL_W, JARL_R, GUARD_W, PRISONER];
+const STEWARD_W = { a: 0xff000505, pid: 505, name: 'Proventus' };
+const PEOPLE = [JARL_W, JARL_R, GUARD_W, PRISONER, STEWARD_W];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-502-rules-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
@@ -162,13 +164,15 @@ fs.mkdirSync(path.join(dir, 'private'));
 // An office is one character's (#2551, Patrick, 16 Oct): the law register
 // names the character that holds each office for its account. A profile the
 // door ties to no account is an account of its own, 'p:<profile>'.
-fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'jarl:whiterun': { 'p:501': { pid: 501, name: 'Balgruuf' } }, 'jarl:riften': { 'p:502': { pid: 502, name: 'Laila' } }, 'guard:whiterun': { 'p:503': { pid: 503, name: 'Hrongar' } } } }));
+fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'jarl:whiterun': { 'p:501': { pid: 501, name: 'Balgruuf' } }, 'jarl:riften': { 'p:502': { pid: 502, name: 'Laila' } }, 'guard:whiterun': { 'p:503': { pid: 503, name: 'Hrongar' } }, 'steward:whiterun': { 'p:505': { pid: 505, name: 'Proventus' } } } }));
 // The offices are Discord roles (#2551): Balgruuf holds the Jarl of Whiterun
-// role, Laila the Jarl of Riften, Hrongar the Guard of Whiterun.
+// role, Laila the Jarl of Riften, Hrongar the Guard of Whiterun, Proventus the
+// Steward of Whiterun.
 const ROLES = {
   501: { jarl: ['whiterun'], court: [], steward: [], guard: [] },
   502: { jarl: ['riften'], court: [], steward: [], guard: [] },
-  503: { jarl: [], court: [], steward: [], guard: ['whiterun'] }
+  503: { jarl: [], court: [], steward: [], guard: ['whiterun'] },
+  505: { jarl: [], court: [], steward: ['whiterun'], guard: [] }
 };
 function officesOf(pid) {
   const o = ROLES[pid];
@@ -252,33 +256,39 @@ yes('C1 Dragonsreach Dungeon is Whiterun\'s jail, and a house is no jail',
     W.jailOfBuilding(JAIL) === 'whiterun' && W.jailOfBuilding(HOUSE) === null);
 open(PRISONER, FRONT);
 let ln = lineOf(PRISONER);
-yes('C2 the ordinary jail building offers a claim to someone without an office', !!ln && ln.x === 'claim');
-let r = word(PRISONER, '/claim');
-yes('C3 the ordinary character claims the building through the real route',
-    claimOf(JAIL)?.by === PRISONER.pid && /^You claim Dragonsreach Dungeon\./.test(r.mine));
+yes('C2 the jail offers no claim to someone without an office, and refuses one (' + word(PRISONER, '/claim').mine + ')',
+    !!ln && ln.x === '' && !claimOf(JAIL));
+[JARL_W, GUARD_W].forEach(function (p) {
+  open(p, FRONT);
+  yes('C2 nor to ' + p.name + ' (' + word(p, '/claim').mine + ')', lineOf(p).x === '' && !claimOf(JAIL));
+});
+open(STEWARD_W, FRONT);
+let r = word(STEWARD_W, '/claim');
+yes('C3 the hold\'s Steward claims the building through the real route',
+    claimOf(JAIL)?.by === STEWARD_W.pid && /^You claim Dragonsreach Dungeon\./.test(r.mine));
 open(JARL_R, FRONT);
 r = word(JARL_R, '/claim');
 yes('C4 another hold\'s Jarl cannot take an existing holding without its deed',
-    claimOf(JAIL)?.by === PRISONER.pid && lineOf(JARL_R).x === '' && /is held by/.test(r.mine));
+    claimOf(JAIL)?.by === STEWARD_W.pid && lineOf(JARL_R).x === '');
 open(GUARD_W, FRONT);
 r = word(GUARD_W, '/claim');
-yes('C5 a guard cannot take that existing holding either', claimOf(JAIL)?.by === PRISONER.pid && lineOf(GUARD_W).x === '');
+yes('C5 a guard cannot take that existing holding either', claimOf(JAIL)?.by === STEWARD_W.pid && lineOf(GUARD_W).x === '');
 open(JARL_W, FRONT);
 ln = lineOf(JARL_W);
-yes('C6 the local Jarl remains eligible but cannot hijack an occupied building',
+yes('C6 the local Jarl cannot take it either',
     !!ln && ln.x === '');
 r = word(JARL_W, '/claim');
-yes('C7 the local Jarl\'s press preserves the ordinary holder',
-    claimOf(JAIL)?.by === PRISONER.pid && /is held by/.test(r.mine));
+yes('C7 the local Jarl\'s press leaves the Steward holding it',
+    claimOf(JAIL)?.by === STEWARD_W.pid);
 // The deed passes to somebody else's pack and is presented at the door.
-const deed = refs[PRISONER.a].inventory.entries.find(function (e) { return e.name === 'Deed to Dragonsreach Dungeon, Whiterun (deed 1)'; });
+const deed = refs[STEWARD_W.a].inventory.entries.find(function (e) { return e.name === 'Deed to Dragonsreach Dungeon, Whiterun (deed 1)'; });
 yes('C8 the deed is in the actual holder\'s pack', !!deed);
 if (deed) {
   refs[JARL_R.a].inventory.entries.push(JSON.parse(JSON.stringify(deed)));
 }
-open(PRISONER, FRONT);
+open(STEWARD_W, FRONT);
 open(JARL_R, FRONT);
-yes('C9 presenting the valid deed transfers the ordinary holding regardless of Jarl office',
+yes('C9 presenting the valid deed transfers the holding whatever office the bearer holds',
     claimOf(JAIL)?.by === JARL_R.pid && logged.some(function (l) { return /presented the deed at Dragonsreach/.test(l); }));
 // A house is the same as ever: anybody claims it.
 open(PRISONER, HOUSE_DOOR);
@@ -330,8 +340,9 @@ const sbox = {
   __thornswoodProperty: W,
   __thornswoodToProfile: function (pid, m) { told.push([pid, m]); }
 };
+sbox.PLACES = table('const', 'PLACES');
 sbox.globalThis = sbox;
-vm.runInNewContext(stuckBlock, sbox, { filename: 'gamemode.js stuck' });
+vm.runInNewContext(slice(gm, '\nfunction holdOfCell(', '\n}\n') + slice(gm, '\nfunction heldTown(', '\n}\n') + stuckBlock, sbox, { filename: 'gamemode.js stuck' });
 const stuck = sbox.__thornswoodStuck;
 function useStuck(p) {
   told.length = 0;
@@ -411,8 +422,8 @@ const arrivalSrc = (function () {
 }());
 yes('D0 the respawn resolver is sliced out of the gamemode', !!arrivalSrc);
 if (arrivalSrc) {
-  const resolve = new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
-    arrivalSrc + '\nreturn resolveArrival;')(DATA, new Set(DATA.worldspaces), 'temple', 'whiterun', null, function () { });
+  const resolve = new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
+    arrivalSrc + '\nreturn resolveArrival;')(DATA, require('../../tests/gamemode-tables').table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', null, function () { });
   const where = [];
   const ok = HOLDS10.every(function (h) {
     const a = resolve({ desc: byHold[h], pos: [0, 0, 0] });

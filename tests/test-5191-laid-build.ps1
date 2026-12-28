@@ -148,6 +148,22 @@ try {
         } -args (Join-Path $root 'scripts\mods\ContentPaths.ps1'), $repo 2>&1 | ForEach-Object { "$_" })
     Check ('1 and under Set-StrictMode, as Ship.ps1 runs (' + ($strict -join ' ') + ')') ($strict -contains "KEY $key")
 
+    # #10378: a single builder needs generated inputs that git does not hold.
+    # Exercise the same paths as the guide, up to the point of sending.
+    $toolPaths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Build-LastPlugin.py').Paths
+    $tools = Try-It { New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $toolPaths -OutDir (Join-Path $tmp 'tools') -Content dev }
+    Check ('3 the builder receives the laid files ' + $tools.Why) $tools.Ok
+    if ($tools.Ok) {
+        foreach ($inputPath in @('game/content/Thornswood-Content.esp', 'game/data/npc-population.json', 'game/data/recipes.json', 'game/gamemode-tables/RECIPES_SET_IN_GAME.json')) {
+            Check "3 the builder reads the verified $inputPath" ((Sha ([IO.File]::ReadAllBytes((Join-Path $tools.Value.Folder $inputPath)))) -ceq $rec.files[$inputPath])
+        }
+    }
+    $runner = [IO.File]::ReadAllText((Join-Path $root 'scripts/mods/Run-OnBox.ps1'))
+    Check '3 only the explicit preview sends the laid files before opening a remote folder' (
+        $runner.Contains('if ($WithContent) {') -and $runner.Contains('$artifactContent = $Server') -and
+        $runner.Contains('-Paths $paths -Content $artifactContent') -and
+        $runner.IndexOf('$artifact = New-ThornswoodArtifact') -lt $runner.IndexOf('$box = Open-ThornswoodOnBoxFolder'))
+
     # ------------------------------------------------ 3. the artifact
     $out = Join-Path $tmp 'deploys'
     $a = Try-It { New-ThornswoodArtifact -Component gamemode -RepoDir $repo -Paths 'game/gamemode.js', 'game/gamemode-tables' -AlsoSends 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.recipe', 'records/server-build.json' -OutDir $out -Content dev }

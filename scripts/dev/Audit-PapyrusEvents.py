@@ -612,7 +612,8 @@ def load_order(data_dir, plugins_txt):
 # Scripts
 
 class NoScripts(Exception):
-    """The data folder holds no script at all."""
+    """The data folder holds no script at all, or a part of the script pack
+    in it cannot be read."""
 
 
 # The script pack's name in a data folder, and its layout: archives/<archive
@@ -683,8 +684,13 @@ def script_index(data_dir, order, stats):
         try:
             archives, loose_in = read_script_pack(os.path.join(data_dir, pack))
         except (zipfile.BadZipFile, OSError) as exc:
-            stats['unreadable archives'].append('%s: %s' % (pack, exc))
-            continue
+            # A part of the pack stands in for every archive it holds, so a
+            # part that cannot be opened leaves out all of their scripts, and
+            # a reading made without them is short, not safe: a queued build
+            # whose account could not open the collection's part read on and
+            # stopped later at the crime table with 1,077 scripts missing and
+            # no word of the pack (#10613).
+            raise NoScripts('%s is in %s and cannot be read: %s' % (pack, data_dir, exc))
         both = sorted(set(a.lower() for a in archives) & set(a.lower() for a in packed)) + \
             sorted(set(f.lower() for f in loose_in) & set(f.lower() for f in packed_loose))
         if both:

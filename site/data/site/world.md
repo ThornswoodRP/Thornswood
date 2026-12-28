@@ -1,8 +1,11 @@
 # Skyrim in 4E 205
 
-The Skyrim Civil War and the Dragon Crisis have ended. The holds are
-rebuilding, and people who lived through both crises are still making sense of
-what they lost, what they owe, and where they belong.
+The Skyrim Civil War and the Dragon Crisis have ended. So has the First
+Undead Uprising that followed them. The holds are rebuilding, and people who
+lived through all three are still making sense of what they lost, what they
+owe, and where they belong.
+The uprising's dead have not all gone back to their graves, and Falkreath
+is still in their hands.
 
 ## The Dragon Crisis
 
@@ -26,9 +29,58 @@ from the contested territories on 7 Sun's Dawn.
 
 The Jarls convened at High Hrothgar on 10 Sun's Dawn and chose Eirik
 Ravensgard of the Rift on 18 Sun's Dawn. On 20 First Seed, Eirik and the
-court began sending royal decrees to the holds. Eirik died after six
-months on the throne. Before the Moot chose him, he had been a housecarl
+court began sending royal decrees to the holds. He was crowned on
+12 Midyear, 4E 204, once the First Undead Uprising was over. Eirik died
+after six months on the throne. Before the Moot chose him, he had been a housecarl
 at nineteen and a Jarl's steward at thirty.
+
+## The First Undead Uprising
+
+On 31 Frostfall, 4E 203, the dead rose across the whole province, with no
+cause anyone could see at first. On 2 Sun's Dusk the realm's mages, clerics
+and physicians found that these zombies, skeletons and draugr were a new
+breed, and that they spread infection and left the living barren. The cults
+of Namira, Molag Bal, Peryite and other gods of death and disease spread with
+them and made the plague stronger.
+
+By 16 Sun's Dusk more than half of Skyrim's fighting forces had been killed,
+and most of them were raised again to serve the strongest necromancer in the
+realm, the Arch-Necromage Kroseth. More than a quarter of Skyrim's people had
+fallen to the plague by the 21st, and more than a third by 1 Evening Star.
+That day the Kingdom's army met Kroseth on the Whiterun plains and in the
+Falkreath forest, lost three quarters of its soldiers, and fell back. On
+7 Evening Star Kroseth's dead killed every living soul in Morthal.
+
+On 11 Evening Star Hammerfell, the Empire and the Bretons of High Rock signed
+the Alliance of the Living Man at Elinhir and sent help, though their
+commanders found it thin when they met Skyrim's at Windhelm on the 18th. On
+the 25th the joint army reached Dawnstar on word that Kroseth was there. He
+was not. More than two hundred soldiers, guards and knights were shut inside
+the town with the dead, while a greater horde under Kroseth himself besieged
+it. Mercenaries, mages of Winterhold and the priests and paladins of the
+Divines came on the 30th. On 4 Morning Star, 4E 204, after ten days of
+fighting, Kroseth was destroyed, his dead fell to ash, and the siege and the
+uprising ended together. Skyrim's people numbered a tenth of what they had
+been.
+
+## The uprising's remnants
+
+- **20 Morning Star, 4E 204.** Adventurers found the dead gathering again at
+  the doors of dungeons and ruins.
+- **6 Sun's Dawn.** Necromancers took the gathered dead underground, into
+  ruins, caves and mines, to serve them.
+- **2 to 4 First Seed.** Somebody, thought to be a Forsworn worshipper of
+  Molag Bal, called up a Wraith Queen. She raised the wispmother called the
+  Pale Lady, the two of them took the necromancers and their dead for their
+  own, and they began building the scattered dead into an army.
+- **10 Second Seed.** With hundreds of dead behind them, the Wraith Queen and
+  the Pale Lady came up from below and allied with a vampire lord and a
+  necromancer named Tansing.
+- **18 to 29 Second Seed.** The four of them sent four hundred dead against
+  Falkreath and its Dark Brotherhood rulers. On the 29th Falkreath's own
+  cemetery rose behind its walls, and the Dark Brotherhood and the town's
+  guards fled to look for allies elsewhere. Falkreath has been held by the
+  dead ever since.
 
 ## The Moot in 4E 205
 
@@ -94,6 +146,8 @@ sound very different by the time it reaches another hold.
 - **21 Morning Star to 20 First Seed.** The war's final losses, the siege
   of Whiterun, the Legion's withdrawal, and Eirik's election and first
   decrees are recorded above.
+- **31 Frostfall to 30 Evening Star.** The First Undead Uprising is
+  recorded above.
 
 ## The Imperial Embassy
 

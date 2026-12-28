@@ -89,8 +89,8 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The backdrop's still picture, launcher-banner.jpg: the site's
-        /// banner.jpg, byte for byte. Null when this build carries none, and
+        /// The backdrop's still picture, launcher-banner.jpg, which
+        /// scripts/dev/Build-Logo.py makes. Null when this build carries none, and
         /// the backdrop is then the theme's own ground.
         /// </summary>
         public static ImageBrush Header()
@@ -103,10 +103,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The same picture moving: launcher-banner.webp, an animated WebP
-        /// made from the site's banner.mp4 (576 frames at 24 a second, 24
-        /// seconds, looping for ever), at 1280 by 720 so a frame decodes in
-        /// a few milliseconds. It is read straight out of the exe and decoded
+        /// The same picture as an animated WebP, launcher-banner.webp, at 1280
+        /// by 720 so a frame decodes in a few milliseconds. The banner with
+        /// the trees (#10483) does not move, so its two frames are the same
+        /// and each is on screen for a minute. It is read straight out of the exe and decoded
         /// here one frame at a time, so nothing is written to disk and
         /// nothing in Windows has to be able to play video. Null when this
         /// build carries none or it cannot be read, and the backdrop then

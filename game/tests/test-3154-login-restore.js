@@ -68,7 +68,15 @@ const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const SRC = path.resolve(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
 const CR = String.fromCharCode(13);
-const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
+/*
+  The snow and the night are the server's measures (#8318): the ground under
+  Whiterun's cell 0,0, where they stand (store.set(ME, ...) below), is all
+  snow here, and the clock is at night, so the snow and the night they left
+  in are where the server has them.
+*/
+const SNOWY = { snow: { '1a26f:Skyrim.esm': { '0|0': 1 } }, water: { worlds: {}, cells: {}, rooms: {} }, placed: {} };
+const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('')
+  .replace(/^const GROUND = .*;$/m, function () { return 'const GROUND = ' + JSON.stringify(SNOWY) + ';'; });
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -109,7 +117,7 @@ const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 // Long enough to matter, short enough that no meter changes band, so the K
 // panel's effects are the same before and after.
 const AWAY = 30 * MIN;
-let clock = Date.UTC(2026, 9, 26, 12, 0, 0);
+let clock = Date.UTC(2026, 9, 26, 22, 0, 0);
 class FakeDate extends Date {
   constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
   static now() { return clock; }
@@ -284,7 +292,7 @@ proc.run(20000);
 
 // The trade window is sent at each arrival as the server holds it (#5464).
 const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thornswoodPartyAt',
-               'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSky', 'thornswoodRecipeCounts',
+               'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSocialCommands', 'thornswoodSky', 'thornswoodRecipeCounts',
                'thornswoodTrade'];
 // Records whose at is a stamp that a login moves on purpose: the alchemy
 // lesson goes out under a new stamp so the game is taught it again at each

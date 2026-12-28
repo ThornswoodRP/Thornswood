@@ -67,7 +67,8 @@
     { id: 'talking', title: 'Talking', text: [
       ['Hold {talk} to talk to whoever is close.', '{voiceMode} changes how far your voice carries.',
         '{voiceLock} keeps the microphone open.', '{chat} opens chat.'],
-      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/roll** dice'
+      '**/help** lists your commands. In the chat, the up arrow brings back earlier ones and Tab fills one in.',
+      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/f** your faction or court \u00b7 **/b** your business \u00b7 **/roll** dice'
     ] },
     { id: 'people', title: 'People', text: [
       '**Esc, People, Online**: who is on. Friends show by name, everyone else by number.',
@@ -95,12 +96,12 @@
       '{lock} at a door claims it, or locks and unlocks one you hold.',
       'Keys open what you hold; give one to let somebody in.',
       '{sleep} lets somebody you look at sleep in your building.',
-      '{mold} cuts a key from the mold you carry, at a forge.'
+      '{mold} cuts a key from the mold you carry, at a forge.',
+      '**/dungeons** builds a dungeon where you stand.'
     ] },
     { id: 'help', title: 'Getting help', text: [
       'Ask in **/ooc**, or use **Report a problem**.',
       '**Esc** twice opens Skyrim\'s own menu, to change its settings or quit.',
-      'Staff answer reports in the order they come in.',
       '**/helpme** calls staff \u00b7 **/report** tells staff about somebody \u00b7 **/stuck** frees you when you are wedged in the world',
       // The AGPL's offer, where the server is used (#421).
       'Thornswood runs on SkyMP, which is free software. Its source, with our changes: **thornswood.net/credits#source**'
@@ -121,14 +122,14 @@
 
   var CSS = window.thornswoodTheme.css(R) + '\n' + [
     '{display:none}',
-    '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.6)}',
+    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.6)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
-    ' .panel{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(700px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
-    '.shrine .panel{width:min(560px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px)}',
+    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:18px 24px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    '.shrine .panel{position:relative;width:min(560px,calc(var(--sw,100vw) - 48px));height:auto;max-height:calc(var(--sh,100vh) - 48px)}',
     '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;gap:8px}',
     '.esc-embedded .top,.esc-embedded .foot{display:none}',
-    ' .top h2{flex:1;margin:0;color:var(--bright);font:400 22px var(--head)}',
+    ' .top h2{flex:1;margin:0;color:var(--bright);font:400 calc(var(--size,15px) + 8px) var(--head)}',
     ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
     ' .body{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:12px}',
     ' .body p{margin:0 0 8px}', ' .pagebox p{margin:0}', ' .pagebox p.run:not(:last-child){margin-bottom:1.65em}',

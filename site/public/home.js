@@ -1,43 +1,4 @@
 
-/*
-  The hero video starts once the page has loaded, not as this script runs
-  (#2777). It is 3.3 MB, and asked for at once it shared a phone's connection
-  with the still under it, the picture the page opens on, which then took 3.4
-  to 6.8 seconds to show. The still has the line to itself until it is in,
-  and the video paints over it when it plays.
-
-  It never starts for somebody who has asked their system for less motion:
-  there is no autoplay attribute, so nothing plays that this does not start,
-  and the still is what stays. Nor once somebody has pressed the button
-  before the page loaded, which is their answer.
-
-  Nothing here throws: matchMedia is asked only where it exists (narrow()
-  below asks it unguarded), so no try is needed (#2736).
-*/
-var m = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-
-var bannerVideo = document.querySelector('video.art'), bannerMotion = document.getElementById('bannerMotion');
-if (bannerVideo && bannerMotion) {
-  var bannerAsked = false;
-  bannerMotion.hidden = false;
-  function motionLabel() {
-    bannerMotion.setAttribute('aria-label', bannerVideo.paused ? 'Play background animation' : 'Pause background animation');
-    bannerMotion.innerHTML = '<span aria-hidden="true">' + (bannerVideo.paused ? '&#9654;' : '&#10074;&#10074;') + '</span>';
-  }
-  bannerVideo.addEventListener('play', motionLabel);
-  bannerVideo.addEventListener('pause', motionLabel);
-  bannerMotion.addEventListener('click', function () {
-    bannerAsked = true;
-    if (bannerVideo.paused) bannerVideo.play().catch(motionLabel);
-    else bannerVideo.pause();
-  });
-  if (!(m && m.matches)) {
-    window.addEventListener('load', function () {
-      if (!bannerAsked) bannerVideo.play().catch(motionLabel);
-    });
-  }
-  motionLabel();
-}
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
@@ -1079,17 +1040,13 @@ function drawNews(d) {
   out += '<div id="newsAll">';
   if (!(d.news || []).length) out += '<p>No release notes are available yet.</p>';
   (d.news || []).forEach(function (n) {
-    /* An entry whose details were written as one line came through as a
-       string, .map threw on it, and because the catch below sits on the same
-       chain as this render, the page said it could not load when it had
-       loaded fine. Take a list or a line. */
-    var det = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
+    /* Without the helper the lines are one plain list. */
+    var pictures = window.ThornswoodNewsPictures, det = [].concat(n.details || []);
     out += '<article class="rel"><div class="when">' + esc(newsDay(n.date, true)) + '</div><div>' +
            '<h2>' + esc(n.title || '') + '</h2>' +
            (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
-           (det.length ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.list(n.images)
-             : (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
+           (pictures ? pictures.lines(n) + pictures.list(n.images)
+             : '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
   });
   show(out + '</div>');
 }

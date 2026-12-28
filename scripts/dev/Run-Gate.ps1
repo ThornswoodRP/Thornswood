@@ -82,7 +82,8 @@
   (plan=, shares=, whole=) to the step's outputs. On the merge queue's run
   and a run by hand it also says which harnesses run under the trace for
   that commit's map (#5961): trace=true, every harness the change from the
-  map reaches on a Windows share, and base= the folder of the map it read,
+  map reaches on a share that traces (every share, Windows under ETW and
+  Linux under eBPF since #8975), and base= the folder of the map it read,
   which build.yml hands to its job "map". With the map's seconds the
   split is by time, longest first to the share with least so far, so the
   shares end together (split by place, run 41260247002's took 175 to 327 s);
@@ -449,8 +450,9 @@ if ($Pick -gt 0) {
         if ($maps) { $null = Read-Map $maps }
         # THE QUEUE'S MAP (#5961). The queue's run, and a run by hand, keep a
         # map of their tree for the pull requests after them: every harness
-        # its change from the newest map reaches runs on a Windows share
-        # under the trace, and the rest keep that map's entries
+        # its change from the newest map reaches runs on a share under the
+        # trace (on Linux when it runs there, #8975), and the rest keep that
+        # map's entries
         # (Affected-Harnesses.js compose says why that holds). When the
         # change reaches the whole gate (no map, or a change to what runs the
         # gate), the queue keeps no map: tracing all of it would take
@@ -458,7 +460,7 @@ if ($Pick -gt 0) {
         # such a merge (#5296). A run by hand has no such wait, so it traces
         # every harness.
         # THE QUEUE'S NARROWED GATE (#5961, option 2). The queue's run then
-        # runs only those, all on Windows under the trace: every other
+        # runs only those, each on its platform's shares: every other
         # harness passed on the map's tree and reads nothing the change
         # touched, so it would pass again, and scripts\dev\Tested-Tree.js
         # counts the run as main's whole gate (its header says why). A run
@@ -518,33 +520,29 @@ if ($Pick -gt 0) {
     # Windows goes to a Linux share, when there are any (-LinuxShares), and
     # every other to a Windows share. A Linux runner starts sooner and costs
     # nothing more on a public repository.
-    # What the queue traces stays on Windows, where the trace is (#5961).
+    # What the queue traces goes to either: the Linux shares run under an
+    # eBPF trace of their own (#8975), as the Windows shares run under ETW.
     $toLinux = @()
     $mustTrace = [System.Collections.Generic.HashSet[string]]::new([string[]]@($(if ($null -ne $traced) { $traced })))
-    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) -and -not $mustTrace.Contains($_) }) }
+    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) }) }
     $toWindows = @($list | Where-Object { $toLinux -notcontains $_ })
-    # The queue's narrowed gate runs all of it on Windows, so it may have the
-    # Linux shares' runners too, but no more shares than its seconds need: a
-    # Windows share spends about a minute before its harnesses start (20
-    # queue shares of 7 Dec 2026: 52 to 72 s), and the whole gate's shares
-    # then ran 267 to 660 s of harnesses each, so a share of the narrowed
-    # gate gets at least 300 s, below most of those, and the queue waits no
-    # longer than it did.
+    # The queue's narrowed gate gets no more shares on either platform than
+    # its seconds there need: a Windows share spends about a minute before its
+    # harnesses start (20 queue shares of 7 Dec 2026: 52 to 72 s), and the
+    # whole gate's shares then ran 267 to 660 s of harnesses each, so a share
+    # of the narrowed gate gets at least 300 s, below most of those, and the
+    # queue waits no longer than it did.
     $ShareSeconds = 300
-    $winMost = $Pick
-    if ($left -eq 'map') {
-        $winMost = $Pick + $LinuxShares
-        if ($script:Seconds.Count) {
-            $known = @($script:Seconds.Values | Sort-Object)
-            $guess = $known[[int][Math]::Floor($known.Count / 2)]
-            $total = 0.0
-            foreach ($n in $toWindows) { $total += $(if ($script:Seconds.ContainsKey($n)) { $script:Seconds[$n] } else { $guess }) }
-            $need = [Math]::Max(1, [int][Math]::Ceiling($total / $ShareSeconds))
-            if ($need -lt $winMost) {
-                Say ('The queue''s narrowed gate is about {0:N0} s of harnesses, so {1} Windows share(s) of at least {2} s each, not {3}.' -f $total, $need, $ShareSeconds, $winMost)
-                $winMost = $need
-            }
-        }
+    function Get-MostShares([string[]]$names, [int]$most, [string]$where) {
+        if ($left -ne 'map' -or -not $names.Count -or -not $script:Seconds.Count) { return $most }
+        $known = @($script:Seconds.Values | Sort-Object)
+        $guess = $known[[int][Math]::Floor($known.Count / 2)]
+        $total = 0.0
+        foreach ($n in $names) { $total += $(if ($script:Seconds.ContainsKey($n)) { $script:Seconds[$n] } else { $guess }) }
+        $need = [Math]::Max(1, [int][Math]::Ceiling($total / $ShareSeconds))
+        if ($need -ge $most) { return $most }
+        Say ('The queue''s narrowed gate is about {0:N0} s of harnesses on {4}, so {1} {4} share(s) of at least {2} s each, not {3}.' -f $total, $need, $ShareSeconds, $most, $where)
+        return $need
     }
     # At most that many shares each, and no more than there are harnesses to
     # run (#5292): a share with nothing in it still waited for a runner of its
@@ -567,20 +565,22 @@ if ($Pick -gt 0) {
     }
     if ($script:Seconds.Count) { Say ('Split by the seconds each took when traced.') }
     else { Say ('Split by place in the list, with no seconds to split by: ' + $(if ($script:MapWhy) { $script:MapWhy } else { 'the map holds none' }) + '.') }
-    $w = Split-For $toWindows $winMost 'Windows'
-    $l = Split-For $toLinux $LinuxShares 'Linux'
+    $w = Split-For $toWindows (Get-MostShares $toWindows $Pick 'Windows') 'Windows'
+    $l = Split-For $toLinux (Get-MostShares $toLinux $LinuxShares 'Linux') 'Linux'
     Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } elseif ($left -eq 'map') { 'what the change from the map reaches' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
     $plan = [ordered]@{ of = $w.Of; whole = $whole; gate = $gate.Count; shares = $w.Parts; linux = [ordered]@{ of = $l.Of; shares = $l.Parts } }
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
     Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
-    # Whether the Windows shares trace and the job "map" keeps this commit's
-    # map (#5961), from the map this pick read, handed on in the folder below.
-    $trace = $null -ne $traced -and $w.Of -gt 0
+    # Whether the shares trace and the job "map" keeps this commit's map
+    # (#5961), from the map this pick read, handed on in the folder below.
+    # Every share traces, on Windows and on Linux (#8975).
+    $trace = $null -ne $traced -and ($w.Of + $l.Of) -gt 0
     if ($trace) {
-        $tracedHere = @($toWindows | Where-Object { $mustTrace.Contains($_) }).Count
-        Say ('{0} harnesses run under the trace on the Windows shares for this commit''s map: {1} the change from the map reaches or that always run, and {2} that run on Windows anyway; the other {3} keep the map''s entries.' -f $toWindows.Count, $tracedHere, ($toWindows.Count - $tracedHere), ($gate.Count - $toWindows.Count))
+        $runs = $toWindows.Count + $toLinux.Count
+        $tracedHere = @(@($toWindows) + @($toLinux) | Where-Object { $mustTrace.Contains($_) }).Count
+        Say ('{0} harnesses run under the trace for this commit''s map, {1} on the Windows shares and {2} on the Linux shares: {3} the change from the map reaches or that always run, and {4} that run anyway; the other {5} keep the map''s entries.' -f $runs, $toWindows.Count, $toLinux.Count, $tracedHere, ($runs - $tracedHere), ($gate.Count - $runs))
     }
     Set-StepOutput 'trace' $(if ($trace) { 'true' } else { 'false' })
     Set-StepOutput 'base' $(if ($trace -and $script:MapFound) { $script:MapFound } else { '' })

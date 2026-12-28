@@ -166,6 +166,13 @@ function nameFor(reader, speaker) {
   /token answered at 9.5 s instead of 3 s on a busy machine could not say
   whether the deadline was wrong or this process was not run in time; a
   timer given up well after it was due is the second.
+
+  One clock says both, performance.now(), and it alone decides that the time
+  is up; the timer only wakes this to look. node counts a timer in whole
+  milliseconds, so one of 3000 ends up to a millisecond short (499.02 ms was
+  the shortest of 9,000 timers of 500, measured 27 Dec 2026), and beside
+  Date.now() the exchange was given up before it was due. A wake that comes
+  short waits for what is left.
 */
 const OWNS_REPLY_MAX = 64 * 1024;
 const OWNS_WAIT_MS = 3000;
@@ -174,7 +181,8 @@ function owns(ticket, profileId, then) {
   const mod = /^https:/i.test(SITE) ? require('https') : require('http');
 
   const payload = JSON.stringify({ ticket: ticket, profileId: profileId });
-  const asked = Date.now();
+  const asked = performance.now();
+  const due = asked + OWNS_WAIT_MS;
   let done = false;
   let late = null;
   const finish = (v, why) => { if (!done) { done = true; clearTimeout(late); then(v, why || ''); } };
@@ -219,12 +227,14 @@ function owns(ticket, profileId, then) {
     });
   } catch (e) { finish('unchecked', 'could not start the ownership request'); return; }
 
-  const due = Date.now() + OWNS_WAIT_MS;
-  late = setTimeout(() => {
-    finish('unchecked', 'ownership request reached its deadline (due at ' + (due - asked) +
-                        ' ms, given up at ' + (Date.now() - asked) + ' ms)');
+  const look = () => {
+    const now = performance.now();
+    if (now < due) { late = setTimeout(look, due - now); return; }
+    finish('unchecked', 'ownership request reached its deadline (due at ' + OWNS_WAIT_MS +
+                        ' ms, given up at ' + Math.floor(OWNS_WAIT_MS + now - due) + ' ms)');
     req2.destroy();
-  }, OWNS_WAIT_MS);
+  };
+  look();
   req2.on('error', () => finish('unchecked', 'ownership request failed in transit'));
   req2.write(payload);
   req2.end();
@@ -3099,7 +3109,11 @@ if (TURN_MODE === 'MISCONFIGURED') {
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
-const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
+// THORNSWOOD_STUN_URL names other STUN servers instead, comma separated
+// (#10572): a harness names its own on 127.0.0.1, so a launcher it runs asks
+// no server outside this machine for its address.
+const STUN_URLS = String(process.env.THORNSWOOD_STUN_URL || '').split(',').map((s) => s.trim()).filter(Boolean);
+const STUN = (STUN_URLS.length ? STUN_URLS : ['stun:stun.l.google.com:19302']).map((u) => ({ urls: u }));
 
 function iceServers() {
   const list = STUN.slice();

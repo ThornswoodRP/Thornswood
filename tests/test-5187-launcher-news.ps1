@@ -20,10 +20,13 @@
       people would notice" line are no note
     - build tags sort by day and then by the day's count, and anything else
       is not a build tag
-    - a dev launcher shows the Releases at or before the one the newest
-      successful Dev Deployment names, newest first, and marks DEV each one
-      the newest successful Main Deployment has not reached; a main launcher
-      shows the ones at or before Main's, with no marks
+    - a main launcher shows one entry for each Main update (#10489), each
+      found by the build the one before it names, and below the first of them
+      the Releases from before; a dev launcher has first the Releases up to
+      the one the newest successful Dev Deployment names that Main's has not
+      reached, each marked DEV
+    - a note's lines are in groups under their headings, without what only
+      staff have
     - a Deployment that names no build Release (a Ship's record, a payload
       that is a string) is passed over without asking its status; a newer one
       still running or failed leaves the one before as the answer
@@ -199,7 +202,9 @@ function Run {
     # each case forgets it too.
     $mForgetDeployed = $U.GetMethod('ForgetDeployed', $flags)
     Yes 'Updater.ForgetDeployed is in the build' ($null -ne $mForgetDeployed)
-    function Fresh { $srv.Clear(); [void]$mForget.Invoke($null, @()); [void]$mForgetDeployed.Invoke($null, @()) }
+    # A Main update's note GitHub does not have is a 404, not the list the
+    # stand-in would answer by its longest prefix.
+    function Fresh { $srv.Clear(); $srv.Answer('/repos/ThornswoodRP/Thornswood/releases/tags/', '404 Not Found', '{}'); [void]$mForget.Invoke($null, @()); [void]$mForgetDeployed.Invoke($null, @()) }
 
     $profile = Join-Path $tmp 'Profile'
     $null = New-Item -ItemType Directory -Force -Path $profile
@@ -233,6 +238,11 @@ function Run {
     $want = $at.ToLocalTime().ToString('M-d-yyyy h:mm tt', [Globalization.CultureInfo]::InvariantCulture)
     Yes ('  the date is when it was published, in this machine''s time, as the tab shows dates: ' + $n.date) ($n.date -eq $want -and $n.DateText -eq $want)
     Yes '  and it is no dev note by itself' ($n.channel -eq '')
+    $grouped = $mNote.Invoke($null, @("Launcher, trade and magic`n### Trade`n- A stall keeps its price.`n### Launcher`n- One.`n- Two.`n### Staff only`n- Staff can fly.`n- ![Staff](https://thornswood.net/news-staff.png)", $null))
+    Yes 'lines under headings are in groups, without what only staff have, its picture neither' ((@($grouped.groups | ForEach-Object { $_.Area + ':' + ($_.Details -join ',') }) -join '|') -eq 'Trade:A stall keeps its price.|Launcher:One.,Two.' -and @($grouped.details).Count -eq 3 -and $null -eq $grouped.images)
+    Yes '  one area alone needs no heading' ($null -eq $mNote.Invoke($null, @("Doors open`n### World`n- Every door.", $null)).groups)
+    $staffNote = $mNote.Invoke($null, @("Fly over the world`n### Staff only`n- Staff can fly.", $null))
+    Yes '  and a note of nothing else is the quiet note' ($staffNote.title -eq 'Various bug fixes and improvements' -and $null -eq $staffNote.details)
     Yes 'a body that is only a "- " headline still has a title' (([string]$mNote.Invoke($null, @('- Only a bullet', $null)).title) -eq 'Only a bullet')
     # Every release is news (Patrick, 9 Nov), a quiet one as merge-release.yml's QUIET_NOTE.
     Yes 'merge-release.yml''s quiet note is a note, titled with it' (([string]$mNote.Invoke($null, @("Various bug fixes and improvements`n", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements')
@@ -241,7 +251,7 @@ function Run {
     . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
     $mr = Get-MergeReleaseText
     Yes '  and that is the line merge-release.yml writes' ($mr -match "QUIET_NOTE: 'Various bug fixes and improvements'")
-    Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '--title "Release \$\(\$env:TAG\)"')
+    Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '(?m)^\s+name = "Release \$\(\$env:TAG\)"$')
 
     # ---- 2. build tags ---------------------------------------------------------------
     $k = { param($t) [long]$mKey.Invoke($null, @([string]$t)) }
@@ -335,6 +345,7 @@ function Run {
         $hot = '[' + ((@(
             (Rel 'build-1.3.28' 'Release build-1.3.28' 'A later build'),
             (Rel 'build-1.3.27' 'Hotfix build-1.3.27 on build-1.3.20' "The wolf is back`n- It howls"),
+            (Rel 'main-news-1.3.27' 'Main build-1.3.27 after build-1.3.20' "The wolf is back`n### Creatures`n- It howls."),
             (Rel 'build-1.3.26' 'Release build-1.3.26' 'Clearer install guide'),
             (Rel 'build-1.3.20' 'Release build-1.3.20' 'Ten doors'),
             (Rel 'build-1.3.19' 'Release build-1.3.19' 'Nine doors')
@@ -345,9 +356,38 @@ function Run {
         $srv.Answer("$base/deployments?environment=Main", '200 OK', ('[' + (Dep 820 '{"release":"build-1.3.27"}') + ']'))
         $srv.Answer("$base/deployments/820/statuses", '200 OK', (State 'success'))
         $items = @($mRead.Invoke($null, @($false)))
-        Yes ('a main launcher on a hotfix shows its note, then the build it stands on and before, none numbered between: ' + (Titles $items)) ((Titles $items) -eq 'The wolf is back|Ten doors|Nine doors')
+        Yes ('a main launcher on a hotfix shows that update, then the build it stands on and before, none numbered between: ' + (Titles $items)) ((Titles $items) -eq 'The wolf is back|Ten doors|Nine doors')
         $items = @($mRead.Invoke($null, @($true)))
-        Yes ('  and a dev launcher marks DEV what that build of Main does not have: ' + (Titles $items)) ((Titles $items) -eq 'A later build*|Clearer install guide*|Ten doors|Nine doors')
+        Yes ('  and a dev launcher marks DEV what that build of Main does not have: ' + (Titles $items)) ((Titles $items) -eq 'A later build*|Clearer install guide*|The wolf is back|Ten doors|Nine doors')
+
+        # One entry for each Main update (#10489): 300 after 250 after 200, and
+        # only the newest is in the list. The first update had none before it.
+        $list = '[' + ((@(
+            (Rel 'build-1.3.301' 'Release build-1.3.301' 'On dev'),
+            (Rel 'main-news-1.3.300' 'Main build-1.3.300 after build-1.3.250' "The third update`n### Magic`n- A."),
+            (Rel 'build-1.3.300' 'Release build-1.3.300' 'A build of the third'),
+            (Rel 'build-1.3.250' 'Release build-1.3.250' 'A build of the second'),
+            (Rel 'build-1.3.200' 'Release build-1.3.200' 'Before any note'))) -join ',') + ']'
+        $second = Rel 'main-news-1.3.250' 'Main build-1.3.250 after build-1.3.200' "The second update`n### Trade`n- B."
+        Fresh
+        $srv.Answer("$base/releases?", '200 OK', $list)
+        $srv.Answer("$base/releases/tags/main-news-1.3.250", '200 OK', $second)
+        $srv.Answer("$base/deployments?environment=Dev", '200 OK', ('[' + (Dep 931 '{"release":"build-1.3.301"}') + ']'))
+        $srv.Answer("$base/deployments/931/statuses", '200 OK', (State 'success'))
+        $srv.Answer("$base/deployments?environment=Main", '200 OK', ('[' + (Dep 830 '{"release":"build-1.3.300"}') + ']'))
+        $srv.Answer("$base/deployments/830/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('one entry for each Main update, one the list does not reach asked for by its tag, then the builds from before the first: ' + (Titles $items)) ((Titles $items) -eq 'The third update|The second update|Before any note')
+        $items = @($mRead.Invoke($null, @($true)))
+        Yes ('  and a dev launcher has what Main does not on top: ' + (Titles $items)) ((Titles $items) -eq 'On dev*|The third update|The second update|Before any note')
+        Yes '  that one asked for once a run, and only the end of the notes again' ((@($srv.Asked() | Where-Object { $_ -match '/tags/' } | ForEach-Object { $_ -replace '^.*/', '' }) -join ' ') -eq 'main-news-1.3.250 main-news-1.3.200 main-news-1.3.200')
+        Fresh
+        $srv.Answer("$base/releases?", '200 OK', $list)
+        $srv.Answer("$base/releases/tags/main-news-1.3.250", '200 OK', $second)
+        $srv.Answer("$base/deployments?environment=Main", '200 OK', ('[' + (Dep 831 '{"release":"build-1.3.302"}') + ']'))
+        $srv.Answer("$base/deployments/831/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('while an update''s note is not written yet, the newest there is comes first: ' + (Titles $items)) ((Titles $items) -eq 'The third update|The second update|Before any note')
 
         # ---- 4. failures throw, so FillNews keeps what it had --------------------------
         Fresh

@@ -1777,12 +1777,16 @@ function createKillContracts(deps) {
       if(own(seen,key))return false;seen[key]=true;return true;
     });
   }
-  function snapshot(id) {
+  // Switched off while its dungeon is away between turns (dungeon-rest.ts, #10367): it comes back with the dungeon.
+  function away(id) {return typeof deps.away==='function' && deps.away(id)===true;}
+  // Staff shut its dungeon down (dungeon-rest.ts): nobody is sent there, and work already held waits.
+  function shut(row) {return typeof deps.shut==='function' && row.refs.some(function(ref){return deps.shut(mp.getIdFromDesc(ref))===true;});}
+  function snapshot(id,orAway) {
     try {
       var ref=mp.getDescFromId(id),source=sources[ref];
       if(!source)return null;
       var ai=mp.getNpcAIState(id),token=identityTools.targetIdentity(mp,id);
-      if(!ai || ai.isHuman!==false || ai.isServerControlled!==true || ai.isDisabled===true ||
+      if(!ai || ai.isHuman!==false || ai.isServerControlled!==true || ai.isDisabled===true && !(orAway && away(id)) ||
           !generation(ai.lifeGeneration) || !point(ai.pos) || typeof token!=='string' ||
           mp.get(id,'baseDesc')!==source.base || mp.get(id,'worldOrCellDesc')!==source.row.world ||
           typeof deps.raceOf!=='function' || speciesOf(deps.raceOf(id))!==source.species)return null;
@@ -1794,9 +1798,10 @@ function createKillContracts(deps) {
       return {ref:ref,life:ai.lifeGeneration,dead:ai.isDead===true,row:source.row};
     } catch(error){return null;}
   }
+  // The work may be taken while its dungeon is away, and waits for it. A kill is only ever of one that is there.
   function bodies(row) {
     try {
-      var result=row.refs.map(function(ref){return snapshot(mp.getIdFromDesc(ref));});
+      var result=row.refs.map(function(ref){return snapshot(mp.getIdFromDesc(ref),true);});
       return result.every(Boolean)?result:null;
     } catch(error){return null;}
   }
@@ -1805,7 +1810,7 @@ function createKillContracts(deps) {
     if(!row)return {ok:false,why:'unknown'};
     if(own(b.open,id))return {ok:false,why:'open'};
     if(!retained || !doubt)return {ok:false,why:'recovery'};
-    var current=bodies(row);
+    var current=shut(row)?null:bodies(row);
     if(!current)return {ok:false,why:'unavailable'};
     current.forEach(function(body){
       if(doubt[id] || body.dead)retained[body.ref]=Math.max(own(retained,body.ref)?retained[body.ref]:-1,body.life);
@@ -1847,7 +1852,9 @@ function createKillContracts(deps) {
     if(!validEntry(row,b.open[id],history(b)))doubt[id]=true;
     b.killUncertain=doubt;delete b.open[id];return {ok:true};
   }
-  return {rows:rows,available:function(id){return own(byId,id) && !!bodies(byId[id]);},
+  return {rows:rows,available:function(id){return own(byId,id) && !shut(byId[id]) && !!bodies(byId[id]);},
+    shut:function(id){return own(byId,id) && shut(byId[id]);},
+    away:function(id){return own(byId,id) && byId[id].refs.some(function(ref){return away(mp.getIdFromDesc(ref));});},
     take:take,credit:credit,ready:ready,verified:verified,abandon:abandon};
 }
 module.exports={createKillContracts:createKillContracts};
@@ -2141,8 +2148,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
-  Folgunthur. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the dragon claws people take
+  where they lie: Folgunthur's Ivory Claw and the seven of #8492. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -2161,7 +2168,8 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
- tokens.add('ab7bb:skyrim.esm');
+ // Ivory, iron, ebony, ruby, emerald, glass, coral, sapphire.
+ for(const claw of ['ab7bb','8cdfa','5af48','4b56c','ed417','7c260','b634c','663d7'])tokens.add(claw+':skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {

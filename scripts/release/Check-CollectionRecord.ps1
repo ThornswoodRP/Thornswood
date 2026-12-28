@@ -118,7 +118,17 @@ if ($Base) {
         else {
             Say "  against $Base, the merge asks Nexus for:" 'White'
             foreach ($l in (Format-CollectionChangeSet $cs)) { Say "    $l" }
-            foreach ($l in $cs.Problems) { $problems += $l }
+            # What the publish makes is the change on the published revision
+            # (below), when records\collection-published.json keeps it. The
+            # base's record can name a file no revision ever published, as
+            # revision 7's Crash Logger symbol file 852843 was when Nexus
+            # archived it on 25 Dec 2026: against the base its successor is
+            # a move, which the publish never makes, since on the published
+            # revision it is an add. So the base's problems stand only when
+            # there is no published revision to run the change on.
+            if (Test-Path -LiteralPath (Join-Path $Root 'records/collection-published.json') -PathType Leaf) {
+                foreach ($l in $cs.Problems) { Say "    (against $Base only, not what the publish makes: $l)" 'DarkGray' }
+            } else { foreach ($l in $cs.Problems) { $problems += $l } }
         }
     }
 }

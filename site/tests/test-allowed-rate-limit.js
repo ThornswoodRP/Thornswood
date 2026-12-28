@@ -217,7 +217,7 @@ async function ask(linked, api, budget) {
     async function () { return []; },
     // Each door's characters from its own server's list (#6906).
     require('../lib/characters'),
-    // Each account's character slots for the starting purse (#8982);
+    // Each account's character slots in the door list;
     // roster.js slotsFor is checked by test-play-characters.js.
     function () { return 2; }, () => [], () => []));
   if (sent) sent.ms = clock.now - t0;

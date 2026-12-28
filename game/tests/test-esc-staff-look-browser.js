@@ -27,14 +27,14 @@ const scripts = [ui('bridge'), ui('scale'), ui('kit')].concat(require('../../tes
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 
-const expression = C.readText + ';(' + (async function (sources, made) {
+const expression = C.readText + ';(' + (async function (sources, made, css) {
   var results = [], lines = [], errors = [];
   window.addEventListener('error', function (e) { errors.push(e.message); });
   function yes(test, ok, more) { results.push([test + (ok || more === undefined ? '' : ' (' + more + ')'), !!ok]); }
   function wait(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
-  // What the engine's own page takes off every element (skymp5-front's reset), and the font it gives a box.
+  // What the engine's own page puts under every panel.
   var sheet = document.createElement('style');
-  sheet.textContent = 'button,div,h2,h3,h4,input,label,li,ol,p,select,span,table,tbody,td,textarea,th,thead,tr{margin:0;padding:0;border:0;font-size:100%;vertical-align:baseline;background:transparent}input,button{font-family:monospace}';
+  sheet.textContent = css;
   document.head.appendChild(sheet);
   document.documentElement.style.height = '100%'; document.body.style.height = '100%';
   window.skyrimPlatform = {sendMessage: function () {}};
@@ -94,7 +94,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
     if (tab === 'staff-carts') window.thornswoodRide.setData(copy(D.rides));
     if (tab === 'staff-ships') { window.thornswoodShip.setData(copy(D.ships)); window.thornswoodShip.setData(copy(D.carts)); }
     if (tab === 'staff-dungeon-builder') window.thornswoodDungeons.setData(copy(D.builder));
-    ['npcs', 'patrols', 'economy', 'dungeons'].forEach(function (kind) { if (tab === 'staff-' + kind) world(kind); });
+    ['npcs', 'patrols', 'economy', 'dungeons', 'worldevents'].forEach(function (kind) { if (tab === 'staff-' + kind) world(kind); });
   }
   function go(tab) { menu.openTab(tab); answer(tab); }
 
@@ -135,10 +135,10 @@ const expression = C.readText + ';(' + (async function (sources, made) {
       [own === menuFont ? '' : 'search ' + own, 'font: ' + names(other), 'white: ' + names(bright), 'small: ' + names(small), 'wide: ' + names(wide)].join(', '));
   }
   var staff = menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).map(function (t) { return t.key; });
-  ['staff-world', 'staff-company', 'staff-down', 'staff-carts', 'staff-ships', 'staff-npcs', 'staff-patrols', 'staff-economy', 'staff-dungeons', 'staff-dungeon-builder', 'player-base', 'combat-rules', 'fee-rules', 'roles', 'server-health', 'gameplay']
+  ['staff-world', 'staff-company', 'staff-down', 'staff-carts', 'staff-ships', 'staff-npcs', 'staff-patrols', 'staff-economy', 'staff-dungeons', 'staff-worldevents', 'staff-dungeon-builder', 'player-base', 'combat-rules', 'fee-rules', 'roles', 'server-health', 'gameplay']
     .forEach(function (tab) { if (staff.indexOf(tab) < 0) { yes('Staff has ' + tab, false, staff.join(' ')); return; } go(tab); look(tab); });
   go('player-base');
-  yes('Player base says what a point in the tree adds on top', /What comes on top \(not base\)/.test(text()) && /Vitality, a point/.test(text()) && !/Toughness, a point/.test(text()));
+  yes('Base stats says what a point in the tree adds on top', /What comes on top \(not base\)/.test(text()) && /Vitality, a point/.test(text()) && !/Toughness, a point/.test(text()));
 
   // ------------------------------------------------------------------- B --
   // The war's stage (#513)
@@ -205,6 +205,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   go('staff-dungeons');
   yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until cleared34/.test(text()), text().slice(0, 300));
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
+  yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2waits its turn/.test(text()) && /Active now\s*30 of 30/.test(text()), text().slice(-600));
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Start the cooldown'); });
   silent('one with people inside says how many first', /Press again: 3 inside/, function () { inRow('Bleak Falls Barrow', 'Start the cooldown'); });
   sends('and goes on the second press', '/staffworld dungeons cooldown ' + wire('Bleak Falls Barrow'), function () { inRow('Bleak Falls Barrow', 'Press again: 3 inside'); });
@@ -215,6 +216,22 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   yes('and a place by name', last() === '/staffworld dungeons query ' + wire(['barrow', 0]), last());
   world('dungeons', {admin: false});
   yes('who is not an admin only reads', !button('Open now') && !button('Start the cooldown') && /Bleak Falls Barrow/.test(text()));
+
+  // The world events (#9721, #9722)
+  go('staff-worldevents');
+  yes('each world event says whether it is on, what stands and what it holds', /1 of 2 on/.test(text()) && /The undead uprising/.test(text()) && /61 standing, 19 fallen, of 80/.test(text()) &&
+    /31 buildings, the cities of Whiterun/.test(text()) && /74 gone/.test(text()), text().slice(0, 400));
+  silent('switching one off asks a second press first', /Press again: its enemies go/, function () { inRow('The undead uprising', 'Switch off'); });
+  sends('and goes on the second press, with the view\'s revision', '/staffworld worldevents switch ' + wire([12, 'undead-uprising', false]), function () { inRow('The undead uprising', 'Press again: its enemies go'); });
+  press('Switch on', 0);
+  sends('one that is off is switched on, and says what people lose by it (#10494)', '/staffworld worldevents switch ' + wire([12, 'held-whiterun', true]), function () { inRow('Whiterun held', 'Press again: its enemies stand, and the 3 claims there and what is stored in them are lost'); });
+  press('Bring its people back');
+  sends('a freed city\'s people are brought back', '/staffworld worldevents people ' + wire([12, 'held-whiterun']), function () { inRow('Whiterun held', 'Press again'); });
+  press('Switch every event on');
+  sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press again: every one stands, and 3 claims are lost'); });
+  yes('the uprising, on, has no Bring its people back', !all('tr').filter(function (r) { return /The undead uprising/.test(r.textContent); })[0].textContent.includes('Bring its people back'));
+  world('worldevents', {admin: false});
+  yes('who is not an admin only reads the events', !button('Switch on') && !button('Switch off') && !button('Switch every event on') && /Whiterun held/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});
@@ -270,7 +287,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   yes('an office taken away takes its pages', !menu.availableTabs().some(function (t) { return t.group === 'Office'; }));
   yes('nothing on any page threw', !errors.length, errors.slice(0, 3).join(' | '));
   return results;
-}).toString() + ')(' + JSON.stringify(scripts) + ',' + require('../../tests/fixtures/esc-staff.js').toString() + ')';
+}).toString() + ')(' + JSON.stringify(scripts) + ',' + require('../../tests/fixtures/esc-staff.js').toString() + ',' + JSON.stringify(require('../../tests/fixtures/game-page').css) + ')';
 C.evaluate(browser, expression, 45000, { width: 1280, height: 720 }).then(function (rows) {
   rows.forEach(function (r) { console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]); });
   process.exitCode = rows.every(function (r) { return r[1]; }) ? 0 : 1;

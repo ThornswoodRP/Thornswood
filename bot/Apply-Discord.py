@@ -231,7 +231,7 @@ ONLY = [n.strip() for n in os.environ.get('DISCORD_ONLY', '').split(',') if n.st
 AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 
 # GIVING A STAFF RANK (#3317). Patrick named who holds the council's new
-# ranks: Djinn is Co-Owner, he is Lead Dev and Blade is Lead Content Creator.
+# ranks: Djinn is Co-Owner, he is Lead Dev and Mira-Mira is Lead Content Creator.
 # The role list in Discord is the only place that is said, and nothing but a
 # hand in Server Settings gave a role before this, so the build gives one by
 # name, the same way every time:
@@ -247,6 +247,24 @@ AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 GIVE = [tuple(p.strip() for p in e.split('=', 1)) if '=' in e else (e.strip(), '')
         for e in os.environ.get('DISCORD_GIVE', '').split(';') if e.strip()]
 GUILD  = os.environ.get('DISCORD_GUILD', '').strip()   # optional server id
+
+# THE SERVER'S AND THE BOT'S PICTURES (#10483). Until 27 Dec 2026 each was put
+# up by hand, so a new logo reached Discord only when somebody remembered.
+# scripts/dev/Build-Logo.py makes all four from the artist's drawings, and
+#
+#     .\Apply-Discord.ps1 -OnBox -Pictures
+#
+# puts them up and does nothing else. It says the address of each picture that
+# is up before it changes it, so the old one can be kept, and with -Check it
+# says that and stops. A banner and an invite background need the server's
+# boosts, so one Discord does not offer is said and left alone.
+PICTURES = os.environ.get('DISCORD_PICTURES', '') == '1'
+# (what, file, the guild's own name for it, the feature it needs)
+GUILD_PICTURES = [('server icon', 'server-icon-512.png', 'icon', None),
+                  ('server banner', 'server-banner-960x540.png', 'banner', 'BANNER'),
+                  ('invite background', 'invite-splash-1920x1080.jpg', 'splash', 'INVITE_SPLASH')]
+BOT_PICTURE = 'thornswood-bot-1024.png'
+
 WEBHOOK_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            'news-webhook.txt')
 
@@ -903,9 +921,10 @@ PLAN = [
    # read: the audit prints each of its posts in full (#7523), so the
    # Storyteller's laws can be brought into the formatted posts and the laws
    # index from the live server, without anybody pasting them.
-   # index: under -Posts the bot keeps one post of its own at the top of the
-   # forum, with that title, listing every other post by its tags (Patrick,
-   # 29 Nov, A on the Discord organization cards, #7535; law_index_text).
+   # index: the bot keeps one post of its own with that title, listing every
+   # other post by its tags (Patrick, 29 Nov, A on the Discord organization
+   # cards, #7535; law_index_text). It is the forum's one pinned post: a
+   # post pinned there by hand is unpinned and kept (Patrick, 25 Dec 2026).
    dict(kind='forum', name='lawspeakers-saga', mode='open', read=True,
         index='Index of the laws',
         topic='this forum is for IC documents, namely laws and lore',
@@ -2974,10 +2993,35 @@ async def _forum_threads(forum):
     return list(seen.values())
 
 
+def _pinned(thread):
+    """Whether a forum post is pinned to the top of its forum."""
+    return bool(getattr(getattr(thread, 'flags', None), 'pinned', False))
+
+
+async def index_drift(forum, title, me_id):
+    """For the audit: what is wrong with a forum's index post and its pin
+       (#7535). Reads only."""
+    try:
+        threads = await _forum_threads(forum)
+    except discord.HTTPException as e:
+        return ['its posts could not be listed (%s)' % refused(e)]
+    mine = next((t for t in threads if t.owner_id == me_id and t.name == title), None)
+    out = []
+    if mine is None:
+        out.append('it has no index post "%s"; a build makes it' % title)
+    elif not _pinned(mine):
+        out.append('its index post is not pinned; a build pins it')
+    out += ['"%s" is pinned; the plan pins the index post' % t.name
+            for t in threads if t is not mine and _pinned(t)]
+    return out
+
+
 async def write_index(forum, title, write=None):
     """The forum's index post (#7535): found by its title among the bot's
        own posts, made when missing, its messages rewritten to
-       law_index_text and the post pinned to the top. write is whether this
+       law_index_text and the post pinned to the top. A forum holds one
+       pinned post, so any other post's pin comes off first, and that post
+       is otherwise left as it is. write is whether this
        run writes it: a run of the plan's changes always does (#9736), and
        a whole run or a run of named channels only under -Posts, like their
        read only posts (write None). Under -Check a run that would write it
@@ -3000,9 +3044,13 @@ async def write_index(forum, title, write=None):
         return
     me = forum.guild.me.id
     doing = 'its posts could not be listed'
+    after = 'the index is as it was until the next run that writes it'
     try:
         threads = await _forum_threads(forum)
         mine = next((t for t in threads if t.owner_id == me and t.name == title), None)
+        # The posts whose pin has to come off for the index to have it.
+        holders = ([] if mine is not None and _pinned(mine)
+                   else [t for t in threads if t is not mine and _pinned(t)])
         tags = [t.name for t in (getattr(forum, 'available_tags', None) or [])]
         chunks = law_index_text(
             title, tags,
@@ -3017,8 +3065,12 @@ async def write_index(forum, title, write=None):
                          if m.author.id == me]
                 differs = ([(w.content or '') for w in words] != chunks
                            or getattr(mine, 'archived', False)
-                           or not getattr(getattr(mine, 'flags', None), 'pinned', False))
+                           or not _pinned(mine))
             say('would write' if differs else 'same', '#%s: its index post' % forum.name)
+            for t in holders:
+                say('would unpin', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if mine is None or not _pinned(mine):
+                say('would pin', '#%s: its index post' % forum.name)
             return
         if mine is None:
             doing = 'the index post could not be made'
@@ -3049,13 +3101,22 @@ async def write_index(forum, title, write=None):
             except discord.NotFound:
                 pass  # gone already, which is what this wanted
             changed = True
-        if not getattr(getattr(mine, 'flags', None), 'pinned', False):
+        if not _pinned(mine):
+            after = 'the index is written but not pinned'
+            for t in holders:
+                doing = 'the pin could not be taken off "%s"' % t.name
+                await t.edit(pinned=False)
+                # Said at once, so the output has it whatever comes next.
+                say('unpinned', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if holders:
+                after = ('the pin is already off %s, so nothing is pinned there until '
+                         'a run pins the index' % ', '.join('"%s"' % t.name for t in holders))
             doing = 'the index post could not be pinned'
             await mine.edit(pinned=True)
+            say('pinned', '#%s: its index post' % forum.name)
             changed = True
     except discord.HTTPException as e:
-        failed.append('#%s: %s (%s); the index is as it was until the next run that writes it'
-                      % (forum.name, doing, refused(e)))
+        failed.append('#%s: %s (%s); %s' % (forum.name, doing, refused(e), after))
         return
     say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
 
@@ -3470,6 +3531,38 @@ async def give(guild):
             print('    ' + f)
     print('')
     return len(failed)
+
+
+def picture_bytes(name):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f:
+        return f.read()
+
+
+async def put_pictures(guild, me):
+    """The three pictures of the server and the bot's own (PICTURES)."""
+    for what, name, field, feature in GUILD_PICTURES:
+        up = getattr(guild, field, None)
+        say('up now', '%s: %s' % (what, up.url if up else 'none'))
+        if feature and feature not in guild.features:
+            say('note', 'the server has no %s now: it needs more boosts' % what)
+            continue
+        if CHECK:
+            say('would', 'put %s up as the %s' % (name, what))
+            continue
+        try:
+            await guild.edit(reason='Thornswood pictures', **{field: picture_bytes(name)})
+            say('put up', what)
+        except (discord.HTTPException, ValueError) as e:
+            failed.append('could not put up the %s (%s)' % (what, refused(e)))
+    say('up now', "the bot's picture: %s" % me.display_avatar.url)
+    if CHECK:
+        say('would', "put %s up as the bot's picture" % BOT_PICTURE)
+        return
+    try:
+        await me.edit(avatar=picture_bytes(BOT_PICTURE))
+        say('put up', "the bot's picture")
+    except (discord.HTTPException, ValueError) as e:
+        failed.append("could not put up the bot's picture (%s)" % refused(e))
 
 
 # DISCORD'S ONBOARDING STAYS OFF (#3317). Patrick picked the bot giving
@@ -4277,6 +4370,7 @@ async def audit(guild):
     ours = set()
     docs = []
     topics = []
+    indexes = []
     for catname, specs in PLAN:
         cat = discord.utils.get(guild.categories, name=catname) if catname else None
         if catname and cat is None:
@@ -4302,6 +4396,8 @@ async def audit(guild):
                 continue
             if spec.get('post') and spec.get('key') not in C.DRAFTS:
                 docs.append((ch, spec['key']))
+            if spec.get('index'):
+                indexes.append((ch, spec['index']))
             if kind != 'voice':
                 topics.append((ch, spec))
             # A member's own overwrite is kept by the build, so it is not a
@@ -4346,6 +4442,12 @@ async def audit(guild):
             off('#%s, %s' % (ch.name, d))
         # What the bot keeps there sits under the words (26 Nov 2026).
         for d in await kept_drift(ch, getattr(me, "id", None)):
+            off('#%s, %s' % (ch.name, d))
+
+    # A forum's index post, and the forum's one pin on it (#7535).
+    print('\n  Index posts', flush=True)
+    for ch, title in indexes:
+        for d in await index_drift(ch, title, getattr(me, 'id', None)):
             off('#%s, %s' % (ch.name, d))
 
     # The sidebar's order (#3317, keep_order).
@@ -5450,6 +5552,11 @@ async def on_ready():
             completed = True
             return
 
+        if PICTURES:
+            await put_pictures(guild, client.user)
+            completed = True
+            return
+
         if not (WHOLE or ROLES_ONLY or ONLY):
             # The plan's changes since the record, and nothing else (#6961).
             await apply_changes(guild)
@@ -5734,7 +5841,7 @@ if __name__ == '__main__':
         print('  The record at %s now holds this plan%s. Discord was asked nothing.'
               % (RECORD, (', commit ' + COMMIT) if COMMIT else ''))
         sys.exit(0)
-    if not (AUDIT or GIVE or WHOLE or ROLES_ONLY or ONLY):
+    if not (AUDIT or GIVE or PICTURES or WHOLE or ROLES_ONLY or ONLY):
         if not RECORD:
             sys.exit('No record. A run applies only what the plan changed since the '
                      'record of the last run, so it needs DISCORD_RECORD, the path of '

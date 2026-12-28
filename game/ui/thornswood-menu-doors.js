@@ -41,7 +41,7 @@
   function giveTo(name, people, line) {
     return [el('div', 'lbl', 'Give it to'), people.length ? K.table(['Who, in the world now', {end: true, words: ''}], people.map(function (p) {
       return [p.name, K.press('Give', function () {
-        K.ask('Give ' + name + ' to ' + p.name + '?', 'It is theirs beside the one place they claim themselves.', 'Give it', function () { K.officeSay(line(p.pid)); });
+        K.ask('Give ' + name + ' to ' + p.name + '?', '', 'Give it', function () { K.officeSay(line(p.pid)); });
       })];
     })) : K.none('Nobody else is in the world')];
   }

@@ -79,7 +79,7 @@ if (LEGENDS) {
 // ============================================================= B. the property block
 const names = ['factionLegendOf', 'buildingKey', 'isCopyBase', 'keyBuilding', 'copyBaseRooms', 'shippedName',
                'buildingLocked', 'lockBuilding', 'lockCopyBase', 'doorsOf', 'waysIn', 'wayOut', 'lockedNow', 'turnLock',
-               'latchWaysOut', 'isPublicDungeon', 'mayPass'];
+               'latchWaysOut', 'isPublicDungeon', 'isDungeonPlace', 'mayPass'];
 const parts = names.map(liftFn);
 yes('B: the property block\'s functions are in the gamemode: ' + names.filter((n, i) => !parts[i]).join(', '), parts.every(Boolean));
 
@@ -102,7 +102,7 @@ function world(opts) {
   };
   const api = new Function('g', 'mp', 'BUILDING_NAME', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'save',
     'idOf', 'jailHoldOf', 'factionMember', 'holdsKey', 'holdsDeed', 'holdsMasterKey', 'nameOf', 'plog',
-    'var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
+    'var DUNGEON_PLACE = {}; var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
     '\nreturn { buildingKey: buildingKey, isCopyBase: isCopyBase, keyBuilding: keyBuilding, shippedName: shippedName,' +
     ' buildingLocked: buildingLocked, lockBuilding: lockBuilding, isPublicDungeon: isPublicDungeon, mayPass: mayPass };')(
     g, mp, NAME, BY, OUT, claims,

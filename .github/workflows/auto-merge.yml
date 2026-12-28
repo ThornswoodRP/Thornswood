@@ -6,7 +6,8 @@
 #
 # WHEN. After every build of a pull request (so a new one, and one pushed
 # again after the queue let it go, goes on), after every push to main (so
-# one the queue let go while main moved goes back), and by hand.
+# one the queue let go while main moved goes back), when main-failures.yml
+# has said whose failure a drop was (#10376), and by hand.
 #
 # WHAT IT HOLDS. A workflow_run and a push run from main, and the checkout
 # is main's scripts/ops and its two verb lists (which say what the box runs)
@@ -45,10 +46,19 @@
 # when that changes, so it runs at the same times as the sweep. It uses the
 # run's own token, allowed only to run builds again (actions: write) and to
 # read pull requests; the pin robot's App holds no actions permission.
+#
+# ONE AT A TIME, AND THE ONE AHEAD KEEPS ITS TURN. A run counts as in progress
+# from the moment it is made, while its jobs still wait for a runner. Until
+# 27 Dec 2026 each new run cancelled the one before it, so when the runners were
+# busy none ever got one: from 11:57 AM to 12:30 PM Mountain that day 16 runs in
+# a row were cancelled waiting, and pull request 10375, green at 12:24, stood
+# beside the queue. A run that waits now stays, and GitHub keeps the newest one
+# behind it. Both jobs read GitHub as it is when they start, so nothing a
+# dropped run would have done is missed.
 name: Auto-merge
 on:
   workflow_run:
-    workflows: ["Build check (pull requests)"]
+    workflows: ["Build check (pull requests)", "Main's own failures"]
     types: [completed]
   push:
     branches: [main]
@@ -56,7 +66,7 @@ on:
 permissions: {}
 concurrency:
   group: auto-merge
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   sweep:
     name: Put open pull requests on auto-merge
@@ -65,6 +75,8 @@ jobs:
     environment: engine-pin
     permissions:
       contents: read
+      # The verdicts main-failures.yml keeps.
+      actions: read
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,6 +98,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
+      - name: Read which drops were main's own failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ops/Main-Failures.js kept "$RUNNER_TEMP/main-failures"
       - name: Put each ready one on auto-merge
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

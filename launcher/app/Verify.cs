@@ -69,6 +69,10 @@ namespace Thornswood
         // Fix has nothing left to do (Shell.IssueAction). Said here by the
         // check that found it, never read out of the words.
         public bool InVortex;
+        // What stopped Fix is an answer of thornswood.net's, which can be
+        // another one the next time with nothing changed on this PC, so the
+        // Fix button stays after a Fix that could not (#10587).
+        public bool AskAgain;
         // The plugin the server runs and this release's plugin list lacks,
         // which only a newer release brings (OrderNeeds).
         public string Ahead;
@@ -116,6 +120,9 @@ namespace Thornswood
         public const string VortexInto = "vortex-into-thornswood";
         public const string Lost = "lost-vortex";
         public const string OursLost = "lost-ours";
+        // The animation, body and outfit files, which only thornswood.net
+        // sends (LockedFiles).
+        public const string Locked = "locked-files";
         public const string Skyrim = "skyrim-build";
         public const string ScriptExtender = "script-extender";
         public const string BuildFiles = "build-files";
