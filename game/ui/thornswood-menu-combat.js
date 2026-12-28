@@ -32,7 +32,7 @@
         box.value = draft.value(f.key, String(f.value));
         box.setAttribute('aria-label', f.label + ', percent'); box.disabled = draft.locked();
         box.oninput = function () { draft.set(f.key, box.value, String(f.value)); };
-        return [f.label, box, K.el('span', 'dim', '%'), K.el('span', 'faint', 'default ' + f.def), K.el('span', 'mk live', 'Live')];
+        return [f.label, box, K.el('span', 'dim', '%'), K.el('span', 'faint', 'Default ' + f.def), K.el('span', 'mk live', 'Live')];
       })));
   }
 

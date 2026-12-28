@@ -23,9 +23,14 @@
        to read on a small one
     G  the frame the character stands in is all in view, so their feet are
        never under the fold of the page
+    H  every menu, sheet and question has the thorns round it
+    T  titles and buttons are written as a book's title is, every state, value
+       and label starts with a capital, and a page in a list has its picture
 
       node game/tests/test-10372-panels-in-the-game-browser.js
 */
+const fs = require('fs');
+const path = require('path');
 const C = require('../../tests/chrome-audio');
 const page = require('../../tests/fixtures/game-page');
 const world = require('../../tests/fixtures/world-panels');
@@ -45,6 +50,10 @@ if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); c
 
 const now = Date.now();
 const menus = world(now);
+// Its file runs when the game asks who to play, over a page with every other one in it.
+menus['character select'] = ['ts-select', 'window.THORNSWOOD_SELECT=' + JSON.stringify({ slots: 3, tier: 'Talos Worshiper', intro: false, front: true, last: 1, spare: 9, characters: [
+  { profileId: 1, slot: 1, name: 'Corvus Aldaine', where: 'Riften, The Rift', seconds: 111900, lastPlayed: '2026-12-21T18:00:00Z', trade: 'Alchemist \u00b7 Gatherer', race: 'Imperial' },
+  { profileId: 2, slot: 2, name: 'Selene Varo', where: 'Whiterun', seconds: 24000, lastPlayed: '', trade: 'Mage \u00b7 Fisher', race: 'Breton' }] }) + ';window.eval(window.selectFile);'];
 const making = 'thornswoodSkills.setData(null,{panel:' + JSON.stringify(who.creating(now)) + '});thornswoodCreation.open();';
 [0, 1, 2, 3, 4].forEach(function (n) { menus['creation step ' + (n + 1)] = ['ts-creation', making + 'document.querySelectorAll("#ts-creation .side button")[' + n + '].click();']; });
 menus.settings = ['ts-settings', 'thornswoodSettings.open();'];
@@ -58,6 +67,15 @@ const onWorld = {
   'the bearing to a quest': ['', "thornswoodMenu.setQuestBearing('N  .  .  Farengar  .  .  E\\n120 paces');"],
   'an announcement': ['', "thornswoodMenu.showAnnouncement({id:'1',text:'The server restarts at 9:00 PM.'});"]
 };
+// The lines drawn from outside the page: the front plugin's under the crosshair and in the inventory, the gamemode's list of injuries.
+const text = function (file) { return fs.readFileSync(path.join(__dirname, '..', file), 'utf8'); };
+const front = text('plugins/thornswood-front.js');
+['LOOK', 'MOLD', 'LOCK', 'REPAIR'].forEach(function (name) {
+  const css = new Function('return (' + new RegExp('const ' + name + '_CSS =([\\s\\S]*?);\\r?\\n').exec(front)[1] + ')')();
+  onWorld['the ' + name.toLowerCase() + ' line'] = ['#line-' + name, "var d=document.createElement('div');d.id='line-" + name + "';d.style.cssText=" + JSON.stringify(css) + ";d.textContent='E  Unlock';document.body.appendChild(d);"];
+});
+onWorld['the list of injuries'] = ['#line-hurt', "var d=document.createElement('div');d.id='line-hurt';" + /var CSS = '[\s\S]*?';(?=\r?\n)/.exec(text('gamemode/injury-and-disease.ts'))[0] +
+  "d.style.cssText=CSS;d.textContent='Broken arm';document.body.appendChild(d);"];
 // Screen, then Width, Height, Font size and Scale as Settings writes them.
 const views = [[1280, 720, 980], [1280, 720, 1180], [1280, 720, 1400], [1920, 1080, 1180], [2560, 1440, 1180], [3840, 2160, 1180], [3440, 1440, 980], [3440, 1440, 1180], [5120, 1440, 1180], [5120, 1440, 1400]]
   .map(function (v) { return v.concat(0, 15, 100); });
@@ -68,33 +86,37 @@ const plainViews = views.length;
   }); }); }); });
 });
 
-const expression = C.readText + ';(' + (async function (sources, css, menus, onWorld, views) {
-  var texts = sources.map(readText), out = [];
+const expression = function (views) { return C.readText + ';(' + (async function (sources, css, menus, onWorld, views) {
+  var texts = sources.map(readText), select = texts.pop(), out = [];
   function frame(w, h) {
     return new Promise(function (ok) {
       var f = document.createElement('iframe');
-      f.style.cssText = 'position:absolute;left:0;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
+      f.style.cssText = 'position:absolute;left:-99999px;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
       f.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body><div id="root"></div></body></html>';
-      f.onload = function () { ok(f); };
+      f.onload = function () { f.getBoundingClientRect(); ok(f); };
       document.body.appendChild(f);
     });
   }
+  // Creation is drawn 1.36 as large with css zoom, and the game's browser tells the sizes in there without it. A later browser has currentCSSZoom and tells the place on the screen.
+  function zoomed(win, e) { for (var by = 1; e; e = e.parentElement) by *= parseFloat(win.getComputedStyle(e).zoom) || 1; return by; }
   /* What is wrong with an open menu, as a person would see it. */
-  function look(win, id) {
-    var box = win.document.querySelector('#' + id + '>.panel'), at = box.getBoundingClientRect(), wrong = [], sizes = [], named = {}, by = at.width / box.offsetWidth;
+  function look(win, id, which) {
+    var box = win.document.querySelector(which || '#' + id + '>.panel'), at = box.getBoundingClientRect(), wrong = [], sizes = [], named = {}, by = at.width / box.offsetWidth;
     if (at.left < -1 || at.top < -1 || at.right > win.innerWidth + 1 || at.bottom > win.innerHeight + 1) wrong.push('off the screen ' + [at.left, at.top, at.width, at.height].map(Math.round));
+    // Settings, Help and the like stand inside the Esc menu's page, at its top.
+    if (Array.from(box.querySelectorAll('.esc-embedded')).some(function (e) { return parseFloat(win.getComputedStyle(e).paddingTop) > 1; })) wrong.push('a gap over the page');
     Array.from(box.querySelectorAll('*')).forEach(function (e) {
-      var r = e.getBoundingClientRect();
+      var r = e.getBoundingClientRect(), zoom = zoomed(win, e), right = 'currentCSSZoom' in e ? r.right : r.right * zoom;
       if (!r.width || e.closest('svg')) return;
       var style = win.getComputedStyle(e), said = e.textContent.trim().slice(0, 24);
       var words = Array.from(e.childNodes).some(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
-      if (words) { sizes.push(parseFloat(style.fontSize) * by); named[e.tagName + ' ' + said] = parseFloat(style.fontSize) * by; }
+      if (words) { sizes.push(parseFloat(style.fontSize) * zoom * by); named[e.tagName + ' ' + said] = parseFloat(style.fontSize) * zoom * by; }
       if (/auto|scroll/.test(style.overflowY) && e.clientHeight && e.scrollHeight > e.clientHeight + 4 && e.clientHeight < 60 && e.tagName !== 'TEXTAREA') wrong.push('no room left to scroll in: ' + (e.className || e.tagName));
-      if ((words || /^(INPUT|BUTTON|SELECT|IMG)$/.test(e.tagName)) && r.right > at.right + 1) {
+      if ((words || /^(INPUT|BUTTON|SELECT|IMG)$/.test(e.tagName)) && right > at.right + 1) {
         for (var up = e.parentElement, scrolls = false; up && up !== box; up = up.parentElement) scrolls = scrolls || /auto|scroll/.test(win.getComputedStyle(up).overflowX);
         if (!scrolls) wrong.push('out of the menu: ' + said);
       }
-      if (e.clientWidth && /auto|scroll/.test(style.overflowX) && !/^(INPUT|TEXTAREA)$/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2) wrong.push('scrolls sideways: ' + (e.className || e.tagName));
+      if (e.clientWidth && /auto|scroll/.test(style.overflowX) && !/^(INPUT|TEXTAREA)$/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2) wrong.push('scrolls sideways by ' + (e.scrollWidth - e.clientWidth) + ' of ' + e.clientWidth + ': ' + (e.className || e.tagName));
       if (e.tagName !== 'BUTTON' || !said || e.querySelector('.menu-badge')) return;
       if (e.scrollWidth > e.clientWidth + 2 && style.textOverflow !== 'ellipsis') wrong.push('button too small for its words: ' + said);
       if (!e.children.length && e.textContent.trim().split(/\s+/).length > 2) {
@@ -103,14 +125,32 @@ const expression = C.readText + ';(' + (async function (sources, css, menus, onW
         if (lines >= e.textContent.trim().split(/\s+/).length) wrong.push('button with a word on each line: ' + said);
       }
     });
+    // Written as a book's title is, and not what somebody typed: a paper on the board, a trade's two names, the choice a list stands at, a key.
+    var plain = Array.from(box.querySelectorAll('button,h1,h2,h3,h4,h5')).filter(function (e) {
+      return e.getBoundingClientRect().width && !e.children.length && !e.matches('.choice-now,.key,.papers h4,.wood h4') && !e.closest('#ts-trade h3,#ts-destination h2,.choice-list');
+    }).map(function (e) { return e.textContent.trim(); }).filter(function (t) { return t && win.thornswoodTheme.title(t) !== t; });
+    // A state, a value and a label start with a capital: the words of each box, but a unit beside its number, a command and what somebody typed.
+    var walk = win.document.createTreeWalker(box, 4), low = [], seen = new Set(), text;
+    while ((text = walk.nextNode())) {
+      if (!text.textContent.trim()) continue;
+      var own = text.parentElement, laid = own.getBoundingClientRect();
+      if (!laid.width || !laid.height || own.closest('style,script,svg,.papers,.wood,.unit,textarea,[contenteditable]')) continue;
+      while (own !== box && win.getComputedStyle(own).display === 'inline' && !/flex|grid/.test(win.getComputedStyle(own.parentElement).display)) own = own.parentElement;
+      if (seen.has(own)) continue;
+      seen.add(own);
+      var full = own.textContent.trim().replace(/\s+/g, ' ');
+      if (/^[^A-Za-z0-9/]*[a-z]{2}/.test(full) && !/^(gold|minutes|hours|days|units|roads|degrees|times)$/.test(full)) low.push(full.slice(0, 40));
+    }
+    var bare = Array.from(box.querySelectorAll('.group-nav button,.staff-front-pages button,.panel.beside-list .section-nav button[data-tab]')).filter(function (e) { return e.getBoundingClientRect().width && !e.querySelector('svg'); }).map(function (e) { return e.textContent.trim(); });
     sizes.sort(function (a, b) { return a - b; });
     if (!at.width) wrong.push('nothing is shown');
-    return {width: at.width, words: [sizes[0], sizes[sizes.length >> 1]], named: named, wrong: Array.from(new Set(wrong)).slice(0, 4)};
+    var thorns = [box].concat(Array.from(box.children)).some(function (e) { return !!e.thorns; });
+    return {width: at.width, thorns: thorns, plain: Array.from(new Set(plain)), bare: Array.from(new Set(bare)), low: Array.from(new Set(low)), words: [sizes[0], sizes[sizes.length >> 1]], named: named, wrong: Array.from(new Set(wrong)).slice(0, 4)};
   }
   function rest(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-  // Eight pages at a time.
+  // Four pages at a time, off the edge so that none of them is painted.
   var waiting = views.slice();
-  await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async function () { while (waiting.length) await one(waiting.shift()); }));
+  await Promise.all([0, 1, 2, 3].map(async function () { while (waiting.length) await one(waiting.shift()); }));
   async function one(v) {
     var f = await frame(v[0], v[1]), win = f.contentWindow, view = {at: v, menus: {}, world: {}, errors: []};
     out.push(view);
@@ -118,6 +158,7 @@ const expression = C.readText + ';(' + (async function (sources, css, menus, onW
     win.THORNSWOOD = {textSize: v[5]};
     win.addEventListener('error', function (e) { view.errors.push(e.message); });
     texts.forEach(function (t) { win.eval(t); });
+    win.selectFile = select;
     win.thornswoodNet = {say: function () { return true; }};
     win.eval('thornswoodTheme.set({width:' + v[2] + ',height:' + v[3] + ',text:' + v[4] + '})');
     function shut() {
@@ -132,7 +173,7 @@ const expression = C.readText + ';(' + (async function (sources, css, menus, onW
         for (var tab of tabs) {
           if (tab) win.thornswoodMenu.openTab(tab);
           await rest(20);
-          view.menus[name + (tab && ', ' + tab)] = look(win, menus[name][0]);
+          view.menus[name + (tab && ', ' + tab)] = look(win, menus[name][0], menus[name][2]);
           if (tab === 'identity') {
             var root = win.document.getElementById('ts-menu'), picture = root.querySelector('.identity-picture').getBoundingClientRect(), panel = root.querySelector('.panel');
             var from = panel.getBoundingClientRect(), by = from.width / panel.offsetWidth;
@@ -156,9 +197,13 @@ const expression = C.readText + ';(' + (async function (sources, css, menus, onW
     f.remove();
   }
   return out;
-}).toString() + ')(' + [page.addresses(), page.css, menus, onWorld, views].map(function (x) { return JSON.stringify(x); }).join(',') + ')';
+}).toString() + ')(' + [page.addresses().concat(require('url').pathToFileURL(path.join(__dirname, '..', 'ui', 'thornswood-select.js')).href), page.css, menus, onWorld, views].map(function (x) { return JSON.stringify(x); }).join(',') + ')'; };
 
-C.evaluate(exe, expression, 180000).then(function (rows) {
+// A page has one thread for its script and its layout, so three Chromes share the views.
+Promise.all([0, 1, 2].map(function (n) {
+  return C.evaluate(exe, expression(views.filter(function (v, i) { return i % 3 === n; })), 180000);
+})).then(function (shares) {
+  const rows = [].concat.apply([], shares);
   const place = function (r) { return views.findIndex(function (v) { return v.join() === r.at.join(); }); };
   rows.sort(function (a, b) { return place(a) - place(b); });
   const plainOnes = rows.slice(0, plainViews);
@@ -168,6 +213,8 @@ C.evaluate(exe, expression, 180000).then(function (rows) {
     const bad = Object.keys(r.menus).filter(function (k) { return r.menus[k].wrong.length; });
     yes('A  ' + name + ': all ' + Object.keys(r.menus).length + ' menus and pages fit, and every button holds its words', !bad.length,
       bad.slice(0, 5).map(function (k) { return k + ': ' + r.menus[k].wrong.join('; '); }).join(' | '));
+    const bare = Object.keys(r.menus).filter(function (k) { return !r.menus[k].thorns; });
+    yes('H  ' + name + ': the thorns are round every one', !bare.length, bare.slice(0, 6).join(', '));
     yes('A  ' + name + ': no script stopped', !r.errors.length, r.errors.slice(0, 3).join(' | '));
     yes('D  ' + name + ': no rule the game\'s browser drops', !r.dropped.length, r.dropped.slice(0, 3).join(' | '));
     yes('E  ' + name + ': the hole is at the character\'s frame', r.hole && Math.abs(r.hole.top - r.hole.frame) < 1.5, JSON.stringify(r.hole));
@@ -186,6 +233,10 @@ C.evaluate(exe, expression, 180000).then(function (rows) {
     yes('C  ' + k + ' is as large on every screen', plain > 0 && [at(3440, 1180), at(5120, 1400)].every(function (r) { return r.world[k] / plain > 0.88 && r.world[k] / plain < most; }),
       [plain, at(3440, 1180).world[k], at(5120, 1400).world[k]].map(function (n) { return (n * 100).toFixed(1) + '%'; }).join(', '));
   });
+  ['plain', 'bare', 'low'].forEach(function (kind) {
+    const all = at(1920, 1180).menus, odd = Object.keys(all).filter(function (k) { return all[k][kind].length; }).map(function (k) { return k + ': ' + all[k][kind].slice(0, 6).join(', '); });
+    yes(kind === 'plain' ? 'T  every title and button is written as a book\'s title is' : kind === 'low' ? 'T  every state, value and label starts with a capital' : 'T  every page in a list has its picture beside it', !odd.length, odd.join(' | '));
+  });
   // The words of a menu as a share of the screen's height, against the same words at 1920 by 1080: the middle one of them.
   const names = Object.keys(at(1920, 1180).menus);
   const share = function (r, k) {
@@ -194,7 +245,8 @@ C.evaluate(exe, expression, 180000).then(function (rows) {
     return all[all.length >> 1];
   };
   // The notes on the board are drawn up to half as large again, to fill the wood (thornswood-board.js, spread).
-  const against = function (r, least, most) { return names.filter(function (k) { const n = share(r, k); return !(n >= least && n <= most * (/^board/.test(k) ? 1.5 : 1)); }).map(function (k) { return k + ' ' + share(r, k).toFixed(2); }); };
+  // The emote wheel is a circle that fills the height already, so its words keep the height's share on an ultrawide screen, and so is the character choice with three slots.
+  const against = function (r, least, most) { return names.filter(function (k) { const n = share(r, k); return !(n >= (k === 'emote wheel' || k === 'character select' ? 0.98 : least) && n <= most * (/^board/.test(k) ? 1.5 : 1)); }).map(function (k) { return k + ' ' + share(r, k).toFixed(2); }); };
   [[2560, 0.98, 1.02], [3840, 0.98, 1.02], [3440, 1.1, 1.3], [5120, 1.1, 1.3]].forEach(function (s) {
     const odd = against(at(s[0], 1180), s[1], s[2]);
     yes('F  at ' + s[0] + ' across the words of every menu are ' + (s[1] > 1 ? 'larger than' : 'the same part of the height as') + ' at 1920 by 1080', !odd.length, odd.join(', '));

@@ -37,7 +37,7 @@ module.exports = function escPages(more) {
   win.setInterval = function (fn, ms) { return timer(fn, ms, true); };
   win.clearTimeout = win.clearInterval = function (id) { timers = timers.filter(function (t) { return t.id !== id; }); };
   win.getSelection = function () { return null; };
-  ['theme', 'skills', 'party', 'journal'].concat(more || []).forEach(function (n) {
+  ['theme', 'icons', 'skills', 'party', 'journal'].concat(more || []).forEach(function (n) {
     const f = 'thornswood-' + n + '.js';
     page.run(f, fs.readFileSync(path.join(UI, f), 'utf8'));
   });
@@ -86,7 +86,7 @@ module.exports = function escPages(more) {
       r.content = part('content'); r.foot = part('foot'); r.side = part('side');
       r.up = win.thornswoodCreation.isOpen;
       r.steps = function () { return r.side.all('button').map(function (b) { return String(b._text); }); };
-      r.at = function () { return r.side.all('button').filter(function (b) { return b.className === 'on'; })[0]._text; };
+      r.at = function () { return r.side.all('button').filter(function (b) { return b.classList.contains('on'); })[0]._text; };
       r.go = function (step) { return r.side.press(new RegExp('^' + step)); };
       return r;
     },

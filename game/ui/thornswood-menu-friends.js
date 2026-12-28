@@ -13,9 +13,9 @@
   function ago(ms) {
     if (!ms) return '';
     var midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-    if (ms >= midnight.getTime()) return 'today';
+    if (ms >= midnight.getTime()) return 'Today';
     var days = Math.ceil((midnight.getTime() - ms) / 86400000);
-    return days === 1 ? 'yesterday' : days + ' days ago';
+    return days === 1 ? 'Yesterday' : days + ' days ago';
   }
   function asking() { return window.thornswoodParty.requests().filter(function (r) { return r.kind === 'friend'; }); }
   function view() {
@@ -28,7 +28,7 @@
         if (f.muted) name.push(K.dot('bad', 'muted'));
         if (f.on && !f.party) can.push(K.press('Invite', function () { net('/party ' + f.p); }));
         can.push(K.twice('Remove', 'Press again to remove', function () { net('/friend remove ' + f.p); }, ''));
-        return [name, f.on ? el('span', 'ok', 'on') : el('span', 'faint', ago(f.seen)), can];
+        return [name, f.on ? el('span', 'ok', 'On') : el('span', 'faint', ago(f.seen)), can];
       })) : K.none('No friends yet')]},
       [K.heading('Asking you'), ask.length ? K.table(['Who', ''], ask.map(function (r) {
         return [r.name, [K.press('Accept', function () { window.thornswoodParty.answer('yes', r.id); K.draw(true); }, 'primary'),

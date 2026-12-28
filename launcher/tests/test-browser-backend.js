@@ -185,7 +185,7 @@ yes('the Settings line is redrawn after a Play', /DrawInGameBrowser\(\);/.test(r
 const draw = body(shellChars, 'static void DrawInGameBrowser()');
 yes('DrawInGameBrowser says it in the Folders rows', /AddFactRow\(pathRows, "Browser", words\)/.test(draw));
 yes('the row says the name, or that it is not known yet',
-  /string\.IsNullOrEmpty\(cfg\.BrowserBackend\) \? "not known yet" : cfg\.BrowserBackend/.test(draw));
+  /string\.IsNullOrEmpty\(cfg\.BrowserBackend\) \? "Not known yet" : cfg\.BrowserBackend/.test(draw));
 const ui = read('launcher/app/MainWindow.axaml');
 const settingsPage = ui.slice(ui.indexOf('x:Name="PageSettings"'));
 yes('MainWindow.axaml has the Folders rows on the Settings page',

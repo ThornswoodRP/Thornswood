@@ -22,22 +22,22 @@ assert(c.steps().includes('Spells'), 'and has a step for spells');
 pick('Restoration'); assert.equal(next().disabled, false);
 c.foot.press('Next'); assert.equal(c.at(), 'Spells', 'which Next visits too');
 assert.equal(next().disabled, true, 'two spells, or the points kept');
-c.content.press('Keep both points for later'); assert.equal(next().disabled, false);
-c.go('Profession'); pick('Choose later'); assert(!c.steps().includes('Spells'));
+c.content.press('Keep Both Points for Later'); assert.equal(next().disabled, false);
+c.go('Profession'); pick('Choose Later'); assert(!c.steps().includes('Spells'));
 c.foot.press('Next'); assert.equal(c.at(), 'Class');
 assert(back(), 'Back is there after the first step');
 assert.equal(next().disabled, true, 'class needs a choice or to be left for later');
 pick('Hunter'); assert.equal(next().disabled, false);
-pick('Choose later'); assert.equal(next().disabled, false);
-c.foot.press('Next'); assert.equal(c.at(), 'Skill tree'); assert.equal(next().disabled, false, 'every point is placed');
+pick('Choose Later'); assert.equal(next().disabled, false);
+c.foot.press('Next'); assert.equal(c.at(), 'Skill Tree'); assert.equal(next().disabled, false, 'every point is placed');
 m.feed(Object.assign({}, who, { points: 2 })); assert.equal(next().disabled, true, 'and with points left it waits');
 m.feed(who);
-c.foot.press('Next'); assert.equal(c.at(), 'Profession guides'); assert.equal(next().disabled, false);
+c.foot.press('Next'); assert.equal(c.at(), 'Profession Guides'); assert.equal(next().disabled, false);
 // Where to start is a door of the creation cellar (Patrick, 20 Dec 2026), not a step.
 c.foot.press('Next'); assert.equal(c.at(), 'Review');
 assert.equal(next(), null, 'Review has Go to the doors, or Confirm once one was opened, instead of Next');
-assert(c.foot.button('Go to the doors'));
-for (const step of ['Profession guides', 'Skill tree', 'Class', 'Profession']) { c.foot.press('Back'); assert.equal(c.at(), step); }
+assert(c.foot.button('Go to the Doors'));
+for (const step of ['Profession Guides', 'Skill Tree', 'Class', 'Profession']) { c.foot.press('Back'); assert.equal(c.at(), step); }
 assert.equal(back(), null);
 m.feed(require('./fixtures/esc-character')(Date.now()));
 assert.equal(c.up(), false, 'and there is no panel once the character is made');

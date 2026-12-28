@@ -122,8 +122,9 @@
       '#' + ID + ' video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
       '#' + ID + ' .shade{position:absolute;left:0;right:0;bottom:0;height:34%;',
       'background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.72) 100%)}',
-      '#' + ID + ' .hint{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(1100px,84vw);',
-      'text-align:center;font-size:clamp(18px,1.6vw,30px);line-height:1.4;',
+      '#' + ID + ' .hint{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(102vh,84vw);',
+      // By the screen's height, as every menu is: 30 pixels on 1080, 40 on 1440, ultrawide or not.
+      'text-align:center;font-size:max(18px,2.78vh);line-height:1.4;',
       'text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)}',
       '#' + ID + ' .hint:empty{display:none}'
       , '#' + ID + ' .lore{font-style:italic;color:#d8cba8}'
