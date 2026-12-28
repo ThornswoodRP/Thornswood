@@ -6397,13 +6397,13 @@
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
     Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046,
-    Cuffs:1069
+    Cuffs:20
   };
   const LOOK_LABELS = {
     Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
     Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
     Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here',
-    Cuffs: 'Take the cuffs off'
+    Cuffs: 'Cuff'
   };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
@@ -6447,7 +6447,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.cu || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6500,7 +6500,7 @@
       (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
       (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '') +
-      (row.cf ? keyRow('Cuffs', LOOK_LABELS.Cuffs, false) : '');
+      (row.cf || row.cu ? keyRow('Cuffs', row.cf ? 'Uncuff' : LOOK_LABELS.Cuffs, !!row.cf) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -7066,19 +7066,21 @@
   }
 
   /*
-    Take the cuffs off the person under the crosshair (#10365). Only while
-    the prompt offers it: the server's near list saying they are in cuffs and
-    you are a guard. It sends /uncuff with their form id, and the server asks
-    every rule again, the reach among them. Answers whether it was used.
+    Cuff the person under the crosshair, or uncuff them (#10365): one key,
+    and it does what the prompt says. Only while the prompt offers it: the
+    server's near list saying they are in cuffs and you are a guard (cf), or
+    that you are a guard who can cuff them here with a pair in the pack (cu).
+    It sends /uncuff or /cuff with their form id, and the server asks every
+    rule again, the reach among them. Answers whether it was used.
   */
-  function uncuffPress() {
+  function cuffsPress() {
     if (!lookingAt) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    if (!row || !row.cf) { return false; }
-    return lookVerb('uncuff');
+    if (!row || !(row.cf || row.cu)) { return false; }
+    return lookVerb(row.cf ? 'uncuff' : 'cuff');
   }
 
   /*
@@ -9752,7 +9754,7 @@
     const c = sp.storage.thornswoodDownClock;
     if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
     const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
-    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+    return { left: left, of: c.of, heldBy: String(c.heldBy || ''), ko: c.ko === true };
   }
 
   function drawDown() {
@@ -9763,9 +9765,9 @@
     if (c && (!over || over === 'the chat panel')) {
       const s = Math.ceil(c.left / 1000);
       doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
-              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '', n: c.ko ? 'KNOCKED OUT' : 'DOWN' };
     }
-    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h, doc.n].join('|') : '';
     if (sig === downShown) { return; }
     if (T.js('(function(doc){' +
              'var d=document.getElementById("ts-down");' +
@@ -9773,7 +9775,8 @@
              'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
              'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
              'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
-             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);put("n",doc.n);' +
+             'd.querySelector("[data-d=r]").style.display=doc.n==="DOWN"?"":"none";' +
              'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
              '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
   }
@@ -9782,12 +9785,12 @@
     'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
   const DOWN_HTML =
     '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
-    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em" data-d="n"></div>' +
     '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
     '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
     '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
     '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
-    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<div data-d="r" style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
     '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
     'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
     '<span data-d="g"></span></div></div>';
@@ -9802,7 +9805,9 @@
 
   /* The treat key while you are down: pressed twice, it gives up. */
   function giveUpPress(e) {
-    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    const c = downClock();
+    // Somebody knocked out gets up alone: there is nothing to give up.
+    if (!lookMatches('Treat', e) || !c || c.ko || anyClaim() || busyMenuOpenNow()) { return false; }
     if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
     else { giveUpUntil = Date.now() + GIVE_UP_MS; }
     drawDown();
@@ -10155,6 +10160,14 @@
     to somebody it jailed, which it does to nobody here: there is no NPC
     guard, and the json lists every script that sends anybody to jail or adds
     gold by itself, and why none of them can run.
+
+    WHAT THE FLAGS DO NOT DO (#10415). The game asks them in one check, and
+    trespass (breaking a lock in front of somebody is one) and murder never
+    make it, so with all seven set those two were still charged. What takes
+    the bounty away is the engine (NoBounty.cpp in the fork's
+    skyrim-platform): no crime is charged and no bounty can be stored. The
+    flags stay for what else they decide: a theft, a blow or a picked pocket
+    that a faction ignores is not reported to it at all.
 
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
@@ -11098,7 +11111,7 @@
     if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
-    if (lookMatches('Cuffs',e) && uncuffPress()) return true;
+    if (lookMatches('Cuffs',e) && cuffsPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
     if (lookMatches('Hair',e) && hairDyePress()) return true;
     return lookMatches('Contract',e) && contractPress();
@@ -12966,11 +12979,12 @@
     So fJumpFallHeightMult is 0 while Windwalker is held: the sum comes to
     nothing however far the fall, for this character and nobody else.
 
-    TIRELESS. Running costs nothing in this game and neither does a plain
-    swing. A sprint, a power attack and a shield bash do, and each is the
-    game's own sum from game settings (Skyrim.esm, overridden by nothing in
-    the load order; skymp5-server's attack costs are SweetPie's only, and
-    this server does not load SweetPie): fSprintStaminaDrainMult for a
+    TIRELESS. Running costs nothing in this game. A plain swing costs what
+    the swing cost block below takes, half of it while Tireless is held. A
+    sprint, a power attack and a shield bash each cost the game's own sum
+    from game settings (Skyrim.esm, overridden by nothing in the load order;
+    skymp5-server's attack costs are SweetPie's only, and this server does
+    not load SweetPie): fSprintStaminaDrainMult for a
     sprint, fStaminaAttackWeaponBase plus fStaminaAttackWeaponMult times the
     weapon's weight for a power attack, and fStaminaBashBase and
     fStaminaPowerBashBase for a bash and a power bash. A bash counts as a
@@ -13031,6 +13045,8 @@
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
+  let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
+  let spellLengthKept = null;       // what the client was last told, null until a view has said
 
   /* Overcharge's other half: every fifth cast that holds, twice as long. */
   const OVERCHARGE = { every: 5, longer: 2 };
@@ -13042,6 +13058,9 @@
     if (!v || typeof v !== 'object') { return; }
     const view = (v.panel && typeof v.panel === 'object') ? v.panel : v;
     if (!Array.isArray(view.perks)) { return; }
+    const length = Number(view.spellLength);
+    const lengthNow = (isFinite(length) && length > 0) ? length : 1;
+    if (lengthNow !== spellLength) { spellLength = lengthNow; perksDirty = true; }
     const held = {};
     for (let i = 0; i < view.perks.length; i++) {
       const k = view.perks[i];
@@ -13138,6 +13157,29 @@
     }
   }
 
+  /* ALTERATION'S LENGTH (#9823). A point in Alteration makes your
+     Alteration spells that hold (one you cast and let go, with an effect
+     that lasts a time) hold a twentieth longer. Your own machine gives each
+     cast's effects their time, so the engine fork holds the number for your
+     character and school (setCastDurationSchool; 18 is Alteration's actor
+     value), on top of Overcharge's, and the cast says so to the server,
+     which answers everybody else's machine with the same (lengthOf in the
+     skill perks block). Told only when it changes; null at load, so a
+     reloaded plugin sets it whatever an earlier copy left. */
+  const ALTERATION = 18;
+  function spellLengthNow() {
+    if (spellLengthKept === spellLength) { return; }
+    spellLengthKept = spellLength;
+    try {
+      sp.setCastDurationSchool(0x14, ALTERATION, spellLength);
+      log('perks: your Alteration spells that hold hold ' + spellLength + ' times their own time');
+    } catch (e) {
+      /* Said once and not retried: the next view that changes the length
+         comes through here again. */
+      log('perks: could not set how long your Alteration spells hold:', e);
+    }
+  }
+
   // A hook script (#9057): it runs on the game's own thread and knows only
   // what update and the view put in hooksStorage.
   try {
@@ -13162,6 +13204,7 @@
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
+      spellLengthNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
@@ -13185,6 +13228,65 @@
   }));
 
   // <<< machine perks: end <<<
+
+  // ------------------------------------------------------ what a swing costs --
+  /*
+    #9823, Patrick's answer of 27 Dec 2026 (docs/DECIDED.md, "Combat"): an
+    ordinary swing takes a little stamina, 3 for the lightest weapon and 8 for
+    the heaviest. The game takes nothing for one. It takes its own for a power
+    attack, a sprinting attack and a bash, so those are left alone here.
+
+    A swing is the attack event on your own character that the game says
+    played: a press it refused, in the middle of another swing, plays nothing
+    and costs nothing. Script functions cannot be called in a hook, so the
+    hook counts the swings of each hand and the next frame takes the stamina,
+    the way the game's own costs are taken: on this machine, and the health
+    and stamina that leaves is what skymp5-client sends. The server halves a
+    swing that began with less than it takes, by the same numbers
+    (swingCost in game/gamemode/combat-blows.ts).
+
+    Stamina never goes under nothing by this, so somebody worn out is not
+    kept from it any longer than the game's own recovery takes.
+
+    The block between the markers is lifted out by
+    game/tests/test-9823-swing-cost.js, which reads it by those markers.
+  */
+  // >>> swing cost: begin >>>
+  // By the weapon's animation type: fists, sword, dagger, war axe, mace,
+  // greatsword, battleaxe and warhammer. A bow, a crossbow and a staff none.
+  const SWING_COST = [3, 4, 3, 5, 5, 6, 8];
+  const SWING_TIRELESS = 0.5;
+  try {
+    sp.hooks.sendAnimationEvent.add([
+      'function leave(ctx) {',
+      '  if (!ctx.animationSucceeded) { return; }',
+      '  var name = String(ctx.animEventName || "").toLowerCase();',
+      '  if (name.indexOf("attackstart") !== 0 || name.indexOf("sprint") !== -1) { return; }',
+      '  var both = name.indexOf("dual") !== -1;',
+      '  var left = name.indexOf("left") !== -1;',
+      '  if (both || !left) { hooksStorage.add("tw.swingsRight", 1); }',
+      '  if (both || left) { hooksStorage.add("tw.swingsLeft", 1); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
+  } catch (e) {
+    log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
+  }
+  function swingCost(pc, left) {
+    const weapon = pc.getEquippedWeapon(left);
+    const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
+    return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  sp.on('update', guard('swing cost', () => {
+    const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
+    const left = sp.hooksStorage.pop('tw.swingsLeft') || 0;
+    if (!right && !left) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const cost = (right ? right * swingCost(pc, false) : 0) + (left ? left * swingCost(pc, true) : 0);
+    const takes = Math.min(cost, pc.getActorValue('Stamina'));
+    if (takes > 0) { pc.damageActorValue('Stamina', takes); }
+  }));
+  // <<< swing cost: end <<<
 
   // ------------------------------------------------- a warrior's maneuvers --
   /*

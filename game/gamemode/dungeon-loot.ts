@@ -219,6 +219,8 @@
     });
     return changed;
   }
+  // What world-events.ts names a member's body (bodyOf).
+  var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
   try {
     var cfgDungeon=mp.getServerSettings();
@@ -252,7 +254,8 @@
             !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
           continue;
         }
-        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
+        // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey).
+        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body')) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
             !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
@@ -1732,8 +1735,10 @@
         // An empty chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
         try {
-          say(actorId, 'This ' + word + ' is empty' + (clearedAt ? ', and it will not fill again: this Legend was cleared.'
-            : '. It fills again the next time this dungeon opens.'));
+          // Between two clears of a Legend it fills with the place (#9577).
+          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
+            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.'));
         } catch (eEmpty) { /* nothing was shown either way */ }
         return null;
       }
@@ -1826,7 +1831,7 @@
     for (var i = 0; i < keep.length; i++) {
       var row = keep[i];
       if (!row || !row[0]) continue;
-      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8] };
+      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8], boss: !!((Number(row[11]) || 0) & 4) };
     }
     return places;
   }
@@ -1841,6 +1846,12 @@
       try { source = String(mp.getDescFromId(actorId) || ''); } catch (e2) { source = ''; }
     }
     return placeMap()[source.toLowerCase()] || null;
+  }
+
+  /* The boss of its room (the catalogue's flag 4, bossesIn above). */
+  function isBoss(actorId) {
+    var row = placeOf(actorId);
+    return !!row && row.boss;
   }
 
   function isCampEnemy(row) {
@@ -2099,7 +2110,7 @@
     }
     ledger.entries[reference] = body;
     var killer = killerId ? killerProfile(killerId) : 0;
-    if (killer) killedBy.set(reference, killer);
+    if (killer) killedBy.set(reference, { by: killer, body: actorId });
   }
 
   function onStand(actorId) {
@@ -2198,10 +2209,11 @@
     var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
     Array.from(killedBy.entries()).forEach(function (row) {
       var reference = row[0], prior = ledger.entries[reference];
-      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
-      var refrId = 0, state = null, at = null;
+      if (ours.indexOf(row[1].by) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      // The body itself, since a world event's member is kept by its slot and has no place in a plugin to look up.
+      var refrId = row[1].body, state = null, at = null;
       try {
-        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        if (bodyKey(refrId) !== reference) return;
         state = mp.getNpcAIState(refrId);
         at = mp.get(refrId, 'locationalData');
       } catch (e) { return; } // a body the world no longer has
@@ -2469,6 +2481,7 @@
     command: command,
     LOOT_PROPERTY: LOOT_PROPERTY,
     bossesIn: bossesIn,
+    isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,

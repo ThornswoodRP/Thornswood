@@ -44,6 +44,7 @@
     "dungeon-puzzles.ts",
     "start-poses.ts",
     "dungeons.ts",
+    "dragon-claws.ts",
     "legends.ts",
     "dungeon-rumours.ts",
     "trade-ships.ts",
@@ -57,6 +58,7 @@
     "first-steps.ts",
     "skill-perks.ts",
     "warrior-maneuvers.ts",
+    "combat-blows.ts",
     "werewolf-wounds.ts",
     "spell-tomes.ts",
     "college.ts",
@@ -67,6 +69,7 @@
     "emote-slots.ts",
     "staff-spells.ts",
     "groups.ts",
+    "faction-robes.ts",
     "office.ts",
     "courts.ts",
     "character-knowledge.ts",
@@ -130,6 +133,7 @@
     "staff-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts",
+    "property-start.ts",
     "world-events.ts"
   ]
 }

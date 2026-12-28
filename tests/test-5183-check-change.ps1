@@ -68,7 +68,7 @@ try {
     Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'scripts') 'release') 'Get-ScratchDir.ps1') -Destination $rel
     $notes = Join-Path (Join-Path $sr 'tools') 'ReleaseNotes'
     $null = New-Item -ItemType Directory -Force -Path $notes
-    foreach ($f in 'ReleaseNotes.csproj', 'packages.lock.json', 'NoteRules.cs', 'Program.cs') { Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'tools') 'ReleaseNotes') $f) -Destination $notes }
+    foreach ($f in 'ReleaseNotes.csproj', 'packages.lock.json', 'NoteRules.cs', 'NoteRepeats.cs', 'Program.cs') { Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'tools') 'ReleaseNotes') $f) -Destination $notes }
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'tools') '.gitignore') -Value "bin/`nobj/"
     Set-Content -LiteralPath (Join-Path $dev 'Gate-Harnesses.ps1') -Value "'test-a.js'`n'test-b.js'`n'test-c.js'`nexit 0"
     Set-Content -LiteralPath (Join-Path $dev 'Nightly-Harnesses.ps1') -Value @'

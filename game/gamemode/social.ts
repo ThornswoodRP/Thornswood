@@ -443,12 +443,13 @@
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
-    // And whether it offers a guard "Take the cuffs off" (#10365).
+    // And whether it offers a guard Cuff or Uncuff (#10365).
     var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
       var dyeing = -1;   // asked once, and only with somebody near
+      var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
       var w = {};
@@ -494,6 +495,11 @@
         if (them.down) { w[them.id.toString(16)].dn = 1; }
         // cf: they are in cuffs, and you are a guard who may take them off (#10365).
         if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
+        // cu: they are not, and you are a guard with a pair who can cuff here.
+        if (cuffs && cuffs.mayCuff && !cuffs.isCuffed(them.id)) {
+          if (cuffing < 0) { cuffing = cuffs.mayCuff(me.id, me.pid) ? 1 : 0; }
+          if (cuffing) { w[them.id.toString(16)].cu = 1; }
+        }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }

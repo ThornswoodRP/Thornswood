@@ -56,6 +56,7 @@ const ORDERS = 'what the server tells your game to do';
 const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
+  thornswoodClawGateOpened: { not: 'a claw pedestal, whether its gate was opened (dragon-claws.ts)' },
   thornswoodDelves: { page: 'the quests you finished' },
   thornswoodLootView: { page: PANELS },
   thornswoodDungeonRune: { page: PANELS },
@@ -78,6 +79,7 @@ const KEPT = {
   thornswoodHallBoard: { page: PANELS },
   thornswoodCourtPoured: { not: 'a court chest and the gold put into it' },
   thornswoodSocialCommands: { not: 'the commands they can type, a session copy, cleared on disconnect' },
+  thornswoodLostMark: { not: 'a chest a fallen city emptied, and the number of its row (#10494)' },
   thornswoodSocialJournals: { not: 'a session copy, cleared on disconnect or character change' },
   thornswoodPurseHistory: { page: 'your last 30 changes in gold' },
   thornswoodStaffPeople: { page: PANELS },
@@ -128,6 +130,7 @@ const KEPT = {
   thornswoodBench: { page: 'the last door and bench it used' },
   thornswoodDoorLine: { page: PANELS },
   thornswoodStorageLine: { page: PANELS },
+  thornswoodStorageEmptied: { not: 'a container, the mark that its things went back (property.ts)' },
   thornswoodBoxView: { page: PANELS },
   thornswoodShrinePrayer: { page: ORDERS },
   thornswoodBoardOpen: { page: ORDERS },

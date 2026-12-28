@@ -64,6 +64,19 @@
 const fs = require('fs');
 const path = require('path');
 
+/* WHERE A HARNESS'S COPY ASKS GITHUB. A copy started with its own
+   environment is told THORNSWOOD_GITHUB_API, an address on 127.0.0.1 that
+   nothing answers (site\lib\base.js, #5547). A harness that loads a copy's
+   modules in its own process was told nothing (#10566), so a page that
+   names the newest setup program asked the real api.github.com: on 28 Dec
+   test-10150-roadmap.js, test-4447-unreadable-stores.js,
+   test-4925-text-types.js and test-6278-shared-pc.js each did, and a late
+   answer printed after 4925's count. Set here, where every harness that
+   copies the site starts, it holds in the harness's own process and in each
+   copy it starts with process.env. A harness that names its own stand-in
+   keeps it. */
+if (!process.env.THORNSWOOD_GITHUB_API) process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
+
 const APP = path.join(__dirname, '..', 'site');
 
 // The folder and the start file a path names: a folder holding server.js,

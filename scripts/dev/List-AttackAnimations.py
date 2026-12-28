@@ -52,6 +52,14 @@ WHAT IT PRINTS
                                   speed or their own (attack_timings.swing)
   UNTIMED <project> <event> <hands> <reason>
                                   an event with no such swing for those hands
+  SHOT <project> <event> <hand> length <s> hits <s,...> speed <weapon|clip> clips <clips>
+                                  a shot's draw (over when the bow is drawn,
+                                  the arrow in the hand at its hit) and its
+                                  release (the arrow gone at its hit) with a
+                                  bow and a crossbow (attack_timings.shot)
+  UNSHOT <project> <event> <hand> <reason>
+                                  a graph that draws that weapon and has no
+                                  such draw or release
   NONE <what>                     something looked for and not found
 """
 import argparse
@@ -62,6 +70,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import attack_timings as at  # noqa: E402
+
+SHOT_EVENTS = set(at.DRAWS.values()) | {at.RELEASE}
 
 
 def say_archive(archive, got):
@@ -85,13 +95,14 @@ def main():
         root = where['root']
         print('PROJECT %s %s %s %s' % (name, where['folder'], where['character'] or '-', root or '-'))
         files = at.behaviour_files(info['files'])
+        clips_timed = at.clips_of(project, info)
         named = set()
         for f in files:
             graph = project.behaviour(f)
             if graph is None:
                 continue
             for event in graph.events:
-                if not event or not at.ATTACK_EVENT.search(event):
+                if not event or not (at.ATTACK_EVENT.search(event) or event in SHOT_EVENTS):
                     continue
                 for sm, state, nested in graph.transitions(event):
                     played = at.clips_under(project, graph, state, event, nested)
@@ -106,7 +117,7 @@ def main():
         for key in sorted(events) if top is not None else []:
             event = events[key]
             groups = {}
-            for hand, got in at.swings(project, top, event, info['clips']).items():
+            for hand, got in at.swings(project, top, event, clips_timed).items():
                 groups.setdefault(repr(got), (got, []))[1].append(at.HANDS[hand])
             for got, hands in groups.values():
                 named_hands = 'any' if len(hands) == len(at.HANDS) else ','.join(hands)
@@ -115,6 +126,15 @@ def main():
                 else:
                     print('SWING %s %s %s length %s hits %s speed %s clips %s' % (
                         name, event, named_hands, got['length'], ','.join(str(h) for h in got['hits']),
+                        got['speed'], '|'.join(got['clips'])))
+        for event, by_hand in (at.shots(project, top, clips_timed) if top is not None else {}).items():
+            for hand, got in by_hand.items():
+                if isinstance(got, str):
+                    if not got.endswith(' among nothing'):
+                        print('UNSHOT %s %s %s %s' % (name, event, hand, got))
+                else:
+                    print('SHOT %s %s %s length %s hits %s speed %s clips %s' % (
+                        name, event, hand, got['length'], ','.join(str(h) for h in got['hits']) or '-',
                         got['speed'], '|'.join(got['clips'])))
         for problem in project.problems:
             print('NONE %s' % problem)
