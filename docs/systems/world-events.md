@@ -89,6 +89,10 @@ from `game/data/building-holds.json`:
   and nobody new arrives there.
 - A member killed lies its body time and is then gone until the event is
   switched off and on again.
+- When the last member of a run falls, people have cleared it, and the server
+  suggests the next war stage on the War stage card for staff to confirm
+  ([The Thalmor](thalmor.md) says how). Switching an event off suggests
+  nothing.
 - Switched off, every member is taken out of the world, and its buildings and
   cities open at once.
 - The state is kept in `private/world-events.json`, so a restart keeps it. It

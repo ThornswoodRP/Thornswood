@@ -20263,6 +20263,8 @@ function createCarcassWork(env) {
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
+    // A werewolf (#5038) stands as big as a troll.
+    WerewolfBeastRace: 5,
     MammothRace: 7,
     // A ghost's remains (#9760) are a person's size: the races of Skyrim's
     // people, which its ghosts are, sit with the bull elk and the horse.
@@ -33188,8 +33190,22 @@ log('gamemode loaded:',
   a move by whoever confirmed it, and clears it. dropWorldStageProposal(by) clears it without a move. A direct
   setWorldStage clears it too, because it no longer says where the world
   goes from here. pendingWorldStage() reads it. Staff propose, confirm and
-  drop on the Office tab of the Esc menu: THE STAFF CARD, below. Nothing proposes by
-  itself yet.
+  drop on the Office tab of the Esc menu: THE STAFF CARD, below.
+
+  THE SERVER'S OWN PROPOSAL (#9737). Patrick, 27 Dec 2026: "The server only
+  suggests the next stage, and staff confirm it." suggestAfter(beat) is
+  called when people end a story beat, and puts the stage after the one the
+  world is at, in the list's order, on the staff card as a proposal by the
+  server. It goes through proposeWorldStage like a staff member's, so it is
+  checked the same way, and it moves nothing: staff confirm or drop it on
+  the card as they do any other. The staff log has the line, saying what
+  ended, and every staff member's card is drawn again. It proposes nothing
+  when a proposal is already waiting, because staff's own word is never
+  replaced by the server's; when the world is at the last stage in the
+  list; and when war.json cannot be read. Today a story beat is a world
+  event people cleared: world-events.ts calls this when the last member of
+  an event's run falls (#9721). A beat is what people did, never a time, so
+  nothing here waits or counts.
 
   proclaim(holds, office, title, body) puts one notice on the board of each
   hold named, in the name of an office (the Crown, the Jarl of Haafingar),
@@ -33510,6 +33526,39 @@ log('gamemode loaded:',
     return { ok: true, proposedBy: byWas };
   }
 
+  var SERVER = 'the server';
+
+  /** The server's own proposal after a story beat (#9737): see THE SERVER'S OWN PROPOSAL above. */
+  function suggestAfter(beat) {
+    var what = cleanWho(beat).slice(0, 120);
+    if (!what) { return { ok: false, why: 'Say what ended.' }; }
+    if (state.unreadable || state.lost) {
+      return { ok: false, why: 'The world stage cannot be read, so the server proposes nothing.' };
+    }
+    if (state.pending) { return { ok: false, why: 'A proposal is already waiting, so the server proposes nothing.' }; }
+    var list = stageList(), from = currentId(), at = -1;
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === from) { at = i; } }
+    var next = at >= 0 ? list[at + 1] : null;
+    if (!next) {
+      return { ok: false, why: 'No stage comes after ' + String((stageOf(from) && stageOf(from).name) || from) + ', so the server proposes nothing.' };
+    }
+    var r = proposeWorldStage(next.id, SERVER);
+    if (!r.ok) { return r; }
+    var force = typeof next.force === 'string' ? next.force : '';
+    var log = g['__thornswoodStaff'];
+    if (log && typeof log.record === 'function') {
+      try {
+        log.record('worldpropose', 0, SERVER, 0, String(next.name || next.id),
+                   'from ' + from + ' to ' + next.id + ' after ' + what + (force ? ', force: ' + force : ''),
+                   0, { stage: next.id, from: from, force: force, after: what });
+      } catch (e) { wlog('the staff log would not take the server\'s proposal:', (e && e.message) || e); }
+    } else {
+      wlog('the staff log is not loaded, so the server\'s proposal to move to', next.id, 'is only on the card');
+    }
+    redrawStaff();
+    return r;
+  }
+
   /*
     A notice in an office's name on the boards named, and a line to everybody
     standing at one of them. Answers { ok: true, holds, told } or
@@ -33754,6 +33803,7 @@ log('gamemode loaded:',
     confirmWorldStage: confirmWorldStage,
     dropWorldStageProposal: dropWorldStageProposal,
     pendingWorldStage: pendingWorldStage,
+    suggestAfter: suggestAfter,
     proclaim: proclaim,
     // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
@@ -33950,7 +34000,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -34125,7 +34175,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return true;
   }
   g.__thornswoodRelease = function (part, release) {
-    if (PARTS.indexOf(part) < 0 || part === 'saves' || typeof release !== 'function') { return; }
+    // A block whose part is not in PARTS was dropped here without a word, so
+    // the staff gifts' asks outlived the characters they named (#10493). It
+    // is said, and game/tests/test-2351-release-registers.js holds every
+    // block's part to this list.
+    if (PARTS.indexOf(part) < 0) { rlog(part + ' asked to let go of deleted characters, but it is not one of the parts, so nothing of theirs there goes'); return; }
+    if (part === 'saves' || typeof release !== 'function') { return; }
     releasers[part] = release;
     if (!read() || has(st.done, part)) { return; }
     applyPart(part);
@@ -114158,7 +114213,7 @@ function questItemBlocked(baseId) {
     return { ok: true, said: 'A gift over ' + n + ' gold needs a Council yes.' };
   }
   if (typeof g.__thornswoodRelease === 'function') {
-    g.__thornswoodRelease('staff gifts', function (who) {
+    g.__thornswoodRelease('gifts', function (who) {
       if (error) { return { saved: false, counts: {} }; }
       var next = copy(), had = next.asks.length;
       next.asks = next.asks.filter(function (a) { return !who.profile(a.pid); });
@@ -120469,6 +120524,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
+  A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
+  run falls, so every slot of the event is on the dead list, the world
+  stage block is asked to put the next war stage on the staff card
+  (suggestAfter in world-stage.ts). That is a proposal only: staff confirm
+  or drop it there, and nothing here moves the world. Switching an event
+  off is staff's own act, not a beat, so it proposes nothing.
+
   A RUN. Switching an event on starts a run with an id of its own. Each slot
   of each group gets a member, marked {event, group, slot, run} before the
   NPC population admits it (eventRule in the policy gives it its point, the
@@ -120783,11 +120845,26 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
       var next = JSON.parse(JSON.stringify(state));
       delete next.slots[key];
-      if (next.dead.indexOf(key) < 0) next.dead.push(key);
-      commit(next);
+      var wasDead = next.dead.indexOf(key) >= 0;
+      if (!wasDead) next.dead.push(key);
+      if (commit(next) && !wasDead) cleared(mark.event);
     }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     return true;
+  }
+
+  // Every slot of the event fell in this run: people cleared it (#9737).
+  function cleared(id) {
+    var ev = eventOf(id);
+    if (!ev || !state) return;
+    var slots = 0;
+    ev.groups.forEach(function (gr) { slots += gr.points.length; });
+    var fallen = state.dead.filter(function (k) { return parseKey(k).event === id; }).length;
+    if (!slots || fallen < slots) return;
+    var S = g.__thornswoodWorldStage;
+    if (!S || typeof S.suggestAfter !== 'function') { wlog(id + ': cleared, and the world stage is not loaded, so nothing is proposed'); return; }
+    var r = S.suggestAfter(ev.name + ' cleared');
+    wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
   }
 
   // The event that keeps a building from being claimed, or null.

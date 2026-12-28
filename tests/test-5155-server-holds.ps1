@@ -163,6 +163,7 @@ try {
         'scripts/vps/vps-openssh.ps1'         = 'sshd, which the watchdog does not watch'
         'scripts/vps/BotService.cs'           = 'the bot''s own service program'
         'scripts/vps/Remote.ps1'              = 'runs what it is given; its help names a Windows service as an example'
+        'scripts/deploy/Install-SignalProxy.ps1' = 'stops only the signaling proxy''s own task (Thornswood Dev Signal), which the watchdog does not watch (#10224)'
         'scripts/deploy/Install-DeployAgent.ps1' = 'stops only the deploy agent''s own service, which the watchdog does not watch; it names the site''s task and the bot''s service only to see whether they are set up (the agent holds them itself when it swaps, App.cs)'
     }
     # Not the scripts' own harnesses in scripts\tests (#5341), which name what they look for.

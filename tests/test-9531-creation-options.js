@@ -316,9 +316,9 @@ const walk = { do: 'racemenu', what: 'all', last: { race: 'Nord', sex: 1 }, shot
     const input = { value: '', oninput: () => { } };
     const slots = names.map(n => ({ n: n }));
     const card = s => ({
-      querySelector: q => (q === '.name' ? (s.n ? { textContent: s.n } : null) : q === '.bin' ? { onclick: () => { asked = s; } } : null),
-      classList: { contains: c => c === 'empty' && !s.n },
-      onclick: () => { did.push('play ' + (s.n || 'new')); status = 'Joining'; }
+      querySelector: q => (q === '.name' ? (s.n ? { textContent: s.n } : null) : q === '.bin' ? { onclick: () => { asked = s; } } :
+        q === '.btn2' ? { click: () => { did.push('play ' + (s.n || 'new')); status = 'Joining'; } } : null),
+      classList: { contains: c => c === 'empty' && !s.n }
     });
     const doc = {
       querySelector: q => (/\.status$/.test(q) ? { textContent: status } : /\.forgetname$/.test(q) ? input :
