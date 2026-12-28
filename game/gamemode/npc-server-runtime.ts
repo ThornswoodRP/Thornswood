@@ -1083,6 +1083,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     arrow then meets on its way is for the game of whoever it is shot at.
   */
   const CHEST=64;
+  // How long a bow just taken up is on its way into the hands, in ms: the
+  // engine lets no archer draw it sooner (ServerNpcShoot, kInHands).
+  const BOW_OUT=1500;
   function clearShot(a,targetNode,to) {
     const from=a.pos,dx=to[0]-from[0],dy=to[1]-from[1],eye=from[2]+CHEST,rise=to[2]+CHEST-eye;
     const passed=new Set();
@@ -1468,13 +1471,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         2026 the server had no shot at all, so an archer ran up to whoever it
         fought and hit them with its bow. Now it stands, faces them and
         shoots while it has a clear shot, and the engine says how long each
-        shot keeps it busy. Within reach of a blow it uses the bow as before.
+        shot keeps it busy. Within reach of a blow it takes the blade it
+        carries (s.spareBlade), and with none uses the bow as before.
       */
       const shooting=!flee && a.mode==='combat' && a.target===target && at<a.shotUntil;
       const far=distance(a.pos,targetState.pos);
       const shoots=shooting || !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && tn &&
         clearShot(a,tn,targetState.pos);
       const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
+      // Its bow again (s.spareShotRange is what the one in its pack carries)
+      // once they are further off than it could run in the time the bow takes
+      // to come out, or stand where it can't get to. Nearer than that the
+      // blade is on them sooner than an arrow would be.
+      const takesBow=!shoots && !flee && s.spareShotRange>0 && far>attackDistance && far<=s.spareShotRange && tn &&
+        (!route || far>attackDistance+s.runSpeed*BOW_OUT/1000) && clearShot(a,tn,targetState.pos);
       if(shoots) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode='combat';a.target=target;a.path=[];
@@ -1483,6 +1493,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const busy=nativeCall('serverNpcShoot',a.id,target);
           if(busy>0) {a.shotUntil=at+busy;shots++;}
         }
+      } else if(takesBow) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        a.mode='combat';a.target=target;a.path=[];
+        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+        nativeCall('serverNpcSwapWeapon',a.id);
       } else if(route) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
@@ -1515,7 +1530,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           while(ahead.length && distance(a.pos,aim(ahead[0]))<0.01) ahead.shift();
           if(!ahead.length || a.node===tn && distance(a.pos,targetState.pos)<=attackDistance) {
             a.path=[];
-            if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
+            if(s.spareBlade) nativeCall('serverNpcSwapWeapon',a.id);
+            else if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
           } else a.path=ahead;
         }
       } else {
@@ -1523,6 +1539,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
+    // An archer goes about with its bow, and begins the next fight with it.
+    if(!targetState && s.spareShotRange>0) nativeCall('serverNpcSwapWeapon',a.id);
     if(!targetState && !owner) {
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
