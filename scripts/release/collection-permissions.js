@@ -64,7 +64,9 @@
 // revision: each mod keeps its reading, a mod the collection no longer
 // carries goes, and a new one comes in with no reading, so CHECK refuses it
 // until somebody reads its page. Plugins come from the collection's own
-// hashes where it has them and are otherwise kept.
+// hashes where it has them and are otherwise kept. With --keep
+// records/collection.json, a mod that record names and the revision does not
+// carry yet keeps its entry (#9937).
 //
 // The pages answer a cloud session with a Cloudflare 403 and neither Nexus
 // API has a permissions field (both read 27 October), so a reading is taken
@@ -215,8 +217,11 @@ function otherRefusals(record, collection) {
   return out;
 }
 
-// The record with its list of mods taken from a collection.json.
-function updated(record, collection, revision) {
+// The record with its list of mods taken from a collection.json. keep is the
+// mod numbers a merged change still waiting to be published names: each keeps
+// its entry, because its page was read in that change's own pull request and
+// the published revision does not carry it yet (#9937).
+function updated(record, collection, revision, keep) {
   const old = new Map(record.mods.map(m => [m.modId, m]));
   const groups = new Map();
   for (const e of collection.mods || []) {
@@ -245,6 +250,9 @@ function updated(record, collection, revision) {
     m.reading = was ? was.reading : null;
     mods.push(m);
   }
+  const waiting = new Set((keep || []).map(Number));
+  for (const m of record.mods) if (waiting.has(m.modId) && !groups.has(m.modId)) mods.push(m);
+  mods.sort((a, b) => a.modId - b.modId);
   // Each entry that is not a Nexus mod keeps its reading, a new one comes in
   // unread, and one the collection no longer carries goes (#4278).
   const oldOthers = new Map((record.others || []).map(o => [o.type + '\n' + o.name, o]));
@@ -309,7 +317,8 @@ function cli() {
   if (pos[0] === 'update') {
     const rev = Number(opt('--revision'));
     if (!pos[1] || !Number.isInteger(rev) || rev < 1) die('update takes a collection.json and --revision <n>');
-    const next = updated(record, JSON.parse(fs.readFileSync(pos[1], 'utf8').replace(/^\uFEFF/, '')), rev);
+    const keep = opt('--keep') === undefined ? [] : JSON.parse(fs.readFileSync(opt('--keep'), 'utf8').replace(/^\uFEFF/, '')).mods.map(m => m.modId);
+    const next = updated(record, JSON.parse(fs.readFileSync(pos[1], 'utf8').replace(/^\uFEFF/, '')), rev, keep);
     fs.writeFileSync(recordFile, text(next));
     const unread = next.mods.filter(m => m.ours !== true && m.reading === null).length;
     console.log(next.mods.length + ' mods written to ' + recordFile + ', ' + unread + ' with no reading yet');
