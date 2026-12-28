@@ -47,14 +47,13 @@
        the window in either clock, UTC or the box's, is printed as written
        and marked with the clock it matched, with each log's first and last
        lines as written, because the log does not say which clock it uses;
-    6. with -TraceSeconds, Windows's own trace of every open of the folder
+    6. with -TraceSeconds, Windows's own trace of requests to open the folder
        itself for that long (Start-ThornswoodOpenTrace in StopAndMove.ps1,
        which the installer reads when a move is refused), with one open of
        its own as a marker, so the trace is proved to read back on the box.
 
   Reads only: it opens the folder to ask who holds it, records a trace
-  session for -TraceSeconds and removes its file, copies each handle it
-  looks at into itself to read its path and closes the copy, and reads
+  session for -TraceSeconds and removes its file, and reads
   Defender's settings and log. It stops nothing, changes nothing and sends
   nothing anywhere. Windows PowerShell 5.1 and pwsh, on the box as SYSTEM
   through the gate, or as an administrator.
@@ -71,9 +70,8 @@ param(
     [ValidateRange(1, 60)]
     [int]$DefenderMinutes = 3,
     # Records Windows's open trace (StopAndMove.ps1) for this many seconds
-    # and says every open of the folder itself in that time, its own marker
-    # open among them, which proves the trace the installer reads when a move
-    # is refused reads back on this box.
+    # and lists requests to open the folder, including its own marker.
+    # The marker proves the installer can read the trace on this box.
     [ValidateRange(0, 60)]
     [int]$TraceSeconds = 0
 )
@@ -285,7 +283,7 @@ if ($TraceSeconds) {
         } finally { Stop-ThornswoodOpenTrace $trace }
         $read = @(Read-ThornswoodOpenTrace $trace $Root)
         foreach ($l in $read) { Say ('  ' + $l) }
-        if (-not @($read | Where-Object { $_ -match ('process ' + $PID + ' \S+ opened ') }).Count) { Bad 'the trace did not show this process''s own marker open, so it would not show a holder either' }
+        if (-not @($read | Where-Object { $_ -match ('process ' + $PID + ' \S+ requested an open of ') }).Count) { Bad 'the trace did not show this process''s own marker request' }
     }
 }
 

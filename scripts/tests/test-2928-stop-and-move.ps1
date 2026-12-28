@@ -41,6 +41,9 @@
        without delete sharing) or it opened and the rename was refused
        (error 5, a file under it open) (#3262).
     5. This process, and an id with nothing running, are never opened.
+    6. The Windows trace reader reports attempts and their sharing flags
+       around the move itself, even when the installer opens the folder
+       again to ask who has it open (#5211).
 
   It also prints, without failing on it, how many of ten folders were refused
   when renamed the moment Stop-Process returned: the old way, measured on
@@ -168,7 +171,7 @@ Yes '  and its stop opens the server''s processes before the task stops and wait
     $stopServer.IndexOf('Get-ThornswoodProcessHeld') -lt $stopServer.IndexOf('Stop-ScheduledTask') -and
     $stopServer.IndexOf('Stop-ThornswoodProcessHeld') -gt $stopServer.IndexOf('Stop-ScheduledTask'))
 
-# Windows's own record of who opened the folder (#5211): started before the
+# Windows's own record of requests to open the folder (#5211): started before the
 # stage, stopped right after the move, read only when the move was refused
 # and only once the old server is starting again, and stopped on every way
 # out. It only records: it stops, moves and retries nothing.
@@ -179,6 +182,10 @@ Yes 'the installer records Windows''s open trace from before the stage to just a
     $inst.IndexOf("Start-ThornswoodOpenTrace ('thornswood-install-' + `$PID)") -lt $inst.IndexOf('# ---- the stage: nothing running is touched') -and
     $swapAt -gt 0 -and $inst.IndexOf('Stop-ThornswoodOpenTrace $script:openTrace', $swapAt) -gt $inst.IndexOf('$movedAside = MoveDir $Root $aside', $swapAt))
 $refused = $inst.Substring($swapAt, $inst.IndexOf("Finish 'INSTALL REFUSED' 1", $swapAt) - $swapAt)
+Yes '  the installer passes the same trace to the move and the reader' (
+    $refused.Contains('$movedAside = MoveDir $Root $aside $script:openTrace') -and
+    $moveDir.Contains('Move-ThornswoodPath $from $to $Trace') -and
+    $refused.Contains('Read-ThornswoodOpenTrace $script:openTrace $Root'))
 Yes '  reads it only when the move was refused, after the old server is started again' (
     $refused.IndexOf('Read-ThornswoodOpenTrace $script:openTrace $Root') -gt $refused.IndexOf('Start-ScheduledTask -TaskName $TaskName'))
 Yes '  and Finish stops it and removes its file on every way out' ($finish.Contains('Remove-ThornswoodOpenTrace $script:openTrace'))
@@ -186,6 +193,66 @@ $traceText = $lib.Substring($lib.IndexOf('# ---- who opened a folder itself'))
 Yes '  the trace is opens and process starts and ends, and it neither sleeps, retries, stops nor moves anything' (
     $traceText.Contains('"Microsoft-Windows-Kernel-File" 0x80 0x5') -and $traceText.Contains('"Microsoft-Windows-Kernel-Process" 0x10 0x5') -and
     (($traceText -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n") -cnotmatch 'Start-Sleep|Stop-Process|\.Kill\(|Move-ThornswoodPath|ThornswoodRename|Move-Item|while \(')
+
+# #5211. Run the actual reader with Kernel-File/Create and Kernel-Process
+# records in Get-WinEvent's shape. Never start a trace or read a real log.
+& {
+    . ([scriptblock]::Create((FunctionText $lib 'Read-ThornswoodOpenTrace')))
+    function Stop-ThornswoodOpenTrace($Trace) {}
+    function Remove-Item($LiteralPath, [switch]$Force, $EA) {}
+    function Get-WinEvent($Path, [switch]$Oldest, $ErrorAction) { $events }
+    function TraceRecord($Time, $Id, $Process, $Fields) {
+        $data = foreach ($key in $Fields.Keys) { '<Data Name="' + $key + '">' + $Fields[$key] + '</Data>' }
+        $record = [pscustomobject]@{
+            TimeCreated = $Time.ToLocalTime(); Id = $Id; ProcessId = $Process
+            ProviderName = if ($Id -eq 12) { 'Microsoft-Windows-Kernel-File' } else { 'Microsoft-Windows-Kernel-Process' }
+            Properties = @($Fields.Values | ForEach-Object { [pscustomobject]@{ Value = $_ } })
+            Xml = '<Event><EventData>' + ($data -join '') + '</EventData></Event>'
+        }
+        $record | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.Xml } -PassThru
+    }
+    $at = [datetime]::new(2026, 11, 1, 1, 0, 32, [DateTimeKind]::Utc)
+    $trace = @{ Etl = 'fixture'; MoveBeganUtc = $at; MoveEndedUtc = $at.AddTicks(1200) }
+    $path = Join-Path $Repo 'Thornswood-Server'
+    $file = '\Device\HarddiskVolume2\Thornswood-Server'
+    $events = @(
+        TraceRecord ($at.AddSeconds(-2)) 1 4 @{ ProcessID = 90000010; ImageName = 'near.exe' }
+        foreach ($mask in 0..7) {
+            TraceRecord ($at.AddMilliseconds(-10)) 12 (90000000 + $mask) @{
+                FileName = $file; ShareAccess = if ($mask -eq 3) { '0x00000003' } else { "$mask" }
+            }
+        }
+        TraceRecord $at 12 90000008 @{ FileName = $file }
+        TraceRecord $at 12 90000009 @{ FileName = $file; ShareAccess = 'bad' }
+        TraceRecord $at 12 $PID @{ FileName = $file; ShareAccess = 7 }
+        # The later holder check reopens the folder in this same process.
+        TraceRecord ($at.AddSeconds(9)) 1 4 @{ ProcessID = 90000011; ImageName = 'late.exe' }
+        TraceRecord ($at.AddSeconds(10)) 12 $PID @{ FileName = $file; ShareAccess = 7 }
+    )
+    $lines = @(Read-ThornswoodOpenTrace $trace $path)
+    $expected = 'none', 'read', 'write', 'read, write', 'delete', 'read, delete', 'write, delete', 'read, write, delete'
+    foreach ($mask in 0..7) {
+        $words = 'shares ' + $expected[$mask]
+        if ($mask -lt 4) { $words += ' (no delete sharing)' }
+        $line = @($lines -match ('process ' + (90000000 + $mask) + ' '))
+        Yes "  share mask $mask says $words" ($line.Count -eq 1 -and $line[0].Contains($words + ', options'))
+    }
+    Yes '  absent and invalid share masks stay unknown' (@($lines -match 'process 9000000[89] .*sharing unknown').Count -eq 2)
+    Yes '  Create records report attempts, without claiming a handle was held' (
+        @($lines -match 'requested an open of ').Count -eq 12 -and -not ($lines -match ' opened '))
+    Yes '  the recorded move window wins over the later diagnostic open' (
+        $lines[0].Contains('01:00:32.0000000') -and $lines[0].Contains('01:00:32.0001200') -and
+        [bool]($lines -match 'near.exe started') -and -not ($lines -match 'late.exe started'))
+    $markerEvent = $events[-1]
+    $events = @($events[0], $events[-2])
+    $missing = @(Read-ThornswoodOpenTrace $trace $path)
+    Yes '  no matching request still uses the measured time, never the last unrelated event' (
+        [bool]($missing -match 'near.exe started') -and -not ($missing -match 'late.exe started'))
+    $events = @($markerEvent)
+    $marker = @(Read-ThornswoodOpenTrace @{ Etl = 'fixture' } $path)
+    Yes '  a marker on its own never implies a refused move' (
+        -not ($marker -match 'refused|move attempt') -and [bool]($marker -match ('process ' + $PID + ' .*requested an open of ')))
+}
 
 $bot = Text (P 'scripts', 'vps', 'Bot-Service.ps1')
 $installBot = FunctionText $bot 'Install-ThornswoodBotService'
@@ -335,8 +402,13 @@ try {
     # was the lower one (#4961).
     $nl = Start-Process -FilePath $node.Source -ArgumentList @('-e', "`"setInterval(()=>{},1000)`n// a second line`"") -PassThru -WindowStyle Hidden
     $started += $nl
-    $ok = Move-ThornswoodPath $d ($d + '-moved')
+    $trace = @{}
+    $beforeMove = [DateTime]::UtcNow
+    $ok = Move-ThornswoodPath $d ($d + '-moved') $trace
     Yes 'a folder another process has as its current directory is refused, once' ((-not $ok) -and (Test-Path -LiteralPath $d))
+    Yes '  the refused move recorded its own UTC window' (
+        $trace.MoveBeganUtc -ge $beforeMove -and $trace.MoveEndedUtc -ge $trace.MoveBeganUtc -and
+        $trace.MoveEndedUtc -le [DateTime]::UtcNow)
     Yes '  and a process started just before, whose command line holds a line break, is named among them whole (#3214)' (
         $ThornswoodMoveWhy -match ('(?s)started in the 2 minutes before: (.*; )?pid ' + $nl.Id + ' node(\.exe)? \(.*a second line'))
     Stop-Process -Id $nl.Id -Force -EA SilentlyContinue
