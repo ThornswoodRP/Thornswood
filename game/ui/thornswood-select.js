@@ -351,25 +351,34 @@
   }
 
   /*
-    STILL LOADING UNTIL THE FRONT IS IN (#5140). The engine shows this page
-    as the game starts, about 25 seconds before the plugins run, and it does
-    not hand the page the mouse until the front plugin focuses it: a pick
-    goes to the front first (the seat check below), so nothing on the page
-    can act before then. On 31 Oct the page was focused from the start with
-    no cursor and looked frozen, and a click at the middle picked the
-    character drawn there. So until the front has said anything to this
-    page, the line under the slots says it is still loading, and the cursor
-    comes with the front. LIST.front is set when the front itself wrote the
-    list (a page it reloads or brings back), which it only does once it is in.
+    STILL LOADING UNTIL THE FRONT IS IN (#5140, #10410). The engine shows this
+    page as the game starts, with a cursor and clicks of its own, and the
+    plugins run 7 seconds and more after that. A pick goes to the front first
+    (the seat check below), so one made before the front is in is kept here
+    and goes the moment the front has said anything to this page. The line
+    under the slots says so, another slot can be picked instead until then,
+    and asking to forget somebody or to close the game takes the pick back.
+    LIST.front is set when the front itself wrote the list (a page it reloads
+    or brings back), which it only does once it is in.
   */
   var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
+  var early = 0;         // the character picked before the front was in, or 0
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
-    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
+    var id = early;
+    early = 0;
+    var i = id ? slots().findIndex(function (e) { return e.id === id; }) : -1;
+    if (i < 0) { previewSelection(); return; }
+    at = i;
+    play();
+  }
+  function earlyWords() {
+    var name = nameOf(early);
+    return (name ? 'Joining as ' + name : 'Making a new character') + ' once the game has loaded.';
   }
 
   /*
@@ -512,6 +521,7 @@
   var elQuitBox = root.querySelector('.quitbox');
   function askQuit(on) {
     quitting = !!on;
+    if (on && early) { early = 0; draw(); }
     elQuitBox.className = 'modal quitbox' + (on ? ' on' : '');
     if (!on) { elQuit.blur(); return; }
     elQuitBox.querySelector('.err').textContent = waiting ? 'Your place in line goes.' : '';
@@ -692,6 +702,7 @@
   }
 
   function draw() {
+    if (asking) early = 0;
     var into = document.createElement('div');
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
@@ -758,7 +769,7 @@
       elList.textContent = '';
       while (into.firstChild) elList.appendChild(into.firstChild);
     }
-    if (!sent) status(frontIn ? '' : LOADING_WORDS);
+    if (!sent) { if (early) status(earlyWords(), 'good'); else status(frontIn ? '' : LOADING_WORDS); }
     drawForget();
     previewSelection();
   }
@@ -1068,15 +1079,21 @@
   }
   function play() {
     if (sent) return;
-    // Nothing picks before the front is in (#5140): the line says still loading.
-    if (!frontIn) { tell('a pick before the front was in was not taken'); return; }
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
     // Never a character staff banned by itself (#1010). One killed for good
     // goes to the Soul Cairn (#7475).
     if (e.c && e.c.banned) {
+      early = 0;
       status('Banned by staff. Ask staff in the Discord.', 'bad');
+      return;
+    }
+    // Before the front is in the pick is kept, and frontHere sends it (#10410).
+    if (!frontIn) {
+      early = e.id;
+      status(earlyWords(), 'good');
+      tell('picked before the front was in, kept until it is');
       return;
     }
     sent = true;
