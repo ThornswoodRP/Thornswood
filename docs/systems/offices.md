@@ -123,14 +123,14 @@ Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
 Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark Jail.
 Claiming the jail building does not touch its cells.
 
-Building ownership follows the general claim policy (#7071); the cell rules
-remain separate (#502):
+Who holds the building and who locks its cells are separate (#502):
 
-- A jail building is an ordinary claimable property. Its holder gains no
-  authority over actual cell locks: those remain controlled by that hold's
-  guards. Startup no longer removes an ordinary holder's claim. It is
-  its holder's one property of their own, like any other, and no office
-  holds it, so a Jarl who loses the role keeps nothing by it.
+- Only the Steward of the hold claims its jail, as they claim its palace
+  (Patrick, 23 December 2026, see
+  [property](property.md#city-entrances-palaces-and-jails)). It does not
+  count as their one property. Its holder gains no authority over actual
+  cell locks: those remain controlled by that hold's guards. A claim made
+  before the rule stays until it lapses or is evicted.
 - There is no timer. Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
