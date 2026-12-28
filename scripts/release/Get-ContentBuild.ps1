@@ -139,8 +139,10 @@
   same build) or one built for the queue (content-queue-<server>-<key>),
   and -Ask asks the agent for the queue's, the Deployment's payload naming
   the merge as "queued": the gate builds it as the box's limited account
-  (Build-ContentOnBox.ps1 -Queued), and the merge release never takes it
-  (merge-release.yml passes over a queued Deployment's status). -Ask writes
+  (Build-ContentOnBox.ps1 -Queued). The merge release never reads the
+  queue's draft (merge-release.yml passes over a queued Deployment's
+  status): it asks for main's, and the box answers with the queue's finished
+  build when the key is the same (#7624, Build-ContentOnBox.ps1). -Ask writes
   asked=<the Deployment's id> to -Output for Wait-Deployment.ps1.
   .github/workflows/queue-content.yml runs these with main's scripts, holds
   what it took as the artifact content-queue-<server>-<commit>, and the

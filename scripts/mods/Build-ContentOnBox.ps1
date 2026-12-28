@@ -127,12 +127,28 @@
   commit's files runs here. Every tool of it runs on the box as the box's
   limited account (Run-OnBox.ps1 -Limited; OnBox.ps1, THE LIMITED RUN),
   which reads the game data and changes only its run's folder. The build is
-  kept apart, under <Cache>\queue-<server>, so no release ever takes it: the
-  merge release builds the merge again once it is on main. The deploy agent
-  puts it on its own draft for the merge group's content checks
-  (ContentBuild.cs).
+  kept apart, under <Cache>\queue-<server>. The deploy agent puts it on its
+  own draft for the merge group's content checks (ContentBuild.cs).
 
       pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Queued <commit>'
+
+  THE QUEUE'S BUILD FOR A RELEASE (#7624). Patrick's A on #7624 (27 Dec
+  2026): once the merge is on main, the dev server's build of main takes the
+  queue's finished build of the same key and builds nothing. The same key
+  means every input file and build script is the same. Until then the release
+  built it all again: be40fee, 24 Dec, 12:06 to 12:16 AM for the queue and
+  12:17 to 12:27 AM for its release. It is taken here, and not by the release
+  from the queue's draft, because the release often asks before the queue's
+  build is done, as be40fee's did, and this runs after it in the gate's line;
+  and because the deploys and a hotfix read main's own copy, which this keeps
+  for them as every build does.
+  A build of another key is never looked at. One with no build.json, a file
+  missing or a file off its sha256 is not taken, and main's is built. The
+  copy's build.json names main's commit as "commit", since a reader looks it up
+  in main's history, and a queued merge can be made again before it lands. It
+  names the queued merge as "queuedCommit", and keeps "queued", "limited" and
+  the time it was "built". The main server's build and a hotfix's never take
+  it.
 
   -Limited without -Queued builds main the same way, under
   <Cache>\limited-<server>, and says MATCHES or DIFFERS against the
@@ -315,8 +331,9 @@ $key = $k.Key
 Write-Host ("inputs: $($k.Files) files at $commit, against the $Server server's plugins; key $key")
 
 # A queued merge's builds, the limited measurement's and a hotfix's are kept
-# apart from main's: none is ever taken for a merge's release. A branch's
-# stations are measured over main's builds, and keep none.
+# apart from main's. A release takes the queue's only through
+# Copy-QueuedBuild, below, and never the other two. A branch's stations are
+# measured over main's builds, and keep none.
 $home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Hotfix) { 'hotfix-' + $Server } elseif ($Limited -and -not $Branch) { 'limited-' + $Server } else { $Server })
 if ($Queued -or $Limited -or $Hotfix) { $Keep = [Math]::Min($Keep, 4) }
 New-Item -ItemType Directory -Force -Path $home_ | Out-Null
@@ -335,7 +352,33 @@ function Test-Build([string]$Dir, [string]$Key = $key) {
     return $b
 }
 
+# The queue's finished build of this key, kept again as main's (THE QUEUE'S
+# BUILD FOR A RELEASE, above). Only the files its build.json names are
+# copied, and the copy is held to them before it is used. $null when the
+# queue has no whole build of this key.
+function Copy-QueuedBuild {
+    $from = Join-Path (Join-Path $Cache ('queue-' + $Server)) $key
+    $was = Test-Build $from
+    if (-not $was -or -not $was.queued -or -not @($was.files.PSObject.Properties).Count) { return $null }
+    $part = $done + '.part'
+    foreach ($d in @($part, $done)) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
+    foreach ($f in $was.files.PSObject.Properties) {
+        $to = Join-Path (Join-Path $part 'files') $f.Name
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+        Copy-Item -LiteralPath (Join-Path (Join-Path $from 'files') $f.Name) -Destination $to
+    }
+    $was | Add-Member -NotePropertyName queuedCommit -NotePropertyValue ([string]$was.commit)
+    $was.commit = $commit
+    [IO.File]::WriteAllText((Join-Path $part 'build.json'), ($was | ConvertTo-Json -Depth 4) + "`n", (New-Object Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $part -Destination $done
+    return (Test-Build $done)
+}
+
 $built = if ($Stations) { $null } else { Test-Build $done }
+if (-not $built -and $Server -eq 'dev' -and -not ($Stations -or $Queued -or $Limited -or $Hotfix)) {
+    $built = Copy-QueuedBuild
+    if ($built) { Write-Host ("the merge queue's build of $($built.queuedCommit) has the same inputs, so it is kept as main's and nothing is built") }
+}
 if ($built) {
     # Used again, so it is the newest to keep.
     (Get-Item -LiteralPath $done).LastWriteTimeUtc = [DateTime]::UtcNow
@@ -515,16 +558,17 @@ if ($built) {
     Write-Host ("BUILT $key")
     Write-Host ("FROM $commit")
     Write-Host ("$($files.Count) files")
-
-    # The newest $Keep builds of this server stay.
-    $old = @(Get-ChildItem -LiteralPath $home_ -Directory | Where-Object { $_.Name -match '^[0-9a-f]{64}$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $Keep)
-    foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Recurse -Force; Write-Host ("removed the older build $($o.Name)") }
 }
+
+# The newest $Keep builds of this server stay.
+$old = @(Get-ChildItem -LiteralPath $home_ -Directory | Where-Object { $_.Name -match '^[0-9a-f]{64}$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $Keep)
+foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Recurse -Force; Write-Host ("removed the older build $($o.Name)") }
 
 if ($Limited -and -not $Queued) {
     # The measurement: the administrator's build of the same key, file by file.
     $admin = Test-Build (Join-Path (Join-Path $Cache $Server) $key)
-    if (-not $admin) { Write-Host "no administrator's build of $key is kept here to hold this one to; Build-Content makes it" }
+    if ($admin -and $admin.limited) { Write-Host "no administrator's build of $key is kept here to hold this one to: the one kept for main is the merge queue's, which the limited account made (#7624)" }
+    elseif (-not $admin) { Write-Host "no administrator's build of $key is kept here to hold this one to; Build-Content makes it" }
     else {
         $mine = $built.files
         $differ = @(@($mine.PSObject.Properties.Name) + @($admin.files.PSObject.Properties.Name) | Sort-Object -Unique | Where-Object { [string]$mine.$_ -cne [string]$admin.files.$_ })

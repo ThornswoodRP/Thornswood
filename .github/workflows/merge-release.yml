@@ -203,8 +203,11 @@ jobs:
   # waits for that Deployment's success, which starts this workflow again.
   content:
     name: Find the box's content build
-    # A queued merge's build (#6879) is the merge group's, never a release's,
-    # and a hotfix's (#9810) is hotfix.yml's, which waits on it itself.
+    # A queued merge's ask (#6879) is the merge group's, so its success starts
+    # no release: the merge is not on main yet. Once it is, the release asks
+    # for itself, and the box answers with the queue's build when the inputs
+    # are the same (#7624). A hotfix's ask (#9810) is hotfix.yml's, which
+    # waits on it itself.
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'deployment_status' || (github.event.deployment.environment == 'Content' && github.event.deployment_status.state == 'success' && !github.event.deployment.payload.queued && !github.event.deployment.payload.hotfix)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
