@@ -20,7 +20,8 @@
   such local branch, in both clones. Pull requests land through the merge
   queue after their session has ended, so nobody else is there to do it,
   and on 13 Dec 2026 289 such worktrees had filled One's drive. A worktree
-  with changes is kept and named. -OutFile removes nothing.
+  with changes, or one git cannot read (#10393), is kept and named.
+  -OutFile removes nothing.
 
   WHY THIS EXISTS. The 25 Oct 2026 weekly review listed "One's worktrees and
   stashes" under "Could not read": a cloud thread cannot reach One, and the
