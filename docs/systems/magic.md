@@ -120,6 +120,12 @@ The spell book in the Esc menu shows a member their factions' spells beside the
 College's, each marked with the faction's name. A spell learned stays
 known after its holder leaves the faction.
 
+A spell from the hand needs a worn robe. A faction's own clothes count as
+one for its members, and for nobody else: Volkihar armour and robes for the
+Volkihar Clan, Forsworn furs for the Forsworn, and the cultists' robes for
+the Daedric Cults (Patrick, 27 December 2026, on his page). Somebody who
+joins casts in them at once, and somebody who leaves stops.
+
 A faction's place is its College. A member takes a semester there
 instead of at a study desk: the same points, and the same 24 hours, so
 a semester at one is a semester at both. Standing at the place, with
@@ -180,7 +186,7 @@ nothing summoned can be called, stand or be led in there, and no body rises:
 one raised before is laid down. The page shows when a building you stand in
 is warded, and a restart keeps it.
 
-## Two spells that work another way here
+## Three spells that work another way here
 
 Patrick, 27 December 2026, on his page.
 
@@ -191,6 +197,9 @@ Patrick, 27 December 2026, on his page.
   or the server restarted. Hair is not dyed while a disguise is worn.
 - Gonar's Greed takes only from the bodies of enemies you, your party or your
   summoned creature killed, within about 18 metres.
+- Clairvoyance points at the mark on your own map, or at the first door on
+  the way there. With no mark it says so and stops. Somebody else's cast
+  shows you nothing.
 
 ## What you cannot do
 
