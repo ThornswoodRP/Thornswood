@@ -45,7 +45,7 @@
     '#' + ID + ' .job .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}',
     '#' + ID + ' .job .tag{font-weight:400}',
     '#' + ID + ' .tabs em{font-style:normal;color:var(--dim);margin-left:4px}',
-    '#' + ID + ' .src{color:var(--faint);font-size:12px}',
+    '#' + ID + ' .src{color:var(--faint);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '#' + ID + ' .cnt{width:64px}', '#' + ID + ' td .row{gap:5px;flex-wrap:nowrap}',
     '#' + ID + ' .purse b{font-weight:600;color:var(--bright);margin:0 14px 0 6px}',
     '#' + ID + ' .words{white-space:pre-wrap;color:var(--text)}', '#' + ID + ' .rumour{font-style:italic}'

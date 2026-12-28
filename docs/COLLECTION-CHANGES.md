@@ -265,14 +265,25 @@ number), and a dev launcher holds an install to Dev's and opens Dev's page.
 
 ## After the publish
 
-The records follow the new revision in a pull request of their own:
+The records follow the new revision in a pull request of their own, which
+`.github/workflows/collection-published.yml` opens when the publish ends
+(#9937). `scripts/release/New-PublishedRecords.ps1` moves them together, from
+the run's `collection-record` artifact, and says what each is made from:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
-`dropped`), `collection-permissions.json`, `collection-published.json`
-(the published revision's own `collection.json`, which the check of the
-next change runs on; `scripts/release/New-CollectionPublished.ps1` makes it
-from the artifact), the Last plugin's recipe, and the
-record's `revision`, in 7essxf's numbers. The run's `collection-record`
-artifact holds what they are made from. The Last plugin is built again on the box, which has the
+`dropped`), `collection-permissions.json`, `collection-page.json`,
+`collection-modlist.wabbajack`, `collection-published.json` (the published
+revision's own `collection.json`, which the check of the next change runs
+on), `load-order.json`, the record's `revision`, in 7essxf's numbers, and the
+two pages that name the newest revision. A change merged since and not yet
+published stays in the record. Read the collection page's text again in that
+pull request, and say on [COLLECTION-REVISIONS.md](COLLECTION-REVISIONS.md)
+why the revision was made: the job gives only its counts.
+
+That pull request merges on Patrick's Main card. It changes
+`records/collection.json`, so its merge publishes a change the record already
+holds past the new revision, and the pull request says when there is one.
+
+The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.
 
 On a tester's machine, the launcher's collection card opens Vortex straight
@@ -284,6 +295,5 @@ the card comes down by itself and Scan and Fix run (#5200).
 
 - Switching a plugin's light flag, or switching a plugin off: the draft is
   not made from these, so the merge discards a draft that would need them.
-- The records that follow a publish and the box rebuild of the Last plugin
-  are not started by the publish yet. The rebuild issue it files says what
-  to run.
+- The box rebuild of the Last plugin is not started by the publish yet. The
+  rebuild issue it files says what to run.

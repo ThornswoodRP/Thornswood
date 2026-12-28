@@ -76,6 +76,10 @@ $hold = Body $upd 'static async Task<bool> PlayWaitsForUpdate()'
 Yes 'and so is Play on a launcher behind its channel' ($hold -match 'if \(cfg\.AutoUpdate\) UpdateBySelf\(\);')
 Yes 'and nothing else calls it: not Scan''s or Fix''s reading of the feed' (([regex]::Matches(($upd + $shell + $sf + $play), 'UpdateBySelf\(\);')).Count -eq 2)
 
+# ---- which channel an answer is about (#10475)
+$shown = Body $upd 'static void ShowUpdate(bool sayUpToDate)'
+Yes 'an answer with nothing to install names the channel it asked, in Settings and in the log' ($shown -match 'string on = cfg\.IsDev \? "Dev" : "Main";' -and $shown -match 'SayUpdateState\("Up to date with " \+ on' -and $shown -match 'Log\("Up to date with " \+ on')
+
 # ---- 3: what it does --------------------------------------------------------------
 $self = Body $upd 'static void UpdateBySelf()'
 Yes 'UpdateBySelf exists' ($self.Length -gt 0)

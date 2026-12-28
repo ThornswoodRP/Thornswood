@@ -421,6 +421,33 @@ link, and the old line goes.
   picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
   23 Dec 2026, Patrick's answer on the report page,
   [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
+- **Every menu looks like the character choice:** its dark green, 30 percent
+  see-through, inside D'ren's thorns, with a gem at the top and the bottom.
+  Small questions have the thorns too. The top gem shines while the Inbox has
+  something new. Beige words, gold for what matters, book letters for titles
+  and tabs, corners slightly rounded, a light line under every row. The other
+  themes stay in Settings. 27 Dec 2026, Patrick's answers on the report page,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **A menu takes the same share of the screen's height at every resolution,**
+  and its words, buttons, pictures and gaps grow with it. On a screen wider
+  than 16:9 everything is drawn a little larger and the rest of the width goes
+  to more columns. No word is under 12 pixels at the normal scale. 27 Dec
+  2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Scale, width, height and font size are four choices in Settings,** each on
+  its own and for every menu, with ready sizes. A menu is as tall as the screen
+  unless somebody picks three quarters or short, which leave the middle of the
+  game in view. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **No filler words in a menu:** nothing that says the obvious or describes the
+  menu itself. A price, a limit or why a button is off stays. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The Character page:** the live picture fills a little under half of it, with
+  Change character under it and the boxes in two columns beside it, and a box
+  with nothing in it is left out. The mouse turns and zooms the character: no
+  buttons for it, and no words that say so. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff is a gold button at the end of the top row.** It opens one page with
+  every staff page on it, and each of those has the list of them down its left
+  side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 
@@ -839,9 +866,6 @@ Patrick's answers on his report page. Staff can change the numbers later.
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,
   [#10140](https://github.com/ThornswoodRP/Thornswood/issues/10140).
-- **Phones get the home page's still picture only;** the video plays on
-  wider screens. 22 Oct 2026,
-  [#2777](https://github.com/EvilPatrick06/Thornswood/issues/2777#issuecomment-6335267427).
 - **A gallery upload asks for a short description**, required, and staff
   check it at Accept. 22 Oct 2026,
   [#2770](https://github.com/EvilPatrick06/Thornswood/issues/2770#issuecomment-6335267652).
@@ -1315,6 +1339,10 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **The Client Runtime's Nexus page takes the corrected text in
+  records/client-runtime-page.md, in one edit of that page's description and
+  nothing else.** (dec_qu0u65VgmvFHDLvufSqftg) 28 Dec 2026,
+  [#4596](https://github.com/ThornswoodRP/Thornswood/issues/4596#issuecomment-8142576884).
 - **Thornswood's animation, body and outfit files are built once, on the
   machine that ships, and every release carries them; no person's computer
   builds them.** Pandora's behaviour files, the six covered bodies, and every
@@ -1337,6 +1365,13 @@ issue where the card did.
   This is the one exception to CONTRIBUTING's "Bethesda's files" rule
   (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **GitHub's Windows machine may build Thornswood's animation, body and
+  outfit files, starting with a trial that returns only counts and
+  checksums; after that the finished files may wait on GitHub for at most one
+  day, encrypted so that only our box can open them.** This is the one
+  exception to "never on GitHub" for these files (#4571): no readable copy
+  goes there. (dec_1CSqUpPWUFijs1gWO_wRLw) 28 Dec 2026,
+  [#10582](https://github.com/ThornswoodRP/Thornswood/issues/10582#issuecomment-8142772710).
 - **Thornswood is Skyrim Special Edition plus its four free Creation Club
   plugins**, which every 1.6.1170 copy has: ccBGSSSE001-Fish.esm,
   ccQDRSSE001-SurvivalMode.esl, ccBGSSSE037-Curios.esl and
@@ -1366,14 +1401,34 @@ issue where the card did.
   Test-ShipLocked). Somebody new gets them after signing in, which they need
   to play anyway. 15 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **The 122 women's outfit files that only the old site feed's record holds
+  stay on thornswood.net behind sign-in, and each release reads a signed
+  list of them from its own channel, with no base part on a GitHub
+  Release.** This replaces Patrick's answer of 23 Dec 2026 on the same
+  issue. (dec_nyqgcS9DSrnrCYOg_uZ4Sg) 28 Dec 2026,
+  [#7876](https://github.com/ThornswoodRP/Thornswood/issues/7876#issuecomment-8142690157).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **Nexus is not asked whether its AI term covers how Thornswood uses mods:
+  by its policy page, what runs on each person's own PC is not covered, and
+  work carries on as now.** Whether AI tools reading a mod's files counts
+  stays unanswered. (dec_xTmZsrxIzy0FQpQ8Qw7RXw) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142481574).
+- **Improved Eyes Skyrim's author is not sent the message their page asks
+  for, and the permission record keeps saying that they ask for one.**
+  (dec_MhbPN2CKcG4tzD7LgRGW-w) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142547491).
 - **#9569's collection revision is built from the revision record the
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **The belt loops that float beside the left hip on Immersive Weapons'
+  weapons are fixed by the launcher on each person's own copy, without asking
+  the mod's author first; none of the mod's files are handed out.**
+  (dec_pzMEROTzWF324xFI9-yCZQ, dec_fxDblXiGhJn2fe5qo4Xi-A) 28 Dec 2026,
+  [#9976](https://github.com/ThornswoodRP/Thornswood/issues/9976#issuecomment-8142821247).
 
 ### The launcher and updates
 
@@ -1407,6 +1462,11 @@ issue where the card did.
   by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
   21 Dec 2026,
   [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
+- **Play and the join take only the launcher build the server runs.** The
+  join gets no further check of the files on a PC: what a game can do in the
+  world is held by the server, which decides hits, items, movement and money
+  itself (q-10247-changed-launcher, answer A). 27 Dec 2026,
+  [#10247](https://github.com/ThornswoodRP/Thornswood/issues/10247#issuecomment-8128617502).
 
 ### The site, the bot and voice
 
