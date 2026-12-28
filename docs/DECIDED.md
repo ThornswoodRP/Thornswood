@@ -387,7 +387,8 @@ link, and the old line goes.
   [#9540](https://github.com/ThornswoodRP/Thornswood/issues/9540),
   [#9583](https://github.com/ThornswoodRP/Thornswood/issues/9583).
 - **Clues lead up: tier 1 to tier 3, tier 3 to tier 4, tier 4 to a Legend.** A
-  clue only points, and the guild's traders tell rumours. Some tier 4 places
+  clue only points, and the guild's traders tell rumours. The traders and each
+  hold's notice board name only places that are active now. Some tier 4 places
   ask for a key, a clue or an earlier quest. 6 and 7 Dec 2026,
   [#8113](https://github.com/ThornswoodRP/Thornswood/issues/8113).
 - **Dungeon quests come from the Merchant's Guild's traders.** Tier 3 has short

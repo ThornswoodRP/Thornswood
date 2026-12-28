@@ -27,6 +27,12 @@
     One of the three nearest, another each day. Where the guild knows the
     way into that tier 4 (dungeon-quests.ts doorRefusal), it says so too.
 
+  - A PAPER ON THE BOARD. "Trouble in the hold" on each hold's notice board
+    names every place there that is active now, where it is and the tiers its
+    door offers (Patrick's answer A on q-dun-find-active, 27 Dec 2026: traders
+    and notice boards both know). It is nobody's paper: it changes as the
+    places do, and nobody takes it down (property.ts boardPanel, trouble).
+
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
   BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
@@ -205,6 +211,17 @@
     return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
   }
 
+  // Each notice board's town (property.ts HOLD_TOWN), and the hold its places are listed in.
+  var BOARD_HOLDS = { whiterun: 'Whiterun', solitude: 'Haafingar', riften: 'the Rift', markarth: 'the Reach', windhelm: 'Eastmarch',
+    falkreath: 'Falkreath', morthal: 'Hjaalmarch', dawnstar: 'the Pale', winterhold: 'Winterhold', ravenrock: 'Solstheim' };
+  /* What a board's paper says: every active place of its hold, by name, with where it is and its tiers. */
+  function trouble(town) {
+    var hold = BOARD_HOLDS[lower(town)];
+    return !hold ? [] : places().filter(function (p) { return p.hold === hold && isActiveNow(p); })
+      .sort(function (a, b) { return a.name < b.name ? -1 : 1; })
+      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p) }; });
+  }
+
   /*
     The clue in the chest that starts a tier 1 run: a place that goes to tier
     3 or deeper, the nearest to this one first, a different one each run.
@@ -240,6 +257,6 @@
     return shut ? line + ' ' + shut : line;
   }
 
-  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, endClue: endClue, whereIs: whereIs };
+  g.__thornswoodDungeonRumours = { rumour: rumour, trouble: trouble, clue: clue, endClue: endClue, whereIs: whereIs };
 })();
 // ==== end thornswood dungeon rumours ====

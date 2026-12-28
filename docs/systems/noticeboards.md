@@ -173,6 +173,10 @@ each in the business's name. There is one price list a business, and
 pinning it again puts up the new one. Every price on it can be changed as
 it is pinned.
 
+One paper is nobody's: "Trouble in the hold" names the hold's active dungeons
+and their tiers ([Loot in dungeons](dungeon-loot.md)). It keeps itself up to
+date and costs nothing.
+
 A haul is a job with a pay and a destination, and a posting fee of its own.
 The pay is extra. See
 [Free Skyrim Trading Company](trading-company.md).

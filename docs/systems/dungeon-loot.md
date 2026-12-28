@@ -343,6 +343,13 @@ points (Patrick, 7 December 2026). Decided by Patrick on 6 December 2026:
 places are found through the world, and the rumours are the guild
 traders'.
 
+Every hold's notice board has a paper, "Trouble in the hold". It names the
+places in that hold that are active now, where each one is and the tiers its
+door offers. It changes as places open and rest, and nobody pins it or takes
+it down. A place that rests, one staff shut down and a Legend that waits or
+was cleared are not on it. Decided by Patrick on 27 December 2026: the
+traders and the boards both know.
+
 ## What opens
 
 A container pays by the room it belongs to: the room of the person who

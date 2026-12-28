@@ -80,6 +80,11 @@ say(JARL, '/office hold jarl ' + HOLD);
 w.run(8000);
 yes('the guard and the Steward hold their offices', panel(GUARD).guard === true && panel(STEWARD).steward === true);
 
+yes('the board has the paper that names the hold\'s active dungeons, from the rumours', (function () {
+  const R = w.box().__thornswoodDungeonRumours;
+  return Array.isArray(panel(BRENNA).trouble) && JSON.stringify(panel(BRENNA).trouble) === JSON.stringify(R.trouble(HOLD));
+})());
+
 // ------------------------------------------------------------ A. wanted
 let had = gold(BRENNA);
 let said = post(BRENNA, ['wanted', 75, 'Hjalti', 'Took three horses.', HOLD, true]);

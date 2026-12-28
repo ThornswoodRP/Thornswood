@@ -120,6 +120,20 @@ if (block) {
         m[2] === (told.tiers.length === 1 ? 'Its door offers tier ' + told.tiers[0] + ' only.' :
           'Its door offers tiers ' + told.tiers.slice(0, -1).join(', ') + ' and ' + told.tiers[told.tiers.length - 1] + '.');
     })());
+  // The paper on a hold's board (Patrick, 27 Dec 2026).
+  const paper = world([], null, 10, function (cell) { return place('Bleak Falls Barrow').cells.includes(cell); });
+  const board = R.trouble('falkreath').map(function (r) { return r.name; });
+  yes('T1 Falkreath\'s board names every active place of its hold, by name, where it is and its tiers',
+    TIERS.places.every(function (p) { return p.tiers[0] === 5 || board.includes(p.name) === (p.hold === 'Falkreath'); }) &&
+    board.join() === board.slice().sort().join() && R.trouble('falkreath').every(function (r) { return r.where === R.whereIs(place(r.name)) && r.tiers.length > 0; }));
+  yes('T2 one that rests is not on it', place('Bleak Falls Barrow').hold === 'Falkreath' && board.includes('Bleak Falls Barrow') &&
+    paper.trouble('falkreath').every(function (r) { return r.name !== 'Bleak Falls Barrow'; }));
+  yes('T3 every hold in the tier table has a board that tells of it', Array.from(new Set(TIERS.places.map(function (p) { return p.hold; }))).every(function (hold) {
+    return ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'].some(function (t) {
+      return world([], null, 99).trouble(t).some(function (r) { return place(r.name).hold === hold; }); });
+  }));
+  yes('T4 a town with no board tells of nothing', R.trouble('helgen').length === 0);
+
   const falkreath = {};
   const falkreathPlaces = TIERS.places.filter(function (p) { return p.hold === 'Falkreath'; }).map(function (p) { return p.name; });
   for (let d = 0; d < falkreathPlaces.length; d++) falkreath[R.rumour(refIn('Falkreath'), d * DAY).split(',')[0]] = true;

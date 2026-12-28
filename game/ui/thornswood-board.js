@@ -471,15 +471,27 @@
         return '<tr><td>' + esc(p.name) + '</td><td class="r">' + esc(p.buy == null ? '' : p.buy) + '</td><td class="r">' + esc(p.sell == null ? '' : p.sell) + '</td></tr>';
       }).join('') + '</tbody></table>' + (list.at ? '<div class="by">' + esc(day(list.at)) + '</div>' : '');
   }
+  function tiersOf(t) {
+    var last = t[t.length - 1];
+    return t.length > 1 && last - t[0] === t.length - 1 ? t[0] + ' to ' + last : t.join(', ');
+  }
+  /* Trouble in the hold: the dungeons that are active there now. Nobody pinned it, so nobody takes it down. */
+  function troubleOf(rows, whole) {
+    return '<span class="surface" aria-hidden="true"></span><h4>Trouble in the hold</h4><table><thead><tr><th>Place</th><th class="r">Tiers</th></tr></thead><tbody>' +
+      rows.map(function (p) {
+        return '<tr><td>' + esc(p.name) + (whole ? '<div class="age">' + esc(p.where.charAt(0).toUpperCase() + p.where.slice(1)) + '</div>' : '') +
+          '</td><td class="r">' + esc(tiersOf(p.tiers)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
   function paper(kind, key, search, inside, more) {
     return '<article class="paper ' + kind + (more || '') + '" tabindex="0" role="button" data-read="' + esc(key) + '" data-row-key="' + esc(key) +
       '" data-search-paper="' + esc(search) + '">' + inside + '</article>';
   }
 
   function wallHtml(b) {
-    var wall = b.wall || [], lists = b.pricePapers || [];
-    if (!wall.length && !lists.length) { return '<div class="none">Nothing on it.</div>'; }
-    return '<div class="papers">' + wall.map(function (row) {
+    var wall = b.wall || [], lists = b.pricePapers || [], trouble = b.trouble || [];
+    if (!wall.length && !lists.length && !trouble.length) { return '<div class="none">Nothing on it.</div>'; }
+    return '<div class="papers">' + (trouble.length ? paper('notice', 't', ['Trouble in the hold'].concat(trouble.map(function (p) { return p.name; })).join(' '), troubleOf(trouble)) : '') + wall.map(function (row) {
       return paper(kindOf(row), 'w' + row.n, [headingOf(row), row.title, row.name, row.goods, row.text, row.taken].join(' '), paperOf(row), isOld(row) ? ' old' : '');
     }).join('') + lists.map(function (list, i) {
       return paper('prices', 'p' + i, [list.name].concat((list.prices || []).map(function (p) { return p.name; })).join(' '), priceOf(list));
@@ -546,6 +558,7 @@
   var SHEETS = {
     read: function (b) {
       var list = reading.charAt(0) === 'p' && (b.pricePapers || [])[Number(reading.slice(1))];
+      if (reading === 't') { return (b.trouble || []).length ? '<article class="paper notice">' + troubleOf(b.trouble, true) + '</article>' + backRow('', 'Close') : ''; }
       if (list) { return '<article class="paper prices">' + priceOf(list) + '</article>' + backRow('', 'Close'); }
       var row = rowOf(b, reading.slice(1));
       if (!row) { return ''; }
