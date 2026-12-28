@@ -97,6 +97,7 @@ const fakeHttp = {
   request: function (opts, cb) {
     const req = {
       on: function () { return req; },
+      setTimeout: function () { return req; },
       destroy: function () {},
       write: function () {},
       end: function (body) {

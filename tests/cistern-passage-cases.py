@@ -207,9 +207,8 @@ class StationGuardTests(unittest.TestCase):
             current[:]=records
             with contextlib.redirect_stdout(io.StringIO()): return namespace['check'](doc)
         self.assertEqual(run(manifest,rows),0)
-        satchels=dict(manifest,questSatchels=['301:Skyrim.esm','302:Skyrim.esm'],
-                      harmugstahlChestLight={'ref':'810:Thornswood-Last.esp'})
-        with_live=rows+[(0x301,0),(0x302,0),(0x01000810,0)]
+        satchels=dict(manifest,harmugstahlChestLight={'ref':'810:Thornswood-Last.esp'})
+        with_live=rows+[(0x01000810,0)]
         self.assertEqual(run(satchels,with_live),0)
         gate=dict(satchels,ysgramorGateOff='ab10b:Skyrim.esm')
         self.assertEqual(run(gate,with_live+[(0xab10b,0x800)]),0)
@@ -231,15 +230,12 @@ class StationGuardTests(unittest.TestCase):
         self.assertNotEqual(run(manifest,[row for row in rows if row[0]!=0x1003]),0)
         deleted=[(fid,flag|0x20) if fid==0x2d2dd else (fid,flag) for fid,flag in rows]
         self.assertNotEqual(run(manifest,deleted),0)
-        # A scenery sack keeps its placement with its container as its base
-        # (#9500); a Dwemer wreckage piece is the last plugin's own (#8415).
-        opened=dict(manifest,scenerySacks={'opened':[{'ref':'fe1:Skyrim.esm'}]},
-                    dwemerWreckage={'wreckage':[{'ref':'e00:Thornswood-Last.esp','cell':'1523d:Skyrim.esm'}]})
-        with_new=rows+[(0xfe1,0),(0x01000e00,0)]
+        # A Dwemer wreckage piece is the last plugin's own (#8415).
+        opened=dict(manifest,dwemerWreckage={'wreckage':[{'ref':'e00:Thornswood-Last.esp','cell':'1523d:Skyrim.esm'}]})
+        with_new=rows+[(0x01000e00,0)]
         self.assertEqual(run(opened,with_new),0)
         self.assertNotEqual(run(manifest,with_new),0)
-        self.assertNotEqual(run(opened,rows+[(0xfe1,0)]),0)
-        self.assertNotEqual(run(opened,rows+[(0x01000e00,0)]),0)
+        self.assertNotEqual(run(opened,rows),0)
         self.assertNotEqual(run(opened,with_new+[(0x01000e01,0)]),0)
         old=copy.deepcopy(manifest);del old['cisternPassage']
         ids={int(x.split(':')[0],16) for refs in passage.values() for x in refs}

@@ -347,7 +347,9 @@ function Get-ContentList([switch]$Stale) {
         # Not every input: the shares build some tables again themselves, and
         # a source only those read leaves nothing stale (ContentPaths.ps1).
         [IO.File]::WriteAllLines($inputsFile, (Get-ThornswoodStaleInputs $Repo 'scripts/mods/Add-ContentRecords.py' $built))
-        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
+        $oldFile = Join-Path $tmp 'content-stale-writes.txt'
+        [IO.File]::WriteAllLines($oldFile, (Get-ThornswoodStaleWrites $Repo 'scripts/mods/Add-ContentRecords.py' $built))
+        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out $oldFile 2>&1 | ForEach-Object { Say ([string]$_) }
     } else {
         & node $Affected checks $mapFile '-' $commit $gateFile $writesFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
     }

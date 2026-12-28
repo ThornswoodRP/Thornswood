@@ -14,7 +14,7 @@
   function list(v) { return Array.isArray(v) ? v : []; }
   function keyOf(r) { return [r.b, r.s, r.farm ? 'farm' : '', r.name].join('|'); }
   function gold(n) { return K.number(n) + ' gold'; }
-  function what(r) { return r.stall ? 'stall' : r.farm ? 'farm' : r.storage ? 'storage' : r.what || 'home'; }
+  function what(r) { return r.stall ? 'Stall' : r.farm ? 'Farm' : r.storage ? 'Storage' : K.cap(r.what || 'home'); }
   function lapses(r, words) {
     if (!r.lapses) return '';
     var left = r.lapses - Date.now(), days = Math.floor(left / DAY);
@@ -24,9 +24,9 @@
   function upkeep(r) {
     var u = r.upkeep;
     if (!u) return '';
-    if (u.mending) return 'mending now';
-    if (u.missed) return el('span', 'bad', 'missed');
-    return (u.asks ? 'due in ' : 'kept up for ') + K.lasts(u.hours * 3600000);
+    if (u.mending) return 'Mending now';
+    if (u.missed) return el('span', 'bad', 'Missed');
+    return (u.asks ? 'Due in ' : 'Kept up for ') + K.lasts(u.hours * 3600000);
   }
   /* A week's upkeep, paid inside the place: firewood, or a minute's work. */
   function keepUp(r) {
@@ -45,17 +45,17 @@
     var owed = rent && typeof rent === 'object' ? rent.owed : 0;
     return K.sheet(r.name, r.where, [K.pairs([
       r.since ? ['Held since', K.day(r.since)] : null,
-      r.lapses ? ['Lapses', lapses(r, 'in ')] : null,
-      r.b ? ['Door', r.locked ? 'locked' : 'unlocked'] : null,
-      r.stall ? ['Given by', r.givenBy || 'the Steward'] : null,
+      r.lapses ? ['Lapses', lapses(r, 'In ')] : null,
+      r.b ? ['Door', r.locked ? 'Locked' : 'Unlocked'] : null,
+      r.stall ? ['Given by', r.givenBy || 'The Steward'] : null,
       rent ? ['Rent', typeof rent === 'object' ? gold(rent.amount) + ' every ' + rent.every + ' days' : gold(rent) + ' a week'] : null,
       owed ? ['Owed now', el('span', 'bad', gold(owed))] : null,
       r.before ? ['Owed from before', el('span', 'bad', gold(r.before))] : null,
-      (r.due || rent && rent.due) ? ['Rent due', K.left(r.due || rent.due, 'now')] : null,
+      (r.due || rent && rent.due) ? ['Rent due', K.left(r.due || rent.due, 'Now')] : null,
       r.tax ? ['Tax', gold(r.tax) + ' a week to the hold'] : null,
       r.upkeep ? ['Upkeep', upkeep(r)] : null,
       r.crops ? ['Farm', r.crops] : null,
-      r.b ? ['May sleep here', sleep.length ? sleep : 'nobody else'] : null
+      r.b ? ['May sleep here', sleep.length ? sleep : 'Nobody else'] : null
     ]), K.line(keepUp(r), r.at ? K.press('Show on map', function () { K.showOnMap(r.at); }) : null, giveUp(r))]);
   }
   function view() {
@@ -68,10 +68,10 @@
         return {on: r === on, pick: function () { picked = keyOf(r); K.draw(true); }, cells: [r.name, what(r), r.where, lapses(r)]};
       })) : K.none('None'),
       K.heading('Keys'), keys.length ? K.table(['Key', 'Opens', 'From'], keys.map(function (r) {
-        return [r.master ? 'Master key' : r.name + ' key', r.name, r.mine ? 'yours' : r.by || 'nobody now'];
+        return [r.master ? 'Master key' : r.name + ' key', r.name, r.mine ? 'Yours' : r.by || 'Nobody now'];
       })) : K.none('None'),
-      owed.length ? [K.heading('Rent you still owe'), K.table(['Place', 'Owed', 'Held by'], owed.map(function (r) { return [r.name, el('span', 'bad', gold(r.owes)), r.by || 'nobody']; }))] : null,
-      taxed.length ? [K.heading('Tax you owe'), K.table(['Hold', 'Owed', 'Pay it at'], taxed.map(function (r) { return [r.where, el('span', 'bad', gold(r.taxOwed)), 'its drop box']; }))] : null
+      owed.length ? [K.heading('Rent you still owe'), K.table(['Place', 'Owed', 'Held by'], owed.map(function (r) { return [r.name, el('span', 'bad', gold(r.owes)), r.by || 'Nobody']; }))] : null,
+      taxed.length ? [K.heading('Tax you owe'), K.table(['Hold', 'Owed', 'Pay it at'], taxed.map(function (r) { return [r.where, el('span', 'bad', gold(r.taxOwed)), 'Its drop box']; }))] : null
     ]}, on ? sheet(on) : []));
   }
   K.page({

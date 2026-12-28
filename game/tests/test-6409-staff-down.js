@@ -144,7 +144,7 @@ function load(w, again) {
   const http = {
     request: function (opts, cb) {
       const req = {
-        on: function () { return req; }, destroy: function () { },
+        on: function () { return req; }, setTimeout: function () { return req; }, destroy: function () { },
         end: function (body) {
           if (opts.method === 'GET' && String(opts.path).indexOf('/commands') === 0) {
             const out = JSON.stringify({ commands: w.queue.splice(0, w.queue.length) });
@@ -401,7 +401,7 @@ w.refuseWrites = false;
     down: { left: 125000, held: true, heldBy: 'Hulda' } });
   const clock = p.doc.querySelector('.down');
   yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
-      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
+      /2:05/.test(clock.textContent) && /Held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

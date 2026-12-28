@@ -31,7 +31,7 @@ namespace Thornswood.Tests
             shell.GetField("scanAt", Static).SetValue(null, DateTime.UtcNow.AddSeconds(-12));
             Text("TxtVerifyTitle", healthy ? "Everything matches" : "5 worth putting right · Fix puts all right");
             Text("TxtVerifyCount", healthy ? "✓" : "5");
-            Text("TxtIconState", "Shortcut icon · " + (healthy ? "up to date" : "out of date"));
+            Text("TxtIconState", "Shortcut icon · " + (healthy ? "Up to date" : "Out of date"));
             var color = (IBrush)Call("Res", healthy ? "Ok" : "Warn");
             w.FindControl<Avalonia.Controls.Shapes.Ellipse>("DotVerify").Stroke = color;
             w.FindControl<Avalonia.Controls.Shapes.Ellipse>("DotIcon").Fill = color;

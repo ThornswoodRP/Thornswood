@@ -64,7 +64,7 @@
     var panel = el('div', 'panel'), foot = el('div', 'foot'), shut = el('button', 'tsbtn', 'Close');
     shut.onclick = close;
     foot.appendChild(shut);
-    panel.appendChild(el('h2', '', 'Notice board'));
+    panel.appendChild(el('h2', '', 'Notice Board'));
     panel.appendChild(el('div', 'body'));
     panel.appendChild(foot);
     root.appendChild(panel);

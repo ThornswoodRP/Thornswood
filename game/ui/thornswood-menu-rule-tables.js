@@ -136,7 +136,9 @@
 
   var XP = [{name: '', left: [
     {title: 'Work to the next rank', heads: ['Rank', 'Pieces of work'], rows: [['To Advanced', 'work.advanced'], ['To Expert', 'work.expert'], ['To Master', 'work.master']]},
-    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work']])
+    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work']]),
+    lines('Spells that hold somebody still', [['A person, at most', 'magic.freezePerson', 'seconds'], ['Then not again for', 'magic.freezeSafe', 'seconds'],
+      ['A person, by an enemy', 'magic.freezeByEnemy', 'seconds'], ['A boss, at most', 'magic.freezeBoss', 'seconds']])
   ], right: [
     each('Multiplier, by class and profession', ['Who', 'Times'], /^xp\.(\w+)$/, function (id) { return ['xp.' + id]; }, / XP$/)
   ]}];

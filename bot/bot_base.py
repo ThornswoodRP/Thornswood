@@ -48,6 +48,8 @@ import urllib.request
 #                           issue (#8937), read by Read-PostFiles.ps1
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
+#   direct-tasks.json       the bot's note on each test task a person posted
+#                           themselves, while the post is up (#8829)
 #   office-roles.json       which Discord role is which hold's seat or office
 #   test-marks.json         which test task marks it has written on the board
 #   staff-messages.txt      the watchdog's messages it has said

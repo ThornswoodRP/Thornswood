@@ -114,18 +114,18 @@ let panelQuits = [];   // every 'quit' the panel sent, for the front below
   m.feed(who(now));
   m.win.thornswoodCreation.open();
   const c = m.creation();
-  function asked() { return !!c.host().querySelector('.over'); }
+  function asked() { return !!c.host().querySelector('.menu-leave'); }
   c.steps().forEach(function (step) {
     c.go(step);
     yes('K1 Close Skyrim is on the ' + step + ' step', !!c.foot.button('Close Skyrim') && !c.foot.button('Close Skyrim').disabled);
   });
   m.told.length = 0;
   c.foot.press('Close Skyrim');
-  yes('K2 one press asks, and sends nothing', asked() && /Close Skyrim\?/.test(c.host().querySelector('.over').textContent) && m.told.length === 0 && c.up());
+  yes('K2 one press asks, and sends nothing', asked() && /Close Skyrim\?/.test(c.host().querySelector('.menu-leave').textContent) && m.told.length === 0 && c.up());
   c.press('Back', c.buttons().filter(function (b) { return b === 'Back'; }).length - 1);
   yes('K3 Back takes the question away, and still nothing is sent', !asked() && m.told.length === 0);
   c.foot.press('Close Skyrim');
-  c.host().querySelector('.over').querySelectorAll('button').pop().click();
+  c.host().querySelector('.menu-leave').querySelectorAll('button').pop().click();
   yes('K4 the answer sends the quit, once, and the panel stays up', quits() === 1 && m.told.length === 1 && c.up());
   yes('K4 the button says it is closing, and takes no more presses', !!c.foot.button('Closing Skyrim') && c.foot.button('Closing Skyrim').disabled);
   panelQuits = ['quit'];

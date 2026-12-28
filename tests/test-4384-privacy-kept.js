@@ -174,6 +174,8 @@ const KEPT = {
   thornswoodBowReservation: { page: MARKS },
   thornswoodPersonalRecord: { page: 'how often it has died, by hold' },
   thornswoodRieklingSkirmish: { page: MARKS },
+  thornswoodSpellFeel: { page: PANELS },
+  thornswoodWardBroke: { page: ORDERS },
   thornswoodShrineBlessing: { page: 'the blessing it carries' },
   thornswoodEventRewards: { page: 'the events it was rewarded for' },
   thornswoodEventsView: { page: PANELS },
