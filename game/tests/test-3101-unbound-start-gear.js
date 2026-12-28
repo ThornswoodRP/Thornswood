@@ -46,8 +46,8 @@ function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++
 // ---------------------------------------------------------------------- P
 const rules = (POLICY.questScriptProperties || {}).quests || [];
 const row = rules.find((r) => r.quest === QUEST);
-yes('P1 the policy sets script properties on Skyrim Unbound\'s SkyrimUnboundInventory, and only there',
-    rules.length === 1 && !!row && row.edid === 'SkyrimUnboundInventory' && row.script === SCRIPT);
+yes('P1 the policy sets script properties on Skyrim Unbound\'s SkyrimUnboundInventory, once',
+    rules.filter((r) => r.quest === QUEST).length === 1 && !!row && row.edid === 'SkyrimUnboundInventory' && row.script === SCRIPT);
 const set = {};
 ((row && row.properties) || []).forEach((p) => { set[p.name] = p; });
 yes('P2 ChoiceRandomWeapons is set False, as a bool: no random weapon',
@@ -156,7 +156,7 @@ const mrow = (MANIFEST.questScriptProperties || []).find((r) => r.quest === QUES
 yes('Q7 the manifest lists it with the values set and the plugin it was copied from',
     !!mrow && mrow.edid === 'SkyrimUnboundInventory' && mrow.script === SCRIPT &&
     mrow.set.ChoiceRandomWeapons === false && mrow.set.ChoiceSpellsMode === 1 && /\.esp$/.test(mrow.winner) &&
-    MANIFEST.counts.questScriptProperties === 1);
+    MANIFEST.counts.questScriptProperties === MANIFEST.questScriptProperties.length);
 
 // ---------------------------------------------------------------------- B
 yes('B1 the builder writes the property types the policy names (int 3, float 4, bool 5), as edited',

@@ -44,6 +44,11 @@
   "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
+  {
+   "quest": "802:SkyUI_SE.esp",
+   "edid": "SKI_ConfigManagerInstance",
+   "why": "SkyUI's Mod Configuration page. It is off the menu (issue 9209), and each time somebody enters the world this quest takes in every mod's settings page and writes 'MCM: Registered 3 new menu(s).' at the top left (SKI_ConfigManager.OnUpdate, issue 10729). Each mod's own settings quest still runs and still loads its settings; only this list of them is not made."
+  },
   {"quest": "48bbc2:aaaGraniteHill.esp", "edid": "aaaGraniteHillDungeonQuest"},
   {"quest": "364757:ElysiumEstate.esp", "edid": "EE_QuestKyne"},
   {"quest": "37f320:Riften Expansion.esp", "edid": "RTBearheartVampireQuest"},
@@ -103,6 +108,16 @@
       "why": "True (the script's default) picks a random weapon and equips it. False takes the weapon only from ChoiceOneHanded, ChoiceOneHandedCombination, ChoiceTwoHanded, ChoiceRanged and ChoiceStaff, which all default to 0, and 0 gives none."},
      {"name": "ChoiceSpellsMode", "type": "int", "value": 1,
       "why": "0 (the default) can hand out random spells, more likely when no weapon was given, which would leave the same kind of spell in a hand that only that game knows. 1 returns before any spell is given."}
+    ]},
+   {"quest": "d62:AHZmoreHUD.esp", "edid": "ahzmainquest", "script": "ahzmainquest",
+    "properties": [
+     {"name": "iVersion", "type": "int", "value": 2147483647,
+      "why": "The version this quest last ran at, 0 when it starts new, which here is every time somebody enters the world. Its Maintenance writes \"moreHUD version: 5.4.5\" at the top left whenever this is less than the DLL's own (issue 10729, Patrick 28 Dec 2026: do not show that). The highest number an int holds is never less, so no version of the mod writes it. Nothing else reads the value."}
+    ]},
+   {"quest": "1:QuickLootIE.esp", "edid": "MCMQuickLootIE", "script": "QuickLootIEMCM",
+    "properties": [
+     {"name": "IsInitialLoad", "type": "bool", "value": false,
+      "why": "True (the script's default) makes the settings page look for a saved settings file as it starts, and each of its four answers is written at the top left, a file found as well as none (issue 10729). No such file is kept here (issue 9209) and no key opens the page, so there is nothing to look for. The loot menu stays as it was: its DLL is at its own defaults, and QuickLootIE.log said \"not found\" for every one of the page's settings with this at True."}
     ]}
   ]
  },
