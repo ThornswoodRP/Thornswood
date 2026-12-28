@@ -1,7 +1,7 @@
 'use strict';
 /*
   Every panel opened in the world, with something on it, for a page to open:
-  { name: [root id, the lines the page runs, a second set for a sheet of it] }.
+  { name: [root id, the lines the page runs, the box to look at when it is not the root's own panel] }.
   The people and places are the approved drawings' own. Used by
   game/tests/test-10372-panels-in-the-game-browser.js.
 */
@@ -66,14 +66,23 @@ module.exports = function (now) {
   const treat = { open: true, target: 'me', health: { now: 72, rate: 0.1 }, wounds: [{ kind: 'Deep cut', where: 'Left arm', state: 'Bleeding', urgency: 3, bleeds: true, fever: 40 }, { kind: 'Broken bone', where: 'Right leg', state: 'Splinted, heals in', left: 5400000, shape: 'hms', urgency: 2, fever: 10 }, { kind: 'Bruise', where: 'Ribs', state: 'Healing', urgency: 1 }],
     illnesses: [{ name: 'Ataxia', stage: 'Early', kind: 'ill', clears: 'In ', clearsLeft: 7200000 }],
     rows: [{ id: 'cloth', name: 'Torn cloth', can: true, count: -1 }, { id: 'bandage', name: 'Linen Wrap', can: true, count: 3 }, { id: 'splint', name: 'Splint', can: false, why: 'Set the bone first', count: 0 }, { id: 'remedy', name: 'Cure Disease', can: true, count: 1 }] };
+  const maneuvers = [{ key: 'cover', name: 'Cover', stamina: 20, seconds: 8, choices: [{ profile: 4, name: 'Selene Varo', metres: 2 }] },
+    { key: 'rally', name: 'Rally', stamina: 40, seconds: 12, half: 'Half' }, { key: 'shield', name: 'Shield Wall', stamina: 60, seconds: 20, waitMs: 42000 }];
+  const emotes = ['Applaud', 'Bow', 'Cry', 'Dance', 'Drink', 'Eat', 'Kneel', 'Laugh', 'Lute', 'Pray', 'Salute', 'Sit', 'Sleep', 'Wave', 'Warm hands'];
+  const thing = (key, carried, name, cat) => ({ key, base: key, carried, name, cat, kind: 'Placed', road: true });
+  const table = { id: 'p1', name: 'Oak table', cat: 'Tables', pos: [1, 2, 3], angle: 0, move: true, empty: true };
+  const furniture = { open: true, generation: 'g1', n: 'Breezehome', owner: true, holder: 'Brynja Ice-Veil', here: 3, cap: 40, undo: 1,
+    rows: [thing('a', 2, 'Oak table', 'Tables'), thing('b', 4, 'Oak chair', 'Seats'), thing('c', 1, 'Bear pelt', 'Rugs'), thing('d', 1, 'Iron candlestick', 'Lights')],
+    pieces: [table], placed: [table], removed: [], grants: {}, nearby: [], layouts: [{ id: 'l1', name: 'Winter', at: now, count: 12 }], origin: [0, 0, 0] };
+  const map = { title: 'A lost ledger', pos: [100, 200, 0], cell: 'tamriel', map: { world: 'tamriel', name: 'Whiterun', pos: [100, 200], entrance: 'Bleak Falls Barrow', landmarks: [{ name: 'Riverwood', pos: [900, -400] }, { name: 'Whiterun', pos: [-1200, 900] }] } };
   const set = (page, d) => 'window.' + page + '.setData(' + JSON.stringify(d) + ');';
   const press = (words) => "[].slice.call(document.querySelectorAll('button')).filter(function(b){return b.offsetWidth&&b.textContent.trim().indexOf(" + JSON.stringify(words) + ")===0})[0].click();";
   const openBoard = set('thornswoodBoard', { me: 7, board }) + 'window.thornswoodBoard.open();';
   return {
     board: ['ts-board', openBoard],
-    'board-note': ['ts-board', openBoard + press('Pin a note')],
-    'board-jobs': ['ts-board', openBoard + press('My jobs')],
-    'board-parcel': ['ts-board', openBoard + press('Send a parcel')],
+    'board-note': ['ts-board', openBoard + press('Pin a Note')],
+    'board-jobs': ['ts-board', openBoard + press('My Jobs')],
+    'board-parcel': ['ts-board', openBoard + press('Send a Parcel')],
     'board-read': ['ts-board', openBoard + "document.querySelector('#ts-board [data-read=w11]').click();"],
     stall: ['ts-stall', set('thornswoodStall', stall)],
     'stall-mine': ['ts-stall', set('thornswoodStall', mine)],
@@ -86,6 +95,25 @@ module.exports = function (now) {
     repair: ['ts-repair', set('thornswoodRepair', repair)],
     preserve: ['ts-preserve', set('thornswoodPreserve', preserve)],
     treat: ['ts-treat', set('thornswoodTreat', treat)],
-    down: ['ts-treat', set('thornswoodTreat', Object.assign({}, treat, { down: { left: 240000 } }))]
+    down: ['ts-treat', set('thornswoodTreat', Object.assign({}, treat, { down: { left: 240000 } }))],
+    // The small panels in the world. The names in them are the server's.
+    carcass: ['ts-carcass', set('thornswoodCarcass', { open: true, name: 'Sabre Cat', note: 'You field dress the Sabre Cat.', steps: [
+      { step: 'dress', label: 'Field dress', parts: [], done: true, can: false }, { step: 'skin', label: 'Skin', parts: ['Sabre Cat Pelt'], can: false, busy: true, ms: 2000, of: 4000 },
+      { step: 'harvest', label: 'Harvest', parts: ['Sabre Cat Tooth', 'Eye of Sabre Cat'], can: true }, { step: 'butcher', label: 'Butcher', parts: [], empty: true, can: false }] })],
+    'dungeon door': ['ts-dungeon', set('thornswoodDungeon', { open: true, name: 'Bleak Falls Barrow', of: 5, tier: 2, tierWord: 'Tier 2', status: 'Open now', runsLeft: 2,
+      offered: [{ tier: 1 }, { tier: 2 }, { tier: 3, locked: true, reason: 'Clear tier 2 first' }], enemyKinds: 'Draugr and frostbite spiders', partyCount: 3, readyCount: 2, canReady: true })],
+    pet: ['ts-pet', set('thornswoodPet', { open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'],
+      meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '',
+      buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })],
+    fishing: ['ts-fishing', set('thornswoodFishing', { open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' })],
+    'still here': ['ts-afk', 'window.thornswoodAfk.ask(60);', '#ts-afk .box'],
+    // What lies over a panel: its questions, and the sheets it opens.
+    'board-note sheet': ['ts-board', openBoard + press('Pin a Note'), '#ts-board .ring'],
+    'trade, past ones': ['ts-trade', set('thornswoodTrade', trade) + press('Past Trades'), '#ts-trade .ring'],
+    maneuvers: ['ts-maneuvers', 'window.thornswoodManeuvers.setRows(' + JSON.stringify(maneuvers) + ",'9');window.thornswoodManeuvers.setStamina(50);window.thornswoodManeuvers.open();document.querySelector('#ts-maneuvers .row').click();"],
+    'emote wheel': ['thornswood-wheel', 'window.thornswoodSetWheel(' + JSON.stringify(emotes.map((name) => ({ name }))) + ',' + JSON.stringify(emotes) + ",'g','n','');", '#thornswood-wheel .side'],
+    furniture: ['ts-furniture', set('thornswoodFurniture', furniture) + 'window.thornswoodFurniture.open();', '#ts-furniture .wood.side'],
+    'furniture, saved layouts': ['ts-furniture', set('thornswoodFurniture', furniture) + "window.thornswoodFurniture.open();document.querySelector('#ts-furniture [data-act=layouts]').click();", '#ts-furniture .ask .wood'],
+    'map to a quest': ['ts-destination', 'window.thornswoodMenu.showDestinationMap(' + JSON.stringify(map) + ');']
   };
 };

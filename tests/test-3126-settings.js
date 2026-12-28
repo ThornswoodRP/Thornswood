@@ -252,14 +252,14 @@ attempt('A', function () {
   s.attachEsc(p.host);
   yes('A3 it opens in the Esc menu and tells the plugin', s.isOpen() && p.host.contains(p.root) && p.asks() === 'up');
   const tabs = p.root.querySelectorAll('[data-do="tab"]').map(function (b) { return b.textContent; });
-  yes('A3 seven pages (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Panel keys|Look|Chat|Voice|Screen|Connection');
+  yes('A3 seven pages (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Panel Keys|Look|Chat|Voice|Screen|Connection');
 
   s.setState(freshState({ mods: { search: 57 }, said: 'F is set.' }));
   s.setState({ keys: Object.assign(freshState().keys, { WheelKey: [33, 47] }) });
   const cell = function (place) { return (p.find('listen', place) || { textContent: '' }).textContent; };
   yes('A4 it draws the keys as the front says they are: the wheel on F, and V beside it', cell('WheelKey') === 'F' && cell('WheelKey2') === 'V');
-  yes('A4 a look prompt key with Shift held says so, and a place with none says not set',
-      cell('LookActionRob') === 'Shift+E' && cell('LookActionRob2') === 'not set');
+  yes('A4 a look prompt key with Shift held says so, and a place with none says Not set',
+      cell('LookActionRob') === 'Shift+E' && cell('LookActionRob2') === 'Not set');
   yes('A4 and the line the front said is shown', p.said() === 'F is set.');
   yes('A4 a mod whose files are here is shown with its key and no button, and one that is not is left off',
       /<td>Search an inventory<\/td><td class="end">Space<\/td>/.test(p.html()) && !/Lock on to a target/.test(p.html()));
@@ -338,7 +338,7 @@ attempt('A', function () {
   p.press('tab', 'panels');
   yes('A10 every tab this character has is there, with no key on it',
       TABS_HERE.every(function (t) { return p.html().indexOf('<td>' + t.label + '</td>') >= 0; }) &&
-      p.root.querySelectorAll('[data-do="listen"]').every(function (b) { return b.textContent === 'not set'; }));
+      p.root.querySelectorAll('[data-do="listen"]').every(function (b) { return b.textContent === 'Not set'; }));
   pressWith('MenuTab_office_members_2', 'k', { shiftKey: true, ctrlKey: true });
   yes('A10 and takes one with Shift and Ctrl held', p.asks() === 'set MenuTab_office_members_2 3109');
   s.setState({ menuTabs: { identity: [37, 1059], 'office-members': [0, 0] } });

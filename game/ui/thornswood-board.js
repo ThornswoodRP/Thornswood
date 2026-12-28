@@ -158,6 +158,7 @@
     ['.paper .r', 'padding-left:8px'],
     // The veil goes past the box, whose own back is the board and not a panel, to every edge of the widest screen.
     ['.over', 'inset:-100vmax'],
+    ['.ring', 'max-height:calc(var(--sh,100vh) - 100px)'],
     ['.sheet', 'width:620px'],
     ['.sheet th', 'white-space:nowrap'],
     ['.sheet td .row', 'flex-wrap:nowrap'],
@@ -194,7 +195,7 @@
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = ID;
-    root.innerHTML = '<div class="panel"><div class="wood"><div class="ph"><h2 id="' + ID + '-hold">Notice board</h2><span class="sp"></span>' +
+    root.innerHTML = '<div class="panel"><div class="wood"><div class="ph"><h2 id="' + ID + '-hold">Notice Board</h2><span class="sp"></span>' +
       '<input class="in board-search" id="' + ID + '-find" aria-label="Find on every paper" placeholder="Find on every paper"></div>' +
       '<div class="planks body" id="' + ID + '-wall"></div></div>' +
       '<div class="rail foot" id="' + ID + '-rail"></div><div id="' + ID + '-over"></div>' +
@@ -442,7 +443,7 @@
   }
   function mayTake(b, row) { return !!row.job && !row.taken && !row.mine && (!row.haul || !!b.company); }
 
-  function btn(words, attrs, look) { return '<button type="button" class="btn' + (look ? ' ' + look : '') + '" ' + attrs + '>' + words + '</button>'; }
+  function btn(words, attrs, look) { return '<button type="button" class="btn' + (look ? ' ' + look : '') + '" ' + attrs + '>' + (/</.test(words) ? words : window.thornswoodTheme.title(words)) + '</button>'; }
   function doing(verb, words, look, n) { return btn(words, 'data-do="' + verb + '"' + (n == null ? '' : ' data-n="' + esc(n) + '"'), look); }
   function coins(n) { return (Math.floor(Number(n)) || 0).toLocaleString('en-US') + ' gold'; }
 
@@ -489,7 +490,7 @@
   function railHtml(b) {
     var biz = b.submit || [], open = (b.wall || []);
     function go(name, words, count) {
-      return btn(words + (count ? ' <em>' + count + '</em>' : ''), 'data-section="' + name + '" data-focus-key="' + name + '"');
+      return btn(window.thornswoodTheme.title(words) + (count ? ' <em>' + count + '</em>' : ''), 'data-section="' + name + '" data-focus-key="' + name + '"');
     }
     function under(words, list) { return list ? '<span class="lbl">' + esc(words) + '</span>' + list : ''; }
     var hauls = open.filter(function (r) { return r.haul && !r.taken; }).length;
@@ -508,7 +509,7 @@
       btn('Close', 'data-do="close" data-focus-key="close"', 'shut');
   }
 
-  function heading(words) { return '<h3>' + esc(words) + '</h3>'; }
+  function heading(words) { return '<h3>' + esc(window.thornswoodTheme.title(words)) + '</h3>'; }
   function backRow(more, words) { return '<div class="row"><span class="sp"></span>' + doing('back', words || 'Back') + (more || '') + '</div>'; }
   function table(heads, rows, none) {
     return rows.length ? '<table><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>' :
@@ -536,7 +537,7 @@
   */
   function addressee(id, label, value, list) {
     return pick(id, label, value, [['', 'Who it is for']].concat(list.filter(function (o) { return o && Number(o.pid) > 0; }).map(function (o) {
-      var name = String(o.name || 'somebody');
+      var name = String(o.name || 'Somebody');
       var twin = list.some(function (x) { return x !== o && String((x && x.name) || '') === name; });
       return [String(o.pid), name + (twin ? ', profile ' + o.pid : '')];
     })));
@@ -595,7 +596,7 @@
         ].concat(body && jobOpen[key] ? ['<tr data-row-key="' + esc(key) + 't"><td colspan="4" class="words">' + esc(j.text) + '</td></tr>'] : []);
       })), 'None.') : table(['Job', 'Taken by', 'Reward', ''], (b.posted || []).map(function (j) {
         var row = rowOf(b, j.n);
-        return tr('m' + j.n, [esc(j.title), j.taken ? esc(j.taken) : '<span class="faint">nobody yet</span>', esc(j.reward),
+        return tr('m' + j.n, [esc(j.title), j.taken ? esc(j.taken) : '<span class="faint">Nobody yet</span>', esc(j.reward),
           j.taken && !j.haul && !j.letter ? doing('paid', 'Say it is done', 'small main', j.n) : row && mayDown(b, row) ? doing('unpin', 'Take it down', 'small bad', j.n) : '']);
       }), 'None.')) + backRow('', 'Close');
     },
@@ -644,7 +645,7 @@
     },
     bounties: function (b) {
       return heading('Taken bounties') + table(['Bounty', 'Taken by', 'Written reward', ''], (b.wall || []).filter(function (r) { return r.wanted && r.taken; }).map(function (r) {
-        return tr('b' + r.n, [esc(r.title), r.held ? 'you' : esc(r.taken), esc(r.reward),
+        return tr('b' + r.n, [esc(r.title), r.held ? 'You' : esc(r.taken), esc(r.reward),
           maySettle(b, r) ? '<span class="row">' + doing('paid', 'Settled', 'small main', r.n) + doing('reopen', 'Put it back up', 'small bad', r.n) + '</span>' : '']);
       }), 'None.') + backRow('', 'Close');
     },
@@ -672,8 +673,8 @@
     },
     move: function (b) {
       return heading('Move the board') + '<div class="row"><span class="dim">To</span><span>Where you stand</span></div>' +
-        '<div class="row" style="justify-content:center">' + btn('<span class="kc">Q</span> Turn left', 'data-do="rotate" data-angle="-15"') +
-        '<div class="dial"><i id="' + ID + '-needle" style="transform:rotate(' + rotation + 'deg)"></i></div>' + btn('Turn right <span class="kc">E</span>', 'data-do="rotate" data-angle="15"') + '</div>' +
+        '<div class="row" style="justify-content:center">' + btn('<span class="kc">Q</span> Turn Left', 'data-do="rotate" data-angle="-15"') +
+        '<div class="dial"><i id="' + ID + '-needle" style="transform:rotate(' + rotation + 'deg)"></i></div>' + btn('Turn Right <span class="kc">E</span>', 'data-do="rotate" data-angle="15"') + '</div>' +
         '<div class="row" style="justify-content:center"><span class="dim">Facing</span><b id="' + ID + '-angle">' + rotation + '°</b><span class="dim">Shift turns by 1°</span></div>' +
         (b.staff ? area('move-reason', 'Reason for moving the board', '', 200, 'Reason, kept in the staff record') : '') + saidLine() + backRow(doing('moveboard', 'Put it here', 'main go'));
     }
@@ -727,7 +728,8 @@
     // A paper that has come down, or an office no longer held, leaves its sheet with nothing on it.
     var inside = sheet ? SHEETS[sheet](b) : '';
     if (!inside) { sheet = ''; }
-    put(part('over'), inside ? '<div class="over"><div class="sheet" data-row-key="' + sheet + (sheet === 'read' ? reading : '') + '">' + inside + '</div></div>' : '');
+    put(part('over'), inside ? K.sheet('class="sheet" data-row-key="' + sheet + (sheet === 'read' ? reading : '') + '"', inside) : '');
+    K.ringed(part('over'));
     filterPapers();
     rememberSubmissions();
     showSubmissionStatus();

@@ -100,10 +100,10 @@
   function day(at) { return new Date(Number(at) || 0).toLocaleDateString([], { day: 'numeric', month: 'short' }); }
   function when(at) { return new Date(Number(at) || 0).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
   function button(verb, words, kind, more) {
-    return '<button type="button" class="btn' + (kind ? ' ' + kind : '') + '" data-focus-key="' + verb + '" data-do="' + verb + '"' + (more || '') + '>' + words + '</button>';
+    return '<button type="button" class="btn' + (kind ? ' ' + kind : '') + '" data-focus-key="' + verb + '" data-do="' + verb + '"' + (more || '') + '>' + window.thornswoodTheme.title(words) + '</button>';
   }
   function twice(verb, words, sure) { return button(verb, armed === verb ? 'Press again to ' + sure : words, 'bad'); }
-  function kv(pairs) { return '<div class="kv">' + pairs.map(function (p) { return '<b>' + p[0] + '</b><span>' + p[1] + '</span>'; }).join('') + '</div>'; }
+  function kv(pairs) { return '<div class="kv">' + pairs.map(function (p) { return '<b>' + window.thornswoodTheme.title(p[0]) + '</b><span>' + p[1] + '</span>'; }).join('') + '</div>'; }
   function due(d) { return Number(d.due) > Date.now() ? K.until(Number(d.due) - Date.now(), 'dhms') : '<span class="bad">Due now</span>'; }
   function tabs(list) {
     return '<div class="tabs">' + list.map(function (t) {
@@ -161,7 +161,7 @@
       };
       return '<div class="cols"><div><h3>Looked</h3>' + list(false, 'Nobody yet.') + '</div><div><h3>Sold</h3>' + list(true, 'Nothing sold yet.') + '</div></div>';
     }
-    return kv([['Place', esc(d.place)], ['Lines', lines.length + ' / ' + esc(d.max || 24)], ['Given by', esc(d.givenBy || 'the Steward')], ['Last opened', day(d.last)], ['Kept until', day(d.until)],
+    return kv([['Place', esc(d.place)], ['Lines', lines.length + ' / ' + esc(d.max || 24)], ['Given by', esc(d.givenBy || 'The Steward')], ['Last opened', day(d.last)], ['Kept until', day(d.until)],
       ['Rent', d.rent ? esc(d.rent) + ' gold a week' : 'None'],
       ['Tax', d.tax ? esc(d.tax) + '% of each sale in gold' : 'None']].concat(d.rent ? [['Rent due in', due(d)]] : [])) +
       '<div class="row">' + (d.rent && Number(d.due) <= Date.now() ? button('payrent', 'Pay ' + esc(d.rent) + ' gold', 'main') : '') + twice('letgo', 'Let the stall go', 'let it go') + '</div>';
@@ -174,7 +174,7 @@
         .concat(d.steward && d.rent ? [['Rent due in', due(d)]] : []));
     }
     if (d.steward) {
-      if (d.free) { out += '<h3>Give this stall</h3><div class="row"><input id="' + ID + '-who" class="in wide" aria-label="Character name" placeholder="Name">' + button('give', 'Give', 'main') + '</div>'; }
+      if (d.free) { out += '<h3>Give This Stall</h3><div class="row"><input id="' + ID + '-who" class="in wide" aria-label="Character name" placeholder="Name">' + button('give', 'Give', 'main') + '</div>'; }
       out += '<div class="row"><span class="lbl">Rent</span><input id="' + ID + '-rent" class="in num" type="number" min="0" value="' + esc(d.rent || 0) + '" aria-label="Weekly gold rent"><span>gold a week</span>' + button('setrent', 'Set rent', 'small') + '</div>';
     }
     return out + (d.officer ? '<div class="row">' + twice('end', 'End this claim', 'end it') + '</div>' : '');
@@ -191,7 +191,7 @@
     if (d.said) { out += '<div class="said" role="status">' + esc(d.said) + '</div>'; }
     if (d.mine) {
       if (d.until - Date.now() < 2 * 86400000) { out += '<div class="err">Lapses ' + esc(day(d.until)) + '</div>'; }
-      out += tabs([['on', 'On your stall<em>' + lines.length + ' / ' + esc(d.max || 24) + '</em>'], ['lay', 'Lay out'], ['visitors', 'Visitors and sales'], ['stall', 'The stall']]);
+      out += tabs([['on', 'On Your Stall<em>' + lines.length + ' / ' + esc(d.max || 24) + '</em>'], ['lay', 'Lay Out'], ['visitors', 'Visitors and Sales'], ['stall', 'The Stall']]);
       out += '<div class="stack" data-row-key="tab:' + esc(tab) + '">' + keeperPage(d) + '</div>';
     } else {
       if (d.free) { out += '<div class="row"><span class="dim">Free</span> <span class="tag">Given by the Steward</span></div>'; }

@@ -1005,7 +1005,10 @@ if (Test-Path -LiteralPath $rp) {
     $dropDoc = Join-Path $repoRoot 'records\collection-dropped.json'
     if (Test-Path -LiteralPath $dropDoc -PathType Leaf) {
       $dd = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($dropDoc)) $dropDoc
-      if ([string]$dd.collection -eq $store.Slug -and [string]$dd.revision -eq [string]$store.Revision) { $mayDrop = @(@($dd.dropped) | ForEach-Object { [string]$_.name } | Where-Object { $_ }) }
+      # A plugin whose items are swapped in the saves (becomes, #9569) goes
+      # only by the deploy agent's Deployment, which swaps them while the
+      # server is stopped; by hand it would drop them instead.
+      if ([string]$dd.collection -eq $store.Slug -and [string]$dd.revision -eq [string]$store.Revision) { $mayDrop = @(@($dd.dropped) | Where-Object { -not $_.PSObject.Properties['becomes'] } | ForEach-Object { [string]$_.name } | Where-Object { $_ }) }
     }
     $drop = Test-ThornswoodLoadOrderDrop ([pscustomobject]@{ loadOrder = @($boxContent.Order) }) ([pscustomobject]@{ loadOrder = $recordOrder }) $mayDrop
     foreach ($l in $drop.Said) { Write-Host ('  ' + $l) -ForegroundColor Yellow }

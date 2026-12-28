@@ -89,7 +89,7 @@ const scalePath = path.join(UI, 'thornswood-scale.js');
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
 const sources = {
   bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
-  theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')),
+  theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), icons: C.fileUrl(path.join(UI, 'thornswood-icons.js')),
   scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
   kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')),
   panels: {}
@@ -102,7 +102,7 @@ sources.under = { 'thornswood-creation.js': ['thornswood-skills.js'].concat(requ
    frame of its own, measured once drawn. */
 function expression() {
   return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
-    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', theme: readText(AT.theme), kit: readText(AT.kit), panels: {} };
+    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', theme: readText(AT.theme) + '\n' + readText(AT.icons), kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
@@ -210,8 +210,8 @@ async function main() {
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);
   const scale = fs.existsSync(scalePath) ? read(scalePath) : '';
   // A size in vw or vh inside a box is wrong by the scale (thornswood-scale.js, THE SCREEN IN A BOX'S OWN PIXELS).
-  // The loot and carcass boxes go out for the game's own menus (#10249); the character choice's own size is in #10377.
-  const plain = fs.readdirSync(UI).filter((f) => /^thornswood-(?!loot|carcass|select).*\.js$/.test(f)).filter((f) =>
+  // The loot box goes out for the game's own menus (#10249); the character choice's own size is in #10377.
+  const plain = fs.readdirSync(UI).filter((f) => /^thornswood-(?!loot|select).*\.js$/.test(f)).filter((f) =>
     read(path.join(UI, f)).split('\n').some((l) => /\.panel\{/.test(l) && /[^,]\b\d+v[wh]\b/.test(l.replace(/var\(--s[wh],100v[wh]\)/g, ''))));
   yes('D no box says its own size in vw or vh', !plain.length, plain.join(', '));
   yes('D the page\'s choices are the front\'s', /var TEXT_CHOICES = \[85, 100, 115, 130, 150\];/.test(scale));

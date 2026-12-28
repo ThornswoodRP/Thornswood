@@ -251,9 +251,18 @@ function Get-ThornswoodRunnerSteps($Chain) {
   box builds, and with the step left the gamemode did not start for want of
   NPC_NAMES.json. What it writes still counts as of an older source.
   Rebuild-RunnerTables.ps1 runs Run, and Get-ThornswoodStaleInputs counts on
-  it, so the two cannot disagree.
+  it, so the two cannot disagree. Stale is every table of an older source,
+  with why (Get-ThornswoodStaleWrites).
+
+  A game step reads the plugins too, in the load order the records make
+  (Get-ThornswoodContentOrder reads them, $order below): a change to
+  one of those records leaves every game step's table of the old plugins.
+  Revision 7 of the collection took 36 plugins out through
+  records\collection-dropped.json (#9569), and the gate held the gamemode
+  to the old harvests.json, which still had their records.
 #>
 function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed, [string[]]$Held = $null) {
+    $order = @('records/collection.json', 'records/collection-plugins.json', 'records/load-order.json', 'records/collection-dropped.json')
     $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
     $names = { param($Step, [string[]]$Keys) @($Keys | ForEach-Object { @($Step[$_]) } | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
     $stale = [ordered]@{}
@@ -263,6 +272,7 @@ function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed, [string[]]$Held = 
             foreach ($c in $Changed) { if (& $meets $src $c) { $hit = $c; break } }
             if ($hit) { break }
         }
+        if (-not $hit) { foreach ($c in $Changed) { if ($order -ccontains $c) { $hit = $c + ', the load order it reads the plugins in'; break } } }
         if (-not $hit) { continue }
         foreach ($w in (& $names $b @('writes'))) {
             if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
@@ -284,7 +294,7 @@ function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed, [string[]]$Held = 
             if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} was left to build from' -f $w, [string]$s['tool'] }
         }
     }
-    return [pscustomobject]@{ Run = $run; Left = $left; New = $new }
+    return [pscustomobject]@{ Run = $run; Left = $left; New = $new; Stale = $stale }
 }
 
 # The chain's inputs (-Paths) that differ between commit -Built and HEAD.
@@ -311,6 +321,22 @@ function Get-ThornswoodStaleInputs([string]$Repo, [string]$Tool, [string]$Built)
     $plan = Get-ThornswoodRunnerPlan $chain (Get-ThornswoodChangedInputs $Repo $Built $all)
     $again = [string[]]@($plan.Run | ForEach-Object { [string]$_['tool'] })
     return , [string[]]@((Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool -Without $again).Paths)
+}
+
+<#
+  The tables of the build -Built (a commit) that are of an older source on a
+  gate runner, each with why: what a game step builds from a source changed
+  since that commit (its tool, a file it reads, or the load order), and what
+  a runner step left as the build's reads (Get-ThornswoodRunnerPlan). The
+  gate's pick holds back a harness that opens one of these and reads
+  anything the change changed (Affected-Harnesses.js staleChecks), as the
+  merge queue runs it over the build of the merge itself.
+#>
+function Get-ThornswoodStaleWrites([string]$Repo, [string]$Tool, [string]$Built) {
+    $all = (Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool).Paths
+    $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
+    $plan = Get-ThornswoodRunnerPlan $chain (Get-ThornswoodChangedInputs $Repo $Built $all)
+    return , [string[]]@($plan.Stale.Keys | ForEach-Object { [string]$_ })
 }
 
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
