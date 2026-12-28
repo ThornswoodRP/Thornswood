@@ -1948,7 +1948,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // Â§5.5.3: the reply carries identical application bytes.
+            // §5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
