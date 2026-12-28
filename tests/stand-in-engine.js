@@ -168,6 +168,8 @@ const ENGINE = {
   setServerMadeNpcPlacements: nothing,
   sheatheNpcWeapon: nothing,
   staggerNpc: no,
+  damageActor: no,
+  standStill: nothing,
   stopNpcMovement: nothing,
   updateNpcMovement: nothing,
 

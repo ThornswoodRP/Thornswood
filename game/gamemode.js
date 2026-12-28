@@ -16518,6 +16518,24 @@ function raceEdidOf(actorId) {
   return row ? String(row.e || '') : '';
 }
 
+/** The warriors a kill is shared by: the killer and whoever had a part in it,
+ *  each once, who are people in the world and hold a half. */
+function warriorsIn(killer, helpers) {
+  const ch = globalThis.__thornswoodCharacter;
+  if (!ch || !ch.stateOf) { return []; }
+  return [killer].concat(helpers).filter(function (id, i, all) {
+    if (!id || all.indexOf(id) !== i) { return false; }
+    try {
+      if (!(Number(mp.get(id, 'profileId')) > 0) || !mp.get(id, 'isOnline')) { return false; }
+      const st = ch.stateOf(id);
+      return !!st && st.prof === 'warrior' && !!st.half;
+    } catch (e) {
+      log('could not ask whether', id.toString(16), 'is a warrior:', e);
+      return false;
+    }
+  });
+}
+
 /** How many pieces killing this actor is worth to a warrior. */
 function killPieces(actorId) {
   let base = '';
@@ -16763,16 +16781,18 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       placed pays each time it is back, and it is back no sooner than its
       own return time, which is the limit on a camp the same as on a vein.
 
+      EVERYBODY IN THE FIGHT SHARES (Patrick's A on bulwark-ranks, 27 Dec
+      2026: "If you hit it, or it hit your block, in the last minute, you get
+      your part of the kill when it dies"). The pieces are split between the
+      warriors in it, rounded up, so holding three bandits for the archers
+      behind you climbs like killing them does. helpersOf, combat-blows.ts.
+
     It goes through creditWork like every other verb, so the tiredness drain
     and the party bonus apply and every ceiling in the rulebook still holds.
   */
   try {
     var kid = Number(killerId) || 0;
-    if (kid && kid !== actorId) {
-      var deadIsPerson = 0;
-      try { deadIsPerson = Number(mp.get(actorId, 'profileId')) > 0; } catch (e) { deadIsPerson = false; }
-      var killerIsPerson = 0;
-      try { killerIsPerson = Number(mp.get(kid, 'profileId')) > 0; } catch (e) { killerIsPerson = false; }
+    if (npcDeath) {
       // The marker every /spawn writes, { run, keep } (#2623, #3265), read
       // here rather than through a helper so the kill needs nothing but mp.
       var commanded = null;
@@ -16782,24 +16802,27 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       // that comes back would otherwise be credit on a loop.
       var deadIsPet = false;
       try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
-      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
-        var ch = globalThis.__thornswoodCharacter;
-        var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
-        if (st && st.prof === 'warrior' && st.half && !staffSpawned) {
-          // As many pieces as the body was hard (killPieces, over this
-          // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
-          // body carried staying in the pack is the hunt, not a piece more.
-          var raised = creditWork(kid, st.half, killPieces(actorId));
+      var fight = globalThis.__thornswoodBlows;
+      var ch = globalThis.__thornswoodCharacter;
+      var warriors = (staffSpawned || deadIsPet) ? []
+        : warriorsIn(kid, (fight && fight.helpersOf) ? fight.helpersOf(actorId) : []);
+      // As many pieces as the body was hard (killPieces, over this handler,
+      // #1386): a chicken is 1 and a dragon 16. Whatever the body carried
+      // staying in the pack is the hunt, not a piece more.
+      var part = warriors.length ? Math.ceil(killPieces(actorId) / warriors.length) : 0;
+      warriors.forEach(function (who) {
+        try {
+          var raised = creditWork(who, ch.stateOf(who).half, part);
           // A Dwemer machine's scrap goes to the Warrior with the kill
           // (warriorSpoilsFor, over this handler, #8415).
-          var took = warriorSpoilsFor(kid, actorId);
+          var took = who === kid ? warriorSpoilsFor(kid, actorId) : '';
           var saying = [raised, took].filter(function (x) { return !!x; }).join(' ');
           if (saying) {
-            notify(kid, saying);
-            say(kid, saying);
+            notify(who, saying);
+            say(who, saying);
           }
-        }
-      }
+        } catch (e) { log('could not count a kill for', who.toString(16) + ':', e); }
+      });
     }
   } catch (e) {
     log('could not count a kill for', (killerId || 0).toString(16) + ':', e);
@@ -53387,7 +53410,7 @@ module.exports = {
     for (var i = 0; i < keep.length; i++) {
       var row = keep[i];
       if (!row || !row[0]) continue;
-      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8] };
+      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8], boss: !!((Number(row[11]) || 0) & 4) };
     }
     return places;
   }
@@ -53402,6 +53425,12 @@ module.exports = {
       try { source = String(mp.getDescFromId(actorId) || ''); } catch (e2) { source = ''; }
     }
     return placeMap()[source.toLowerCase()] || null;
+  }
+
+  /* The boss of its room (the catalogue's flag 4, bossesIn above). */
+  function isBoss(actorId) {
+    var row = placeOf(actorId);
+    return !!row && row.boss;
   }
 
   function isCampEnemy(row) {
@@ -53927,6 +53956,7 @@ module.exports = {
     command: command,
     LOOT_PROPERTY: LOOT_PROPERTY,
     bossesIn: bossesIn,
+    isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,
@@ -68590,7 +68620,7 @@ return module.exports;
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -69377,20 +69407,24 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     staggerNpc, on the machine that hosts it. Plant refuses this stagger, and
     so does Unshakeable while the person blocks (#1385).
   */
+  /* Answers whether it staggered. */
   function staggerOf(target) {
-    if (deadOf(target)) return;
-    if (!personOf(target)) {
-      try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
-      return;
-    }
-    var rec = onOf(target, false);
-    if (rec && rec.plant && rec.plant > now()) { return; }
-    if (unshaken(target)) { return; }
+    if (deadOf(target)) { return false; }
     try {
+      if (!personOf(target)) { return mp.staggerNpc(target); }
+      if (steadfast(target)) { return false; }
       mp.callPapyrusFunction('global', 'Debug', 'SendAnimationEvent', null, [selfOf(target), 'staggerStart']);
+      return true;
     } catch (e) {
       mlog('could not stagger', target.toString(16) + ':', e);
+      return false;
     }
+  }
+
+  /* Whether Plant or Unshakeable keeps this person where they stand now. */
+  function steadfast(target) {
+    var rec = onOf(target, false);
+    return !!(rec && rec.plant && rec.plant > now()) || unshaken(target);
   }
 
   /*
@@ -69412,7 +69446,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       return false;
     }
     // The perks block's own line, "perks: Unshakeable fired for <actor>".
-    if (pk.fired) { pk.fired(target, 'unshakeable', '(a Break or Wreck, while blocking)'); }
+    if (pk.fired) { pk.fired(target, 'unshakeable', '(while blocking)'); }
     return true;
   }
 
@@ -69461,6 +69495,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     MANEUVERS: MANEUVERS, ORDER: ORDER, WOVEN: WOVEN, wovenArmour: wovenArmour, BLOCK: BLOCK,
     held: held, takenOn: takenOn, whyNot: whyNot, mostStamina: mostStamina, engineMost: engineMost,
     use: use, effects: effects, view: view, blow: blow, tick: tick,
+    staggerOf: staggerOf, steadfast: steadfast,
     state: ST
   };
   mlog('ready:', ORDER.length, 'maneuvers');
@@ -69482,6 +69517,12 @@ mp.onBlow = guard('onBlow', function (targetId, aggressorId, source, info) {
   var mv = globalThis.__thornswoodManeuvers;
   if (mv && mv.blow) {
     try { change += mv.blow(targetId, aggressorId, info); } catch (e) { log('maneuvers: the blow threw:', e); }
+  }
+  // Last, on what the two above made of it: staggers, bleeding axes and tired
+  // swings, in the combat blows block.
+  var more = globalThis.__thornswoodBlows;
+  if (more && more.blow) {
+    try { change += more.blow(targetId, aggressorId, source, info, change); } catch (e) { log('blows: the blow threw:', e); }
   }
   if (change !== 0) { mp.set(targetId, 'blowDamage', Math.max(0, info.damage + change)); }
 });
@@ -69532,6 +69573,283 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
 // ==== end thornswood warrior maneuvers ====
 
 
+// ==== thornswood combat blows ====
+/*
+  WHAT A BLOW DOES BESIDE ITS DAMAGE (#9823).
+
+  Patrick's answers of 27 Dec 2026 on combat (docs\DECIDED.md, "Combat"):
+  a shield bash staggers anything up to a bear and a power attack does it one
+  time in three; giants and mammoths throw a person down, a bear and a troll's
+  heavy swing stagger one; a perfect block staggers who struck; an axe leaves
+  an enemy bleeding for a few seconds; and a swing with no stamina left does
+  half. mp.onBlow (warrior-maneuvers.ts) asks blow() last, once the perks and
+  the maneuvers have said what they change, so what this halves is the whole
+  blow and what this calls a killing blow is one.
+
+  WHO IS TOO BIG. The warrior's own kill table (WARRIOR_KILL, event-handlers.ts)
+  already ranks every race in the load order by how hard it is, and a bear is
+  worth 4 pieces. Whatever is worth more (a giant, a mammoth, a dragon, a
+  dragon priest, a centurion, a lurker, a werewolf) is staggered by Break and
+  Wreck only, and so is the boss of a dungeon room, whatever its race.
+
+  WHO STAGGERS WHOM. The same rule both ways: a person's bash and an enemy's
+  are one rule, and between two people it is the same again. Plant refuses
+  every one of them, and Unshakeable does while the person blocks (staggerOf
+  in the maneuvers block). Break and Wreck do not come through here: they work
+  on the big ones, every time, and wait for nothing.
+
+  IN MEMORY ONLY, on globalThis, so a hot reload keeps it: nothing here lasts
+  longer than a minute.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+
+  function blog() {
+    console.log('[thornswood blows] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function hex(id) { return Number(id).toString(16); }
+
+  var RULES = {
+    big: 5,               // kill pieces from which only Break and Wreck stagger (a bear is 4)
+    powerOneIn: 3,        // a power attack staggers one time in this many
+    restMs: 4000,         // before the same body can be staggered again
+    tiredBelow: 1,        // stamina points when the swing began
+    tiredShare: 0.5,      // what such a swing keeps
+    tiredLineMs: 30000,   // the line that says so, no more often than this
+    axeShare: 0.03,       // of the blow, each second an axe's wound bleeds
+    axeSeconds: 5,
+    helpMs: 60000,        // how long a blow counts as part of a kill
+    fistMs: 1000          // the last blow, and the fall it caused
+  };
+  var FISTS = 0x1f4;
+
+  var ST = g.__thornswoodBlowState || (g.__thornswoodBlowState = {});
+  if (!ST.rest) { ST.rest = {}; }       // body -> when it can be staggered again
+  if (!ST.bleeds) { ST.bleeds = {}; }   // enemy -> { by, each, left }
+  if (!ST.helped) { ST.helped = {}; }   // enemy -> { person: when }
+  if (!ST.last) { ST.last = {}; }       // person -> { by, fists, at }, the last blow on them
+  if (!ST.fights) { ST.fights = {}; }   // person -> { with, at }, the last blow with a person
+  if (!ST.told) { ST.told = {}; }       // person -> when they were told they are tired
+
+  function now() { return Date.now(); }
+  function read(id, what) {
+    try { return mp.get(id, what); }
+    catch (e) { blog('could not read', what, 'of', hex(id) + ':', e); return null; }
+  }
+  function personOf(id) { return Number(read(id, 'profileId')) > 0; }
+  function outOfIt(id) {
+    var down = read(id, 'thornswoodDown');
+    return read(id, 'isDead') !== false || !!(down && down.down);
+  }
+
+  /* The kill table's line for a body's race: { kind, pieces }. */
+  var lines = null;
+  function lineOf(id) {
+    if (!lines) {
+      lines = {};
+      WARRIOR_KILL.kinds.concat(WARRIOR_KILL.unnamed).forEach(function (row) {
+        row[2].forEach(function (race) { lines[String(race).toLowerCase()] = { kind: row[0], pieces: row[1] }; });
+      });
+    }
+    var race = String(raceEdidOf(id) || '').toLowerCase();
+    return has(lines, race) ? lines[race] : { kind: '', pieces: WARRIOR_KILL.fallback };
+  }
+  function tooBig(id) {
+    if (lineOf(id).pieces >= RULES.big) { return true; }
+    var dungeons = g.__thornswoodDungeonLoot;
+    return !!(dungeons && dungeons.isBoss && dungeons.isBoss(id));
+  }
+
+  /* Out of a fight, too big or staggered a moment ago: nothing moves it. */
+  function steady(target) {
+    return outOfIt(target) || (ST.rest[target] || 0) > now() || (!personOf(target) && tooBig(target));
+  }
+
+  /*
+    STAGGERED, when the size and the rest allow it and nothing refuses it.
+    Answers whether it happened. byId is only for the log and may be 0.
+  */
+  function stagger(targetId, byId, how) {
+    var target = Number(targetId) || 0;
+    var M = g.__thornswoodManeuvers;
+    if (!target || !M || steady(target) || !M.staggerOf(target)) { return false; }
+    ST.rest[target] = now() + RULES.restMs;
+    blog(hex(target), 'staggered by', hex(byId || 0), how || '');
+    return true;
+  }
+
+  /*
+    THROWN DOWN. A person's own game drops their body to the ground and gets
+    it up again, about two seconds, and everybody else's plays the fall and
+    the getting up as the animations they are (the client's Ragdoll and
+    GetUpBegin). Nothing pushes the body anywhere, so everybody sees it in the
+    same place. An enemy is staggered instead: its body is drawn by every game
+    near it, and each would lay it somewhere else.
+  */
+  function throwDown(targetId, byId) {
+    var target = Number(targetId) || 0;
+    if (!target) { return false; }
+    if (!personOf(target)) { return stagger(target, byId, '(thrown)'); }
+    var M = g.__thornswoodManeuvers;
+    if (!M || steady(target) || M.steadfast(target)) { return false; }
+    var self = { type: 'form', desc: mp.getDescFromId(target) };
+    try { mp.callPapyrusFunction('method', 'ObjectReference', 'PushActorAway', self, [self, 0]); }
+    catch (e) { blog('could not throw', hex(target), 'down:', e); return false; }
+    ST.rest[target] = now() + RULES.restMs;
+    blog(hex(target), 'thrown down by', hex(byId || 0));
+    return true;
+  }
+
+  /* What the blow itself does to the balance of who took it, or of who
+     struck it when the block was a perfect one. */
+  function balance(target, by, kind, info, kills) {
+    if (info.spell) { return; }
+    if (info.perfect) {
+      if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
+      return;
+    }
+    if (info.blocked || kills || !(info.damage > 0) || kind === 'bow') { return; }
+    if (!personOf(by)) {
+      var beast = lineOf(by).kind;
+      if (beast === 'giant' || beast === 'mammoth') { throwDown(target, by); return; }
+      if (beast === 'bear' || (beast === 'troll' && info.power)) { stagger(target, by, '(' + beast + ')'); return; }
+    }
+    if (info.bash) { stagger(target, by, '(a bash)'); }
+    else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
+  }
+
+  /* A swing that began with nothing left. A bash is no swing and a bow has
+     its own draw. */
+  function tired(by, kind, info) {
+    if (kind !== 'melee' || info.bash || !(info.stamina < RULES.tiredBelow)) { return false; }
+    if (now() - (ST.told[by] || 0) >= RULES.tiredLineMs) {
+      ST.told[by] = now();
+      notify(by, 'You are out of stamina, so your blows do half.');
+    }
+    return true;
+  }
+
+  /*
+    WHO HAD A PART IN IT. An enemy's kill is shared by every warrior who hit
+    it, or whose block it hit, in the last minute (Patrick's A on
+    bulwark-ranks). mp.onDeath asks helpersOf.
+  */
+  function noteHelp(enemy, person) {
+    if (!has(ST.helped, enemy)) { ST.helped[enemy] = {}; }
+    ST.helped[enemy][person] = now();
+  }
+  function helpersOf(enemy) {
+    var all = ST.helped[enemy] || {};
+    var since = now() - RULES.helpMs;
+    return Object.keys(all).filter(function (id) { return all[id] >= since; }).map(Number);
+  }
+
+  /*
+    ONE HIT, from mp.onBlow: the health points to add, after the perks and the
+    maneuvers changed it by change. info is the engine's (fork BlowEvent.h).
+  */
+  function blow(targetId, aggressorId, source, info, change) {
+    var target = Number(targetId) || 0;
+    var by = Number(aggressorId) || 0;
+    if (!target || !by || by === target || !info || !(info.health > 0)) { return 0; }
+    if (!(info.damage > 0) && !(info.stopped > 0)) { return 0; }
+    var onPerson = personOf(target), byPerson = personOf(by);
+    if (!onPerson && !byPerson) { return 0; }
+    var perks = g.__thornswoodPerks;
+    var kind = info.spell ? 'spell' : (perks && perks.kindOf ? perks.kindOf(source) : '');
+    var lands = Math.max(0, info.damage + change);
+    var add = 0;
+    if (byPerson && lands > 0 && tired(by, kind, info)) {
+      add = -lands * (1 - RULES.tiredShare);
+      lands += add;
+    }
+    var kills = lands >= info.health;
+
+    if (onPerson && lands > 0) {
+      // A werewolf's claws and a vampire lord's are not fists.
+      var fists = byPerson && source === FISTS && !info.bash && lineOf(by).pieces < RULES.big;
+      ST.last[target] = { by: by, fists: fists, at: now() };
+    }
+    if (onPerson && byPerson) {
+      ST.fights[target] = { with: by, at: now() };
+      ST.fights[by] = { with: target, at: now() };
+    }
+    if (byPerson && !onPerson && lands > 0) {
+      noteHelp(target, by);
+      if (kind === 'melee') { hold(target, by); }
+      if (kind === 'melee' && !info.bash && !kills) { axe(target, by, source, lands); }
+    }
+    if (onPerson && !byPerson && info.blocked) { noteHelp(by, target); }
+
+    balance(target, by, kind, info, kills);
+    return add;
+  }
+
+  /* A Bulwark's blow draws the enemy to them: whom an enemy fights is the
+     server NPCs' own business, so they are told (npc-server-runtime.ts). */
+  function hold(enemy, person) {
+    var npcs = g.__thornswoodNpcHold, ch = g.__thornswoodCharacter;
+    if (!npcs || !npcs.hit || !ch || !ch.stateOf) { return; }
+    var st = ch.stateOf(person);
+    if (st && st.half === 'bulwark') { npcs.hit(enemy, person); }
+  }
+
+  /*
+    AN AXE LEAVES AN ENEMY BLEEDING: 3% of the blow each second for five
+    seconds, 15% of it in all. A new wound starts the five
+    seconds again and keeps the deeper of the two. On a person an axe opens a
+    cut instead (injury-and-disease.ts), which they have to see to.
+  */
+  function axe(target, by, source, lands) {
+    var hurt = g.__thornswoodHurt;
+    if (!hurt || !hurt.weaponKind || hurt.weaponKind(source) !== 'axe') { return; }
+    var was = ST.bleeds[target];
+    ST.bleeds[target] = { by: by, each: Math.max(was ? was.each : 0, lands * RULES.axeShare), left: RULES.axeSeconds };
+  }
+  function tick() {
+    Object.keys(ST.bleeds).forEach(function (id) {
+      var b = ST.bleeds[id];
+      b.left--;
+      var alive = false;
+      // The aggressor's own doing, so a death by it is their kill.
+      try { alive = mp.damageActor(Number(id), b.each, b.by); }
+      catch (e) { blog('could not bleed', hex(id) + ':', e); }
+      if (!alive || b.left <= 0) { delete ST.bleeds[id]; }
+    });
+    var t = now();
+    forget(ST.rest, function (until) { return until <= t; });
+    forget(ST.last, function (r) { return t - r.at > RULES.helpMs; });
+    forget(ST.fights, function (r) { return t - r.at > RULES.helpMs; });
+    forget(ST.told, function (at) { return t - at > RULES.tiredLineMs; });
+    forget(ST.helped, function (all) {
+      forget(all, function (at) { return t - at > RULES.helpMs; });
+      return !Object.keys(all).length;
+    });
+  }
+  function forget(map, old) {
+    Object.keys(map).forEach(function (k) { if (old(map[k])) { delete map[k]; } });
+  }
+
+  /* Whether somebody's fall now is a person's fist's doing (goDown). */
+  function byFists(target, killerId) {
+    var last = ST.last[target];
+    return !!last && last.fists && last.by === Number(killerId) && now() - last.at <= RULES.fistMs;
+  }
+  /* The person somebody last traded blows with, and when: { with, at } or null. */
+  function fightOf(person) { return ST.fights[person] || null; }
+
+  if (g.__thornswoodBlowTimer) { clearInterval(g.__thornswoodBlowTimer); }
+  g.__thornswoodBlowTimer = setInterval(guard('blowTick', tick), 1000);
+
+  g.__thornswoodBlows = {
+    RULES: RULES, blow: blow, stagger: stagger, throwDown: throwDown, helpersOf: helpersOf,
+    byFists: byFists, fightOf: fightOf, tooBig: tooBig, tick: tick, state: ST
+  };
+  blog('ready');
+})();
+// ==== end thornswood combat blows ====
 // ==== thornswood werewolf wounds ====
 /*
   WEREWOLVES HEAL FROM ANY BLOW THAT IS NOT SILVER (#9579). The designer's
@@ -91532,8 +91850,13 @@ module.exports = {
     keep is the share of their most a person is held at while down: the
     engine takes any share above nothing (DyingHealthBinding), and 1% is the
     least a health bar still shows.
+
+    KNOCKED OUT (Patrick's A on knock-out, 27 Dec 2026): when the last blow is
+    a person's fist, somebody lies still for ko.seconds and then gets up by
+    themselves at ko.health of their most. No temple, and staff are not told:
+    a brawl stays a brawl.
   */
-  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25, ko: { seconds: 30, health: 0.1 } };
   function downFor() { return minutesWord(DOWN.minutes); }
   function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
@@ -91711,6 +92034,7 @@ module.exports = {
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
       out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
                    byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      if (dn.ko === true) { out.down.ko = true; }
       // Staff holding the clock while the question is asked (#6409): left is
       // what the clock had when they held it, and it runs on from there.
       if (dn.held === true) {
@@ -91901,7 +92225,7 @@ module.exports = {
      never shows". */
   function lines(rec, now) {
     var out = [];
-    if (rec.down) { out.push('Down'); }
+    if (rec.down) { out.push(rec.down.ko ? 'Knocked out' : 'Down'); }
     var bleeding = 0, slowed = true;
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
@@ -92177,7 +92501,10 @@ module.exports = {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
-        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
+        if (rec.down && !rec.down.held && now >= rec.down.until) {
+          if (rec.down.ko) { tell(who, standUp(who, 'came to', DOWN.ko.health)); } else { wake(who); }
+          continue;
+        }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -92823,7 +93150,8 @@ module.exports = {
     return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
   }
   function sendDown(actorId, shown) {
-    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    var d = shown.down ? read(actorId) : null;
+    if (d) { shown.clock = clockOf(d); shown.ko = !!(d.down && d.down.ko); }
     try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
   }
@@ -92836,7 +93164,7 @@ module.exports = {
     var d = rec.down;
     if (!d) { return null; }
     var now = Date.now();
-    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: d.ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
   }
   /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
   function showClock(actorId) {
@@ -92861,6 +93189,7 @@ module.exports = {
       already down                   DOWN.keep, and the clock is not moved: a
                                      blow on somebody down does not kill them.
                                      A death needs a yes (death.md).
+      a person's fist did it         knocked out, for DOWN.ko.seconds.
       anybody else                   down now, for DOWN.minutes.
 
     by is the profile of whoever's blow it was, 0 for the world's (a fall, a
@@ -92880,12 +93209,21 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
+    var blows = g.__thornswoodBlows;
+    var ko = !!(by && blows && blows.byFists(actorId, killerId));
+    rec.down = { at: now, until: now + (ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN)),
+                 by: by, byName: by ? nameOf(killerId) : '' };
+    if (ko) { rec.down.ko = true; }
     if (!write(actorId, rec)) { return 0; }
     var trade = g.__thornswoodTrade;
     if (trade && trade.interrupted) { trade.interrupted(actorId); }
     showDown(actorId, true);
     redraw(actorId);
+    if (ko) {
+      hlog(actorId.toString(16), 'knocked out by profile', by);
+      tell(actorId, 'You are knocked out. You get up by yourself in ' + DOWN.ko.seconds + ' seconds.');
+      return DOWN.keep;
+    }
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
     tell(actorId, 'You are down. You can talk and crawl, but not stand, fight or cast. Somebody near you can help you up, ' +
                   'or you can drink a healing potion. If nobody comes in ' + downFor() +
@@ -92926,7 +93264,8 @@ module.exports = {
     if (!rec.down) { return { why: 'They are not down.' }; }
     if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
     var left = rec.down.left;
-    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    rec.down.until = Date.now() + left;
+    delete rec.down.held; delete rec.down.left; delete rec.down.heldBy;
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
     showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
@@ -92936,15 +93275,16 @@ module.exports = {
 
   // The native setter can return without applying a write during respawn.
   // Keep the countdown and controls held until the health readback agrees.
-  function stabilize(actorId) {
+  function stabilize(actorId, share) {
+    var least = share || DOWN.stable;
     try {
       if (mp.get(actorId, 'isDead') !== false) { return false; }
       var p = mp.get(actorId, 'percentages');
       if (!p || typeof p !== 'object') { throw new Error('vitals unavailable'); }
-      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), least),
                                        magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
       var confirmed = mp.get(actorId, 'percentages');
-      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= DOWN.stable) { return true; }
+      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= least - 0.0001) { return true; }
       throw new Error('health was not restored');
     } catch (e) {
       hlog('could not stand', actorId.toString(16), 'up:', e);
@@ -92958,10 +93298,12 @@ module.exports = {
     hlog(actorId.toString(16), 'is back up:', how);
   }
 
-  /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
-  function standUp(actorId, how) {
+  /* Stood up by a healing spell or a potion, or come to after a brawl, at
+     that share of their most (DOWN.stable when none is given). Answers the
+     line to tell them, or ''. */
+  function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return ''; }
     rec.down = null;
     if (!write(actorId, rec)) { return ''; }
     redraw(actorId);
@@ -93224,7 +93566,7 @@ module.exports = {
   function whyOf(rec) {
     var said = [];
     function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
-    if (rec.down) { add('Down'); }
+    if (rec.down) { add(rec.down.ko ? 'Knocked out' : 'Down'); }
     var w = rec.wounds;
     if (w.some(function (x) { return x.bleed && !x.cloth && !x.slow; })) { add('Bleeding'); }
     else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
@@ -93310,6 +93652,7 @@ module.exports = {
     if (what === 'giveup') {
       if (!self) { return { irrelevant: true, why: 'Only they can give up.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'You are not down.' }; }
+      if (rec.down.ko) { return { irrelevant: true, why: 'You get up by yourself in a moment.' }; }
       return { item: '', apply: function () {
         return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
       } };
@@ -93544,6 +93887,7 @@ module.exports = {
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    if (down && rec.down.ko) { down.ko = true; }
     var wounds = rec.wounds.map(function (w) { return woundRow(targetId, rec, w, self, now); });
     ['arm', 'leg'].forEach(function (limb) {
       if (!rec.crooked[limb]) { return; }
@@ -93844,7 +94188,8 @@ module.exports = {
       '      sp.printConsole("[thornswood] down: could not " + what + ": " + e);',
       '    }',
       '  }',
-      '  var HELD = ["fighting", "sneaking", "activate"];',
+      // Somebody knocked out lies still: they do not crawl either.
+      '  var HELD = ["fighting", "sneaking", "activate"].concat(v && v.ko ? ["movement"] : []);',
       // An unset storage key returns a function. The front and talking
       // plugins both need a record, even when this is the first hold (#10237).
       '  function heldControls() {',
@@ -93861,7 +94206,7 @@ module.exports = {
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
       '  function flags(free) {',
-      '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
+      '    return [!!free.movement, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
       '  }',
       '  var down = !!(v && v.down);',
       '  var pc = sp.Game.getPlayer();',
@@ -93880,7 +94225,7 @@ module.exports = {
       '  var reading = clock ? clock.n : 0;',
       '  if (st.thornswoodDownClock !== reading) {',
       '    st.thornswoodDownClock = reading;',
-      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, ko: v.ko === true, since: Date.now() } : null;',
       '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
@@ -93891,6 +94236,7 @@ module.exports = {
       '    st.thornswoodDownWhere = where;',
       '    sp.storage.thornswoodDown = down;',
       '    if (down) {',
+      '      st.thornswoodDownHeld = HELD;',
       '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
       '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
@@ -93899,8 +94245,9 @@ module.exports = {
       '    }',
       '    if (!was) { return; }',
       '    var free = {};',
+      '    HELD = st.thornswoodDownHeld || HELD;',
       '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
-      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
+      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate || free.movement) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
       '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
       '    return;',
       '  }',
@@ -103723,7 +104070,8 @@ module.exports = {
       var a = all[i];
       var rec = null;
       try { rec = H.read(a); } catch (e) { rec = null; }
-      if (!rec || !rec.down) { continue; }
+      // A brawl is no question for staff: who is knocked out gets up alone.
+      if (!rec || !rec.down || rec.down.ko) { continue; }
       var pid = profileOf(a);
       if (!pid) { continue; }
       out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),

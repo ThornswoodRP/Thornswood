@@ -9752,7 +9752,7 @@
     const c = sp.storage.thornswoodDownClock;
     if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
     const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
-    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+    return { left: left, of: c.of, heldBy: String(c.heldBy || ''), ko: c.ko === true };
   }
 
   function drawDown() {
@@ -9763,9 +9763,9 @@
     if (c && (!over || over === 'the chat panel')) {
       const s = Math.ceil(c.left / 1000);
       doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
-              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '', n: c.ko ? 'KNOCKED OUT' : 'DOWN' };
     }
-    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h, doc.n].join('|') : '';
     if (sig === downShown) { return; }
     if (T.js('(function(doc){' +
              'var d=document.getElementById("ts-down");' +
@@ -9773,7 +9773,8 @@
              'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
              'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
              'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
-             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);put("n",doc.n);' +
+             'd.querySelector("[data-d=r]").style.display=doc.n==="DOWN"?"":"none";' +
              'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
              '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
   }
@@ -9782,12 +9783,12 @@
     'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
   const DOWN_HTML =
     '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
-    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em" data-d="n"></div>' +
     '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
     '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
     '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
     '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
-    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<div data-d="r" style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
     '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
     'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
     '<span data-d="g"></span></div></div>';
@@ -9802,7 +9803,9 @@
 
   /* The treat key while you are down: pressed twice, it gives up. */
   function giveUpPress(e) {
-    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    const c = downClock();
+    // Somebody knocked out gets up alone: there is nothing to give up.
+    if (!lookMatches('Treat', e) || !c || c.ko || anyClaim() || busyMenuOpenNow()) { return false; }
     if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
     else { giveUpUntil = Date.now() + GIVE_UP_MS; }
     drawDown();

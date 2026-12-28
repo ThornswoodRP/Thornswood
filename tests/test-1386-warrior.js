@@ -45,7 +45,7 @@ function cut(head) { return slice(gm, head, '\n}\n'); }
 const progression = slice(gm, '// ==== thornswood progression ====', '// ==== end thornswood progression ====');
 const maneuvers = slice(gm, '// ==== thornswood warrior maneuvers ====', '// ==== end thornswood warrior maneuvers ====');
 const killTable = slice(gm, 'const WARRIOR_KILL = {', '\n};');
-const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function raceEdidOf(', 'function killPieces('].map(cut);
+const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function raceEdidOf(', 'function killPieces(', 'function warriorsIn('].map(cut);
 const hunts = slice(gm, 'var HUNTS_BY_BASE = {', ';\n');
 const racesLine = require('./gamemode-tables.js').lineOf(gm, 'RACES');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
@@ -247,8 +247,8 @@ function deathBox(opts) {
   const states = new Map([
     [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm', thornswoodNpcCommanded: opts.marker }],
     [BANDIT, { profileId: -1, baseDesc: 'bandit:Skyrim.esm' }],
-    [HUMAN, { profileId: 17, baseDesc: 'person:Skyrim.esm' }],
-    [OTHER, { profileId: 18, baseDesc: 'person:Skyrim.esm' }]
+    [HUMAN, { profileId: 17, isOnline: true, baseDesc: 'person:Skyrim.esm' }],
+    [OTHER, { profileId: 18, isOnline: !opts.away, baseDesc: 'person:Skyrim.esm' }]
   ]);
   const credits = [];
   const box = {
@@ -267,7 +267,8 @@ function deathBox(opts) {
     cameInOf: function () { return null; },
     resolveArrival: function () { return null; },
     setTimeout: function () {},
-    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'berserker' } : { prof: 'cook', half: 'hearthcook' }; } }
+    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'berserker' } : opts.two ? { prof: 'warrior', half: 'bulwark' } : { prof: 'cook', half: 'hearthcook' }; } },
+    __thornswoodBlows: { helpersOf: function () { return opts.helpers || []; } }
   };
   vm.createContext(box);
   vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + onDeath, box);
@@ -313,6 +314,28 @@ function deathBox(opts) {
   const odd = deathBox({ marker: { keep: true } });
   odd.box.mp.onDeath(NPC, HUMAN);
   yes('a marker with no run, which no spawn writes, is not a spawn', odd.credits.length === 1);
+
+  // Patrick's A on bulwark-ranks, 27 Dec 2026: everybody in the fight shares.
+  const both = deathBox({ two: true, helpers: [HUMAN, OTHER] });
+  both.box.mp.onDeath(NPC, HUMAN);
+  yes('two warriors in the fight share the dragon, eight pieces each, each on their own half',
+    JSON.stringify(both.credits) === JSON.stringify([{ id: HUMAN, half: 'berserker', n: 8 }, { id: OTHER, half: 'bulwark', n: 8 }]));
+  const held = deathBox({ two: true, helpers: [OTHER], race: 'BearBrownRace' });
+  held.box.mp.onDeath(NPC, 0);
+  yes('a Bulwark is paid when somebody else, or nobody, lands the last blow',
+    held.credits.length === 1 && held.credits[0].id === OTHER && held.credits[0].n === 4);
+  const archers = deathBox({ helpers: [OTHER, HUMAN] });
+  archers.box.mp.onDeath(NPC, OTHER);
+  yes('somebody who is no warrior takes no share', archers.credits.length === 1 && archers.credits[0].id === HUMAN && archers.credits[0].n === 16);
+  const odd3 = deathBox({ two: true, helpers: [HUMAN, OTHER], base: chicken, race: 'ChickenRace' });
+  odd3.box.mp.onDeath(NPC, HUMAN);
+  yes('a share is never less than one piece', odd3.credits.length === 2 && odd3.credits.every(function (c) { return c.n === 1; }));
+  const gone = deathBox({ two: true, away: true, helpers: [OTHER, HUMAN] });
+  gone.box.mp.onDeath(NPC, HUMAN);
+  yes('somebody who has left takes no share', gone.credits.length === 1 && gone.credits[0].n === 16);
+  const pvp = deathBox({ two: true, helpers: [HUMAN, OTHER] });
+  pvp.box.mp.onDeath(OTHER, HUMAN);
+  yes('and a person killed by a person still pays nobody', pvp.credits.length === 0);
 }
 
 // ---------------------------------------------------------- creditWork n --
@@ -738,7 +761,7 @@ yes('and it is one blow of the berserker\'s: the server writes no health of its 
   yes('a Break on somebody who holds Unshakeable and is blocking sends no stagger', breakOn(STRANGER) === 0);
   yes('the engine was asked for IsBlocking, and the perks block logs it fired',
     asked.indexOf('ObjectReference.GetAnimationVariableBool IsBlocking') !== -1 &&
-    fired.length === 1 && /^unshakeable ff000004 \(a Break or Wreck, while blocking\)$/.test(fired[0]));
+    fired.length === 1 && /^unshakeable ff000004 \(while blocking\)$/.test(fired[0]));
   world.actors.get(STRANGER).blocking = false;
   yes('with the block down the Break staggers them', breakOn(STRANGER) === 1 && fired.length === 1);
   world.actors.get(FRIEND).blocking = true;

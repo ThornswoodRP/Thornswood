@@ -926,12 +926,12 @@ function world(opts) {
           return;
         case 'hitMods': {
           // HitModsBinding::Set (#9823, HitMods::FromNames): an object of
-          // the six names to numbers, written whole; another name, a number
+          // these names to numbers, written whole; another name, a number
           // that is not finite or one under 0 is refused with a throw, and
           // the actor keeps what it had.
           if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('hitMods must be an object'); }
           const NAMES = ['sneakAttackMult', 'daggerSneakAttackMult', 'heavySetIncomingMult', 'blockStopsShots',
-            'afterBlockMult', 'afterBlockSeconds'];
+            'afterBlockMult', 'afterBlockSeconds', 'swordCriticalChance', 'bluntArmourMult', 'bowArmourMult'];
           const out = {};
           for (const name of Object.keys(v)) {
             const n = v[name];
@@ -2065,7 +2065,7 @@ function world(opts) {
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
     abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
     onBlow what lands (BlowEvent, #10530) and writes health in the same call.
-    opts: { power, sneak, bash, blocked, spell, damage, stopped } with damage
+    opts: { power, sneak, bash, blocked, perfect, spell, stamina, damage, stopped } with damage
     and stopped (what a block kept off) in health points. A source of 0 is a
     fist or a claw.
   */
@@ -2083,7 +2083,9 @@ function world(opts) {
     fire('onBlow', [targetId, aggressorId >>> 0, from, {
       damage: opts.damage || 0, stopped: opts.stopped || 0,
       health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
-      power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked, spell: !!opts.spell
+      stamina: opts.stamina === undefined ? 100 : opts.stamina,
+      power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked,
+      perfect: !!opts.perfect, spell: !!opts.spell
     }]);
     const lands = openBlow.damage;
     openBlow = null;

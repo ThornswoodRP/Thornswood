@@ -230,8 +230,13 @@
     keep is the share of their most a person is held at while down: the
     engine takes any share above nothing (DyingHealthBinding), and 1% is the
     least a health bar still shows.
+
+    KNOCKED OUT (Patrick's A on knock-out, 27 Dec 2026): when the last blow is
+    a person's fist, somebody lies still for ko.seconds and then gets up by
+    themselves at ko.health of their most. No temple, and staff are not told:
+    a brawl stays a brawl.
   */
-  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25, ko: { seconds: 30, health: 0.1 } };
   function downFor() { return minutesWord(DOWN.minutes); }
   function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
@@ -409,6 +414,7 @@
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
       out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
                    byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      if (dn.ko === true) { out.down.ko = true; }
       // Staff holding the clock while the question is asked (#6409): left is
       // what the clock had when they held it, and it runs on from there.
       if (dn.held === true) {
@@ -599,7 +605,7 @@
      never shows". */
   function lines(rec, now) {
     var out = [];
-    if (rec.down) { out.push('Down'); }
+    if (rec.down) { out.push(rec.down.ko ? 'Knocked out' : 'Down'); }
     var bleeding = 0, slowed = true;
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
@@ -875,7 +881,10 @@
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
-        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
+        if (rec.down && !rec.down.held && now >= rec.down.until) {
+          if (rec.down.ko) { tell(who, standUp(who, 'came to', DOWN.ko.health)); } else { wake(who); }
+          continue;
+        }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -1521,7 +1530,8 @@
     return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
   }
   function sendDown(actorId, shown) {
-    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    var d = shown.down ? read(actorId) : null;
+    if (d) { shown.clock = clockOf(d); shown.ko = !!(d.down && d.down.ko); }
     try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
   }
@@ -1534,7 +1544,7 @@
     var d = rec.down;
     if (!d) { return null; }
     var now = Date.now();
-    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: d.ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
   }
   /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
   function showClock(actorId) {
@@ -1559,6 +1569,7 @@
       already down                   DOWN.keep, and the clock is not moved: a
                                      blow on somebody down does not kill them.
                                      A death needs a yes (death.md).
+      a person's fist did it         knocked out, for DOWN.ko.seconds.
       anybody else                   down now, for DOWN.minutes.
 
     by is the profile of whoever's blow it was, 0 for the world's (a fall, a
@@ -1578,12 +1589,21 @@
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
+    var blows = g.__thornswoodBlows;
+    var ko = !!(by && blows && blows.byFists(actorId, killerId));
+    rec.down = { at: now, until: now + (ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN)),
+                 by: by, byName: by ? nameOf(killerId) : '' };
+    if (ko) { rec.down.ko = true; }
     if (!write(actorId, rec)) { return 0; }
     var trade = g.__thornswoodTrade;
     if (trade && trade.interrupted) { trade.interrupted(actorId); }
     showDown(actorId, true);
     redraw(actorId);
+    if (ko) {
+      hlog(actorId.toString(16), 'knocked out by profile', by);
+      tell(actorId, 'You are knocked out. You get up by yourself in ' + DOWN.ko.seconds + ' seconds.');
+      return DOWN.keep;
+    }
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
     tell(actorId, 'You are down. You can talk and crawl, but not stand, fight or cast. Somebody near you can help you up, ' +
                   'or you can drink a healing potion. If nobody comes in ' + downFor() +
@@ -1624,7 +1644,8 @@
     if (!rec.down) { return { why: 'They are not down.' }; }
     if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
     var left = rec.down.left;
-    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    rec.down.until = Date.now() + left;
+    delete rec.down.held; delete rec.down.left; delete rec.down.heldBy;
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
     showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
@@ -1634,15 +1655,16 @@
 
   // The native setter can return without applying a write during respawn.
   // Keep the countdown and controls held until the health readback agrees.
-  function stabilize(actorId) {
+  function stabilize(actorId, share) {
+    var least = share || DOWN.stable;
     try {
       if (mp.get(actorId, 'isDead') !== false) { return false; }
       var p = mp.get(actorId, 'percentages');
       if (!p || typeof p !== 'object') { throw new Error('vitals unavailable'); }
-      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), least),
                                        magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
       var confirmed = mp.get(actorId, 'percentages');
-      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= DOWN.stable) { return true; }
+      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= least - 0.0001) { return true; }
       throw new Error('health was not restored');
     } catch (e) {
       hlog('could not stand', actorId.toString(16), 'up:', e);
@@ -1656,10 +1678,12 @@
     hlog(actorId.toString(16), 'is back up:', how);
   }
 
-  /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
-  function standUp(actorId, how) {
+  /* Stood up by a healing spell or a potion, or come to after a brawl, at
+     that share of their most (DOWN.stable when none is given). Answers the
+     line to tell them, or ''. */
+  function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return ''; }
     rec.down = null;
     if (!write(actorId, rec)) { return ''; }
     redraw(actorId);
@@ -1922,7 +1946,7 @@
   function whyOf(rec) {
     var said = [];
     function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
-    if (rec.down) { add('Down'); }
+    if (rec.down) { add(rec.down.ko ? 'Knocked out' : 'Down'); }
     var w = rec.wounds;
     if (w.some(function (x) { return x.bleed && !x.cloth && !x.slow; })) { add('Bleeding'); }
     else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
@@ -2008,6 +2032,7 @@
     if (what === 'giveup') {
       if (!self) { return { irrelevant: true, why: 'Only they can give up.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'You are not down.' }; }
+      if (rec.down.ko) { return { irrelevant: true, why: 'You get up by yourself in a moment.' }; }
       return { item: '', apply: function () {
         return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
       } };
@@ -2242,6 +2267,7 @@
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    if (down && rec.down.ko) { down.ko = true; }
     var wounds = rec.wounds.map(function (w) { return woundRow(targetId, rec, w, self, now); });
     ['arm', 'leg'].forEach(function (limb) {
       if (!rec.crooked[limb]) { return; }
@@ -2542,7 +2568,8 @@
       '      sp.printConsole("[thornswood] down: could not " + what + ": " + e);',
       '    }',
       '  }',
-      '  var HELD = ["fighting", "sneaking", "activate"];',
+      // Somebody knocked out lies still: they do not crawl either.
+      '  var HELD = ["fighting", "sneaking", "activate"].concat(v && v.ko ? ["movement"] : []);',
       // An unset storage key returns a function. The front and talking
       // plugins both need a record, even when this is the first hold (#10237).
       '  function heldControls() {',
@@ -2559,7 +2586,7 @@
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
       '  function flags(free) {',
-      '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
+      '    return [!!free.movement, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
       '  }',
       '  var down = !!(v && v.down);',
       '  var pc = sp.Game.getPlayer();',
@@ -2578,7 +2605,7 @@
       '  var reading = clock ? clock.n : 0;',
       '  if (st.thornswoodDownClock !== reading) {',
       '    st.thornswoodDownClock = reading;',
-      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, ko: v.ko === true, since: Date.now() } : null;',
       '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
@@ -2589,6 +2616,7 @@
       '    st.thornswoodDownWhere = where;',
       '    sp.storage.thornswoodDown = down;',
       '    if (down) {',
+      '      st.thornswoodDownHeld = HELD;',
       '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
       '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
@@ -2597,8 +2625,9 @@
       '    }',
       '    if (!was) { return; }',
       '    var free = {};',
+      '    HELD = st.thornswoodDownHeld || HELD;',
       '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
-      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
+      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate || free.movement) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
       '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
       '    return;',
       '  }',
