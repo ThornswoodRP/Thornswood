@@ -16,11 +16,12 @@ still has to be in this book.
 - [Who may cast](#who-may-cast)
 - [Learning a spell](#learning-a-spell)
 - [Frost](#frost)
+- [Armour spells](#armour-spells)
 - [A semester](#a-semester)
 - [The College](#the-college)
 - [Magic outside the College](#magic-outside-the-college)
 - [Two rituals](#two-rituals)
-- [Two spells that work another way here](#two-spells-that-work-another-way-here)
+- [Three spells that work another way here](#three-spells-that-work-another-way-here)
 - [Enemy mages](#enemy-mages)
 - [What you cannot do](#what-you-cannot-do)
 - [Where this is](#where-this-is)
@@ -82,6 +83,24 @@ says, 1 to 5 seconds. A second hit begins the time again and slows no
 further. It holds for everybody, a person or an enemy, and for a spell,
 a frost weapon and a trap alike. Somebody who resists frost entirely is
 not slowed.
+
+## Armour spells
+
+An armour spell counts three times while its wearer has no armour on, at
+every rank. Robes, clothes and jewellery are not armour. A shield is.
+
+| Spell | In robes | With any armour on |
+| --- | --- | --- |
+| Oakflesh | stops 14% of a blow | adds 5% |
+| Stoneflesh | 22% | 7% |
+| Ironflesh | 29% | 10% |
+| Ebonyflesh | 36% | 12% |
+| Dragonhide | 80% | 48% |
+
+It follows what is worn while the spell lasts: put a helmet on and the
+spell drops to its plain number, take it off and it counts three times
+again. Nothing stops more than 80%. One armour spell takes the place of
+another. An enemy's armour spell is Skyrim's own.
 
 ## A semester
 
