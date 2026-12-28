@@ -47,7 +47,7 @@ const tomeOf = {};
 json('game/data/mod-tomes.json').tomes.forEach(t => { tomeOf[t.tome] = t.spell; });
 ctx.__thornswoodTomes = { tomeSpell: id => tomeOf[DESCS[id - 0x1000]] ? { name: tomeOf[DESCS[id - 0x1000]] } : null, record: { lookup: () => null } };
 vm.runInContext(part('scrolls'), ctx);
-const P = ctx.__thornswoodProgression, S = ctx.__thornswoodScrolls, SPELLS = P.TABLE.spells;
+const P = ctx.__thornswoodProgression, S = ctx.__thornswoodScrolls;
 
 // ----------------------------------------------------------- 1. the list --
 const list = json('game/data/scrolls.json'), rows = list.scrolls, owners = json('records/recipe-owners.json');

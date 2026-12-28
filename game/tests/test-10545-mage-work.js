@@ -87,7 +87,7 @@ const quests = world.__thornswoodWrittenQuestsCreate.quests({
     forms[a] = { rec: JSON.parse(JSON.stringify(next)), pack };
     return { ok: true };
   },
-  ready: () => true, kin: a => kin[a] || [], eligible: (a, g) => gate(a, g), closed: () => false, leaveSeconds: () => 3600,
+  ready: () => true, kin: a => kin[a] || [], eligible: () => gate(), closed: () => false, leaveSeconds: () => 3600,
   descOf: id => refs[id] || '', isTrader: d => !!traders[d], same: (a, b) => a === b, goods: (a, item) => form(a).pack[item] || 0,
   at: a => where[a] || null, outdoors: cell => cell !== '2c778:Skyrim.esm', nameOfCell: () => '',
   locationOf: () => null, mark: (a, at) => ({ cell: at.cell, position: at.position, map: null }), say: (a, line) => said.push(line), changed() {}
