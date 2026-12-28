@@ -92,11 +92,13 @@ function Get-ThornswoodLoadedHash([string]$Root) {
         }
         if ($msg -notmatch '^\[thornswood\] (gamemode\S* .+)$') { continue }
         $msg = $Matches[1]
-        if ($msg -match '^gamemode\.js is git blob ') {
+        if ($msg -match '^gamemode\.js is git blob\b') {
           $proof = 'PENDING'
-          $start = if ($msg -match '^gamemode\.js is git blob [0-9a-f]{40}, \d+ bytes, sha256 ([0-9a-f]{64})$') { $Matches[1] } else { 'LEGACY' }
+          $start = if ($msg -notmatch '^gamemode\.js is git blob [0-9a-f]{40}, \d+ bytes(?:, sha256 ([0-9a-f]{64}))?$') {
+            'FAILED'
+          } elseif ($Matches[1]) { $Matches[1] } else { 'LEGACY' }
         } elseif ($msg -match '^gamemode client scripts [a-f0-9]+') {
-          $proof = if ($start) { $start } else { 'UNKNOWN' }
+          if ($start) { $proof = $start } elseif ($proof -ne 'FAILED') { $proof = 'UNKNOWN' }
           $start = ''
         }
       }

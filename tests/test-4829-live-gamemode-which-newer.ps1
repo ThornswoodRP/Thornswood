@@ -183,11 +183,17 @@ exit $LASTEXITCODE
 
         $serverLog = Join-Path $srv 'server.log'
         $prefix = '[2026-12-28T12:01:02.000Z] [2026-12-28 05:01:02.000] [console] [info] [thornswood] '
-        $idLine = $prefix + 'gamemode.js is git blob ' + ('a' * 40) + ', 14 bytes, sha256 '
+        $legacy = $prefix + 'gamemode.js is git blob ' + ('a' * 40) + ', 14 bytes'
+        $idLine = $legacy + ', sha256 '
         $loaded = $prefix + "gamemode client scripts 123abc (1), first load`n"
+        $unnamed = $prefix + "could not name this gamemode.js: read failed`n" + $loaded
         $success = $idLine + (Sha $text.B) + "`n" + $loaded
         Remove-Item -LiteralPath (Join-Path $co 'game/gamemode.js')
-        Put $serverLog ($idLine + (Sha $text.A) + "`n" + $loaded + $success)
+        Put $serverLog ($legacy + "`n" + $loaded)
+        $r = Run
+        Yes 'E  an older load without a hash still allows only a file comparison' (
+            $r.Code -eq 0 -and $r.Text -match 'FILE MATCH' -and $r.Text -notmatch 'LOAD MATCH')
+        Put $serverLog ($idLine + (Sha $text.A) + "`n" + $loaded + $unnamed + $success)
         $r = Run
         Yes 'E  latest completed load agrees with the build and its record without a joined file' ($r.Code -eq 0 -and $r.Text -match 'LOAD MATCH')
         if ($r.Code -ne 0) { Show $r }
@@ -195,6 +201,8 @@ exit $LASTEXITCODE
         foreach ($trial in @(
             @('stale loaded bytes', ($idLine + (Sha $text.A) + "`n" + $loaded)),
             @('interrupted reload', ($idLine + (Sha $text.B) + "`n")),
+            @('completed load with an identity error', $unnamed),
+            @('completed load with a truncated SHA256', ($idLine + "abcd`n" + $loaded)),
             @('rejected script', ($prefix + "gamemode did not load`n"))
         )) {
             Put $serverLog ($success + $trial[1])
