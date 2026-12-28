@@ -186,6 +186,62 @@ public sealed partial class AgentTests
         Assert.False(File.Exists(Hold9605(srv)));
     }
 
+    /// <summary>A gate that does this and then has the agent end.</summary>
+    sealed class GateDoing(Action<Action<string>> during) : IGate
+    {
+        public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
+        {
+            during(log);
+            throw new AgentEnded();
+        }
+    }
+
+    /// <summary>The wait in the gate's line can outlast the swap's own hold,
+    /// so a whole one is set as the gate is asked, and again as it says that
+    /// the caller waits and that the run begins.</summary>
+    [Fact]
+    public async Task TheWatchdogIsHeldBackAfreshAsTheSaveSwapIsAskedForAndBegins()
+    {
+        Server? srv = null;
+        var held = new List<long>();
+        void Read()
+        {
+            using var d = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Hold9605(srv!)));
+            held.Add((d.RootElement.GetProperty("until").GetInt64() - d.RootElement.GetProperty("set").GetInt64()) / 60);
+        }
+        var w = WithSaveSwap(new GateDoing(log =>
+        {
+            Read();
+            foreach (var l in new[] { "waits its turn: the gate runs Build-Content", $"gate run {SaveRun}: {SwapLine}", "a line of the verb's own" })
+            {
+                Hold.Set(srv!.Env.Watch, srv.Env.Task, "nearly run out", "a test", 1, _ => { });
+                log("  gate: " + l);
+                Read();
+            }
+        }));
+        srv = w.srv;
+        await Assert.ThrowsAsync<AgentEnded>(() => w.a.Pass("dev", default));
+        Assert.Equal(new long[] { 120, 120, 120, 1 }, held);
+    }
+
+    /// <summary>A gate that ended during the run never writes its end, so a
+    /// put-back by hand has to be enough.</summary>
+    [Fact]
+    public async Task APutBackByHandIsTheWayOutOfASaveSwapNobodyKnowsTheEndOf()
+    {
+        var (a, _, s, srv, _) = WithSaveSwap(new GateTheAgentEndsIn($"gate run {SaveRun}: {SwapLine}"));
+        await Assert.ThrowsAsync<AgentEnded>(() => a.Pass("dev", default));
+        GateWrites(srv, $"START {SaveRun} [{SwapLine}]");
+        await a.Start(default);
+        Assert.True(Noted(s));
+        Directory.CreateDirectory(Path.Join(s.Root, ".undone-99999999-000000"));
+        File.WriteAllText(Path.Join(s.Root, "gamemode.js"), "// put back by hand\n");
+        await a.Start(default);
+        Assert.False(Noted(s));
+        Assert.Equal("// put back by hand\n", s.Read("gamemode.js"));
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+    }
+
     /// <summary>The gate went away mid-run with the agent still there: what it
     /// started may still run, so the put-back waits for the record as well.</summary>
     [Fact]

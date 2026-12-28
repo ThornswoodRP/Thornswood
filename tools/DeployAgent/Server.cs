@@ -317,28 +317,37 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
     static readonly Regex GateRunId = new(@"^\s*gate: gate run (\d{8}-\d{6}-[0-9a-f]+): ");
 
+    // The longest hold there is, over the swap's own 30 minutes: the wait in
+    // the gate's line has no end of its own, and a watchdog that started the
+    // server then would have it write the same saves.
+    void SavesHold(string who, Action<string> log) => Hold.Set(env.Watch, env.Task, "the gate may still be swapping items in the saves", who, 120, log);
+
     /// <summary>Writes in the note that the gate is about to be asked to swap
-    /// items in the saves. "" when it is written; without it the gate is not
-    /// asked.</summary>
-    public string SavesBegin(string line)
+    /// items in the saves, and holds the watchdog back for it. "" when it is
+    /// written; without it the gate is not asked.</summary>
+    public string SavesBegin(string line, string who, Action<string> log)
     {
         if (env.Approved) return "";
         try
         {
             var note = SwapNote.Read(Root) ?? throw new InvalidDataException("there is no " + SwapNote.Name);
             (note with { Saves = new(line, DateTime.UtcNow.ToString(GateLog.When, System.Globalization.CultureInfo.InvariantCulture), false, "") }).Write(Root);
+            SavesHold(who, log);
             return "";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return "that the saves are being swapped could not be written down: " + e.Message; }
     }
 
     /// <summary>Keeps what the gate says of that run before the verb's own
-    /// lines: that it waits its turn, and its id.</summary>
-    public void SavesHeard(string said, Action<string> log)
+    /// lines: that it waits its turn, and its id. The hold starts again with
+    /// each, so the run itself always begins under a whole one.</summary>
+    public void SavesHeard(string said, string who, Action<string> log)
     {
         var id = GateRunId.Match(said);
         var waits = said.StartsWith("  gate: waits its turn: ", StringComparison.Ordinal);
-        if (id.Success || waits) SavesNote(s => s.Run != "" ? s : s with { Waited = s.Waited || waits, Run = id.Success ? id.Groups[1].Value : "" }, log);
+        if (env.Approved || !(id.Success || waits)) return;
+        SavesHold(who, log);
+        SavesNote(s => s.Run != "" ? s : s with { Waited = s.Waited || waits, Run = id.Success ? id.Groups[1].Value : "" }, log);
     }
 
     /// <summary>The gate answered, so nothing of that run goes on.</summary>
@@ -363,7 +372,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { open = SwapNote.Read(Root)?.Saves is { } s ? GateLog.NotEnded(GateRecord, s.Line, s.BegunUtc, s.Waited, s.Run) : ""; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { open = e.Message; }
         if (open == "") return "";
-        Hold.Set(env.Watch, env.Task, "the gate may still be swapping items in the saves", who, 120, log);
+        SavesHold(who, log);
         return "the saves may still be being swapped, so the server stays stopped: " + open;
     }
 
@@ -386,14 +395,16 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { note = SwapNote.Read(Root); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return e.Message; }
         if (note == null) return "";
-        // Before anything is moved or started: that run reads this folder.
-        var open = SavesOpen(who, log);
-        if (open != "") return open;
+        // First, since it moves and starts nothing: a put-back by hand is the
+        // way out when the gate's record never says how the save swap ended.
         if (note.Overtaken(Root))
         {
             log($"the swap that kept its old files in {note.Prev} did not end, and another was made since, so its files stay");
             return Forget();
         }
+        // Before anything is moved or started: that run reads this folder.
+        var open = SavesOpen(who, log);
+        if (open != "") return open;
         if (env.Task == "") return "no scheduled task is named for this server, so it cannot be stopped and started";
         log($"the last swap did not end; putting back what it replaced, from {note.Prev}");
         Hold.Set(env.Watch, env.Task, $"the deploy agent is finishing a put-back at {Root}", who, 30, log);

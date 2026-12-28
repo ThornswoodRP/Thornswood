@@ -345,6 +345,9 @@ the gate has answered. With no answer, nothing is put back and the server
 stays stopped, the watchdog held back for up to two hours, until the gate's
 own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
 never began. When the record does not say, the next Deployment says so.
+If it never will, because the gate itself ended during the run, a put-back by
+hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
+way out: the agent then drops the note and leaves those files as they are.
 
 The live server gets no note: finishing restarts the server, and there that
 is Patrick's to say.
