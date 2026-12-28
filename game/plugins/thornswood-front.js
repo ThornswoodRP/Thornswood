@@ -13047,6 +13047,13 @@
     fleetfoot: { fMoveEncumEffect: 0, fMoveEncumEffectNoWeapon: 0 }
   };
 
+  /* perk -> { game setting: the setting whose own value it takes }. How wide
+     the spot is where a pick turns an Expert lock (3.75), and how near it a
+     pick starts to turn one (10), are an Advanced lock's (7.5 and 14). */
+  const PERK_TAKES = {
+    locksmith: { fSweetSpotHard: 'fSweetSpotAverage', fPartialPickHard: 'fPartialPickAverage' }
+  };
+
   let perksHeld = {};               // perk -> true, the view's list
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
@@ -13113,6 +13120,15 @@
   function perkSettingsNow() {
     const natural = perkNatural();
     const share = {};
+    const takes = {};
+    for (const key in PERK_TAKES) {
+      for (const name in PERK_TAKES[key]) {
+        const from = PERK_TAKES[key][name];
+        share[name] = 1;
+        share[from] = 1;
+        if (perksHeld[key]) { takes[name] = from; }
+      }
+    }
     for (const key in PERK_SETTINGS) {
       for (const name in PERK_SETTINGS[key]) {
         if (!Object.prototype.hasOwnProperty.call(share, name)) { share[name] = 1; }
@@ -13120,17 +13136,23 @@
       }
     }
     const said = [];
+    const naturalOf = (name) => {
+      if (typeof natural[name] !== 'number') {
+        const was = Number(sp.Game.getGameSettingFloat(name));
+        if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); return null; }
+        natural[name] = was;
+      }
+      return natural[name];
+    };
     for (const name in share) {
       try {
-        if (typeof natural[name] !== 'number') {
-          const was = Number(sp.Game.getGameSettingFloat(name));
-          if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); continue; }
-          natural[name] = was;
-        }
-        const want = natural[name] * share[name];
+        const own = naturalOf(name);
+        const base = takes[name] ? naturalOf(takes[name]) : own;
+        if (own === null || base === null) { continue; }
+        const want = base * share[name];
         if (Number(sp.Game.getGameSettingFloat(name)) === want) { continue; }
         sp.Game.setGameSettingFloat(name, want);
-        said.push(name + ' ' + want + (share[name] === 1 ? ', the game\'s own' : ', from the game\'s ' + natural[name]));
+        said.push(name + ' ' + want + (want === own ? ', the game\'s own' : ', from the game\'s ' + own));
       } catch (e) {
         /* Said once and not retried: the next view that changes what is
            held comes through here again. */

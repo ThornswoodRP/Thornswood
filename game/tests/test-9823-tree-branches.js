@@ -111,8 +111,8 @@ yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(
 const stabber = P.buyUnlock(plain, 'sneak');
 r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
 yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
-yes('C no skill waits for a part of the game any more', Object.keys(P.TREE).every(k => !P.TREE[k].waits),
-  Object.keys(P.TREE).filter(k => P.TREE[k].waits).join(', '));
+const shut = [].concat(...P.treeBranches(plain).map(b => [].concat(...b.groups.map(gr => gr.skills)))).filter(k => /not set|does not|in the game|count/.test(String(k.why || '')));
+yes('C no skill waits for a part of the game any more', shut.length === 0, shut.map(k => k.key + ': ' + k.why).join(', '));
 yes('C Dual wield and Mounted need their unlock first', /Dual wield first/.test(P.spendPoint(plain, 'dualwield').why) &&
   /Fight from the saddle first/.test(P.spendPoint(plain, 'mounted').why));
 const rider = withPoints(plain, 10);

@@ -1110,12 +1110,30 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     dw.view([], 1); dw.frame();
     yes('and a character without the points is put back', speeds() === '0,0');
 
+    // Locksmith (#9823): an Expert lock's two numbers become an Advanced lock's.
+    const LOCK = { fSweetSpotAverage: 7.5, fSweetSpotHard: 3.75, fSweetSpotVeryHard: 1.875,
+                   fPartialPickAverage: 14, fPartialPickHard: 10, fPartialPickVeryHard: 6 };
+    const locks = Object.assign({}, LOCK, GAME);
+    const kept = {};
+    const ls = front(locks, kept);
+    const expert = function () { return locks.fSweetSpotHard + ',' + locks.fPartialPickHard; };
+    ls.view([]); ls.frame();
+    yes('without Locksmith an Expert lock is as narrow as the game has it', expert() === '3.75,10' && ls.sets.length === 0);
+    ls.view(['locksmith']); ls.frame();
+    yes('Locksmith: an Expert lock opens like an Advanced one', expert() === '7.5,14');
+    yes('and no other lock changes', locks.fSweetSpotAverage === 7.5 && locks.fPartialPickAverage === 14 &&
+      locks.fSweetSpotVeryHard === 1.875 && locks.fPartialPickVeryHard === 6);
+    const lsAgain = front(locks, kept);
+    lsAgain.view([]); lsAgain.frame();
+    yes('and a character without it, after a plugin reload, has the game\'s own Expert lock back', expert() === '3.75,10');
+
     const keys = /const PERK_SETTINGS = \{([\s\S]*?)\n  \};/.exec(block);
     yes('the page\'s table of game settings is the block\'s, at the same share',
       !!keys && /\| Windwalker, the fall \| `fJumpFallHeightMult` \| 0\.1 \| 0, so a fall comes to nothing \|/.test(page) &&
       /\| Tireless, a sprint \| `fSprintStaminaDrainMult` \| 7 \| half \|/.test(page) &&
       /\| Tireless, a power attack \| `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` \| 20 and 1 \| half of each \|/.test(page) &&
       /\| Tireless, a shield bash \| `fStaminaBashBase` and `fStaminaPowerBashBase` \| 35 and 55 \| half of each \|/.test(page) &&
+      /\| Locksmith \| `fSweetSpotHard` and `fPartialPickHard` \| 3\.75 and 10 \| an Advanced lock's, 7\.5 and 14 \|/.test(page) &&
       /windwalker: \{ fJumpFallHeightMult: 0 \}/.test(keys[1]) &&
       /tireless: \{\s*fSprintStaminaDrainMult: 0\.5, fStaminaAttackWeaponBase: 0\.5, fStaminaAttackWeaponMult: 0\.5,\s*fStaminaBashBase: 0\.5, fStaminaPowerBashBase: 0\.5\s*\}/.test(keys[1]) &&
       !/packmule/.test(keys[1]));

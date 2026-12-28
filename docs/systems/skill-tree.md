@@ -126,10 +126,10 @@ longer, which the server sets, since it makes every summon and sends it away
 when its time is up. A point in Alteration makes an Alteration spell that
 holds (one cast and let go, with an effect that lasts a time) hold a
 twentieth longer: your own game gives its effects the longer time, and the
-server tells everybody else's the same. Ten of the eighteen perks are in the
-game, all nine of Combat's and Assassin. The other eight are on the page and
-marked as not in the game yet; a filled skill does not count its perk held
-until it is. #9823 tracks them.
+server tells everybody else's the same. Eleven of the eighteen perks are in
+the game, all nine of Combat's, Locksmith and Assassin. The other seven are
+on the page and marked as not in the game yet; a filled skill does not count
+its perk held until it is. #9823 tracks them.
 
 | Perk | Exactly what it does |
 | --- | --- |
@@ -142,6 +142,7 @@ until it is. #9823 tracks them.
 | Juggernaut | In a heavy cuirass and no light piece, 10% less damage taken |
 | Iron Fist | Every power attack with bare hands staggers, not one in three. A block still stops that, and so does anything too big to stagger |
 | Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
+| Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
 | Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
 
 A point in Dual wield is both hands swinging a twentieth faster while each
@@ -249,6 +250,7 @@ Skyrim.esm that nothing in the load order changes:
 | --- | --- | --- | --- |
 | Windwalker, the fall | `fJumpFallHeightMult` | 0.1 | 0, so a fall comes to nothing |
 | Fleet Foot | `fMoveEncumEffect` and `fMoveEncumEffectNoWeapon` | what worn weight takes, with a weapon out and without | 0, so it takes nothing |
+| Locksmith | `fSweetSpotHard` and `fPartialPickHard` | 3.75 and 10 | an Advanced lock's, 7.5 and 14 |
 | Tireless, a sprint | `fSprintStaminaDrainMult` | 7 | half |
 | Tireless, a power attack | `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` | 20 and 1 | half of each |
 | Tireless, a plain swing | none, the front plugin takes it | 3 to 8 by the weapon | half |
