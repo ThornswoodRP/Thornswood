@@ -50,7 +50,6 @@ WHAT IT PUTS IN THE PLUGIN
      Left alone: actors a later plugin already deleted, actors that are
      already disabled with no enable parent and no active script. Authored
      bodies include dead placements and props using a reviewed corpse model.
-     The two surviving mod quest connections use satchels (#8610).
 
   1b. Every kept placed actor that takes its traits from a leveled list
      places the one creature the catalogue picked for it (#7482, Patrick's B
@@ -277,16 +276,6 @@ WHAT IT PUTS IN THE PLUGIN
       seams have them. A host piece that moved since it was measured stops
       the build: the table is measured again.
 
-  10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
-      on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
-      XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened, and JK's
-      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
-      answer A on q-9650-counterweight-sacks). Every placed one, wherever it
-      stands, is carried here as its winning placement exactly, with the
-      container that draws its sack (SCENERY_SACKS) as its base, so it is an
-      empty sack that opens. Barrels and crates stay scenery.
-
   10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
       measured by scripts/dev/Measure-DwemerWreckage.js, holds each one:
@@ -313,12 +302,6 @@ WHAT IT PUTS IN THE PLUGIN
       their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
       switches the black door on and the talking door off, as those quests
       leave them.
-
-  10h. What a city mod took away stays away (#9524). Capital Windhelm
-      switches Windhelm's old fire brazier off where its dragon statue
-      stands, and Embers XD, loading later, copies it back on, so its coals
-      hung over the statue. kept_switch_offs.py carries the winning copy
-      switched off, and stops when the reference is no longer what was read.
 
   10i. The pine growing through the paving outside Solitude (#9520).
       kept_switch_offs.py switches off only Update.esm's fcc and checks
@@ -622,42 +605,6 @@ THRONES = [
     (('skyrim.esm', 0x0985C2), 'ShipKatariahThrone01'),
     (('skyrim.esm', 0x05E511), 'SOVThrone01'),
     (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
-]
-# Scenery sacks open (Patrick, 20 Dec 2026, page card q-9500-scenery-sacks,
-# answer A, #9500): "make every scenery sack of those two JK's kinds an
-# ordinary empty sack that opens, wherever it stands", and barrels and crates
-# stay scenery. JK's Skyrim places two static sacks (measured on the box that
-# day, main 47408f7a9): XJKsacklargeMorthal draws XJKMiscSackLargeFlat01.nif,
-# JK's own copy of its container XJKMiscSackLargeFlat01, and XJKlargesackflat
-# draws MiscSack02LargeFlat.nif, Skyrim's container MiscSack02LargeFlat. A
-# static cannot be opened, so the sack outside the Moorside Inn and the one
-# by the Morthal guard house looked like every sack beside them and did
-# nothing. Each placed one is carried here as the same placement with the
-# container as its base. Every container outside a dungeon holds nothing
-# the world put there (the spoils block, #3078), so each is an empty sack.
-# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
-# q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
-# more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
-# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
-# XJKDawnstarShipInterior) draws the Morthal sack's own
-# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
-# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
-# mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
-# within a unit. JK's typed the two counterweights
-# much wider bounds than their meshes, so a sack is matched to its container
-# by the mesh it draws, not by its bounds. Each row is (static, its EDID, the
-# mesh it draws, container, its EDID, the mesh it draws), each as measured; a
-# placement keeps its place, turn and scale, so the sack stands exactly where
-# the static stood.
-SCENERY_SACKS = [
-    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
-     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
-    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif',
-     ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif'),
-    (('jks skyrim.esp', 0x001BAF), 'XJKcounterweightSackSnow', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
-     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
-    (('jks skyrim.esp', 0x001BDB), 'XJKcounterweightSack2Snow', 'Clutter\\Containers\\XJKMiscSackLargeFlat02.nif',
-     ('skyrim.esm', 0x097F6E), 'MiscSackLargeFlat02', 'Clutter\\Containers\\MiscSackLargeFlat02.nif'),
 ]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
@@ -2441,16 +2388,9 @@ def place_holds(policy, plugins, win, canon):
 
 CORPSE_TYPES = {b'CONT', b'ACTI', b'STAT', b'MSTT'}
 CORPSE_KIND = 'corpse model'
-MARKARTH_BODY = ('arena - markarth side.esp', 0x10E4C6)
-MARKARTH_BASE = ('arena - markarth side.esp', 0x10E4C5)
-MARKARTH_PARENT = ('arena - markarth side.esp', 0x113607)
-TEDRIL = ('windhelmsse.esp', 0x6C6CE)
-TEDRIL_ROPE = ('windhelmsse.esp', 0x6C6C9)
-TEDRIL_RUG = ('windhelmsse.esp', 0x6C68F)
-TEDRIL_ROOM = ('windhelmsse.esp', 0x6C658)
-TEDRIL_ITEMS = (('windhelmsse.esp', 0x6C6D0), ('windhelmsse.esp', 0x2CEC2E))
+# Tedril's satchel, which went with WindhelmSSE.esp (#9569): its id is
+# never given again.
 TEDRIL_SATCHEL = 0xFF3
-SATCHEL = ('skyrim.esm', 0xACD6F)
 
 
 def corpse_bases(plugins, win, policy):
@@ -2467,58 +2407,6 @@ def corpse_bases(plugins, win, policy):
         if model.lower() in models:
             found[gid] = CORPSE_KIND
     return found
-
-
-def quest_satchels(plugins, win, rn, blocked):
-    """Keep the Lost Family Relic alias and Death Do Us Part's separate belongings."""
-    relic = win[b'REFR', MARKARTH_BODY]
-    tedril = win[b'ACHR', TEDRIL]
-    rope = win[b'REFR', TEDRIL_ROPE]
-    rug = win[b'REFR', TEDRIL_RUG]
-    bag = win[b'CONT', SATCHEL]
-    npc = win[b'NPC_', ('windhelmsse.esp', 0x6C6D1)]
-    sources = (relic, tedril, rope, rug, bag, npc)
-    if (any(e.flags & (DISABLED | DELETED) or plugins[e.pi].name.lower() in blocked for e in sources) or
-            form_field(plugins, relic, b'NAME') != MARKARTH_BASE or
-            form_field(plugins, tedril, b'NAME') != ('windhelmsse.esp', 0x6C6D1) or
-            not tedril.flags & 0x200 or form_field(plugins, rope, b'NAME') != ('skyrim.esm', 0x35328) or
-            form_field(plugins, rug, b'NAME') != ('skyrim.esm', 0x93D3D) or
-            any(plugins[e.pi].gid(e.ctx[1]) != TEDRIL_ROOM for e in (tedril, rope, rug)) or
-            edid_of(plugins, bag) != 'TreasSatchel'):
-        raise ValueError('The quest body or satchel sources changed. Check #8610.')
-    # Keep the quest's forced reference, parent, flags and transform. Its alias
-    # places the amulet into that exact container when the quest starts.
-    src = plugins[relic.pi]
-    fields = list(subrecords(src.data(relic)))
-    if [tag for tag, _ in fields] != [b'NAME', b'XESP', b'DATA']:
-        raise ValueError('The Lost Family Relic placement changed.')
-    parent, flags = struct.unpack('<II', fields[1][1])
-    if src.gid(parent) != MARKARTH_PARENT or flags:
-        raise ValueError('The Lost Family Relic enable parent changed.')
-    relic_data = pack_subrecords([(b'NAME', struct.pack('<I', rn.gid(SATCHEL))),
-                                  (b'XESP', struct.pack('<II', rn.gid(MARKARTH_PARENT), 0)), fields[2]])
-    # The quest's Tedril property is typed Actor. Leave that identity disabled
-    # and put his exact note and ring on the rug, replacing the orphaned rope.
-    source = plugins[npc.pi]
-    inventory = []
-    for tag, body in subrecords(source.data(npc)):
-        if tag == b'CNTO':
-            item, count = struct.unpack('<Ii', body)
-            inventory.append((source.gid(item), count))
-    if inventory != [(item, 1) for item in TEDRIL_ITEMS]:
-        raise ValueError('The quest inventory for Tedril changed.')
-    template = dict(subrecords(plugins[bag.pi].data(bag)))
-    contents = [(b'CNTO', struct.pack('<Ii', rn.gid(item), count)) for item, count in inventory]
-    bag_data = pack_subrecords([(b'EDID', b'ThornswoodTedrilSatchel\0'), (b'OBND', template[b'OBND']),
-                                (b'FULL', b"Tedril's Satchel\0"), (b'MODL', template[b'MODL']),
-                                (b'COCT', struct.pack('<I', len(contents))), *contents,
-                                (b'DATA', bytes(5))])
-    x, y, z = struct.unpack('<6f', dict(subrecords(plugins[rug.pi].data(rug)))[b'DATA'])[:3]
-    bag_ref = pack_subrecords([(b'NAME', struct.pack('<I', rn.own(TEDRIL_SATCHEL))),
-                               (b'DATA', struct.pack('<6f', x, y, z + 2, 0, 0, 0))])
-    return [(rn.gid(MARKARTH_BODY), relic.flags & ~COMPRESSED, relic_data, relic),
-            (rn.gid(TEDRIL_ROPE), rope.flags & ~COMPRESSED, bag_ref, rope)], (
-                rn.own(TEDRIL_SATCHEL), 0, bag_data, bag)
 
 
 def floor_bases(plugins, win, canon):
@@ -2577,9 +2465,6 @@ HOLD_ONLY = 'hold-only '
 # Every other ore seam is scanned in the same pass, so the seams a rule keeps
 # out of a place can be turned to an ordinary ore (#7477).
 SEAM = 'seam '
-# And the scenery sacks (#9500), so each placed one can be given its
-# container as its base.
-SACK = 'scenery sack '
 ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
@@ -3478,39 +3363,6 @@ def silent_topic(plugins, e, rn, strings):
     return rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e
 
 
-def scenery_sack_bases(plugins, win):
-    """{static: container} for SCENERY_SACKS (#9500, #9650), each read from
-    its winning record. A static or container no plugin carries any more, one
-    whose EDID is not the one measured, or one that draws another mesh than
-    the one measured, is a STOP: the sack would not look like the static it
-    takes the place of."""
-    out = {}
-    for stat, stat_edid, stat_model, cont, cont_edid, cont_model in SCENERY_SACKS:
-        for tag, key, edid, model in ((b'STAT', stat, stat_edid, stat_model), (b'CONT', cont, cont_edid, cont_model)):
-            entry = win.get((tag, key))
-            if entry is None or entry.flags & DELETED:
-                raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
-                                 % (edid, key[1], key[0]))
-            fields = dict(subrecords(plugins[entry.pi].data(entry)))
-            if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
-                raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
-            drawn = fields.get(b'MODL', b'').rstrip(b'\0').decode('latin-1')
-            if drawn.lower() != model.lower():
-                raise SystemExit('STOP. The sack %s draws %s, not the %s it was measured with. '
-                                 'Nothing was written.' % (edid, drawn or 'nothing', model))
-        out[stat] = cont
-    return out
-
-
-def scenery_sack_override(plugins, e, cont, rn, strings):
-    """A scenery sack's placement (#9500): the winning record exactly, every
-    form id in this plugin's numbering, with the container as its base."""
-    src = plugins[e.pi]
-    what = '%s REFR 0x%08X' % (src.name, e.fid)
-    return (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-            pack_subrecords(picked_spot(src, e, cont, rn, strings, what)), e)
-
-
 def throne_override(plugins, entry, edid, rn, strings):
     """The throne's winning record with FurnitureForce3rdPerson taken out of
     its keywords, every other field as it was. A throne left with no keyword
@@ -3719,59 +3571,6 @@ def ivory_claw_source_ref(base, position):
                             (b'DATA', struct.pack('<6f', *position))])
 
 
-ELYSIUM = 'elysiumestate.esp'
-ELYSIUM_DISPLAY_SCRIPTS = {b'ee_displayactivatorscript', b'weaponrackactivatescript'}
-ELYSIUM_DISPLAY_PREFIXES = (b'EEMannequinActivator', b'EE_VerticalPillarRacksActivator',
-                            b'EE_WallPlaquesActivator', b'EE_PillarPlaquesActivator')
-ELYSIUM_OPTIONS = {
-    0x3F535: (b'EE_OptionsBookHouseFollowersKidsMESG',
-              {b'Kids Room Enabled'}),
-    0x3B5818: (b'EE_LedgerMenuMESG',
-               {b'Pair of Chickens (100g)', b'Goat (150g)', b'Dairy Cow (200g)'}),
-}
-
-
-def elysium_displays(plugins, win):
-    """The placed controls for item displays, excluding the storage containers."""
-    out = []
-    for (tag, key), entry in win.items():
-        if tag != b'REFR' or key[0] != ELYSIUM or entry.flags & DELETED:
-            continue
-        src = plugins[entry.pi]
-        fields = dict(subrecords(src.data(entry)))
-        editor = fields.get(b'EDID', b'')
-        scripts = {s['name'].lower() for s in vmad_parse(fields[b'VMAD'], False)['scripts']} if b'VMAD' in fields else set()
-        if editor.startswith(ELYSIUM_DISPLAY_PREFIXES) or scripts & ELYSIUM_DISPLAY_SCRIPTS:
-            out.append((key, entry, 'Elysium Estate display control'))
-    if not out:
-        raise SystemExit('STOP. Elysium Estate has no recognized display controls. Nothing was written.')
-    return sorted(out, key=lambda row: row[0])
-
-
-def elysium_menus(plugins, win, rn, strings):
-    """Hide exact buttons with conditions so Papyrus button indices stay valid."""
-    out = []
-    for obj, (editor, hidden) in ELYSIUM_OPTIONS.items():
-        entry = win.get((b'MESG', (ELYSIUM, obj)))
-        what = editor.decode('ascii')
-        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() != ELYSIUM:
-            raise SystemExit(f'STOP. Missing Elysium Estate menu {what}. Nothing was written.')
-        src = plugins[entry.pi]
-        fields = copy_record(src, entry, rn, strings, what)
-        names = [value.rstrip(b'\0') for tag, value in fields if tag == b'ITXT']
-        if (dict(fields).get(b'EDID', b'').rstrip(b'\0') != editor or
-                any(names.count(label) != 1 for label in hidden)):
-            raise SystemExit(f'STOP. Elysium Estate menu {what} changed. Nothing was written.')
-        result = []
-        for tag, value in fields:
-            result.append((tag, value))
-            if tag == b'ITXT' and value.rstrip(b'\0') in hidden:
-                result.append((b'CTDA', NEVER_TRUE))
-        out.append((rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
-                    pack_subrecords(result), entry))
-    return out
-
-
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -3780,7 +3579,6 @@ def build(data_dir, tables_dir=None):
                             b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF',
                             b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
                   {b'NPC_'} | SERVER_MADE | SERVER_MADE_IF_IT_GIVES)
-    elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
     tables = {}
@@ -3798,7 +3596,6 @@ def build(data_dir, tables_dir=None):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
     starting_spells = racial_starting_spells([race for race, _ in colors[0]] + rieklings, race_records, plugins)
     thrones = throne_sources(plugins, win)
-    sack_bases = scenery_sack_bases(plugins, win)
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
@@ -4056,23 +3853,14 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
                              % desc_of(g, canon))
         scan.setdefault(g, SEAM + row['name'])
-    for g in sack_bases:
-        if g in scan:
-            raise SystemExit('STOP. %s is a scenery sack and a %s at once. Nothing was written.'
-                             % (desc_of(g, canon), scan[g]))
-        scan[g] = SACK + desc_of(g, canon)
     found, parents = floor_scan(plugins, win, scan)
     if body_bases:
-        if MARKARTH_BODY not in found or found[MARKARTH_BODY][1] != CORPSE_KIND:
-            raise ValueError('The Lost Family Relic is no longer on the expected body.')
-        del found[MARKARTH_BODY]
         overlap = quest_sources() & {g for g, (_, kind) in found.items() if kind == CORPSE_KIND}
         if overlap:
             raise ValueError('Move the quest source off its authored body before removing it: %s' % sorted(overlap))
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
     seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
-    sack_found = {g: v for g, v in found.items() if v[1].startswith(SACK)}
-    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM, SACK))}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -4260,22 +4048,6 @@ def build(data_dir, tables_dir=None):
                 rare_swap.append(swap)
             else:
                 rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
-    # 10d. The scenery sacks (#9500): every placed one, wherever it stands,
-    # becomes its container. One a later plugin deleted is left gone. One a
-    # never-copied plugin places, or that stands in a place this plugin
-    # cannot copy, stops the build: Patrick asked for every one.
-    sacks, sacks_deleted = [], []
-    for g in sorted(sack_found, key=lambda g: (canon[g[0]].lower(), g[1])):
-        e, _ = sack_found[g]
-        src = plugins[e.pi]
-        if e.flags & DELETED:
-            sacks_deleted.append(g)
-            continue
-        if (src.name.lower() in blocked and not carries(b'REFR', g)) or in_blocked_place(e):
-            raise SystemExit('STOP. The scenery sack %s is placed where this plugin does not copy. Decide it on '
-                             '#9500. Nothing was written.' % desc_of(g, canon))
-        static = src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
-        sacks.append((g, e, static, sack_bases[static]))
     # 10c. New seams in the caves and mines that have too few (#7477):
     # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
     # each held to the load order as it was measured, and each given an
@@ -4305,7 +4077,7 @@ def build(data_dir, tables_dir=None):
     # actors, and none follows a floor item). A follower that is switched off
     # here itself, a floor item or a cut actor, has no enable parent left.
     # A hold-only plant or ore switched off counts the same way (#3150).
-    items_off = {g for g, _, _ in floor + hold_off + elysium_off}
+    items_off = {g for g, _, _ in floor + hold_off}
     off_here = items_off | {plugins[e.pi].gid(e.fid) for e in actors}
     followers = sorted('%s follows %s' % (desc_of(g, canon), desc_of(p, canon))
                        for g, (e, p) in parents.items() if p in items_off and g not in off_here)
@@ -4443,16 +4215,6 @@ def build(data_dir, tables_dir=None):
     placed_overrides += [e for e, _ in quest_gate_copies]
     for e in placed_overrides:
         stand(e)
-    if body_bases:
-        for key in (MARKARTH_BODY, TEDRIL_ROPE):
-            entry = win[b'REFR', key]
-            if plugins[entry.pi].name.lower() in blocked:
-                raise ValueError('A protected plugin owns a quest satchel placement.')
-            stand(entry)
-    for _, e, _ in elysium_off:
-        if in_blocked_place(e) or plugins[e.pi].name.lower() in blocked:
-            raise SystemExit('STOP. An Elysium display is supplied by an excluded plugin. Nothing was written.')
-        stand(e)
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
     pick_cells = {stand(e) for e, _, _ in picks} - had
@@ -4469,9 +4231,6 @@ def build(data_dir, tables_dir=None):
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
     had = set(cells)
     seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
-    # And the scenery sacks' (#9500).
-    had = set(cells)
-    sack_cells = {stand(e) for _, e, _, _ in sacks} - had
     # And the cells the new seams stand in (#7477): each copied from its own
     # winner, like every other cell here.
     had = set(cells)
@@ -4525,7 +4284,6 @@ def build(data_dir, tables_dir=None):
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
-    sack_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
     wreckage_cells -= set(hold_cells)
 
@@ -4618,13 +4376,8 @@ def build(data_dir, tables_dir=None):
                         for child, adult, edid in child_beds],
                'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
                        [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
-               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
-               'mesg': elysium_menus(plugins, win, rn, strings)}
+               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics]}
         out['spel'].extend(learned_spell_override(plugins, row, rn, strings) for row in learned)
-        if body_bases:
-            placements, satchel = quest_satchels(plugins, win, rn, blocked)
-            out['refr'].extend(placements)
-            out['cont'] = [satchel]
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
@@ -4752,8 +4505,8 @@ def build(data_dir, tables_dir=None):
             out['achr'].append((rn.one(src, e.fid, what), (e.flags & ~COMPRESSED) | DISABLED,
                                 pack_subrecords(kept_off(copy_record(src, e, rn, strings, what))), e))
         # A floor item the same way: its base and its place, nothing else.
-        # The same format disables hold-only resources and estate displays.
-        for _, e, _ in floor + hold_off + elysium_off:
+        # The same format disables hold-only resources.
+        for _, e, _ in floor + hold_off:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
             keep = []
@@ -4791,10 +4544,6 @@ def build(data_dir, tables_dir=None):
         # temporary children, with its vein, its place, its turn and its
         # scale, and nothing else. The seam it was measured from is the
         # record the recipe reads it against.
-        # A scenery sack (#9500): the placement as it stands, with its
-        # container as its base.
-        for g, e, static, cont in sacks:
-            out['refr'].append(scenery_sack_override(plugins, e, cont, rn, strings))
         for row, cg, host, template, (name, base) in new_seams:
             pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
             if row['scale'] != 1:
@@ -4974,7 +4723,6 @@ def build(data_dir, tables_dir=None):
                    **{name: len(rows) for name, rows in authored_summary.items()}},
         'refs': {k: sorted(v, key=ref_key) for k, v in refs.items()},
         'ysgramorGateOff': desc_of(YSGRAMOR_ENTRANCE_GATE, canon),
-        'questSatchels': [desc_of(key, canon) for key in (MARKARTH_BODY, TEDRIL_ROPE)] if body_bases else [],
         'corpseModelsOff': sorted(desc_of(g, canon) for g, _, kind in floor if kind == CORPSE_KIND),
         # The leveled spots (#7482): each placement, the list's head it
         # placed, and the creature the catalogue picked, which it places here.
@@ -5000,10 +4748,6 @@ def build(data_dir, tables_dir=None):
         'questGates': quest_gates.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
-        'elysiumEstate': {
-            'displaysOff': [desc_of(key, canon) for key, _, _ in elysium_off],
-            'menus': [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS],
-        },
         # talkStopped are the mods' quests stopped because somebody in them
         # speaks (#9995), and silentTopics the topics with words taken out of
         # the kept quests.
@@ -5092,16 +4836,6 @@ def build(data_dir, tables_dir=None):
         'seamCellsAdded': len(seam_cells),
     }
     manifest['counts']['onePlaceSwapped'] = len(rare_swap)
-    # The scenery sacks given their container (#9500), and the ones a later
-    # plugin deleted.
-    manifest['scenerySacks'] = {
-        'issue': 9500,
-        'opened': [{'ref': desc_of(g, canon), 'was': desc_of(static, canon), 'is': desc_of(cont, canon)}
-                   for g, e, static, cont in sacks],
-        'deleted': [desc_of(g, canon) for g in sacks_deleted],
-        'cellsAdded': len(sack_cells),
-    }
-    manifest['counts']['scenerySacks'] = len(sacks)
     # The cells made public (#9515), so nobody is a trespasser in one.
     manifest['publicCells'] = {
         'issue': 9515,
@@ -6045,23 +5779,6 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod good recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_good_pairs(row, rn):
             fails.append('mod good recipe %s is not what game/data/mod-goods.json gives it' % row['recipe'])
-    elysium = manifest.get('elysiumEstate') or {}
-    displays = elysium_displays(source_plugins, source_win)
-    if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
-        fails.append('the Elysium Estate display list differs from the source controls')
-    for key, _, _ in displays:
-        entry = win.get((b'REFR', key))
-        tags = {tag for tag, _ in subrecords(last.data(entry))} if entry and entry.pi == last.index else set()
-        if (not {b'NAME', b'DATA'} <= tags or not entry.flags & DISABLED or entry.flags & DELETED or
-                tags - {b'EDID', b'NAME', b'DATA'}):
-            fails.append(f'the Elysium Estate display control {desc_of(key, canon)} is still active')
-    if elysium.get('menus') != [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS]:
-        fails.append('the Elysium Estate menu list differs from the source records')
-    for fid, flags, body, _ in elysium_menus(source_plugins, source_win, rn,
-                                           lambda src, kind: string_table(data_dir, src.name, kind)):
-        entry = win.get((b'MESG', last.gid(fid)))
-        if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
-            fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
     # 12. Every summoning effect is the Script effect this made, and nothing
     # left in the load order summons a creature in anybody's own game (#9538).
     effects = winners(source_plugins, {b'MGEF'})
@@ -6350,13 +6067,6 @@ def verify(data_dir, plugin_bytes, manifest):
     bases = floor_bases(plugins, win, canon)
     if policy['corpses']['action'] == 'remove-all':
         bases.update(corpse_bases(plugins, win, policy))
-        source_win.update(winners(source_plugins, {b'CONT', b'NPC_'}))
-        placements, bag = quest_satchels(source_plugins, source_win, rn, blocked)
-        for fid, flags, raw, _ in placements + [bag]:
-            tag = b'CONT' if fid == bag[0] else b'REFR'
-            actual = win.get((tag, last.gid(fid)))
-            if not actual or actual.pi != last.index or actual.flags != flags or last.data(actual) != raw:
-                fails.append('missing or altered quest satchel %x' % fid)
         for (tag, key), entry in win.items():
             if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
                 fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
@@ -6425,28 +6135,6 @@ def verify(data_dir, plugin_bytes, manifest):
         b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
         if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
             fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
-    # Every scenery sack (#9500) wins here as the placement it was, with its
-    # container as its base, and no placement of either static is left.
-    source_win.update(winners(source_plugins, {b'STAT', b'CONT'}))
-    sack_bases = scenery_sack_bases(source_plugins, source_win)
-    opened = (manifest.get('scenerySacks') or {}).get('opened') or []
-    if not opened:
-        fails.append('no scenery sack was given its container')
-    strings_of = lambda src, kind: string_table(data_dir, src.name, kind)
-    for row in opened:
-        g = ref_key(row['ref'])
-        before, after = source_win.get((b'REFR', g)), win.get((b'REFR', g))
-        if before is None or sack_bases.get(ref_key(row['was'])) != ref_key(row['is']):
-            fails.append('the scenery sack %s is not a placement of %s' % (row['ref'], row['was']))
-            continue
-        fid, flags, data, _ = scenery_sack_override(source_plugins, before, ref_key(row['is']), rn, strings_of)
-        if after is None or after.pi != last.index or after.fid != fid or after.flags != flags \
-                or last.data(after) != data:
-            fails.append('the scenery sack %s is not the container %s where it stood' % (row['ref'], row['is']))
-    left, _ = floor_scan(plugins, win, {g: SACK for g in sack_bases})
-    for g, (e, _) in sorted(left.items()):
-        if not e.flags & DELETED:
-            fails.append('the scenery sack %s still cannot be opened' % desc_of(g, canon))
     # No cell is left a visitor would be a trespasser in (#9515), and each one
     # made public is this plugin's own copy.
     rooms = manifest.get('publicCells') or {}

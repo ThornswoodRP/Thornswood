@@ -456,6 +456,9 @@ function needsRig(states, spots) {
   let next = 0x10;
   function idOf(d) { if (!ids[d]) { ids[d] = next++; } return ids[d]; }
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock below,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function (id) { for (const d in ids) { if (ids[d] === id) { return d; } } return ''; },
     get: function (id, key) {

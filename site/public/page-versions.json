@@ -571,6 +571,14 @@
     ],
     "rules": [
       {
+        "sha256": "b82d6918c32eb11344c244683adfabc74ff02a7740fb991638f3c81fe9074247",
+        "changed": "2026-12-28"
+      },
+      {
+        "sha256": "efc59846322a4545565f1ff593e4869d69c0db78cd351687c194d45d8d14e0ce",
+        "changed": "2026-12-28"
+      },
+      {
         "sha256": "30d85b9d4dcc4e1cd207dfc895a3f3d6c1f9c32b5d59fc41b1a3267784aba41a",
         "changed": "2026-12-28"
       },

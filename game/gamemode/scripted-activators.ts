@@ -374,9 +374,6 @@ function isGame(baseDesc) {
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
-  '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
-  '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
   '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   'aed89:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' },
@@ -385,15 +382,14 @@ var RACKS_BY_HAND = {
 
 /*
   The owners a rack can have, and what each one's gate, ladder, waits and
-  yields are. The hunter's are the hanging game's (GAME_TUNING) and the fisher's
-  are the water's (FISH_TUNING), so a catch on a rack waits and pays what the
-  same rank of water does. The gatherer's spigot (#9760) is a rank above the
+  yields are. The hunter's are the hanging game's (GAME_TUNING). The fisher's
+  racks were WindhelmSSE.esp's landed catch, which left the collection with it
+  in revision 7 (#9569), so no rack is a fisher's. The gatherer's spigot (#9760) is a rank above the
   plants, so it takes the ranked waits of the hanging game rather than a
   plant's flat ten minutes.
 */
 var RACK_OWNERS = {
   hunter: { verb: 'loot', ladder: 'hunter', word: 'Hunter', tuning: function () { return GAME_TUNING; } },
-  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } },
   gatherer: { verb: 'harvest', ladder: 'gatherer', word: 'Gatherer', tuning: function () { return GAME_TUNING; } }
 };
 
@@ -660,7 +656,6 @@ var NOT_A_HARVEST = 'A coin purse is not a harvest. Nothing comes away.';
 
 var WORLD_PRODUCE_NOBODY = {
   'f39b:HearthFires.esm': 'The mead barrel is sealed. Nobody draws from it here.',
-  '4d078:OarsRest.esp': 'There is nothing in this clam to take.',
   'd790c:Skyrim.esm': NOT_A_HARVEST,
   'd8e7f:Skyrim.esm': NOT_A_HARVEST,
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
@@ -975,16 +970,11 @@ var CROP_RULES = {
   'bb952:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'bcf47:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'be3e6:Skyrim.esm': { rank: 'novice', growMinutes: 25 },
-  '2493e:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20 },
-  '2493d:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20,
-                            produce: '64b40:Skyrim.esm', name: 'Carrot' },
   '1503ff:JK\'s Whiterun\'s Outskirts.esp': { rank: 'novice', growMinutes: 20,
                             produce: '64b40:Skyrim.esm', name: 'Carrot' },
   'bb953:Skyrim.esm': { rank: 'advanced', growMinutes: 45 },
   '206e8:Dragonborn.esm': { rank: 'advanced', growMinutes: 25 },
   '18d5d7:JK\'s Whiterun\'s Outskirts.esp': { rank: 'advanced', growMinutes: 25 },
-  '2c91:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
-  '3274:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
   '141081:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
                             produce: '64b2e:Skyrim.esm', name: 'Red Apple' },
   '141088:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
@@ -1717,8 +1707,8 @@ function fish(actorId, refrId, baseDesc) {
  * unknown rank treated as the strictest rather than the loosest, then the
  * record's own wait, then the count for the hunter's rank.
  *
- * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker for the
- * hunter and the fish laid out in Windhelm for the fisher, each through its owner's gate,
+ * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker and a
+ * spider sac for the hunter and a sap spigot for the gatherer, each through its owner's gate,
  * ladder, waits and yields (RACK_OWNERS).
  */
 function game(actorId, refrId, baseDesc) {
@@ -2012,8 +2002,7 @@ const MILK_COWS = {
   'c39f1:Skyrim.esm': 'Cow',
   '9da4b:Skyrim.esm': 'Cow',
   '23a90:Skyrim.esm': 'Cow',
-  'f9a9:Dawnguard.esm': 'Cow',
-  'ea867:ZIA_Complete Pack.esp': 'Cow'
+  'f9a9:Dawnguard.esm': 'Cow'
 };
 
 /** True when this base is a cow a farmer can milk. Never a bare lookup. */
@@ -2530,6 +2519,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
     if (piece) return false;
   }
+
+  /*
+    PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
+    whose own Skyrim script presses the next piece arrives here as the
+    presser. Everything below asks who the presser is, what they hold and
+    whether they stand close enough, which is about a person, so the press
+    is the engine's alone, as it always ended up. The engine's lock was
+    asked before this event, and a puzzle's piece is the block above.
+  */
+  let presser = '';
+  try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
+  if (presser === 'MpObjectReference') return retrievalBase ? false : undefined;
 
   // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
   const angling = globalThis.__thornswoodFishing;

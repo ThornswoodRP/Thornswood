@@ -30,7 +30,7 @@ for (const channel of ['main', '', 'dev']) {
     ['roomCabbage', 'bcf48:Skyrim.esm', '64b3f:Skyrim.esm'],
     ['roomPotato', 'bcf47:Skyrim.esm', '64b41:Skyrim.esm'],
     ['roomGourd', 'be3e6:Skyrim.esm', '10d666:Skyrim.esm'],
-    ['roomCarrot', '2493d:JKs Skyrim.esp', '64b40:Skyrim.esm'],
+    ['roomCarrot', "1503ff:JK's Whiterun's Outskirts.esp", '64b40:Skyrim.esm'],
     ['roomWheat', 'bb953:Skyrim.esm', '4b0ba:Skyrim.esm'],
     ['roomYam', '206e8:Dragonborn.esm', '206e7:Dragonborn.esm'],
     ['roomTomato', "18d5d7:JK's Whiterun's Outskirts.esp", '64b42:Skyrim.esm']

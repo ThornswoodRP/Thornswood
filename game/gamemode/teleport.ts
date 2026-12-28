@@ -404,12 +404,10 @@
     // Staff travel only (#9175). REALMS is also the list of places a
     // sentence can send someone to. These destinations have no such rule.
     // The two player markers are DLC2BlackBook01PlayerStartMarker and
-    // DLC1VQ08PlayerQuickStartMarkerRef. The arena lobby door points back
-    // at 23e6 on the fighting floor. Read their winning DATA and XTEL.
+    // DLC1VQ08PlayerQuickStartMarkerRef. Read their winning DATA.
     var visits = [
       { key: 'apocrypha', name: 'Apocrypha', desc: '1c0b2:Dragonborn.esm', marker: '16e2e:Dragonborn.esm' },
-      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' },
-      { key: 'solitude arena floor', name: 'Solitude Arena floor', desc: '1a654:Solitude Arena.esp', door: '16f0:Solitude Arena.esp' }
+      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' }
     ];
     // The realms only a quest carries somebody into (#9767).
     var destinations = REALMS.concat(visits);
