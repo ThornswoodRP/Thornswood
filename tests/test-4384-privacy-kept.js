@@ -128,6 +128,7 @@ const KEPT = {
   thornswoodBench: { page: 'the last door and bench it used' },
   thornswoodDoorLine: { page: PANELS },
   thornswoodStorageLine: { page: PANELS },
+  thornswoodStorageEmptied: { not: 'a container, the mark that its things went back (property.ts)' },
   thornswoodBoxView: { page: PANELS },
   thornswoodShrinePrayer: { page: ORDERS },
   thornswoodBoardOpen: { page: ORDERS },
