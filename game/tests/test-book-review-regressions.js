@@ -8,7 +8,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.j
 const block = src.slice(src.indexOf('/* BOOKS-START */'), src.indexOf('/* BOOKS-END */'));
 const initStart = src.indexOf('(function () {', src.indexOf('/* BOOKS-END */'));
 const initializer = src.slice(initStart, src.indexOf('})();', initStart) + 5);
-let failures = 0;
+let passes = 0, failures = 0;
 function test(name, run) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-book-review-'));
   const file = path.join(dir, 'books.json');
@@ -31,8 +31,8 @@ function test(name, run) {
   try {
     run({ dir, file, api, id, cmd, make, io, fail: () => { failSave = true; },
       resume: () => { failSave = false; }, saved: () => JSON.parse(fs.readFileSync(file, 'utf8')) });
-    console.log('PASS ' + name);
-  } catch (e) { failures++; console.error('FAIL ' + name + ': ' + e.message); }
+    passes++; console.log('PASS ' + name);
+  } catch (e) { failures++; console.log('FAIL ' + name + ': ' + e.message); }
   finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 test('blank price columns and zero preserve their positions', ({ api, id, cmd }) => {
@@ -99,4 +99,5 @@ test('renamed books and edited prices retain valid earlier submissions', ({ id, 
   cmd('/book price ' + id + ' | Iron Ore | 90 | 100');
   assert.strictEqual(make().guildPrice('whiterun', 'Iron Ore').buy, 10);
 });
+console.log(passes + ' passed, ' + failures + ' failed');
 process.exitCode = failures ? 1 : 0;

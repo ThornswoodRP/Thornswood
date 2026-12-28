@@ -49,4 +49,4 @@ yes('species rules save retains habitat and specific return takes precedence',ha
 const restarted=context.createNpcPopulation(api,habitatData,data.plugins,null,options);
 yes('cold restart uses durable habitat settings',restarted.staffHabitatView().revision===rev+2&&restarted.returnMinutes(1)===8);
 yes('reset retains species return and existing authored actors',restarted.staffHabitatSave(rev+2,'b1',null)&&saved.rows['enemy:nord'].returnMinutes===11&&restarted.returnMinutes(1)===11&&restarted.staffHabitatView().rows.find(r=>r.key==='b1').placed===2);
-console.log(count+' passed');
+console.log(count+' passed, 0 failed');

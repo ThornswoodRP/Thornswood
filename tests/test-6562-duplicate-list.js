@@ -1,6 +1,7 @@
 // Exercise the same entry point as the issue workflow, with no network.
 'use strict';
-const { test } = require('node:test');
+const cases = [];
+const test = (name, run) => cases.push([name, run]);
 const assert = require('node:assert/strict');
 const { run } = require('../scripts/ops/Find-Duplicate.js');
 
@@ -75,3 +76,14 @@ test('a short last allowed page is a complete list', async () => {
   assert.deepEqual(r.writes, []);
   assert.match(r.out, /read against 4900 open issue\(s\): none alike/);
 });
+
+// The cases run one after another, then the count (#10531, tests\README.md).
+(async () => {
+  let passed = 0, failed = 0;
+  for (const [name, run] of cases) {
+    try { await run(); passed++; console.log('PASS  ' + name); }
+    catch (e) { failed++; console.log('FAIL  ' + name + ': ' + (e && e.message)); }
+  }
+  console.log(passed + ' passed, ' + failed + ' failed');
+  process.exitCode = failed ? 1 : 0;
+})();

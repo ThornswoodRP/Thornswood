@@ -43,5 +43,5 @@ check('the hours sit inside a day and the post inside every trader\'s home range
   // 57 traders have a 512 unit range and 3 have 1,536 (game/data/NPC-SPAWNS.csv).
   assert.ok(w.radius>0 && w.radius<512);
 });
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode=failed ? 1 : 0;

@@ -76,4 +76,4 @@ try{
   var remoteOld={...remote,id:'b'.repeat(32),when:at-11*60000};api.receiveRemote([remoteOld]);yes('stale remote request records expiration without displaying',recipients.length===priorPublications+2&&api.remoteReceipts([remoteOld.id])[0].state==='expired');
   fs.writeFileSync(file,'bad');api=boot();d=cmd('view');yes('a malformed book is never written over',!d.usable&&post(20,0,'Over it').post.parts[0].state==='refused'&&fs.readFileSync(file,'utf8')==='bad');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
-console.log(count+' passed');
+console.log(count+' passed, 0 failed');

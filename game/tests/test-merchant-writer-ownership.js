@@ -79,3 +79,4 @@ for(const boundary of ['save','projection']) {
  other.shutdown();assert.equal(f.first.prepare(1).purse,250);
 }
 console.log('PASS merchant namespace ownership, reload revocation, interleaved writes and reentrant mutations');
+console.log('1 passed, 0 failed');

@@ -65,4 +65,4 @@ test('a refused pause-clock save is observable and preserves the saved meters',(
   assert.throws(()=>r.api.settle(10),e=>e.notSaved===true&&/were not saved: save refused/.test(e.message));
   assert.equal(JSON.stringify(r.store.get(10)),before);
 });
-console.log(checks+' needs checks passed');
+console.log(checks + ' passed, 0 failed');

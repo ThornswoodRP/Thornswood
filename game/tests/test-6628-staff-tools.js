@@ -435,5 +435,5 @@ test('a reload ends flight in the owner\'s game, so it lands there', () => {
 });
 (async () => {
   for (const [name, run] of waiting) { await run(); checks++; console.log('PASS  ' + name); }
-  console.log(checks + ' behavioral checks passed');
+  console.log(checks + ' passed, 0 failed');
 })().catch(e => { console.log('FAIL  ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

@@ -61,6 +61,7 @@ try {
   assert.throws(()=>initializing.prepare(1),/initial ack lost/);
   assert.throws(()=>initializing.prepare(1),/unavailable/,'ambiguous initialization also revokes retained service');
   console.log('PASS merchant durable revisions, stale offer/settlement refusal, restart, pending isolation and persistence failure');
+  console.log('1 passed, 0 failed');
 } finally {
   const full = path.resolve(root);
   assert(full.startsWith(path.resolve(os.tmpdir()) + path.sep));

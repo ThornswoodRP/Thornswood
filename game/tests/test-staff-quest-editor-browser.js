@@ -9,7 +9,7 @@
 const C = require('../../tests/chrome-audio');
 const scripts = [require('path').join(__dirname, '..', 'ui', 'thornswood-skills.js')].concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (async function (sources) {
   var results = [], lines = [], told = [];
   function yes(test, ok) { results.push([test, !!ok]); }

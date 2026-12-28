@@ -1623,5 +1623,5 @@ test('A fight that ends with no way to the target names the route limit', () => 
   f.stop();
 });
 
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode = failed ? 1 : 0;

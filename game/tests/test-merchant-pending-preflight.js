@@ -121,3 +121,4 @@ for(const action of ['begin','prune','inventory']){
  assert.equal(f.calls.length,0);
 }
 console.log('PASS whole-list merchant pending identity/state validation before recovery and admission');
+console.log('1 passed, 0 failed');

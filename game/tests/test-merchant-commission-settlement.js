@@ -89,3 +89,4 @@ for(const defect of ['owner','payment','purse','count','promise','foreign-cooldo
  assert.deepEqual(copy(f.calls),[],'malformed completion makes no native inventory write');
 }
 console.log('PASS commission conservation, pay as new gold, metadata, delayed settlement and exact legacy pending compatibility');
+console.log('1 passed, 0 failed');

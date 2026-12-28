@@ -65,4 +65,5 @@ try {
   fs.unlinkSync(file);assert.throws(()=>storage.load(),/missing/);
   assert.throws(()=>ctx.createPrivateEconomyLedger(fs,path,settings,'../served',[]),/Unknown/);
   console.log('PASS separate durable dungeon ledger, reload, corruption, deletion and atomic replacement');
+  console.log('1 passed, 0 failed');
 } finally {fs.rmSync(root,{recursive:true,force:true});}

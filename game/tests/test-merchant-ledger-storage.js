@@ -48,4 +48,5 @@ try {
   assert.throws(()=>ctx.createPrivateMerchantLedger(fs,path,{privDir:alias,dataDir:settings.dataDir}),/outside/,'a junction cannot place the private ledger in served resources');
   assert.throws(()=>ctx.createPrivateMerchantLedger(fs,path,{privDir:path.join(alias,'new-child'),dataDir:settings.dataDir}),/outside/,'nonexistent children resolve through existing junction ancestors');
   console.log('PASS merchant ledger restart, lost mirror, retained API, atomic failure, corruption and privacy checks');
+  console.log('1 passed, 0 failed');
 } finally {fs.rmSync(root,{recursive:true,force:true});}

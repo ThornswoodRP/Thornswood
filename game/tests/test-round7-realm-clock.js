@@ -33,4 +33,4 @@ try{
   api=boot(false);yes('old native engine has no cosmetic clock controls',command('view').time.clock===null);
   fs.writeFileSync(file,'broken');api=boot();yes('invalid private settings are preserved and edit controls are refused',!command('view').time.clock.editable&&rate(0,20).time.clock.rate===1&&fs.readFileSync(file,'utf8')==='broken');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
-console.log(count+' passed');
+console.log(count+' passed, 0 failed');

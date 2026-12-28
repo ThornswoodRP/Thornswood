@@ -60,3 +60,4 @@ config.thornswoodServer='main';
 catalog=[];assert(api.siteActive());assert(!api.allows(3,'movement','staff'));
 disk='not json';api=boot();assert(api.siteActive());assert(!api.allows(3,'movement','staff'));assert.equal(api.snapshot().version,0);
 console.log('PASS role permissions: Council-only changes, revision, persistence, role union, grants, revocation, proof, stale membership, failure closed');
+console.log('1 passed, 0 failed');

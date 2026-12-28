@@ -123,3 +123,4 @@ for (const reason of ['hit', 'moved', 'died']) {
   assert.equal(w.moves.length, 2, 'successful combat cooldown still ends after five minutes');
   console.log('PASS  successful combat wait and its existing cooldown are unchanged');
 }
+console.log('5 passed, 0 failed');

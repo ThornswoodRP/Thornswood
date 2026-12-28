@@ -53,7 +53,7 @@ assert.ok(restored.policy.configure(dynamicId,{...state,pos:[100,20,30]}));
 const next=context.createNpcPopulation(restored.api,restored.data,['Skyrim.esm']);
 assert.ok(next.configure(dynamicId,{...state,pos:[190,20,30]}),
   'A restored NPC inside its accepted home leash remains enrolled after moving');
-console.log('NPC population runtime checks passed');
+console.log('PASS  NPC population runtime checks passed');
 
 // Broad cleanup can only consider admitted encounter actors. Native identity,
 // safety flags and current hostility are checked separately at the write.
@@ -68,7 +68,7 @@ for (const [role,habitat,wanted] of [
   assert.equal(policy.staffKillable(1),wanted,role+' '+habitat);
   assert.equal(policy.staffKillable(999),false,'An unknown actor is excluded');
 }
-console.log('Administrative encounter selection checks passed');
+console.log('PASS  Administrative encounter selection checks passed');
 
 const freed=fixture();
 assert.ok(freed.policy.configure(0xff000021,state));
@@ -100,7 +100,7 @@ const admitted=spawnFixture(true);
 assert.equal(admitted.result.made,1);
 assert.ok(admitted.events.includes('admit') && admitted.events.includes('enroll'),
   'A dynamic actor enters server authority before the successful spawn returns');
-console.log('Dynamic population lifecycle checks passed');
+console.log('PASS  Dynamic population lifecycle checks passed');
 
 const failedBirth=fixture(),failedId=0xff000030,write=failedBirth.api.set;
 failedBirth.api.set=(id,name,value)=>{
@@ -113,7 +113,7 @@ assert.ok(failedBirth.policy.configure(0xff000031,state));
 assert.ok(failedBirth.policy.configure(0xff000032,state),
   'An unsuccessful birth cannot permanently consume a habitat slot');
 assert.equal(failedBirth.policy.configure(0xff000033,state),null);
-console.log('Failed birth capacity recovery checks passed');
+console.log('PASS  Failed birth capacity recovery checks passed');
 
 const commanded=fixture(),commandedId=0xff000040;
 // A temporary spawn made in this run of the server (#2623).
@@ -138,7 +138,7 @@ assert.equal(commanded.policy.configure(0xff000043,state),null,
 commanded.props.set(0xff000044+':thornswoodNpcCommanded',{run:'run-now'});
 assert.equal(commanded.policy.configure(0xff000044,{...away,isHuman:true}),null,
   'The command marker cannot enroll a human');
-console.log('Commanded spawn persistence and habitat isolation checks passed');
+console.log('PASS  Commanded spawn persistence and habitat isolation checks passed');
 
 // #2623: a spawn is temporary unless staff keep it.
 {
@@ -165,5 +165,6 @@ console.log('Commanded spawn persistence and habitat isolation checks passed');
   // The marker placeActors writes.
   assert.deepEqual(plain(spawnFixture(true,true,false).markers),[{run:'run-now'}],'An unkept spawn names this run');
   assert.deepEqual(plain(spawnFixture(true,true,true).markers),[{keep:true}],'keep marks it kept');
-  console.log('Temporary and kept spawn checks passed');
+  console.log('PASS  Temporary and kept spawn checks passed');
 }
+console.log('6 passed, 0 failed');

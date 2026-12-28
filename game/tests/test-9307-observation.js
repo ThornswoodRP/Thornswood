@@ -46,4 +46,4 @@ const next=box.__thornswoodObservation;
 down=11;yes('downed staff cannot begin',/authority/.test(next.start({proven:true},101,11,102)));down=0;
 pk=102;yes('permanently dead target cannot be observed',/unavailable/.test(next.start({proven:true},101,11,102)));pk=0;
 yes('target can be observed again when available',next.start({proven:true},101,11,102)==='');down=12;next.tick();yes('target becoming downed revokes active observation',native[native.length-1].join(',')==='end,11');
-console.log(passes+' passed');
+console.log(passes+' passed, 0 failed');

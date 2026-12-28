@@ -25,8 +25,8 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-let failed = 0;
-function say(ok, what) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (!ok) { failed++; process.exitCode = 1; } }
+let passed = 0, failed = 0;
+function say(ok, what) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (ok) { passed++; } else { failed++; process.exitCode = 1; } }
 
 // ------------------------------------------------------------- R: the race
 {
@@ -47,7 +47,7 @@ function say(ok, what) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (!ok
 
 // ------------------------------------------------------- H to G: the page
 const browser = C.find();
-if (!browser) { console.log('SKIP  no Chrome, so the page was not drawn'); return; }
+if (!browser) { console.log('SKIP  no Chrome, so the page was not drawn'); console.log('0 passed, 0 failed, 1 skipped'); return; }
 const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map((n) => path.join(__dirname, '../ui/thornswood-' + n + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 
@@ -123,5 +123,5 @@ const run = (seen, small, front) => C.evaluate(browser, '(()=>{' + C.readText + 
 run({ width: 1920, height: 1080 }, false, '')
   .then(() => run({ width: 1280, height: 720 }, true, ''))
   .then(() => run({ width: 1920, height: 1080 }, false, FRONT))
-  .then(() => console.log(failed ? failed + ' failed' : 'all passed'))
+  .then(() => console.log(passed + ' passed, ' + failed + ' failed'))
   .catch((e) => { console.error(e); process.exitCode = 1; });

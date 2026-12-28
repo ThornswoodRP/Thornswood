@@ -75,3 +75,4 @@ for(const defect of ['missing-part','wrong-label','wrong-quantity','wrong-total'
  assert.deepEqual(copy(w.f.calls),[],'bad bundles never partially charge');
 }
 console.log('PASS bundled original terms, per-job cadence, mixed v1/v2 promises, exact v4 legacy bytes and all-or-nothing metadata conservation');
+console.log('1 passed, 0 failed');

@@ -30,5 +30,5 @@ function tick(){now+=300;box.tick();}
   methods.length=0;box.place(JSON.stringify({...target,pos:[Infinity,2,3]}));tick();
   yes('invalid source coordinate does not invoke native',methods.length===0);
   handlers.loadGame();yes('load drops old location and closes diagram',page.slice(-2).some(s=>s.includes('closeDestinationMap')));
-  console.log(passes+' passed');
+  console.log(passes+' passed, 0 failed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

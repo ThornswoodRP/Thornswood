@@ -3,7 +3,7 @@ const path = require('path');
 const C = require('../../tests/chrome-audio');
 const files = require('../../tests/fixtures/esc-menu').paths.map(function (f) { return C.fileUrl(f); });
 const browser = C.find();
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (async function (sources) {
   var sent = [], results = [];
   function yes(test, ok) { results.push([test, !!ok]); }
@@ -45,4 +45,4 @@ const expression = C.readText + ';(' + (async function (sources) {
   menu.close(); yes('closing the Esc menu unmounts its engine editors',!menu.isOpen());
   return results;
 }).toString() + ')(' + JSON.stringify(files) + ')';
-C.evaluate(browser,expression,30000).then(function(rows) { for(const [what,ok] of rows) console.log((ok?'PASS ':'FAIL ')+what); process.exitCode=rows.every(r=>r[1])?0:1; }).catch(function(e){console.error(e);process.exitCode=1;});
+C.evaluate(browser,expression,30000).then(function(rows) { for(const [what,ok] of rows) console.log((ok?'PASS ':'FAIL ')+what); console.log(rows.filter(r=>r[1]).length+' passed, '+rows.filter(r=>!r[1]).length+' failed'); process.exitCode=rows.every(r=>r[1])?0:1; }).catch(function(e){console.error(e);process.exitCode=1;});

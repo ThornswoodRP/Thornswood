@@ -21,3 +21,4 @@ files['staff-restart-receipt.json']=JSON.stringify({id:r.id,state:'complete',mes
 files['staff-restart-receipt.json']='{broken';assert.equal(api.view(7).ready,false);assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);assert.equal(files['staff-restart-receipt.json'],'{broken');
 delete files['staff-restart-receipt.json'];files['staff-restart-request.json']='{broken';assert.equal(api.view(7).ready,false);assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);assert.equal(files['staff-restart-request.json'],'{broken');
 console.log('PASS Council role, current actor, proof, Dev only, heartbeat, bounds, durable queue and actual receipt');
+console.log('1 passed, 0 failed');

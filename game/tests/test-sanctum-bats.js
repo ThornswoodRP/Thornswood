@@ -63,4 +63,5 @@ assert.equal(played.length, 8, 'loading the cell again resets the effect');
 context.__thornswoodInWorld = false;
 tick();
 assert.equal(played.length, 8, 'bats stay off after leaving the online world');
-console.log('10 Sanctum bat checks passed');
+console.log('PASS  the Sanctum bats play only in range, once loaded, and stop when the world goes');
+console.log('10 passed, 0 failed');

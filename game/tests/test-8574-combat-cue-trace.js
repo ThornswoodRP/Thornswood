@@ -85,4 +85,5 @@ fighting = false;
 box.traceCombatCue(1500);
 assert.equal(lines.at(-1), 'combat cue: native player combat cleared after 500 ms');
 
-console.log('Native combat cue tracing respects sampling, world boundaries and clock changes.');
+console.log('PASS  Native combat cue tracing respects sampling, world boundaries and clock changes');
+console.log('1 passed, 0 failed');

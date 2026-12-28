@@ -63,3 +63,4 @@ const mixed=rig({}, {movementNative:true});
 assert.equal(mixed.rules.save(1,'staff',0,[['*','carryWeight',300]]).ok,false);
 assert.equal(mixed.rules.view(1).fields.length,6);
 console.log('PASS Player base role checks, native values, revision, bounds, persistence, inherited defaults, atomic failure rollback and version fence');
+console.log('1 passed, 0 failed');

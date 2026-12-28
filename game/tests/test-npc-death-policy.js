@@ -203,5 +203,5 @@ test('Positive human respawn retains its existing behavior without NPC stock res
   assert.deepEqual(f.respawns,[]);
   assert.ok(f.logs.some(args => args[0] === 'respawn' && args[1] === HUMAN));
 });
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode = failed ? 1 : 0;

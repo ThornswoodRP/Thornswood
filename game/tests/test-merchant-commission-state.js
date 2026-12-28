@@ -62,3 +62,4 @@ const frozen=copy(states);jobs.openCount(states,human);assert.deepEqual(states,f
  assert.equal(jobs.reserve(cancelled.next,human,id,terms,at+95000).ok,true);
 }
 console.log('PASS finite commission reservations, canonical ownership, original terms, cancellation, cooldown, exhaustion and malformed state');
+console.log('1 passed, 0 failed');

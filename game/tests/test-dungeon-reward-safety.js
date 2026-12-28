@@ -53,3 +53,4 @@ service=reload();assert.ok(pay(service,1,2));assert.equal(payments,3,'A sound ru
 assert.equal(ledger.entries['runs:1'].runs.length,2,'and that chest is the character\'s second run, kept with the reservation');
 console.log('PASS durable dungeon reward reservation, reload, uncertain writes and reach checks');
 }
+console.log('1 passed, 0 failed');

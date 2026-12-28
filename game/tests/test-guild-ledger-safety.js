@@ -86,4 +86,5 @@ try {
   assert.strictEqual(reload.__thornswoodBooksTimer, null);
   assert(reload.cleared);
   console.log('PASS guild ledger save failure, restart, real proximity and corrupt state');
+  console.log('1 passed, 0 failed');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

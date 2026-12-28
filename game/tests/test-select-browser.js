@@ -36,7 +36,7 @@ const C = require('../../tests/chrome-audio');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\r').join('');
 const browser = C.find();
 const PICK = JSON.parse(read('../tests/real-client/blows.json')).steps.map((s) => s.js || '').find((js) => js.includes("querySelector('.btn2').click()")) || '';
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 
 const expression = '(' + (async function (source, UI, PICK) {
   const results = [], yes = (what, ok, got) => results.push([what + (got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]);

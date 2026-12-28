@@ -64,3 +64,4 @@ assert.equal(writes,0);
  assert.equal(missing.questItemBlocked(12),true,'partial bootstrap cannot allow transfers before its native policy exists');
 }
 console.log('PASS seven bound tokens refused by put/take/drop, both trade paths and ship cargo; ordinary goods remain visible');
+console.log('1 passed, 0 failed');

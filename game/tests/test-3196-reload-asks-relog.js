@@ -16,8 +16,8 @@ const to = src.indexOf('\n  };\n', from) + 5;
 assert.ok(from > at && to > from, 'the hook is one function');
 const hook = src.slice(from, to);
 
-let failed = 0;
-function check(name, fn) { try { fn(); console.log('PASS ' + name); } catch (e) { failed++; console.log('FAIL ' + name + ': ' + e.message); } }
+let passed = 0, failed = 0;
+function check(name, fn) { try { fn(); passed++; console.log('PASS ' + name); } catch (e) { failed++; console.log('FAIL ' + name + ': ' + e.message); } }
 function run(online) {
   const said = [], logged = [];
   const box = { g: {}, mp: standInEngine({ get(id, key) { if (id === 0 && key === 'onlinePlayers') return online; throw new Error('no ' + key); } }),
@@ -49,4 +49,5 @@ check('an unreadable list of who is on still says it, to whoever broadcast reach
   assert.match(r.logged.join('\n'), /asked 0 people/);
 });
 
-if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed) process.exitCode = 1;

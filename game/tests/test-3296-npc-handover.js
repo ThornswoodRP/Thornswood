@@ -366,3 +366,4 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
   assert.deepEqual(logs, ['Shared NPC runtime starts over: the previous gamemode load handed nothing over']);
 }
 console.log('PASS the startup carries the NPCs on only when both loads have the same NPC code and catalogue');
+console.log('4 passed, 0 failed');

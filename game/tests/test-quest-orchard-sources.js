@@ -24,3 +24,4 @@ for(const defect of ['none','disabled','moved','reach','actor-world','produce','
  assert.throws(()=>createQuestOrchardSources(f.mp,bad));
 }
 console.log('PASS ten exact native orchard references, apple produce, original placements, reach and live refusal boundaries');
+console.log('1 passed, 0 failed');
