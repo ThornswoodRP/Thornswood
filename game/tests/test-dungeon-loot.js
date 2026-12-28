@@ -1140,7 +1140,7 @@ if (block) {
     const w = rig(function () { return 0; });
     w.notes = []; w.renown = {};
     w.box.__thornswoodLegends = Object.assign({
-      placeOfRoom: function (c) { return /^(15254|2954d):/i.test(c) ? 'a Legend' : ''; },
+      placeOfRoom: function (c) { return /^(15254:Skyrim|38c002:Thornswood-Content)/i.test(c) ? 'a Legend' : ''; },
       clearedAt: function () { return clearedAt === undefined ? 1 : clearedAt; },
       factionsOf: function (pid) { return pid === 22 ? ['Companions'] : pid === 33 ? ['Thieves Guild'] : []; },
       theFaction: function (n) { return 'the ' + n; },
