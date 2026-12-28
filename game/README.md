@@ -146,6 +146,8 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `thalmor-patrols.json` | by hand |
 | `trading-company.json` | by hand |
 | `war-stages.json` | by hand |
+| `event-stories.json` | by hand (what is said and chosen in a world event with a story, `docs\systems\world-events.md`) |
+| `own-rooms.json` | by hand (the rooms of our own, each a copy of one of Skyrim's, `docs\systems\world-events.md`) |
 | `world-events.json` | by hand, from points measured in Skyrim's records (`docs\systems\world-events.md`) |
 | `craft-balance.json` | by hand (why each outlier of the crafting comparison stands, `docs\systems\crafting-balance.md`) |
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |

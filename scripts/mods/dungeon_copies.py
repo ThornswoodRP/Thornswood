@@ -215,7 +215,10 @@ armour with an iron sword, so game/data/dungeon-people.json names each kind of
 person a dungeon needs and Skyrim lacks: whom it is made after (their face,
 fighting and factions, through the game's own template), its name, its outfit
 and what it carries; a creature (the Alpha Wolf) has no outfit and carries nothing,
-and keeps what it is made after has. The table names one by its editor id where it names a base
+and keeps what it is made after has. Skyrim has no Argonian who fights with a blade
+either, only Argonian faces, so a person may name instead a face, which gives it
+its race, sex and looks alone, and a fighter of the same file, which gives it
+everything a template would (#9577). The table names one by its editor id where it names a base
 of Skyrim's. people_records() gives them to Add-ContentRecords.py. A tier with
 more than one boss names the others in its boss's with; each added boss row
 takes the next, and the end chest waits for them all. stays names the actors of
@@ -239,8 +242,10 @@ import math
 import os
 import re
 import struct
+import sys
 
 import content_ids
+import own_rooms
 
 TABLE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                       'game', 'data', 'dungeon-tiers.json'))
@@ -315,6 +320,29 @@ def load_people(path=PEOPLE):
 MADE_AFTER = 0x0FFF & ~0x0080 & ~0x0100
 
 
+# What a person with a fighter of its own takes from its face: Use Traits alone.
+FACE_ONLY = 0x0001
+
+
+def fighting(row, person, fid_of):
+    """A row of dungeon-people.json's fighters as the subrecords of the person
+    that has it. The game works its health out from the class and the level (flag
+    0x10), as it does for the bandits the rows are like; 0x8 lets it come back."""
+    flags = (0x10200018 if row['factions'] else 0x10) | bool(person.get('female'))
+    perks = [struct.pack('<IB3x', fid_of(d), 1) for d in row['perks']]
+    if len(bytes.fromhex(row['ai'])) != 20 or len(bytes.fromhex(row['skills'])) != 52:
+        raise ValueError('A fighter whose ai is not 20 bytes, or whose skills are not 52')
+    return {
+        'ACBS': struct.pack('<IhhHHHHHHhH', flags, row['magicka'], row['stamina'], row['level'], 0, 0, 100, 35,
+                            FACE_ONLY, row['health'], 0),
+        'SNAM': [(b'SNAM', struct.pack('<Ib3x', fid_of(d), 0)) for d in row['factions']],
+        'PRKR': [(b'PRKZ', struct.pack('<I', len(perks)))] + [(b'PRKR', b) for b in perks] if perks else [],
+        'AIDT': bytes.fromhex(row['ai']), 'CNAM': struct.pack('<I', fid_of(row['class'])),
+        'DNAM': bytes.fromhex(row['skills']),
+        'ZNAM': [(b'ZNAM', struct.pack('<I', fid_of(row['style'])))] if row.get('style') else [],
+    }
+
+
 def people_records(fid_of, people=None):
     """[(tag, form id, [(subrecord, bytes)])] of PEOPLE OF ITS OWN: the outfits
     Skyrim lacks, then the people, laid out as Skyrim's own leveled bandits are."""
@@ -333,16 +361,22 @@ def people_records(fid_of, people=None):
         carries = [(fid_of(item), n) for item, n in p.get('carries', [])]
         if carries and not gear:
             raise ValueError('%s carries things and wears no outfit' % edid)
+        if ('as' in p) == ('face' in p) or ('face' in p) != ('fighter' in p):
+            raise ValueError('%s is made after one of Skyrim\'s lists (as), or has a face and a fighter' % edid)
+        own = fighting(people['fighters'][p['fighter']], p, fid_of) if 'face' in p else None
         made = MADE_AFTER if gear else MADE_AFTER | 0x0100
         pairs = [(b'EDID', text(edid)), (b'OBND', bytes(12)),
-                 (b'ACBS', struct.pack('<I10H', 0, 0, 0, 1, 0, 0, 100, 35, made, 0, 0)),
-                 (b'TPLT', struct.pack('<I', fid_of(p['as']))), (b'RNAM', struct.pack('<I', 0x109C7C))]
+                 (b'ACBS', own['ACBS'] if own else struct.pack('<I10H', 0, 0, 0, 1, 0, 0, 100, 35, made, 0, 0))]
+        pairs += own['SNAM'] if own else []
+        pairs += [(b'TPLT', struct.pack('<I', fid_of(p['face'] if own else p['as']))), (b'RNAM', struct.pack('<I', 0x109C7C))]
+        pairs += own['PRKR'] if own else []
         pairs += [(b'COCT', struct.pack('<I', len(carries)))] if carries else []
         pairs += [(b'CNTO', struct.pack('<Ii', *c)) for c in carries]
-        pairs += [(b'AIDT', bytes.fromhex('0002320300000000000000000000000000000000')),
-                  (b'CNAM', struct.pack('<I', 0x17008)), (b'FULL', text(p['name'])), (b'DATA', b''),
-                  (b'DNAM', b'\5' * 18 + bytes(18) + bytes.fromhex('370025003100030000000000017e5400')),
-                  (b'NAM5', b'\xff\0'), (b'NAM6', struct.pack('<f', 1)), (b'NAM7', struct.pack('<f', 50)),
+        pairs += [(b'AIDT', own['AIDT'] if own else bytes.fromhex('0002320300000000000000000000000000000000')),
+                  (b'CNAM', own['CNAM'] if own else struct.pack('<I', 0x17008)), (b'FULL', text(p['name'])), (b'DATA', b''),
+                  (b'DNAM', own['DNAM'] if own else b'\5' * 18 + bytes(18) + bytes.fromhex('370025003100030000000000017e5400'))]
+        pairs += own['ZNAM'] if own else []
+        pairs += [(b'NAM5', b'\xff\0'), (b'NAM6', struct.pack('<f', 1)), (b'NAM7', struct.pack('<f', 50)),
                   (b'NAM8', struct.pack('<I', 1))]
         pairs += [(b'DOFT', struct.pack('<I', wears))] if gear else []
         pairs.append((b'QNAM', bytes(12)))
@@ -1598,7 +1632,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
 
 
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None, policy=None,
-          world_records=None, worlds_out=None, added=None):
+          world_records=None, worlds_out=None, added=None, own=None, own_out=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]), the
     copies' rooms and then the rooms of the places as Skyrim has them that
@@ -1619,7 +1653,11 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     then its cells with what stands in them, and ('over', world, cell,
     persistent, [(fid, tag, flags, data)]) for each record of Skyrim's in a
     worldspace this writes over: a worldspace room's things its lowest tier
-    changes, and a way out that leads into a tier's copy (waysOut tier)."""
+    changes, and a way out that leads into a tier's copy (waysOut tier).
+
+    own is own-rooms.json: the rooms of Thornswood's own are written with the
+    copies (own_rooms.py), as they share the navmesh info, and the doors that
+    lead into them from places Skyrim has go into own_out."""
     if table is None and added is None:
         added = load_added()
     table = table or load()
@@ -1727,6 +1765,12 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     shared_bosses(table, w, fid_of, worlds_out)
     for f, (place, door, way, moved) in sorted(backs.items()):
         worlds_out.append(way_back(w, place, door, way, moved, f))
+    if own:
+        rooms_made, infos, doors_made = own_rooms.copies(sys.modules[__name__], w, last, own, fid_of, own_index, off,
+                                                         cell_records, end(table))
+        out += rooms_made
+        nvmi += infos
+        own_out += doors_made
     navi = None
     if nvmi:
         src, e, pairs = w.navi

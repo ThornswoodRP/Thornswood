@@ -252,7 +252,11 @@
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
-    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.worldevents=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
+    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.worldevents=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};
+      // Prayers for whoever dropped out and died for good, and whether this person may give them back (event-crash-prayer.ts).
+      var prayer=g.__thornswoodEventPrayer;if(prayer){r.worldevents.prayers=prayer.prayers();r.worldevents.mayGive=prayer.mayGive(pid);}
+      // Who asks to take an event's offer (lich.ts).
+      var offer=g.__thornswoodLich;if(offer)r.worldevents.asking=offer.asking();}
     return r;
   }
   /*
@@ -490,6 +494,44 @@
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may switch the world events.'};
         else if(!Array.isArray(every)||every.length!==2||!Number.isSafeInteger(every[0])||typeof every[1]!=='boolean'||!allEvents||!allEvents.setAll||!allEvents.setAll(every[0],every[1]))said={no:'The events could not be switched. Refresh first.'};
         else{staff.record('worldevent',pid,name(actor),0,'','every event '+(every[1]?'on':'off'),0,{from:'game',realm:realm()});said='Every event is '+(every[1]?'on':'off')+'.';}
+      }else if(tab==='worldevents'&&action==='again'){
+        // Start Over, and whether everybody who died in this try comes back (#10494): [revision, event, give back].
+        // The site answers for each of them in its own time, and can say no.
+        var again=sent(3),overEvents=g.__thornswoodWorldEvents,over=null,giver=g.__thornswoodEventPrayer;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may start a world event over.'};
+        else if(!Array.isArray(again)||again.length!==3||!Number.isSafeInteger(again[0])||typeof again[1]!=='string'||typeof again[2]!=='boolean')said={no:'The event could not be started over. Refresh first.'};
+        else if(again[2]&&(!giver||!giver.mayGive(pid)))said={no:'Only staff who may end a character may give one back.'};
+        else if(!overEvents||!overEvents.startOver||!(over=overEvents.startOver(again[0],again[1],again[2])))said={no:'The event could not be started over. Refresh first.'};
+        else{
+          staff.record('worldevent',pid,name(actor),0,'',again[1]+' started over'+(over.died?', and its '+over.died+' dead '+(again[2]?'given back':'stay dead'):''),0,{from:'game',realm:realm()});
+          said='The event has started over.';
+          var left=over.back.length,answers=[];
+          if(left){over.back.forEach(function(p){g.__thornswoodEventGiveBack(p,pid,'The event started over, and its dead with it',function(ok,words){answers.push(words);if(--left===0&&viewers[actor]===request)show(actor,pid,tab,said+' '+answers.join(' '),request.query);});});return;}
+        }
+      }else if(tab==='worldevents'&&action==='giveback'){
+        // Somebody who dropped out and died for good, prayed for: [profile]. The site answers in its own time.
+        var given=sent(3),prayed=g.__thornswoodEventPrayer;
+        if(!prayed||!Array.isArray(given)||given.length!==1||!Number.isSafeInteger(given[0]))said={no:'They could not be given back. Refresh first.'};
+        else{prayed.answer(given[0],pid,function(ok,words){if(viewers[actor]===request)show(actor,pid,tab,ok?words:{no:words},request.query);});return;}
+      }else if(tab==='worldevents'&&action==='offer'){
+        // Yes or no to whoever asks to take an event's offer (lich.ts): [profile, yes].
+        var wish=sent(3),lich=g.__thornswoodLich,judge=g.__thornswoodEventPrayer,verdict=null;
+        if(!judge||!judge.mayGive(pid))said={no:'Only staff who may end a character may answer this.'};
+        else if(!lich||!Array.isArray(wish)||wish.length!==2||!Number.isSafeInteger(wish[0])||typeof wish[1]!=='boolean'||!(verdict=lich.answer(wish[0],wish[1])))said={no:'It could not be answered. Refresh first.'};
+        else{staff.record('worldevent',pid,name(actor),wish[0],'','the offer: '+(wish[1]?'yes':'no'),0,{from:'game',realm:realm()});said=verdict;}
+      }else if(tab==='worldevents'&&action==='hand'){
+        // The work of an event, given out by whoever staff play to the parties beside them (event-story.ts, hand): [event].
+        var gift=sent(3),story=g.__thornswoodEventStory,took=-1;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may give out the work of an event.'};
+        else if(!story||!Array.isArray(gift)||gift.length!==1||typeof gift[0]!=='string'||(took=story.hand(actor,gift[0]))<0)said={no:'This event has no work to give out now. Refresh first.'};
+        else if(!took)said={no:'Nobody whose party may take it stands near you.'};
+        else{staff.record('worldevent',pid,name(actor),0,'',gift[0]+' work given out',0,{from:'game',realm:realm()});said='The work is in the journal of '+took+(took===1?' person.':' people.');}
+      }else if(tab==='worldevents'&&action==='fighter'){
+        // A faction counts as fighting the undead and the plague, or no longer (#10494): [revision, faction, on].
+        var tick=sent(3),tickEvents=g.__thornswoodWorldEvents;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may tick a faction.'};
+        else if(!Array.isArray(tick)||tick.length!==3||!Number.isSafeInteger(tick[0])||typeof tick[1]!=='string'||typeof tick[2]!=='boolean'||!tickEvents||!tickEvents.setFighter||!tickEvents.setFighter(tick[0],tick[1],tick[2]))said={no:'The faction could not be changed. Refresh first.'};
+        else{staff.record('worldevent',pid,name(actor),0,'',tick[1]+(tick[2]?' counts':' no longer counts')+' as fighting the undead',0,{from:'game',realm:realm()});said=tick[1]+(tick[2]?' counts':' no longer counts')+' as fighting the undead and the plague.';}
       }else if(tab==='worldevents'&&action==='people'){
         // A freed city's people brought back, while its event is off: [revision, event].
         var back=sent(3),peopleEvents=g.__thornswoodWorldEvents;

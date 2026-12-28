@@ -64,6 +64,8 @@ const SHIPPED = {
   'quest-givers.json': 'who stands on a road to give a quest, by their rank (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'world-events.json': 'the staff World events (#9721): where each group stands and which buildings a held city locks, from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
+  'event-stories.json': 'what the people of a world event say and what comes of it (#9581), from the repository, naming nobody. On a server STAFF_DATA carries it; a harness or a checkout reads it from the disk beside the gamemode',
+  'own-rooms.json': 'the rooms of our own and the hatches into them (#10494), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'mod-settings.json': 'mod settings the server sets for everybody (#9209): setting names and numbers, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
 };
 

@@ -167,6 +167,7 @@ const ENGINE = {
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,
+  setRisen: nothing,
   setNpcDifficultyTier: nothing,
   setNpcPlacementExclusions: nothing,
   setNpcServerControlled: nothing,

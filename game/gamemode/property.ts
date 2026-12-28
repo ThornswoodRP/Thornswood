@@ -2697,6 +2697,65 @@
   }
 
   /*
+    THE HOUSES OF A CITY AN EVENT HOLDS ARE SHUT (#10494). Patrick, 28 Dec
+    2026: "go ahead and lock the doors, start the events over the places make
+    them all unclaimble". The world events block asks shutPlan, as such an
+    event goes on, which doors that is: the ways in of every building there
+    that somebody could claim, but for those the event itself uses (open) and
+    the city's own gates. It keeps the answer, and has turnShut turn them and
+    openShut put each back as it was once the city is free.
+
+    A door shut so takes a key nobody has (REQUIRES_KEY), because a lock that
+    can be picked opens the house for everybody. Each row keeps what the door
+    was before: { door, far, level, locked, latched }.
+
+    NOBODY IS SHUT IN. The far half of every door shut, by its record, is
+    latched: whoever is inside goes out through it. That is each door's own far half,
+    where latchWaysOut takes the ways out of one building, because a door
+    between two rooms of a hall is a way in to both. And a door that stands
+    in a room that stays open and is not the event's (a dungeon under the
+    city) is left as it is, since it may be the only way out of there.
+  */
+  var REQUIRES_KEY = 255;
+  function shutPlan(spec) {
+    var look = g.__thornswoodLookups, rows = [];
+    if (!look || !look.farHalf) { throw new Error('the door records are not read on this server'); }
+    var houses = spec.buildings.filter(function (b) { return spec.open.indexOf(b) < 0 && !isCityEntrance(b) && !nobodysPlace(b); });
+    var from = spec.grounds.concat(spec.open, houses);
+    houses.forEach(function (b) {
+      waysIn(b).forEach(function (d) {
+        try {
+          var id = idOf(d);
+          if (from.indexOf(String(mp.get(id, 'worldOrCellDesc') || '')) < 0) { return; }
+          var far = look.farHalf(d);
+          rows.push({ door: d, far: far, locked: mp.get(id, 'isLocked') === true, latched: !!far && mp.get(idOf(far), 'lockLatch') === true,
+                      level: Number(mp.callPapyrusFunction('method', 'ObjectReference', 'GetLockLevel', { type: 'form', desc: d }, [])) || 0 });
+        } catch (e) { plog('could not read the door', d, 'of', nameOf(b) + ', so it stays as it is:', e); }
+      });
+    });
+    return rows;
+  }
+  /* Shuts them. Doing it again changes nothing, so a stop halfway is made good at the next start. */
+  function turnShut(rows) {
+    rows.forEach(function (r) {
+      try {
+        if (r.far) { mp.set(idOf(r.far), 'lockLatch', true); }
+      } catch (e) { plog('could not latch', r.far + ', so', r.door, 'stays open:', e); return; }
+      // A lock the game itself put there is shut already, and stays the game's.
+      if (setLockLevel(r.door, REQUIRES_KEY) && !r.locked) { turnLock(r.door, true); }
+    });
+  }
+  /* Puts them back. Answers the rows that would not, for the caller to keep. */
+  function openShut(rows) {
+    return rows.filter(function (r) {
+      var back = setLockLevel(r.door, r.level) && (r.locked || turnLock(r.door, false));
+      try { if (r.far && !r.latched) { mp.set(idOf(r.far), 'lockLatch', false); } }
+      catch (e) { plog('could not take the latch off', r.far + ':', e); back = false; }
+      return !back;
+    });
+  }
+
+  /*
     A CLAIM THAT ENDS UNLOCKS ITS DOORS (the lapse, giving it up, an eviction
     and a character's release): its holder's lock goes with the claim.
   */
@@ -7932,10 +7991,11 @@
         if (id) { out[site] = id; }
       }
     }
-    // The dragon claws (dragon-claws.ts, #8492) are stood after this block
-    // loads, so what they stand is kept by its name.
+    // The dragon claws (dragon-claws.ts, #8492) and a world event's things
+    // (world-events.ts, #10494) are stood after this block loads, so what
+    // they stand is kept by its name.
     for (var name in raw) {
-      if (name.indexOf('claw:') === 0 && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
+      if (/^(claw|event):/.test(name) && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
     }
     return out;
   }
@@ -8023,6 +8083,21 @@
     plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
          s.pos.join(','), 'turned', angle[2], 'beside', s.beside);
     return true;
+  }
+
+  /* Which thing of standStation this reference is, by its site, or ''. */
+  function stationOf(id) {
+    var want = Number(id) >>> 0;
+    return Object.keys(benchRefs).find(function (site) { return want && (Number(benchRefs[site]) >>> 0) === want; }) || '';
+  }
+
+  /* Takes a thing standStation stood out of the world, for a block that stands it only for a while (world-events.ts). */
+  function takeStation(site) {
+    var id = benchRefs[site] || 0;
+    if (!id) { return; }
+    try { refCall('Delete', id, []); } catch (e) { plog('stations: could not take', site, 'out of the world:', e); return; }
+    delete benchRefs[site];
+    saveBenchRefs();
   }
 
   /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
@@ -12470,7 +12545,8 @@
     whether the pack has left it.
 
     Brought back, they get what is still in the knapsack, and each claim that
-    nobody else has made since.
+    nobody else has made since. One given back after dropping out of an event
+    gets the claims alone (deathPackStays).
   */
   var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
   try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
@@ -12567,7 +12643,7 @@
     var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
     if (!d) { return true; }
     if (!actor) { return false; }
-    if (!d.before && refStands(d.ref, KNAPSACK, d.cell)) {
+    if (!d.before && !d.stays && refStands(d.ref, KNAPSACK, d.cell)) {
       try {
         left = lyingIn(d.ref); mine = lyingIn(actor);
         if (!left || !mine) { return false; }
@@ -12585,6 +12661,17 @@
     plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
     if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
     return true;
+  }
+  /*
+    Given back after they dropped out (event-crash-prayer.ts, #9581): what
+    they carried lies where they fell, for whoever finds it. Only their claims
+    come back.
+  */
+  function deathPackStays(pid) {
+    var d = lostBook.dead[pid];
+    if (!d) { return; }
+    d.stays = true;
+    if (!save(true)) { delete d.stays; }
   }
   function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
   function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
@@ -13434,8 +13521,8 @@
     emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
-    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
-    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,
+    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside, shutPlan: shutPlan, turnShut: turnShut, openShut: openShut,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
@@ -13460,7 +13547,7 @@
     },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
-    standStation: standStation,
+    standStation: standStation, stationOf: stationOf, takeStation: takeStation,
     boardsView: boardsView, lettersView: lettersView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName

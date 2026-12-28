@@ -1088,6 +1088,10 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
+  // The Divines' own burn somebody who has risen as one of the dead (#10494).
+  const risen = globalThis.__thornswoodRisen;
+  const ashes = risen && !shrine.tradition ? risen.ashes(actorId, 'The shrine of ' + shrine.who) : '';
+  if (ashes) return ashes;
   const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
   try {
     // One record, so a new blessing always replaces the old one (#8580).
@@ -2753,6 +2757,30 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       mp.set(refrId, 'owner', owner);
     }
   }
+  // A hatch into a room of our own opens with its world event (own-rooms.ts).
+  const ownRooms = globalThis.__thornswoodOwnRooms;
+  const shutHatch = ownRooms ? ownRooms.refuse(refrId) : '';
+  if (shutHatch) { say(casterRefrId, shutHatch); return false; }
+  /*
+    A DOOR INTO A WORLD EVENT THAT ENDS CHARACTERS asks before anything else
+    (event-for-good.ts). A press it cannot read stays shut: nobody is let
+    past the question on a guess.
+  */
+  const forGood = globalThis.__thornswoodEventForGood;
+  if (forGood) {
+    let asked = true;
+    try { asked = forGood.pressed(casterRefrId, refrId); } catch (e) {
+      log('the question at the door', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      say(casterRefrId, 'The door did not open. Tell staff with /helpme.');
+    }
+    if (asked) return false;
+  }
+  /*
+    SOMEBODY OF A WORLD EVENT, OR A THING ITS STORY USES (event-story.ts,
+    #9581). After the question at the door, so nobody is spoken to past it.
+  */
+  const eventStory = globalThis.__thornswoodEventStory;
+  if (eventStory && eventStory.pressed(casterRefrId, refrId)) return false;
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
     block. Before the door they came in by, so a press the panel held

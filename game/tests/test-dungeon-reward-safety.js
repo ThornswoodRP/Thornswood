@@ -11,7 +11,8 @@ let cell='371de:Skyrim.esm',distance=20,dead=false,human=true;
 const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
   // What the built gamemode carries for the block (Build-StaffData.js, #8101).
   STAFF_DATA:{'dungeon-tiers.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-tiers.json'),'utf8')),
-    'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8'))},
+    'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8')),
+    'world-events.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world-events.json'),'utf8'))},
   createPrivateEconomyLedger:()=>storage,idOf:()=>100,
   addItem(){payments++;return true;},addItemsAtomic(){if(brokenPay)throw new Error('inventory unavailable');payments++;return true;},
   withinResourceReach:()=>distance<=400,

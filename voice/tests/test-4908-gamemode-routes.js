@@ -187,6 +187,20 @@ function ask(method, route, body) {
     const m = toE[0] || {};
     yes('E it comes from nobody: from 0 and profileId 0 (' + m.from + ', ' + m.profileId + ')', m.from === 0 && m.profileId === 0);
     yes('F it is cut at 400 characters (' + String(m.text || '').length + ' of ' + LONG.length + ')', String(m.text || '').length === 400);
+
+    // --------------------------------------------------------------- G --
+    console.log('\nG. POST /speak, somebody of a world event (#10494):');
+    const spoke = (who) => who.got.filter((x) => x.t === 'chat' && x.name === 'Old Vigilant');
+    r = await ask('POST', '/speak', { actor: 0xff000123, name: 'Old Vigilant', lines: ['Two came back.', 'I am one.'], to: [4905] });
+    yes('G it is taken (' + r.status + ')', r.status === 204, r.body);
+    await until(() => spoke(e).length > 1, 2000);
+    await ask('POST', '/say', { profileId: 0, name: 'Steward', text: 'AFTER THE SPEECH' });
+    await until(() => said(f, 'AFTER THE SPEECH').length > 0, 3000);
+    yes('G who is near enough gets every line, in their name', spoke(e).map((x) => x.text).join('|') === 'Two came back.|I am one.' && spoke(e).every((x) => x.actor === 0xff000123 && x.from === 0));
+    yes('G the first carries what stands above the head', JSON.stringify(spoke(e)[0].heads) === '["Two came back.","I am one."]' && !spoke(e)[1].heads);
+    yes('G and nobody else hears it', spoke(f).length === 0);
+    r = await ask('POST', '/speak', { actor: 0, name: 'Old Vigilant', lines: ['x'], to: [4905] });
+    yes('G nobody is no speaker (' + r.status + ')', r.status === 400);
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack || e), false, srvLog);
   } finally {
