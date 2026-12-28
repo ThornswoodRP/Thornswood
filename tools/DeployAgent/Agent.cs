@@ -27,8 +27,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// (#5187): a Release's voice part goes in with that server's Deployment.</summary>
     public Dictionary<string, App> Voices { get; set; } = new();
     /// <summary>The deploy gate on this box (#2841), which the steps after a
-    /// dev Deployment go through: the load order and plugins its records name,
-    /// and the parity check. null leaves both out (a test, a deploy by tag).</summary>
+    /// dev Deployment go through, the parity check among them. null leaves
+    /// them out (a test, a deploy by tag).</summary>
     public IGate? Gate { get; set; }
     /// <summary>GitHub with a token that may open issues, for the parity
     /// check's rows; minted apart from the service's own (AppTokens.IssuesWrite).</summary>
@@ -66,30 +66,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>One bot pass at a time: dev's Deployments and a hotfix's try
     /// use one folder and one task (BotPass), each from a loop of its own.</summary>
     readonly SemaphoreSlim passTurn = new(1, 1);
-    /// <summary>The files a dev server's load order and plugins are made from
-    /// (Deploy-DevGamemode.ps1 -LoadOrder -FromRecord, #4069): the ones the
-    /// box's content build reads its order from (ContentPaths.ps1,
-    /// Get-ThornswoodContentOrder, #6209). A Deployment whose commit changes
-    /// one of them has the gate hold dev's plugins to the record too. Our own
-    /// plugins, Thornswood-Content.esp and Thornswood-Last.esp, are not among
-    /// them: they are the Release's, put in with it (#6175), and so is the
-    /// order itself (ServerOrder).</summary>
-    public static readonly string[] LoadOrderPaths =
-    [
-        "records/collection.json",
-        "records/collection-plugins.json",
-        "records/collection-dropped.json",
-        "records/load-order.json",
-    ];
-    /// <summary>Only dev's order and plugins, nothing of the gamemode: the
-    /// Release's gamemode and tables are already in, and the gate runs main as
-    /// it is, which can be past the Release (#6166). The line names the
-    /// Release's commit with -At (LoadOrderLineAt).</summary>
-    public const string LoadOrderLine = "Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows";
-    public static string LoadOrderLineAt(string commit) => LoadOrderLine + " -At " + commit;
-    /// <summary>What Deploy-DevGamemode.ps1 -At says when main's records of
-    /// the order are not the Release commit's: main moved the order past it.</summary>
-    public const string NotThisOrder = "NOT THIS COMMIT'S ORDER";
     /// <summary>How long a step after a deploy (#5186) waits for the gate's
     /// turn; a step the gate never took runs with the next Deployment.</summary>
     public static readonly TimeSpan StepWait = TimeSpan.FromMinutes(30);
@@ -265,16 +241,38 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     {
                         var entries = ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
                             ?? throw new InvalidDataException("the server's server-settings.json is empty"));
-                        if (ServerOrder.Same(entries, want)) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
+                        var same = ServerOrder.Same(entries, want);
+                        if (!same) logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
+                        // A revision can change a plugin without changing its name
+                        // or position. Check the Release's records on both servers.
+                        try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
+                        }
+                        // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
+                        // files of Skyrim itself, from the box's game archive store, held to
+                        // these records. No record is no such plugin.
+                        byte[]? creationDoc = null, skyrimDoc = null;
+                        try
+                        {
+                            try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { }
+                            // The base game list also identifies files to leave alone
+                            // when this commit has no creation record.
+                            try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
+                        }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                        }
+                        var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
+                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
+                        if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else
                         {
-                            logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
-                            ServerOrder.Collection record;
-                            try { record = commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
-                            }
+                            var record = commitRecord;
                             // What the record's revision takes out (#4069): no file is no drop.
                             byte[]? droppedDoc = null;
                             try { droppedDoc = await gh.FileAt(ServerOrder.DroppedRecord, m.Commit, ct); }
@@ -306,26 +304,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                     return new Outcome("error", $"what the running build {Short(running)} added since this Release could not be read: " + e.Message);
                                 }
                             }
-                            // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
-                            // files of Skyrim itself, from the box's game archive store, held to
-                            // these records. No record is no such plugin.
-                            // And where a new character first stands, by its plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null, chargenDoc = null;
-                            try
-                            {
-                                try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { }
-                                if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
-                                try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
-                            }
+                            // Where a new character first stands, by its plugin.
+                            byte[]? chargenDoc = null;
+                            try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord}, {ServerOrder.SkyrimFiles} or {ServerOrder.Chargen} could not be read: " + e.Message);
+                                return new Outcome("error", $"the Release commit's {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
-                            var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since);
-                            logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since, stale);
+                            logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + (stale.Count > 0 ? $"{string.Join(", ", stale)} changed, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
                         }
@@ -995,7 +983,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     else
                     {
                         outc = await ApplyRelease(env, tag, d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: !approved, after: Gate != null && servers.ContainsKey(env) ? after : null);
-                        if (outc.State == "success" && env == DevEnv && Gate != null) outc = await LoadOrder(env, d.Sha, outc, Logf, ct);
                         // The steps after a deploy (#5186) once the Release is
                         // wholly in, load order and all, before it is said.
                         if (outc.State == "success" && after.Count > 0)
@@ -1040,79 +1027,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>A verb's lines go into the deploy log, which the dev server's
     /// resources port serves to anybody, so addresses are taken out first.</summary>
     static Action<string> Redacted(Action<string> logf) => l => logf(Server.Redact([l]).First());
-
-    sealed record LoadOrderState(string Commit, string Moved);
-    string LoadOrderPath(string env) => Path.Combine(cfg.Home, "state", $"load-order-{env}.json");
-
-    /// <summary>The commit whose records dev's load order and plugins were
-    /// last moved to by this agent, or "" when it has not done it yet.</summary>
-    string LoadOrderCommit(string env)
-    {
-        try
-        {
-            var p = LoadOrderPath(env);
-            return File.Exists(p) ? JsonSerializer.Deserialize<LoadOrderState>(File.ReadAllBytes(p))?.Commit ?? "" : "";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return ""; }
-    }
-
-    /// <summary>Dev's load order and plugins, moved to what the Deployment's
-    /// commit records when that commit changed one of LoadOrderPaths since
-    /// the last move (or when that cannot be told): the gate's
-    /// Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -At, the tested
-    /// path a person runs with Box-Run, which sends nothing of the gamemode
-    /// and moves the order only when main's records of it are the
-    /// Deployment's commit's (#6166). The gamemode is already in when this
-    /// runs, so a move that does not happen leaves it in and says the
-    /// plugins are not, first, where the Deployment's 140 characters show it.</summary>
-    async Task<Outcome> LoadOrder(string env, string commit, Outcome applied, Action<string> logf, CancellationToken ct)
-    {
-        var since = LoadOrderCommit(env);
-        if (since == commit) return applied;
-        List<string>? changed = null;
-        if (since != "")
-        {
-            try
-            {
-                changed = await gh.ChangedPaths(since, commit, ct);
-                // #10127. A compare stops at 300 files. Two small listings
-                // still prove whether the committed order inputs are identical.
-                if (changed == null)
-                {
-                    var before = await gh.RecordBlobs(since, ct);
-                    var after = await gh.RecordBlobs(commit, ct);
-                    changed = LoadOrderPaths.Where(p => !before.TryGetValue(p, out var oldBlob) ||
-                        !after.TryGetValue(p, out var newBlob) || oldBlob != newBlob).ToList();
-                }
-            }
-            catch (Exception e) when (e is GitHubException or HttpRequestException or JsonException or InvalidDataException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
-        }
-        var touched = changed?.Where(p => LoadOrderPaths.Contains(p, StringComparer.Ordinal)).Distinct().ToList();
-        if (touched != null && touched.Count == 0)
-        {
-            logf($"load order: nothing it is made from changed since {Short(since)}; dev keeps its order and plugins");
-            Files.WriteWhole(LoadOrderPath(env), JsonSerializer.SerializeToUtf8Bytes(new LoadOrderState(commit, Records.UtcNow())));
-            return applied;
-        }
-        logf(since == "" ? "load order: this agent has not moved dev's order yet, so it is moved to this commit's records"
-            : touched == null ? $"load order: what changed since {Short(since)} is not known in full, so dev's order and plugins are moved to this commit's records"
-            : $"load order: {string.Join(", ", touched)} changed since {Short(since)}, so dev's order and plugins are moved to this commit's records");
-        var line = LoadOrderLineAt(commit);
-        logf("load order: the gate's " + line);
-        // The gate runs one verb at a time; a verb already running is waited
-        // for (up to its 45 minutes and a little more) by the connect.
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(50), Redacted(logf), ct);
-        // Main moved the order past this commit: not moved, and not recorded
-        // as moved, so the next Deployment compares from the last move and
-        // moves it to its own commit's records.
-        if (run.Lines.Any(l => l.Contains(NotThisOrder, StringComparison.Ordinal)))
-            return new Outcome("failure", $"the plugins are not this Release's: main has moved the load order past {Short(commit)}, the next Deployment moves it; {applied.Summary}");
-        if (run.Code != 0)
-            return new Outcome("failure", $"the plugins are not in: the load order move ended with {run.Code}, the log says why; {applied.Summary}");
-        // The order is this commit's whichever commit of main the gate ran.
-        Files.WriteWhole(LoadOrderPath(env), JsonSerializer.SerializeToUtf8Bytes(new LoadOrderState(commit, Records.UtcNow())));
-        return applied with { Summary = applied.Summary + "; load order moved" };
-    }
 
     /// <summary>The one issue the parity check keeps.</summary>
     public const string ParityTitle = "The box is not as records/prod-parity.json says";

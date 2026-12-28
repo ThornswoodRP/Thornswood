@@ -168,6 +168,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"look","same":"made","label":"..."}` | the character looks as it did then; it fails naming each value that is not the same, and writes them all in a `{"t":"look",...}` line. |
 | `{"do":"look","what":"others","name":"...","count":8,"every":4000,"load":true}` | `count` pictures, `every` ms apart, of the character beside itself as everybody else sees it (the client's own `show-me` setting draws the character's form a second time from what the server sends), with the game's idle camera going round the two. With `load` RaceMenu's save of the character's face is then put on the copy and the pictures are taken again. The setting and the camera are put back after. |
 | `{"do":"look","what":"paints"}` | war paints the creation menu listed for the face, two of the race, one of the race with one everybody has, and as many as the menu lets on, are drawn on the character and then on the copy others see, two pictures each. A `{"t":"paints",...}` line is written before and after each, so a crash names the set that did it (#10411). Nothing is sent to the server, and the face's own tints go back on. |
+| `{"do":"look","what":"people","name":"..."}` | with nobody else on, two people are put in front of the character as the server puts somebody there (a form each in the client's world model, and the near list), first as strangers, then one as a friend. Each must have their name over their head and their own number under it both times (#10240). It reads the texts the game draws, takes a picture of each, writes a `{"t":"people",...}` line, and takes the two away. Nothing is sent to the server. |
 | `{"do":"end"}` | always; the runner closes the game. |
 
 A list may say `"minutes"` beside its steps, how long the game may take over
@@ -368,6 +369,20 @@ for each blow (`weapon hit`), by its time: on an enemy with no armour an
 iron sword takes 5.6 to 5.8. It needs a build whose harder tiers have their
 enemies (#10100). Tier 2 is the task for #8615 and tier 3 the one for
 #10100, so one that cannot be reached leaves the other.
+
+## What a blow does, by weapon
+
+`combat-count.json` is the counted fight for #8650. It is not added to any
+automatic run, and runs only on a tick on the shared game card. Outside
+Morthal it spawns a Restless Draugr of its own for each of seven iron weapons
+and a bow, and strikes it with real mouse clicks: two swings and a power
+attack, god mode off and `/heal` before each, then one blow in god mode to
+clear it away. Six swings follow as fast as the button goes, for how many the
+server refuses as too fast. Last the character stands still for a draugr:
+twelve seconds in no armour, twelve in iron armour, and nine blocking with a
+shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
+and `weapon hit refused as too fast`), by their time. The task names begin
+with the issue and name the weapon, so one that fails leaves the others.
 
 ## A throne's camera
 

@@ -123,14 +123,14 @@ Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
 Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark Jail.
 Claiming the jail building does not touch its cells.
 
-Building ownership follows the general claim policy (#7071); the cell rules
-remain separate (#502):
+Who holds the building and who locks its cells are separate (#502):
 
-- A jail building is an ordinary claimable property. Its holder gains no
-  authority over actual cell locks: those remain controlled by that hold's
-  guards. Startup no longer removes an ordinary holder's claim. It is
-  its holder's one property of their own, like any other, and no office
-  holds it, so a Jarl who loses the role keeps nothing by it.
+- Only the Steward of the hold claims its jail, as they claim its palace
+  (Patrick, 23 December 2026, see
+  [property](property.md#city-entrances-palaces-and-jails)). It does not
+  count as their one property. Its holder gains no authority over actual
+  cell locks: those remain controlled by that hold's guards. A claim made
+  before the rule stays until it lapses or is evicted.
 - There is no timer. Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
@@ -155,13 +155,14 @@ menu, and so do staff on Courts. A Jarl names and
 removes only their own hold's guards, themselves included.
 
 The Guard role is also what puts handcuffs on (#2573). A guard of a hold
-binds the person in front of them by putting on the Prisoner's Cuffs from
-their own pack, facing that person, in a place of that hold. Bound, they
+with Prisoner's Cuffs in their pack looks at somebody in a place of that
+hold and presses Cuff (T, or its key on Settings). Bound, that person
 cannot fight, draw a weapon or take the cuffs off, and they still walk,
 talk, open doors and use menus. They stay bound through a logout, a
-restart and a death, until any guard of any hold looks at them and uses
-Take the cuffs off (Shift+X, or its key on Settings), which takes no pair.
-Anybody else who puts the cuffs on is told only a hold's guards can.
+restart and a death, until any guard of any hold looks at them and presses
+the same key, which then says Uncuff and takes no pair (Patrick, 27 Dec
+2026). Putting the cuffs on from the pack, facing somebody, does the same as
+the key. Anybody else who does that is told only a hold's guards can.
 
 Cuffs are a made thing (Patrick, 23 Dec 2026, #10365). A smith forges a
 pair from two iron ingots and a leather strip, novice Edgewright work, and

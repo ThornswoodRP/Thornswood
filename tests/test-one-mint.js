@@ -368,11 +368,14 @@ const WRITERS = {
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
+  'rituals/spendGem': [1, 'a mage gives one filled soul gem to a ritual (#10548): writes back the pack it has just read with that one stack a gem lower, or without it; no base is added and no count grows (test-10548-rituals.js)'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
+  'property/emptyChest': [1, 'empties a chest whose things are owed back to whoever claimed it (#10371). It writes no entry'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
+  'property/finishTaking': [1, 'empties a chest in a city that fell (#10494), once what lay in it is on the register\'s lost book: it adds nothing (test-scenario-fallen-city.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
   'spoils/purse': [1, 'THE MINT: forty gold once per character'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
@@ -681,9 +684,16 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And the drop box (#2298): boxTake owes back what a row holds, gold a
   // pack or a fare put in, and takes the row down by the same.
-  yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
+  // And staff giving back what a fallen city took (#10494): the stacks its
+  // row holds, which were taken out of their chests, once, off the row in the
+  // same write.
+  yes('owe\'s callers are payHeld, the haul, the drop box, its direct letter collection refund and a fallen city\'s things',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
+      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld,property/staffGiveLost');
+  const lost = bodyOf('property/staffGiveLost') || '';
+  yes('a fallen city\'s things are given once: refused when given, taken off the row in the same write, and both put back when it fails',
+      /if \(r\.given\) \{ return \{ ok: false/.test(lost) && /delete kept\.entries; return kept;/.test(lost) &&
+      /if \(!owed \|\| !save\(true\)\) \{\s*if \(had\) \{ owing\[key\] = had; \} else \{ delete owing\[key\]; \}\s*delete r\.given;\s*r\.chests = chests;/.test(lost));
   const collect = bodyOf('property/dropboxCmd') || '';
   yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
       /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
@@ -741,7 +751,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -763,7 +773,7 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n');
   const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');

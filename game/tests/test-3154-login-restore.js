@@ -292,7 +292,7 @@ proc.run(20000);
 
 // The trade window is sent at each arrival as the server holds it (#5464).
 const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thornswoodPartyAt',
-               'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSky', 'thornswoodRecipeCounts',
+               'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSocialCommands', 'thornswoodSky', 'thornswoodRecipeCounts',
                'thornswoodTrade'];
 // Records whose at is a stamp that a login moves on purpose: the alchemy
 // lesson goes out under a new stamp so the game is taught it again at each

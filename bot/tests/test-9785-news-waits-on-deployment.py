@@ -21,7 +21,8 @@ Site Deployment refused was still announced once Dev took the build. Now:
     Deployment catches up, at that Deployment's time;
   - a build dev refused still has its changes said by the site's or the bot's
     news (#9784), and Main's news, a hotfix's too, says none of them live;
-  - one whose Deployment went in over a day ago is written down, not posted.
+  - one whose Deployment went in over two days ago is written down, not posted;
+    every one that is told goes in the day's one post (#10489).
 
 The real bot module is imported. Never connects to anything.
 """
@@ -43,7 +44,7 @@ import harness_bot  # noqa: E402
 
 bot = harness_bot.whole()
 FAIL = []
-NOW = 1_800_000_000
+NOW = 1_800_000_000 + 18 * 3600   # 7 PM in the mountains, after the day's post is due
 
 
 def yes(what, cond):
@@ -81,11 +82,22 @@ def about_of(table):
 
 
 def run(state, w, docs, table, now=NOW):
-    return asyncio.run(bot.news_once(state, docs, w.send, w.save, now=now, about=about_of(table)))
+    return asyncio.run(bot.news_once(state, docs, w.send, w.save, now=now, about=about_of(table), day=day))
+
+
+async def day(changes, staff):
+    """One line for each change, as NoteRules.cs joins them; this harness is
+       about when a change is told (test-5187-release-news.py has the words)."""
+    return '' if staff else '\n'.join(['The day'] + ['- ' + c['body'] for c in changes])
+
+
+def change(words):
+    return {'body': words, 'files': []}
 
 
 def titles(w):
-    return [p['title'] for c, p in w.posts if c == 'main']
+    """Every website and Discord change told in #updates."""
+    return [line[2:] for c, p in w.posts if c == 'main' for line in p['description'].split('\n') if line != '- A line.']
 
 
 # ---- which Deployment a file rides ------------------------------------------
@@ -122,9 +134,9 @@ yes('a change\'s Deployments are each part once, sorted',
     and bot.deployments_of(['bot/content.py', 'bot/bot_news.py']) == ['discord', 'plan'])
 
 # ---- a change waits on its own Deployment ------------------------------------
-SITE_CHANGE = (9001, ('The map shows every hold', []), ['site'], ['site'])
-BOT_CHANGE = (9002, ('The bot answers faster', []), ['Discord'], ['discord'])
-PLAN_CHANGE = (9003, ('A new channel for trades', []), ['Discord'], [bot.NO_DEPLOYMENT])
+SITE_CHANGE = (9001, change('The map shows every hold'), ['site'], ['site'])
+BOT_CHANGE = (9002, change('The bot answers faster'), ['Discord'], ['discord'])
+PLAN_CHANGE = (9003, change('A new channel for trades'), ['Discord'], [bot.NO_DEPLOYMENT])
 TABLE = {'build-1.3.60': {'areas': ['game server'], 'live': [SITE_CHANGE, BOT_CHANGE, PLAN_CHANGE]},
          'build-1.3.61': {'areas': ['game server'], 'live': []}}
 
@@ -149,31 +161,29 @@ run(state, w, [doc('dev', 'build-1.3.61', NOW - 30), doc('site', 'build-1.3.59',
                doc('discord', 'build-1.3.60', NOW - 40)], TABLE)
 yes('  a waiting change is kept when its build\'s news is gone',
     'build-1.3.60' in state['said']['live-wait'] and titles(w) == ['The bot answers faster'])
-run(state, w, [doc('dev', 'build-1.3.61', NOW - 30), doc('site', 'build-1.3.62', NOW - 10),
-               doc('discord', 'build-1.3.60', NOW - 40)], TABLE)
-site_post = [p for c, p in w.posts if p['title'] == 'The map shows every hold']
-yes('  and goes once the site puts in that build or a later one, at the site\'s time',
-    titles(w) == ['The bot answers faster', 'The map shows every hold']
-    and site_post and site_post[0]['at'] == NOW - 10)
+run(state, w, [doc('dev', 'build-1.3.61', NOW - 30), doc('site', 'build-1.3.62', NOW + 86390),
+               doc('discord', 'build-1.3.60', NOW - 40)], TABLE, now=NOW + 86400)
+yes('  and goes with the next day\'s post once the site puts in that build or a later one',
+    titles(w) == ['The bot answers faster', 'The map shows every hold'])
 yes('the change that rides no Deployment is never said live on a guess',
     'A new channel for trades' not in titles(w) and '9003' not in state['said']['live-pr']
     and 'build-1.3.60' in state['said']['live-wait'] and 'build-1.3.60' not in state['said']['live'])
 yes('  and the rest of its build is not said twice',
     len(titles(w)) == 2 and set(state['said']['live-pr']) == {'9001', '9002'})
 
-# A change whose Deployment went in over a day ago.
+# A change whose Deployment went in over two days ago.
 state, w = {}, World()
-TABLE2 = {'build-1.3.70': {'areas': [], 'live': [(9010, ('Old news', []), ['site'], ['site'])]}}
+TABLE2 = {'build-1.3.70': {'areas': [], 'live': [(9010, change('Old news'), ['site'], ['site'])]}}
 run(state, w, [doc('site', 'build-1.3.69', NOW - 60)], TABLE2, now=NOW)
 state['said'].setdefault('live-wait', {}).setdefault('build-1.3.70', {'at': NOW, 'told': [9010]})
-run(state, w, [doc('site', 'build-1.3.70', NOW - 2 * 86400)], TABLE2, now=NOW)
-yes('a change whose Deployment went in over a day ago is written down, not posted',
+run(state, w, [doc('site', 'build-1.3.70', NOW - 3 * 86400)], TABLE2, now=NOW)
+yes('a change whose Deployment went in over two days ago is written down, not posted',
     titles(w) == [] and state['said']['live-pr'].get('9010', {}).get('how') == 'old'
     and 'build-1.3.70' in state['said']['live'] and 'build-1.3.70' not in state['said']['live-wait'])
 
 # A change of the bot and the site waits for both.
 state, w = {}, World()
-TABLE3 = {'build-1.3.80': {'areas': [], 'live': [(9020, ('Both', []), ['site', 'Discord'], ['discord', 'site'])]}}
+TABLE3 = {'build-1.3.80': {'areas': [], 'live': [(9020, change('Both'), ['site', 'Discord'], ['discord', 'site'])]}}
 run(state, w, [doc('site', 'build-1.3.80', NOW - 60)], TABLE3)
 yes('a change riding the site and the bot waits for the bot too', titles(w) == [])
 run(state, w, [doc('site', 'build-1.3.80', NOW - 60), doc('discord', 'build-1.3.81', NOW - 5)], TABLE3)
@@ -199,7 +209,7 @@ yes('Main running a later build says no site or bot change live',
 
 # A change touching only what nobody sees beside docs goes with its build's news.
 state, w = {}, World()
-TABLE4 = {'build-1.3.90': {'areas': [], 'live': [(9030, ('Words', []), ['Discord'], [])]}}
+TABLE4 = {'build-1.3.90': {'areas': [], 'live': [(9030, change('Words'), ['Discord'], [])]}}
 run(state, w, [doc('dev', 'build-1.3.90', NOW - 60)], TABLE4)
 yes('a change that waits on no Deployment goes with its build\'s news', titles(w) == ['Words'])
 
@@ -219,13 +229,13 @@ with tempfile.TemporaryDirectory() as folder:
         return bot.box_builds(tag, rides, bot.box_receipts(folder), cache, compare)
 
     state, w = {}, World()
-    mixed = (9998, ('Help is here', []), ['site', 'Discord'], ['site', 'document:help.md', 'plan'])
+    mixed = (9998, change('Help is here'), ['site', 'Discord'], ['site', 'document:help.md', 'plan'])
     tag = 'build-1.3.95'
     docs = [doc('site', tag, NOW - 90)]
 
     def poll():
         asyncio.run(bot.news_once(state, docs, w.send, w.save, now=NOW,
-                                  about=about_of({tag: {'live': [mixed]}}), box=box))
+                                  about=about_of({tag: {'live': [mixed]}}), box=box, day=day))
 
     receipt('plan', 'a' * 40, NOW - 40)
     receipt('tests.md', 'a' * 40, NOW - 30)
@@ -238,8 +248,8 @@ with tempfile.TemporaryDirectory() as folder:
     receipt('help.md', 'a' * 40, NOW - 10)
     poll()
     poll()
-    yes('one post at the last application time, comparisons reused across passes',
-        titles(w) == ['Help is here'] and len(calls) == 2 and w.posts[-1][1]['at'] == NOW - 10)
+    yes('one post after the last application, comparisons reused across passes',
+        titles(w) == ['Help is here'] and len(calls) == 2)
 
 print('')
 print('%d failed' % len(FAIL))

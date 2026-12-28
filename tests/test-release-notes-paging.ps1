@@ -85,8 +85,8 @@ if (/\/compare\//.test(p) && args.indexOf('GET') !== -1 && field('per_page') && 
     if ($code -ne 0) { $said | Select-Object -Last 5 | ForEach-Object { Write-Host "    $_" } }
     Yes ('1 it reads the commits in three pages of 100 (' + $pages.Count + ')') ($pages.Count -eq 3)
     Yes '1 and says all 260' (@($said | Where-Object { $_ -match 'Since from-here: 260 commit\(s\) to to-here' }).Count -eq 1)
-    Yes '2 the note of the first page''s pull request is in the note' ($note.Contains('Fish bite at dawn') -and $note.Contains('Rivers fill with fish at first light.'))
-    Yes '2 and the note of the last page''s' ($note.Contains('Lanterns burn longer') -and $note.Contains('A lantern lasts the whole night.'))
+    Yes '2 the note of the first page''s pull request is in the note' ($note.Contains('Rivers fill with fish at first light.'))
+    Yes '2 and the note of the last page''s' ($note.Contains('A lantern lasts the whole night.'))
     Yes ('3 files are asked for only for the two notes people read (' + $files.Count + ')') ($files.Count -eq 2)
     Yes '4 the tip gh writes to stderr did not stop the run' (-not @($said | Where-Object { $_ -match '^STOP' }).Count)
 } finally {

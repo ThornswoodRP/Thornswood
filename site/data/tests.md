@@ -167,7 +167,8 @@ Grab `thornswood-front.log`.
 1. Open the Journal, General Stats, and look at the bounty for each hold.
 2. In a town, take something a trader owns while they watch (the prompt says Steal).
 3. Strike a trader once.
-4. Open the Journal again.
+4. Pick a locked door or chest while somebody of the town watches.
+5. Open the Journal again.
 
 Pass if every hold's bounty is still 0. There are no NPC guards, so nobody comes for you either way.
 

@@ -272,18 +272,18 @@
   var tools = g.__thornswoodCommandTools;
   if (tools && tools.register) {
     tools.register('progression', { command: command, help: [{ word: '/rankup', role: 'playtester',
-      syntax: '/rankup class|profession [school]', text: 'Advance your current class or profession by one rank.' },
+      syntax: '/rankup class|profession [school]', text: 'Go up one rank.' },
       { word: '/rankup', role: 'admin', syntax: '/rankup class|profession [school] for <person>',
-        text: 'Advance another character\'s current class or profession by one rank.' },
-      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your gathering class at Novice.' },
+        text: 'Take them up one rank.' },
+      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your class, at Novice.' },
       { word: '/setclass', role: 'admin', syntax: '/setclass <class> for <person>',
-        text: 'Change another character\'s gathering class at Novice.' },
+        text: 'Change theirs.' },
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
-        text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
+        text: 'Change your profession, at Novice.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+        text: 'Change theirs.' },
       {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
-        text:'Restore a free class or profession change, or return spent tree points.'}] });
+        text:'Give back a free change, or tree points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====

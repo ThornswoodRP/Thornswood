@@ -111,7 +111,7 @@ yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(
 const stabber = P.buyUnlock(plain, 'sneak');
 r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
 yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
-for (const k of ['dualwield', 'mounted', 'alteration']) {
+for (const k of ['dualwield', 'mounted']) {
   const from = k === 'dualwield' && dual.ok ? dual.state : plain;
   r = P.spendPoint(from, k);
   yes('C ' + k + ' takes no point yet and says why', !r.ok && /not (set|in the game|count)/.test(r.why), r.why);
@@ -146,24 +146,32 @@ yes('E the view the menu draws carries the tree with this character\'s points',
   panel.treeBranches[1].groups[0].skills[0].points === 5);
 
 // ---- F -----------------------------------------------------------------
-yes('F nothing in the tree is no hit mods', JSON.stringify(P.hitModsOf(plain)) === '{}');
+// Each kind of weapon is good at one thing in anybody's hands (27 Dec 2026).
+const EVERYBODY = { swordCriticalChance: 20, bluntArmourMult: 0.75 };
+const mods = (own) => JSON.stringify(Object.assign({}, EVERYBODY, own));
+yes('F nothing in the tree is what everybody has: a sword\'s criticals and a mace\'s quarter of the armour',
+  JSON.stringify(P.hitModsOf(plain)) === mods());
+let archer = withPoints(plain, 10);
+for (let i = 0; i < 5; i++) archer = P.spendPoint(archer, 'precision').state;
+yes('F Lethal Aim: an arrow ignores half the armour', JSON.stringify(P.hitModsOf(archer)) === mods({ bowArmourMult: 0.5 }),
+  JSON.stringify(P.hitModsOf(archer)));
 let st = withPoints(stabber.state, 10);
 for (let i = 0; i < 3; i++) st = P.spendPoint(st, 'backstab').state;
 yes('F three in Backstab is a sneak attack three tenths more',
-  JSON.stringify(P.hitModsOf(st)) === JSON.stringify({ sneakAttackMult: 1.3 }), JSON.stringify(P.hitModsOf(st)));
+  JSON.stringify(P.hitModsOf(st)) === mods({ sneakAttackMult: 1.3 }), JSON.stringify(P.hitModsOf(st)));
 for (let i = 0; i < 2; i++) st = P.spendPoint(st, 'backstab').state;
 yes('F five in Backstab holds Assassin: half again on a sneak attack, and a dagger\'s three times that',
-  JSON.stringify(P.hitModsOf(st)) === JSON.stringify({ sneakAttackMult: 1.5, daggerSneakAttackMult: 3 }), JSON.stringify(P.hitModsOf(st)));
+  JSON.stringify(P.hitModsOf(st)) === mods({ sneakAttackMult: 1.5, daggerSneakAttackMult: 3 }), JSON.stringify(P.hitModsOf(st)));
 let tank = withPoints(plain, 20);
 for (const k of ['onehanded', 'block', 'heavyarmour']) for (let i = 0; i < 5; i++) tank = P.spendPoint(tank, k).state;
 yes('F Riposte, Shield Wall and Juggernaut each write their names',
-  JSON.stringify(P.hitModsOf(tank)) === JSON.stringify({ afterBlockMult: 1.3, afterBlockSeconds: 2, blockStopsShots: 1, heavySetIncomingMult: 0.9 }),
+  JSON.stringify(P.hitModsOf(tank)) === mods({ afterBlockMult: 1.3, afterBlockSeconds: 2, blockStopsShots: 1, heavySetIncomingMult: 0.9 }),
   JSON.stringify(P.hitModsOf(tank)));
 C.writeState(who, tank, true);
 yes('F a write puts them on the character for the server\'s hits',
   JSON.stringify(w.prop(who, 'hitMods')) === JSON.stringify(P.hitModsOf(tank)), JSON.stringify(w.prop(who, 'hitMods')));
 C.writeState(who, plain, true);
-yes('F and a write with none takes them off', JSON.stringify(w.prop(who, 'hitMods')) === '{}');
+yes('F and a write with none takes them off', JSON.stringify(w.prop(who, 'hitMods')) === mods());
 
 // ---- G -----------------------------------------------------------------
 yes('G nothing in Conjuration is a summon of its own length', P.summonLengthOf(plain) === 1);
@@ -183,5 +191,26 @@ yes('G the tree draws Conjuration with its points and nothing it waits for',
 const summonsSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'summons.ts'), 'utf8');
 yes('G summons.ts makes the summon for the caster\'s summonLengthOf',
   /P\.summonLengthOf\(C\.stateOf\(casterId\)\)/.test(summonsSrc) && /summon\.seconds \* lengthOf\(casterId\)/.test(summonsSrc));
+
+// ---- H -----------------------------------------------------------------
+// Alteration (#9823): a point is a twentieth more of the time an Alteration
+// spell that holds holds. The engine fork gives your own machine the number
+// (setCastDurationSchool) and the skill perks block answers every cast with
+// it (test-1385-perks.js holds that half).
+r = P.spendPoint(plain, 'alteration');
+yes('H Alteration is for somebody who holds the school', !r.ok && /holds the Alteration school/.test(r.why), r.why);
+let alt = withPoints(P.pickProfession(P.fresh(), 'mage', ['alteration', 'destruction']).state, 6);
+yes('H no point in Alteration is its spells\' own time', P.spellLengthOf(alt) === 1);
+r = P.spendPoint(alt, 'alteration');
+yes('H a mage who holds Alteration puts a point in it', r.ok && r.state.tree.alteration === 1, r.why);
+for (let i = 0; i < 4; i++) alt = P.spendPoint(alt, 'alteration').state;
+yes('H four in Alteration is 1.2 times as long', alt.tree.alteration === 4 && Math.abs(P.spellLengthOf(alt) - 1.2) < 1e-9,
+  String(P.spellLengthOf(alt)));
+const charSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'character.ts'), 'utf8');
+const frontSrc = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'thornswood-front.js'), 'utf8');
+yes('H the panel view sends spellLength and the front plugin gives it to Alteration (18)',
+  /spellLength: P\.spellLengthOf \? P\.spellLengthOf\(s\) : 1/.test(charSrc) &&
+  /view\.spellLength/.test(frontSrc) && /sp\.setCastDurationSchool\(0x14, ALTERATION, spellLength\)/.test(frontSrc) &&
+  /const ALTERATION = 18;/.test(frontSrc));
 
 t.done(w);

@@ -470,16 +470,18 @@ namespace Thornswood
                 {
                     Log("Not launching. " + lockedWhy);
                     DrawStatus();
-                    await SayStopped("The game folder could not be built", lockedWhy);
+                    // The reason alone, with no way to Diagnostics: Fix asks
+                    // the site the same question and gets the same answer.
+                    await Ask.TellAsync(lockedWhy, "Some of Thornswood's files are missing", Ask.Icon.Warning);
                     return;
                 }
 
                 // The animation, body and outfit files come with the release,
                 // built once on the machine that ships (Patrick, 14 Dec 2026;
                 // GeneratedHere): nothing is built here. A nude body in the
-                // folder still stops Play: without the release's covered
-                // bodies the collection's prebuilt one, with no underwear, is
-                // what every woman wears (#405).
+                // folder still stops Play (#405). Every file the release names
+                // is in place by here, so Fix has none to fetch, and Problem
+                // says what will put it right instead (#10587).
                 string notBuilt = null;
                 await OffThread(delegate
                 {
@@ -488,7 +490,6 @@ namespace Thornswood
                     {
                         notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
                     }
-                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
                 });
                 if (notBuilt != null)
                 {

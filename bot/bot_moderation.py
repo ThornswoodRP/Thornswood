@@ -146,6 +146,9 @@ _MOD_DID = {
     'rename claim': 'renamed a claim of %s',
     'assign claim': 'gave a claim to %s',
     'extend claim': 'gave more days to a claim of %s',
+    # What somebody had in a city that fell, given back (#10494).
+    'give lost things': 'gave back what a fallen city took from %s',
+    'give lost claim': 'gave back a place a fallen city took from %s',
     'change locks': 'changed the locks on a claim of %s',
     'forgive rent': 'forgave rent owed by %s',
     'ripen plot': 'ripened a farm plot of %s',
@@ -166,6 +169,10 @@ _MOD_DID = {
     'downhold': 'held the downed clock of %s',
     'downrun': 'let the downed clock of %s run again',
     'downminutes': 'changed the downed clock',
+    # Not staff's doing (#9823): somebody's game went in the middle of a fight
+    # with a person, closed or crashed, and the why says where and how long
+    # after the last blow.
+    'leftfight': 'left in the middle of a fight with %s',
     # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
     # package, 14 Dec 2026): names nobody, and the why lists each change.
     'settings': 'changed the game settings',

@@ -251,7 +251,7 @@
     return true;
   }
   g.__thornswoodCommandTools.register('staff-guild', { command: command,
-    help: [{ word: '/staffguild', role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
+    help: [{ word: '/staffguild', page: true, role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
   g.__thornswoodStaffGuild = { command: command, describe: describe, page: page };
 })();
 // ==== end thornswood staff guild page ====
