@@ -1,10 +1,12 @@
 # Exhaustion
 
 Hunger, thirst and exhaustion count on Thornswood Main (Patrick, 20 Dec
-2026, #9532) and are paused on Dev. Temperature is active on both. To pause
-or resume the meters on a server, set `thornswoodPauseSurvival` to `true` or
-`false` in its server settings and reload the gamemode. A character whose
-meters were paused keeps their saved values when the clocks resume.
+2026, #9532) and are paused on Dev. Temperature is active on both. Staff
+pause and unpause them with the button on Staff, Rules, Needs; it counts at
+once, is kept over a restart and is written in the staff log. A server starts
+from `thornswoodPauseSurvival` in its settings, `true` or `false`, until staff
+have used the button. A character whose meters were paused keeps their saved
+values when the clocks resume.
 
 The bar is labelled Rest. 100 is rested. 0 is spent. It is about
 sleeping, not about a single fight.
