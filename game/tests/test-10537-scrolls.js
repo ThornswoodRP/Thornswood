@@ -64,6 +64,21 @@ yes('1 the gamemode knows each scroll\'s spell, and no other', Object.keys(S.SCR
 yes('1 a scroll cast is told by its spell', S.spellOf(idOf(rows[0].scroll)) === rows[0].spell && S.spellOf(idOf('12eb7:Skyrim.esm')) === '');
 yes('1 and by the spell\'s own id, for what a spell does here: Alter Body, a summons', rows.every(r => S.castId(idOf(r.scroll)) === idOf(P.spellDesc(r.spell))) && S.castId(idOf('12eb7:Skyrim.esm')) === idOf('12eb7:Skyrim.esm'));
 
+const bookIs = (desc, name) => (S.bookSpell(desc) || { name: null }).name === name;
+yes('1 and by its desc, for a wound a healing scroll closes and a body a raising scroll finds', rows.every(r => bookIs(r.scroll, r.spell) && bookIs(P.spellDesc(r.spell), r.spell)) && S.bookSpell('f:Skyrim.esm') === null);
+{
+  // The rule the injury block reads a healing spell by.
+  const box = Object.assign({}, ctx, { __thornswoodScrolls: S, __thornswoodProgression: P });
+  const lines = read('game/gamemode/injury-and-disease.ts'), from = lines.indexOf('  function spellRank(source) {'), to = lines.indexOf('  function personal(id) {', from);
+  const HEALING = /var HEALING = (\{[\s\S]*?\n  \});/.exec(lines)[1];
+  const spellRank = new Function('g', 'has', 'HEALING', lines.slice(from, to) + 'return spellRank;')(box, (o, k) => Object.prototype.hasOwnProperty.call(o, k), new Function('return ' + HEALING)());
+  const scrollOf = name => rows.find(r => r.spell === name).scroll;
+  yes('1 Scroll of Heal Other heals somebody else\'s wounds as an Advanced spell, and Scroll of Fast Healing your own', ['Heal Other', 'Fast Healing', 'Close Wounds'].every(n => {
+    const sp = spellRank({ type: 'espm', desc: scrollOf(n) });
+    return sp && sp.name === n && sp.rank === 'advanced' && sp.self === (n !== 'Heal Other');
+  }) && spellRank({ type: 'espm', desc: scrollOf('Firebolt') }) === null);
+}
+
 function python(code, ...args) {
   for (const exe of ['python', 'py', 'python3']) {
     const p = spawnSync(exe, ['-I', '-c', code, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });

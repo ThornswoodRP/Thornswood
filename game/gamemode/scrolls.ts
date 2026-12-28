@@ -150,6 +150,12 @@
   /** The book's name of the spell a scroll casts, or '' for a scroll of none of them and for anything that is no scroll. */
   function spellOf(baseId) { var s = scrollOf(baseId); return s ? s.spell : ''; }
 
+  /** The book's spell of a cast or a hit told by its desc, the scroll's own spell when it came off one, or null. */
+  function bookSpell(desc) {
+    var P = g.__thornswoodProgression;
+    return Object.prototype.hasOwnProperty.call(SCROLLS, desc) ? P.spellAt(SCROLLS[desc]) : P.spellByDesc(desc);
+  }
+
   /** The id of the spell a cast is of: for a scroll of the book, the spell's own; for anything else, the id it came with. */
   function castId(spellId) {
     var name = spellOf(spellId), desc = name ? g.__thornswoodProgression.spellDesc(name) : '';
@@ -202,7 +208,7 @@
     try { lookForLost(Date.now()); } catch (e) { slog('could not tell who knows the lost spells:', e); }
   }, LOOK_MS);
 
-  g.__thornswoodScrolls = { SCROLLS: SCROLLS, ANYBODY: ANYBODY, scrollOf: scrollOf, spellOf: spellOf, castId: castId, spellWritten: spellWritten, mayRead: mayRead,
+  g.__thornswoodScrolls = { SCROLLS: SCROLLS, ANYBODY: ANYBODY, scrollOf: scrollOf, spellOf: spellOf, bookSpell: bookSpell, castId: castId, spellWritten: spellWritten, mayRead: mayRead,
                              lookForLost: lookForLost };
   slog('ready:', Object.keys(SCROLLS).length, 'scrolls');
 })();

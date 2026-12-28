@@ -113,6 +113,10 @@ Anybody can read a Novice or an Advanced scroll. Only a Mage reads an
 Expert or a Master one, of any school, their own or not. For somebody else
 it stays in the pack and a line says why.
 
+A scroll of a healing spell closes wounds as the spell does
+([Injury](injury.md)), and one that raises the dead leaves a person's body
+down.
+
 A spell with no scroll in the game's files or Odin's has none here:
 the streams, the healing spells you hold, the wards and the bound weapons
 among them.

@@ -70865,6 +70865,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   /** The book's name of the spell a scroll casts, or '' for a scroll of none of them and for anything that is no scroll. */
   function spellOf(baseId) { var s = scrollOf(baseId); return s ? s.spell : ''; }
 
+  /** The book's spell of a cast or a hit told by its desc, the scroll's own spell when it came off one, or null. */
+  function bookSpell(desc) {
+    var P = g.__thornswoodProgression;
+    return Object.prototype.hasOwnProperty.call(SCROLLS, desc) ? P.spellAt(SCROLLS[desc]) : P.spellByDesc(desc);
+  }
+
   /** The id of the spell a cast is of: for a scroll of the book, the spell's own; for anything else, the id it came with. */
   function castId(spellId) {
     var name = spellOf(spellId), desc = name ? g.__thornswoodProgression.spellDesc(name) : '';
@@ -70917,7 +70923,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     try { lookForLost(Date.now()); } catch (e) { slog('could not tell who knows the lost spells:', e); }
   }, LOOK_MS);
 
-  g.__thornswoodScrolls = { SCROLLS: SCROLLS, ANYBODY: ANYBODY, scrollOf: scrollOf, spellOf: spellOf, castId: castId, spellWritten: spellWritten, mayRead: mayRead,
+  g.__thornswoodScrolls = { SCROLLS: SCROLLS, ANYBODY: ANYBODY, scrollOf: scrollOf, spellOf: spellOf, bookSpell: bookSpell, castId: castId, spellWritten: spellWritten, mayRead: mayRead,
                              lookForLost: lookForLost };
   slog('ready:', Object.keys(SCROLLS).length, 'scrolls');
 })();
@@ -71427,7 +71433,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       if (caster && personOf(caster)) { tell(caster, 'The Warding holds over this building, and the body stays down.'); }
       return true;
     }
-    var book = P.spellByDesc(source.desc);
+    var scrolls = g.__thornswoodScrolls;
+    var book = scrolls ? scrolls.bookSpell(source.desc) : P.spellByDesc(source.desc);
     var name = book ? book.name : 'That spell';
     try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e) { clog('could not lay down', hex(target) + ':', e); }
     clog(caster ? hex(caster) : 'something', 'cast', name, '(' + source.desc + ') on the body of', hex(target), '- refused, a person');
@@ -93361,11 +93368,12 @@ module.exports = {
   }
 
   function spellRank(source) {
-    var P = g.__thornswoodProgression;
+    var P = g.__thornswoodProgression, S = g.__thornswoodScrolls;
     var desc = (source && typeof source === 'object') ? String(source.desc || '') : String(source || '');
     if (!P || !P.spellByDesc || !desc) { return null; }
+    // A healing scroll mends as its spell does (#10537).
     var sp = null;
-    try { sp = P.spellByDesc(desc); } catch (e) { sp = null; }
+    try { sp = S ? S.bookSpell(desc) : P.spellByDesc(desc); } catch (e) { sp = null; }
     if (!sp || !has(HEALING, sp.name)) { return null; }
     return { name: sp.name, rank: sp.rank, self: HEALING[sp.name].self };
   }
