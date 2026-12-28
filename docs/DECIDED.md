@@ -878,6 +878,11 @@ Patrick's answers on his report page. Staff can change the numbers later.
   stops 50 damage, Steadfast 100 and Greater 250, and the spell that breaks
   one staggers whoever held it. 27 Dec 2026,
   [#10535](https://github.com/ThornswoodRP/Thornswood/issues/10535).
+- **An armour spell is three times as strong while you wear no armour,** for
+  every rank: Oakflesh stops 14% of a blow, Stoneflesh 22%, Ironflesh 29%,
+  Ebonyflesh 36% and Dragonhide 80%. With any piece of armour or a shield on
+  it gives its plain number. 28 Dec 2026,
+  [#10703](https://github.com/ThornswoodRP/Thornswood/issues/10703).
 - **A person can be frozen by magic for 3 seconds and is then safe from it for
   30.** On a boss, a giant, a mammoth or a dragon a freeze lasts 1 second and
   stops its swing, and Calm, Fear and Frenzy fail. 27 Dec 2026,
