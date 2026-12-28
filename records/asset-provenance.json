@@ -117,9 +117,9 @@
       "from": "launcher/art/logo.png"
     },
     {
-      "path": "site/public/logo-28.webp",
-      "sha256": "00d411108af5c76019fce40abd1c5c2c002c42cfae814a54d5dcc62709d61620",
-      "what": "The site emblem at 28 pixels, the header logo at one device pixel to a CSS pixel (#3218).",
+      "path": "site/public/logo-44.webp",
+      "sha256": "1d87f01814a7d97e06df6f9b0e1cd0c5907808d219c4921fe723f990dd963618",
+      "what": "The site emblem at 44 pixels, the header logo at one device pixel to a CSS pixel (#3218).",
       "published": "thornswood.net, to every visitor",
       "source": "Built by scripts\\dev\\Build-SiteImages.py from site/public/logo.png",
       "creator": "As its source picture",
@@ -131,9 +131,9 @@
       "from": "site/public/logo.png"
     },
     {
-      "path": "site/public/logo-56.webp",
-      "sha256": "bd6a29d268220ddb6d8e8e4d37cd4a73342fcb44dbf446ffe642a551fd9933e1",
-      "what": "The site emblem at 56 pixels, the header logo on a screen of two device pixels to a CSS pixel (#3218).",
+      "path": "site/public/logo-88.webp",
+      "sha256": "399f003aeb3f3c3839acfffb4b88c57f33253965fdfa59a6236b12f8107fd8dc",
+      "what": "The site emblem at 88 pixels, the header logo on a screen of two device pixels to a CSS pixel (#3218).",
       "published": "thornswood.net, to every visitor",
       "source": "Built by scripts\\dev\\Build-SiteImages.py from site/public/logo.png",
       "creator": "As its source picture",
@@ -145,9 +145,9 @@
       "from": "site/public/logo.png"
     },
     {
-      "path": "site/public/logo-84.webp",
-      "sha256": "f0acf27f98ae579e114bc8f6abae35fbbfab4aa628406face58692054f91da1d",
-      "what": "The site emblem at 84 pixels, the header logo on a screen of three device pixels to a CSS pixel (#3218).",
+      "path": "site/public/logo-132.webp",
+      "sha256": "897cd45f855cbab75316894e87e76b9b89c315379186b896e23ce6273510651f",
+      "what": "The site emblem at 132 pixels, the header logo on a screen of three device pixels to a CSS pixel (#3218).",
       "published": "thornswood.net, to every visitor",
       "source": "Built by scripts\\dev\\Build-SiteImages.py from site/public/logo.png",
       "creator": "As its source picture",

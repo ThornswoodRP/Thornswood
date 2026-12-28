@@ -1732,8 +1732,10 @@
         // An empty chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
         try {
-          say(actorId, 'This ' + word + ' is empty' + (clearedAt ? ', and it will not fill again: this Legend was cleared.'
-            : '. It fills again the next time this dungeon opens.'));
+          // Between two clears of a Legend it fills with the place (#9577).
+          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
+            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.'));
         } catch (eEmpty) { /* nothing was shown either way */ }
         return null;
       }

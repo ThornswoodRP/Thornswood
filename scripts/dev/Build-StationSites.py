@@ -1301,6 +1301,8 @@ def main():
     door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
     # Windhelm's old brazier, which Capital Windhelm took away and Embers XD put back (#9524).
     door_edits.update(ref for refs in (lo_doc.get('keptSwitchOffs') or {}).values() for ref in refs)
+    # The gates only a stopped quest opens (#9953).
+    door_edits.update(ref for refs in (lo_doc.get('questGates') or {}).values() for ref in refs)
     # The doors into Creation Club rooms nobody uses (#10478).
     door_edits.update((lo_doc.get('unusedDoors') or {}).get('disabled') or [])
     # Elysium Estate's displays are switched off too since #8759.

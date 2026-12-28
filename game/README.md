@@ -146,6 +146,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `trading-company.json` | by hand |
 | `war-stages.json` | by hand |
 | `world-events.json` | by hand, from points measured in Skyrim's records (`docs\systems\world-events.md`) |
+| `craft-balance.json` | by hand (why each outlier of the crafting comparison stands, `docs\systems\crafting-balance.md`) |
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |

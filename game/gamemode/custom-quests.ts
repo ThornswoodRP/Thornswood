@@ -13,6 +13,10 @@
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
+  // The field of a quest record that says a dragon claw was taken, one for each
+  // of DRAGON_CLAWS (scripted-activators.ts).
+  var CLAWS_KEPT = ['folgunthurIvoryClaw', 'ironClaw', 'ebonyClaw', 'rubyClaw', 'emeraldClaw', 'glassClaw', 'coralClaw',
+    'sapphireClaw'];
   var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
@@ -472,10 +476,9 @@
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
-      if (own(raw, 'folgunthurIvoryClaw')) {
-        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-      }
+      CLAWS_KEPT.forEach(function (key) {
+        if (own(raw, key)) { out[key] = out.before[key] = raw[key]; }
+      });
       return out;
     }
     /*
@@ -584,7 +587,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','log'].concat(CLAWS_KEPT).forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -1416,22 +1419,30 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function takeIvoryClaw(actor, stillInReach) {
+    /*
+      A dragon claw taken where it lies (#8742, #8492): one of each for a
+      character, for good, since a claw is quest-bound and cannot be sold,
+      dropped or stored (quest-items.js). row is DRAGON_CLAWS' (gamemode.js:
+      const DRAGON_CLAWS): kept is the field that says it was taken. Answers
+      {held, given, line}: whether the character has the claw now, whether
+      this press gave it, and what to say.
+    */
+    function takeClaw(actor, row, stillInReach) {
       var held = questsOf(actor);
-      var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
-      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
-        return 'You have already recovered the Ivory Dragon Claw.';
+      var busy = {held: false, given: false, line: 'You cannot take the claw right now. Try again in a moment.'};
+      if (!held || CLAWS_KEPT.indexOf(row.kept) < 0) { return busy; }
+      if (own(held, row.kept) || deps.countGoods(actor, row.claw) > 0) {
+        return {held: true, given: false, line: 'You have already recovered the ' + row.name + '.'};
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to take the claw.';
+        return {held: false, given: false, line: 'You are too far away to take the claw.'};
       }
-      held.folgunthurIvoryClaw = true;
+      held[row.kept] = true;
       held.admission = stillInReach;
-      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
-        return 'You cannot take the claw right now. Try again in a moment.';
+      if (!keep(actor, held, [{ item: row.claw, count: 1 }], function () { return deps.countGoods(actor, row.claw) === 0; })) {
+        return busy;
       }
-      return 'You recover the Ivory Dragon Claw.';
+      return {held: true, given: true, line: 'You recover the ' + row.name + '.'};
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -1452,7 +1463,7 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
       holdsOpen: holdsOpen, lessonComplete: lessonComplete,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }

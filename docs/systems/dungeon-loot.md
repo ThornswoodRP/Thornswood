@@ -450,6 +450,16 @@ added to the table later waits its turn.
 
 When a Legend is cleared or opens, everybody in the world is told.
 
+A Legend can take more than one clear (#9577). Its row in
+`game/data/dungeon-tiers.json` says how many and how many hours lie between
+them, under legend: clears and hours. After each clear but the last, its
+tier 5 is shut for those hours and then fills again, enemies and chests,
+once nobody is left inside. It keeps its place among the ten until the last
+clear, which closes it for good, and only the last one gives a faction's
+base. The door says how many clears are left. The row may also name its
+champions' title. Somebody who clears the same place twice keeps the one
+title and the 1 renown.
+
 The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
 Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
 Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
@@ -700,10 +710,37 @@ and which claw it wants are read from the game's own records, so every
 claw door (17) and pillar puzzle (4) in the base game and its add-ons
 runs the same way.
 
+A claw lies where Skyrim puts it, and each character can take it once
+(#8492): iron in Valthume, ebony in Korvanjund, ruby in Dead Men's
+Respite, emerald in Reachwater Rock, glass in Forelhost, coral in Yngol
+Barrow, sapphire in Shroud Hearth Barrow, and ivory in Folgunthur
+(#8742). It lies there in every tier. A claw cannot be sold, dropped or
+stored, and stays with the character. The Golden Claw is the exception:
+a guild trader gives it ([Quests](quests.md)).
+
+Three of them lie on a pressure pedestal, and taking the claw sets it
+off, as in Skyrim. In Valthume four flamethrowers fire. In Dead Men's
+Respite and Forelhost the gate further on opens for everybody and stays
+open, after a server restart too.
+
 Some single levers open a hidden way the same way, run by the server for
 everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
 the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
+
+Some gates in Skyrim open only when a quest says so, and no quest of
+Skyrim's runs here. Those stand open for good (#9953): the door behind the
+boss in Geirmund's Hall and in Reachwater Rock, the door into Valthume, the
+pole gates into Potema's Catacombs, the door past the dig in Saarthal, the
+three gates in Ustengrav that ask for a shout, the carved front over the
+last door in Volunruud, the two gates past the last fight in High Gate
+Ruins, the wall behind the statue and the two barriers below it in
+Nightcaller Temple, the gate and boulders out of the first cave in Dimhollow
+Crypt, and the rocks where a door belongs between the two halves of
+Ilinalta's Deep.
+Two ways no longer shut behind whoever walks through first: the door to the
+last chamber in Kilkreath (#8628), and the gate behind the last fight in
+Halldir's Cairn.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
 gate behind it open (#8589). Skyrim's own script for the plate runs on the

@@ -19837,19 +19837,13 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   }
 
   /*
-    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
-    so it comes after the spoils block like the rest of the quest presses
-    (test-502-jail-rules.js, K6). The pedestal is no container, so the
-    spoils block has nothing to do with it.
+    A DRAGON CLAW (#8742, #8492; dragon-claws.ts). A quest press, so it
+    comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). A claw is no container, so the spoils
+    block has nothing to do with it.
   */
-  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
-    const quests = globalThis.__thornswoodQuests;
-    const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
-      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
-    }
-    return false;
-  }
+  const claws = globalThis.__thornswoodClaws;
+  if (claws && claws.pressed(casterRefrId, refrId, baseDesc)) { return false; }
 
   try {
     const quests = globalThis.__thornswoodQuests;
@@ -20176,6 +20170,30 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
 // their bases. The puzzles block checks each one is a puzzle lever at load.
 const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
+// The claws people take where they lie (#8742, #8492; dragon-claws.ts says
+// what each field is). Up here because the list of bases below needs them.
+const DRAGON_CLAWS = {
+  ivory: { claw: 'ab7bb:Skyrim.esm', name: 'Ivory Dragon Claw', base: 'ff1:Thornswood-Last.esp', kept: 'folgunthurIvoryClaw',
+    cell: '15280:Skyrim.esm', pos: [5929.91, 9054.87, 830.35], angle: [0, 0, 14.35], beside: 'ad868:Skyrim.esm', placed: true },
+  iron: { claw: '8cdfa:Skyrim.esm', name: 'Iron Dragon Claw', base: '795be0:Thornswood-Content.esp', kept: 'ironClaw',
+    cell: '336fb:Skyrim.esm', pos: [-435.96, -4732.42, 6858.14], angle: [305.51, 319.25, 64.87], beside: 'e3909:Skyrim.esm',
+    pedestal: 'e3909:Skyrim.esm' },
+  ebony: { claw: '5af48:Skyrim.esm', name: 'Ebony Dragon Claw', base: '768816:Thornswood-Content.esp', kept: 'ebonyClaw',
+    cell: '2954d:Skyrim.esm', pos: [27.03, 3556.64, -669.26], angle: [63.29, 302.67, 29.03], beside: 'eacc4:Skyrim.esm' },
+  ruby: { claw: '4b56c:Skyrim.esm', name: 'Ruby Dragon Claw', base: 'bfe5a3:Thornswood-Content.esp', kept: 'rubyClaw',
+    cell: '1529d:Skyrim.esm', pos: [-2672.1, 8490.95, -155.5], angle: [295.9, 359.67, 92.26], beside: '5d690:Skyrim.esm',
+    pedestal: '18328:Skyrim.esm', gate: '5d412:Skyrim.esm' },
+  emerald: { claw: 'ed417:Skyrim.esm', name: 'Emerald Dragon Claw', base: '91fb58:Thornswood-Content.esp', kept: 'emeraldClaw',
+    cell: '15226:Skyrim.esm', pos: [-991.33, -6484.82, 1197.26], angle: [50.63, 19.04, 263.65], beside: 'ed404:Skyrim.esm' },
+  glass: { claw: '7c260:Skyrim.esm', name: 'Glass Dragon Claw', base: 'be97d3:Thornswood-Content.esp', kept: 'glassClaw',
+    cell: '22f52:Skyrim.esm', pos: [1543.8, 9151.87, 1252.29], angle: [291.21, 308.85, 344.57], beside: '93cde:Skyrim.esm',
+    pedestal: '93cde:Skyrim.esm', gate: '93cc8:Skyrim.esm' },
+  coral: { claw: 'b634c:Skyrim.esm', name: 'Coral Dragon Claw', base: '6fd41b:Thornswood-Content.esp', kept: 'coralClaw',
+    cell: '151f5:Skyrim.esm', pos: [142.92, -9356.77, 1026.19], angle: [51.24, 46.4, 241.7], beside: '34e61:Skyrim.esm' },
+  sapphire: { claw: '663d7:Skyrim.esm', name: 'Sapphire Dragon Claw', base: '9897b7:Thornswood-Content.esp', kept: 'sapphireClaw',
+    cell: '6ccbb:Skyrim.esm', pos: [1122.16, 5669.64, -1632.67], angle: [297.11, 345.85, 84.84], beside: '6bd00:Skyrim.esm' }
+};
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -20189,7 +20207,7 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  for (const claw in DRAGON_CLAWS) { add(DRAGON_CLAWS[claw].base); } // The claws people take (dragon-claws.ts).
   // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
   for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
@@ -45427,15 +45445,18 @@ module.exports = {
     } catch (e) { return false; }
   }
 
-  /* The reference stands in this cell, within a unit of this point, turned to this angle. */
+  /* The reference stands in this cell, within a unit of this point, turned to this angle, or tilted to these three. */
   function refAt(id, baseDesc, cell, pos, turn) {
     if (!refStands(id, baseDesc, cell)) { return false; }
     try {
       var p = mp.get(id, 'pos'), a = mp.get(id, 'angle');
       if (!p || !a) { return false; }
-      for (var i = 0; i < 3; i++) { if (Math.abs(p[i] - pos[i]) > 1) { return false; } }
-      var d = Math.abs((((Number(a[2]) - turn) % 360) + 540) % 360 - 180);
-      return Number(a[0]) === 0 && Number(a[1]) === 0 && d < 0.5;
+      var want = Array.isArray(turn) ? turn : [0, 0, turn];
+      for (var i = 0; i < 3; i++) {
+        if (Math.abs(p[i] - pos[i]) > 1) { return false; }
+        if (!(Math.abs((((Number(a[i]) - want[i]) % 360) + 540) % 360 - 180) < 0.5)) { return false; }
+      }
+      return true;
     } catch (e) { return false; }
   }
 
@@ -45676,6 +45697,11 @@ module.exports = {
         if (id) { out[site] = id; }
       }
     }
+    // The dragon claws (dragon-claws.ts, #8492) are stood after this block
+    // loads, so what they stand is kept by its name.
+    for (var name in raw) {
+      if (name.indexOf('claw:') === 0 && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
+    }
     return out;
   }
 
@@ -45724,10 +45750,16 @@ module.exports = {
     return true;
   }
 
-  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
-  function standStation(site) {
-    var s = roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
+  /*
+    Stand this station where STATIONS_THE_SERVER_STANDS says, or where row
+    does: the same fields, for a thing another block stands (dragon-claws.ts).
+    Its angle is a turn about the upright, or all three angles for a thing
+    that lies tilted. Answers whether it stands.
+  */
+  function standStation(site, row) {
+    var s = row || roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
     if (!s) { return false; }
+    var angle = Array.isArray(s.angle) ? s.angle : [0, 0, s.angle];
     var nextTo = 0;
     try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
     var at = '';
@@ -45738,14 +45770,14 @@ module.exports = {
       return false;
     }
     var id = benchRefs[site] || 0;
-    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    if (refAt(id, s.base, s.cell, s.pos, angle)) { return true; }
     try {
       if (!refStands(id, s.base, '')) {
         var base = placedBase(s.base);
         if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
         id = mp.place(base);
       }
-      refCall('SetAngle', id, [0, 0, s.angle]);
+      refCall('SetAngle', id, angle);
       moveOnto(id, nextTo, s.pos);
     } catch (e3) {
       plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
@@ -45754,7 +45786,7 @@ module.exports = {
     benchRefs[site] = id;
     saveBenchRefs();
     plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
-         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+         s.pos.join(','), 'turned', angle[2], 'beside', s.beside);
     return true;
   }
 
@@ -45768,7 +45800,7 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
       standStation(station);
     }
-    Object.keys(roomStations).forEach(standStation);
+    Object.keys(roomStations).forEach(function (site) { standStation(site); });
   }
 
   /*
@@ -54440,8 +54472,10 @@ module.exports = {
         // An empty chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
         try {
-          say(actorId, 'This ' + word + ' is empty' + (clearedAt ? ', and it will not fill again: this Legend was cleared.'
-            : '. It fills again the next time this dungeon opens.'));
+          // Between two clears of a Legend it fills with the place (#9577).
+          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
+            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.'));
         } catch (eEmpty) { /* nothing was shown either way */ }
         return null;
       }
@@ -55613,6 +55647,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return 'Only the people of ' + eitherWords(names) + ' go in: whichever clears it takes it as its base.';
   }
   var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* A Legend that rests between two clears (#9577): shut, and when it opens. */
+  function restingLine(legend) {
+    var hours = Math.max(1, Math.ceil((legend.until - Date.now()) / 3600000));
+    return 'It was cleared on the ' + legend.date + ' and is shut while it fills again, for about ' +
+      hours + (hours === 1 ? ' hour' : ' hours') + ' more. It can be cleared ' + legend.left + '.';
+  }
   /* The Legend a door asked at leads into: its table place, or its room's. */
   function sealedName(ask) {
     var way = wayInOf(ask.desc);
@@ -55626,17 +55666,22 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   /*
     A LEGEND'S STANDING (#8112, legends.ts), for a tier 5 at this door: a
-    place that waits in the line is sealed and lets nobody in; a cleared one
+    place that waits in the line is sealed and lets nobody in; one that rests
+    between two clears lets nobody in until it has filled (#9577); a cleared one
     is entered as before and says it was cleared; a faction's Legend lets in
     only its factions' people (#8110). Changes the view in place.
   */
   function standingOn(out, legend) {
     if (!legend) return;
-    if (legend.state === 'cleared' || legend.state === 'waiting') out.enemyKinds = '';
+    if (legend.state === 'cleared' || legend.state === 'waiting' || legend.state === 'resting') out.enemyKinds = '';
     if (legend.state === 'waiting') {
       out.access = SEALED;
       out.canEnter = false;
       out.status = 'This place is sealed';
+    } else if (legend.state === 'resting') {
+      out.access = restingLine(legend);
+      out.canEnter = false;
+      out.status = 'This place is resting';
     } else if (legend.state === 'cleared') {
       out.access = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
         (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
@@ -55647,7 +55692,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       out.status = 'This place is for its factions';
     } else if (legend.factions && legend.factions.length) {
       out.access = 'Whichever of ' + eitherWords(legend.factions) +
-        ' clears it takes it as its base.';
+        (legend.left ? ' clears it last takes it as its base.' : ' clears it takes it as its base.');
+    }
+    if (legend.state === 'open' && legend.left && out.canEnter) {
+      out.access = (out.access ? out.access + ' ' : '') + 'It can be cleared ' + legend.left + '.';
     }
   }
 
@@ -55901,6 +55949,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (tier === TOP_TIER && !at.engine) {
       var legend = legendOf(sealedName(ask), actorId);
       if (legend.state === 'waiting') return { line: SEALED, close: true };
+      if (legend.state === 'resting') return { line: restingLine(legend), close: true };
       if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
         return { line: factionOnly(legend.factions), close: true };
       }
@@ -56658,8 +56707,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     read no place opens again, so there they stand up by their own time.
   */
   function holdsDown(actorId) {
-    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
-    return !!place && !place.waking && !builtRuns(place);
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null, l = g.__thornswoodLegends;
+    if (!place || place.waking || builtRuns(place)) return false;
+    // A Legend with more than one clear fills again by itself (legends.ts, #9577).
+    return !(l && l.isFilling && l.isFilling(room));
   }
   /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {
@@ -56783,11 +56834,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function staffTurn(key, opens) {
     var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
     if (opens) {
-      if (t.place && isHeld(t.place)) throw new Error('Somebody holds ' + name + ', so it stays closed until the claim ends.');
+      var claimed = !!t.place && isHeld(t.place);
+      if (claimed && !isOff(key)) throw new Error('Somebody holds ' + name + ', so it stays closed until the claim ends.');
       if (isOpen(t) && !isOff(key)) throw new Error(name + ' is open already.');
       delete shut[key];
       if (allShut) allShut.open[key] = true;
-      open(t, now);
+      if (!claimed) open(t, now);
       save(now);
       return name;
     }
@@ -59979,6 +60031,165 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences());
 })();
 // ==== end thornswood dungeons ====
+// ==== thornswood dragon claws ====
+/*
+  THE DRAGON CLAWS PEOPLE TAKE WHERE THEY LIE (#8492).
+
+  A claw door opens only for somebody carrying its claw (dungeon-puzzles.ts).
+  In Skyrim each claw lies loose near its door. The last plugin switches off
+  every loose item in the world (#3077), the claws with them, so seven claw
+  doors had no key: Valthume's, Korvanjund's, Dead Men's Respite's, Reachwater
+  Rock's, Forelhost's, Yngol Barrow's and Shroud Hearth Barrow's (read from
+  Skyrim.esm on 27 Dec 2026). Folgunthur's was put back the same way before
+  them (#8742), and the Golden Claw is a guild trader's to give (#8108).
+
+  WHAT LIES THERE NOW is an activator that looks like the claw
+  (scripts/mods/content_records/dragon_claws.py), at the spot and in the pose
+  Skyrim gives the claw. It stays, and gives each character the claw once
+  (custom-quests.ts, takeClaw). The server stands them when it starts, the way
+  it stands the stations a plugin cannot (property.ts, standStation), and in
+  every tier copy of the room too. The Ivory Claw's stands in the last plugin,
+  so only the one in Folgunthur's tier 2 copy is stood here.
+
+  TAKING ONE SETS OFF ITS PEDESTAL. Three claws lie on a pressure pedestal,
+  which Skyrim's script (PressureReleasePlate) activates when the claw comes
+  off it. In Valthume that is four flamethrowers. In Dead Men's Respite and
+  Forelhost it also opens the only gate on, so with no claw to lift, nobody
+  could pass either gate. An activator never comes off, so the server
+  activates the pedestal's children itself when somebody takes the claw.
+
+  A gate that a claw has opened stays open, after a restart too: the engine
+  saves what a gate's own script holds, and the gate stands open again when
+  somebody comes near. So the server keeps beside it, on the pedestal, that its
+  gate was opened. Activating the gate again would shut it: Forelhost's poles
+  turn round with every activation. The gate opens at the first press of
+  anybody who has the claw, not only the press that gives it.
+
+  DRAGON_CLAWS (scripted-activators.ts) names, for each: claw, the item given;
+  base, what lies there; kept, the field of the quest record that says it was
+  taken; cell, pos and angle, Skyrim's own; beside, a thing of the same room
+  the server moves it in next to; pedestal and gate, where it has them; and
+  placed, when a plugin places the original's.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function plog() {
+    console.log('[thornswood claws] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  // On a pedestal: true once its gate was opened. Saved with the pedestal, as
+  // the gate's own script is with the gate.
+  var OPENED = 'thornswoodClawGateOpened';
+  try {
+    mp.makeProperty(OPENED, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) {
+    // Made already by an earlier load of the gamemode; making it twice throws.
+  }
+
+  /* The tier copies of a claw's room: [{tier, cell, beside}], in the tiers' order. */
+  function copiesOf(row) {
+    var loot = g.__thornswoodDungeonLoot, out = [];
+    ((loot && loot.TIER_PLACES) || []).forEach(function (place) {
+      if (place.cells.indexOf(row.cell) < 0) { return; }
+      Object.keys(place.copies || {}).sort().forEach(function (tier) {
+        var refs = DUNGEON_COPY_REFS[row.beside.toLowerCase()] || {};
+        out.push({ tier: tier, cell: place.copies[tier].cells[row.cell], beside: refs[tier] || '' });
+      });
+    });
+    return out;
+  }
+
+  /* Every claw where it lies, and in each tier copy of its room: {name: row for standStation}. */
+  function spots() {
+    var out = {};
+    Object.keys(DRAGON_CLAWS).forEach(function (key) {
+      var row = DRAGON_CLAWS[key];
+      function spot(name, cell, beside) {
+        out[name] = { kind: row.name, base: row.base, cell: cell, pos: row.pos, angle: row.angle, beside: beside };
+      }
+      if (!row.placed) { spot('claw:' + key, row.cell, row.beside); }
+      copiesOf(row).forEach(function (copy) { spot('claw:' + key + ':' + copy.tier, copy.cell, copy.beside); });
+    });
+    return out;
+  }
+
+  /* All of them, once, when the server starts. */
+  function stand() {
+    var property = g.__thornswoodProperty, all = spots(), stood = 0;
+    if (!property || typeof property.standStation !== 'function') {
+      plog('the property block is not here, so no claw was stood');
+      return 0;
+    }
+    Object.keys(all).forEach(function (name) { if (property.standStation(name, all[name])) { stood++; } });
+    plog('ready,', stood, 'of', Object.keys(all).length, 'claws stand');
+    return stood;
+  }
+
+  /*
+    The placed thing that is desc's in the room the claw lies in: desc itself,
+    or in a tier copy the thing of the same base at the same spot, since a
+    copy is the same rooms with the same things at the same spots. 0 for none.
+  */
+  function inRoom(clawRef, desc) {
+    var R = g.__thornswoodPuzzles.records;
+    var id = idOf(desc), cell = mp.get(clawRef, 'worldOrCellDesc');
+    if (mp.get(id, 'worldOrCellDesc') === cell) { return id; }
+    var at = mp.get(id, 'pos'), base = R.globalOf(R.lookup(id), R.u32(R.fieldsOf(R.lookup(id), 'NAME')[0], 0));
+    var near = mp.getNeighborsByPosition(cell, at) || [];
+    for (var i = 0; i < near.length; i++) {
+      var other = Number(near[i]) >>> 0, pos = mp.get(other, 'pos');
+      if (other >= 0xff000000 || !pos || Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]) > 1) { continue; }
+      if (idOf(mp.get(other, 'baseDesc')) === base) { return other; }
+    }
+    return 0;
+  }
+
+  /*
+    What the claw's pedestal does when the claw is lifted. given: this press
+    gave the claw. With a gate, the first press by somebody who has the claw
+    opens it, and no later one touches it, since a second activation would
+    shut Forelhost's again.
+  */
+  function lift(row, clawRef, given) {
+    if (!row.pedestal || (!row.gate && !given)) { return false; }
+    var pedestal = inRoom(clawRef, row.pedestal);
+    if (!pedestal) {
+      plog('the', row.name, hex(clawRef), 'has no pedestal in its room, so nothing was set off');
+      return false;
+    }
+    if (row.gate && mp.get(pedestal, OPENED) === true) { return false; }
+    // Its children only (abDefaultProcessingOnly): the pedestal's own script
+    // waits for something to leave it.
+    mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
+      { type: 'form', desc: mp.getDescFromId(pedestal) },
+      [{ type: 'form', desc: mp.getDescFromId(clawRef) }, true]);
+    if (row.gate) { mp.set(pedestal, OPENED, true); }
+    plog('the', row.name, 'set off its pedestal', hex(pedestal));
+    return true;
+  }
+
+  /* A press on any thing, from onActivate. Answers whether it was a claw, whose press is the server's alone. */
+  function pressed(actorId, refrId, baseDesc) {
+    var base = String(baseDesc || '').toLowerCase(), row = null;
+    for (var key in DRAGON_CLAWS) { if (DRAGON_CLAWS[key].base.toLowerCase() === base) { row = DRAGON_CLAWS[key]; } }
+    if (!row) { return false; }
+    var quests = g.__thornswoodQuests;
+    var inReach = function () { return withinResourceReach(actorId, refrId); };
+    if (!inReach() || !quests || typeof quests.takeClaw !== 'function') { return true; }
+    var took = quests.takeClaw(actorId, row, inReach);
+    var opened = took.held && lift(row, refrId, took.given) && row.gate;
+    say(actorId, took.line + (opened ? ' Somewhere near, a gate grinds open.' : ''));
+    return true;
+  }
+
+  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand };
+  stand();
+})();
+// ==== end thornswood dragon claws ====
+
 // ==== thornswood legends ====
 /*
   A TIER 5 PLACE CLEARED MAKES ITS CLEARERS CHAMPIONS (#8111).
@@ -60061,6 +60272,27 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     <dataDir>/lore-timeline.json, which the site shows on its world page
     (site/lib/pages.js) and the resources server hands out like online.json.
     When a place is cleared or opens, everybody in the world is told.
+
+  A LEGEND CLEARED MORE THAN ONCE (#9577). Patrick, 27 Dec 2026, his answer B
+  on the page: Sleeping Tree Camp takes three clears, 24 hours apart, and is
+  then closed for good, as its designer wrote it. A row of
+  game/data/dungeon-tiers.json says so under legend: clears, how many it
+  takes, and hours, how long it rests after each but the last.
+    - A clear before the last makes champions and is told to the world and
+      written on the timeline. The place is not cleared yet: it keeps its
+      place among the ten open, nobody takes it as a base, and runs in the
+      record keeps how many clears it had and when the last one was.
+    - While it rests its tier 5 is as a cleared place's: nothing stands up,
+      no chest fills, and a death there clears nothing. Its door lets nobody
+      in, so nobody is there when it fills.
+    - It fills at the first look (FILL_MS) after its hours are over with
+      nobody in its rooms: its fighters stand where the catalogue puts them
+      and its chests fill. A restart in between changes nothing, since the
+      record says when.
+    - The last clear is the clear above, for good.
+  A row may name the title its champions get (legend.title), in place of
+  Champion of <place>. A title is had once: whoever clears the same place
+  again is told so and gains no second title and no more renown for it.
 */
 (function () {
   'use strict';
@@ -60073,6 +60305,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // Patrick, 6 Dec 2026: "There are only ever like 10 active tier 5
   // dungeons in the world" (#8112).
   var LEGEND_OPEN = 10;
+  // How often the places that rest between clears are looked at (#9577).
+  var FILL_MS = 60000;
   var MONTHS = ['Morning Star', "Sun's Dawn", 'First Seed', "Rain's Hand", 'Second Seed', 'Midyear',
     "Sun's Height", 'Last Seed', 'Hearthfire', 'Frostfall', "Sun's Dusk", 'Evening Star'];
 
@@ -60083,7 +60317,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
 
   /*
-    place name -> { name, hold, rooms: { room: true }, factions }, room -> place name,
+    place name -> { name, hold, rooms: { room: true }, factions, clears, restMs, title }, room -> place name,
     and LINE, the place names in the table's order: the line they open in.
   */
   var PLACES = {};
@@ -60114,7 +60348,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
-      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [] };
+      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [],
+        clears: 1, restMs: 0, title: '' };
+      // A Legend cleared more than once, and its own title (#9577).
+      var own = p.legend;
+      if (own && Number.isSafeInteger(own.clears) && own.clears > 1 && Number.isSafeInteger(own.hours) && own.hours > 0) {
+        row.clears = own.clears;
+        row.restMs = own.hours * 3600000;
+      }
+      if (own && typeof own.title === 'string' && /^[^\n]{1,64}$/.test(own.title)) { row.title = own.title; }
       // A faction's Legend (#8110): the factions that may fight for it, by
       // the name of their member role in Discord.
       var fs0 = Array.isArray(p.factions) ? p.factions : [];
@@ -60150,14 +60392,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   /*
     The record: the cleared places and the opened ones, { name: { at } }
-    each, and the timeline, oldest first. A file that cannot be read is left
+    each, the places cleared but not for the last time (runs, #9577), and the
+    timeline, oldest first. A file that cannot be read is left
     as it is and nothing is cleared or opened while it stands, so a place is
     never cleared twice because its record could not be read; the log says
     so. A record from before #8112 has no opened and no timeline: its
     cleared places are kept, and the line fills the open slots from there.
   */
   var readable = true;
-  function emptyRecord() { return { cleared: {}, opened: {}, timeline: [] }; }
+  function emptyRecord() { return { cleared: {}, opened: {}, runs: {}, timeline: [] }; }
   function stamps(raw) {
     var out = {};
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { return out; }
@@ -60169,6 +60412,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         // The faction that took a faction's Legend as its base (#8110).
         if (typeof row.faction === 'string' && /^[^\n]{1,96}$/.test(row.faction)) { out[name].faction = row.faction; }
       }
+    }
+    return out;
+  }
+  /* { name: { at, count, filled } }: the clears before a place's last, and whether it has filled since. */
+  function runsIn(raw) {
+    var out = stamps(raw);
+    for (var name in out) {
+      if (!Object.prototype.hasOwnProperty.call(out, name)) { continue; }
+      if (!Number.isSafeInteger(raw[name].count) || raw[name].count < 1) { delete out[name]; continue; }
+      out[name].count = raw[name].count;
+      out[name].filled = raw[name].filled === true;
     }
     return out;
   }
@@ -60187,12 +60441,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
     if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared) ||
         (raw.opened !== undefined && (!raw.opened || typeof raw.opened !== 'object' || Array.isArray(raw.opened))) ||
+        (raw.runs !== undefined && (!raw.runs || typeof raw.runs !== 'object' || Array.isArray(raw.runs))) ||
         (raw.timeline !== undefined && !Array.isArray(raw.timeline))) {
       readable = false;
       llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
       return emptyRecord();
     }
-    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), timeline: [] };
+    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), runs: runsIn(raw.runs), timeline: [] };
     var tl = Array.isArray(raw.timeline) ? raw.timeline : [];
     for (var i = 0; i < tl.length; i++) {
       var t = tl[i];
@@ -60201,6 +60456,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
         if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
         if (t.what === 'cleared' && typeof t.faction === 'string' && /^[^\n]{1,96}$/.test(t.faction)) { row.faction = t.faction; }
+        if (t.what === 'cleared' && Number.isSafeInteger(t.run) && t.run > 0 && Number.isSafeInteger(t.of) && t.of >= t.run) {
+          row.run = t.run;
+          row.of = t.of;
+        }
         out.timeline.push(row);
       }
     }
@@ -60215,7 +60474,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var file = legendsPath();
     try {
       fs.writeFileSync(file + '.tmp', JSON.stringify({
-        version: 1, cleared: next.cleared, opened: next.opened, timeline: next.timeline
+        version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
       var fd = fs.openSync(file + '.tmp', 'r+');
       try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -60247,10 +60506,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return where + ' opened as a Legend.';
     }
     var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
+    if (t.run && t.run < t.of) {
+      return where + ' was cleared by ' + who + ', who became its champions. That is clear ' + t.run + ' of ' + t.of +
+        ', and it will fill again.';
+    }
     if (t.faction) {
       return where + ' was cleared by ' + who + ' of ' + theFaction(t.faction) + ', who took it as their base.';
     }
-    return where + ' was cleared by ' + who + ', who became its champions.';
+    return where + ' was cleared by ' + who + ', who became its champions.' +
+      (t.of > 1 ? ' That was its last clear, and it is closed for good.' : '');
   }
 
   function dataPath() {
@@ -60287,6 +60551,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   // ------------------------------------------------------------- the line --
   function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
+  /* Whether the place was cleared, not for the last time, and has not filled since (#9577). */
+  function resting(place) { return isOpen(place) && !!record.runs[place] && !record.runs[place].filled; }
 
   /*
     Whether staff shut its dungeon down (dungeon-rest.ts). It takes no slot
@@ -60373,7 +60639,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return out;
   }
 
-  function titleOf(place) { return 'Champion of ' + place; }
+  function titleOf(place) { return (PLACES[place] && PLACES[place].title) || 'Champion of ' + place; }
 
   /*
     What others are shown about this character: '' for somebody with no
@@ -60418,7 +60684,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var fighters = null;
   function catalogue() {
     if (fighters) { return fighters; }
-    var out = { inRoom: {}, place: {} }, unplaced = 0, firstWhy = '';
+    var out = { inRoom: {}, place: {}, stands: {} }, unplaced = 0, firstWhy = '';
     NPC_POPULATION_DATA.keep.forEach(function (row) {
       var room = String(row[2] || '').toLowerCase();
       if (!FIGHTS[row[6]] || !ROOM_PLACE[room]) { return; }
@@ -60428,6 +60694,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       if (!id) { unplaced++; return; }
       (out.inRoom[room] = out.inRoom[room] || []).push(id);
       out.place[id] = ROOM_PLACE[room];
+      // Where each fighter of a place that fills again stands (#9577).
+      if (PLACES[ROOM_PLACE[room]].clears > 1) { out.stands[id] = { cell: String(row[2]), pos: row[3] }; }
     });
     if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
     return fighters = out;
@@ -60549,16 +60817,28 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
     var place = catalogue().place[actorId];
-    // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
-    if (!place || !isOpen(place)) { return ''; }
+    // A place that waits in the line, one already cleared (#8112), or one that rests (#9577) is cleared by nobody.
+    if (!place || !isOpen(place) || resting(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
     var now = Date.now();
-    var faction = PLACES[place].factions.length ? winnerOf(place, champions) : '';
+    var of = PLACES[place].clears;
+    var run = (record.runs[place] ? record.runs[place].count : 0) + 1;
+    var last = run >= of;
+    var faction = last && PLACES[place].factions.length ? winnerOf(place, champions) : '';
     var next = JSON.parse(JSON.stringify(record));
-    next.cleared[place] = { at: now };
+    if (last) {
+      next.cleared[place] = { at: now };
+      delete next.runs[place];
+    } else {
+      next.runs[place] = { at: now, count: run, filled: false };
+    }
     next.timeline.push({ at: now, what: 'cleared', place: place, hold: PLACES[place].hold, people: champions.length });
+    if (of > 1) {
+      next.timeline[next.timeline.length - 1].run = Math.min(run, of);
+      next.timeline[next.timeline.length - 1].of = of;
+    }
     if (faction) {
       next.cleared[place].faction = faction;
       next.timeline[next.timeline.length - 1].faction = faction;
@@ -60571,6 +60851,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
+      if (rec.titles.some(function (t) { return t.place === place; })) {
+        say(who, place + ' is cleared again. You are ' + titleOf(place) + ' already.');
+        continue;
+      }
       rec.titles.push({ place: place, at: now });
       rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
@@ -60583,11 +60867,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       held[who] = lineOf(rec);
       say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
     }
-    llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
+    llog(place, of > 1 ? 'cleared (' + run + ' of ' + of + ') by' : 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
     // The winning faction takes it as its base (#8110).
     if (faction) { takeBase(place, faction, holderFor(faction, champions)); }
-    else if (PLACES[place].factions.length) {
+    else if (last && PLACES[place].factions.length) {
       llog(place, 'went to no faction: the champions were not more of one of', PLACES[place].factions.join(', '));
     }
     // The world hears of it (#8112).
@@ -60595,6 +60879,71 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       (opened.length ? ' ' + openedLine(opened) : ''));
     if (opened.length) { llog('opened', opened.join(', '), 'in its place'); }
     return place;
+  }
+
+  /*
+    Stands a place's fighters up and fills its chests, once its hours of rest
+    are over and nobody is in its rooms (#9577). The record goes first, so a
+    place is filled once. A fighter the dungeon's own rest switched off
+    (dungeon-rest.ts, its mark) is left to that block while the place rests
+    there: it stands them up when the place turns active. Answers the places
+    it filled.
+  */
+  function fill(now) {
+    var out = [];
+    if (!readable) { return out; }
+    for (var place in record.runs) {
+      if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
+      if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
+      var next = JSON.parse(JSON.stringify(record));
+      next.runs[place].filled = true;
+      if (!writeRecord(next)) { continue; }
+      standAll(place);
+      out.push(place);
+      llog(place, 'has filled again after', record.runs[place].count, 'of', PLACES[place].clears, 'clears');
+      tellEveryone('Word spreads: ' + place + (PLACES[place].hold ? ', in ' + PLACES[place].hold + ',' : '') +
+        ' has filled again. It can be cleared ' + left(place) + '.');
+    }
+    return out;
+  }
+  function left(place) {
+    var n = PLACES[place].clears - (record.runs[place] ? record.runs[place].count : 0);
+    return n === 1 ? 'once more, and then it closes for good' : n + ' more times before it closes for good';
+  }
+  // The Legend that is filling again now: dungeon-rest.ts keeps the fallen down until their place opens, and lets these up.
+  var filling = '';
+  function standAll(place) {
+    filling = place;
+    try { standEach(place); } finally { filling = ''; }
+  }
+  function standEach(place) {
+    var R = g.__thornswoodDungeonRest, loot = g.__thornswoodDungeonLoot, rooms = {};
+    for (var room in PLACES[place].rooms) {
+      if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
+      rooms[room] = true;
+      if (R && R.isActive && !R.isActive(room)) { continue; }
+      var ids = catalogue().inRoom[room] || [];
+      for (var i = 0; i < ids.length; i++) {
+        try {
+          var mark = R && R.MARK ? mp.get(ids[i], R.MARK) : null;
+          if (mp.get(ids[i], 'isDead') === true) {
+            mp.set(ids[i], 'isDead', false);
+            mp.set(ids[i], 'locationalData', { cellOrWorldDesc: catalogue().stands[ids[i]].cell, pos: catalogue().stands[ids[i]].pos.slice(), rot: [0, 0, 0] });
+          }
+          if (mark) {
+            mp.set(ids[i], 'isDisabled', mark.off === true);
+            mp.set(ids[i], R.MARK, null);
+          }
+        } catch (e) { llog('could not stand up', ids[i].toString(16), 'in', place + ':', e); }
+      }
+    }
+    if (loot && typeof loot.opened === 'function') { loot.opened(rooms); }
+  }
+  if (g.__thornswoodLegendsTimer) { clearInterval(g.__thornswoodLegendsTimer); g.__thornswoodLegendsTimer = null; }
+  if (LINE.some(function (name) { return PLACES[name].clears > 1; })) {
+    g.__thornswoodLegendsTimer = setInterval(function () {
+      try { fill(Date.now()); } catch (e) { llog('filling a Legend again threw:', e); }
+    }, FILL_MS);
   }
 
   /*
@@ -60627,9 +60976,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function baseBehind(room) { return BEHIND[String(room || '').toLowerCase()] || ''; }
 
   /*
-    Where a tier 5 place stands, for its door: 'open', 'waiting' or
-    'cleared', and when it was cleared (the date in words). '' for a name
-    that is not a tier 5 place.
+    Where a tier 5 place stands, for its door: 'open', 'waiting', 'resting'
+    (cleared, but not for the last time, #9577) or 'cleared', and when it was
+    cleared (the date in words). left says how often a place with more than
+    one clear can still be cleared. '' for a name that is not a tier 5 place.
   */
   function standing(place) {
     if (!PLACES[place]) { return { state: '' }; }
@@ -60638,18 +60988,25 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at),
                factions: factions, faction: record.cleared[place].faction || '' };
     }
-    if (isOpen(place)) { return { state: 'open', factions: factions }; }
+    if (resting(place)) {
+      return { state: 'resting', at: record.runs[place].at, date: gameDate(record.runs[place].at),
+               until: record.runs[place].at + PLACES[place].restMs, left: left(place), factions: factions };
+    }
+    if (isOpen(place)) { return { state: 'open', factions: factions, left: PLACES[place].clears > 1 ? left(place) : '' }; }
     return { state: 'waiting', factions: factions };
   }
 
   /*
     When the room's place was cleared, or 0: a room that is not in a cleared
-    tier 5 place. The dungeon loot block asks it, so a chest that paid after
-    the clear stays empty.
+    tier 5 place. One that rests between clears answers its last one (#9577).
+    The dungeon loot block asks it, so a chest that paid after the clear
+    stays empty.
   */
   function clearedAt(room) {
     var place = placeOfRoom(room);
-    return place && record.cleared[place] ? record.cleared[place].at : 0;
+    if (!place) { return 0; }
+    if (record.cleared[place]) { return record.cleared[place].at; }
+    return resting(place) ? record.runs[place].at : 0;
   }
 
   /*
@@ -60680,7 +61037,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
     timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
-    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, isFilling: function (room) { return !!filling && placeOfRoom(room) === filling; }, placeOfRoom: placeOfRoom,
     // A faction's Legend (#8110).
     mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
     factionPlace: function (room) {
@@ -60689,7 +61046,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     },
     placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
     roomsOf: roomsOf, baseBehind: baseBehind,
-    isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
+    isOpen: isOpen, resting: resting, fill: fill, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };
 })();
@@ -60748,8 +61105,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
-    that waits sealed in the line, or that was cleared, is told of by nobody
-    (#8112, legends.ts). Nor is one staff shut down (dungeon-rest.ts).
+    that waits sealed in the line, that was cleared, or that rests between
+    two clears, is told of by nobody (#8112, #9577, legends.ts). Nor is
+    one staff shut down (dungeon-rest.ts).
   */
   function goesIn(place) {
     var rest = g.__thornswoodDungeonRest;
@@ -60758,7 +61116,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!(t.length && t[0] === 5)) return true;
     var L = g.__thornswoodLegends;
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
-    return state !== 'waiting' && state !== 'cleared';
+    return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
   function deepest(place) {
     var t = (place.tiers || []).map(Number);
@@ -113934,8 +114292,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
-  Folgunthur. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the dragon claws people take
+  where they lie: Folgunthur's Ivory Claw and the seven of #8492. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -113954,7 +114312,8 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
- tokens.add('ab7bb:skyrim.esm');
+ // Ivory, iron, ebony, ruby, emerald, glass, coral, sapphire.
+ for(const claw of ['ab7bb','8cdfa','5af48','4b56c','ed417','7c260','b634c','663d7'])tokens.add(claw+':skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -118919,6 +119278,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
+  // The field of a quest record that says a dragon claw was taken, one for each
+  // of DRAGON_CLAWS (scripted-activators.ts).
+  var CLAWS_KEPT = ['folgunthurIvoryClaw', 'ironClaw', 'ebonyClaw', 'rubyClaw', 'emeraldClaw', 'glassClaw', 'coralClaw',
+    'sapphireClaw'];
   var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
@@ -119378,10 +119741,9 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
-      if (own(raw, 'folgunthurIvoryClaw')) {
-        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-      }
+      CLAWS_KEPT.forEach(function (key) {
+        if (own(raw, key)) { out[key] = out.before[key] = raw[key]; }
+      });
       return out;
     }
     /*
@@ -119490,7 +119852,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','log'].concat(CLAWS_KEPT).forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -120322,22 +120684,30 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function takeIvoryClaw(actor, stillInReach) {
+    /*
+      A dragon claw taken where it lies (#8742, #8492): one of each for a
+      character, for good, since a claw is quest-bound and cannot be sold,
+      dropped or stored (quest-items.js). row is DRAGON_CLAWS' (gamemode.js:
+      const DRAGON_CLAWS): kept is the field that says it was taken. Answers
+      {held, given, line}: whether the character has the claw now, whether
+      this press gave it, and what to say.
+    */
+    function takeClaw(actor, row, stillInReach) {
       var held = questsOf(actor);
-      var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
-      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
-        return 'You have already recovered the Ivory Dragon Claw.';
+      var busy = {held: false, given: false, line: 'You cannot take the claw right now. Try again in a moment.'};
+      if (!held || CLAWS_KEPT.indexOf(row.kept) < 0) { return busy; }
+      if (own(held, row.kept) || deps.countGoods(actor, row.claw) > 0) {
+        return {held: true, given: false, line: 'You have already recovered the ' + row.name + '.'};
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to take the claw.';
+        return {held: false, given: false, line: 'You are too far away to take the claw.'};
       }
-      held.folgunthurIvoryClaw = true;
+      held[row.kept] = true;
       held.admission = stillInReach;
-      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
-        return 'You cannot take the claw right now. Try again in a moment.';
+      if (!keep(actor, held, [{ item: row.claw, count: 1 }], function () { return deps.countGoods(actor, row.claw) === 0; })) {
+        return busy;
       }
-      return 'You recover the Ivory Dragon Claw.';
+      return {held: true, given: true, line: 'You recover the ' + row.name + '.'};
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -120358,7 +120728,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
       holdsOpen: holdsOpen, lessonComplete: lessonComplete,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }

@@ -193,6 +193,19 @@
    {"armour": "31:cheddars_mashups.esl", "name": "Werewolf's Bane Gloves", "keyword": "ArmorMaterialHide"}
   ]
  },
+ "ratings": {
+  "issue": 4558,
+  "why": "The race pieces the crafting comparison (scripts/dev/CraftBalance.js, docs/systems/crafting-balance.md) found rated far over anything a smith makes of their kind. Measured 28 Dec 2026 on main's content build: Playable Rieklings.esp rates its own riekling-cut pieces 1.4 to 2.8 times the best crafted piece of their kind and rank (Riekling Fur Armour 50 against at most 35 for the 33 light cuirasses a novice smith makes, Riekling Chief Fur Iron Armour 100 against at most 46 for any heavy cuirass at any rank, the helmets 25 and 35 against at most 16.5, the boots and gauntlets 20 against at most 12, the Bone Club 15 against at most 9 for a novice's maces), while its copies of human gear carry the game's own ratings. Patrick, 28 Dec 2026, A on report page q-4558-riekling-gear: the fur set and the bone club match the best a novice smith makes of their kind, and the Chief set is master work (records/recipe-owners.json) and matches the best a master smith makes. A rating is the armour rating, a damage the weapon's base damage; each is the top of its kind and rank in the comparison as measured that day.",
+  "pieces": [
+   {"record": "19f5f:Playable Rieklings.esp", "name": "Riekling Fur Armour", "rating": 35},
+   {"record": "19f62:Playable Rieklings.esp", "name": "Riekling Horned Helmet", "rating": 16},
+   {"record": "19f60:Playable Rieklings.esp", "name": "Riekling Fur Boots", "rating": 9},
+   {"record": "19f61:Playable Rieklings.esp", "name": "Riekling Fur Gauntlets", "rating": 9},
+   {"record": "9b8a4:Playable Rieklings.esp", "name": "Riekling Bone Club", "damage": 9},
+   {"record": "19f71:Playable Rieklings.esp", "name": "Riekling Chief Fur Iron Armour", "rating": 46},
+   {"record": "19f6a:Playable Rieklings.esp", "name": "Riekling Chief Helmet", "rating": 16.5}
+  ]
+ },
  "foodEffects": {
   "issue": 4612,
   "why": "Keep frost resistance on these foods. Remove the original health and stamina recovery so it does not apply alongside Thornswood's food and needs system.",
@@ -1183,6 +1196,7 @@
  "kolbjornDig": {"enabled": true},
  "dawnstarSanctuary": {"enabled": true},
  "keptSwitchOffs": {"enabled": true},
+ "questGates": {"enabled": true},
  "unusedDoors": {"enabled": true},
  "riftwealdUnlocked": {
   "why": "The obsolete vanilla TG07 key lock and its three secured bolts no longer restrict Riftweald Manor. Only the exact reviewed placed records are changed; the unlocked way out, teleport, Thornswood claims and staff or quest locks elsewhere stay intact. A changed winning record stops the build for review.",

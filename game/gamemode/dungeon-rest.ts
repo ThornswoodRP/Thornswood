@@ -592,8 +592,10 @@
     read no place opens again, so there they stand up by their own time.
   */
   function holdsDown(actorId) {
-    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
-    return !!place && !place.waking && !builtRuns(place);
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null, l = g.__thornswoodLegends;
+    if (!place || place.waking || builtRuns(place)) return false;
+    // A Legend with more than one clear fills again by itself (legends.ts, #9577).
+    return !(l && l.isFilling && l.isFilling(room));
   }
   /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {
@@ -717,11 +719,12 @@
   function staffTurn(key, opens) {
     var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
     if (opens) {
-      if (t.place && isHeld(t.place)) throw new Error('Somebody holds ' + name + ', so it stays closed until the claim ends.');
+      var claimed = !!t.place && isHeld(t.place);
+      if (claimed && !isOff(key)) throw new Error('Somebody holds ' + name + ', so it stays closed until the claim ends.');
       if (isOpen(t) && !isOff(key)) throw new Error(name + ' is open already.');
       delete shut[key];
       if (allShut) allShut.open[key] = true;
-      open(t, now);
+      if (!claimed) open(t, now);
       save(now);
       return name;
     }
