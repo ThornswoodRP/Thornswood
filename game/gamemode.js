@@ -58762,41 +58762,38 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   // ------------------------------------------------------------ the clear --
   /*
-    The catalogue's fighters in the legend places, by their ids, worked out
-    once at load: room -> [id], and id -> place. A death that is not one of
-    them is answered from this alone, so the dozens of deaths a minute
-    anywhere else cost the engine nothing (the tick cost holds a death to its
-    reads and sets). A fighter whose reference the server cannot place is
-    left out, and the log says how many.
+    The catalogue's fighters in the legend places, by their ids: room -> [id],
+    and id -> place. Worked out once, at the first death: the catalogue is
+    made further down the file than this block (npc-population-data.ts), so
+    at load there is none yet to read. A death that is not one of them is
+    answered from this alone, so the dozens of deaths a minute anywhere else
+    cost the engine nothing (the tick cost holds a death to its reads and
+    sets). A fighter whose reference the server cannot place is left out, and
+    the log says how many.
   */
-  var FIGHTERS = {};
-  var FIGHTER_PLACE = {};
-  (function () {
-    var data = null;
-    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
-    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
-    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
-    var unplaced = 0, firstWhy = '';
-    for (var i = 0; i < keep.length; i++) {
-      var row = keep[i];
-      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+  var fighters = null;
+  function catalogue() {
+    if (fighters) { return fighters; }
+    var out = { inRoom: {}, place: {} }, unplaced = 0, firstWhy = '';
+    NPC_POPULATION_DATA.keep.forEach(function (row) {
       var room = String(row[2] || '').toLowerCase();
-      if (!ROOM_PLACE[room]) { continue; }
+      if (!FIGHTS[row[6]] || !ROOM_PLACE[room]) { return; }
       var id = 0;
       try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
-      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
-      if (!id) { unplaced++; continue; }
-      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
-      FIGHTER_PLACE[id] = ROOM_PLACE[room];
-    }
+      catch (e2) { firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; return; }
+      (out.inRoom[room] = out.inRoom[room] || []).push(id);
+      out.place[id] = ROOM_PLACE[room];
+    });
     if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
-  })();
+    return fighters = out;
+  }
 
   /* True while anything that fights is on its feet in the place's rooms. */
   function anyStanding(place, downNow) {
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
-      var ids = FIGHTERS[room] || [];
+      var ids = catalogue().inRoom[room] || [];
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i], state = null;
         if (id === downNow) { continue; }
@@ -58907,7 +58904,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
-    var place = FIGHTER_PLACE[actorId];
+    var place = catalogue().place[actorId];
     // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
     if (!place || !isOpen(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
