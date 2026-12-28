@@ -301,9 +301,10 @@ if ($Schedule) {
   }
   Say "  copied the scripts to $home2" 'DarkGray'
   $me = Join-Path $home2 'Fetch-Backups.ps1'
-  $argLine = ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -NoPause -To "{1}" -KeyFile "{2}" -KeepDays {3}' -f
+  $argLine = ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -NoPause -To "{1}" -KeyFile "{2}" -KeepDays {3}' -f
               $me, $To, $KeyFile, $KeepDays)
-  $a = New-ScheduledTaskAction -Execute (Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe') -Argument $argLine -WorkingDirectory $home2
+  . (Join-Path $Here '..\dev\New-WindowlessAction.ps1')
+  $a = New-WindowlessAction -Pwsh (Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe') -Argument $argLine -WorkingDirectory $home2
   $t = New-ScheduledTaskTrigger -Daily -At $At
   $p = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
   $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Hours 1)

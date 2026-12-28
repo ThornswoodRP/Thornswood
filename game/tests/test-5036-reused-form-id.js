@@ -12,9 +12,9 @@
   once the old change form is gone its id goes to the next one made.
 
   This runs the real release block of game\gamemode.js in a scratch server
-  folder, with a stand-in mp.get that answers for the forms the world holds
-  and throws "Form with id ... doesn't exist" for any other, as the engine
-  does (WorldState::GetFormAt):
+  folder, with a stand-in mp.hasForm that says which forms the world holds.
+  Its mp.get throws for any other id, as the engine's does, and the engine
+  writes every such throw to the server's log as an error (#10195):
 
     A  saves done, a part still waiting, a new form at one of the list's ids:
        that id no longer matches, the other id on the list still does, and
@@ -24,11 +24,10 @@
     C  saves not done yet (the characters still in the world): the ids are
        left alone, they are still the characters the list was made for
     D  the log says a count, never an id
-    E  the engine throws something else for a form it holds: that is no
-       answer, so nothing is let go this start and the list stays as it was
-    F  a form held as another kind ("is not ... (actually it is ...)") is
-       held, and its id is dropped
-    G  a doesn't-exist error naming another id is no answer for this one
+    E  the engine cannot say: that is no answer, so nothing is let go this
+       start and the list stays as it was
+    F  no id is asked for with a get, held or not, so no start writes an
+       error for one nobody holds
 
   Nothing leaves this machine. The scratch folder goes at the end.
 */
@@ -68,10 +67,14 @@ function start(name, list, held, odd) {
   const file = path.join(dir, 'private', 'deleted-characters.json');
   fs.writeFileSync(file, JSON.stringify(list));
   const before = fs.readFileSync(file, 'utf8');
-  const lines = [];
+  const lines = [], gets = [];
   const mp = standInEngine({
-    get: function (id, key) {
+    hasForm: function (id) {
       if (odd && odd[id]) { throw new Error(odd[id]); }
+      return held.indexOf(id) >= 0;
+    },
+    get: function (id, key) {
+      gets.push(id);
       if (held.indexOf(id) < 0) { throw new Error('Form with id 0x' + (id >>> 0).toString(16) + " doesn't exist"); }
       return key === 'profileId' ? 7001 : undefined;
     }
@@ -93,7 +96,7 @@ function start(name, list, held, odd) {
   const taken = path.join(dir, 'private', 'deleted-characters.taken.json');
   let after = null;
   try { after = JSON.parse(fs.readFileSync(taken, 'utf8')); } catch (e) { after = null; }
-  return { seen: seen, log: lines.join('\n'), after: after, rewritten: fs.existsSync(taken) && fs.readFileSync(taken, 'utf8') !== before };
+  return { seen: seen, gets: gets, log: lines.join('\n'), after: after, rewritten: fs.existsSync(taken) && fs.readFileSync(taken, 'utf8') !== before };
 }
 
 try {
@@ -123,27 +126,20 @@ try {
       /1 character id\(s\) on the list belong to somebody made since/.test(s1.log) &&
       !/ff000a0|4278192641|4278192642|5001/.test(s1.log + s2.log + s3.log));
 
-  // E: the engine throws something other than its doesn't-exist answer for
-  // a form it holds at A1. That is no answer, so the id is never taken for
-  // nobody's: nothing is let go this start and the list stays as it was.
+  // E: the engine throws for the form it holds at A1. That is no answer, so
+  // the id is never taken for nobody's: nothing is let go this start and the
+  // list stays as it was.
   const listE = { profiles: [5001], actors: [A1, A2], done: { saves: NOW - 1000, farms: NOW - 1000 } };
   const s4 = start('e', listE, [A1], { [A1]: 'the engine could not answer' });
-  yes('E1 another error for a held form lets nothing go: the waiting part is not run', s4.seen === null);
+  yes('E1 an error for a held form lets nothing go: the waiting part is not run', s4.seen === null);
   yes('E2 and the list is left as it was', !s4.rewritten && !!s4.after &&
       JSON.stringify(s4.after.actors) === JSON.stringify([A1, A2]) && !s4.after.done.merchants);
   yes('E3 and the log says so, without the error\'s words or an id',
       /could not say whether an id on the list is held now, so nothing was let go/.test(s4.log) &&
       !/engine could not answer|ff000a0|4278192641/.test(s4.log));
 
-  // F: a form held at A1 that is not an object reference: the engine says
-  // so ("is not ... (actually it is ...)"), which is an answer: it is held.
-  const s5 = start('f', listE, [A1], { [A1]: 'Form with id 0xff000a01 is not ObjectReference (actually it is Form)' });
-  yes('F1 a form held as another kind is held: its id is not let go of', !!s5.seen && s5.seen.a1 === false && s5.seen.a2 === true);
-  yes('F2 and the list no longer names it', !!s5.after && s5.after.actors.indexOf(A1) < 0);
-
-  // G: the doesn't-exist answer for another id is not this one's.
-  const s6 = start('g', listE, [A1], { [A1]: "Form with id 0xff000a02 doesn't exist" });
-  yes('G1 a doesn\'t-exist error naming another id is no answer for this one', s6.seen === null);
+  // F: a get for an id nobody holds is an error in the server's log.
+  yes('F1 no start asked for an id on the list with a get', [s1, s2, s3, s4].every(function (s) { return s.gets.length === 0; }));
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

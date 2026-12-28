@@ -417,10 +417,16 @@ if ($Install -or $Uninstall) {
         if ($have) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false; Say "took off the task $taskName" 'Green' } else { Say "there is no task $taskName" }
         exit 0
     }
+    . (Join-Path $PSScriptRoot 'New-WindowlessAction.ps1')
+    Assert-OwnShell
     $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue)
     if (-not $pwsh) { Die 'there is no pwsh here for the task to run this with.' }
     $self = (Resolve-Path -LiteralPath $PSCommandPath).Path
-    $action = New-ScheduledTaskAction -Execute $pwsh.Source -Argument ('-NoProfile -NonInteractive -File "' + $self + '"') -WorkingDirectory (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $self)))
+    $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $self))
+    # What each morning's run said, kept until the next: nobody sees it run.
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'temp') | Out-Null
+    $log = Join-Path $root 'temp\clone-report.log'
+    $action = New-WindowlessAction -Pwsh $pwsh.Source -Argument ('-NoProfile -NonInteractive -Command "& ''' + $self + ''' *> ''' + $log + '''"') -WorkingDirectory $root
     # Every morning, and as soon as One is on when it was off at that time.
     $trigger = New-ScheduledTaskTrigger -Daily -At '7:40 AM'
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew
