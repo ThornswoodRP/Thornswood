@@ -80845,6 +80845,18 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   the blow is). mp.onBlow, after the warrior maneuvers, writes
                   blowDamage, the health points that land. What it answers is
                   not read.
+    onSpellHealed A spell gave health back to somebody other than its caster
+                  (fork SpellHealedEvent, #10541): (target, caster, spell,
+                  health given back). It cannot refuse; nothing here hears it.
+    onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
+                  rallies somebody (fork SpellHoldEvent, #10534): (target,
+                  who caused it, which of the five, seconds, the spell,
+                  enchantment or weapon). A handler changes the seconds by
+                  writing the target's spellHoldSeconds; what it answers is
+                  not read. Nothing here hears it.
+    onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
+                  #10535): (holder, caster, spell, how much was stopped, how
+                  much is left). It cannot refuse; nothing here hears it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,

@@ -81,11 +81,13 @@ function liftThrough(from, anchor, to) {
 // added to say what a magic effect's script placed (#9889) and which summoned
 // creature a Banish landed on (#9919), and onLockOpened, which the fork added
 // to say who opened a lock and how (#9062), and onBlow, which the fork added to
-// ask what a hit takes before it is taken (#10527, #10530). onCraftWork and onEquipItemAttempt came with the pin at
+// ask what a hit takes before it is taken (#10527, #10530), and onSpellHealed,
+// onSpellHold and onWardHit, which it added to say what a spell healed, how long
+// one holds and what a ward stopped (#10541, #10534, #10535). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
 const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
-                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
-                'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
+                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
+                'onSpellHealed', 'onSpellHold', 'onTakeItem', 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
 // onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
 const LOOT_EVENT = 'onLootTaken';
