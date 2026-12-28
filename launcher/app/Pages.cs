@@ -250,7 +250,7 @@ namespace Thornswood
             if (diagReadings == null) return;
             diagReadings.Children.Clear();
 
-            string ping = lastPing >= 0 ? lastPing + " ms" : "not measured";
+            string ping = lastPing >= 0 ? lastPing + " ms" : "Not measured";
 
             foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, lastReach, lastReachPort, voiceUp, VoiceKey()))
                 diagReadings.Children.Add(ReadingRow(r));

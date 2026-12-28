@@ -526,7 +526,8 @@ const creation = {};
       // creation-options.json makes a new character of its own every time and
       // forgets it at the end; tests/test-9531-creation-options.js runs its
       // steps at the choice page and holds whose character they touch.
-      const ownOnly = n === 'creation-options.json';
+      // menu-look.json makes one the same way, with the same lines.
+      const ownOnly = n === 'creation-options.json' || n === 'menu-look.json';
       if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
@@ -564,13 +565,13 @@ const creation = {};
     // placed one skips all of it and the trip to town.
     if (doc && Array.isArray(doc.steps)) {
       const st = doc.steps;
-      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the Doors/.test(s.js || ''); });
       if (walk >= 0) {
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        // A look step reads the finished face and a shot takes it, moving nothing.
-        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        // A look step reads the finished face and a shot takes it, moving nothing, and neither does a pause or a page step that only looks.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot' && s.for !== 'time' && !(s.do === 'page' && !/click|say\(/.test(s.js)); });
         const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
@@ -590,7 +591,7 @@ const creation = {};
       if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
     }
     if (n === 'switch.json') {
-      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change Character/.test(s.js || ''); });
       const m = escPages();
       m.feed(escCharacter(Date.now())); m.open('identity');
       const ran = presses.map(function (s) { return page(m, s.js); });
@@ -1417,6 +1418,21 @@ foreach ($scan in @(1,23,36)) {
         pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
         !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
         door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
+    // #9061: the function dump. In the world, 9 with O and L held together
+    // for a second, the keys skymp 515's dump listens for, then a wait while
+    // the game writes it, and no other key or click of the run's own.
+    let fd = [];
+    try { fd = JSON.parse(read(path.join('tests', 'real-client', 'functions-dump.json')) || '{}').steps || []; } catch (e6) { fd = []; }
+    const fdTask = fd.filter(function (x) { return x.task === 9061; });
+    const chord = fdTask.filter(function (x) { return x.do === 'key'; });
+    const chordAt = fd.indexOf(chord[0]);
+    yes('functions-dump.json joins the world, then holds 9, O and L together for a second and waits for the dump, pressing nothing else',
+        chord.length === 1 && chord[0].code === 10 && Array.isArray(chord[0].with) && chord[0].with.length === 2 &&
+        chord[0].with.indexOf(24) >= 0 && chord[0].with.indexOf(38) >= 0 && chord[0].hold >= 1000 &&
+        fd.slice(0, chordAt).some(function (x) { return x.do === 'shot' && x.name === 'in-world'; }) &&
+        !fdTask.some(function (x) { return x.do === 'click'; }) &&
+        fd.slice(chordAt + 1).some(function (x) { return x.do === 'wait' && x.for === 'time' && x.ms >= 10000; }) &&
+        fd[fd.length - 1].do === 'end' && fd.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9061; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
@@ -1834,6 +1850,46 @@ foreach ($scan in @(1,23,36)) {
   yes('  and the ack loop presses a click only through that check',
       /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  // A point step's mouse moves (#10431). tests/test-10431-real-clicks.js runs
+  // the plugin's half on the real pages.
+  const moveFunctions = ['Invoke-GameMove', 'Test-MoveRequest'].map(function (n) { return (new RegExp('function ' + n + '\\b[\\s\\S]*?\\n}\\n').exec(RUNNER) || [''])[0]; });
+  yes('the runner moves the mouse only for a point step, through its check',
+      moveFunctions.every(Boolean) && /elseif \(\$o\.do -ceq 'move'\) \{[\s\S]*?if \(Test-MoveRequest \$o \$runId \$stepsJson\.steps \$moveRequests\) \{\s*\$delivery = Invoke-GameMove/.test(RUNNER));
+  if (ver.status === 0 && moveFunctions.every(Boolean)) {
+    const moves = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground; public static bool Activate; public static string Sent = "";
+    public static bool SetForegroundWindow(IntPtr h) { if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseMove(int dx, int dy) { Sent += dx + "," + dy + ";"; return 1u; }
+  }
+}
+'@
+${moveFunctions.join('\n')}
+function Case($handle, $foreground, $activate) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground; [ThornswoodRealClient.Win]::Activate = $activate; [ThornswoodRealClient.Win]::Sent = ''
+  $r = Invoke-GameMove ([IntPtr]$handle) -12 34
+  "$($r.ok) $([ThornswoodRealClient.Win]::Sent)"
+}
+'CASES ' + (@((Case 0 0 $true), (Case 42 99 $false), (Case 42 99 $true), (Case 42 42 $false)) -join '|')
+$plans = @([pscustomobject]@{ do = 'point' }, [pscustomobject]@{ do = 'click' })
+$used = @{}
+function Req($i, $dx, $dy, $run='r1', $do='move') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ dx = $dx; dy = $dy } } }
+'MOVES ' + (@((Test-MoveRequest (Req 0 600 -600) 'r1' $plans $used), (Test-MoveRequest (Req 0 601 0) 'r1' $plans $used), (Test-MoveRequest (Req 0 'x' 0) 'r1' $plans $used),
+  (Test-MoveRequest (Req 1 5 5) 'r1' $plans $used), (Test-MoveRequest (Req 0 5 5 'r2') 'r1' $plans $used), (Test-MoveRequest (Req 7 5 5) 'r1' $plans $used)) -join ',')
+$n = 1; while (Test-MoveRequest (Req 0 1 1) 'r1' $plans $used) { $n++ }
+"MOST $n"
+`;
+    const mr = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(moves, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    yes('  nothing moves without the game window in front', /CASES False \|False \|True -12,34;\|True -12,34;/.test(mr.stdout || ''));
+    yes('  600 either way at most, only for this run\'s own point step, and 40 for one step',
+        /MOVES True,False,False,False,False,False/.test(mr.stdout || '') && /MOST 40\b/.test(mr.stdout || ''));
+    if (mr.status !== 0) { console.log(mr.stderr || mr.stdout); }
+  }
   if (ver.status === 0 && clickFunction && matchFunction) {
     const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'

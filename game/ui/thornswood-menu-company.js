@@ -42,7 +42,7 @@
       K.line(el('span', 'dim', 'Free Skyrim Trading Company'), null, K.button('Propose', propose)),
       K.beside([K.heading('Terms'), K.table(['', 'Now', 'Proposed'], fields.map(function (f) { return [f.label, words(f, f.value), field(f)]; }))], [
         p ? K.sheet('Waiting', 'proposed' + (p.by ? ' by ' + p.by : '') + ', ' + K.day(p.at), [
-          K.pairs([['Change', changes(p.changes)], ['Open hauls', p.openHaulsKeepTerms ? p.openHaulsKeepTerms + ' keep the old terms' : 'none']]),
+          K.pairs([['Change', changes(p.changes)], ['Open hauls', p.openHaulsKeepTerms ? p.openHaulsKeepTerms + ' keep the old terms' : 'None']]),
           K.line(K.press('Confirm', function () { K.confirmChoice('Change the company\'s terms', 'They count for every haul posted from now on.', function () { K.officeSay('/companyterms confirm ' + p.at); }); }),
             K.press('Drop', function () { K.officeSay('/companyterms drop ' + p.at); }, 'bad'))
         ]) : K.sheet('Waiting', '', [K.none('Nothing is proposed')]),

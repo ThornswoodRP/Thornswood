@@ -91,14 +91,14 @@
     var rows = d.time.weather ? d.time.weather.rows : [], typed = me.typed();
     return [K.heading('Weather, by hold'), K.table(['Hold', 'Now', '', ''], rows.map(function (r) {
       var kind = set(r, typed), key = 'sky ' + r.climate;
-      return [r.name, SKIES[r.kind] || el('span', 'faint', 'nobody there'),
+      return [r.name, SKIES[r.kind] || el('span', 'faint', 'Nobody there'),
         d.admin ? K.pickList('Weather in ' + r.name, [[LEAVE, 'Leave it']].concat(r.choices.map(function (k) { return [k, SKIES[k]]; })), kind, function (k) {
           me.type(key, k === (r.forced ? r.kind : LEAVE) ? undefined : k);
           me.type('minutes ' + r.climate, undefined);
           me.draw();
-        }) : kind === LEAVE ? '' : 'set by staff',
-        kind === LEAVE ? '' : typed[key] || !r.forced || !d.admin ? d.admin ? ['for ', me.field('minutes ' + r.climate, 'Minutes in ' + r.name, minutesOf(r, typed), 50), ' min'] : K.left(r.until, '')
-          : [K.left(r.until, 'ending'), ' left']];
+        }) : kind === LEAVE ? '' : 'Set by staff',
+        kind === LEAVE ? '' : typed[key] || !r.forced || !d.admin ? d.admin ? ['For ', me.field('minutes ' + r.climate, 'Minutes in ' + r.name, minutesOf(r, typed), 50), ' min'] : K.left(r.until, '')
+          : ['For another ', K.left(r.until, 'moment')]];
     }))];
   }
 

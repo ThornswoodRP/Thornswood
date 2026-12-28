@@ -261,7 +261,7 @@
     var bits = [];
     for (var i = 0; i < where.length; i++) {
       var row = where[i];
-      var name = esc2(row.n || 'somebody');
+      var name = esc2(row.n || 'Somebody');
 
       // The authenticated party row and position feed share the profile ID.
       // Names are display strings and multiple members may be Stranger.
@@ -284,7 +284,7 @@
       */
       if (String(them.cell) !== String(mine.cell)) {
         bits.push('<span style="margin:0 ' + U(14) + ';color:#e9d19b">' + name +
-          ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">elsewhere</span></span>');
+          ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">Elsewhere</span></span>');
         continue;
       }
 
@@ -351,7 +351,7 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel">' +
-      '<h2>Friends and party<span class="sub" id="' + ID + '-sub"></span></h2>' +
+      '<h2>Friends and Party<span class="sub" id="' + ID + '-sub"></span></h2>' +
       '<div class="body" id="' + ID + '-body"></div>' +
       '<div class="foot"><span id="' + ID + '-foot"></span>' +
       '<span style="flex:1"></span>' +
@@ -473,7 +473,7 @@
         var whoId = m.p != null ? m.p : m.name;
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + talkingMark(m.p) + '</span>' +
-                (m.leader ? '<span class="tag p">leader</span>' : '') +
+                (m.leader ? '<span class="tag p">Leader</span>' : '') +
                 (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
                   ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
                 (!m.me && iLead
@@ -504,22 +504,22 @@
         var friendId = f.p != null ? f.p : f.name;
         html += '<div class="row"><span class="dot' + (f.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(f.name) + '</span>' +
-                (f.party ? '<span class="tag p">party</span>' : '') +
-                (f.muted ? '<span class="tag m">muted</span>' : '') +
-                (f.textOff ? '<span class="tag m">text hidden</span>' : '') +
-                (f.nameOff ? '<span class="tag m">name hidden</span>' : '') +
+                (f.party ? '<span class="tag p">Party</span>' : '') +
+                (f.muted ? '<span class="tag m">Muted</span>' : '') +
+                (f.textOff ? '<span class="tag m">Text hidden</span>' : '') +
+                (f.nameOff ? '<span class="tag m">Name hidden</span>' : '') +
                 '<span class="tools">' +
-                (f.on && !f.party ? '<button data-do="ask" data-who="' + esc(friendId) + '">Ask to party</button>' : '') +
-                '<button data-do="mute" data-who="' + esc(friendId) + '">' + (f.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
-                '<button data-do="mtext" data-who="' + esc(friendId) + '">' + (f.textOff ? 'Show text' : 'Hide text') + '</button>' +
-                '<button data-do="mname" data-who="' + esc(friendId) + '">' + (f.nameOff ? 'Show name' : 'Hide name') + '</button>' +
+                (f.on && !f.party ? '<button data-do="ask" data-who="' + esc(friendId) + '">Ask to Party</button>' : '') +
+                '<button data-do="mute" data-who="' + esc(friendId) + '">' + (f.muted ? 'Unmute Voice' : 'Mute Voice') + '</button>' +
+                '<button data-do="mtext" data-who="' + esc(friendId) + '">' + (f.textOff ? 'Show Text' : 'Hide Text') + '</button>' +
+                '<button data-do="mname" data-who="' + esc(friendId) + '">' + (f.nameOff ? 'Show Name' : 'Hide Name') + '</button>' +
                 '<button data-do="drop" data-who="' + esc(friendId) + '">Remove</button>' +
                 '</span></div>';
       }
     }
     html += '<div class="row" style="border:none;background:none;padding-left:2px">' +
             '<span class="nm">Names over heads: ' + (data.namesAll ? 'hidden' : 'shown') +
-            '</span><button data-do="nameall">' + (data.namesAll ? 'Show names' : 'Hide every name') + '</button></div>';
+            '</span><button data-do="nameall">' + (data.namesAll ? 'Show Names' : 'Hide Every Name') + '</button></div>';
     html += '</div>';
 
     /*
@@ -556,7 +556,7 @@
         '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
         '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button>' +
         '<button data-do="strangers" data-who="' + (data.strangersOff ? 'off' : 'on') + '"' + (data.strangersOff ? ' class="go"' : '') + '>' +
-        (data.strangersOff ? 'Strangers muted' : 'Mute all strangers') + '</button></span></div>';
+        (data.strangersOff ? 'Strangers Muted' : 'Mute All Strangers') + '</button></span></div>';
       var roster = data.online.slice().sort(function (a,b) {
         return Number(b.me) - Number(a.me) ||
           (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
@@ -570,8 +570,8 @@
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
-            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
-            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add Friend</button>') +
+            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid Cart</button>' : '') +
             dyeButtons(nearby.id) : '') +
             switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
             esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
@@ -580,22 +580,22 @@
       html += '</div>';
     }
     if (!escHost || !Array.isArray(data.online)) {
-    html += '<div data-esc-part="online"><h3>Near you</h3>';
+    html += '<div data-esc-part="online"><h3>Near You</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody near.</div>';
     } else {
       for (var ni = 0; ni < data.near.length; ni++) {
         var nr = data.near[ni];
         html += '<div class="row"><span class="nm">' + esc(nr.name) + '</span>' +
-                (nr.friend ? '<span class="tag">friend</span>' : '') +
-                (nr.party ? '<span class="tag p">party</span>' : '') +
+                (nr.friend ? '<span class="tag">Friend</span>' : '') +
+                (nr.party ? '<span class="tag p">Party</span>' : '') +
                 // Their titles and renown from a tier 5 clear (#8111).
                 (nr.fame ? '<span class="tag">' + esc(nr.fame) + '</span>' : '') +
                 '<span class="tools">' +
-                (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add friend</button>') +
+                (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add Friend</button>') +
                 '<button data-do="trade" data-who="' + esc(nr.id) + '">Trade</button>' +
                 // A trade cart on the road goes with its driver (#3158): Raid cart opens it.
-                (nr.cart ? '<button data-do="raid" data-who="' + esc(nr.id) + '">Raid cart</button>' : '') +
+                (nr.cart ? '<button data-do="raid" data-who="' + esc(nr.id) + '">Raid Cart</button>' : '') +
                 dyeButtons(nr.id) +
                 switches(nr) +
                 '</span></div>';
@@ -610,18 +610,18 @@
       when there is one.
     */
     if (Array.isArray(data.leftCarts) && data.leftCarts.length) {
-      html += '<div><h3>Carts left on the road</h3>';
+      html += '<div><h3>Carts Left on the Road</h3>';
       for (var li2 = 0; li2 < data.leftCarts.length; li2++) {
         var lc = data.leftCarts[li2];
         if (!lc || typeof lc.id !== 'string' || !/^[0-9a-f]{1,8}$/.test(lc.id)) { continue; }
-        html += '<div class="row"><span class="nm">' + esc(lc.name || 'somebody') + '\'s cart' +
+        html += '<div class="row"><span class="nm">' + esc(lc.name || 'Somebody') + '\'s cart' +
                 (lc.to ? ', bound for ' + esc(lc.to) : '') + '</span>' +
-                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid cart</button></span></div>';
+                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid Cart</button></span></div>';
       }
       html += '</div>';
     }
 
-    html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
+    html += '<div data-esc-part="online"><h3>Muted and Hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody.</div>';
     } else {
@@ -643,13 +643,13 @@
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
-    html += '<div data-esc-part="online"><h3>Voice as words</h3>' +
+    html += '<div data-esc-part="online"><h3>Voice as Words</h3>' +
             '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
-            (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            (capShare ? 'Turn Off' : 'Turn On') + '</button></span></div>' +
             '<div class="row"><span class="nm">See other people\'s words: ' + (capSee ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capsee" data-who="' + (capSee ? 'off' : 'on') + '">' +
-            (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            (capSee ? 'Turn Off' : 'Turn On') + '</button></span></div>' +
             '</div>';
 
     put(body, html);
@@ -757,9 +757,9 @@
 
   /* Mute voice, Hide text and Hide name for one person, by profile id, the way a friend's are. */
   function switches(r) {
-    return '<button data-do="mute" data-who="' + esc(r.p) + '">' + (r.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
-           '<button data-do="mtext" data-who="' + esc(r.p) + '">' + (r.textOff ? 'Show text' : 'Hide text') + '</button>' +
-           '<button data-do="mname" data-who="' + esc(r.p) + '">' + (r.nameOff ? 'Show name' : 'Hide name') + '</button>';
+    return '<button data-do="mute" data-who="' + esc(r.p) + '">' + (r.muted ? 'Unmute Voice' : 'Mute Voice') + '</button>' +
+           '<button data-do="mtext" data-who="' + esc(r.p) + '">' + (r.textOff ? 'Show Text' : 'Hide Text') + '</button>' +
+           '<button data-do="mname" data-who="' + esc(r.p) + '">' + (r.nameOff ? 'Show Name' : 'Hide Name') + '</button>';
   }
 
   function offerWords(kind, about) {

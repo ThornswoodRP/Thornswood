@@ -10578,12 +10578,14 @@ function say(actorId, text) {
   try { http = require('http'); } catch (e) { return; }
   var body = JSON.stringify({ profileId: pid, text: text });
   var req = http.request({
-    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', timeout: 2000,
+    // Like a command reply, this line is sent once, even after a long
+    // server turn. Keep it off the positions connection (#10713).
+    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', agent: false,
     headers: { 'content-type': 'application/json',
                'content-length': Buffer.byteLength(body) }
   }, function () { });
-  req.on('error', function () { });
-  req.on('timeout', function () { req.destroy(); });
+  req.on('error', function (e) { log('relay write failed', '/say', e.code || 'error'); });
+  req.setTimeout(2000, function () { req.destroy(); });
   req.end(body);
 }
 
@@ -12862,9 +12864,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
@@ -32261,7 +32263,12 @@ log('gamemode loaded:',
   docs/systems/temperature.md and docs/systems/classes/farmer.md.
   Four seasons, 7 real days each, one for the whole province. The first
   time this server counts one, that moment is spring. The count is kept
-  in private/season.json so a restart does not start spring over.
+  in private/season.json so a restart does not start spring over. When
+  staff pick a season on Time and weather, the new count runs from that
+  moment on, and the time before it keeps the season it had: the count
+  in force until then is kept with the moment it stopped (earlier), so a
+  crop's growth and a chest's winter days are never read again against
+  the new count (#10646).
 
   A season shifts an outdoor target. Indoors ignores it. Spring 0,
   summer 4 warmer, autumn 2 colder, winter 6 colder. That shift is
@@ -32441,7 +32448,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
+    return { epoch: now, earlier: [], rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
   }
 
   /* How many degrees winter takes off outdoors. Staff set it on Time and weather. */
@@ -32469,7 +32476,11 @@ log('gamemode loaded:',
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
+    var earlier = (Array.isArray(raw.earlier) ? raw.earlier : []).filter(function (e) {
+      return e && Number.isSafeInteger(e.until) && e.until > 0 && Number.isSafeInteger(e.epoch) && e.epoch > 0;
+    }).map(function (e) { return { until: e.until, epoch: e.epoch }; })
+      .sort(function (a, b) { return a.until - b.until; });
+    return { epoch: epoch, earlier: earlier, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
       winterCold: validCold(raw.winterCold) ? raw.winterCold : -SHIFT.winter };
   }
 
@@ -32482,7 +32493,7 @@ log('gamemode loaded:',
         var row = state.rolls[k];
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, earlier: state.earlier, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -32491,19 +32502,36 @@ log('gamemode loaded:',
   var state = g.__thornswoodSeasonState;
   // A state carried over a reload from before staff could set it.
   if (!validCold(state.winterCold)) { state.winterCold = -SHIFT.winter; }
+  if (!Array.isArray(state.earlier)) { state.earlier = []; }
   // A new server writes its year at once. One whose file did not read keeps
   // it as it is until something rolls (#4529): storeWrite sets it aside then.
   if (!require('fs').existsSync(seasonPath())) { saveState(); }
 
 
+  /* The count in force at t: an earlier one until the moment staff changed
+     it, then the one after (#10646). */
+  function epochAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].epoch; }
+    }
+    return state.epoch;
+  }
+  /* When the count in force at t stops, or Infinity for the one now. */
+  function countEndsAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].until; }
+    }
+    return Infinity;
+  }
+
   function seasonIndex(t) {
-    var elapsed = t - state.epoch;
+    var elapsed = t - epochAt(t);
     if (elapsed < 0) { return 0; }
     return Math.floor(elapsed / WEEK);
   }
 
   function seasonName(t) {
-    if (t < state.epoch) { return 'spring'; }
+    if (t < epochAt(t)) { return 'spring'; }
     return SEASONS[seasonIndex(t) % 4];
   }
 
@@ -32523,15 +32551,16 @@ log('gamemode loaded:',
     var guard = 0;
     while (t < to && guard < 80) {
       guard++;
-      var name, next;
-      if (t < state.epoch) {
+      var name, next, epoch = epochAt(t), stops = countEndsAt(t);
+      if (t < epoch) {
         name = 'spring';
-        next = state.epoch;
+        next = epoch;
       } else {
-        var idx = Math.floor((t - state.epoch) / WEEK);
+        var idx = Math.floor((t - epoch) / WEEK);
         name = SEASONS[idx % 4];
-        next = state.epoch + (idx + 1) * WEEK;
+        next = epoch + (idx + 1) * WEEK;
       }
+      if (stops < next) { next = stops; }
       var end = next < to ? next : to;
       if (end <= t) { t += 1; continue; }
       if (allows(rank, name)) { total += end - t; }
@@ -33018,9 +33047,20 @@ log('gamemode loaded:',
     high: HIGH,
     skyAdjust: skyAdjust,
     loading: loading,
+    // The count for all time, as a new server's first start sets it: a
+    // harness sets a year with it. Staff turn the season with turnTo.
     setEpoch: function (ms) {
-      var before=state.epoch;state.epoch=Number(ms)||Date.now();
-      if(!saveState()){state.epoch=before;return false;}return true;
+      var before=state.epoch,earlier=state.earlier;state.epoch=Number(ms)||Date.now();state.earlier=[];
+      if(!saveState()){state.epoch=before;state.earlier=earlier;return false;}return true;
+    },
+    // Staff pick a season on Time and weather: ms is the new count, from
+    // now on. The count until now is kept with the moment it stopped, so
+    // the time before keeps the season it had (#10646).
+    turnTo: function (ms) {
+      var before=state.epoch,now=Date.now(),next=Number(ms)||now;
+      if(next===before)return true;
+      state.earlier.push({until:now,epoch:before});state.epoch=next;
+      if(!saveState()){state.earlier.pop();state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
     staffWeather:staffWeather,
@@ -33030,8 +33070,8 @@ log('gamemode loaded:',
     // When the season at t gives way to the next one. Time before the first
     // count is spring, and that spring runs a whole week from the count.
     turnsAt: function (t) {
-      var idx = t < state.epoch ? 0 : seasonIndex(t);
-      return state.epoch + (idx + 1) * WEEK;
+      var epoch = epochAt(t), idx = t < epoch ? 0 : seasonIndex(t), next = epoch + (idx + 1) * WEEK, stops = countEndsAt(t);
+      return stops < next ? stops : next;
     }
   };
   /*
@@ -55149,6 +55189,37 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return waysBack[lower(doorDesc)] || 0;
   }
 
+  /* A door that is a way out of a tiered place only, from the same table. */
+  function onlyOut(doorDesc) {
+    return ((loot() || {}).TIER_PLACES || []).some(function (p) {
+      return Object.keys(p.waysOut || {}).some(function (d) { return lower(d) === lower(doorDesc); });
+    });
+  }
+
+  /*
+    Where staff who go to a dungeon stand: outside, in front of its door, at
+    the spot the game puts whoever walks out of it (teleport.ts, doorAt).
+    rooms is every room of it. Of several ways in, one in Skyrim or on
+    Solstheim comes first, then one in another open world, then one in the
+    building before it, and in each of those a door that asks for a tier.
+    null when no door of it can be stood at.
+  */
+  function frontOf(rooms) {
+    var look = g.__thornswoodLookups, p = prop(), best = null;
+    if (!look || !look.doorAt) return null;
+    Object.keys(rooms).sort().forEach(function (room) {
+      doorsIntoCell(room).forEach(function (door) {
+        if (p && p.wayOut && p.wayOut(door) || onlyOut(door)) return;
+        var at = look.doorAt(door);
+        if (!at || at.none || rooms[lower(at.desc)]) return;
+        var far = !WORLDSPACES.has(at.desc) ? 4 : ownWorldOf(at.desc) && lower(at.desc) !== '800:dragonborn.esm' ? 2 : 0;
+        var turn = far + (wayInOf(door) ? 0 : 1);
+        if (!best || turn < best.turn) best = { turn: turn, spot: { desc: at.desc, pos: at.pos, rot: at.rot } };
+      });
+    });
+    return best && best.spot;
+  }
+
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
@@ -55760,7 +55831,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
@@ -78048,12 +78119,15 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     try { http = require('http'); } catch (e) { return; }
     var body = JSON.stringify(payload);
     var req = http.request({
-      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', timeout: 2000,
+      // A command can hold this turn past the relay's idle limit. Node
+      // can still offer a closed positions socket until the turn ends
+      // (#10713). Start the timeout on connect and never replay a POST.
+      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', agent: false,
       headers: { 'content-type': 'application/json',
                  'content-length': Buffer.byteLength(body) }
     }, function () { });
-    req.on('error', function () { });
-    req.on('timeout', function () { req.destroy(); });
+    req.on('error', function (e) { log('relay write failed', path, e.code || 'error'); });
+    req.setTimeout(2000, function () { req.destroy(); });
     req.end(body);
   }
 
@@ -96314,11 +96388,12 @@ module.exports = {
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -117399,6 +117474,16 @@ function questItemBlocked(baseId) {
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* Whether a fault stopped every run of a dungeon staff built, so it lets nobody in (dungeons.ts). */
+  function faulted(r){
+    var dungeons=g.__thornswoodDungeons,place=g.__thornswoodDungeonRest.placeFor(r.key),states=[];
+    if(!place)return dungeons.staffPopulationRows().some(d=>d.id===r.key&&d.status==='faulted');
+    Object.keys(place.rooms).forEach(function(room){
+      var s=dungeons.entryState(room);
+      if(s&&s.offered.length)states=states.concat(s.copies?s.offered.map(t=>(s.runs[t]||{}).status):[s.status]);
+    });
+    return states.length>0&&states.every(s=>s==='faulted');
+  }
   /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
   function dungeonRows(query){
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
@@ -117408,8 +117493,23 @@ function questItemBlocked(baseId) {
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
-    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+    var shown=matches.slice(offset,offset+size).map(r=>r.built?Object.assign({},r,{fault:faulted(r)}):r);
+    return Object.assign({},all,{rows:shown,people:all.rows.reduce((n,r)=>n+r.inside,0),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
   }
+  /*
+    Where the Teleport button beside a dungeon puts staff: outside, in front of
+    its door (dungeon-entry.ts), or in it where the staff built one in rooms
+    that are no dungeon of their own (dungeons.ts). null for no such spot.
+  */
+  var fronts=Object.create(null);
+  function frontOf(key){
+    if(key in fronts)return fronts[key];
+    var rest=g.__thornswoodDungeonRest,entry=g.__thornswoodDungeonEntry,place=rest&&rest.placeFor?rest.placeFor(key):null;
+    if(!place&&g.__thornswoodDungeons)return g.__thornswoodDungeons.staffPopulationDestination(key);
+    if(!place||place.key!==key||place.plain||!entry||!entry.frontOf)return null;
+    return fronts[key]=entry.frontOf(place.rooms);
+  }
+  function maySend(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'movement','staff'):true;}
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -117423,8 +117523,11 @@ function questItemBlocked(baseId) {
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
-    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
-    if(tab==='dungeons')r.dungeons=dungeonRows(select);
+    if(tab==='spawns'){r.spawns=spawnRows(select);r.canGo=maySend(pid);}
+    if(tab==='dungeons'){
+      r.dungeons=dungeonRows(select);
+      if(r.dungeons&&maySend(pid))r.dungeons.rows.forEach(function(row){row.go=!!frontOf(row.key);});
+    }
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
@@ -117550,7 +117653,7 @@ function questItemBlocked(baseId) {
     var season=g.__thornswoodSeason,staff=g.__thornswoodStaff,not=[],did=0,index=['spring','summer','autumn','winter'].indexOf(ask.season);
     function part(words,ok,what,why){if(ok){did++;staff.record(what,pid,name(actor),0,'',why,0,{from:'game',realm:realm()});}else not.push(words);}
     if(ask.rate!==undefined)part('the clock',Number.isInteger(ask.rate)&&setClock(ask.clock,'rate',ask.rate),'gameclock','rate '+ask.rate);
-    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.setEpoch(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
+    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.turnTo(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
     if(ask.winterCold!==undefined)part('the winter cold',!!season&&season.setWinterCold(ask.winterCold),'season','winter '+ask.winterCold+' degrees colder');
     var weather=season?season.staffWeatherView():null,revision=ask.weather;
     if(ask.sky!==undefined&&(!Array.isArray(ask.sky)||ask.sky.length>10||!ask.sky.every(Array.isArray)))return {no:'That weather could not be read.'};
@@ -117633,11 +117736,20 @@ function questItemBlocked(baseId) {
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
-      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
-        var place=sent(3),rests=g.__thornswoodDungeonRest;
-        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
-        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
-        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='goto'){
+        var door=sent(3),front=typeof door==='string'?frontOf(door):null,known=front&&g.__thornswoodDungeonRest.staffRows().rows.filter(r=>r.key===door)[0];
+        if(!known)said={no:'That dungeon has no door to stand at.'};
+        else if(!staff.goToSpot||!staff.goToSpot(cmd,pid,actor,front,known.name||'the dungeon'))said={no:'You cannot go there now.'};
+        else said='You are '+(g.__thornswoodDungeonRest.placeFor(door)?'outside ':'in ')+(known.name||'the dungeon')+'.';
+      }else if(tab==='dungeons'&&['open','cooldown','shut','openall','closeall','shutall','reopenall'].includes(action)){
+        var place=sent(3),rests=g.__thornswoodDungeonRest,every=action.endsWith('all');
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open or close a dungeon.'};
+        else if(typeof place!=='string'||!rests)said={no:'That dungeon cannot be changed.'};
+        else{try{
+          var turned=action==='shutall'||action==='reopenall'?rests.staffShutAll(action==='shutall'):every?rests.staffAll(action==='openall'):action==='shut'?rests.staffShut(place):rests.staffTurn(place,action==='open');
+          staff.record('dungeonrest',pid,name(actor),0,'',action+' '+(every?'':turned+' '+place),0,{from:'game',realm:realm()});
+          said=every?turned:turned+(action==='open'?' is open.':action==='shut'?' is shut down.':' is on its cooldown.');
+        }catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{

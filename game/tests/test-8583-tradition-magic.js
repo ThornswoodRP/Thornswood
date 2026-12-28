@@ -306,10 +306,10 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
   const m = require('../../tests/fixtures/esc-pages')();
   m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
     ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true }, spellPoints: 1, traditions: JSON.parse(JSON.stringify(v)) });
-  m.press('Spell book');
+  m.press('Spell Book');
   const row = m.all('tr').filter(function (r) { return /^Conjure Gloom Wraith/.test(r.textContent); })[0];
   yes('F the Spells page lists each of the tradition\'s spells under its school and rank, to learn for a point (' + (row && row.textContent) + ')',
-      !!row && /^Conjure Gloom WraithConjurationAdvancedLearn, 1 point$/.test(row.textContent) && !row.querySelector('button').disabled);
+      !!row && /^Conjure Gloom WraithConjurationAdvancedLearn, 1 Point$/.test(row.textContent) && !row.querySelector('button').disabled);
   const held = m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
     ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true, 'Conjure Gloom Wraith': true }, traditions: JSON.parse(JSON.stringify(v)) });
   yes('F and one they know says which tradition it came from', /Conjure Gloom WraithConjurationAdvancedthe Daedric Cults/.test(held));

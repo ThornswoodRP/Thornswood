@@ -361,11 +361,12 @@ const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped
 // The mods' quests stopped because somebody in them speaks (#9995). A build
 // made before that step lists none.
 const talkStopped = manifest.quests.talkStopped || [];
-const propped = manifest.questScriptProperties || [];
+// With the mod quests a script is taken off (#8189).
+const propped = (manifest.questScriptProperties || []).concat(manifest.questScriptsOff || []);
 const werewolfQuest = 'e46:Skyrim.esm';
 const stoppedQuests = stopped.concat(modStopped, talkStopped);
 const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
-yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
+yesR('Q1 the plugin overrides only stopped quests, quests whose scripts the policy changes, and the werewolf voice quest',
     () => qrecs.length === contentQuests.length &&
     contentQuests.every((quest) => recs['QUST:' + fidOf(quest)]));
 const stoppedFids = new Set(stoppedQuests.map((q) => fidOf(q.quest)));

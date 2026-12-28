@@ -83,6 +83,14 @@
   "quests": [
   ]
  },
+ "questScriptsOff": {
+  "issue": 8189,
+  "why": "Scripts taken off a mod quest, each the winning record with only that script gone. Playable Rieklings' two race controller quests name RieklingRaceController, and the mod ships no script of that name, so it never runs in anybody's game and the server says it is not found. GenericRaceController, the other script on both, does ship and stays as it is. The mod's RieklingRaceController2 takes other settings, so it does not stand in for it. A quest that no longer names the script stops the build, so a later version of the mod that ships it is looked at again.",
+  "quests": [
+   {"quest": "2979f:Playable Rieklings.esp", "edid": "RieklingRaceController", "script": "RieklingRaceController"},
+   {"quest": "bff3b:Playable Rieklings.esp", "edid": "RieklingRaceControllerNPC", "script": "RieklingRaceController"}
+  ]
+ },
  "placeHolds": {
   "why": "Patrick, 17 Oct 2026, decision 2 = B on issue 2551: the places on Tamriel's ground that Skyrim and the collection's mods put in no hold get one, so the Steward and Jarl of that hold settle their buildings and the main menu's last location names the hold. Apocrypha, the Soul Cairn, Sovngarde, the Forgotten Vale, Misty Grove and the test and Creation Club cells stay in no hold. A location is given its hold, or the place of Patrick's list it lies in, as its parent; a room with no location of its own is given the location of the place it belongs to, or the hold's own when no location covers it.",
   "locations": [

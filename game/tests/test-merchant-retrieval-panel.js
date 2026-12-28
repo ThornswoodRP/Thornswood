@@ -11,7 +11,7 @@ for(const [state,drawn] of [['available',0],['open',0],['open',1]]) {
  assert.match(body,/60 gold/);assert.match(body,/Eastmarch Cook/);assert.match(body,state==='open'?/Progress/:/12 h after/);
  assert(!body.includes('undefined'),'retrieval terms do not use scarce-only ask or holds fields');
  if(state==='open')assert.match(body,drawn?/>Found</ : /Not found yet/);
- if(drawn===1)assert.match(body,/data-action="return"[^>]*>Turn in work/);
+ if(drawn===1)assert.match(body,/data-action="return"[^>]*>Turn in Work/);
 }
 console.log('PASS actual retrieval panel reward, destination, rest, collection status and return action');
 // A quest staff wrote: its step now, its gold and its items, and never a word of a field it does not have.
