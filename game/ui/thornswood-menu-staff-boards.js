@@ -4,8 +4,8 @@
   every page shares).
 
   Staff, World, Notice boards: every hold's board, read, written on and cleared
-  from anywhere, gone to, and moved to where staff stand (turned with Z, X and
-  C, as a steward's is on thornswood-menu-boards.js).
+  from anywhere, and gone to: TP to it puts staff in front of it. A board is
+  moved at the board itself, on its own panel (thornswood-board.js).
 */
 (function () {
   var K = window.thornswoodMenuKit;
@@ -38,11 +38,9 @@
     if (pick && pick.hold !== me.pick.hold) { me.typed = {}; me.look({hold: pick.hold}); return; }
     K.show(
       K.line(d.stand ? K.stat('You stand: ' + d.stand) : null, null, K.search('Find a town or hold', me.at.find, function (words) { me.set({find: words}); })),
-      K.boardPlacer({near: d.stand, facing: d.facing}),
       rows.length ? K.table(['Board', 'Hold', 'Where now', 'Moved', {end: true, words: 'Posts up'}, {end: true, words: ''}], rows.map(function (b) {
         return {on: b === pick, pick: function () { me.typed = {}; me.look({hold: b.hold}); }, cells: [K.cap(b.where), K.holdName(b.hold), b.near || '', b.moved ? K.day(b.moved) : el('span', 'faint', 'Never'), String(b.posts), [
-          K.press('TP to it', function () { me.send('go', {kind: 'board', id: b.hold, name: 'the board in ' + b.where}); }),
-          K.press('Move here', function () { K.placeBoard(b.hold, K.cap(b.where), true); })
+          K.press('TP to it', function () { me.send('go', {kind: 'board', id: b.hold, name: 'the board in ' + b.where}); })
         ]]};
       })) : K.none('No board by that'),
       pick ? K.beside({wide: 1.4, parts: [K.heading('Up in ' + K.cap(pick.where)), d.hold === pick.hold ? wall(d, me, pick) : K.none('Reading\u2026')]}, [write(me, pick)]) : null);

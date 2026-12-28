@@ -180,7 +180,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Take It Down'); because('old'); yes('a post comes down with a reason', same(lastAsk(), {do: 'takedown', hold: 'whiterun', n: 2, why: 'old'}));
   type('Title', 'The gate'); type('What the notice says', 'It is shut.'); choose('Where it goes up', 'all'); press('Put It Up');
   yes('and one goes up on every board', same(lastAsk(), {do: 'post', hold: 'all', from: 'The Court of Whiterun', title: 'The gate', text: 'It is shut.'}));
-  press('Move Here', 1); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'c', bubbles: true, cancelable: true})); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); because('it blocked the door'); yes('a board is turned and moved', sent('/board move riften 5 it blocked the door'));
+  press('TP to It', 1); yes('TP to it goes to the board of that row', same(lastAsk(), {do: 'go', kind: 'board', id: 'riften', name: 'the board in Riften'}));
+  yes('no board is moved from here', !button('Move Here'));
 
   // -- Themes and loot
   go('staff-loot'); answer();

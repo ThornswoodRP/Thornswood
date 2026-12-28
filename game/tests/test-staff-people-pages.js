@@ -196,6 +196,15 @@ const post = v.data.wall[0];
 yes('G3 taking one down asks why', !send(BRILL, { do: 'takedown', hold: 'riften', n: post.n, at: post.at }).said.ok);
 v = send(BRILL, { do: 'takedown', hold: 'riften', n: post.n, at: post.at, why: 'it is mended' });
 yes('G4 and down it comes (' + v.said.text + ')', v.said.ok && v.data.wall.length === posts);
+/* TP to it: in front of the board, looking at it, and near enough to click it, at all ten. */
+const wrong = v.data.rows.filter(b => {
+  const said = send(BRILL, { do: 'go', kind: 'board', id: b.hold, name: 'the board in ' + b.where }).said;
+  const board = w.readPrivate('property.json').boards[b.hold], me = w.row(BRILL), off = board.pos.map((n, i) => n - me.pos[i]), far = Math.hypot(...off);
+  const look = Math.atan2(off[0], off[1]) * 180 / Math.PI - me.angle[2];
+  const entry = lastLog();
+  return !(said.ok && me.worldOrCellDesc === board.cell && far > 60 && far < 200 && Math.abs(((look % 360) + 540) % 360 - 180) < 1 && JSON.stringify(entry).indexOf('the board in ' + b.where) >= 0);
+}).map(b => b.hold);
+yes('G5 TP to it puts staff in front of every board, facing it, with a line in the staff log' + wrong.map(h => ' ' + h).join(''), wrong.length === 0);
 send(BRILL, { do: 'close' });
 const closed = view(BRILL).at;
 w.activate(DOOR, HULDA); w.say(HULDA, '/claim'); w.run(6000);

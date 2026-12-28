@@ -334,7 +334,9 @@ Staff's page is Notice Boards, under Staff, World in the Esc menu
 (`game/ui/thornswood-menu-staff-boards.js`): the ten boards, every paper on
 the one picked, Write a notice on that board or on all ten, and Take it
 down with a reason. It needs the World staff permission, asked again on
-every press.
+every press. TP to it puts staff in front of a board, facing it, needs the
+permission to go to people and places, and is in the staff log. Moving a
+board is not on this page: staff move it at the board, with Move the board.
 
 Nothing on a board is typed (Patrick, 4 Oct: nothing people do is a
 chat command). The panel and the menu send the server lines nobody is told to
