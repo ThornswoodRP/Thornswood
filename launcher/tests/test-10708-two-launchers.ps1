@@ -159,6 +159,8 @@ namespace Thornswood
         public static string Link(string lnk, string exe) { return InstallShortcut.Make(lnk, exe); }
         public static string Runs(string lnk) { var a = new object[] { lnk, null }; return (bool)Call("TargetOf", a) ? (string)a[1] : ""; }
 
+        public static string NameIn(string place) { return (string)Call("NameIn", place, Exe) ?? "(none)"; }
+
         public static string Register_(string under) { return Register.Ensure(Registry.CurrentUser, under, new Config(), Paths.Root, Exe, Path.Combine(Paths.Root, "no-temp")); }
         public static bool Forget() { return Register.Forget(); }
     }
@@ -279,6 +281,10 @@ try {
     $null = Start-It $it $a
     Yes '3. an empty file under its name is written over' ((Shown $it) -ceq (& $one 'A')) (Shown $it)
 
+    [IO.File]::WriteAllBytes((Join-Path $desk $plain), [byte[]]::new(200))
+    $null = Start-It $it $a
+    Yes '3. so is a longer file that is no shortcut' ((Shown $it) -ceq (& $one 'A')) (Shown $it)
+
     # ---- 4. a second launcher -----------------------------------------------------------
     function Two($b) {
         Clear-All
@@ -306,6 +312,20 @@ try {
     $kept = Bytes (Join-Path $desk $plain)
     $null = Start-It $it $b2
     Yes '4. a shortcut of that name to another program altogether is left too' ((Bytes (Join-Path $desk $plain)) -ceq $kept -and $it.S::Runs($other) -ceq (Exe $b2)) (Shown $it)
+
+    # One that cannot be read, held open here, may be anybody's.
+    Two $it
+    $before = First-Kept
+    $held = [IO.File]::Open((Join-Path $desk $plain), 'Open', 'Read', 'None')
+    try {
+        $it.S::Be($b2)
+        $named = $it.S::NameIn($desk)
+        $null = Start-It $it $b2
+    } finally { $held.Dispose() }
+    Yes '4. while the first one''s cannot be read, the second takes no name there' ($named -ceq '(none)') $named
+    Yes '4. and leaves it as it was, with none made beside it' ((First-Kept) -ceq $before -and -not (Test-Path -LiteralPath (Join-Path $desk $second))) (Shown $it)
+    $null = Start-It $it $b2
+    Yes '4. its next start, able to read it, makes its own' ($it.S::Runs((Join-Path $desk $second)) -ceq (Exe $b2) -and (First-Kept) -ceq $before) (Shown $it)
 
     # ---- 5. either one uninstalled --------------------------------------------------------
     function Entries($b) { foreach ($d in $a, $b2) { $b.S::Be($d); $b.S::Register_($under) } }

@@ -305,7 +305,7 @@ namespace Thornswood
                                     // that appears on hover are the file name, not
                                     // anything inside the program.
                                     found = true;
-                                    if (spot.MayRename &&
+                                    if (spot.MayRename && name != null &&
                                         !string.Equals(Path.GetFileName(lnk), name,
                                                        StringComparison.OrdinalIgnoreCase))
                                     {
@@ -356,7 +356,7 @@ namespace Thornswood
                         // A desktop that has lost its shortcut gets it back, and
                         // the Start menu gets one it never had. Only the places
                         // the build wants one in; never the taskbar pins.
-                        if (!found && spot.MakeIfMissing && File.Exists(exe))
+                        if (!found && name != null && spot.MakeIfMissing && File.Exists(exe))
                         {
                             string made = Path.Combine(place, name);
                             if (Make(made, exe, want))
@@ -446,7 +446,7 @@ namespace Thornswood
                                     string target = sc.Target;
                                     if (string.IsNullOrEmpty(target) || !string.Equals(Full(target), Full(exe), StringComparison.OrdinalIgnoreCase)) continue;
                                     found = true;
-                                    if (spot.MayRename && !string.Equals(Path.GetFileName(lnk), name, StringComparison.OrdinalIgnoreCase))
+                                    if (spot.MayRename && name != null && !string.Equals(Path.GetFileName(lnk), name, StringComparison.OrdinalIgnoreCase))
                                     {
                                         l.Add(lnk + " has an old name");
                                         continue;
@@ -459,7 +459,7 @@ namespace Thornswood
                             }
                             catch (Exception ex) { Swallow.Note("Icons.OutOfDate, shortcut", ex); }
                         }
-                        if (!found && spot.MakeIfMissing && File.Exists(exe)) l.Add(Path.Combine(place, name) + " is missing");
+                        if (!found && name != null && spot.MakeIfMissing && File.Exists(exe)) l.Add(Path.Combine(place, name) + " is missing");
                     }
                 });
             }
@@ -539,19 +539,27 @@ namespace Thornswood
         /// and on that does not. Two launchers of one channel both want Name,
         /// and until #10708 the last one started wrote its own shortcut over
         /// the other's.
+        ///
+        /// Null when a file of such a name cannot be read, held open or
+        /// refused: whose it is is not known, so none is made or renamed there
+        /// until a start that can read it.
         /// </summary>
         static string NameIn(string place, string exe)
         {
-            string name = Name;
-            for (int n = 2; RunsAnother(Path.Combine(place, name), exe); n++) name = BuildName + " (" + n + ").lnk";
-            return name;
+            try
+            {
+                string name = Name;
+                for (int n = 2; RunsAnother(Path.Combine(place, name), exe); n++) name = BuildName + " (" + n + ").lnk";
+                return name;
+            }
+            catch (Exception ex) { Swallow.Note("Icons.NameIn, " + place, ex); return null; }
         }
 
         /// <summary>
         /// True when the shortcut lnk is there and is somebody else's: what it
         /// runs is outside this install. Not when what it ran is gone, which is
-        /// what a moved install leaves, nor when it cannot be read as a
-        /// shortcut: those are nobody's, and are written over as before.
+        /// what a moved install leaves, nor when the file is no shortcut:
+        /// those are nobody's, and are written over as before.
         /// </summary>
         static bool RunsAnother(string lnk, string exe)
         {
@@ -566,16 +574,28 @@ namespace Thornswood
             return TargetOf(lnk, out target) && Own(target, exe);
         }
 
+        // How every shortcut begins: the size of its header, 76, and the
+        // shell link's class id.
+        static readonly byte[] LinkHead = { 0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
+
+        /// <summary>
+        /// What the shortcut lnk runs. False when there is none, or the file is
+        /// no shortcut: Windows opens an empty one as a shortcut that runs
+        /// nothing. Throws when the file cannot be read, so that is never taken
+        /// for either.
+        /// </summary>
         static bool TargetOf(string lnk, out string target)
         {
             target = "";
             if (!File.Exists(lnk)) return false;
+            using (var f = new FileStream(lnk, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (f.Length < LinkHead[0]) return false;
+                foreach (byte b in LinkHead) if (f.ReadByte() != b) return false;
+            }
+            // Read just now, so what the shell will not open is a broken file.
             try
             {
-                // Every shortcut starts with a header of 76 bytes. Windows
-                // opens a shorter file, an empty one too, as a shortcut that
-                // runs nothing, and it is no shortcut of anybody's.
-                if (new FileInfo(lnk).Length < 76) return false;
                 using (Link sc = Link.Open(lnk)) target = sc.Target;
                 return true;
             }
