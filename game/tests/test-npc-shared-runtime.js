@@ -1597,6 +1597,21 @@ test('An NPC hostile to the caster fights their summon as it would the caster', 
   assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'and the summon fights it');
   f.stop();
 });
+// #10494: a world event's members are one side.
+const eventPolicy = sides => id => ({home:[300,300,0],leash:1024,cell:60,...(sides[id] ? {side:sides[id]} : {})});
+test('Two members of one world event leave each other alone, whatever their factions', () => {
+  const run = sides => {
+    const f = fixture({ids:[1,2], population:eventPolicy(sides),
+      npc:{1:{pos:[300,300,0], aggression:2}, 2:{pos:[330,330,0], aggression:2}}});
+    f.advance(15000);
+    const n = f.attackAttempts.length;
+    f.stop();
+    return n;
+  };
+  assert.equal(run({1:'event:a',2:'event:a'}), 0);
+  assert.ok(run({1:'event:a',2:'event:b'}) > 0, 'two events are two sides');
+  assert.ok(run({1:'event:a'}) > 0, 'and a creature of the wild is on neither');
+});
 // #8546: a fight with a person that ends says why, once, in the server log.
 test('A fight that ends says why: the target left the cell', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{aggression:2}},
