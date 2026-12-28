@@ -111,7 +111,8 @@ is not a hidden stat.
 
 The wound record is in the server, on the character. It survives a
 restart and a death. A cut and a bite bleed 2 a second, or 1 in torn
-cloth, through the engine's own damage. At 10 minutes an open cut, an
+cloth, through the engine's own damage. After 30 seconds an untended
+bleed slows to 1 a second by itself. At 10 minutes an open cut, an
 open bite and an untreated bad burn roll wound fever at 40%, 10%
 bandaged, 5% with a poultice. A bite rolls bite sickness at 25% closed
 and 60% open. A break costs what this page says. Set, it heals in 3
@@ -124,10 +125,13 @@ heals in a day.
 
 What opens a wound, by Patrick's answer on #1383 (4 October). An
 unblocked power or sneak attack with a blade or an axe is a cut, and
-so is an arrow or a bolt that lands. An unblocked power attack with a
+so is an arrow or a bolt that lands, but only when the blow takes a
+fifth of your most health (Patrick, 27 December 2026: a deep wound comes
+from a heavy blow). An unblocked power attack with a
 mace or a warhammer is a break, the arm or the leg at even odds. An
 unblocked hit from a wolf, a dog, a bear, a sabre cat, a skeever, a
-spider, a chaurus, a troll, a horker or a slaughterfish is a bite. A
+spider, a chaurus, a troll, a horker or a slaughterfish is a bite, which bleeds only when it takes a
+fifth too. A
 blow opens a wound only when it took health and left you standing.
 
 What treats a wound today: torn cloth, a bandage, a splint, a poultice

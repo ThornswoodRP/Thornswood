@@ -91388,7 +91388,13 @@ module.exports = {
     untreated, and the three durations.
   */
   var HURT = {
-    bleed: { open: 2, cloth: 1 },
+    /*
+      A strong hit only (Patrick, 27 December 2026, on a tester's "Bleed out
+      hurts too much, too often"): a blow has to take deep of somebody's most
+      health to leave a cut or make a bite bleed, and an untended bleed slows
+      to 1 a second by itself after slowAfter seconds.
+    */
+    bleed: { open: 2, cloth: 1, deep: 0.2, slowAfter: 30 },
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
@@ -91665,7 +91671,7 @@ module.exports = {
       out.wounds.push({
         k: k, at: num(w.at, 0),
         limb: (w.limb === 'leg') ? 'leg' : 'arm',
-        bleed: !!w.bleed, cloth: !!w.cloth, bandage: !!w.bandage,
+        bleed: !!w.bleed, cloth: !!w.cloth, slow: !!w.slow, bandage: !!w.bandage,
         poultice: !!w.poultice, closed: !!w.closed, rolled: !!w.rolled,
         splint: !!w.splint, set: num(w.set, 0), dealt: num(w.dealt, 0)
       });
@@ -91899,7 +91905,7 @@ module.exports = {
     var bleeding = 0, slowed = true;
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
-      if ((w.k === 'cut' || w.k === 'bite') && w.bleed) { bleeding++; if (!w.cloth) { slowed = false; } }
+      if ((w.k === 'cut' || w.k === 'bite') && w.bleed) { bleeding++; if (!w.cloth && !w.slow) { slowed = false; } }
     }
     if (bleeding) { out.push(slowed ? 'Bleeding, slowed' : 'Bleeding'); }
     for (var j = 0; j < rec.wounds.length; j++) {
@@ -92185,7 +92191,7 @@ module.exports = {
   /*
     THE BLEED, every second, for whoever is bleeding. One bleed a person,
     however many cuts: 2 a second, or 1 when every open one is wrapped in torn
-    cloth. Taken with the engine's own DamageActorValue, which knows the
+    cloth or has slowed by itself. Taken with the engine's own DamageActorValue, which knows the
     person's most health, so nothing here has to. A bleed that empties it is
     the engine's death with no killer: see the top of this block.
   */
@@ -92196,10 +92202,22 @@ module.exports = {
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
       if ((w.k === 'cut' || w.k === 'bite') && w.bleed) {
-        rate = Math.max(rate, w.cloth ? HURT.bleed.cloth : HURT.bleed.open);
+        rate = Math.max(rate, (w.cloth || w.slow) ? HURT.bleed.cloth : HURT.bleed.open);
       }
     }
     return rate;
+  }
+
+  /* A bleed older than slowAfter slows by itself. Answers whether one did. */
+  function bleedSlows(rec, now) {
+    var any = false;
+    for (var i = 0; i < rec.wounds.length; i++) {
+      var w = rec.wounds[i];
+      if (cutOrBite(w) && w.bleed && !w.cloth && !w.slow && now - w.at >= HURT.bleed.slowAfter * 1000) {
+        w.slow = any = true;
+      }
+    }
+    return any;
   }
 
   function bleedTick() {
@@ -92214,6 +92232,7 @@ module.exports = {
       // Somebody down is held at DOWN.keep, not bled further (#4607).
       var rate = held.down ? 0 : bleedRate(held);
       if (!rate) { continue; }
+      if (bleedSlows(held, Date.now()) && write(who, held)) { redraw(who); rate = bleedRate(held); }
       var dead = false;
       try { dead = !!mp.get(who, 'isDead'); } catch (e) { continue; }
       if (dead) { continue; }
@@ -92227,13 +92246,14 @@ module.exports = {
   // -------------------------------------------------------- the wounds --
 
   function blank(k, limb, now) {
-    return { k: k, at: now, limb: limb === 'leg' ? 'leg' : 'arm', bleed: false, cloth: false,
+    return { k: k, at: now, limb: limb === 'leg' ? 'leg' : 'arm', bleed: false, cloth: false, slow: false,
              bandage: false, poultice: false, closed: false, rolled: false,
              splint: false, set: 0, dealt: 0 };
   }
 
-  /* A cut, a bite or a break, opened now. Answers what to tell them, or '' when the record is full. */
-  function wound(actorId, k, limb, now) {
+  /* A cut, a bite or a break, opened now. A light bite does not bleed.
+     Answers what to tell them, or '' when the record is full. */
+  function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
     var rec = read(actorId);
     now = now || Date.now();
@@ -92241,7 +92261,7 @@ module.exports = {
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
-    else if (k === 'bite') { w.bleed = true; line = 'You are bitten and bleeding.'; }
+    else if (k === 'bite') { w.bleed = !light; line = light ? 'You are bitten.' : 'You are bitten and bleeding.'; }
     else { line = 'Your ' + w.limb + ' is broken.'; }
     rec.wounds.push(w);
     write(actorId, rec);
@@ -92377,12 +92397,14 @@ module.exports = {
     WHICH BLOW OPENS A WOUND. Patrick's answer on #1383, 4 October:
 
       a cut    an unblocked power or sneak attack with a blade or an axe, or
-               an arrow or a bolt that lands;
+               an arrow or a bolt that lands, when it takes a fifth of
+               their most health or more (Patrick, 27 December 2026);
       a break  an unblocked power attack with a mace or a warhammer, the arm
                or the leg at even odds;
       a bite   an unblocked hit from an animal that bites: a wolf, a dog, a
                bear, a sabre cat, a skeever, a spider, a chaurus, a troll, a
-               horker or a slaughterfish.
+               horker or a slaughterfish. It bleeds only when it takes a
+               fifth of their most health, as a cut does.
 
     A bash is a shove with the shield or the hilt, and a spell is none of
     these. Held back until a bandage existed, because a cut only a mage could
@@ -92550,8 +92572,11 @@ module.exports = {
       try { dead = !!mp.get(b.target, 'isDead'); } catch (e) { dead = true; }
       var after = healthOf(b.target);
       if (dead || !(after > 0) || !(after < b.before)) { continue; }
+      // In hundredths of a percent, so a blow of just a fifth counts.
+      var deep = Math.round((b.before - after) * 10000) >= HURT.bleed.deep * 10000;
+      if (b.k === 'cut' && !deep) { continue; }
       var limb = (b.k === 'break') ? (Math.random() < 0.5 ? 'arm' : 'leg') : '';
-      var line = wound(b.target, b.k, limb, now);
+      var line = wound(b.target, b.k, limb, now, !deep);
       if (line) { hlog(b.target.toString(16), 'took a', b.k, limb, 'from a blow'); }
       tell(b.target, line);
     }
@@ -93201,7 +93226,7 @@ module.exports = {
     function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
     if (rec.down) { add('Down'); }
     var w = rec.wounds;
-    if (w.some(function (x) { return x.bleed && !x.cloth; })) { add('Bleeding'); }
+    if (w.some(function (x) { return x.bleed && !x.cloth && !x.slow; })) { add('Bleeding'); }
     else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
     w.forEach(function (x) { if (x.k === 'break') { add('Broken ' + x.limb + (x.set ? ', set' : '')); } });
     if (w.some(function (x) { return cutOrBite(x) && !x.bleed && !x.closed && !x.bandage; })) { add('Open cut'); }
@@ -93292,7 +93317,10 @@ module.exports = {
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
       if (!bleeding.length) { return { irrelevant: true, short: 'Nothing bleeding', why: 'Nothing is bleeding.' }; }
-      var bare = bleeding.filter(function (w) { return !w.cloth; });
+      if (bleeding.every(function (w) { return w.cloth || w.slow; }) && !bleeding.some(function (w) { return w.cloth; })) {
+        return { irrelevant: true, short: 'Already slowed', why: 'The bleeding has already slowed by itself. A bandage stops it.' };
+      }
+      var bare = bleeding.filter(function (w) { return !w.cloth && !w.slow; });
       if (!bare.length) { return { irrelevant: true, short: 'Already bound', why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
       return { item: '', apply: function () {
         bare.forEach(function (w) { w.cloth = true; });
@@ -93456,7 +93484,7 @@ module.exports = {
     if (cutOrBite(w)) {
       if (w.bleed && rec.down) { row.state = 'Not bleeding while down'; row.urgency = 2; }
       else if (w.bleed) {
-        row.state = 'Bleeding ' + (w.cloth ? HURT.bleed.cloth + ' a second, torn cloth' : HURT.bleed.open + ' a second');
+        row.state = 'Bleeding ' + (w.cloth ? HURT.bleed.cloth + ' a second, torn cloth' : w.slow ? HURT.bleed.cloth + ' a second, slowed' : HURT.bleed.open + ' a second');
         row.urgency = 3; row.bleeds = true;
       } else if (w.closed || w.bandage) { row.state = w.closed ? 'Closed' : 'Bandaged'; }
       else { row.state = roll > 0 ? 'Open,' : 'Open'; row.urgency = 3; if (roll > 0) { row.left = roll; row.shape = 'ms'; } }

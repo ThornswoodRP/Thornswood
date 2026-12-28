@@ -268,9 +268,9 @@ if (HURT_SRC && DYING_SRC) {
     r.H.standUp(ME, 'a test');
     r.actors[ME].health = 0.4;
     r.H.blow(ME, HELPER, BOW, 0, false, false, false, false);
-    r.actors[ME].health = 0.3;
+    r.actors[ME].health = 0.2;
     r.H.landed();
-    yes('B2 the same arrow on somebody up is a cut, as before', r.rec(ME).wounds.some(function (w) { return w.k === 'cut'; }));
+    yes('B2 an arrow that takes a fifth of somebody up is a cut', r.rec(ME).wounds.some(function (w) { return w.k === 'cut'; }));
   }
 
   // ------------------------------------------------------- staff /heal --
