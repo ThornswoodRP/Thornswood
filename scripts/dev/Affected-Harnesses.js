@@ -43,6 +43,10 @@
 //           the merge queue's map of HEAD (#5961): its own traces, and its
 //           base map's entries for the harnesses the change cannot reach;
 //           writes the folder Gate-Map.ps1 -Fetch reads
+//   linux:  node scripts/dev/Affected-Harnesses.js linux <platforms.json> <tree.gz> <commit> <out.txt>
+//           the harnesses whose Linux verdict is about the file HEAD has
+//           (#10718), one a line to <out.txt>; prints each one it leaves out
+//           because its file changed since
 //
 // The change is every difference between the tree the map was traced on
 // (its commit) and <head>; on a pull request <head> is GitHub's merge
@@ -828,8 +832,9 @@ function compose(opts) {
 // run's commit: <key>.map.json from compose, <key>.tree.gz, the base's
 // platforms file carried (which harnesses Linux runs as fully as Windows is
 // measured at night, beside gate-map.yml's trace, and a pull request has
-// read the night's since #5293), and latest.json. baseDir '-' when every
-// gate harness was traced.
+// read the night's since #5293) less the verdicts of harnesses whose own
+// file changed since (#10718), and latest.json. baseDir '-' when every gate
+// harness was traced.
 function composeFolder(baseDir, tracesFile, commit, gate, outDir, key) {
   if (!/^[0-9a-f]{40}$/.test(commit || '')) { throw new Error('no full commit to name the map by (' + commit + ')'); }
   if (!/^\d+-\d+$/.test(key || '')) { throw new Error('no run key to name the map by (' + key + ')'); }
@@ -847,8 +852,10 @@ function composeFolder(baseDir, tracesFile, commit, gate, outDir, key) {
       if (p.commit === base.commit) { plat = p; }
     }
   }
+  const headTree = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD']));
   const r = compose({ base: base, baseTree: baseTree, traced: build(tracesFile, REPO, commit), gate: gate, commit: commit,
-    headTree: parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD'])), headShape: shapeAt('HEAD') });
+    headTree: headTree, headShape: shapeAt('HEAD') });
+  if (plat) { plat = heldPlatforms(plat, baseTree.tree, headTree).platforms; }
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, key + '.map.json'), JSON.stringify(r.map, null, 1) + '\n');
   fs.writeFileSync(path.join(outDir, key + '.tree.gz'), treeBytes('HEAD').gz);
@@ -905,6 +912,35 @@ function platforms(windowsStarts, linuxStarts, commit) {
   const all = Object.values(harnesses);
   return { format: 1, commit: commit || '', linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses };
 }
+/*
+  A VERDICT IS ABOUT ONE FILE (#10718). It says what the harness's own file
+  did on Linux the night it was measured. A change to that file can add a
+  check only Windows can run, which says SKIP on a Linux share, and the
+  harness counts as passed: test-9863-dev-install.ps1 gained one that way and
+  ran on no Windows share (run 52322878295). So a harness keeps its verdict
+  only while its file is the one in the tree the verdict is for, and runs on
+  Windows from the change until the gate map measures the new file. Both a
+  pick (this change's HEAD) and the queue's map (the tree that lands, below)
+  hold the verdicts to that, so one that is kept is always about the file in
+  its map's own tree.
+
+  Only the harness's own file counts, not the code it loads: a changed
+  helper keeps the verdicts of the harnesses that load it.
+
+  base: the tree of the file's commit; head: the tree to hold it to.
+*/
+function heldPlatforms(plat, base, head) {
+  const harnesses = {}, changed = [];
+  for (const [name, h] of Object.entries(plat.harnesses)) {
+    const file = name.indexOf('/') >= 0 ? name : 'tests/' + name;
+    const was = base.get(file);
+    if (!h.linux || (was !== undefined && was === head.get(file))) { harnesses[name] = h; continue; }
+    harnesses[name] = { linux: false, why: 'its file is not the one its Linux run was measured on' };
+    changed.push(name);
+  }
+  const all = Object.values(harnesses);
+  return { platforms: Object.assign({}, plat, { linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses }), changed: changed };
+}
 
 if (require.main === module) {
   const code = cli();
@@ -929,6 +965,14 @@ function cli() {
     fs.writeFileSync(c, JSON.stringify(p, null, 1) + '\n');
     console.log(`wrote ${c}: ${p.linux} harnesses run on Linux as fully as on Windows, ${p.windows} stay on Windows`);
     for (const [n, h] of Object.entries(p.harnesses)) { if (!h.linux) { console.log('  Windows: ' + n + ': ' + h.why); } }
+  } else if (cmd === 'linux' && a && b && c && d) {
+    // linux <platforms.json> <tree.gz> <commit> <out.txt>
+    const p = JSON.parse(fs.readFileSync(a, 'utf8'));
+    if (p.commit !== c) { throw new Error('the platforms file is of ' + p.commit + ', not ' + c); }
+    const base = readTreeFile(require('zlib').gunzipSync(fs.readFileSync(b))).tree;
+    const r = heldPlatforms(p, base, parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD'])));
+    fs.writeFileSync(d, Object.entries(r.platforms.harnesses).filter(x => x[1].linux).map(x => x[0] + '\n').join(''));
+    for (const n of r.changed) { console.log('  Windows: ' + n + ': ' + r.platforms.harnesses[n].why); }
   } else if (cmd === 'select' && a && b) {
     const map = JSON.parse(fs.readFileSync(a, 'utf8'));
     const base = git(['rev-parse', map.commit]).toString().trim(), head = git(['rev-parse', b]).toString().trim();
@@ -983,8 +1027,8 @@ function cli() {
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }
   } else {
-    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
+    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | linux <platforms.json> <tree.gz> <commit> <out.txt> | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
     return 2;
   }
 }
-module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, chainWrites: chainWrites, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, chainWrites: chainWrites, platforms: platforms, heldPlatforms: heldPlatforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
