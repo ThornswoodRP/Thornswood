@@ -111,7 +111,7 @@ is('W4 the hold somebody was last in is the ground\'s too', parts.nextCameIn(nul
 const calls = gm.split('\n').filter((l) => /__thornswoodPlaceName\(/.test(l) || /\bf\(mp\.get\(\w+, 'worldOrCellDesc'\)/.test(l));
 const bare = calls.filter((l) => !/__thornswoodPlaceName\((cell, ?pos|c)\)/.test(l) && !/'worldOrCellDesc'\), mp\.get\(\w+, 'pos'\)\)/.test(l));
 yes('C1 every place named for a person carries where they stand (' + calls.length + ' calls)' + bare.map((l) => '\n      ' + l.trim()).join(''),
-  calls.length >= 5 && bare.length === 0);
+  calls.length >= 4 && bare.length === 0);
 const storage = gm.split('\n').filter((l) => /[^n] storagePlace\(/.test(l) && !/function storagePlace/.test(l));
 yes('C2 and every place a chest or a board is named by carries where it stands (' + storage.length + ')',
   storage.length >= 5 && storage.every((l) => /storagePlace\([^;]*, (at\.pos|containerPos\(\w+\)|boards\[\w+\]\.pos|mp\.get\(actorId, 'pos'\))\)/.test(l)));

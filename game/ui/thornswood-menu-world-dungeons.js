@@ -49,7 +49,7 @@
     K.show(
       K.line(el('span', 'dim', K.number(v.places) + (v.places === 1 ? ' place' : ' places') + ' with a tier' + (v.finding ? ', still looking for more' : '')), null, box),
       v.off ? el('div', 'bad', 'What the server kept about its dungeons could not be read, so none of them cools down.') : null,
-      K.beside({wide: 1.9, parts: [
+      K.beside({wide: 2.8, parts: [
         v.rows.length ? K.table(['Place', 'Hold', 'Tier', 'Now', 'Inside', 'Chests opened', ''], v.rows.map(function (r) { return row(r, d, me); })) : K.none(v.query ? 'Nothing by that' : 'None found yet'),
         v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null]},
       [K.heading('Tiers'),

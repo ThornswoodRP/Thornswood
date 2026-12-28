@@ -54,8 +54,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   menu.open(); root = document.getElementById('ts-menu'); body = root.querySelector('.body');
   yes('somebody with none of these pages has none of their tabs', !menu.availableTabs().some(function (t) { return t.source === 'staff-people'; }));
   menu.setOffice({staff: true, pages: Object.keys(F), down: {seconds: 600, leastSeconds: 1, mostSeconds: 1800}});
-  yes('the pages stand in the order of the drawing', menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).slice(0, 10).map(function (t) { return t.label; }).join(', ') ===
-    'Online, Who is down, Claims, Doors and rent, Progression, Give back, Contracts, Reports, Record, Trade log');
+  yes('the pages stand in the order of the drawing', menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).slice(0, 11).map(function (t) { return t.label; }).join(', ') ===
+    window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === 'staff-pages'; })[0].label + ', Online, Who is down, Claims, Doors and rent, Progression, Give back, Contracts, Reports, Record, Trade log');
 
   // -- Online
   menu.openTab('staff-online');
