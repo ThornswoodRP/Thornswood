@@ -1415,6 +1415,10 @@
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
+      // The Rituals page of a mage's Spells and recipes (#10548).
+      var rituals = g.__thornswoodRituals;
+      var ritualPage = rituals ? rituals.view(actorId, s) : null;
+      if (ritualPage) { view.rituals = ritualPage; }
       // First steps (#3166): a new character's guide, until the errand is done.
       var FS = g.__thornswoodFirstSteps;
       var firstSteps = null;
@@ -3083,6 +3087,8 @@
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // Whether they wear a disguise still, before anybody is told their name (#10549).
+    if (g.__thornswoodDisguise) { g.__thornswoodDisguise.look(actorId); }
     // The game is taught what the character knows of alchemy (#3134).
     var alchemy = g.__thornswoodAlchemy;
     if (alchemy && alchemy.arrival) {

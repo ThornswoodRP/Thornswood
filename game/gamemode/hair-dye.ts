@@ -565,6 +565,9 @@ module.exports = {
     var stored = null;
     try { stored = mp.get(target, 'appearance'); } catch (e) { stored = null; }
     if (!stored || typeof stored !== 'object') { return { ok: false, why: 'There is no stored look to dye yet.' }; }
+    // A disguise's hair is put away with it, and the dye would go too (#10549).
+    var disguise = g.__thornswoodDisguise;
+    if (disguise && disguise.worn(mp.get(target, 'profileId'))) { return { ok: false, why: 'That hair will not take a dye right now.' }; }
     var old = stored.hairColor;
     var made = madeOf(target);
     var first = made === null;

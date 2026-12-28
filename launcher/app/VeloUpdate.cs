@@ -136,7 +136,10 @@ namespace Thornswood
             foreach (VelopackAsset d in info.DeltasToTarget) deltas += d.Size;
             u.Size = deltas > 0 && deltas <= info.TargetFullRelease.Size ? deltas : info.TargetFullRelease.Size;
             LastLauncherCheck = info.IsDowngrade
-                ? "The " + channel + " channel is on launcher " + u.Version + " now, a lower number than this one, " + Version + "."
+                // Main's and Dev's packages of one build are two (#10475).
+                ? (u.Version == Version
+                    ? "The " + channel + " channel is on launcher " + Version + " as well, in a package of its own."
+                    : "The " + channel + " channel is on launcher " + u.Version + " now, a lower number than this one, " + Version + ".")
                 : "Launcher " + u.Version + " is out on the " + channel + " channel; this one is " + Version + ".";
             return u;
         }

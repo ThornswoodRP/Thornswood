@@ -205,6 +205,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // Near you on P send it, never typed, and so NOT in
                // PLAYER_WORDS. See the hair dye block.
                '/hairdye',
+               // The Rituals page of Spells and recipes sends it, never typed
+               // (#10548), and so NOT in PLAYER_WORDS. See the rituals block.
+               '/ritual',
                // The client's weather report and its "I am on fire". Never typed; see
                // the branches.
                '/place', '/burn',
