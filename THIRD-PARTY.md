@@ -1164,9 +1164,9 @@ no licence this file can name.
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
   it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
-  travel clothes and More Craftable Equipment's executioner) that shipped as
-  ours until 14 Dec 2026 are built in the ship root now with the rest of the
-  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  travel clothes and More Craftable Equipment's executioner) are still the
+  ones releases name (#10680). The ship root's build of all the outfits is to
+  take their place ("Built here from other people's work" below, #10582). The 18 Bosmer
   armour morphs left in the release after 17 Oct (#2454). What each mod's page
   permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
@@ -1195,8 +1195,9 @@ Every one of them is made from somebody else's work. The body and outfit
 authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
 yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
 yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
-Craftable Equipment go out under their own open licences. The files made from
-Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Craftable Equipment go out under their own open licences, which cannot cover
+the part of the Executioner's Robes that looks to be Bethesda's (#7876). The
+files made from Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
 Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
 decision as owner, with no leave from Bethesda, and only in the launcher's
 packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
@@ -1267,7 +1268,8 @@ from the collection's Vortex deployment record of 21 October.
   armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
   over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
   Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
-  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  over Nexus SE 21305 by Franklin Zunge and thetrader, which the collection
+  installs as Nexus SE 5063 by FranklinZunge); Immersive Armours
   (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
   Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
   BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
