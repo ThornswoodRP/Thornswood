@@ -192,6 +192,8 @@ function boot(dir, eng) {
     'var dropbox = loadPart(\'dropbox\', {});',
     'var rideJourneys = loadPart(\'rideJourneys\', {});',
     'var givenNames = {}, lockCuts = {};',
+    // What a fallen city took (#10494): nothing, here.
+    'var lostBook = { seq: 0, falls: {}, rows: [] };',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',

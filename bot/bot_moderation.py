@@ -146,6 +146,9 @@ _MOD_DID = {
     'rename claim': 'renamed a claim of %s',
     'assign claim': 'gave a claim to %s',
     'extend claim': 'gave more days to a claim of %s',
+    # What somebody had in a city that fell, given back (#10494).
+    'give lost things': 'gave back what a fallen city took from %s',
+    'give lost claim': 'gave back a place a fallen city took from %s',
     'change locks': 'changed the locks on a claim of %s',
     'forgive rent': 'forgave rent owed by %s',
     'ripen plot': 'ripened a farm plot of %s',

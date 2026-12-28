@@ -16,6 +16,7 @@ court's, and the server does not pick a side.
 - [A jail's guards](#a-jails-guards)
 - [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
+- [When a city falls](#when-a-city-falls)
 - [Storage](#storage)
 - [The deed](#the-deed)
 - [Locks and keys](#locks-and-keys)
@@ -162,6 +163,30 @@ says what they hold, and `property`, `farm`, `storage` or `all` after the
 name ends that part, the same way as giving it up. They are told when they
 are in the world, and each claim ended is a line in the staff log. Evict on
 Doors and rent, under Staff, still ends the claim on a building.
+
+## When a city falls
+
+Patrick, 27 December 2026 (#10494): when a city falls, everybody who holds
+something there loses it. It is the same in all six cities an event can take,
+every time. That is every building, storage and farm on
+the ground its event holds ([World events](world-events.md#what-people-had-there)),
+however it was got: claimed, granted by a Steward, or a faction's.
+
+- The claims end at once, so each of you is free to claim somewhere else.
+- What was in the chests of a building and in claimed storage is taken and
+  written down, item by item. A group's coffer stays the group's, behind its
+  own lock. Furniture you set down stays in the building.
+- A notice waits in your Inbox, in the world or not. It says what you lost,
+  lists every item that was in your storage there, and says to speak with
+  staff to get it back.
+- Nobody can claim a building, storage or a farm there until it is over.
+
+Staff give it back on Claims, under Staff, People: Lost lists what each
+person had there. The things goes to their pack, or waits for them until
+they are next in the world, and can be pressed once. The place gives back a
+building or storage as the claim it was, so its deed and keys fit again, once
+the city is free and nobody else holds it. A farm is claimed again at one of
+its crops. Both are lines in the staff log.
 
 ## Storage
 
