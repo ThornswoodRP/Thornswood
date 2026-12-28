@@ -31,7 +31,7 @@
   var rows = [];
   var keyName = '';
   var shown = false;
-  var root = null;
+  var root = null, panel = null;
   var picking = false;
   var stamina = null;     // null until the front has said
   var hud = null;
@@ -47,42 +47,39 @@
   }
 
   /*
-    The approved drawing's sizes (screens/maneuvers.html): laid out on a 1280
-    by 720 screen, where --p is one of its pixels, so the panel keeps its share
-    of any screen. Nothing is ever drawn under 12 pixels.
+    The box is a menu's: its look from thornswood-theme.js, its size and its
+    border from thornswood-scale.js. What runs now is drawn beside the game's
+    stamina bar, which the game keeps in the middle 16 by 9 of any screen, so
+    that is laid out from the middle too: --p is a pixel of a 1280 by 720
+    screen. Nothing is ever drawn under 12 pixels.
   */
   var P = function (n) { return 'calc(' + n + ' * var(--p))'; };
-  var TEXT = function (n) { return 'max(12px,calc(' + n + ' * var(--p)))'; };
+  var TEXT = function (more) { return 'max(12px,calc(var(--size) + ' + more + 'px))'; };
   var CSS = [
-    '#' + ID + ',#ts-maneuver-hud{--p:min(calc(100vw / 1280),calc(100vh / 720))}',
-    '#' + ID + '{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:2147483300;display:none;',
-    '  min-width:' + P(330) + ';max-width:calc(100vw - 48px);padding:' + P(12) + ' ' + P(14) + ' ' + P(10) + ';background:rgba(11,10,8,.92);',
-    '  border:1px solid rgba(198,170,109,.45);outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 18px 60px rgba(0,0,0,.7);font-family:"Palatino Linotype",Palatino,Georgia,serif;',
-    '  color:#d9cfb4;user-select:none}',
-    '#' + ID + '.on{display:block}',
-    '#' + ID + ' .title{font-size:' + TEXT(11) + ';letter-spacing:.38em;text-transform:uppercase;color:#c6aa6d;margin:0 0 ' + P(6) + '}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:' + P(10) + ';padding:' + P(5) + ' ' + P(6) + ';cursor:pointer;',
-    '  width:100%;font-family:inherit;color:inherit;background:none;text-align:left;border-radius:0;',
-    '  border:1px solid transparent;font-size:' + TEXT(15) + '}',
-    '#' + ID + ' .row:focus-visible{outline:2px solid #d9ab52;outline-offset:1px}',
-    '#' + ID + ' .row:hover{border-color:rgba(198,170,109,.40);background:rgba(198,170,109,.08)}',
-    '#' + ID + ' .key{display:inline-block;min-width:' + P(22) + ';text-align:center;border:2px solid rgba(217,171,82,.75);',
-    '  border-radius:6px;padding:0 ' + P(4) + ';color:#d9ab52}',
-    '#' + ID + ' .name{flex:1;color:#f6e9c8}',
-    '#' + ID + ' .cost{color:rgba(217,207,180,.75);font-size:' + TEXT(13) + '}',
-    '#' + ID + ' .ready{color:#8fb85e;font-size:' + TEXT(13) + ';min-width:' + P(56) + ';text-align:right}',
-    '#' + ID + ' .wait{color:rgba(217,207,180,.7);font-size:' + TEXT(13) + ';min-width:' + P(56) + ';text-align:right}',
-    '#' + ID + ' .half{font-size:' + TEXT(10) + ';color:rgba(198,170,109,.8);letter-spacing:.08em}',
+    '#' + ID + '{position:fixed;inset:0;z-index:2147483300;display:none;align-items:flex-end;justify-content:center;padding-bottom:16vh;pointer-events:none}',
+    '#' + ID + '.on{display:flex}',
+    '#' + ID + ' .panel{position:relative;box-sizing:border-box;min-width:480px;max-width:calc(var(--sw,100vw) - 72px);padding:18px 22px 16px;transform-origin:50% 100%;',
+    '  pointer-events:auto;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 18px 60px rgba(0,0,0,.6);color:var(--text);font:var(--size)/1.4 var(--font);user-select:none}',
+    '#' + ID + ' .title{margin:0 0 8px;color:var(--bright);font:' + TEXT(5) + '/1.3 var(--head);letter-spacing:.03em}',
+    '#' + ID + ' .row{display:flex;align-items:center;gap:14px;box-sizing:border-box;width:100%;margin:0;padding:7px 9px;border:1px solid transparent;border-radius:var(--round);',
+    '  background:none;color:inherit;font:' + TEXT(1) + '/1.4 var(--font);text-align:left;cursor:pointer}',
+    '#' + ID + ' .row:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    '#' + ID + ' .row:hover{border-color:var(--edge);background:var(--accsoft)}',
+    '#' + ID + ' .key{display:inline-block;box-sizing:border-box;min-width:30px;padding:1px 6px;border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);text-align:center}',
+    '#' + ID + ' .name{flex:1;color:var(--bright)}',
+    '#' + ID + ' .cost{color:var(--dim);font-size:' + TEXT(-1) + '}',
+    '#' + ID + ' .ready,#' + ID + ' .wait{min-width:76px;font-size:' + TEXT(-1) + ';text-align:right}',
+    '#' + ID + ' .ready{color:var(--ok)}', '#' + ID + ' .wait{color:var(--dim)}',
+    '#' + ID + ' .half{color:var(--faint);font-size:' + TEXT(-3) + ';letter-spacing:.08em}',
     // Not enough stamina for it now (R82's rows): the name and the cost fade.
     '#' + ID + ' .row.poor .name,#' + ID + ' .row.poor .cost{opacity:.45}',
-    '#' + ID + ' .cover{margin-top:' + P(6) + ';border-top:1px solid rgba(198,170,109,.3);padding-top:' + P(6) + '}',
-    '#' + ID + ' .cover-title{color:#c6aa6d;font-size:' + TEXT(12) + ';letter-spacing:.2em;text-transform:uppercase}',
+    '#' + ID + ' .cover{margin-top:10px;padding-top:10px;border-top:1px solid var(--rowline)}',
+    '#' + ID + ' .cover-title{margin-bottom:4px;color:var(--acc);font:' + TEXT(1) + '/1.4 var(--head)}',
     // Beside the game's stamina bar (R81).
-    '#ts-maneuver-hud{position:fixed;left:74.2vw;top:88.9vh;display:flex;gap:' + P(5) + ';z-index:2147482000;pointer-events:none}',
-    '#ts-maneuver-hud span{font:' + TEXT(11) + ' Georgia,serif;color:#f6e9c8;background:rgba(12,10,8,.7);',
-    '  border:1px solid rgba(198,170,109,.5);border-radius:3px;padding:0 ' + P(5) + '}',
-    '#ts-maneuver-hud i{display:block;background:#e9d19b;height:3px;margin-top:2px}'
+    '#ts-maneuver-hud{--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:calc(50vw + ' + P(310) + ');top:calc(50vh + ' + P(280) + ');display:flex;gap:' + P(5) + ';z-index:2147482000;pointer-events:none}',
+    '#ts-maneuver-hud span{font:max(12px,' + P(11) + ') Georgia,serif;color:#f6e9c8;background:rgba(12,10,8,.7);',
+    '  border:1px solid rgba(198,170,109,.5);border-radius:3px;padding:0 ' + P(5) + ';white-space:nowrap}',
+    '#ts-maneuver-hud i{display:block;background:#e9d19b;height:' + P(1.5) + ';margin-top:' + P(1) + '}'
   ].join('\n');
 
   function build() {
@@ -92,6 +89,9 @@
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = ID;
+    panel = document.createElement('div');
+    panel.className = 'panel';
+    root.appendChild(panel);
     document.body.appendChild(root);
     hud = document.createElement('div');
     hud.id = 'ts-maneuver-hud';
@@ -142,7 +142,7 @@
       Array.prototype.forEach.call(root.querySelectorAll('[data-countdown]'), function (el) {
         var r = rows[Number(el.getAttribute('data-countdown'))];
         var n = r ? seconds(r.waitUntil) : 0;
-        el.textContent = n ? n + ' s' : 'ready';
+        el.textContent = n ? n + ' s' : 'Ready';
         el.className = n ? 'wait' : 'ready';
       });
     }
@@ -179,7 +179,7 @@
         '<span class="key">' + (i + 1) + '</span>' +
         '<span class="name">' + esc(r.name) + (r.half ? ' <span class="half">' + esc(r.half).toUpperCase() + '</span>' : '') + '</span>' +
         '<span class="cost">' + esc(r.stamina) + ' stamina · ' + esc(r.seconds || 0) + ' s</span>' +
-        '<span data-countdown="' + i + '" class="' + (seconds(r.waitUntil) ? 'wait' : 'ready') + '">' + (seconds(r.waitUntil) ? seconds(r.waitUntil) + ' s' : 'ready') + '</span>' +
+        '<span data-countdown="' + i + '" class="' + (seconds(r.waitUntil) ? 'wait' : 'ready') + '">' + (seconds(r.waitUntil) ? seconds(r.waitUntil) + ' s' : 'Ready') + '</span>' +
         '</button>';
     }
     if (picking) {
@@ -191,7 +191,7 @@
             '<span class="name">' + esc(c.name) + '</span><span class="cost">' + esc(c.metres) + ' m</span></button>';
         }).join('') + (choices.length ? '' : '<div class="cost">Nobody within 3 m</div>') + '</div>';
     }
-    put(root, html);
+    put(panel, html);
     updateClock();
   }
 

@@ -14,10 +14,10 @@
   var el = K.el, DAY = 86400000, SOON = 2 * DAY;
   var KINDS = [['property', 'Property'], ['farms', 'Farms'], ['storage', 'Storage'], ['stalls', 'Stalls'], ['lost', 'Lost']];
 
-  function nobody(name) { return name || el('span', 'faint', 'nobody'); }
+  function nobody(name) { return name || el('span', 'faint', 'Nobody'); }
   function soon(r) { return r.lapses && r.lapses - Date.now() < SOON; }
-  function lapses(r, word) { return r.lapses ? el('span', soon(r) ? 'bad' : '', word + K.lasts(r.lapses - Date.now())) : el('span', 'faint', 'never'); }
-  function minutes(n) { return n ? 'in ' + K.lasts(n * 60000) : el('span', 'ok', 'ripe'); }
+  function lapses(r, word) { return r.lapses ? el('span', soon(r) ? 'bad' : '', word + K.lasts(r.lapses - Date.now())) : el('span', 'faint', 'Never'); }
+  function minutes(n) { return n ? 'In ' + K.lasts(n * 60000) : el('span', 'ok', 'Ripe'); }
 
   function go(me, kind, id, name, map) {
     return K.under('Go', [K.press('TP to it', function () { me.send('go', {kind: kind, id: id, name: name}); }),
@@ -57,9 +57,9 @@
     if (f && me.typed.cap === undefined) me.typed.cap = String(f.cap);
     return K.sheet(r.name, r.where, [
       K.pairs([
-        ['Holder', nobody(r.by)], ['Claimed', K.day(r.at) + (r.seen - r.at > DAY ? ', renewed ' + K.day(r.seen) : '')], ['Lapses', lapses(r, 'in ')],
-        r.granted ? ['Given by', r.granted] : null, ['Locks', r.locked ? 'locked' : 'open'],
-        ['Keys', more ? more.keys.length ? more.keys.join(', ') : el('span', 'faint', 'nobody in the world') : ''],
+        ['Holder', nobody(r.by)], ['Claimed', K.day(r.at) + (r.seen - r.at > DAY ? ', renewed ' + K.day(r.seen) : '')], ['Lapses', lapses(r, 'In ')],
+        r.granted ? ['Given by', r.granted] : null, ['Locks', r.locked ? 'Locked' : 'Open'],
+        ['Keys', more ? more.keys.length ? more.keys.join(', ') : el('span', 'faint', 'Nobody in the world') : ''],
         more && more.plots ? ['Farm', more.plots + (more.plots === 1 ? ' plot' : ' plots')] : null,
         f ? ['Furniture', [f.here + ' of ', me.field('cap', 'Most furniture', 56), ' pieces ', K.press('Save', function () {
           var n = Number(me.typed.cap);
@@ -80,7 +80,7 @@
   function plot(x, d, me) {
     var f = x.farm, s = x.sown, name = f.label || f.name + '\u2019s farm';
     return K.sheet(s ? 'Plot ' + x.n : name, s ? name : '', [
-      K.pairs([['Holder', f.name], ['Lapses', lapses(f, 'in ')], ['Plots', String(f.plots)], s ? ['Sown', [s.crop, s.by && s.by !== f.name ? ' by ' + s.by : '', ', ' + K.day(s.at)]] : null, s ? ['Ripe', minutes(s.left)] : null]),
+      K.pairs([['Holder', f.name], ['Lapses', lapses(f, 'In ')], ['Plots', String(f.plots)], s ? ['Sown', [s.crop, s.by && s.by !== f.name ? ' by ' + s.by : '', ', ' + K.day(s.at)]] : null, s ? ['Ripe', minutes(s.left)] : null]),
       go(me, 'farms', f.pid, name),
       K.under('Change', [opens(me, 'rename', 'Rename'), opens(me, 'assign', 'Assign to\u2026'),
         s && s.left ? K.press('Ripen now', function () { me.send('ripen', {id: f.pid, plot: s.id}); }) : null,
@@ -92,7 +92,7 @@
   function chest(r, d, me) {
     var more = d.more && d.more.id === r.id ? d.more : null;
     return K.sheet(r.name, r.where, [
-      K.pairs([['Holder', r.by], ['Items', r.items < 0 ? el('span', 'faint', 'not read') : K.number(r.items)], ['Last opened', K.day(r.seen)]]),
+      K.pairs([['Holder', r.by], ['Items', r.items < 0 ? el('span', 'faint', 'Not read') : K.number(r.items)], ['Last opened', K.day(r.seen)]]),
       go(me, 'storage', r.id, r.name),
       K.under('Look', [K.press('Look inside', function () { me.look({look: true}); })]),
       K.under('Change', [opens(me, 'rename', 'Rename'), opens(me, 'assign', 'Assign to\u2026')]),
@@ -103,8 +103,8 @@
   }
   function stall(r, d, me) {
     return K.sheet(r.place, K.holdName(r.hold), [
-      K.pairs([['Keeper', [r.name, el('span', 'dim', ' ' + r.profile)]], ['Given by', r.givenBy || el('span', 'faint', 'nobody')],
-        ['Rent', r.rent ? r.rent + ' gold every 7 days, set by the Steward' : el('span', 'faint', 'none')]]),
+      K.pairs([['Keeper', [r.name, el('span', 'dim', ' ' + r.profile)]], ['Given by', r.givenBy || el('span', 'faint', 'Nobody')],
+        ['Rent', r.rent ? r.rent + ' gold every 7 days, set by the Steward' : el('span', 'faint', 'None')]]),
       go(me, 'stalls', r.id, r.place),
       K.under('Remove', [K.press('End the claim', function () {
         K.reasonAction('End ' + r.name + '\u2019s claim on ' + r.place, function (why) { K.officeSay('/stall endby ' + r.id + ' ' + why); });
@@ -115,10 +115,10 @@
   /* What a fallen city took from somebody: a home, its storage or a farm. */
   function lost(r, d, me) {
     var more = d.more && d.more.id === r.id ? d.more : null;
-    function back(b) { return b ? K.day(b.at) + ' by ' + b.name : el('span', 'faint', 'not yet'); }
+    function back(b) { return b ? K.day(b.at) + ' by ' + b.name : el('span', 'faint', 'Not yet'); }
     return K.sheet(r.name, r.died ? 'Left by the dead' : 'Lost when ' + r.from + ' fell', [
       K.pairs([['Whose', [r.by, el('span', 'dim', ' ' + r.pid)]], ['Lost', K.day(r.at)], ['Things', K.number(r.things)],
-        r.unread ? ['Not read', el('span', 'bad', 'a chest there could not be read, and is as it was')] : null,
+        r.unread ? ['Not read', el('span', 'bad', 'A chest there could not be read, and is as it was')] : null,
         r.things && !r.died ? ['Things given back', back(r.given)] : null, r.kind === 'pack' ? null : ['Place given back', back(r.returned)]]),
       r.died ? K.none(r.kind === 'pack' ? 'It lies where they fell' : 'An admin\u2019s /unpk gives it back while nobody else holds it') : null,
       K.under('Give back', [r.things && !r.given && !r.died ? K.twice('The things', 'Press again: all of it goes to their pack', function () { me.send('givelost', {id: r.id}); }, 'primary') : null,
@@ -140,11 +140,11 @@
       cells: function (r) { return [r.name, r.where, r.by, r.items < 0 ? '' : K.number(r.items), K.day(r.seen)]; }},
     stalls: {find: 'Find a stall or keeper', heads: ['Stall', 'Hold', 'Keeper', 'Given by', 'Rent', 'Due in'], none: 'No stall is kept', card: stall,
       words: function (r) { return [r.place, r.hold, r.name, '#' + r.profile, r.givenBy]; },
-      cells: function (r) { return [r.place, K.holdName(r.hold), r.name, r.givenBy || '', r.rent ? r.rent + ' gold' : el('span', 'faint', 'none'), r.rent && r.due ? K.left(r.due, 'due now') : '']; }},
+      cells: function (r) { return [r.place, K.holdName(r.hold), r.name, r.givenBy || '', r.rent ? r.rent + ' gold' : el('span', 'faint', 'None'), r.rent && r.due ? K.left(r.due, 'Due now') : '']; }},
     lost: {find: 'Find a person or place', heads: ['Place', 'Lost with', 'Whose', 'Things', 'Lost', 'Given back'], none: 'Nobody has lost anything', card: lost,
       words: function (r) { return [r.name, r.from, r.by, '#' + r.pid]; },
-      cells: function (r) { return [r.name, r.died ? 'their death' : r.from, r.by, K.number(r.things), K.day(r.at),
-        [r.given ? 'things' : '', r.returned ? 'place' : ''].filter(Boolean).join(', ') || el('span', 'faint', 'no')]; }}
+      cells: function (r) { return [r.name, r.died ? 'Their death' : r.from, r.by, K.number(r.things), K.day(r.at),
+        r.given ? r.returned ? 'Things and place' : 'Things' : r.returned ? 'Place' : el('span', 'faint', 'No')]; }}
   };
   /* A farm is one row for each plot sown on it, and one when nothing is. */
   function plots(farms) {

@@ -10,7 +10,7 @@
      under the version lines, Shell.cs wires it to ClientRuntime.SourceUrl,
      and the patterns ClientRuntime.cs reads the embedded record with give
      the fork at the commit records\client-build.json names.
-  B. THE GAME. The help panel's Getting help topic says where the source is.
+  B. THE GAME. The help panel's Getting Help topic says where the source is.
 
   Read only.
 */
@@ -56,8 +56,8 @@ yes('  and the link is the fork\'s tree at that commit', /source = f\.Groups\[1\
 
 // ---- B. the game -----------------------------------------------------------------
 const help = read('game', 'ui', 'thornswood-help.js');
-const topic = (/\{ id: 'help', title: 'Getting help'[\s\S]*?\n    \] \}/.exec(help) || [''])[0];
-yes('the help panel\'s Getting help topic names the source', topic.indexOf('thornswood.net/credits#source') >= 0 && /free software/.test(topic));
+const topic = (/\{ id: 'help', title: 'Getting Help'[\s\S]*?\n    \] \}/.exec(help) || [''])[0];
+yes('the help panel\'s Getting Help topic names the source', topic.indexOf('thornswood.net/credits#source') >= 0 && /free software/.test(topic));
 yes('  and the words never say player and have no em dash', !/player/i.test(topic) && topic.indexOf('—') < 0);
 
 console.log('');

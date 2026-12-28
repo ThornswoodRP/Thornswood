@@ -125,7 +125,7 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 | Thalmor Boots | `9ca:MoreCraftableEquipment.esp` | Haberdasher | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
 | Thalmor Gloves | `9cb:MoreCraftableEquipment.esp` | Haberdasher | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
 | Thalmor Hood | `9cc:MoreCraftableEquipment.esp` | Haberdasher | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
-| Thalmor Plate | `bd:cheddars_mashups.esl` | Haberdasher | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
+| Thalmor Plate | `bd:cheddars_mashups.esl` | Platewright | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
 | Thalmor Robes | `9cd:MoreCraftableEquipment.esp` | Liverywright | Thalmor or Justiciar. Not found in the world. Only someone on the remnant roll may craft it. |
 
 ## Cut
@@ -174,7 +174,7 @@ Not found and not made. Held here so the reference can come back.
 | Alik'r Red Nomad Robes | `948:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Alik'r Red Nomad Turban | `946:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Alik'r Red Nomad Turban | `94a:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Alik'r Warrior Garb | `54:cheddars_mashups.esl` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Alik'r Warrior Garb | `54:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Alik'ri Fishing Rod | `e94:ccBGSSSE001-Fish.esm` | Woodwright | The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made. |
 | Alinor Saber | `942332:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | An-Xileel War Bow | `d65:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2277,7 +2277,7 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Falmer Boots | `bfe68:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Falmer Bracers | `69d29:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Falmer Bracers | `bfe69:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
-| Riekling Fine Armguards | `bfef0:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+| Riekling Fine Armguards | `bfef0:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Footwraps Bloody | `bfef8:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Forsworn Armour | `69d2b:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Forsworn Armour | `bfe65:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
@@ -2291,10 +2291,10 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Fur Gauntlets | `19fa8:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Fur Iron Armour | `19f95:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Fur Iron Armour | `19fa3:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Riekling General Carius' Armor | `bfed6:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
-| Riekling General Carius' Armor | `bfed7:Playable Rieklings.esp` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Riekling General Tullius' Armor | `bfed8:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
-| Riekling General Tullius' Armor | `bfed9:Playable Rieklings.esp` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Riekling General Carius' Armor | `bfed6:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+| Riekling General Carius' Armor | `bfed7:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Riekling General Tullius' Armor | `bfed8:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+| Riekling General Tullius' Armor | `bfed9:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Gilded Wristguards | `bfeef:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Guard's Armor Falkreath | `bfe6e:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Guard's Armor Falkreath | `bfe6f:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2430,7 +2430,7 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Thieves Guild Master's Gauntlets | `bfeb5:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Tsun's Armor | `bfeba:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Tsun's Armor | `bfebb:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Riekling Ulfric's Bracers | `bfefe:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+| Riekling Ulfric's Bracers | `bfefe:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Vampire Robes | `bff02:Playable Rieklings.esp` | Liverywright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Wedding Sandals | `bfeff:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riften Guard Cloak | `810:MoreCraftableEquipment_CloaksandCapes.esp` | Liverywright | Duplicate row of Riften Guard Cloak. One row stays. This reference is here if the second copy is wanted back. |
@@ -2849,7 +2849,7 @@ Not found and not made. Held here so the reference can come back.
 | Tawagiz Armor | `8d5:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tawagiz Helmet | `8d3:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Tawagiz Helmet | `8d4:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Thalmor Plate | `bc:cheddars_mashups.esl` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Thalmor Plate | `bc:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Longhammer | `109416:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090e9:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090ea:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |

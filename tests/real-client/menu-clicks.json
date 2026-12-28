@@ -1,0 +1,667 @@
+{
+  "about": "Whether a real mouse hits what the arrow points at (#10431), at the size the game runs in: Delete and Keep on the choice page, and the Esc menu's top tabs, each pointed at just inside an edge and clicked once. A picture before every click has a thin cross where the click will land, and the arrow's tip has to be on it. Each click's step says what it hit and how long until that was drawn, and two steps count the frames. Nobody is forgotten: only Keep answers the question.",
+  "minutes": 30,
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "page",
+      "task": "10431-choice",
+      "timeout": 10000,
+      "skip": 41,
+      "skipIf": "nobody here",
+      "why": "a slot with somebody in it, for its Delete button; with none the choice page's clicks are passed over",
+      "js": "document.querySelector('#ts-select .slot .bin')?'somebody':'nobody here'"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .slot .bin')",
+      "side": "left",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Delete on the first character's card, just inside its left edge"
+    },
+    {
+      "do": "shot",
+      "name": "delete-left",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'asked':''",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "it asks about forgetting, and picks nobody"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .forgetbox .keep')",
+      "side": "left",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Keep, so nobody is forgotten"
+    },
+    {
+      "do": "shot",
+      "name": "keep-left",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'':'kept'",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "and the question is gone"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .slot .bin')",
+      "side": "right",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Delete on the first character's card, just inside its right edge"
+    },
+    {
+      "do": "shot",
+      "name": "delete-right",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'asked':''",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "it asks about forgetting, and picks nobody"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .forgetbox .keep')",
+      "side": "left",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Keep, so nobody is forgotten"
+    },
+    {
+      "do": "shot",
+      "name": "keep-right",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'':'kept'",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "and the question is gone"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .slot .bin')",
+      "side": "top",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Delete on the first character's card, just inside its top edge"
+    },
+    {
+      "do": "shot",
+      "name": "delete-top",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'asked':''",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "it asks about forgetting, and picks nobody"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .forgetbox .keep')",
+      "side": "top",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Keep, so nobody is forgotten"
+    },
+    {
+      "do": "shot",
+      "name": "keep-top",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'':'kept'",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "and the question is gone"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .slot .bin')",
+      "side": "bottom",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Delete on the first character's card, just inside its bottom edge"
+    },
+    {
+      "do": "shot",
+      "name": "delete-bottom",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'asked':''",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "it asks about forgetting, and picks nobody"
+    },
+    {
+      "do": "point",
+      "el": "document.querySelector('#ts-select .forgetbox .keep')",
+      "side": "top",
+      "task": "10431-choice",
+      "timeout": 45000,
+      "why": "Keep, so nobody is forgotten"
+    },
+    {
+      "do": "shot",
+      "name": "keep-bottom",
+      "task": "10431-choice",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-choice"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "(document.querySelector('#ts-select .forgetbox').classList.contains('on'))?'':'kept'",
+      "timeout": 4000,
+      "task": "10431-choice",
+      "why": "and the question is gone"
+    },
+    {
+      "do": "page",
+      "task": "10431-choice",
+      "timeout": 15000,
+      "why": "how smoothly the choice page draws, over three seconds",
+      "js": "(function(){var k='__ts10431choice',f=window[k];if(!f){f=window[k]={from:performance.now(),last:0,n:0,worst:0,done:''};requestAnimationFrame(function go(t){if(f.last){f.n++;f.worst=Math.max(f.worst,t-f.last);}f.last=t;if(t-f.from<3000)requestAnimationFrame(go);else f.done=Math.round(f.n/3)+' frames a second, the longest gap '+Math.round(f.worst)+' ms';});}return f.done;})()"
+    },
+    {
+      "do": "page",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].querySelector('.btn2').click();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].querySelector('.btn2').click();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].querySelector('.btn2').click();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "page",
+      "why": "a second and a half for the name box, which is inside the race menu and says no menu of its own",
+      "timeout": 15000,
+      "js": "(function(){var k='__ts5197name';window[k]=window[k]||Date.now();return Date.now()-window[k]>1500;})()"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name the box holds"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/i);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/i.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/i);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button, .menu-leave button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": "10431-esc",
+      "why": "Escape, our menu"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": "10431-esc"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===0%all.length;})[0]",
+      "side": "left",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, just inside its left edge"
+    },
+    {
+      "do": "shot",
+      "name": "tab-1",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===1%all.length;})[0]",
+      "side": "right",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, just inside its right edge"
+    },
+    {
+      "do": "shot",
+      "name": "tab-2",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===2%all.length;})[0]",
+      "side": "top",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, just inside its top edge"
+    },
+    {
+      "do": "shot",
+      "name": "tab-3",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===3%all.length;})[0]",
+      "side": "bottom",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, just inside its bottom edge"
+    },
+    {
+      "do": "shot",
+      "name": "tab-4",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===4%all.length;})[0]",
+      "side": "",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, in its middle"
+    },
+    {
+      "do": "shot",
+      "name": "tab-5",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "point",
+      "el": "[].slice.call(document.querySelectorAll('#ts-menu .group-nav button:not(.on)')).filter(function(b,i,all){return i===5%all.length;})[0]",
+      "side": "left",
+      "task": "10431-esc",
+      "timeout": 45000,
+      "why": "a tab of the top row that is not the open one, just inside its left edge"
+    },
+    {
+      "do": "shot",
+      "name": "tab-6",
+      "task": "10431-esc",
+      "why": "the arrow's tip is where the thin cross is"
+    },
+    {
+      "do": "click",
+      "hold": 100,
+      "task": "10431-esc"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.clicked()",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "that one click landed on it"
+    },
+    {
+      "do": "page",
+      "js": "window.__tsPoint.words(document.querySelector('#ts-menu .group-nav .on'))===window.__tsPoint.label?'shown':''",
+      "timeout": 4000,
+      "task": "10431-esc",
+      "why": "its page is the one shown"
+    },
+    {
+      "do": "page",
+      "task": "10431-esc",
+      "timeout": 15000,
+      "why": "how smoothly the Esc menu draws, over three seconds",
+      "js": "(function(){var k='__ts10431esc',f=window[k];if(!f){f=window[k]={from:performance.now(),last:0,n:0,worst:0,done:''};requestAnimationFrame(function go(t){if(f.last){f.n++;f.worst=Math.max(f.worst,t-f.last);}f.last=t;if(t-f.from<3000)requestAnimationFrame(go);else f.done=Math.round(f.n/3)+' frames a second, the longest gap '+Math.round(f.worst)+' ms';});}return f.done;})()"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": "10431-esc",
+      "why": "Escape closes it"
+    },
+    {
+      "do": "page",
+      "js": "window.thornswoodMenu.isOpen()?'':'shut'",
+      "timeout": 10000,
+      "task": "10431-esc"
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

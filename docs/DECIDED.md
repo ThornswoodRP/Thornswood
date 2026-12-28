@@ -527,6 +527,24 @@ link, and the old line goes.
 - **Staff is a gold button at the end of the top row.** It opens one page with
   every staff page on it, and each of those has the list of them down its left
   side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Titles, tabs, buttons and row labels are written like a book's title:**
+  Businesses and Factions, Open Now, Take All Back. A state or a value that
+  stands alone starts with a capital: Open, Cooldown 1:35, Nobody, Waiting for
+  a Master. The launcher does the same. Sentences are not, nor what
+  somebody typed, nor the name of a thing. Every page in a list has a small
+  picture beside it. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The words of the creation menu are as large as the character choice's,** 36
+  percent larger than the Esc menu's, and its boxes and buttons with them.
+  Font size and scale in Settings go on top. 27 Dec 2026, Patrick's answer C on
+  the report page, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff go to a dungeon with a button,** Teleport in Staff, Content,
+  Dungeons, which puts them outside, in front of its door. An admin's buttons
+  there are Open Now, Close Now and Shut Down, which keeps a dungeon closed
+  until staff press Open Now. Open All, Close All and Shut Down All stand over
+  the list; Reopen All lifts what Shut Down All shut and nothing else. A
+  dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 

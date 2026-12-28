@@ -293,8 +293,8 @@
       '<div class="list"></div>' +
       '<div class="line"><div class="ltag"></div><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div>' +
         '<div class="why"></div><div class="online"></div><div class="bar"><i></i></div>' +
-        '<div class="btns"><button class="btn2 main turn" type="button">Join now</button>' +
-        '<button class="btn2 other" type="button">Choose another character</button></div></div>' +
+        '<div class="btns"><button class="btn2 main turn" type="button">Join Now</button>' +
+        '<button class="btn2 other" type="button">Choose Another Character</button></div></div>' +
       /*
         A way out of this page that is not Task Manager.
 
@@ -304,15 +304,15 @@
         accident is a loading screen and a walk back to where you were.
       */
       '<div class="foot"><div class="status"></div>' +
-      '<div class="quitrow"><button class="btn2 quit" type="button">Close the game</button></div></div>' +
+      '<div class="quitrow"><button class="btn2 quit" type="button">Close the Game</button></div></div>' +
     '</div>' +
     '<div class="modal forgetbox"><div class="sheet"><div class="q"></div>' +
-      '<div class="kv"><span>This list</span><span>Removed</span><span>The server</span><span>Deleted</span></div>' +
+      '<div class="kv"><span>This List</span><span>Removed</span><span>The Server</span><span>Deleted</span></div>' +
       '<div class="lbl">Type the name</div><input class="forgetname" type="text" autocomplete="off" aria-label="Type the name">' +
       '<div class="err"></div>' +
       '<div class="row"><button class="btn2 keep" type="button">Keep</button><button class="btn2 danger forgetyes" type="button">Forget</button></div></div></div>' +
     '<div class="modal quitbox"><div class="sheet"><div class="q">Close the game?</div><div class="err"></div>' +
-      '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the game</button></div></div></div>';
+      '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the Game</button></div></div></div>';
   document.body.appendChild(root);
   var elPanel = root.querySelector('.panel');
   if (window.thornswoodThorns) window.thornswoodThorns.put(elPanel);
@@ -741,7 +741,7 @@
           card.appendChild(stats);
         }
         var acts = el('div', 'acts');
-        acts.appendChild(pickButton(i, c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make new in this slot' : 'Play', !c.banned));
+        acts.appendChild(pickButton(i, c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make New in This Slot' : 'Play', !c.banned));
         var bin = el('div', 'bin');
         bin.title = 'Forget this character';
         bin.innerHTML = BIN;
@@ -750,9 +750,9 @@
         acts.appendChild(bin);
         card.appendChild(acts);
       } else if (e.id) {
-        card.appendChild(pickButton(i, 'Make a new character', true));
+        card.appendChild(pickButton(i, 'Make a New Character', true));
       } else {
-        card.appendChild(el('div', 'make', 'Make a new character'));
+        card.appendChild(el('div', 'make', 'Make a New Character'));
         card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
       }
       // Never the choice: only a press that started on the bin (binDown above).

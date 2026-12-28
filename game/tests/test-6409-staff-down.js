@@ -401,7 +401,7 @@ w.refuseWrites = false;
     down: { left: 125000, held: true, heldBy: 'Hulda' } });
   const clock = p.doc.querySelector('.down');
   yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
-      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
+      /2:05/.test(clock.textContent) && /Held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
   p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
     down: { left: 125000, ends: 'death' } });
   const last = p.doc.querySelector('.down');

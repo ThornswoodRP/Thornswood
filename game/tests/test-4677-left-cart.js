@@ -281,7 +281,7 @@ try {
   yes('P1 the P panel is handed the carts left near you', /leftCarts:\s*\(function \(\) \{[\s\S]{0,300}cartsNear\.leftNear\(actorId\)/.test(social));
   yes('P2 and the driver is told on the pass that finds them back', /cartsBack\.back\(all\[[a-z]+\], profileOf\(all\[[a-z]+\]\)\)/.test(social));
   yes('P3 the panel shows each with a Raid cart button, never a typed word',
-      /data\.leftCarts/.test(party) && /data-do="raid" data-who="' \+ esc\(lc\.id\) \+ '">Raid cart<\/button>/.test(party));
+      /data\.leftCarts/.test(party) && /data-do="raid" data-who="' \+ esc\(lc\.id\) \+ '">Raid Cart<\/button>/.test(party));
 } catch (e) {
   fail++;
   console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
