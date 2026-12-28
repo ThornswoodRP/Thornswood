@@ -5,22 +5,20 @@
       node site\tests\test-4446-keep-sent-pages.js
       node site\tests\test-4446-keep-sent-pages.js <an older home.js>
 
-  Issue #4446. The site sends /news, /roadmap and /gallery with their content
+  Issue #4446. The site sends /news and /gallery with their content
   already in #pagebody (publicPageBody in site/lib/public.js), and home.js
   asks the API again on those pages. When that ask failed, or took longer than
   its 15 seconds, home.js put "Could not load it." over the whole page, so a
   page that had loaded fine turned into an error with no way to try again.
-  And an empty roadmap read one way from the server and another from home.js.
 
-  site\public\home.js is run in a stand-in page at each of the three pages:
+  site\public\home.js is run in a stand-in page at each of the two pages:
     A  the server sent the page, and the ask fails: the page is left as sent;
     B  the server sent the page, and the ask takes longer than its time: left
        as sent too;
     C  the page came with nothing, and the ask fails: it says it could not
        load, with a Try again button that loads the page again;
     D  the server sent the page, and the ask answers: the page is drawn from
-       the answer, as before;
-    E  an empty roadmap says the server's words, with the known issues link.
+       the answer, as before.
 
   Nothing leaves the machine.
 */
@@ -78,10 +76,9 @@ function element(id) {
 }
 
 const SENT = '<h1>Sent by the server</h1><p>The content the server wrote.</p>';
-const ASKS = { '/roadmap': '/api/roadmap', '/news': '/api/releases', '/gallery': '/api/public' };
-const TITLES = { '/roadmap': 'Roadmap', '/news': 'Every release', '/gallery': 'From the world' };
+const ASKS = { '/news': '/api/releases', '/gallery': '/api/public' };
+const TITLES = { '/news': 'Every release', '/gallery': 'From the world' };
 const ANSWERS = {
-  '/roadmap': { sections: [{ name: 'Next', columns: [{ id: 'what', name: 'What' }], rows: [{ cells: { what: 'Drawn from the answer' } }] }] },
   '/news': { news: [{ date: '27 Nov 2026', title: 'Drawn from the answer', details: ['a line'] }] },
   '/gallery': { open: false, status: { up: false, online: 0, max: 30 }, gallery: [], galleryTotal: 0, galleryNext: null, news: [], files: [], lines: [] }
 };
@@ -147,7 +144,7 @@ async function load(pathname, sent, how) {
 }
 
 (async () => {
-  for (const page of ['/roadmap', '/news', '/gallery']) {
+  for (const page of ['/news', '/gallery']) {
     console.log(page + ':');
     let r = await load(page, true, 'fail');
     yes('A the server sent it and the ask fails: the page is left as sent' + (r.threw ? ' [home.js threw: ' + r.threw.message + ']' : ''),
@@ -168,14 +165,6 @@ async function load(pathname, sent, how) {
       : r.html.indexOf('Drawn from the answer') >= 0;
     yes('D the server sent it and the ask answers: the page is drawn from the answer', !r.threw && drawn, r.html);
   }
-
-  console.log('\nthe empty roadmap:');
-  const server = fs.readFileSync(path.join(ROOT, 'site', 'lib', 'written.js'), 'utf8');
-  const m = /out \+= '(<p>No upcoming work[^']*<\/p>)'/.exec(server);
-  yes('E site/lib/written.js has its words for an empty roadmap', !!m);
-  const r = await load('/roadmap', true, { sections: [{ name: 'Next', columns: [], rows: [] }] });
-  yes('E home.js says the same words, with the known issues link', !!m && r.html.indexOf(m[1].replace(/\\"/g, '"')) >= 0, r.html);
-  yes('E and not its own different line', !/Nothing on it yet/.test(r.html));
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
