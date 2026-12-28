@@ -397,7 +397,10 @@ for (const n of ['trouble.json', 'inbox.json', 'moderation.log']) {
    for #start-here, so the site and the Discord cannot disagree.
    A page's <!-- engine-pin:<name> --> and <!-- /engine-pin:<name> --> lines
    say where scripts/release/Write-EnginePinText.ps1 writes the engine pin
-   (#5148); they are for that script, so they are left out the same way. */
+   (#5148); they are for that script, so they are left out the same way.
+   What it answers has LF line ends whatever the file has: a page is served
+   and hashed (pageSha256) as this leaves it, so one wording has one hash for
+   each switch on every machine (#10804). */
 function playRoles(play, open) {
   const list = Array.isArray(play) ? play.slice() : [];
   if (open === true && list.indexOf('Member') < 0) list.push('Member');
@@ -406,7 +409,7 @@ function playRoles(play, open) {
 
 function forMode(md, open) {
   const drop = open === true ? 'alpha' : 'open';
-  return String(md)
+  return String(md).replace(/\r\n/g, '\n')
     .replace(new RegExp('^<!-- ' + drop + ' -->[ \\t]*\\r?\\n[\\s\\S]*?^<!-- /' + drop +
                         ' -->[ \\t]*(?:\\r?\\n|$)', 'gm'), '')
     .replace(/^<!-- \/?(?:alpha|open) -->[ \t]*(?:\r?\n|$)/gm, '')
