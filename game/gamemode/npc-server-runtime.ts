@@ -758,7 +758,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           continue;
         }
         if(policies.get(id)?.stand) {
-          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          // Village coach drivers stay by their authored road stop, and somebody who gives work (#9578)
+          // where they were set; they do not roam or join combat.
           nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
           continue;
         }

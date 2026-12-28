@@ -88,6 +88,7 @@ const KEPT = {
   thornswoodAlchemyLearn: { page: ORDERS },
   thornswoodRideView: { page: PANELS },
   thornswoodDungeonView: { page: PANELS },
+  thornswoodChestGlow: { page: ORDERS },
   thornswoodKeptCharacters: { page: 'Which characters are yours' },
   thornswoodCharacterHeight: { page: ORDERS },
   thornswoodChargen: { page: 'appearance' },

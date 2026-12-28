@@ -17,7 +17,8 @@ not read, so this writes it down.
 
 WHAT IT WRITES. game\\gamemode-tables\\DUNGEON_COPY_REFS.json, which the
 server reads: {original: {tier: copy}} for every placed actor and every
-placed container in a place with copies (game/data/dungeon-tiers.json), each
+placed container in a place with copies (game/data/dungeon-tiers.json), what the
+copier adds to a place (game/data/dungeon-added.json, #10368) with them, each
 a descriptor (form id:plugin), the original in lower case. The two kinds are what a built dungeon names:
 its native actors and its chests.
 
@@ -77,7 +78,7 @@ def copies_in_plugin(last, path, name, index):
     return out
 
 
-def build(last, content, masters_dir, plugin_masters, plugin_name, table=None, policy=None):
+def build(last, content, masters_dir, plugin_masters, plugin_name, table=None, policy=None, added=None):
     """{original desc: {tier: copy desc}}, checked against the plugin. policy
     is the last plugin's, read from its file when not given."""
     own_index = len(plugin_masters)
@@ -85,7 +86,7 @@ def build(last, content, masters_dir, plugin_masters, plugin_name, table=None, p
 
     def fid_of(d):
         return content.local_fid(d, plugin_masters, plugin_name)
-    mapped = dungeon_copies.ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table, policy)
+    mapped = dungeon_copies.ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table, policy, added)
     if not mapped:
         return {}
     held = copies_in_plugin(last, own_plugins.plugin_path(masters_dir, plugin_name), plugin_name, own_index)

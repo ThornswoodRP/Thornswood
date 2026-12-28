@@ -30,10 +30,89 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-people.json":{
+  "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
+  "outfits": {
+    "ThornswoodOutfitNordicCarved": ["1cd97:Dragonborn.esm", "1cd96:Dragonborn.esm", "1cd98:Dragonborn.esm"]
+  },
+  "people": {
+    "ThornswoodDeserterStuddedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["12eb7:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13982:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13980:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["2c66f:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["1cb64:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["302ca:Skyrim.esm", 1], ["34182:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeader": {"name": "Deserter Leader", "as": "3df16:Skyrim.esm", "outfit": "57a24:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLieutenant": {"name": "Deserter Lieutenant", "as": "3df16:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["236a5:Skyrim.esm", 1]], "loot": ["deserters' ledger"]},
+    "ThornswoodArmyLieutenant": {"name": "Army Lieutenant", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodAlphaWolf": {"name": "Alpha Wolf", "as": "23abe:Skyrim.esm", "dressedAs": "91b7b5:Thornswood-Content.esp"},
+    "ThornswoodHuntingWerewolf": {"name": "Hunting Werewolf", "as": "a1981:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodFeralWerewolf": {"name": "Feral Werewolf", "as": "1e791:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodImperialRenegadeMelee1H": {"name": "Imperial Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMelee2H": {"name": "Imperial Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMissile": {"name": "Imperial Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee1H": {"name": "Renegade Mercenary", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee2H": {"name": "Renegade Mercenary", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMissile": {"name": "Renegade Mercenary", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeCaptain": {"name": "Renegade Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee1H": {"name": "Imperial Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee2H": {"name": "Imperial Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMissile": {"name": "Imperial Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee1H": {"name": "Imperial Defector", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee2H": {"name": "Imperial Defector", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMissile": {"name": "Imperial Defector", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterCaptain": {"name": "Deserter Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee1H": {"name": "Imperial Legion Soldier", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee2H": {"name": "Imperial Legion Soldier", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMissile": {"name": "Imperial Legion Soldier", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodLegionOfficer": {"name": "Imperial Legion Officer", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee1H": {"name": "Stormcloak Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee2H": {"name": "Stormcloak Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMissile": {"name": "Stormcloak Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakCommander": {"name": "Stormcloak Commander", "as": "3df16:Skyrim.esm", "outfit": "8cf6b:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee1H": {"name": "Mythic Dawn Cultist", "as": "39cfc:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13988:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee2H": {"name": "Mythic Dawn Cultist", "as": "3dec8:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMissile": {"name": "Mythic Dawn Cultist", "as": "1e770:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMage": {"name": "Mythic Dawn Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMaster": {"name": "Mythic Dawn Master", "as": "e1050:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodDremoraMelee": {"name": "Dremora", "as": "1e7af:Skyrim.esm"},
+    "ThornswoodDremoraMissile": {"name": "Dremora", "as": "25d39:Skyrim.esm"},
+    "ThornswoodDremoraWarlock": {"name": "Dremora", "as": "25d3a:Skyrim.esm"},
+    "ThornswoodDremoraLord": {"name": "Dremora Lord", "as": "16f40:Skyrim.esm"},
+    "ThornswoodMehrunesDagon": {"name": "Mehrunes Dagon", "as": "16ff8:Skyrim.esm", "outfit": "f1abf:Skyrim.esm", "carries": [["240d2:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee1H": {"name": "Boethiah Cultist", "as": "39cfc:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee2H": {"name": "Boethiah Cultist", "as": "3dec8:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMissile": {"name": "Boethiah Cultist", "as": "1e770:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMage": {"name": "Boethiah Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahPriest": {"name": "Priest of Boethiah", "as": "e1050:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["139ae:Skyrim.esm", 1]]},
+    "ThornswoodVaerminaPriest": {"name": "Priest of Vaermina", "as": "e1050:Skyrim.esm", "outfit": "341fd:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee1H": {"name": "Rogue Assassin", "as": "39cfc:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee2H": {"name": "Rogue Assassin", "as": "3dec8:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMissile": {"name": "Rogue Assassin", "as": "1e770:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinLeader": {"name": "Rogue Assassin Leader", "as": "3df16:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["139b1:Skyrim.esm", 1]]},
+    "ThornswoodThalmorJusticiarMelee1H": {"name": "Thalmor Justiciar", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorAgentMelee1H": {"name": "Thalmor Agent", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMissile": {"name": "Thalmor Justiciar", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorAgentMissile": {"name": "Thalmor Agent", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMage": {"name": "Thalmor Justiciar", "as": "2b362:Skyrim.esm"},
+    "ThornswoodThalmorAgentMage": {"name": "Thalmor Agent", "as": "2b362:Skyrim.esm"},
+    "ThornswoodCallerGhost": {"name": "The Caller's Ghost", "as": "d93a7:Skyrim.esm"}
+  }
+},
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -46,9 +125,31 @@ const STAFF_DATA = {
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all. A base with no plugin after it is one of the server's own people, by its editor id in dungeon-people.json (#9578). with, on a boss row, names the bosses that stand beside the first; the end chest waits for them all.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer|Hare)$|^DA05|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$|^MS08|^Orthorn$|^MG03Caller$|^MQ103|^dunKorvanjund|^Anska$|^DBInitiate|^DBTortureVictim|Mannequin|^Enc(Goat|Chicken|Dog)|^VerenDuleri|^Thorek|^DBContractMaluril$|^AmaundMotierre$|^Rexus$|^dunVolunruudGenealogist$|^IsabelleRolaine$|^DA02Champion$|^dunHalldirsDeadBandit|^(Swanhvir|Jesper|TeebaEi|GesturRockbreaker)$|^dunSouthfringe(SelveniNethri|PetFox)$|^dunMossMotherHunter|^dunRannLvlWarlockAssistant$|^dunFellglowJailor$|^DLC1LvlDawnguard|^Enc(Elk|Deer)(Female|Male)$",
     "kinds": {
+      "imperial-renegade": "^ThornswoodImperialRenegade",
+      "mercenary": "^ThornswoodRenegadeMercenary",
+      "imperial-deserter": "^ThornswoodImperialDeserter",
+      "imperial-defector": "^ThornswoodImperialDefector",
+      "legion": "^ThornswoodLegion",
+      "stormcloak": "^ThornswoodStormcloak",
+      "mythic-dawn": "^ThornswoodMythicDawn",
+      "boethian": "^ThornswoodBoethiah",
+      "assassin": "^ThornswoodRogueAssassin",
+      "thalmor": "^ThornswoodThalmorJusticiar",
+      "thalmor-agent": "^ThornswoodThalmorAgent",
+      "dremora": "^ThornswoodDremora",
+      "named-dremora": "dremora",
+      "sanctuary-guardian": "BrotherhoodSentry",
+      "halldir": "^dunHalldirsBoss",
+      "volunruud-boss": "^DunVolunruudBoss",
+      "southfringe-warlock": "^dunSouthfringe(Boss|Spellsword)$",
+      "vaermina": "VaerminaDevotee",
+      "dwarven": "dwarven",
+      "mudcrab": "mudcrab",
+      "horker": "horker",
+      "atronach": "atronach|familiar",
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
       "bandit": "bandit|^dunFrostmereCryptBridgeGuard$",
@@ -69,7 +170,18 @@ const STAFF_DATA = {
       "sabrecat": "sabrecat|AnimalMountainSnowPredator",
       "wisp": "wisp",
       "icewraith": "icewraith",
-      "dragon": "^dunLabyrinthianUndeadDragon$"
+      "dragon": "^dunLabyrinthianUndeadDragon$",
+      "deserter-studded": "^ThornswoodDeserterStudded",
+      "deserter-scaled": "^ThornswoodDeserterScaled",
+      "deserter-steel": "^ThornswoodDeserterSteel",
+      "deserter-leather": "^ThornswoodDeserterLeather",
+      "deserter-carved": "^ThornswoodDeserterCarved",
+      "timber-wolf": "^EncWolf_Indoor$",
+      "spriggan": "spriggan",
+      "feral-werewolf": "^ThornswoodFeralWerewolf$",
+      "frost-troll": "trollfrost",
+      "brown-bear": "^EncBear$",
+      "cave-bear": "bearcave"
     },
     "roles": {
       "missile": "missile|archer",
@@ -246,6 +358,221 @@ const STAFF_DATA = {
         "melee2h": "9192c:Skyrim.esm",
         "missile": "9192c:Skyrim.esm",
         "magic": "9192c:Skyrim.esm"
+      },
+      "deserter-studded": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterStuddedMelee1H",
+        "melee2h": "ThornswoodDeserterStuddedMelee2H",
+        "missile": "ThornswoodDeserterStuddedMissile",
+        "magic": "ThornswoodDeserterStuddedMelee1H"
+      },
+      "deserter-scaled": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterScaledMelee1H",
+        "melee2h": "ThornswoodDeserterScaledMelee2H",
+        "missile": "ThornswoodDeserterScaledMissile",
+        "magic": "ThornswoodDeserterScaledMelee1H"
+      },
+      "deserter-steel": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterSteelMelee1H",
+        "melee2h": "ThornswoodDeserterSteelMelee2H",
+        "missile": "ThornswoodDeserterSteelMissile",
+        "magic": "ThornswoodDeserterSteelMelee1H"
+      },
+      "deserter-leather": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterLeatherMelee1H",
+        "melee2h": "ThornswoodDeserterLeatherMelee2H",
+        "missile": "ThornswoodDeserterLeatherMissile",
+        "magic": "ThornswoodDeserterLeatherMelee1H"
+      },
+      "deserter-carved": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterCarvedMelee1H",
+        "melee2h": "ThornswoodDeserterCarvedMelee2H",
+        "missile": "ThornswoodDeserterCarvedMissile",
+        "magic": "ThornswoodDeserterCarvedMelee1H"
+      },
+      "timber-wolf": {
+        "word": "wolves",
+        "melee1h": "10f2a2:Skyrim.esm",
+        "melee2h": "10f2a2:Skyrim.esm",
+        "missile": "10f2a2:Skyrim.esm",
+        "magic": "10f2a2:Skyrim.esm"
+      },
+      "spriggan": {
+        "word": "spriggans",
+        "melee1h": "23ab9:Skyrim.esm",
+        "melee2h": "23ab9:Skyrim.esm",
+        "missile": "23ab9:Skyrim.esm",
+        "magic": "23ab9:Skyrim.esm"
+      },
+      "feral-werewolf": {
+        "word": "feral werewolves",
+        "melee1h": "ThornswoodFeralWerewolf",
+        "melee2h": "ThornswoodFeralWerewolf",
+        "missile": "ThornswoodFeralWerewolf",
+        "magic": "ThornswoodFeralWerewolf"
+      },
+      "imperial-renegade": {
+        "word": "Imperial renegades",
+        "melee1h": "ThornswoodImperialRenegadeMelee1H",
+        "melee2h": "ThornswoodImperialRenegadeMelee2H",
+        "missile": "ThornswoodImperialRenegadeMissile",
+        "magic": "ThornswoodImperialRenegadeMelee1H"
+      },
+      "mercenary": {
+        "word": "mercenaries",
+        "melee1h": "ThornswoodRenegadeMercenaryMelee1H",
+        "melee2h": "ThornswoodRenegadeMercenaryMelee2H",
+        "missile": "ThornswoodRenegadeMercenaryMissile",
+        "magic": "ThornswoodRenegadeMercenaryMelee1H"
+      },
+      "imperial-deserter": {
+        "word": "Imperial deserters",
+        "melee1h": "ThornswoodImperialDeserterMelee1H",
+        "melee2h": "ThornswoodImperialDeserterMelee2H",
+        "missile": "ThornswoodImperialDeserterMissile",
+        "magic": "ThornswoodImperialDeserterMelee1H"
+      },
+      "imperial-defector": {
+        "word": "Imperial defectors",
+        "melee1h": "ThornswoodImperialDefectorMelee1H",
+        "melee2h": "ThornswoodImperialDefectorMelee2H",
+        "missile": "ThornswoodImperialDefectorMissile",
+        "magic": "ThornswoodImperialDefectorMelee1H"
+      },
+      "legion": {
+        "word": "Imperial Legion soldiers",
+        "melee1h": "ThornswoodLegionSoldierMelee1H",
+        "melee2h": "ThornswoodLegionSoldierMelee2H",
+        "missile": "ThornswoodLegionSoldierMissile",
+        "magic": "ThornswoodLegionSoldierMelee1H"
+      },
+      "stormcloak": {
+        "word": "Stormcloak renegades",
+        "melee1h": "ThornswoodStormcloakRenegadeMelee1H",
+        "melee2h": "ThornswoodStormcloakRenegadeMelee2H",
+        "missile": "ThornswoodStormcloakRenegadeMissile",
+        "magic": "ThornswoodStormcloakRenegadeMelee1H"
+      },
+      "mythic-dawn": {
+        "word": "Mythic Dawn cultists",
+        "melee1h": "ThornswoodMythicDawnMelee1H",
+        "melee2h": "ThornswoodMythicDawnMelee2H",
+        "missile": "ThornswoodMythicDawnMissile",
+        "magic": "ThornswoodMythicDawnMage"
+      },
+      "boethian": {
+        "word": "Boethiah cultists",
+        "melee1h": "ThornswoodBoethiahCultistMelee1H",
+        "melee2h": "ThornswoodBoethiahCultistMelee2H",
+        "missile": "ThornswoodBoethiahCultistMissile",
+        "magic": "ThornswoodBoethiahCultistMage"
+      },
+      "assassin": {
+        "word": "rogue assassins",
+        "melee1h": "ThornswoodRogueAssassinMelee1H",
+        "melee2h": "ThornswoodRogueAssassinMelee2H",
+        "missile": "ThornswoodRogueAssassinMissile",
+        "magic": "ThornswoodRogueAssassinMelee1H"
+      },
+      "thalmor": {
+        "word": "Thalmor Justiciars",
+        "melee1h": "ThornswoodThalmorJusticiarMelee1H",
+        "melee2h": "ThornswoodThalmorJusticiarMelee1H",
+        "missile": "ThornswoodThalmorJusticiarMissile",
+        "magic": "ThornswoodThalmorJusticiarMage"
+      },
+      "thalmor-agent": {
+        "word": "Thalmor agents",
+        "melee1h": "ThornswoodThalmorAgentMelee1H",
+        "melee2h": "ThornswoodThalmorAgentMelee1H",
+        "missile": "ThornswoodThalmorAgentMissile",
+        "magic": "ThornswoodThalmorAgentMage"
+      },
+      "dremora": {
+        "word": "Dremora",
+        "melee1h": "ThornswoodDremoraMelee",
+        "melee2h": "ThornswoodDremoraMelee",
+        "missile": "ThornswoodDremoraMissile",
+        "magic": "ThornswoodDremoraWarlock"
+      },
+      "vaermina": {
+        "word": "Vaermina cultists",
+        "melee1h": "9ddcd:Skyrim.esm",
+        "melee2h": "9ddcd:Skyrim.esm",
+        "missile": "9ddcd:Skyrim.esm",
+        "magic": "9ddcd:Skyrim.esm",
+        "ambush": {
+          "melee1h": "9ddd2:Skyrim.esm",
+          "melee2h": "9ddd2:Skyrim.esm",
+          "missile": "9ddd2:Skyrim.esm",
+          "magic": "9ddd2:Skyrim.esm"
+        }
+      },
+      "dwarven": {
+        "word": "Dwarven automatons",
+        "melee1h": "10ec92:Skyrim.esm",
+        "melee2h": "10ec92:Skyrim.esm",
+        "missile": "10ec91:Skyrim.esm",
+        "magic": "10ec91:Skyrim.esm",
+        "ambush": {
+          "melee1h": "10ee51:Skyrim.esm",
+          "melee2h": "10ee51:Skyrim.esm",
+          "missile": "10ee4d:Skyrim.esm",
+          "magic": "10ee4d:Skyrim.esm"
+        }
+      },
+      "chaurus": {
+        "word": "chaurus",
+        "melee1h": "1fa28:Skyrim.esm",
+        "melee2h": "1fa28:Skyrim.esm",
+        "missile": "1fa28:Skyrim.esm",
+        "magic": "1fa28:Skyrim.esm"
+      },
+      "mudcrab": {
+        "word": "mudcrabs",
+        "melee1h": "8cacc:Skyrim.esm",
+        "melee2h": "8cacc:Skyrim.esm",
+        "missile": "8cacc:Skyrim.esm",
+        "magic": "8cacc:Skyrim.esm"
+      },
+      "horker": {
+        "word": "horkers",
+        "melee1h": "23ab1:Skyrim.esm",
+        "melee2h": "23ab1:Skyrim.esm",
+        "missile": "23ab1:Skyrim.esm",
+        "magic": "23ab1:Skyrim.esm"
+      },
+      "atronach": {
+        "word": "flame atronachs",
+        "melee1h": "23aa6:Skyrim.esm",
+        "melee2h": "23aa6:Skyrim.esm",
+        "missile": "23aa6:Skyrim.esm",
+        "magic": "23aa6:Skyrim.esm"
+      },
+      "frost-troll": {
+        "word": "frost trolls",
+        "melee1h": "23abb:Skyrim.esm",
+        "melee2h": "23abb:Skyrim.esm",
+        "missile": "23abb:Skyrim.esm",
+        "magic": "23abb:Skyrim.esm"
+      },
+      "brown-bear": {
+        "word": "bears",
+        "melee1h": "23a8a:Skyrim.esm",
+        "melee2h": "23a8a:Skyrim.esm",
+        "missile": "23a8a:Skyrim.esm",
+        "magic": "23a8a:Skyrim.esm"
+      },
+      "cave-bear": {
+        "word": "cave bears",
+        "melee1h": "23a8b:Skyrim.esm",
+        "melee2h": "23a8b:Skyrim.esm",
+        "missile": "23a8b:Skyrim.esm",
+        "magic": "23a8b:Skyrim.esm"
       }
     },
     "endChestLock": {
@@ -300,6 +627,12 @@ const STAFF_DATA = {
           "spider",
           "skeever"
         ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a giant frostbite spider",
+          "base": "23aab:Skyrim.esm"
+        }
       }
     },
     {
@@ -1053,6 +1386,9 @@ const STAFF_DATA = {
           "ambush": "b7989:Skyrim.esm",
           "species": "draugr"
         }
+      },
+      "joins": {
+        "5": ["draugr", "spider"]
       }
     },
     {
@@ -1066,7 +1402,10 @@ const STAFF_DATA = {
         "15208:Skyrim.esm",
         "25e24:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Raldbthar",
@@ -1079,13 +1418,20 @@ const STAFF_DATA = {
         "15257:Skyrim.esm",
         "78124:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Mzinchaleft",
       "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
       "location": "19280:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1093,7 +1439,104 @@ const STAFF_DATA = {
         "be46a:Skyrim.esm",
         "58663:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e51:Skyrim.esm": {
+          "room": "1523d:Skyrim.esm",
+          "pos": [
+            261.5511779785156,
+            -1025.77783203125,
+            0.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "58e24:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from Blackreach, which comes up beside the end chest; inside, it leads down to Blackreach"
+        },
+        "bfef6:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from the hillside, which comes down beside the end chest; inside, it leads up and out"
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "374000",
+          "cells": {
+            "1523d:Skyrim.esm": "374000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "374001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "374002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "378000",
+          "cells": {
+            "1523d:Skyrim.esm": "378000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "378001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "378002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "37c000",
+          "cells": {
+            "1523d:Skyrim.esm": "37c000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "37c001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "37c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "warlock",
+          "skeleton",
+          "ghost"
+        ],
+        "4": [
+          "falmer",
+          "dwarven",
+          "chaurus"
+        ],
+        "5": [
+          "falmer",
+          "bandit",
+          "dwarven",
+          "chaurus"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a Dwarven centurion",
+          "base": "10fce6:Skyrim.esm",
+          "ambush": "10fce7:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "172b4:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A chest near the front of the ruin. The end chest is the one beside the centurion, in the last room."
+        },
+        "bfd61:Skyrim.esm": {
+          "base": "20659:Skyrim.esm",
+          "why": "The Falmer's chest halfway down. The end chest is the one beside the centurion, in the last room."
+        }
+      }
     },
     {
       "name": "Dead Men's Respite",
@@ -1324,14 +1767,82 @@ const STAFF_DATA = {
     {
       "name": "Nightcaller Temple",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "192b9:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
         "9aa4a:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "17081:Skyrim.esm": {
+          "room": "9aa4a:Skyrim.esm",
+          "pos": [
+            4701.27685546875,
+            -157.0880126953125,
+            -649.0882568359375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.785398006439209
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3bc000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3bc000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3c0000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3c4000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "vaermina"
+        ],
+        "3": [
+          "vaermina"
+        ],
+        "4": [
+          "vaermina"
+        ],
+        "5": [
+          "orc",
+          "vaermina",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "3": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "4": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        }
+      }
     },
     {
       "name": "Volkihar Ruins",
@@ -1347,7 +1858,10 @@ const STAFF_DATA = {
         "Volkihar Clan",
         "Dawnguard"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["skeleton", "vampire"]
+      }
     },
     {
       "name": "Dustman's Cairn",
@@ -1449,25 +1963,89 @@ const STAFF_DATA = {
       "cells": [
         "15239:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock"]
+      }
     },
     {
       "name": "Hob's Fall Cave",
       "hold": "Winterhold",
+      "design": "The designer's hold list, #9584",
       "location": "19198:Skyrim.esm",
       "tiers": [
+        2,
+        3,
         5
       ],
       "cells": [
         "1525f:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e09:Skyrim.esm": {
+          "room": "1525f:Skyrim.esm",
+          "pos": [
+            2481.666259765625,
+            899.5316772460938,
+            7646.185546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4207881689071655
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3c8000",
+          "cells": {
+            "1525f:Skyrim.esm": "3c8000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3cc000",
+          "cells": {
+            "1525f:Skyrim.esm": "3cc000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "icewraith"
+        ],
+        "3": [
+          "skeleton",
+          "icewraith",
+          "warlock"
+        ],
+        "5": [
+          "warlock",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
     },
     {
       "name": "Korvanjund",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "19261:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1475,7 +2053,94 @@ const STAFF_DATA = {
         "2954c:Skyrim.esm",
         "2954d:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15d85:Skyrim.esm": {
+          "room": "152a1:Skyrim.esm",
+          "pos": [
+            -255.9997100830078,
+            -5952.0,
+            608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "380000",
+          "cells": {
+            "152a1:Skyrim.esm": "380000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "380001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "380002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "384000",
+          "cells": {
+            "152a1:Skyrim.esm": "384000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "384001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "384002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "388000",
+          "cells": {
+            "152a1:Skyrim.esm": "388000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "388001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "388002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "38c000",
+          "cells": {
+            "152a1:Skyrim.esm": "38c000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "38c001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "38c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr"
+        ],
+        "4": [
+          "stormcloak"
+        ],
+        "5": [
+          "draugr"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a Stormcloak commander",
+          "base": "ThornswoodStormcloakCommander"
+        }
+      }
     },
     {
       "name": "Graywinter Watch",
@@ -2000,10 +2665,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ],
         "4": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ]
       },
       "bosses": {
@@ -2081,10 +2748,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "deserter-studded"
         ],
         "4": [
           "bandit",
+          "deserter-scaled",
           "wolf"
         ]
       },
@@ -3012,17 +3681,17 @@ const STAFF_DATA = {
       },
       "enemies": {
         "1": [
-          "bandit"
+          "deserter-studded"
         ],
         "2": [
-          "bandit"
+          "deserter-scaled",
+          "stormcloak"
         ]
       },
       "bosses": {
         "2": {
-          "word": "a bandit chief",
-          "base": "3df17:Skyrim.esm",
-          "ambush": "f31e2:Skyrim.esm"
+          "word": "a deserter leader",
+          "base": "ThornswoodDeserterLeader"
         }
       }
     },
@@ -3047,14 +3716,2217 @@ const STAFF_DATA = {
     {
       "name": "White River Watch",
       "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
       "location": "192c5:Skyrim.esm",
       "tiers": [
-        1
+        1,
+        2,
+        3
       ],
       "cells": [
         "151f9:Skyrim.esm"
       ],
-      "copies": {}
+      "holds": {
+        "1": [
+          5,
+          7
+        ],
+        "2": [
+          8,
+          12
+        ],
+        "3": [
+          10,
+          14
+        ]
+      },
+      "waysIn": {
+        "15ed2:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "pos": [
+            2700.36328125,
+            -1967.7919921875,
+            -225.94552612304688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.10000002384185791
+          ]
+        }
+      },
+      "waysOut": {
+        "1c3df:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "why": "the door on the overlook opens beside the upper chamber, where the leaders and the end chest are; inside, it leads out to the overlook"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "32c000",
+          "cells": {
+            "151f9:Skyrim.esm": "32c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "330000",
+          "cells": {
+            "151f9:Skyrim.esm": "330000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "86a88:Skyrim.esm": "the bandits' caged wolf, no deserter",
+        "1c401:Skyrim.esm": "Ulfr the Blind, one of Skyrim's named people, whom the NPC catalogue takes out of every tier by his name",
+        "e166a:Skyrim.esm": "a bandit who lies dead in the watch"
+      },
+      "enemies": {
+        "1": [
+          "deserter-studded"
+        ],
+        "2": [
+          "deserter-scaled"
+        ],
+        "3": [
+          "deserter-scaled",
+          "deserter-carved",
+          "deserter-leather",
+          "deserter-steel",
+          "deserter-studded"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a pair of deserter leaders",
+          "base": "ThornswoodDeserterLeader",
+          "with": [
+            {
+              "base": "ThornswoodDeserterLeader"
+            }
+          ]
+        },
+        "3": {
+          "word": "a deserter lieutenant and a sergeant",
+          "base": "ThornswoodDeserterLieutenant",
+          "with": [
+            {
+              "base": "ThornswoodDeserterSergeant"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "1": {"urn": [1, 3], "chest": [3, 7], "end": [6, 10], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace"], ["studded armor"]], "body": {"things": 2, "gold": [1, 5], "of": ["skull", "iron dagger", "studded armor", "lockpick"]}},
+        "2": {"urn": [3, 6], "chest": [6, 10], "end": [11, 20], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]], "body": {"things": 4, "gold": [4, 9], "of": ["skull", "iron dagger", "lockpick", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]}},
+        "3": {"urn": [5, 9], "chest": [6, 12], "end": [15, 35], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]], "body": {"things": 5, "gold": [6, 10], "of": ["skull", "iron dagger", "lockpick", "Ancient Nord Sword", "Ancient Nord Arrow", "studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]}}
+      },
+      "endChestLock": {
+        "1": 1
+      }
+    },
+    {
+      "name": "Bloated Man's Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "18eef:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1fae2:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          6,
+          6
+        ],
+        "3": [
+          6,
+          6
+        ],
+        "4": [
+          3,
+          5
+        ]
+      },
+      "waysIn": {
+        "1bb3a:Skyrim.esm": {
+          "room": "1fae2:Skyrim.esm",
+          "pos": [
+            1912.2391357421875,
+            -2625.857666015625,
+            1774.46044921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7999942302703857
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "334000",
+          "cells": {
+            "1fae2:Skyrim.esm": "334000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "338000",
+          "cells": {
+            "1fae2:Skyrim.esm": "338000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "85535:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85536:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85538:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85539:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552d:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552f:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85529:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a4e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a52:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a53:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a55:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on"
+      },
+      "plainChests": {
+        "f99cc:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "a second boss chest of Skyrim's; the designer's list has one final chest, which is 9530b:Skyrim.esm"
+        }
+      },
+      "enemies": {
+        "2": [
+          "timber-wolf"
+        ],
+        "3": [
+          "timber-wolf",
+          "timber-wolf",
+          "spriggan",
+          "timber-wolf",
+          "timber-wolf"
+        ],
+        "4": [
+          "feral-werewolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an alpha wolf",
+          "base": "ThornswoodAlphaWolf"
+        },
+        "3": {
+          "word": "a hunting werewolf",
+          "base": "ThornswoodHuntingWerewolf"
+        },
+        "4": {
+          "word": "a feral werewolf and a spriggan",
+          "base": "ThornswoodFeralWerewolf",
+          "with": [
+            {
+              "base": "23ab9:Skyrim.esm"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "2": {"urn": [2, 4], "chest": [5, 10], "end": [11, 25], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel sword", "steel war axe", "steel dagger"]], "common": ["wolf pelt", "leather", "leather strip", "iron arrow", "iron ore", "iron ingot"], "chances": [[0.05, ["silver sword", "silver greatsword"]]]},
+        "3": {"urn": [4, 6], "chest": [5, 10], "end": [25, 50], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "silver sword", "silver greatsword"]], "common": ["wolf pelt", "werewolf pelt", "leather", "leather strip", "iron arrow", "steel arrow", "lockpick"], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}},
+        "4": {"urn": [10, 25], "chest": [30, 60], "end": [70, 150], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel armor", "steel helmet"], ["silver sword", "silver greatsword"]], "common": ["silver ingot", "wolf pelt", "werewolf pelt", "leather", "leather strip", "steel arrow", "lockpick"], "chances": [[0.33, ["spell tome", "silver ingot", "greater soul gem"]]], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}}
+      }
+    },
+    {
+      "name": "Halted Stream Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19193:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "43fab:Skyrim.esm"
+      ],
+      "copies": {},
+      "enemies": {
+        "2": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Silent Moons Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "192a9:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15211:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15ea0:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            -704.0,
+            -160.0,
+            479.3550109863281
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        },
+        "53f99:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            1386.569580078125,
+            -1471.331298828125,
+            74.19436645507812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "33c000",
+          "cells": {
+            "15211:Skyrim.esm": "33c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-renegade"
+        ],
+        "3": [
+          "imperial-renegade",
+          "mercenary"
+        ]
+      },
+      "bossChest": {
+        "ref": "5403c:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      },
+      "bosses": {
+        "2": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        },
+        "3": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        }
+      }
+    },
+    {
+      "name": "Swindler's Den",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "18ee2:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "41777:Skyrim.esm"
+      ],
+      "waysIn": {
+        "42477:Skyrim.esm": {
+          "room": "41777:Skyrim.esm",
+          "pos": [
+            1444.3255615234375,
+            -1664.4248046875,
+            1958.389892578125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "340000",
+          "cells": {
+            "41777:Skyrim.esm": "340000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-deserter"
+        ],
+        "3": [
+          "imperial-deserter",
+          "imperial-defector"
+        ]
+      },
+      "bossRef": "42469:Skyrim.esm",
+      "bosses": {
+        "2": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        },
+        "3": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        }
+      }
+    },
+    {
+      "name": "Rannveig's Fast",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19290:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15229:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e71:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "pos": [
+            -1984.4560546875,
+            1600.232421875,
+            64.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "104191:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "why": "the back door from the lowest hall, beside the warlock; inside, it leads out to the hillside"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "344000",
+          "cells": {
+            "15229:Skyrim.esm": "344000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "348000",
+          "cells": {
+            "15229:Skyrim.esm": "348000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "34c000",
+          "cells": {
+            "15229:Skyrim.esm": "34c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "ghost",
+          "warlock"
+        ],
+        "4": [
+          "draugr",
+          "spider",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Moldering Ruins",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "3cfd:Dawnguard.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "285d:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2801:Dawnguard.esm": {
+          "room": "285d:Dawnguard.esm",
+          "pos": [
+            3548.962646484375,
+            5989.5947265625,
+            7445.41064453125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "350000",
+          "cells": {
+            "285d:Dawnguard.esm": "350000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Fellglow Keep",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19177:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15283:Skyrim.esm",
+        "3ff10:Skyrim.esm"
+      ],
+      "waysIn": {
+        "71aa3:Skyrim.esm": {
+          "room": "15283:Skyrim.esm",
+          "pos": [
+            -1146.9998779296875,
+            -230.9998779296875,
+            369.7230529785156
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "waysOut": {
+        "71ae6:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the keep's front door, which opens into the middle floor past the cellars; inside, it leads out to the courtyard"
+        },
+        "71c05:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the same front door once a quest of Skyrim's locks it"
+        },
+        "c9e20:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the way down from the ring chamber, which nobody reaches: both doors up to it start switched off, and rubble stands in the hall"
+        },
+        "c9e21:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the other way down from the ring chamber"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "354000",
+          "cells": {
+            "15283:Skyrim.esm": "354000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "358000",
+          "cells": {
+            "15283:Skyrim.esm": "358000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "35c000",
+          "cells": {
+            "15283:Skyrim.esm": "35c000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "ghost",
+          "skeever"
+        ],
+        "2": [
+          "ghost",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "warlock",
+          "atronach"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a ghost of the Caller",
+          "base": "ThornswoodCallerGhost"
+        }
+      }
+    },
+    {
+      "name": "Darkshade",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "1915e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15296:Skyrim.esm"
+      ],
+      "waysIn": {
+        "b6048:Skyrim.esm": {
+          "room": "15296:Skyrim.esm",
+          "pos": [
+            -2023.90283203125,
+            3572.53125,
+            -1652.1455078125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0799930095672607
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "360000",
+          "cells": {
+            "15296:Skyrim.esm": "360000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "364000",
+          "cells": {
+            "15296:Skyrim.esm": "364000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Ustengrav",
+      "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
+      "location": "192bf:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "270ab:Skyrim.esm",
+        "152aa:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d7b:Skyrim.esm": {
+          "room": "270ab:Skyrim.esm",
+          "pos": [
+            -4358.294921875,
+            2150.989990234375,
+            505.8401184082031
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "368000",
+          "cells": {
+            "270ab:Skyrim.esm": "368000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "368001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "36c000",
+          "cells": {
+            "270ab:Skyrim.esm": "36c000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "36c001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "370000",
+          "cells": {
+            "270ab:Skyrim.esm": "370000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "370001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "bandit"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Shrine of Mehrunes Dagon",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "240e6:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "2529e:Skyrim.esm"
+      ],
+      "waysIn": {
+        "240ec:Skyrim.esm": {
+          "room": "2529e:Skyrim.esm",
+          "pos": [
+            -128.0,
+            -154.09228515625,
+            63.999996185302734
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "390000",
+          "cells": {
+            "2529e:Skyrim.esm": "390000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "394000",
+          "cells": {
+            "2529e:Skyrim.esm": "394000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "398000",
+          "cells": {
+            "2529e:Skyrim.esm": "398000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "mythic-dawn"
+        ],
+        "3": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "4": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "5": [
+          "dremora",
+          "mythic-dawn"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a Mythic Dawn master",
+          "base": "ThornswoodMythicDawnMaster"
+        },
+        "3": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "4": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "5": {
+          "word": "Mehrunes Dagon",
+          "base": "ThornswoodMehrunesDagon"
+        }
+      },
+      "opened": {
+        "240ec:Skyrim.esm": "The shrine's only door, which Skyrim keeps locked with a key only its own quest gives, so nobody could get in (#9584)."
+      }
+    },
+    {
+      "name": "Wreck of the Brinehammer",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a0:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "94322:Skyrim.esm"
+      ],
+      "waysIn": {
+        "56c25:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            2893.450439453125,
+            964.257080078125,
+            10514.337890625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.4831936359405518
+          ]
+        },
+        "94483:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1500.612548828125,
+            2519.28369140625,
+            10611.5751953125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499977350234985
+          ]
+        },
+        "94bd0:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1326.194580078125,
+            2366.227783203125,
+            10511.23046875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499982714653015
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "39c000",
+          "cells": {
+            "94322:Skyrim.esm": "39c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3a0000",
+          "cells": {
+            "94322:Skyrim.esm": "3a0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "mudcrab"
+        ],
+        "2": [
+          "mudcrab",
+          "skeever"
+        ],
+        "3": [
+          "mudcrab",
+          "skeever",
+          "horker"
+        ]
+      },
+      "bossChest": {
+        "ref": "95648:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      }
+    },
+    {
+      "name": "High Gate Ruins",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19195:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15262:Skyrim.esm",
+        "2f83e:Skyrim.esm",
+        "2f83d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e03:Skyrim.esm": {
+          "room": "15262:Skyrim.esm",
+          "pos": [
+            252.36541748046875,
+            -560.2540893554688,
+            0.00018310546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            5.960465188081798e-08
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3a4000",
+          "cells": {
+            "15262:Skyrim.esm": "3a4000:Thornswood-Content.esp",
+            "2f83e:Skyrim.esm": "3a4001:Thornswood-Content.esp",
+            "2f83d:Skyrim.esm": "3a4002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Dawnstar Sanctuary",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19429:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "193ee:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1951a:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "pos": [
+            1938.9210205078125,
+            2220.873046875,
+            6272.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.3207966089248657
+          ]
+        }
+      },
+      "waysOut": {
+        "84b2d:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "why": "the hole in the roof that a quest of Skyrim's opens; inside, it leads out to the hill"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3a8000",
+          "cells": {
+            "193ee:Skyrim.esm": "3a8000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3ac000",
+          "cells": {
+            "193ee:Skyrim.esm": "3ac000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3b0000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3b4000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "assassin"
+        ],
+        "3": [
+          "assassin",
+          "legion"
+        ],
+        "4": [
+          "assassin",
+          "legion",
+          "thalmor"
+        ],
+        "5": [
+          "assassin",
+          "legion",
+          "thalmor",
+          "deserter-scaled"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "3": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "4": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        },
+        "5": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        }
+      },
+      "plainChests": {
+        "e8a68:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest off the main hall. The end chest is the one Skyrim marks."
+        }
+      },
+      "opened": {
+        "1951a:Skyrim.esm": "The Black Door, the sanctuary's way in from the shore, which Skyrim keeps switched off until its own quest opens it (#9584)."
+      },
+      "takenOut": {
+        "19517:Skyrim.esm": "The talking Black Door that stands in the same place until Skyrim's quest swaps it for the door that opens (#9584)."
+      }
+    },
+    {
+      "name": "Yngvild",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192ca:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "151f4:Skyrim.esm",
+        "227b9:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15edc:Skyrim.esm": {
+          "room": "151f4:Skyrim.esm",
+          "pos": [
+            -9174.9697265625,
+            5314.74267578125,
+            3526.3828125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415908336639404
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3b8000",
+          "cells": {
+            "151f4:Skyrim.esm": "3b8000:Thornswood-Content.esp",
+            "227b9:Skyrim.esm": "3b8001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "skeever",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Duskglow Crevice",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19172:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "15290:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          28,
+          28
+        ]
+      },
+      "copies": {},
+      "enemies": {
+        "2": [
+          "skeever"
+        ]
+      }
+    },
+    {
+      "name": "Irkngthand",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "1919d:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "52cb5:Skyrim.esm",
+        "7614c:Skyrim.esm",
+        "527f2:Skyrim.esm"
+      ],
+      "waysIn": {
+        "60777:Skyrim.esm": {
+          "room": "52cb5:Skyrim.esm",
+          "pos": [
+            -12977.3203125,
+            -9235.623046875,
+            -8608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707964897155762
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3d0000",
+          "cells": {
+            "52cb5:Skyrim.esm": "3d0000:Thornswood-Content.esp",
+            "7614c:Skyrim.esm": "3d0001:Thornswood-Content.esp",
+            "527f2:Skyrim.esm": "3d0002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit",
+          "skeever"
+        ],
+        "3": [
+          "dwarven",
+          "falmer",
+          "spider"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a Falmer warlord",
+          "base": "3e082:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "bb1c6:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "The bandits' chest near the way in. The end chest is the one in the last hall."
+        },
+        "c745a:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A side chest of the last hall, which holds the end chest too."
+        }
+      },
+      "opened": {
+        "60777:Skyrim.esm": "The ruin's front door, which Skyrim keeps locked with no key until a quest of the Thieves Guild (#9584)."
+      }
+    },
+    {
+      "name": "Shrouded Grove",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a6:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15215:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e9a:Skyrim.esm": {
+          "room": "15215:Skyrim.esm",
+          "pos": [
+            -305.9479675292969,
+            -154.39089965820312,
+            -215.06069946289062
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3d4000",
+          "cells": {
+            "15215:Skyrim.esm": "3d4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3d8000",
+          "cells": {
+            "15215:Skyrim.esm": "3d8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "timber-wolf",
+          "cave-bear"
+        ],
+        "3": [
+          "spriggan",
+          "cave-bear",
+          "timber-wolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a spriggan",
+          "base": "23ab9:Skyrim.esm"
+        },
+        "3": {
+          "word": "a spriggan matron",
+          "base": "f3905:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Volunruud",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192c3:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "151fb:Skyrim.esm",
+        "2031a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e05:Skyrim.esm": {
+          "room": "151fb:Skyrim.esm",
+          "pos": [
+            718.6843872070312,
+            -4099.095703125,
+            330.98468017578125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.30840253829956055
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3dc000",
+          "cells": {
+            "151fb:Skyrim.esm": "3dc000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3dc001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3e0000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e0000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e0001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3e4000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e4000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e4001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Rockwallow Mine",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "2e770:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "2e760:Skyrim.esm"
+      ],
+      "waysIn": {
+        "2e762:Skyrim.esm": {
+          "room": "2e760:Skyrim.esm",
+          "pos": [
+            -672.6660766601562,
+            843.6467895507812,
+            44.95587158203125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            2.356194496154785
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3e8000",
+          "cells": {
+            "2e760:Skyrim.esm": "3e8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "orc"
+        ],
+        "2": [
+          "orc"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an orc chief",
+          "base": "e8b1f:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Lost Valkygg",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1cdd3:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1d437:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "pos": [
+            -7570.88916015625,
+            45654.32421875,
+            4091.264404296875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            9.5367431640625e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "1d43b:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "why": "the lower door, below the last hall; inside, it leads out"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3ec000",
+          "cells": {
+            "1cdd3:Skyrim.esm": "3ec000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Southfringe Sanctum",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1914c:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "20bfe:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d6b:Skyrim.esm": {
+          "room": "20bfe:Skyrim.esm",
+          "pos": [
+            144791.0625,
+            -68095.3828125,
+            9521.9970703125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4499984979629517
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3f0000",
+          "cells": {
+            "20bfe:Skyrim.esm": "3f0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "North Skybound Watch",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "4b679:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "47817:Skyrim.esm"
+      ],
+      "waysIn": {
+        "485a6:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            -3008.153564453125,
+            -12130.2978515625,
+            -641.8363647460938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.541595220565796
+          ]
+        },
+        "49056:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            0.0,
+            1504.0,
+            256.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            3.092390775680542
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3f4000",
+          "cells": {
+            "47817:Skyrim.esm": "3f4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3f8000",
+          "cells": {
+            "47817:Skyrim.esm": "3f8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit",
+          "warlock"
+        ],
+        "3": [
+          "bandit",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Greywater Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1918c:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "1526b:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15df1:Skyrim.esm": {
+          "room": "1526b:Skyrim.esm",
+          "pos": [
+            -1311.1575927734375,
+            1177.9730224609375,
+            -223.85482788085938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.851593017578125
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3fc000",
+          "cells": {
+            "1526b:Skyrim.esm": "3fc000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "400000",
+          "cells": {
+            "1526b:Skyrim.esm": "400000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ]
+      }
+    },
+    {
+      "name": "Bloodlet Throne",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "16f85:Skyrim.esm",
+      "tiers": [
+        3,
+        4
+      ],
+      "cells": [
+        "16ea1:Skyrim.esm"
+      ],
+      "waysIn": {
+        "16eb1:Skyrim.esm": {
+          "room": "16ea1:Skyrim.esm",
+          "pos": [
+            1023.8604736328125,
+            -1890.3897705078125,
+            1032.9853515625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.04159554839134216
+          ]
+        }
+      },
+      "copies": {
+        "4": {
+          "first": "404000",
+          "cells": {
+            "16ea1:Skyrim.esm": "404000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "3": [
+          "vampire",
+          "warlock"
+        ],
+        "4": [
+          "vampire",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Bonechill Passage",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "fda46:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "3538d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "5fc0e:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            31.817317962646484,
+            513.9214477539062,
+            -98.98882293701172
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "5fc1f:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            -5094.33544921875,
+            1056.43212890625,
+            1356.826416015625
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.1373989582061768
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "408000",
+          "cells": {
+            "3538d:Skyrim.esm": "408000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "40c000",
+          "cells": {
+            "3538d:Skyrim.esm": "40c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ],
+        "4": [
+          "icewraith",
+          "bear",
+          "sabrecat",
+          "frost-troll"
+        ]
+      }
+    },
+    {
+      "name": "Halldir's Cairn",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "19192:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15265:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dfd:Skyrim.esm": {
+          "room": "15265:Skyrim.esm",
+          "pos": [
+            -736.0,
+            1935.8232421875,
+            -513.4904174804688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0999960899353027
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "410000",
+          "cells": {
+            "15265:Skyrim.esm": "410000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "414000",
+          "cells": {
+            "15265:Skyrim.esm": "414000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "418000",
+          "cells": {
+            "15265:Skyrim.esm": "418000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "4": {
+          "word": "a wispmother and Halldir's ghost",
+          "base": "64b1c:Skyrim.esm",
+          "with": [
+            {
+              "base": "23abd:Skyrim.esm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Knifepoint Ridge",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "8e1b7:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "79f9f:Skyrim.esm"
+      ],
+      "waysIn": {
+        "7a1b4:Skyrim.esm": {
+          "room": "79f9f:Skyrim.esm",
+          "pos": [
+            808.6287841796875,
+            4646.8486328125,
+            7386.4453125
+          ],
+          "rot": [
+            -1.4993993602274713e-08,
+            -9.03258410289709e-07,
+            1.5873947143554688
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "41c000",
+          "cells": {
+            "79f9f:Skyrim.esm": "41c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "420000",
+          "cells": {
+            "79f9f:Skyrim.esm": "420000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "424000",
+          "cells": {
+            "79f9f:Skyrim.esm": "424000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "boethian"
+        ],
+        "2": [
+          "boethian"
+        ],
+        "3": [
+          "boethian"
+        ],
+        "4": [
+          "boethian"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "3": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "4": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        }
+      },
+      "plainChests": {
+        "a162e:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest on the way in. The end chest is the one Skyrim marks, beside the boss."
+        }
+      }
+    },
+    {
+      "name": "Moss Mother Cavern",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1927e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1e49d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e4d:Skyrim.esm": {
+          "room": "1e49d:Skyrim.esm",
+          "pos": [
+            -55545.29296875,
+            -51327.0234375,
+            2419.02294921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.9840517640113831
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "428000",
+          "cells": {
+            "1e49d:Skyrim.esm": "428000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "42c000",
+          "cells": {
+            "1e49d:Skyrim.esm": "42c000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "430000",
+          "cells": {
+            "1e49d:Skyrim.esm": "430000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "brown-bear"
+        ],
+        "3": [
+          "brown-bear",
+          "cave-bear"
+        ],
+        "4": [
+          "cave-bear",
+          "brown-bear"
+        ]
+      }
+    },
+    {
+      "name": "Ancestor Glade",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "3583:Dawnguard.esm",
+      "tiers": [
+        4,
+        5
+      ],
+      "cells": [
+        "48c7:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "48d7:Dawnguard.esm": {
+          "room": "48c7:Dawnguard.esm",
+          "pos": [
+            1069.55126953125,
+            -5623.06396484375,
+            1346.62109375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.029204130172729492
+          ]
+        }
+      },
+      "copies": {
+        "5": {
+          "first": "434000",
+          "cells": {
+            "48c7:Dawnguard.esm": "434000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "4": [
+          "spriggan"
+        ],
+        "5": [
+          "spriggan"
+        ]
+      },
+      "bosses": {
+        "4": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        },
+        "5": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        }
+      }
     }
   ]
 },
@@ -4635,6 +7507,16 @@ const STAFF_DATA = {
  "maxPending": 20,
  "keepDays": 14,
  "everySeconds": 30
+},
+"quest-givers.json":{
+  "about": "People who stand somewhere to give a quest and trade nothing (#9578, docs/systems/quests.md, The Army's lieutenant). Quest givers are the Merchant's Guild's traders, except the ones the designer wrote into a dungeon of their own, who stand where the designer put them and can't be killed (Patrick, 27 Dec 2026, docs/DECIDED.md). A row's key is its editor id, which its form id is worked out from (scripts/mods/content_ids.py), so a key is never changed once it is on main. person is one of dungeon-people.json's, pos is on the ground of its cell and angle the way it faces, in degrees from north. scripts/mods/Add-ContentRecords.py places them, scripts/dev/Build-NpcPopulation.py keeps them, and game/merchant-trading.js opens their work.",
+  "givers": {
+    "ThornswoodGiverWhiteRiver": {
+      "ref": "9b6a02:Thornswood-Content.esp", "person": "ThornswoodArmyLieutenant", "base": "ace4a6:Thornswood-Content.esp",
+      "name": "Army Lieutenant", "role": "Army", "place": "White River Watch", "hold": "Whiterun",
+      "cell": "9616:Skyrim.esm", "world": "3c:Skyrim.esm", "pos": [38848, -11840, -3986], "angle": 262
+    }
+  }
 },
 "thalmor-patrols.json":{
   "version": 1,
@@ -19139,6 +22021,12 @@ function milk(actorId, refrId, baseDesc) {
            worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
+// An animal of our own (#9579, dressedAs in game/data/dungeon-people.json) is
+// dressed as the animal its record is made after. The table is read from the
+// game's plugins, before our own records are written.
+Object.values(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'] ? STAFF_DATA['dungeon-people.json'].people : {}).forEach(function (row) {
+  if (row.dressedAs && HUNTS_BY_BASE[row.as]) HUNTS_BY_BASE[row.dressedAs] = Object.assign({}, HUNTS_BY_BASE[row.as], { name: row.name });
+});
 
 /*
   HOW LONG A BODY LIES THERE. THE RULEBOOK DOES NOT SET IT, AND IT IS THE
@@ -52138,11 +55026,44 @@ module.exports = {
     KINDS.forEach(function (k) { out[k] = { gold: PILES[t][k].gold.slice(), items: PILES[t][k].items.slice() }; });
     return out;
   }
+  /*
+    A PLACE WITH PILES OF ITS OWN (#9578). The designer's hold lists give each
+    place its own numbers. A place of dungeon-tiers.json with loot says, by
+    tier, the gold its urns, chests and end chest hold (urn, chest, end), the
+    lists its end chest gives one piece from each of (gear), and what a person
+    who stood there carries (body: how many things, gold first and one of
+    them, and the list the rest come from, each once). Names are those of
+    GOODS, EXCLUSIVE and PLACE_GOODS. What it does not say is the tier's own
+    pile. Such an end chest holds what its list says and no tome or burial
+    piece beside it, unless its chances say so: each a chance and the things
+    one of which it gives then, 'spell tome' among them. common is what half of
+    the things in its chests are, and bodies what each kind of body there
+    carries, one of its list (#9579).
+  */
+  function dataDocs() {
+    var fs = require('fs'), path = require('path');
+    return {
+      tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+      people: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-people.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-people.json'), 'utf8').replace(/^\uFEFF/, ''))
+    };
+  }
+  var DOCS = dataDocs(), TIER_DOC = DOCS.tiers, PEOPLE_DOC = DOCS.people;
   function topGold() {
     var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
     Object.keys(PILES).forEach(function (t) {
       KINDS.forEach(function (k) { chest = Math.max(chest, PILES[t][k].gold[1]); });
       body = Math.max(body, PILES[t].urn.gold[1]);
+    });
+    (TIER_DOC.places || []).forEach(function (place) {
+      Object.keys(place.loot || {}).forEach(function (t) {
+        var own = place.loot[t];
+        KINDS.forEach(function (k) { if (own[k]) chest = Math.max(chest, own[k][1]); });
+        if (own.body) body = Math.max(body, own.body.gold[1]);
+      });
     });
     return { chest: chest, body: body };
   }
@@ -52532,22 +55453,23 @@ module.exports = {
     things. On a server the file is not beside the gamemode; STAFF_DATA
     carries it (#2873).
   */
-  var TIER_DOC = (function () {
-    var fs = require('fs'), path = require('path');
-    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
-      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
-  })();
   var TIER_PLACES = TIER_DOC.places || [];
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
-  var TIER_ROOMS = {};
+  var TIER_ROOMS = {}, ROOM_LOOT = {};
   TIER_PLACES.forEach(function (place) {
-    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    var loot = place.loot || {};
+    place.cells.forEach(function (c) {
+      TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]);
+      ROOM_LOOT[String(c).toLowerCase()] = loot[place.tiers[0]];
+    });
     Object.keys(place.copies || {}).forEach(function (t) {
       var cells = place.copies[t].cells;
-      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+      Object.keys(cells).forEach(function (c) {
+        TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
+        ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
     });
   });
 
@@ -53212,6 +56134,48 @@ module.exports = {
     return { tier: tier, gold: between(reward.gold, rng),
       items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
   }
+  // What only a place's own list gives (A PLACE WITH PILES OF ITS OWN).
+  var PLACE_GOODS = [
+    { desc: 'af5fd:Skyrim.esm', name: 'skull', plural: 'skulls' },
+    { desc: '1b3a2:Skyrim.esm', name: 'studded armor', plural: 'studded armor' },
+    { desc: '1b3a3:Skyrim.esm', name: 'scaled armor', plural: 'scaled armor' },
+    { desc: '1b39f:Skyrim.esm', name: 'scaled boots', plural: 'scaled boots' },
+    { desc: '1b3a0:Skyrim.esm', name: 'scaled bracers', plural: 'scaled bracers' },
+    { desc: '1b3a1:Skyrim.esm', name: 'scaled helmet', plural: 'scaled helmets' },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor' },
+    { desc: '1cd96:Dragonborn.esm', name: 'nordic carved boots', plural: 'nordic carved boots' },
+    { desc: '1cd98:Dragonborn.esm', name: 'nordic carved gauntlets', plural: 'nordic carved gauntlets' },
+    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' },
+    { desc: '10aa19:Skyrim.esm', name: 'silver sword', plural: 'silver swords' },
+    { desc: '10c6fb:Skyrim.esm', name: 'silver greatsword', plural: 'silver greatswords' },
+    { desc: '3ad74:Skyrim.esm', name: 'wolf pelt', plural: 'wolf pelts' },
+    { desc: 'db5d2:Skyrim.esm', name: 'leather', plural: 'leather' },
+    // off names the body a part comes from, which is who gathers it (Build-ItemSources.js).
+    { desc: 'fe6a9:Skyrim.esm', name: 'werewolf pelt', plural: 'werewolf pelts', off: 'a werewolf' },
+    { desc: '63b5f:Skyrim.esm', name: 'spriggan sap', plural: 'spriggan sap', off: 'a spriggan' }
+  ];
+  function goodNamed(name) {
+    var lists = [GOODS, PLACE_GOODS, EXCLUSIVE];
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        var row = lists[l][i];
+        if (row.name === name) return { desc: row.desc, name: row.name, plural: row.plural || row.name, count: row.count || 1, exclusive: lists[l] === EXCLUSIVE };
+      }
+    }
+    throw new Error('the dungeon loot table names ' + name + ', which is no dungeon good');
+  }
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.loot || {}).forEach(function (t) {
+      var own = place.loot[t];
+      if (own.gear) own.gear = own.gear.map(function (list) { return list.map(goodNamed); });
+      if (own.body) own.body.of = own.body.of.map(goodNamed);
+      if (own.common) own.common = own.common.map(goodNamed);
+      if (own.chances) own.chances = own.chances.map(function (row) {
+        return { chance: row[0], of: row[1].map(function (name) { return name === 'spell tome' ? { tome: true } : goodNamed(name); }) };
+      });
+      Object.keys(own.bodies || {}).forEach(function (kind) { own.bodies[kind] = own.bodies[kind].map(goodNamed); });
+    });
+  });
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -53228,20 +56192,28 @@ module.exports = {
     return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
   }
   function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
-  function rollPile(tier, kind, rng, theme) {
+  function oneOf(list, rng) { return copyOf(list[Math.floor(rng() * list.length)]); }
+  function rollPile(tier, kind, rng, theme, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var table = PILES[tier] && PILES[tier][kind];
     if (!table) return null;
-    var gold = between(table.gold, rng);
+    var gold = between(own && own[kind] || table.gold, rng);
     var items = [];
     var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
     var n = between(table.items, rng);
     for (var k = 0; k < n; k++) {
-      var good = pickWeighted(pool, rng);
+      var good = kind !== 'urn' && own && own.common && rng() < 0.5 ? oneOf(own.common, rng) : pickWeighted(pool, rng);
       if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    if (table.gear) {
+    if (kind === 'end' && own && own.gear) {
+      own.gear.forEach(function (list) { items.push(oneOf(list, rng)); });
+      (own.chances || []).forEach(function (row) {
+        if (rng() >= row.chance) return;
+        var rare = oneOf(row.of, rng);
+        if (rare.tome) addTome(items, tier, rng); else items.push(rare);
+      });
+    } else if (table.gear) {
       var gear = END_GEAR[table.gear];
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
@@ -53249,7 +56221,7 @@ module.exports = {
     // The end chest alone rolls for a tome and a burial piece (#8613), and
     // holds one of them for certain (#510). An urn and an ordinary chest hold
     // only what their pile above gives.
-    if (kind === 'end') {
+    if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
@@ -53681,6 +56653,56 @@ module.exports = {
   }
 
   /*
+    WHAT A CONTAINER IS TO THIS PERSON NOW, read and nothing changed: null when
+    it is no dungeon chest that pays here, else its tier, its word and a state.
+    A press (onChest) and the glow (showGlow, #10368) both ask this, so a chest
+    glows exactly when a press would show its list.
+      spent    their tier 1 runs are used
+      empty    what it rolled was taken (refills: when it fills again)
+      left     what is left of its roll is theirs to take
+      shut     an end chest whose boss stands
+      roll     it would roll now: once each time its place opens (opened below)
+  */
+  function chestFor(actorId, reference, baseName, cell) {
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
+    if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
+    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
+    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
+    if (cabinReward) {
+      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
+      var banditId = idOf(PINEWATCH_BANDIT);
+      if (!banditId) return null;
+      var bandit = mp.getNpcAIState(banditId);
+      if (!bandit || bandit.isDead !== true) return null;
+    } else if (!isLootContainer(baseName)) return null;
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    var prior = ledger.entries[reference];
+    // A cleared Legend's chests do not fill again (#8112, legends.ts).
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var runPlace = tier === 1 ? placeKey(cell) : '';
+    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
+    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
+    var out = { cell: cell, tier: tier, managed: managed && managed.runId || '', cabin: cabinReward, bronze: bronze, boss: boss,
+      standing: boss && tier >= 2 && bossStanding(cell), prior: prior,
+      // Between two clears of a Legend its chests fill with the place (#9577).
+      refills: !clearedAt ? 'opens' : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? 'legend' : '', state: '' };
+    if (run && run.kind === 'spent') out.state = 'spent';
+    else if (prior) out.state = isEmpty(leftOf(prior)) ? 'empty' : 'left';
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    else out.state = out.standing ? 'shut' : 'roll';
+    return out;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -53700,88 +56722,53 @@ module.exports = {
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
-    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
-    if(managed && managed.status==='cooldown')return null;
-    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
-    if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
-    var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
-    var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
-    if (cabinReward) {
-      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
-      var banditId = idOf(PINEWATCH_BANDIT);
-      if (!banditId) return null;
-      var bandit = mp.getNpcAIState(banditId);
-      if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    var baseName = edidOf(baseId), now = Date.now();
+    var chest = chestFor(actorId, reference, baseName, cell);
+    if (!chest) return null;
+    cell = chest.cell;
+    var tier = chest.tier, cabinReward = chest.cabin, bronze = chest.bronze, boss = chest.boss, prior = chest.prior;
     /*
       Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
       whose boss is down is what that work asks for, whether or not the chest
       pays this press.
     */
-    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || BOSS_WORD.test(baseName);
-    if (boss && !(tier >= 2 && bossStanding(cell))) {
+    if (boss && !chest.standing) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
       } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
     }
-    var now = Date.now();
-    var prior = ledger.entries[reference];
-    // A cleared Legend's chests do not fill again (#8112, legends.ts).
-    var legends = g.__thornswoodLegends;
-    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
     var word = cabinReward ? 'cupboard' : 'chest';
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
-    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
+    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: chest.managed,
       title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
       from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
-    var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
-    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
-    if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
-      return null;
-    }
-    // It rolls once each time its place opens (opened below).
-    if (prior) {
+    if (chest.state === 'left') {
       var left = leftOf(prior);
-      if (isEmpty(left)) {
-        // An empty chest says so, so that it is never taken for one that
-        // pays nothing (#8606): what it held was taken.
-        try {
-          // Between two clears of a Legend it fills with the place (#9577).
-          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
-            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
-            : ', and it will not fill again: this Legend was cleared.'));
-        } catch (eEmpty) { /* nothing was shown either way */ }
-        return null;
-      }
       look.at = prior.at;
       showList(actorId, look, left);
       return { tier: prior.tier, gold: left.gold, items: left.items };
     }
-    // From tier 2 up the end chest waits for its room's boss (#8105).
-    if (boss && tier >= 2 && bossStanding(cell)) {
-      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+    if (chest.state !== 'roll') {
+      // An empty chest says so, so that it is never taken for one that
+      // pays nothing (#8606): what it held was taken.
+      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'shut' ? END_CHEST_SHUT
+        : 'This ' + word + ' is empty' + (chest.refills === 'opens' ? '. It fills again the next time this dungeon opens.'
+          : chest.refills === 'legend' ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.');
+      try { say(actorId, line); } catch (eSay) { /* nothing was shown either way */ }
       return null;
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
-      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell), ROOM_LOOT[cell.toLowerCase()]);
     // The end chest makes its place's one-of-a-kind item, once (#8114).
     var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
     if (unique) {
@@ -53798,7 +56785,8 @@ module.exports = {
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
-    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
+    var resting = g.__thornswoodDungeonRest;
+    if (boss && !chest.managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -54039,12 +57027,20 @@ module.exports = {
     out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
     return out;
   }
-  function rollDrop(kind, tier, rng) {
+  function rollDrop(kind, tier, rng, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var gold = 0;
     var items = [];
-    if (kind === 'skeleton') {
+    if (own && own.body && (!kind || kind === 'bandit')) {
+      gold = between(own.body.gold, rng);
+      var of = own.body.of.slice();
+      while (items.length < own.body.things - 1 && of.length) items.push(copyOf(of.splice(Math.floor(rng() * of.length), 1)[0]));
+      return { gold: gold, items: items, camp: false };
+    }
+    if (own && own.bodies && own.bodies[kind]) {
+      pushPick(items, oneOf(own.bodies[kind], rng));
+    } else if (kind === 'skeleton') {
       pushPick(items, draugrPile(1)[0]);
     } else if (kind === 'draugr') {
       pushPick(items, pickWeighted(draugrPile(tier), rng));
@@ -54061,6 +57057,16 @@ module.exports = {
       }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  // What one of the server's own people always has on them (dungeon-people.json).
+  var PEOPLE_LOOT = {};
+  Object.keys(PEOPLE_DOC.people).forEach(function (edid) {
+    if (PEOPLE_DOC.people[edid].loot) PEOPLE_LOOT[edid] = PEOPLE_DOC.people[edid].loot.map(goodNamed);
+  });
+  function carriedBy(baseDesc) {
+    var edid = '';
+    try { edid = edidOf(idOf(baseDesc)); } catch (e) { edid = ''; }
+    return copyOf(PEOPLE_LOOT[edid] || []);
   }
   function kindOf(actorId, baseDesc) {
     var race = '';
@@ -54119,7 +57125,8 @@ module.exports = {
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
-    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    rolled.items = rolled.items.concat(carriedBy(baseDesc));
     var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
@@ -54271,6 +57278,106 @@ module.exports = {
       out.push(by[it.desc]);
     });
     return out;
+  }
+
+  /*
+    A CHEST THAT WOULD PAY YOU GLOWS (#10368). Patrick, 24 Dec 2026, on
+    Redbelly Mine: "the chest wasn't highlighted". Most of a dungeon's
+    containers are scenery (#3078), and nothing told the ones that pay apart.
+    Each person inside a tiered room is sent the containers around them that a
+    press would open for them now (chestFor: left or roll), on an owner-only
+    property, and their own game plays a gold effect of Skyrim's own on each:
+    the shader its College quest lights a wall of Saarthal with. It goes out
+    when the chest has nothing for them: emptied, their tier 1 runs used, or
+    an end chest whose boss still stands, which lights when the boss falls.
+
+    What stands in a room does not move, so its containers are read once for
+    each square of the engine's grid somebody stands in, and only what they
+    would pay is asked again. The list is sent when it changes.
+  */
+  var GLOW_PROPERTY = 'thornswoodChestGlow';
+  var GLOW_SHADER = 0x10272e; // Skyrim.esm MG02WallShader
+  var GLOW_SQUARE = 4096;
+  try {
+    mp.makeProperty(GLOW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  var st = ctx.state, now = Date.now();',
+        '  if (!st || now < (st.thornswoodGlowNext || 0)) { return; }',
+        '  st.thornswoodGlowNext = now + 500;',
+        '  try {',
+        '    var want = ctx.value && Array.isArray(ctx.value.refs) ? ctx.value.refs : [];',
+        '    var lit = st.thornswoodGlowLit || (st.thornswoodGlowLit = {});',
+        '    var ids = Object.keys(lit);',
+        '    if (!want.length && !ids.length) { return; }',
+        '    var shader = ctx.sp.EffectShader.from(ctx.sp.Game.getFormEx(' + GLOW_SHADER + '));',
+        '    if (!shader) { return; }',
+        '    var formOf = ' + clientFormOfDesc() + ';',
+        '    for (var i = 0; i < ids.length; i++) {',
+        '      if (want.indexOf(ids[i]) >= 0) { continue; }',
+        '      var dark = ctx.sp.ObjectReference.from(formOf(ctx.sp, ids[i]));',
+        '      if (dark && lit[ids[i]]) { shader.stop(dark); }',
+        '      delete lit[ids[i]];',
+        '    }',
+        '    for (var j = 0; j < want.length; j++) {',
+        '      var chest = ctx.sp.ObjectReference.from(formOf(ctx.sp, want[j]));',
+        // The game drops the effect with the model, so a chest that comes back into sight is lit again.
+        '      var there = !!chest && chest.is3DLoaded();',
+        '      if (there && !lit[want[j]]) { shader.play(chest, -1); }',
+        '      lit[want[j]] = there;',
+        '    }',
+        '  } catch (e) {',
+        '    if (!st.thornswoodGlowError) {',
+        '      st.thornswoodGlowError = true;',
+        '      ctx.sp.printConsole("[Thornswood] the chest glow failed: " + String(e));',
+        '    }',
+        '  }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (eGlow) { /* made by the load before this one */ }
+
+  /* The containers around a spot that may pay: [{reference, name}], read once a grid square. */
+  var chestsAround = {};
+  function chestsNear(cell, pos) {
+    var key = cell + ' ' + Math.floor(pos[0] / GLOW_SQUARE) + ' ' + Math.floor(pos[1] / GLOW_SQUARE);
+    if (chestsAround[key]) return chestsAround[key];
+    var out = [], near = mp.getNeighborsByPosition(cell, pos) || [];
+    near.forEach(function (id) {
+      if (id >= 0xff000000) return;
+      try {
+        var name = edidOf(idOf(String(mp.get(id, 'baseDesc') || ''))), reference = mp.getDescFromId(id);
+        if (isLootContainer(name) || String(reference).toLowerCase() === PINEWATCH_CUPBOARD) out.push({ reference: reference, name: name });
+      } catch (e) { /* not a placed thing with a base: no container */ }
+    });
+    chestsAround[key] = out;
+    return out;
+  }
+  function chestsPaying(person) {
+    return chestsNear(person.cell, person.pos).filter(function (c) {
+      var chest = chestFor(person.id, c.reference, c.name, person.cell);
+      return !!chest && (chest.state === 'left' || chest.state === 'roll');
+    }).map(function (c) { return c.reference; });
+  }
+  var glowShown = new Map();
+  function showGlow(people) {
+    if (!active || !ledger) return;
+    var here = new Set();
+    people.forEach(function (p) {
+      here.add(p.id);
+      var refs = tierOf(p.cell) && Array.isArray(p.pos) ? chestsPaying(p) : [];
+      var said = refs.join(' ');
+      // The first look at somebody after a start: what they were last sent may still be on them.
+      if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
+        glowShown.set(p.id, said);
+        return;
+      }
+      mp.set(p.id, GLOW_PROPERTY, { refs: refs });
+      glowShown.set(p.id, said);
+    });
+    glowShown.forEach(function (_, id) { if (!here.has(id)) glowShown.delete(id); });
   }
 
   /*
@@ -54514,6 +57621,10 @@ module.exports = {
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     checkRunes: checkRunes,
+    showGlow: showGlow,
+    chestsPaying: chestsPaying,
+    roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
+    GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
@@ -54571,9 +57682,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // (npc-population's row 8, read by setNpcDifficultyTier), measured on main
 // b3d8440: 799 of the 800 catalogued NPCs in a tiered cell carry its tier.
 //
-// A door does not ask when it is a way out (WAY_OUT), when it is a way back
-// into one tier's copy (a waysOut entry with a tier, #9541), or when the person
-// pressing it already stands in the same place: a place is every tiered cell
+// A door the tier table names as a way in asks. Any other does not when it is
+// a way out (WAY_OUT) or a way back into one tier's copy (a waysOut entry with
+// a tier, #9541). None asks when the person pressing it already stands in the
+// same place: a place is every tiered cell
 // joined to it by doors, so a door between two rooms of one dungeon never
 // asks and the door out of a dungeon into the next one does. Where a door
 // stands is read from the server (worldOrCellDesc), once per door, only for
@@ -54801,7 +57913,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /*
     What people call the place: the building's name, read out of its cell, or
     where the game gives the cell none, what the roster block calls it, less
-    its hold. A room is asked for in any case: the tier tables keep it in
+    its hold, and for a worldspace, which no door table names, what the tier
+    table calls it. A room is asked for in any case: the tier tables keep it in
     small letters, and the engine finds a plugin only by its name as written,
     so it is asked with the door table's own spelling. Asked with the small
     letters, 107 of 150 dungeons had no name on the staff's page.
@@ -54815,6 +57928,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       Object.keys(doors).forEach(function (d) {
         var b = String(doors[d]), said = g.__thornswoodPlaceName;
         if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+      ((loot() || {}).TIER_PLACES || []).forEach(function (p) {
+        (p.cells || []).forEach(function (c) { if (!namesByRoom[lower(c)]) namesByRoom[lower(c)] = String(p.name || ''); });
       });
     }
     return namesByRoom[lower(room)] || '';
@@ -54832,7 +57948,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var words = [];
     for (var i = 0; i < kinds.length; i++) {
       var base = table.bases && table.bases[kinds[i]];
-      if (base && base.word) words.push(base.word);
+      if (base && base.word && words.indexOf(base.word) < 0) words.push(base.word);
     }
     return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
   }
@@ -55127,12 +58243,16 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (entering && entering.actor === actorId && entering.door === refrId) return '';
     if (!doorDesc || profileOf(actorId) <= 0) return '';
     var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
-    if (!Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
-    var building = String(table[doorDesc]);
+    // The tier table's own word on a way in comes first. A dungeon that is a
+    // worldspace (Bloated Man's Grotto, #9579) is no building to the door
+    // table, which calls the door into it a gate and a way out.
+    var into = wayInOf(doorDesc);
+    if (!into && !Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
+    var building = String(into ? into.way.room : table[doorDesc]);
     var cell = lower(building);
     if (!tierOfCell(cell)) return '';
     var p = prop();
-    if (p && p.wayOut && p.wayOut(doorDesc)) return '';
+    if (!into && p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
@@ -59225,6 +62345,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -60416,9 +63537,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
     (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
-    for (var door in doors) {
-      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
-      var id = 0, pos = null, where = '';
+    // Its ways in as the tier table names them, then every door the door table
+    // leads into it: a place that is a worldspace has none there (#9579).
+    var ways = Object.keys(place.waysIn || {}).concat(Object.keys(doors).filter(function (d) { return rooms[lower(doors[d])]; }));
+    for (var w = 0; w < ways.length; w++) {
+      var door = ways[w], id = 0, pos = null, where = '';
       try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
       try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }
@@ -109196,7 +112319,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       kinds:Array.from(kinds.values(),row=>({kind:row.kind,role:row.role,species:row.species,placed:row.placed,
         extra:kindCounts.get(row.kind)||0,tiers:Array.from(row.tiers).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),value:rules.rows[row.kind]||defaults}))
         .sort((a,b)=>a.role.localeCompare(b.role)||a.species.localeCompare(b.species)),
-      protected:Array.from(allowed.values()).filter(rule=>['trader','transport'].includes(rule.row[6])).map(rule=>({
+      protected:Array.from(allowed.values()).filter(rule=>['trader','transport','giver'].includes(rule.row[6])).map(rule=>({
         reference:rule.row[0],base:rule.row[1],cell:rule.row[2],role:rule.row[13]||rule.row[6],protected:true
       }))};
   }
@@ -109463,7 +112586,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
-    if(rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
+    // Somebody who gives work (#9578) stands where they were set, like a village's coach driver.
+    if(rule.row[6]==='giver' || rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
     if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
       const seats=options && typeof options.seats==='function' ? options.seats() : null;
       const seat=seats && seats[rule.row[0]];
@@ -109560,7 +112684,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   },keepsAlive:id=>{
     // Only the active placed cast. Both Northern Maiden ports count as ferry service.
     const row=allowed.get(id)?.row;
-    return row?.[6]==='trader' || row?.[6]==='transport';
+    return row?.[6]==='trader' || row?.[6]==='transport' || row?.[6]==='giver';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
     const entry=configured.get(id);
@@ -110354,7 +113478,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           continue;
         }
         if(policies.get(id)?.stand) {
-          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          // Village coach drivers stay by their authored road stop, and somebody who gives work (#9578)
+          // where they were set; they do not roam or join combat.
           nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
           continue;
         }
@@ -114248,6 +117373,20 @@ function createMerchantTrading(deps) {
   function placeOf(reference) {
     return places[reference] || null;
   }
+  // Somebody who gives work and trades nothing (#9578, game/data/quest-givers.json):
+  // no purse, no shelf and no price list, only the quests that name them.
+  function giverOf(merchantId) {
+    return typeof deps.giver === 'function' && deps.giver(merchantId) || null;
+  }
+  // What stands behind a panel: the trader's purse and shelf as the ledger
+  // has them, or the giver, who has neither.
+  function stateOf(merchantId, how, caller) {
+    var giver = giverOf(merchantId);
+    return giver ? {reference:giver.reference,giver:giver} : ageStock(merchantId,purses[how](merchantId),caller);
+  }
+  function standsAt(state) {
+    return state.giver ? {name:state.giver.name,locationName:state.giver.place,hold:state.giver.hold,bookHold:null} : placeOf(state.reference);
+  }
 
   function fail(text, view) {
     return { text: text, view: view || null };
@@ -114386,8 +117525,9 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
-    var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
+    var giver = state.giver;
+    var catalog = !giver && prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
+    var offers = [], supplyIds = [], availablePurse=giver ? 0 : COMMISSION_STATE.spendable(state);
     var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
@@ -114400,7 +117540,7 @@ function createMerchantTrading(deps) {
         });
       } catch (error) { packReady = false; pack = []; }
     }
-    var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
+    var canTrade = !giver && packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
     for (var i = 0; i < catalog.length; i++) {
       var row = catalog[i];
@@ -114460,13 +117600,15 @@ function createMerchantTrading(deps) {
     }
     var view = {
       open: true,
+      // Only work here: the panel has no trade page and no purse.
+      workOnly: !!giver,
       transfer: settlement.available(),
       canTrade: canTrade,
       trader: place.name || 'Trader',
       place: place.locationName || '',
       hold: place.bookHold,
-      purse: state.purse,
-      reservedPurse:state.purse-availablePurse,
+      purse: giver ? null : state.purse,
+      reservedPurse:giver ? 0 : state.purse-availablePurse,
       gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
       at: at,
       offers: offers,
@@ -114482,14 +117624,14 @@ function createMerchantTrading(deps) {
       // plain piece, so the panel says which pieces a sale leaves (#4721).
       kept: kept,
       supply: supply,
-      tax: taxRate(place),
+      tax: giver ? 0 : taxRate(place),
       quests: questView(actorId,merchantId),
       // What talk in the shop is of today (#8113, dungeon-rumours.ts).
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     // The last sales here, for whoever may read the trade log: undefined for everybody else.
-    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    var sales = typeof deps.sales === 'function' && !giver ? deps.sales(profileId, merchantId) : undefined;
     if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -114610,18 +117752,18 @@ function createMerchantTrading(deps) {
     }
     var state;
     try {
-      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+      state = stateOf(session.merchantId,'read',function(){return ownsSession(session.actorId,profileId,session);});
     } catch(error) {
       var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
       if (!active || sessions.get(profileId)!==session) return;
       closeWith(profileId,session,note,views);
       return;
     }
-    var place = state && placeOf(state.reference);
+    var place = state && standsAt(state);
     // A trader the ledger or the places no longer hold cannot be shown, so its
     // session ends the way opening it would refuse.
     if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
-    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    if (!place || !place.bookHold && !state.giver) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
     var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
     var current = sessionIdentity(world.actor(session.actorId));
     if (!active || sessions.get(profileId) !== session) return;
@@ -114656,7 +117798,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'e') {
       var pressed = parseInt(String(parts[2] || ''), 16);
-      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed))) {
+      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed) && !giverOf(pressed))) {
         return { text: '', view: null };
       }
       if (!active || sessions.get(profileId)!==requestSession) return {text:'',view:null};
@@ -114686,12 +117828,12 @@ function createMerchantTrading(deps) {
       var identity=sessionIdentity(reached.human);
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
       var state;
-      try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
+      try { state = stateOf(merchantId,'prepare',function(){return active && sessions.get(profileId)===prior;}); }
       catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
-      var place = placeOf(state.reference);
-      if (!place || !place.bookHold) {
+      var place = standsAt(state);
+      if (!place || !place.bookHold && !state.giver) {
         return fail('This trader has no hold price list.', closedView(actorId,profileId,prior));
       }
       var repeat = prior && prior.merchantId === merchantId && (now() - prior.at) < 3000;
@@ -114705,7 +117847,7 @@ function createMerchantTrading(deps) {
       sessions.set(profileId,nextSession);
       viewOwners.set(opened,{actorId:actorId,profileId:profileId,session:nextSession});
       return {
-        text: repeat ? '' : (opened.transfer
+        text: repeat || state.giver ? '' : (opened.transfer
           ? ('Trading with ' + opened.trader + ' in ' + opened.place + '. Purse ' + opened.purse + '.')
           : ('The list for ' + opened.trader + ' is open. ' + opened.note)),
         view: opened
@@ -114770,7 +117912,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.'+(result.items&&result.items.length?' You are paid '+result.gold+' gold and given: '+result.items.join(', ')+'.':''):(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -114785,16 +117927,17 @@ function createMerchantTrading(deps) {
       if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
       var questState;
       try {
-        questState = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);});
+        questState = stateOf(merchantId,'prepare',function(){return ownsSession(actorId,profileId,originalSession);});
       } catch(error) {
         if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
         if (typeof deps.log === 'function') deps.log('Merchant shelf refresh failed after quest: ' + error);
         return refuseSession(text + ' The shelf could not be refreshed. Open the trader panel again.');
       }
-      var questPlace=questState && placeOf(questState.reference);
+      var questPlace=questState && standsAt(questState);
       var questResponse=questState && questPlace ? viewFor(merchantId,questState,questPlace,actorId,profileId,text,{session:originalSession,identity:originalSession.identity}) : closedView(actorId,profileId,originalSession);
       return questResponse && isCurrentView(actorId,questResponse) ? fail(text,questResponse) : {text:'',view:null};
     }
+    if (giverOf(merchantId)) return fail('They trade nothing.');
     if (verb === 'buy' || verb === 'sell' || verb === 'supply') {
       return trade(actorId, profileId, merchantId, verb, parts.slice(2), originalSession);
     }
@@ -114985,7 +118128,7 @@ function createMerchantTrading(deps) {
 
   function activate(actorId, merchantId) {
     if (!active) return fail('Trading is unavailable.');
-    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId)) return null;
+    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId) && !giverOf(merchantId)) return null;
     var human = world.actor(actorId);
     var profileId = human && Number(human.profileId) || 0;
     return command({
@@ -115039,10 +118182,14 @@ function createMerchantTrading(deps) {
     },
     questRole: function(merchantId) {
       if (!active) return null;
+      var giver=giverOf(merchantId);
+      if (giver) return giver.role;
       var state=purses.read(merchantId);
       return active && state ? permits.roleOf(state.reference) : null;
     },
     questHold: function(merchantId) {
+      var giver=active && giverOf(merchantId);
+      if (giver) return giver.hold;
       var state=active && purses.read(merchantId),place=state && placeOf(state.reference);
       return place && place.hold || '';
     },
@@ -115104,6 +118251,13 @@ function installMerchantTrading(env) {
       } catch (e) {}
     });
   }
+  // Who gives work and trades nothing (#9578), by the id each has in this load order.
+  var givers = new Map(), giverRows = env.givers && env.givers.givers || {};
+  Object.keys(giverRows).forEach(function (key) {
+    var row = giverRows[key];
+    var found = mp.getIdFromDesc(row.ref);
+    if (found) givers.set(Number(found) >>> 0, {reference:row.ref,name:row.name,role:row.role,place:row.place,hold:row.hold});
+  });
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
   var salesBook = createSalesBook({
     file: env.salesFile, mp: mp, log: log,
@@ -115222,6 +118376,7 @@ function installMerchantTrading(env) {
       return fn(name);
     },
     isTrader: function (id) { return traderIds.has(Number(id) >>> 0); },
+    giver: function (id) { return givers.get(Number(id) >>> 0) || null; },
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);
@@ -116790,7 +119945,7 @@ function questItemBlocked(baseId) {
       }
       row.placed++;
       if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
-      if(r[6]==='trader'||r[6]==='transport')row.protected++;
+      if(r[6]==='trader'||r[6]==='transport'||r[6]==='giver')row.protected++;
     });
     return habitatsKnown=Array.from(groups.values());
   }
@@ -117616,6 +120771,10 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        // Who gives a quest and trades nothing (#9578).
+        givers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['quest-givers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['quest-givers.json']))
+          : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
@@ -118724,7 +121883,29 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
+    /*
+      THE BROKEN OATH (#9578). The designer's tier 3 quest for White River
+      Watch, given by the Skyrim Army's lieutenant on the road below it
+      (game/data/quest-givers.json), who is no guild trader: Patrick's answer B,
+      27 Dec 2026, an exception for this quest alone. It pays 40 to 70 gold,
+      one steel or orcish weapon and one mid-tier piece of armor, each drawn
+      when the work is turned in (goldTo, draws), and more for the ledger the
+      deserters' lieutenant carries (bonus), which is handed over with it.
+      gives says what comes with the gold.
+    */
+    {id:'q-white-river-oath', kind:'lesson', name:'The broken oath',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Army', merchantRef:'9b6a02:Thornswood-Content.esp', place:'White River Watch, tier 3', gold:40, goldTo:70,
+      gives:'up to 30 more, a steel or orcish weapon and a piece of armor',
+      check:'“They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to the Army lieutenant on the road below White River Watch.',
+      draws:[
+        [['13989:Skyrim.esm','Steel Sword'],['13983:Skyrim.esm','Steel War Axe'],['13986:Skyrim.esm','Steel Dagger'],['13988:Skyrim.esm','Steel Mace'],['13987:Skyrim.esm','Steel Greatsword'],['13984:Skyrim.esm','Steel Battleaxe'],['1398a:Skyrim.esm','Steel Warhammer'],
+          ['13991:Skyrim.esm','Orcish Sword'],['1398b:Skyrim.esm','Orcish War Axe'],['13990:Skyrim.esm','Orcish Mace'],['1398e:Skyrim.esm','Orcish Dagger']],
+        [['13952:Skyrim.esm','Steel Armor'],['13954:Skyrim.esm','Steel Helmet'],['13955:Skyrim.esm','Steel Shield'],['1b3a3:Skyrim.esm','Scaled Armor'],['1b39f:Skyrim.esm','Scaled Boots'],['1b3a0:Skyrim.esm','Scaled Bracers'],['1b3a1:Skyrim.esm','Scaled Helmet'],
+          ['1cd97:Dragonborn.esm','Nordic Carved Armor'],['1cd96:Dragonborn.esm','Nordic Carved Boots'],['1cd98:Dragonborn.esm','Nordic Carved Gauntlets']]],
+      bonus:{item:'c1aacf:Thornswood-Content.esp', gold:25},
+      delve:{place:'White River Watch', tier:3, room:'151f9:Skyrim.esm'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -119590,13 +122771,18 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
-        const changes=[{item:GOLD_DESC,count:row.gold}];
+        const rand=deps.random || Math.random;
+        const brought=!!row.bonus && deps.countGoods(actor,row.bonus.item)>0;
+        const pay=row.gold+(row.goldTo ? Math.floor(rand()*(row.goldTo-row.gold+1)) : 0)+(brought ? row.bonus.gold : 0);
+        const drawn=(row.draws||[]).map(function(list){return list[Math.floor(rand()*list.length)];});
+        const changes=[{item:GOLD_DESC,count:pay}].concat(drawn.map(function(got){return {item:got[0],count:1};}));
         if(row.claw)changes.push({item:row.claw,count:1});
+        if(brought)changes.push({item:row.bonus.item,count:-1});
         delete b.open[id];
         b.lessons[id]=true;
-        handedIn(b,id,row.gold);
+        handedIn(b,id,pay);
         return keep(actor,b,changes,eligible) ?
-          {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+          {ok:true,gold:pay,items:drawn.map(function(got){return got[1];})} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
       var changes = [], reward=row.gold;
@@ -119884,7 +123070,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
           check:row.check+(delveShut(row) ? shutWords(row.delve.place) : row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
-          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+          once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
           canTake:ready && state==='available',canAbandon:ready && state==='open',
