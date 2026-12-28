@@ -174,6 +174,15 @@ try {
     Yes '  and a run that kept no gate-map, and takes the next' ($f.Text -match 'run 901: it kept no gate-map' -and $f.Text -match ('The map of main''s gate trace, run ' + $runId))
     Yes '  and never asks for a passed-over run''s artifacts' (-not @($global:GateMapAsked | Where-Object { $_ -match '/runs/(90[2-5])/artifacts' }).Count)
 
+    # A cancelled trace may be the Windows half alone (#10808): passed over,
+    # and the run before it read.
+    $global:GateMapAsked = @()
+    $global:GateMapStub = @{ Runs = @((Run 951 'push' 'main' '.github/workflows/gate-map.yml' 'o/r' '2026-12-07T04:00:00Z' 'cancelled'), (Run $runId 'schedule' 'main' '.github/workflows/gate-map.yml' 'o/r' '2026-12-07T03:00:00Z' 'failure'))
+        Arts = @{ '951' = (Art 81); "$runId" = (Art 77) }; Zips = @{ '81' = $goodZip; '77' = $goodZip } }
+    $f = Invoke-Fetch
+    Yes ('a cancelled trace is passed over and the one before it read, even one the gate made red (exit ' + $f.Code + ')') ($f.Code -eq 0 -and $f.Text -match 'run 951: it was cancelled' -and $f.Text -match ('The map of main''s gate trace, run ' + $runId))
+    Yes '  and its artifacts are never asked for' (-not @($global:GateMapAsked | Where-Object { $_ -match '/runs/951/artifacts' }).Count)
+
     $global:GateMapStub = @{ Runs = @((Run $runId), (Run 931), (Run 930)); Arts = @{ "$runId" = (Art 79 'gate-map' $true); '931' = (Art 78); '930' = (Art 80) }; Zips = @{ '78' = $otherZip; '80' = $lackZip } }
     $f = Invoke-Fetch
     Yes ('an expired artifact, one whose latest.json names another run and one that lacks the tree are passed over, and with nothing else it exits 1 (exit ' + $f.Code + ')') (

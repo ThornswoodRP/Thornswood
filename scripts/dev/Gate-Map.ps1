@@ -39,6 +39,10 @@
   main's build on its word (scripts\dev\Tested-Tree.js). A queue run that
   did not pass is never read, so its tree is one that landed on main.
 
+  Skip cancelled traces before downloading an archive (#10808). Earlier
+  workflows could leave just the Windows trace under the final name. A
+  failing test can still leave a complete comparison, checked below.
+
   BEFORE #5183. Until #4983 an administrator task on the box traced each
   main build and main's build printed the map into its log (-Hand, gone with
   it), which this read back; since then no build ran on the box, no map was
@@ -126,6 +130,10 @@ foreach ($entry in $runs) {
         [string]$run.path -notmatch ('^\.github/workflows/' + [regex]::Escape($src.Workflow) + '(@|$)') -or [string]$run.head_repository.full_name -ne $Repository -or
         ($src.Workflow -eq 'build-pr.yml' -and [string]$run.conclusion -ne 'success')) {
         Say ('Passed over run ' + $run.id + ': it is ' + $run.path + ' on ' + $run.event + ' to ' + $run.head_branch + ' (' + $run.conclusion + '), not ' + $src.Says + '.')
+        continue
+    }
+    if ($src.Workflow -eq 'gate-map.yml' -and [string]$run.conclusion -eq 'cancelled') {
+        Say ('Passed over ' + $what + ': it was cancelled before the run ended.')
         continue
     }
     try {
