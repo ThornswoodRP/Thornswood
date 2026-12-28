@@ -366,7 +366,9 @@ exit 0
     $null = GitOk -C $sr reset -q --hard $base
     $helper = Join-Path $sr 'tests/Helper.js'
     Set-Content -LiteralPath $helper -Value "console.log('PASS  the driver ran'); console.log('SKIP  no game here');"
-    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js');"
+    # Each ends on its count, as a real harness does (#10531).
+    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js'); console.log('1 passed, 0 failed');"
+    Set-Content -LiteralPath (Join-Path $sr 'tests/test-b.js') -Value "console.log('0 passed, 0 failed');"
     $null = GitOk -C $sr add -A
     $null = GitOk -C $sr commit -q -m 'a harness that loads a helper'
     $hbase = ((GitOk -C $sr rev-parse HEAD) -join '').Trim()
