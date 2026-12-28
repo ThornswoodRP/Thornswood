@@ -373,7 +373,8 @@ WHAT IT PUTS IN THE PLUGIN
       has it. Every winning effect with that script is copied with its
       number changed and nothing else, and those two value effects
       (VALUE_FROST_SLOWS) become that same script effect, with its
-      conditions, so one number holds for every frost slow. Each also ends
+      conditions after any of their own (Dawnguard's leaves dragons alone),
+      so one number holds for every frost slow. Each also ends
       an earlier one as it lands (Dispel Effects, by their keyword
       MagicSlow), so two blows in a row slow no more than one. The server
       runs the script (skymp, #9919) and holds the slow on whoever was
@@ -2936,8 +2937,10 @@ def frost_slow_effects(plugins, win):
 
 def frost_slow_override(plugins, win, entry, rn, strings):
     """The effect's winning record slowing by FROST_SLOW: its script's number
-    changed, or, for a value effect, the script given to it with its
-    conditions. It ends an earlier slow as it lands, by their keyword."""
+    changed, or, for a value effect, the script given to it, with the script's
+    conditions after its own: all of them must hold (#10620: Dawnguard's own
+    leaves dragons alone). It ends an earlier slow as it lands, by their
+    keyword."""
     src = plugins[entry.pi]
     what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
     pairs = list(subrecords(src.data(entry)))
@@ -2947,11 +2950,27 @@ def frost_slow_override(plugins, win, entry, rn, strings):
     if not slows_by_script(pairs):
         d = dict(pairs)
         data = d.get(b'DATA', b'')
-        if d.get(b'EDID', b'').rstrip(b'\0') != VALUE_FROST_SLOWS.get(src.gid(entry.fid)) or b'VMAD' in d or \
-                b'CTDA' in d or len(data) != MGEF_DATA_SIZE or \
-                struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] not in VALUE_ARCHETYPES or \
-                struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0] != SPEED_MULT:
-            raise SystemExit('STOP. %s is not the frost slow that was read. Nothing was written.' % what)
+        differs = []
+        name = d.get(b'EDID', b'').rstrip(b'\0')
+        if name != VALUE_FROST_SLOWS.get(src.gid(entry.fid)):
+            differs.append('its editor id is %s' % name.decode('latin-1'))
+        if b'VMAD' in d:
+            differs.append('it has a script')
+        if len(data) != MGEF_DATA_SIZE:
+            differs.append('its DATA is %d bytes' % len(data))
+        else:
+            archetype = struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0]
+            value = struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0]
+            if archetype not in VALUE_ARCHETYPES:
+                differs.append('its archetype is %d' % archetype)
+            if value != SPEED_MULT:
+                differs.append('it changes actor value %d' % value)
+        own = [b for t, b in pairs if t == b'CTDA']
+        if own and own[-1][0] & CTDA_OR:
+            differs.append('its last condition is joined to the next by OR')
+        if differs:
+            raise SystemExit('STOP. %s is not the frost slow that was read: %s. Nothing was written.'
+                             % (what, ', '.join(differs)))
         data = bytearray(data)
         struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
         pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
