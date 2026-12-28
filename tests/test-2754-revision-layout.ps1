@@ -70,7 +70,8 @@
     7. -Revision through the API: GraphQL's downloadLink, the v2
        download_link, and the CDN, which never gets the key; a revision with
        no download link, one that is not the API path, or a download_link
-       with no address stops the run with nothing downloaded (#4861);
+       with no address stops the run with nothing downloaded (#4861).
+       Part 9 also runs the publisher's -KeepCollection on the same draft twice;
     8. Compare-NexusLayout.ps1 (#2969): a record against a copy of itself,
        and against a game folder as Vortex leaves it, each difference named:
        the plugin order held to the collection's plugin rules, which
@@ -422,6 +423,7 @@ Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
 $n0 = Count
 $asked = @(
     @('-KeepPlugins with no -Record is refused', @('-Game', (P $T 'kp'), '-KeepPlugins'), 'goes with -Record', 'kp'),
+    @('-KeepCollection with an offline archive is refused', @('-Record', (P $T 'kc'), '-KeepCollection'), 'needs -Record and a revision read from Nexus', 'kc'),
     @('a -Slug that is not a collection slug is refused', @('-Slug', 'Not/A-Slug', '-Record', (P $T 'sl')), 'is not a collection slug', 'sl'),
     @('-RecordSlug with no -RecordRevision is refused', @('-RecordSlug', 'abc', '-Record', (P $T 'rs')), '-RecordSlug and -RecordRevision go together', 'rs'),
     @('a -RecordSlug that is not a collection slug is refused', @('-RecordSlug', 'Not/A-Slug', '-RecordRevision', '3', '-Record', (P $T 'rs2')), '-RecordSlug Not/A-Slug is not a collection slug', 'rs2'),
@@ -948,6 +950,46 @@ $wjSha1 = Sha $wjFile
 $wjRec2 = P $T 'wj-record-2'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $wjRec2, '-Modlist', '-Mo2Record', $moRec)
 YesR 'the same record writes the same modlist, byte for byte' ($r.Code -eq 0 -and (Sha (P $wjRec2 'thornswood.wabbajack')) -eq $wjSha1 -and $r.Out -match ('sha256 ' + $wjSha1)) $r
+
+# The publisher reuses a draft only when it still matches the retained record.
+# The Nexus number and the number the servers use can differ (#5189).
+$draftDir = P $T 'draft-record'
+$savedJson = P $draftDir 'nexus-collection.json'
+$draftLayout = P $draftDir 'layout.json'
+$draftArgs = @('-Revision', '6', '-Cache', $cache, '-Record', $draftDir, '-RecordSlug', 'other', '-RecordRevision', '18',
+               '-KeepPlugins', '-Modlist', '-Mo2Record', $moRec)
+$saveArgs = $draftArgs + '-KeepCollection'
+$r = Run $saveArgs
+YesR 'the publisher keeps the exact JSON from the Nexus draft' ($r.Code -eq 0 -and (Sha $savedJson) -eq (Sha (P $colFull 'collection.json'))) $r
+if ($r.Code -eq 0) {
+    $identity = (Get-Content -Raw -LiteralPath $draftLayout | ConvertFrom-Json).collection
+    Yes 'the receipt names the source draft, the server revision and the kept bytes' (
+        $identity.sourceSlug -eq '7essxf' -and $identity.sourceRevision -eq 6 -and $identity.revisionId -eq '906006' -and
+        $identity.slug -eq 'other' -and $identity.revision -eq 18 -and $identity.jsonSha256 -eq (Sha $savedJson))
+    $stamp = [IO.File]::GetLastWriteTimeUtc($savedJson)
+    $r = Run $saveArgs
+    YesR 'the same draft can run again without rewriting the retained copy' (
+        $r.Code -eq 0 -and (Sha $savedJson) -eq $identity.jsonSha256 -and [IO.File]::GetLastWriteTimeUtc($savedJson) -eq $stamp) $r
+    $oldLayout = Sha $draftLayout
+    Control @{ addRevision = @{ n = 6; id = 906007; status = 'draft'; archive = $colArc } }
+    try { $r = Run $saveArgs } finally { Control @{ addRevision = @{ n = 6; id = 906006; status = 'draft'; archive = $colArc } } }
+    YesR 'the same revision number with a different draft id cannot replace the layout' (
+        $r.Code -eq 1 -and $r.Out -match 'draft differs.*revisionId' -and (Sha $draftLayout) -eq $oldLayout) $r
+    $n0 = Count
+    $r = Run $draftArgs
+    YesR 'an ordinary record cannot take over a retained draft' ($r.Code -eq 1 -and $r.Out -match 'more than a layout') $r
+    $alias = P $T 'linked-draft.json'
+    New-Item -ItemType HardLink -Path $alias -Target $savedJson | Out-Null
+    try { $r = Run $saveArgs } finally { [IO.File]::Delete($alias) }
+    YesR 'a linked copy is refused even with the right bytes' ($r.Code -eq 1 -and $r.Out -match 'holds a link' -and (Sha $savedJson) -eq $identity.jsonSha256) $r
+    [IO.File]::AppendAllText($savedJson, ' ')
+    $r = Run $saveArgs
+    YesR 'changed retained bytes are left for inspection' ($r.Code -eq 1 -and $r.Out -match 'does not match its layout' -and (Sha $savedJson) -ne $identity.jsonSha256) $r
+    [IO.File]::Delete($savedJson)
+    $r = Run $saveArgs
+    YesR 'a partial draft stops before download or any record change' ($r.Code -eq 1 -and $r.Out -match 'lacks nexus-collection\.json' -and (Count) -eq $n0 -and
+        -not (Test-Path -LiteralPath $savedJson) -and (Sha $draftLayout) -eq $oldLayout) $r
+}
 
 # ---- -KeepScripts (#9908) --------------------------------------------------------
 # The script pack's collection part, made beside the record from the modlist
