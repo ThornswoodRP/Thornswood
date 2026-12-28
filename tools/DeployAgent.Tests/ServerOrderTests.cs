@@ -136,6 +136,70 @@ public sealed partial class AgentTests
 
     static readonly byte[] OldEyes = B("plugin eyes of the revision before");
 
+    // #10491: an approved Main promotion has no Dev bot pass. The name,
+    // position and size of the plugin all stay the same across revisions.
+    static readonly byte[] PreviousEyes = B("plugin EYES");
+
+    (Agent a, FakeGitHub gh, FakeServer s, long id) MainWithChangedPlugin(string body, bool inStore = true)
+    {
+        var (a, gh, s, cfg) = MakeMain();
+        var (files, rec) = Build(ForkA);
+        Install(s, files, rec);
+        PutPlugin(s, Eyes, PreviousEyes);
+        var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
+        settings["loadOrder"] = new JsonArray("Skyrim.esm", Path.Combine(s.Root, ServerPlugins.Dir, Eyes).Replace('\\', '/'));
+        File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
+        GiveScripts(s, cfg.Environments["main"], cfg);
+        if (inStore) File.WriteAllBytes(Path.Combine(cfg.CollectionStore, "7essxf-8", Eyes), EyesEsp);
+        gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), (Eyes, EyesEsp));
+        gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
+        BotRelease(gh, "build-91", body, tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        return (a, gh, s, Promoted(gh, "build-91", 91));
+    }
+
+    [Fact]
+    public async Task MainPromotionReplacesAChangedPluginWithoutChangingTheOrder()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n");
+        var order = OrderOf(s);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        Assert.Equal(order, OrderOf(s));
+        var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.Equal(PreviousEyes, File.ReadAllBytes(Path.Combine(prev, ServerPlugins.Dir, Eyes)));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task MainPromotionRestoresThePreviousPluginWhenTheReleaseDoesNotLoad()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("BROKEN gamemode\n");
+        var before = s.Read(ServerOrder.Settings);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains($"{Eyes} changed, 2 plugins", log);
+        Assert.Contains("the previous server build is back and answering", log);
+        Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task MainPromotionStopsBeforeTheSwapIfTheChangedPluginIsMissing()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n", inStore: false);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.True(s.Running);
+    }
+
     // #9605: the order is the same and a plugin in it is not. Only the gate's
     // Deploy-DevGamemode, after the Deployment was in, sent such a plugin.
     [Fact]
