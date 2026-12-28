@@ -25,8 +25,10 @@ function Git-Here {
     & git -C $src -c core.autocrlf=false -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false @args
     if ($LASTEXITCODE) { throw "git $args failed" }
 }
+$script:passed = 0
 function Check($what, $ok) {
     if (-not $ok) { throw "FAIL  $what" }
+    $script:passed++
     Write-Host "PASS  $what"
 }
 function Release($run) {
@@ -112,3 +114,4 @@ try {
     $env:RUNNER_TEMP, $env:RELEASE_SHA, $env:LOCALAPPDATA = $prev
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 }
+Write-Host "$script:passed passed, 0 failed"

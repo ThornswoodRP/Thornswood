@@ -6,12 +6,21 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { test } = require('node:test');
 const repo = path.join(__dirname, '..');
 
-function fixture(t, stale) {
+let passed = 0;
+function check(name, stale, run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5348-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  try {
+    run(fixture(root, stale));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  console.log('PASS  ' + name);
+  passed++;
+}
+
+function fixture(root, stale) {
   function put(rel, text) {
     const file = path.join(root, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -28,7 +37,7 @@ function fixture(t, stale) {
     put('old/order.json', '{"parts":["main.ts"]}');
     put('old/main.ts', 'const NPC_POPULATION_DATA = {"mark":"old"};\nconsole.log("loaded", 3);\n');
     execFileSync(process.execPath, [path.join(repo, 'scripts/dev/Build-Gamemode.js'),
-      '--source', path.join(root, 'old'), '--built', joined]);
+      '--source', path.join(root, 'old'), '--built', joined], { windowsHide: true });
   }
   put('game/gamemode-tables/FIXTURE.json', '{}');
   return { standIn: require(path.join(root, 'tests', 'stand-in-server.js')), joined };
@@ -36,8 +45,7 @@ function fixture(t, stale) {
 
 for (const stale of [false, true]) {
   const state = stale ? 'stale' : 'absent';
-  test('scenario runs the build with the joined file ' + state, (t) => {
-    const { standIn, joined } = fixture(t, stale);
+  check('scenario runs the build with the joined file ' + state, stale, ({ standIn, joined }) => {
     const opts = { loadOrder: ['Skyrim.esm'], settings: { thornswoodServer: 'scenario' } };
     const before = stale ? fs.readFileSync(joined, 'utf8') : null;
     // Point the default reader at the parts, not an inherited fixture override.
@@ -61,8 +69,8 @@ for (const stale of [false, true]) {
       if (gm !== undefined) process.env.GM = gm;
     }
   });
-  test('NPC catalogue reads the build with the joined file ' + state, (t) => {
-    const { standIn } = fixture(t, stale);
+  check('NPC catalogue reads the build with the joined file ' + state, stale, ({ standIn }) => {
     assert.equal(standIn.npcCatalogue().population.mark, 'current');
   });
 }
+console.log(passed + ' passed, 0 failed');
