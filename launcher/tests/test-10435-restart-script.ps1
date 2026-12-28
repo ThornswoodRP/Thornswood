@@ -49,7 +49,7 @@ namespace Thornswood
 }
 "@
 $dll = Build-LauncherCode -Source $driver -File (Join-Path $app 'CmdFile.cs') -Main 'Thornswood.Shell' -Exe -Property @{ UseAppHost = 'true'; OutputType = 'WinExe' }
-if (-not $OnWindows) { Write-Host 'SKIP  the restart script needs Windows'; return }
+if (-not $OnWindows) { Write-Host 'SKIP  the restart script needs Windows'; Write-Host '0 passed, 0 failed'; return }
 $scratchRoot = Join-Path ([IO.Path]::GetTempPath()) ('tw restart 10435-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($scratchRoot)
 $old = $null
@@ -83,6 +83,7 @@ try {
     if (-not [IO.File]::Exists($stamp)) { throw 'The stand-in did not restart.' }
     if ([long][IO.File]::ReadAllText($stamp) -lt $old.ExitTime.ToUniversalTime().Ticks) { throw 'The new process started too early.' }
     Write-Host 'PASS  The old process exited before the new one started and the script removed itself'
+    Write-Host '1 passed, 0 failed'
 } finally {
     if ($null -ne $old) {
         if (-not $old.HasExited) {
