@@ -11,6 +11,18 @@ place, holds nothing and is never taken
 Most of them are empty. How one comes free is something you find out
 in the world, not on a panel.
 
+## Contents
+
+- [Claiming one, and taking one](#claiming-one-and-taking-one)
+- [What the server already treats as an office](#what-the-server-already-treats-as-an-office)
+- [Guards](#guards)
+- [A court on the Office pages](#a-court-on-the-office-pages)
+- [Ambassador](#ambassador)
+- [Archmage of the College](#archmage-of-the-college)
+- [What a hold sets](#what-a-hold-sets)
+- [What an office does not do](#what-an-office-does-not-do)
+- [Where this is](#where-this-is)
+
 ## Claiming one, and taking one
 
 An empty title can be claimed within reason. Captain of a guard nobody
