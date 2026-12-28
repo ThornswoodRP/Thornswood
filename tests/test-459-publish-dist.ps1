@@ -20,7 +20,7 @@
   how to name one.
 
   HOW. A scratch git repository stands in for a fresh checkout: the scripts,
-  the records, layout.json and game\gamemode.js, committed, and no engine.
+  the records, layout.json and game\gamemode parts, committed, and no engine.
   ssh and scp are stand-ins on PATH that only write down that they were
   called, and the box is 127.0.0.1 with THORNSWOOD_HARNESS set, so the
   freshness guard lets the scratch checkout be. It proves:
@@ -79,13 +79,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'layout.json') -Destination (Join-Path $fresh 'layout.json') -Force
     Copy-Item -LiteralPath (Join-Path $repo '.gitignore') -Destination (Join-Path $fresh '.gitignore') -Force
     New-Item -ItemType Directory -Force -Path (Join-Path $fresh 'game') | Out-Null
-    Copy-Item -LiteralPath (Join-Path $repo 'game\gamemode.js') -Destination (Join-Path $fresh 'game\gamemode.js') -Force
-    # And the parts the artifact builds it from (#5348).
+    # Only the parts the artifact builds gamemode.js from (#5348).
     Copy-Item -LiteralPath (Join-Path $repo 'game\gamemode') -Destination (Join-Path $fresh 'game') -Recurse -Force
     # And its tables (#5191), which the gamemode artifact carries with it:
     # built, never committed, so laid over the checkout as the box's build
     # of its commit (below).
-    Copy-Item -LiteralPath (Join-Path $repo 'game\gamemode-tables') -Destination (Join-Path $fresh 'game\gamemode-tables') -Recurse -Force
+    Put (Join-Path $fresh 'game\gamemode-tables\PUBLISH_DIST_FIXTURE.json') '{"test":"publish dist"}'
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try {
         $null = & git -C $fresh init -q 2>&1

@@ -88,7 +88,8 @@ try {
     Yes '  and no byte order mark was written into it' (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB))
     $st = Read-Stamp $zip
     Yes '  and the zip carries the artifact''s gamemode.js, with a stamp naming it for dev (#459)' (
-        $st.Gm -eq $artGm -and $null -ne $st.Stamp -and [string]$st.Stamp.gamemodeSha256 -eq $artGm -and [string]$st.Stamp.channel -eq 'dev')
+        $st.Gm -eq $artGm -and $null -ne $st.Stamp -and [string]$st.Stamp.gamemodeSha256 -eq $artGm -and [string]$st.Stamp.channel -eq 'dev' -and
+        $st.Stamp.commit -ceq $art.Short -and $st.Stamp.gamemodeMatchesCommit -eq $true)
     Yes '  and the build''s own folder was given no stamp' (-not (Test-Path -LiteralPath (Join-Path $dist 'thornswood-build.json')))
     Yes '  and once the install answered, the artifact''s record went to the box''s store' (
         @($r.Calls | Where-Object { $_ -match ('^scp .*C:/Thornswood-Deploys/gamemode/' + [regex]::Escape($art.Name.Replace('.zip', '.json'))) }).Count -eq 1)
@@ -146,6 +147,24 @@ try {
     Write-Live -Server 'dev'
     $x = Run $export $ex
     Yes ("a live export of settings that say thornswoodServer dev is refused (exit {0})" -f $x.Code) ($x.Code -ne 0 -and $x.Out -match 'thornswoodServer dev')
+
+    # The checkout has only source parts. A changed builder or a damaged
+    # unpacked file must stop the publish before it calls the box (#5348).
+    Write-Live
+    $builder = Join-Path $fresh 'scripts/dev/gamemode-source.js'
+    $original = [IO.File]::ReadAllBytes($builder)
+    [IO.File]::AppendAllText($builder, '// local change')
+    $r = Publish @('-Channel', 'dev')
+    Yes 'a local builder change stops the publish before any send' ($r.Code -ne 0 -and $r.Calls.Count -eq 0 -and
+        $r.Out.Contains('scripts/dev/gamemode-source.js') -and $r.Out.Contains('Refused: this publish'))
+    [IO.File]::WriteAllBytes($builder, $original)
+    $file = Join-Path $art.Folder 'game/gamemode.js'
+    $bytes = [IO.File]::ReadAllBytes($file)
+    $bytes[0] = $bytes[0] -bxor 1
+    [IO.File]::WriteAllBytes($file, $bytes)
+    $r = Publish @('-Channel', 'dev')
+    Yes 'a same-size change to the unpacked gamemode stops the publish before any send' ($r.Code -ne 0 -and
+        $r.Calls.Count -eq 0 -and $r.Out.Contains('sha256') -and $r.Out.Contains('gamemode'))
 }
 finally { . $StopRig }
 Done
