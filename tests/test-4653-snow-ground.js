@@ -53,8 +53,8 @@ if (make) {
       snow.w.groundUnder(100, 200, 300) === 'Snow' &&
       JSON.stringify(snow.asked) === JSON.stringify([['PO3_SKSEFunctions', 'GetLandMaterialType', undefined, 100, 200, 300]]));
   const broken = game(new Error('no such function'));
-  yes('G2 a read that throws gives no ground and says why',
-      broken.w.groundUnder(0, 0, 0) === '' && broken.w.groundUnder(0, 0, 0) === '' && broken.why.join() === 'place: the ground could not be read: no such function');
+  yes('G2 a read that throws gives no ground and says why, once',
+      [0, 1].every(() => broken.w.groundUnder(0, 0, 0) === '') && broken.why.join() === 'place: the ground could not be read: no such function');
   const kind = snow.w.placeKind;
   const CLEAR = 0, RAIN = 2, SNOWING = 3;
   yes('P1 snow on the ground on a clear day is the snow place', kind({ ground: 'Snow', sky: CLEAR }) === 'snow');
