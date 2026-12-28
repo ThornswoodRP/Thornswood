@@ -45,15 +45,46 @@ function Assert-PionVoiceAction {
  $pattern='^'+[regex]::Escape($prefix)+'[0-9]{1,6}(?:\.[0-9]{1,6})?&& (?:set THORNSWOOD_VOICE_MOST=[0-9]{1,4}&& )?set THORNSWOOD_TURN_URL=turn:[A-Za-z0-9.-]+:[0-9]{1,5}(?:\?transport=udp)?&& '+[regex]::Escape($suffix)+'$'
  if($plain.Argument -cnotmatch $pattern){throw 'Voice action is not the exact canonical Dev chain with unique safe bindings.'}
 }
-function Assert-PionRelayTask {
+# Everything about a relay task but which launcher starts it: its principal,
+# its one action's arguments and its folder. Returns that action.
+function Assert-PionRelayAction {
  param($Task,[string]$Root,[string]$TaskSid)
  Assert-PionTaskPrincipal $Task
- $owner=Get-PionOwnerIdentity
  $node=(Get-Command node.exe -ErrorAction Stop).Source
  $argument='"'+(Join-Path $Root 'ops/server-log.js')+'" --log "'+(Join-Path $Root 'logs/turn.log')+'" --days 90 --stamp "'+(Join-Path $Root 'ops/Run-Pion.js')+'"'
  $expected=$TaskSid+' "'+$node+'" '+$argument
- if(@($Task.Actions).Count -ne 1 -or $Task.Actions[0].Execute -ine $owner.path -or $Task.Actions[0].Arguments -cne $expected -or $Task.Actions[0].WorkingDirectory -ine $Root){throw 'Relay task action is not the exact canonical owner/role/runner.'}
+ if(@($Task.Actions).Count -ne 1 -or $Task.Actions[0].Arguments -cne $expected -or $Task.Actions[0].WorkingDirectory -ine $Root){throw 'Relay task action is not the exact canonical owner/role/runner.'}
+ return $Task.Actions[0]
+}
+function Assert-PionRelayTask {
+ param($Task,[string]$Root,[string]$TaskSid)
+ $action=Assert-PionRelayAction $Task $Root $TaskSid
+ $owner=Get-PionOwnerIdentity
+ if($action.Execute -ine $owner.path){throw 'Relay task does not start through the current launcher. A relay installed before the launcher changed moves with -Step MoveLauncher.'}
  return $owner
+}
+# Puts a stopped relay's task on the launcher this checkout builds (#10428).
+# The launcher's file is named by its source's hash, so a changed launcher is a
+# new file and the installed task still names the old one. Only the task's
+# program changes, and only from another launcher of ours in the same folder:
+# the relay's key, package, configuration and record are not written. A failure
+# leaves the task disabled, and the step can be run again.
+function Move-PionRelayLauncher {
+ param([string]$TaskName,[string]$Root,[string]$TaskSid)
+ $task=Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+ $action=Assert-PionRelayAction $task $Root $TaskSid
+ if($task.Settings.Enabled -or [string]$task.State -cne 'Disabled'){throw 'The relay is not stopped. Run -Step Stop first.'}
+ $was=[string]$action.Execute
+ if((Split-Path -Parent $was) -ine (Join-Path $env:ProgramFiles 'Thornswood') -or (Split-Path -Leaf $was) -cnotmatch '^thornswood-owner-[a-f0-9]{12}\.exe$'){throw 'The relay task does not start through a Thornswood launcher; nothing was changed.'}
+ $launcher=Install-ThornswoodOwnerLaunch
+ $owner=Get-PionOwnerIdentity
+ if($launcher -ine $owner.path){throw 'The launcher that was built is not the one this checkout names; nothing was changed.'}
+ $moved=$was -ine $owner.path
+ if($moved){$null=Set-ThornswoodTaskOwner -TaskName $TaskName -Sid $TaskSid -Launcher $launcher}
+ $task=Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+ $null=Assert-PionRelayTask $task $Root $TaskSid
+ if($task.Settings.Enabled){Disable-ScheduledTask -TaskName $TaskName | Out-Null;throw 'The moved relay task was not disabled.'}
+ return @{moved=$moved;from=(Split-Path -Leaf $was);to=(Split-Path -Leaf $owner.path);ownerSha256=$owner.sha256}
 }
 function Set-PionDirectoryAcl {
  param([string]$Path,[string]$TaskSid,[switch]$Writable)

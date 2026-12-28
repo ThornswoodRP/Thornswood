@@ -47,13 +47,13 @@
   inside is an interior, so the distance is measured to its door on the
   map outside:
     - standing outdoors in Tamriel or one of the five walled cities, which all
-      share Tamriel's coordinates: from where they stand, over the five
-      mainland temples;
+      share Tamriel's coordinates: from where they stand, over the six
+      mainland places below;
     - on Solstheim: Raven Rock's, the only temple on that map;
     - indoors, or on any other map (Blackreach, Sovngarde, the Soul Cairn):
       from the newest trail point on one of those two maps, which is where
       they went in; failing that, the capital of the hold the cell is in
-      (DATA.cellToHold and DATA.capitals, the same tables the death respawn
+      (holdOfCell and DATA.capitals, the same answer the death respawn
       reads); failing that, Whiterun's, the death respawn's own fallback.
 
   Nothing here is kept on disk. A restart forgets the trail and the 5 minutes,
@@ -89,6 +89,9 @@
     sent people to since it shipped, read out of the Respawn - Death Overhaul
     marker in that cell (REFR DATA, radians turned to degrees), kept in
     game\data\data.json as destinations.<key>.temple and installed in DATA.
+    Falkreath's is its Hall of the Dead, the one place of the kind in that
+    hold, so it is destinations.falkreath.hallOfTheDead, at the point its own
+    front door puts anybody who walks in (#10246).
     door and doorWorld: the temple's door on the map outside, the same
     record's entrancePos and entranceWorld. The cell names are the load
     order's own, out of BUILDING_NAME. tests\test-stuck.js checks every number
@@ -111,6 +114,9 @@
     { key: 'riften', name: 'the Temple of Mara in Riften', frame: 'tamriel',
       desc: '16bd7:Skyrim.esm', pos: [-1408, -384, 68], rot: [0, 0, 0],
       door: [176376, -97022], doorWorld: '16bb4:Skyrim.esm' },
+    { key: 'falkreath', name: 'the Hall of the Dead in Falkreath', frame: 'tamriel',
+      desc: '13a71:Skyrim.esm', pos: [-1721.4, -332.2, 0], rot: [0, 0, 2.4],
+      door: [-34593.5, -84340.3], doorWorld: '3c:Skyrim.esm' },
     { key: 'ravenrock', name: 'the temple in Raven Rock', frame: 'solstheim',
       desc: '17ec3:Dragonborn.esm', pos: [1.4, -542.8, 0], rot: [0, 0, -1.28],
       door: [32848.4, 35142], doorWorld: '800:Dragonborn.esm' }
@@ -119,7 +125,7 @@
 
   /*
     Which maps share which coordinates. Tamriel (3c) and the five walled
-    cities, whose worldspaces are the doorWorld of the five mainland temples
+    cities, whose worldspaces are the doorWorld of the five city temples
     above and are laid out in Tamriel's coordinates; and Solstheim, which is
     not. Anything else has coordinates of its own and is never measured
     against these.
@@ -320,8 +326,7 @@
       var tf = frameOf(c.trail[i].desc);
       if (tf) { return { frame: tf, x: c.trail[i].pos[0], y: c.trail[i].pos[1] }; }
     }
-    var hold = null;
-    try { hold = DATA.cellToHold[here.desc] || null; } catch (e) { hold = null; }
+    var hold = holdOfCell(here.desc);
     if (hold === 'DLC2SolstheimLocation') {
       var rr = templeByKey('ravenrock');
       return { frame: 'solstheim', x: rr.door[0], y: rr.door[1] };

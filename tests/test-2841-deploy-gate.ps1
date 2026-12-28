@@ -449,6 +449,9 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
 # What a content build's line is to a release (#10053).
 $parts = @('Build-Content -Stations', 'Build-Content -Stations -Branch x', 'Build-Content -Server dev -Queued x', 'Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', 'Get-Logs -Dev', '', 'Build-Content "' | ForEach-Object { Get-ThornswoodGateContentPart $_ })
 Yes 'a -Stations line is a trial, a -Queued one a queued merge''s, any other Build-Content a release''s, and nothing else is one' (($parts -join ',') -eq 'trial,trial,queued,release,release,,,')
+# A -Limited measurement counted as a release's own build, so it never gave
+# way: on 29 Nov 2026 one held Dev's content build for 43 minutes (#7624).
+Yes '  a -Limited line is a trial too, and a -Queued one stays a queued merge''s with -Limited beside it' ((@('Build-Content -Limited', 'Build-Content -Server dev -Limited', 'Build-Content -Server main -Limited', 'Build-Content -Limited -Queued x' | ForEach-Object { Get-ThornswoodGateContentPart $_ }) -join ',') -eq 'trial,trial,trial,queued')
 $k = 'a' * 64
 $asksOf = { param([string]$json, [string[]]$heads = @()) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json) $heads) | ForEach-Object { $_.id }) -join ',' }
 Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, and no queued merge''s while the queue holds none' (
@@ -482,6 +485,10 @@ foreach ($p in $verbs.verbs.PSObject.Properties) {
     $takes = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
     $isSwitch = @{}
     foreach ($pp in @($ast.ParamBlock.Parameters)) { $isSwitch[$pp.Name.VariablePath.UserPath] = ($pp.StaticType -eq [switch]) }
+    # -WhatIf is not in the param block: [CmdletBinding(SupportsShouldProcess = $true)]
+    # gives the script it as a switch, so a verb may pass it (#5575, Harden-VPS).
+    $should = @($ast.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' } | ForEach-Object { $_.NamedArguments } | Where-Object { $_.ArgumentName -eq 'SupportsShouldProcess' -and ($_.ExpressionOmitted -or $_.Argument.Extent.Text -eq '$true') })
+    if ($should.Count -gt 0) { $takes += 'WhatIf'; $isSwitch['WhatIf'] = $true }
     foreach ($q in @($v.params.PSObject.Properties)) {
         Yes "$($p.Name) -$($q.Name): the script takes it" ($takes -contains $q.Name)
         if ($takes -contains $q.Name) { Yes "$($p.Name) -$($q.Name): a switch in the script is a switch at the gate, and a value a value" ($isSwitch[$q.Name] -eq ($q.Value -eq 'switch')) }

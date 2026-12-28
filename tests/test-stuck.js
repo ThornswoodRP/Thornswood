@@ -83,6 +83,7 @@ const COMMANDS = slice('const WORDS = [', '// ==== end thornswood chat commands 
 const STUCK = slice('// ==== thornswood stuck ====', '// ==== end thornswood stuck ====');
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
 const PLACE_ACTORS = slice('\nfunction placeActors(', '\n  return { made: made, why: why };\n}');
+const HOLD_OF_CELL = slice('\nfunction holdOfCell(', '\n}');
 const DATA = constLine('DATA');
 const BUILDING_NAME = constLine('BUILDING_NAME');
 yes('the chat command block is in gamemode.js', !!COMMANDS);
@@ -195,7 +196,8 @@ function load() {
     HALL: { desc: 'Hall:0', pos: [0, 0, 0], rot: [0, 0, 0] },
     PASSAGES: {},
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {},
-    DATA: DATA
+    DATA: DATA,
+    PLACES: require('./gamemode-tables').table('PLACES')
   };
   vm.createContext(box);
   box.__thornswoodIsDev = function (p) { return p === AELA; };
@@ -213,7 +215,7 @@ function load() {
       return { actorId: 0, why: 'Nobody here by that name.' };
     }
   };
-  vm.runInContext(PLACE_ACTORS + '\n' +
+  vm.runInContext(PLACE_ACTORS + '\n' + HOLD_OF_CELL + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
 '\n' + STUCK + '\n' + require('./fixtures/character-number-source')(src) + '\n' + STAFF, box, { filename: 'gamemode.js (commands, stuck and staff)' });
   w.box = box;
@@ -249,7 +251,8 @@ function records(w) { return w.records.map(function (r) { return JSON.parse(r.te
 function moves(w, actor) {
   return w.set.filter(function (s) { return s.id === actor && s.key === 'locationalData'; });
 }
-function temple(key) { return DATA.destinations[key].temple; }
+// A town's temple, or its Hall of the Dead where that is all it has (Falkreath).
+function temple(key) { return DATA.destinations[key].temple || DATA.destinations[key].hallOfTheDead; }
 
 const w = load();
 yes('the blocks load, and the stuck block is on globalThis with its two timers armed',
@@ -260,7 +263,7 @@ yes('the blocks load, and the stuck block is on globalThis with its two timers a
 console.log('\nthe temple table:');
 {
   const T = w.stuck.TEMPLES;
-  const keys = Object.keys(DATA.destinations).filter(function (k) { return DATA.destinations[k].temple; }).sort();
+  const keys = Object.keys(DATA.destinations).filter(temple).sort();
   yes('one row for every temple the death respawn knows (' + keys.join(', ') + ')',
       T.map(function (t) { return t.key; }).sort().join() === keys.join());
   let same = true, named = true;
@@ -272,12 +275,12 @@ console.log('\nthe temple table:');
         parseInt(t.doorWorld.split(':')[0], 16) !== (parseInt(d.entranceWorld, 16) & 0xffffff)) {
       same = false; console.log('      differs: ' + t.key);
     }
-    if (!/temple/i.test(BUILDING_NAME[t.desc] || '')) { named = false; console.log('      not a temple: ' + t.key + ' ' + BUILDING_NAME[t.desc]); }
+    if (!/temple|hall of the dead/i.test(BUILDING_NAME[t.desc] || '')) { named = false; console.log('      not a temple or hall: ' + t.key + ' ' + BUILDING_NAME[t.desc]); }
   }
   yes('every cell, point, facing, door and door map is the one DATA.destinations holds', same);
-  yes('and every cell is a temple by the load order\'s own name for it', named);
-  yes('the five mainland temples are on Tamriel\'s map and Raven Rock\'s on Solstheim\'s',
-      T.filter(function (t) { return t.frame === 'tamriel'; }).length === 5 &&
+  yes('and every cell is a temple or a Hall of the Dead by the load order\'s own name for it', named);
+  yes('the six mainland places are on Tamriel\'s map and Raven Rock\'s on Solstheim\'s',
+      T.filter(function (t) { return t.frame === 'tamriel'; }).length === 6 &&
       T.filter(function (t) { return t.frame === 'solstheim'; }).map(function (t) { return t.key; }).join() === 'ravenrock');
   yes('each door\'s map is the map of that frame',
       T.every(function (t) { return w.stuck.frameOf(t.doorWorld) === t.frame; }));
@@ -299,9 +302,6 @@ console.log('\nfindable:');
   yes('and the site\'s help says the ' + again + ' minutes, the ' + wait + ' second wait and that it is logged',
       again > 0 && wait > 0 && site.indexOf('It works once every ' + again + ' minutes') !== -1 &&
       site.indexOf('in a fight it waits ' + wait + ' seconds first') !== -1 && /every use is logged for staff/.test(site));
-  const said = run(w, SERA, '/help');
-  yes('and /help typed out of habit says where the panel is, and names /stuck',
-      said.length === 1 && /^Help is in the Esc menu/.test(said[0]) && /\/stuck/.test(said[0]));
 }
 
 // ---------------------------------------------------------------- dead --
@@ -426,7 +426,7 @@ console.log('\nthe temple instead:');
   t = s.nearestTemple(s.mapSpot(TW, { desc: 'abcde:Somewhere.esp', pos: [0, 0, 0] }));
   yes('indoors, from the trail point where they went in: Solitude\'s', t.key === 'solitude');
   delete s.state.chars[(TW >>> 0).toString(16)];
-  // An interior the hold table knows, and no trail.
+  // An interior the hold table knows, and no trail (holdOfCell, sliced out in load()).
   const riftCell = Object.keys(DATA.cellToHold).filter(function (k) { return DATA.cellToHold[k] === 'RiftHoldLocation'; })[0];
   t = s.nearestTemple(s.mapSpot(TW, { desc: riftCell, pos: [0, 0, 0] }));
   yes('indoors with no trail, from the capital of the cell\'s hold: Riften\'s (' + riftCell + ')', t.key === 'riften');

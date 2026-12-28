@@ -11,13 +11,9 @@
 // the world shares, so here it is run and pressed.
 //
 // THE TRADE WINDOW IS WHERE ITEMS CHANGE HANDS. A restyle that shrank or hid a
-// button, a quantity or Agree would be a real defect, so every button's and
-// box's font size, padding and line height are held to at least what the old
-// file gave them. The old heights were measured in Edge at 1920 by 1080 under
-// the front's own reset (read out of Data\Platform\UI\build.js) on
-// 24 September: the party's buttons 29px, trade's row buttons 24px, Agree and
-// Walk away 35px, the find and gold boxes 32px. The new files come out at the
-// same heights and wider, since uppercase and spaced is wider.
+// button, a quantity or Agree would be a real defect, so the party's buttons
+// keep at least the 29px they had on 24 September, and
+// test-10372-panels-in-the-game-browser.js draws the trade at every size.
 //
 // AND THE OTHER HALF: only the look was to change. Both windows are RUN here,
 // in a small stand-in for the page, and every button is pressed, so a restyle
@@ -186,11 +182,11 @@ function theme(name, ID, W, page, drawn) {
 
   // the fonts
   const stack = w('', 'font-family');
-  yes(said + ' is set in one type off the machine', /^"Palatino Linotype",Palatino,/.test(stack || ''));
+  yes(said + ' is set in the type of every menu, its title in the one for titles', stack === 'var(--font)' && w(' h2', 'font-family') === 'var(--head)');
   const faces = [];
   Object.keys(W).forEach(function (s) {
     const f = W[s]['font-family'];
-    if (f && f !== stack && f !== 'inherit') { faces.push(s + ' ' + f); }
+    if (f && f !== stack && f !== 'inherit' && f !== 'var(--head)') { faces.push(s + ' ' + f); }
   });
   yes(said + ': nothing inside it picks another type' + (faces.length ? ' (' + faces.join('; ') + ')' : ''), !faces.length);
   yes(said + ': no system-ui or sans serif anywhere in the file', !/system-ui|sans-serif/.test(src));
@@ -207,14 +203,14 @@ function theme(name, ID, W, page, drawn) {
       src.toLowerCase().indexOf('#1b1f26') < 0 && src.toLowerCase().indexOf('#212630') < 0);
 
   // backdrop, panel, corners
-  yes(said + ': the screen behind is darkened', /radial-gradient/.test(w('', 'background') || ''));
-  yes(said + ': the panel has no 12px rounded corner', !w(' .panel', 'border-radius') &&
-      !/border-radius:\s*12px/.test(src));
+  yes(said + ': the screen behind is darkened', w('', 'background') === 'var(--veil)');
+  yes(said + ': the panel wears the window every menu has', w(' .panel', 'background') === 'var(--win)' &&
+      w(' .panel', 'border-radius') === 'calc(var(--round) + 4px)');
   const rounded = [];
   Object.keys(W).forEach(function (s) {
-    if (W[s]['border-radius'] && !/::-webkit-scrollbar-thumb$/.test(s)) { rounded.push(s); }
+    if (W[s]['border-radius'] && !/var\(--round\)/.test(W[s]['border-radius']) && !/::-webkit-scrollbar-thumb$/.test(s)) { rounded.push(s); }
   });
-  yes(said + ': square corners, no rounding but the scrollbar\'s' +
+  yes(said + ': every corner is the one chosen in Settings, but the scrollbar\'s' +
       (rounded.length ? ' (' + rounded.join('; ') + ')' : ''), rounded.length === 0);
   yes(said + ': and none in the markup it draws', !/border-radius/.test(drawn));
   yes(said + ': its section heads suit its approved layout',
@@ -247,46 +243,7 @@ function theme(name, ID, W, page, drawn) {
       (hides.length ? ' (' + hides.join('; ') + ')' : ''), hides.length === 0);
 }
 
-// ------------------------------------------------ no control got any smaller
-/*
-  What the old files gave each control, measured in Edge at 1920 by 1080
-  under the front's reset on 24 September: font size and padding out of the
-  stylesheet, and the line each one's text sat on, which the old type gave
-  without a rule. Height is line + padding + a 1px border top and bottom.
-*/
-function px(v) { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : null; }
-function pad(v) {
-  const p = String(v || '').trim().split(/\s+/).map(px);
-  if (!p.length || p.some(function (x) { return x == null; })) { return null; }
-  return { v: p[0], h: p.length > 1 ? p[1] : p[0], b: p.length > 2 ? p[2] : p[0] };
-}
-function sizes(said, W, list) {
-  list.forEach(function (c) {
-    function get(prop) {
-      for (let i = 0; i < c.from.length; i++) {
-        const d = W[c.from[i]] || {};
-        if (d[prop] != null) { return d[prop]; }
-        // font:inherit hands size and line height down from the parent, so
-        // whatever the rule after it would have said, the font decides
-        if (d.font === 'inherit') { return null; }
-      }
-      return null;
-    }
-    const size = px(get('font-size'));
-    const p = pad(get('padding'));
-    const line = px(get('line-height'));
-    if (c.size != null) {
-      yes(said + ': ' + c.what + ', a font size of at least the ' + c.size + 'px it had' + (size != null ? ' (' + size + 'px)' : ''),
-          size != null && size >= c.size);
-    }
-    yes(said + ': ' + c.what + ', at least the padding it had, ' + c.pad.join('px ') + 'px',
-        !!p && p.v >= c.pad[0] && p.b >= c.pad[0] && p.h >= c.pad[1]);
-    const tall = (line != null && p) ? line + p.v + p.b + 2 : null;
-    yes(said + ': ' + c.what + ', at least the ' + c.height + 'px tall it was, whatever the font' +
-        (tall != null ? ' (' + tall + 'px)' : ' (no line height is pinned, so it rests on the font)'),
-        tall != null && tall >= c.height);
-  });
-}
+function px(v) { return parseFloat(v) || 0; }
 
 // ============================================================== the party
 const party = load('party');
@@ -312,17 +269,17 @@ const P = rules(party.css);
 
   theme('party', 'ts-party', P, party, allHtml(pr));
 
-  yes('the party window is 880 by 620 at the standard Menu size, and follows the size and a wide screen', (P['#ts-party .panel'] || {}).width === 'calc(880px*var(--wide,1)*var(--big,1))' &&
-      (P['#ts-party .panel'] || {}).height === 'calc(620px*min(1,var(--big,1)))');
+  yes('the party window is 880 across at the normal width, and follows the width and height chosen and a wide screen', (P['#ts-party .panel'] || {}).width === 'calc(880px*var(--wide,1)*var(--big,1))' &&
+      (P['#ts-party .panel'] || {}).height === 'calc((var(--sh,100vh) - 72px)*var(--tall,1))');
   yes('with the title, the body and the foot, in that order',
       (P['#ts-party .panel'] || {})['grid-template-rows'] === 'auto 1fr auto');
   yes('online is lit in green for what is yours, and offline is not',
-      (P['#ts-party .dot.on'] || {}).background === 'var(--ok,#7fb877)' &&
+      (P['#ts-party .dot.on'] || {}).background === 'var(--ok)' &&
       (P['#ts-party .dot'] || {}).background !== (P['#ts-party .dot.on'] || {}).background);
 
-  sizes('the party window', P, [
-    { what: 'every button', from: ['#ts-party button'], size: 13, pad: [5, 11], height: 29 }
-  ]);
+  const button = P['#ts-party button'] || {};
+  yes('every button is at least 29px tall with 11px beside its words, and its words follow the font size', px(button['min-height']) >= 29 && px(String(button.padding).split(' ')[1]) >= 11 &&
+      /^max\(12px,calc\(var\(--size\)/.test(button.font || ''));
 
   const body = pr.querySelector('#ts-party-body');
   function press(verb, who) {
@@ -348,7 +305,7 @@ const P = rules(party.css);
   yes('the ids the script reads are all there', ['#ts-party-sub', '#ts-party-body', '#ts-party-foot', '#ts-party-close']
       .every(function (s) { return !!pr.querySelector(s); }));
   yes('the title still counts the friends', pr.querySelector('#ts-party-sub').textContent === '3 friends');
-  yes('the foot still says how to close it', /Escape closes this/.test(pr.querySelector('#ts-party-foot').textContent));
+  yes('nothing on it explains how to close it (Patrick, 27 December)', !/Escape/.test(allHtml(pr)));
   yes('the classes it draws with are all still styled', ['.row', '.dot', '.dot.on', '.tag', '.tag.p', '.tag.m', '.ask', '.note', '.none', 'button.go']
       .every(function (c) { return !!P['#ts-party ' + c]; }));
   const close = pr.querySelector('#ts-party-close');

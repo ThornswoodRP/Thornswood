@@ -148,9 +148,9 @@
     '.branch>.bar{min-height:0;margin:0 6px 6px}', '.branch-name{color:var(--bright);font:max(12px,calc(var(--size) + 4px)) var(--head)}',
     '.skill-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:7px 8px;border:1px solid transparent;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}',
     '.skill-row.on{border-color:var(--edge);background:var(--accsoft)}',
-    '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:12px}', '.skill-row.on .perk.dim{color:var(--text)}', '.skill-row.locked{opacity:.75}',
+    '.skill-row>span{min-width:0;overflow-wrap:anywhere}', '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:max(12px,calc(var(--size,15px) - 2px))}', '.skill-row.on .perk.dim{color:var(--text)}', '.skill-row.locked{opacity:.75}',
     '.ring{flex:none;width:40px;height:40px}', '.ring path{fill:none;stroke:rgba(127,127,127,.28);stroke-width:4;stroke-linecap:round}',
-    '.ring path.lit{stroke:var(--branch)}', '.ring text{fill:var(--faint);font:13px var(--head)}', '.ring text.some{fill:var(--bright)}',
+    '.ring path.lit{stroke:var(--branch)}', '.ring text{fill:var(--faint);font:max(12px,calc(var(--size,15px) - 1px)) var(--head)}', '.ring text.some{fill:var(--bright)}',
     '.skill-detail{box-sizing:border-box;flex:none;width:280px}', '.skill-detail .sheet-name{font:max(14px,calc(var(--size) + 5px)) var(--head)}', '.skill-detail table{margin:0}', '.strong{font-weight:600}'
   ].map(function (r) { return '#' + K.ID + ' ' + r; }).join('\n'));
   K.page({

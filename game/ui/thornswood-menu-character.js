@@ -137,7 +137,8 @@
     return picture;
   }
 
-  function tile(label, value) { return K.tile(label, Array.isArray(value) && !value.length || !value && value !== 0 ? K.none('None') : value); }
+  /* A box of facts, and no box at all where there is nothing to say. */
+  function tile(label, value) { return Array.isArray(value) && !value.length || !value || value === 'None' ? null : K.tile(label, value); }
   function belongs(id, kind) {
     return (id.memberships || []).filter(function (m) { return (m.kind === 'faction') === (kind === 'faction'); })
       .map(function (m) { return el('div', '', m.name + ' \u00b7 ' + m.rank); });
@@ -147,31 +148,29 @@
     return (view && view.party || []).filter(function (m) { return !m.me; }).map(function (m) { return m.name; }).join(', ');
   }
   function role(name) {
-    return K.dot(/patron|milk drinker/i.test(name) ? 'gold' : /owner|leader|jarl|staff|dev|council/i.test(name) ? 'blue' : 'violet', name);
+    return K.dot(/patron|milk drinker|talos worshiper|thalmor boot-licker|sweetroll thief/i.test(name) ? 'gold' : /owner|leader|jarl|staff|dev|council/i.test(name) ? 'blue' : 'violet', name);
   }
   function view() {
     var c = S.character, id = c.identity || {}, roles = id.discord;
-    var facts = [id.profile, id.race];
+    var facts = [id.race];
     if (Number.isFinite(id.created) && id.created > 0) facts.push('made ' + K.day(id.created).replace(/^T/, 't').replace(/^Y/, 'y'));
     if (Number.isFinite(id.trackedMs)) facts.push(K.number(id.trackedMs / 3600000) + ' hours played');
     var hair = id.hair && id.hair.current, mine = calling();
     var name = el('div');
     name.appendChild(el('div', 'big', id.name || 'Character'));
     name.appendChild(el('div', 'dim', facts.filter(Boolean).join(' \u00b7 ')));
-    var picture = pictureBox(), change = K.press('Change character', function () { K.whenLeave(function () { K.close(''); tell('switch'); }); });
-    K.show(K.beside(
-      {fixed: 260, parts: picture},
-      [K.line(name, null, change),
+    var picture = pictureBox(), change = K.button('Change character', function () { K.whenLeave(function () { K.close(''); tell('switch'); }); });
+    var page = K.beside([picture, change], [name,
         K.tiles([
           tile('Faction', belongs(id, 'faction')), tile('Business', belongs(id, 'business')), tile('Office', (id.offices || []).join(', ')),
           roles ? tile('Discord roles', roles.roles && roles.roles.length ? K.box('tags', roles.roles.map(role)) : '') : null,
           roles ? tile('Patron', roles.patron) : null,
-          tile('Purse', Number.isFinite(id.gold) ? K.number(id.gold) + ' gold' : '')
-        ]),
-        K.tiles([
+          tile('Purse', Number.isFinite(id.gold) ? K.number(id.gold) + ' gold' : ''),
           tile('Hair', hair ? [K.swatch(hair.colour), hair.name] : ''),
           tile('Class', mine.cls), tile('Profession', mine.profession), tile('Party', party())
-        ])]));
+        ], 2)]);
+    page.classList.add('character');
+    K.show(page);
     openPortrait(picture);
   }
 
@@ -226,14 +225,21 @@
   function picking() { return !!sentFrom && sentFrom === S.character; }
 
   K.css([
-    '.identity-picture{box-sizing:border-box;width:100%;aspect-ratio:2/3;border:1px solid var(--line);border-radius:var(--round);background:radial-gradient(circle at 50% 40%,var(--accsoft),transparent 70%) center/cover no-repeat,var(--bg2);touch-action:none;user-select:none}',
+    // A little under half the page is the character. The boxes beside them scroll by themselves, so the picture stays whole.
+    // The row is never taller than the page has room for: what is under the fold of the page is cut out of the picture, and the camera stands them in all of it.
+    '.cols.character{flex:1 1 640px;min-height:0;container-type:size;flex-wrap:nowrap;align-items:stretch}',
+    '.cols.character>.col{flex:none;width:44%;min-width:0}',
+    '.cols.character>.col+.col{flex:1;width:auto;overflow:hidden auto}',
+    '.identity-picture{flex:1;min-height:0;box-sizing:border-box;width:100%;border:1px solid var(--line);border-radius:var(--round);background:radial-gradient(circle at 50% 40%,var(--accsoft),transparent 70%) center/auto 100% no-repeat,var(--bg2);touch-action:none;user-select:none}',
     '.portrait-live,.portrait-live>.panel,.portrait-live .identity-picture{background:none}',
     '.portrait-live::before,.portrait-live>.panel::after{content:"";position:absolute;z-index:-1;pointer-events:none}',
     '.portrait-live::before{inset:0;background:var(--menu-veil);clip-path:var(--hole-veil)}',
-    '.portrait-live>.panel::after{inset:-1px;box-sizing:border-box;border:1px solid transparent;border-radius:calc(var(--round) + 4px);background:var(--menu-win);clip-path:var(--hole-win)}',
+    '.portrait-live>.panel::after{inset:0;border-radius:calc(var(--round) + 4px);background:var(--menu-win);clip-path:var(--hole-win)}',
     '.portrait-live .identity-picture{cursor:grab}',
     '.portrait-live .identity-picture:active{cursor:grabbing}'
-  ].map(function (r) { return r.indexOf('.portrait-live') === 0 ? r.replace(/\.portrait-live/g, '#' + K.ID + '.portrait-live') : '#' + K.ID + ' ' + r; }).join('\n'));
+  ].map(function (r) { return r.indexOf('.portrait-live') === 0 ? r.replace(/\.portrait-live/g, '#' + K.ID + '.portrait-live') : '#' + K.ID + ' ' + r; }).join('\n') +
+    // In a low menu the button stands beside the picture, which then has the whole height.
+    '\n@container (max-height:320px){#' + K.ID + ' .cols.character>.col:first-child{flex-direction:row;align-items:stretch}#' + K.ID + ' .cols.character>.col:first-child>button{align-self:flex-end}}');
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', placeHole);
   if (typeof document.addEventListener === 'function') document.addEventListener('scroll', placeHole, true);
   K.share({tables: tables, named: named, halfName: halfName, rankOf: rankOf, valueWords: valueWords, pick: pick, picking: picking});

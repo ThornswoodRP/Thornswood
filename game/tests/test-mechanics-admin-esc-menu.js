@@ -518,10 +518,11 @@ const portrait=(async()=>{
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
-    const h = { on: {}, blocked: [], js: [], claims: [], said: [], focused: false, claim: false, busy: '' };
+    const h = { on: {}, blocked: [], js: [], claims: [], said: [], taps: [], focused: false, claim: false, busy: '' };
     const sp = {
       on: (n, f) => { (h.on[n] = h.on[n] || []).push(f); },
       setMenuOpenKeyBlocked: (ev, code, on) => h.blocked.push([ev, code, on]),
+      Input: { tapKey: (code) => h.taps.push(code) },
       browser: { isFocused: () => h.focused }
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
@@ -547,7 +548,15 @@ const portrait=(async()=>{
       press({ code: 1, userEventName: 'Pause' }) === false && h.js.length === 1);
     tick();
     yes('F9 and only that one: the one after opens the menu again', lastBlock()[2] === true && press({ code: 1, userEventName: 'Pause' }) === true);
-    msg('menu:skyrim'); now += 6000; tick();
+    msg('menu:skyrim'); h.claim = true; tick();
+    yes('F10 "Skyrim\'s menu" waits until our menu has let the keyboard go', lastBlock()[2] === false && h.taps.length === 0);
+    h.claim = false; tick(); tick();
+    yes('F10 then presses Escape once, and that press is the game\'s', h.taps.join() === '1' && press({ code: 1, userEventName: 'Pause' }) === false);
+    tick();
+    yes('F10 and the next Escape is ours again', lastBlock()[2] === true && h.taps.length === 1);
+    msg('menu:skyrim'); h.busy = 'InventoryMenu'; tick(); h.busy = ''; tick();
+    yes('F10 nothing is pressed when one of the game\'s menus came up first', h.taps.length === 1);
+    now += 6000; tick();
     yes('F10 a pass not used in five seconds runs out', lastBlock()[2] === true);
     h.claim = true;
     yes('F11 not while a panel of ours holds the keyboard', press({ code: 1, userEventName: 'Pause' }) === false);

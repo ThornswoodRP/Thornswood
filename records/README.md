@@ -175,14 +175,17 @@ folder here is named below, under the heading it belongs to.
   Written by hand from that measurement, again when the load order changes.
 - `signing\`: the code signing setup, with its own README. On since
   27 September: Ship refuses a launcher that is not signed (Developer-Guide.md).
-- `papyrus-scripts.json`: the script pack `scripts\mods\New-ScriptPack.py`
-  made from a game PC's Data folder, by bytes and sha256, with how many
-  scripts each archive gave it (#3105). `scripts\mods\Send-GameArchives.ps1`
-  sends the pack to the box only when it is these bytes, and
-  `scripts\mods\OnBox.ps1` links it into each run, where
-  `scripts\dev\Audit-PapyrusEvents.py` and the crime table read it in place
-  of the archives the box does not hold. Made again when the collection
-  adds, removes or changes an archive or a loose script.
+- `papyrus-scripts-base.json`: the script pack's base part,
+  `scripts\mods\New-ScriptPack.py --base`, the scripts of the archives
+  `skyrim-files.json` pins, by bytes and sha256 (#3105, #9908).
+  `scripts\mods\Send-GameArchives.ps1 -ScriptPack` sends it to the box only
+  when it is these bytes. Made again only when the game build changes. The
+  mods' scripts have no record here: each collection revision's part is made
+  from that revision's own mods when the box's store of it is filled
+  (`scripts\deploy\CollectionStore.ps1`), so a collection change can no
+  longer leave the box on an old pack, as it did from 26 Oct to 23 Dec 2026
+  (#10103). The deploy agent lays each server's scripts from both parts, and
+  `scripts\mods\OnBox.ps1` links both into a content build's run.
 
 ## Licences and sources
 
@@ -205,6 +208,11 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `words-build.json`: the voice as words engine (#7844): each file by size and
+  sha256, the model and the licences, and the Release `words-<commit>` they are
+  on. `.github/workflows/words.yml` writes it onto that Release and it is
+  committed from there. The launcher carries it, downloads those files the
+  first time somebody talks with their voice as words on, and uses no other.
 - `truehud-build.json`: Thornswood's build of TrueHUD.dll (#4555), from
   Ersh's GPL source with the patch in `game\truehud`: the Release
   `.github\workflows\truehud.yml` put it on, the file by size and sha256,
@@ -300,6 +308,12 @@ folder here is named below, under the heading it belongs to.
   Only a line against being in a collection is `not allowed`; one against
   uploading or redistributing the files is `not stated` (Patrick, 27 Oct,
   q-3649-no-upload-lines).
+  Nexus added two terms to its list of permissions in late 2026: `AI
+  Modification & Training permission` and `Forks/Parallel versions
+  permission`. A page that shows the list shows both, so a reading of one
+  copies both, and the test fails a reading since 20 Dec 2026 without them
+  (#10518). A page with the author's own instructions in place of the list
+  shows neither.
   What makes a reading `allowed` (#4190): the page grants the mod's own
   files more than a collection asks, in one of three ways the reading
   records. `licence`: an open licence covering all of the mod's own files,
@@ -432,7 +446,8 @@ named. Names only: no secret or token is in any of them.
   cloudflared release by SHA-256, the tunnel's routes to Caddy on
   127.0.0.1:443 and the two DNS names with the box's address.
   `scripts\deploy\Install-Tunnel.ps1` reads it and makes Cloudflare and the
-  box match it; nothing writes it. A new cloudflared is its version, URL and
+  box match it, and `Renew-SignalCerts.ps1` takes the zone from it; nothing
+  writes it. A new cloudflared is its version, URL and
   SHA-256 changed together, from the release page.
 - `mongodb.json`: the MongoDB the game servers keep their worlds in (#6237):
   mongod, the database tools and mongosh, each by version, URL and SHA-256

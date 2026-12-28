@@ -91,6 +91,9 @@ link, and the old line goes.
   have a home or shop, and with none, of the hold they were in when they
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
+
+### Homes, shops and upkeep
+
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -174,6 +177,12 @@ link, and the old line goes.
   [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
 
 ## Items and coin
+
+- **Every character gets 40 gold once.** Forgotten and deleted characters
+  never count against a new one. Remaking characters for gold is against
+  the rules. Patrick, 23 Dec 2026,
+  [#10370](https://github.com/ThornswoodRP/Thornswood/issues/10370),
+  replacing the account limits in #4670 and #8982.
 
 - **An item has no gold price.** What it sells for is the price a person
   posts. Nothing is balanced against an item's gold worth. docs/GAME-SYSTEMS.md
@@ -282,6 +291,10 @@ link, and the old line goes.
   for each load aboard. The gold leaves the server, and the amount is the
   staff setting.** (dec_fUqqvE_DRcuNrvpqZzrMVQ) 22 Dec 2026,
   [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7967273609).
+- **An expert Hunter takes the Werewolf Pelt off a dead werewolf, whose body
+  is a Hunter's to work and no longer anybody's to search.**
+  (dec_jZf48-EYtx2aomUpbTUjxQ) 27 Dec 2026,
+  [#10479](https://github.com/ThornswoodRP/Thornswood/issues/10479#issuecomment-8132736020).
 
 ## Buttons, not commands
 
@@ -315,6 +328,33 @@ link, and the old line goes.
   picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
   23 Dec 2026, Patrick's answer on the report page,
   [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
+- **Every menu looks like the character choice:** its dark green, 30 percent
+  see-through, inside D'ren's thorns, with a gem at the top and the bottom.
+  Small questions have the thorns too. The top gem shines while the Inbox has
+  something new. Beige words, gold for what matters, book letters for titles
+  and tabs, corners slightly rounded, a light line under every row. The other
+  themes stay in Settings. 27 Dec 2026, Patrick's answers on the report page,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **A menu takes the same share of the screen's height at every resolution,**
+  and its words, buttons, pictures and gaps grow with it. On a screen wider
+  than 16:9 everything is drawn a little larger and the rest of the width goes
+  to more columns. No word is under 12 pixels at the normal scale. 27 Dec
+  2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Scale, width, height and font size are four choices in Settings,** each on
+  its own and for every menu, with ready sizes. A menu is as tall as the screen
+  unless somebody picks three quarters or short, which leave the middle of the
+  game in view. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **No filler words in a menu:** nothing that says the obvious or describes the
+  menu itself. A price, a limit or why a button is off stays. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The Character page:** the live picture fills a little under half of it, with
+  Change character under it and the boxes in two columns beside it, and a box
+  with nothing in it is left out. The mouse turns and zooms the character: no
+  buttons for it, and no words that say so. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff is a gold button at the end of the top row.** It opens one page with
+  every staff page on it, and each of those has the list of them down its left
+  side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 
@@ -620,9 +660,24 @@ link, and the old line goes.
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the
-  lore, and the undead it left in the open stay dead once killed.** 20 Dec
-  2026, Patrick's answer on his report page,
-  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
+  lore, and the undead it left are a world event staff switch on and off.**
+  The undead uprising stands 20 groups of four at dungeon doors in the four
+  undead areas of Patrick's map, beside three undead outside every other
+  undead dungeon and five groups on the roads of each hold, each on its own
+  switch. A killed one stays down until the event is switched off and on
+  again. 20 Dec 2026, Patrick's answer on his report page; 21 Dec ("activate
+  it as an event in the staff panel", the map's areas) and 22 Dec (C, both
+  the map's groups and the Storyteller's), which replace the 20 Dec "stay
+  dead once killed"
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256),
+  [#9721](https://github.com/ThornswoodRP/Thornswood/issues/9721).
+- **Markarth, Riften, Falkreath, Winterhold with its College, Whiterun and
+  Morthal can each be held by their occupiers, a switch each and one for all.
+  While one is held its buildings cannot be claimed, nobody new starts there,
+  and its own people die with it and stay dead when it is freed.** Solitude,
+  Dawnstar and Windhelm are never held. 21 Dec 2026, Patrick's answers on
+  his report page ("They died dude, this is RP"),
+  [#9722](https://github.com/ThornswoodRP/Thornswood/issues/9722).
 - **Gamemasters and Loremasters write quests in the game, in our own Quests
   tab, never the vanilla journal.** The steps are talk to, bring, go to, kill,
   send to another NPC, use an item and wait a time, and a kill quest's gold is
@@ -662,6 +717,13 @@ link, and the old line goes.
 - **Every site page and the roadmap get a full rewrite**, not only fixes. 22
   Oct 2026,
   [#3138](https://github.com/EvilPatrick06/Thornswood/issues/3138#issuecomment-6335269668).
+- **The Roadmap page is the team's own list, never made from GitHub**, in two
+  parts, Working on now and Later, in the order the work is planned, with
+  Mages right after Combat. There is no Done part, and the UI and the website
+  stay on it until their full reworks are done. Admins change it on the hub's
+  Roadmap page, or tell the team, who change it. (q-roadmap-now,
+  q-roadmap-finished, q-roadmap-editor) 23 Dec 2026,
+  [#10150](https://github.com/ThornswoodRP/Thornswood/issues/10150).
 - **Signing out of the site ends that sign-in everywhere, and the privacy
   page says the site keeps the sign-out time for 30 days, as #5800 at
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)
@@ -1017,6 +1079,10 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A Dev release uses the content build the merge queue already made when
+  its key is the same, and builds its own when it is not.**
+  (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,
+  [#7624](https://github.com/ThornswoodRP/Thornswood/issues/7624#issuecomment-8135461338).
 
 ### The engine
 
@@ -1228,6 +1294,10 @@ issue where the card did.
   record still exists, and deletes each one whose record is already gone.**
   (dec_imjwBIMBoc1w7JwvFph14A) 26 Nov 2026,
   [#7025](https://github.com/ThornswoodRP/Thornswood/issues/7025#issuecomment-7205034500).
+- **The bot's index of the laws takes the one pinned slot in the laws forum;
+  the post pinned there before is not deleted.** (dec_nHss1o3OFQCQz_BkrqYJcw)
+  25 Dec 2026,
+  [#10329](https://github.com/ThornswoodRP/Thornswood/issues/10329#issuecomment-8128873194).
 
 ### Test tasks and testing
 
@@ -1366,10 +1436,10 @@ issue where the card did.
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
   [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
-- **Patrick allows pull_request_target in Thornswood's Actions policy for
-  .github/workflows/pr-events.yml only, and no other setting or workflow
-  changes.** (dec_ZCLAsvG7ZuRdi_zW_QULwQ) 21 Dec 2026,
-  [#9630](https://github.com/ThornswoodRP/Thornswood/issues/9630#issuecomment-7915186210).
+- **Patrick allows pull_request_target for pr-events.yml and pr-dropped.yml
+  in .github/workflows, and for no other workflow; no other setting
+  changes.** (dec__RB_oVtIqEuzg2msDCXzOw) 27 Dec 2026,
+  [#5111](https://github.com/ThornswoodRP/Thornswood/issues/5111#issuecomment-8135744548).
 
 ### Turned down
 

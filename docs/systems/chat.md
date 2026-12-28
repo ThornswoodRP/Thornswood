@@ -34,6 +34,13 @@ buttons for them on the chat box (#1639).
 your business, wherever they are. Somebody in several starts the line with
 the name, and the list beside the box writes it.
 
+While a line starts with a slash, the commands that start that way are
+listed above the box, only the ones that person can use. Tab or a click
+fills one in and Tab again is the next. After the command, the list says
+how it is used. The up arrow goes back through the commands typed before,
+since the game was started, and down comes back to the line being typed
+(Patrick, 23 Dec, #10369). `/help` lists them all.
+
 A line the server writes, such as a notice or an answer to a command,
 starts with Thornswood in a gold frame. A roll and a private channel's
 line have their own colour and no frame. Only the server's lines get the

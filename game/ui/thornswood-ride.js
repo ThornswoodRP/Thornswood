@@ -60,8 +60,8 @@
   var CSS = K.css(ID, 760) + '\n' + [
     '#ts-ride-voyage{position:fixed;right:calc(35*var(--hud));bottom:calc(130*var(--hud));width:calc(260*var(--hud));padding:calc(10*var(--hud));color:#f6e9c8;background:#17120d;border:1px solid #c6aa6d;z-index:2147482000;font:calc(16*var(--hud)) Georgia,serif;pointer-events:none}',
     '#ts-ride-voyage i{display:block;height:calc(4*var(--hud));background:#e9d19b;margin-top:calc(7*var(--hud))}',
-    '#' + ID + ' .purse{font:18px/1.2 var(--head);color:var(--bright)}',
-    '#' + ID + ' tr.grp td{font:14px/1.4 var(--head);color:var(--acc);padding-top:12px}',
+    '#' + ID + ' .purse{font:calc(var(--size) + 4px)/1.2 var(--head);color:var(--bright)}',
+    '#' + ID + ' tr.grp td{font:var(--size)/1.4 var(--head);color:var(--acc);padding-top:12px}',
     '#' + ID + ' .fare{font-weight:600;color:var(--acc);white-space:nowrap}'
   ].join('\n');
 

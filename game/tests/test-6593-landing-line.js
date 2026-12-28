@@ -122,6 +122,8 @@ if (a > 0 && b > a) {
   yes('a wheel turn after an arrival is written with its user event and the camera',
       lines.length === w1 + 1 &&
       /^landing wheel: down, the game's user event "Zoom Out", value 1, \d+ms after arriving in cell 2f19bad4, camera first person, camera switch on, menu no, page focus no$/.test(lines[w1]));
+  button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 0 });
+  yes('the release of the wheel does not spend another line', lines.length === w1 + 1);
   button({ device: 0, code: 9, userEventName: 'Something', value: 1 });
   button({ device: 1, code: 0, userEventName: 'Left Attack/Block', value: 1 });
   yes('a key or a mouse button is not a wheel turn', lines.length === w1 + 1);
@@ -131,6 +133,10 @@ if (a > 0 && b > a) {
   for (let i = 0; i < 20; i++) { button({ device: 1, code: 8, userEventName: 'Zoom In', value: 1 }); }
   yes('at most twelve wheel lines an arrival',
       lines.filter((l, i) => i >= w1 && /^landing wheel:/.test(l)).length === 12);
+  state.cam = 9;
+  run(1100);
+  yes('the follow-up reads the actual view after a turn',
+      lines.some(l => /^landing zoom: .*first wheel down, .*before: camera first person, .*now: camera third person/.test(l)));
   clock.now += 61000;
   const w2 = lines.length;
   button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
@@ -138,10 +144,30 @@ if (a > 0 && b > a) {
   yes('nothing a minute after the arrival', lines.length === w2);
   pc.cell = { interior: true, id: 0x16789 };
   run(400);
+  state.cam = 0;
   const w3 = lines.length;
   button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
   yes('the next arrival starts the count again', lines.length === w3 + 1 && /arriving in cell 16789/.test(lines[w3]));
   yes('the arrival before these is still written', w0 > 0 && w1 > w0);
+
+  run(800);
+  yes('a turn with no camera event still reports the view the game kept',
+      lines.some(l => /^landing zoom: .*cell 16789, before: camera first person, .*now: camera first person/.test(l)));
+  pc.cell.id = 0x1234;
+  run(200);
+  button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
+  pc.cell.id = 0x4567;
+  run(800);
+  yes('a new cell cancels the old follow-up',
+      lines.filter(l => /^landing zoom:/.test(l)).length === 2);
+
+  for (let i = 0; i < 12; i++) { button({ device: 1, code: 8, value: 1 }); }
+  button({ device: 1, code: 9, value: 1 });
+  run(700);
+  button({ device: 1, code: 9, value: 1 });
+  run(700);
+  yes('one comparison even when all twelve lines went to wheel up',
+      lines.filter(l => /^landing zoom: .*cell 4567/.test(l)).length === 1);
 
   // A game that answers nothing still gets its line.
   const quiet = new Function('sp', block.slice(0, block.indexOf('  // Where the character is')) + '\nreturn landingSaid;')({

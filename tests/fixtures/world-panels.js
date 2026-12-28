@@ -40,7 +40,7 @@ module.exports = function (now) {
   const trader = { open: true, sessionId: 's', trader: 'Belethor', place: 'Whiterun', hold: 'whiterun', at: now, purse: 640, gold: 212, canTrade: true, tax: 5,
     offers: [offer('Iron Ingot', 6, 9, 12, 14, 'hold'), offer('Leather', 8, 12, 20, 9, 'hold'), offer('Torch', 1, 3, 30, 0, 'staff'), offer('Salt Pile', 2, 4, 44, 0), offer('Firewood', 1, 2, 60, 0), offer('Linen Wrap', 2, 4, 15, 3), offer('Steel Sword', 40, 62, 1, 1), offer('Snowberries', 1, 3, 9, 22)],
     supply: [{ name: 'Wolf Pelt', count: 6, pay: 60, unit: 10, carried: 2, ready: true }, { name: 'Iron Ore', count: 20, pay: 80, unit: 4, carried: 0, waitUntil: now + 7200000 }], kept: ['Old Letter'], quests: [] };
-  const work = Object.assign({}, trader, { rumour: 'They say nobody has come back from Bleak Falls this week.', quests: [
+  const work = Object.assign({}, trader, { sessionId: 'w', rumour: 'They say nobody has come back from Bleak Falls this week.', quests: [
     { id: 'a', kind: 'kill', title: 'Wolves on the road', place: 'Whiterun', foe: 'Wolf', count: 5, gold: 60, canTake: true, hours: 20, text: 'Five wolves have been taking lambs west of the farm.' },
     { id: 'b', kind: 'commission', title: 'Leather for the saddler', goods: [{ name: 'Leather', count: 8 }], gold: 90, canTake: true, hours: 20, quoteToken: 'b'.repeat(64) },
     { id: 'c', kind: 'retrieval', title: 'A lost ledger', gold: 40, state: 'cooldown', waitUntil: now + 5400000 }] });

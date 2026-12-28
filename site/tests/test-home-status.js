@@ -72,6 +72,7 @@ yes('  with the dot out', els.dot.className === 'dot');
 
 const chip = html.slice(html.indexOf('id="live"'), html.indexOf('</div>', html.indexOf('id="live"')));
 yes('the empty world\'s chip is on the page, and hidden until it is known', /id="figEmpty" hidden><\/span>/.test(chip));
+yes('  and is a line of text, so the space before its link shows', /class="chip line" id="figEmpty"/.test(chip) && /\.chip\.line\{display:inline-block\}/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'home.css'), 'utf8')));
 yes('the count\'s chip says in the world now', /id="figOnlineWrap" hidden><b id="figOnline">0<\/b> in the world now</.test(chip));
 yes('the band says it is an alpha and that getting in is an application, with the way to apply',
     /<!-- alpha -->\s*<span class="grow">Alpha, [^<]*apply in the Discord\.<\/span>\s*<a href="DISCORD_URL"[^>]*>Apply/.test(html));

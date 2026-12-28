@@ -26,7 +26,7 @@
     '.news.told>i{background:var(--blue)}',
     '.news>div{flex:1;min-width:0}',
     '.news b{display:block;color:var(--bright);font-weight:400}',
-    '.news .faint{font-size:12px}',
+    '.news .faint{font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '.news>.faint{white-space:nowrap}',
     '.news .row{margin-top:7px}',
     '.news .row:empty{display:none}',

@@ -45,7 +45,7 @@ function Read-ThornswoodMongoRecord {
         if ($take.Count -lt 1) { throw "the record takes nothing from its $k" }
         foreach ($t in $take) { if ([string]$t -notmatch '^bin/[A-Za-z0-9_.]+\.(exe|dll)$') { throw ("the record's $k takes " + $t + ', which is not a file in its bin') } }
     }
-    if ([string]$r.server.version -notmatch '^8\.0\.') { throw 'the engine''s driver (mongo-c-driver 2.2.3) is held to the 8.0 series' }
+    if ([string]$r.server.version -notmatch '^8\.0\.') { throw 'the server is held to the 8.0 series, which the engine''s driver (mongo-c-driver, at the fork''s vcpkg pin) supports' }
     if ([string]$r.bindIp -ne '127.0.0.1') { throw 'mongod listens on loopback only' }
     if ([int]$r.port -lt 1024 -or [int]$r.port -gt 65535) { throw 'the record''s port is not one a service listens on' }
     if ([double]$r.cacheSizeGB -le 0 -or [double]$r.cacheSizeGB -gt 2) { throw 'the record''s cache is not between 0 and 2 GB on an 8 GB box' }

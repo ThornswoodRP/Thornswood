@@ -395,7 +395,9 @@ function select(opts) {
       if (hit) { break; }
       if (relisted.has(lower(r))) { hit = 'looks at the folder ' + r + ', which gains or loses an entry'; }
     }
-    if (map.platform === 'windows') {
+    // opts.restat false: only what a listing names counts, not the size and
+    // times it gives beside a name (staleChecks says why).
+    if (map.platform === 'windows' && opts.restat !== false) {
       for (const r of enumerated ? h.lists : h.reads) {
         if (hit) { break; }
         const f = restated.get(lower(r));
@@ -529,6 +531,19 @@ function pick(tracesFile, treeFile, commit, gate) {
   The merge release runs them all over the merge's own build before
   anything carries it.
 
+  A LISTING IS NO READ (#10173). A harness is held back only when it opens
+  something of the build and something of the changed inputs, or a table
+  came or went beside what it reads (builtWrites below). A folder it only
+  listed counts for the names in it, never for the size and times a file in
+  it now has. By the argument at the top of this file such a harness ends
+  the same way over either build, or over either version of the input, so
+  over this one it judges the rest of the change as it always does. Until
+  then the listing counted as a read: test-temp-folder.ps1 opens no built
+  file, but it listed tests/fixtures, where one lies, and scripts/dev, where
+  an input had changed, so it was left out of the queue's run of #10136 and
+  first failed, on the script that change added in scripts/ops, for the
+  next pull request.
+
   The files it requires count because a harness reads the build through
   them, and so does test code it names by its path and runs or compiles
   itself, not by require (#7819). test-merchant-role-stage.js reads the tables through
@@ -655,7 +670,8 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
   const out = { run: [], why: {}, changed: changed.length };
   if (!changed.length) { return out; }
-  const reach = select({ map: map, gate: checks.run, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  const opens = new Set(select({ map: map, gate: checks.run, restat: false, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files }).run);
+  const reach = select({ map: map, gate: checks.run, restat: false, changes: changed, baseFiles: [...base.keys()], headFiles: files });
   const named = (list) => (list || []).filter(w => path.extname(w));
   const among = (list, w) => list.some(x => lower(x) === lower(w));
   const had = named(builtWrites), has = named(writes);
@@ -709,7 +725,7 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   for (const n of checks.run) {
     const h = entryOf(map, n);
     if (h && !h.always) {
-      const by = reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
+      const by = opens.has(n) && reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
       if (by) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + by; }
       continue;
     }

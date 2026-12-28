@@ -144,15 +144,48 @@ namespace Thornswood
         /// </summary>
         static async Task AskForServersRelease(string plugin)
         {
-            lock (launcherAskGate) launcherAskedAt = DateTime.UtcNow;
             Log("The server runs a " + plugin + " this launcher's release does not have. Asking GitHub for this channel's newest release.");
+            await AskChannelNow();
+        }
+
+        /// <summary>
+        /// Play, held to the channel as it is at the press (#10247). True when
+        /// the launcher is behind it: the update is then taken, or offered
+        /// when updates do not go in by themselves, and the game does not
+        /// start. Until this Play went by the last check, up to half an hour
+        /// old, and on 23 Dec 2026 it started the game on 1.3.286 five
+        /// minutes after the dev server had moved to 1.3.287.
+        ///
+        /// A check that could not be made does not hold Play (LauncherAnswer):
+        /// the server ends a session from a launcher it has moved past.
+        /// </summary>
+        static async Task<bool> PlayWaitsForUpdate()
+        {
+            await AskChannelNow();
+            if (pendingLauncher == null) return false;
+            Log("Not launching yet. The server is on launcher " + pendingLauncher.Version + " and this one is " + Updater.Version + ". Play works once the update is in.");
+            if (cfg.AutoUpdate) UpdateBySelf();
+            else if (await Ask.YesNoAsync(
+                "The server is on launcher " + pendingLauncher.Version + ", and this one is " + Updater.Version + ".",
+                "Update the launcher first", Ask.Icon.Warning, yes: "Install now", no: "Close")) AfterThisPlay(InstallNowPressed);
+            return true;
+        }
+
+        /// <summary>
+        /// The channel asked now, whatever the half hourly clock and the
+        /// minute an answer is kept say, and the answer where every check's
+        /// goes. Awaited on the window's thread.
+        /// </summary>
+        static async Task AskChannelNow()
+        {
+            lock (launcherAskGate) launcherAskedAt = DateTime.UtcNow;
             Updater.LauncherUpdate launcher = null;
             string why = null;
             bool asked = false;
             string note = null;
             await OffThread(delegate
             {
-                try { launcher = Updater.CheckLauncher(cfg); asked = true; }
+                try { Updater.AskDeploymentsAgain(); launcher = Updater.CheckLauncher(cfg); asked = true; }
                 catch (Exception ex) { why = Failure.Why("ShellUpdate, the release the server runs", ex); }
                 note = Updater.LastLauncherCheck;
             });

@@ -157,7 +157,10 @@ namespace Thornswood
                         {
                             if (!watch.Watch(pickedAt)) return;
                             VoiceSession opened = null;
-                            opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf);
+                            // With the engine that turns this person's own voice into
+                            // words, for the captions over their head (#7844).
+                            opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf,
+                                                      new VoiceSession.World { Words = VoiceWordsEngine.Open });
                             session = opened;
                             voiceGame = watch;
                             mutedSeen = null;
