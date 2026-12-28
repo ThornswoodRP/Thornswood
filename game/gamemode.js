@@ -54645,7 +54645,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
     place in the trader's own hold, or, in a hold with none, one of the two
     nearest its guild town. Which one turns over each day, so the traders of a
-    hold do not all say the same thing on the same day.
+    hold do not all say the same thing on the same day. Only a place that is
+    active now is told of.
   - A CLUE. The chest that starts a character's tier 1 run (#8103) also holds
     a torn page of an expedition report naming a place that goes down to tier
     3 or deeper, the nearest first, a different one each run. Said with the
@@ -54698,6 +54699,16 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var L = g.__thornswoodLegends;
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
     return state !== 'waiting' && state !== 'cleared';
+  }
+  /*
+    Whether a place is active now (dungeon-rest.ts): a rumour names only one
+    that is, since a resting one is empty and its door shows no panel
+    (Patrick's design, 6 Dec 2026). A clue on a page only points to a place,
+    so it may name one that rests.
+  */
+  function isActiveNow(place) {
+    var rest = g.__thornswoodDungeonRest;
+    return !(rest && rest.isActive) || (place.cells || []).some(rest.isActive);
   }
   /* The tiers a place's door lets people into now: a Legend counts while it stands open. */
   function tiersNow(place) {
@@ -54808,15 +54819,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   /*
     The rumour a guild trader tells today, or '' when there is no place to
-    tell of. A place in the trader's own hold; in a hold with none, one of the
-    two nearest its guild town.
+    tell of. A place that is active now, in the trader's own hold; in a hold
+    with none, one of the two nearest its guild town.
   */
   function rumour(merchantRef, now) {
     var hold = traderHold(merchantRef);
     if (!hold) return '';
-    var all = places();
+    var all = places().filter(isActiveNow);
     var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    // A hold with no such place hears of the two nearest its town.
+    // A hold with no active place hears of the two nearest its town.
     if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
     if (!here.length) return '';
     var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);

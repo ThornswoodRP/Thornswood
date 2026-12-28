@@ -241,9 +241,10 @@ recommends, and anybody may go in (Patrick, 7 December, #8107).
 
 A place with a pick of tiers is heard of before it is found (#8113).
 Every Merchant's Guild trader's panel says what talk in the shop is of
-that day: one such place in the trader's own hold, or, in a hold with
-none, one of the two nearest its guild town (Raven Rock's traders, over
-the sea, tell of two on the mainland). Which one turns over each day, and
+that day: one such place that is active now, in the trader's own hold, or,
+in a hold with none, one of the two nearest its guild town. A dungeon that
+rests is not told of, since it is empty (Patrick's design, 6 December
+2026). Which one turns over each day, and
 the traders of one hold do not all tell the same thing. The chest that
 starts a tier 1 run holds a torn page of an expedition report naming a
 place that goes down to tier 3 or deeper, the nearest first, a different

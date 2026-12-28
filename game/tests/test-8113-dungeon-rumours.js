@@ -60,7 +60,7 @@ const OUTSIDE = {
   '15dd5:Skyrim.esm': [43985, 70770]
 };
 
-function world(hidden, refusal, open) {
+function world(hidden, refusal, open, resting) {
   const ids = {}, byId = {};
   let next = 0x100;
   function idOf(desc) {
@@ -86,6 +86,7 @@ function world(hidden, refusal, open) {
       const i = line.indexOf(name);
       return { state: i < 0 ? '' : (i < (open === undefined ? 10 : open) ? 'open' : 'waiting') };
     } } };
+  if (resting) g.__thornswoodDungeonRest = { isShut: function () { return false; }, isActive: function (cell) { return !resting(cell); } };
   if (refusal) g.__thornswoodDungeonQuests = { doorRefusal: refusal };
   const run = new Function('globalThis', 'mp', 'idOf', 'table', 'BUILDING_BY_DOOR', 'console',
     block + '\nreturn globalThis.__thornswoodDungeonRumours;');
@@ -139,6 +140,19 @@ if (block) {
   })());
   yes('R6 a reference that is no guild trader tells nothing', R.rumour('1:Skyrim.esm', 0) === '');
   yes('R7 a tier 5 place says it offers tier 5 only', /tier 5 only\.$/.test(R.rumour(refIn('Winterhold'), 0)));
+
+  // Only a place that is active now is told of (Patrick's design, 6 Dec 2026).
+  const cellsOf = function (names) { return [].concat.apply([], names.map(function (n) { return place(n).cells; })); };
+  const but = function (up) { const on = cellsOf(up); return world([], null, undefined, function (c) { return on.indexOf(c) < 0; }); };
+  const oneUp = but([falkreathPlaces[1]]);
+  yes('R8 with one place of the hold active, every trader tells of that one every day', Object.keys(traders)
+    .filter(function (r) { return traders[r].hold === 'Falkreath'; }).every(function (r) {
+      return falkreathPlaces.every(function (n, d) { return oneUp.rumour(r, d * DAY).indexOf('Talk in the shop is of ' + falkreathPlaces[1] + ',') === 0; });
+    }));
+  yes('R9 a hold whose places all rest hears of the nearest that is active',
+    but(['Redbelly Mine']).rumour(refIn('Falkreath'), 0).indexOf('Talk in the shop is of Redbelly Mine,') === 0);
+  yes('R10 with every place at rest no rumour is told', but([]).rumour(refIn('Falkreath'), 0) === '');
+  yes('R11 a clue only points, so it may name a place that rests', but([]).clue('1382e:Skyrim.esm', 1) === R.clue('1382e:Skyrim.esm', 1));
 
   const first = R.clue('1382e:Skyrim.esm', 1);
   yes('C1 the chest that counts a tier 1 run holds a clue naming the nearest place that goes to tier 3 or deeper',
