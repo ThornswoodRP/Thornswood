@@ -59,6 +59,7 @@ const SHIPPED = {
   'guild-sites.json': 'the ten guild sites, from the repository',
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
+  'dungeon-quests.json': 'Skyrim\'s dungeon quests and their rooms (#10116), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
   'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'world-events.json': 'the staff World events (#9721): where each group stands and which buildings a held city locks, from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',

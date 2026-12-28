@@ -124,6 +124,7 @@ const ENGINE = {
   lookupEspmRecordById: function () { return {}; },
   place: none,
   placeDisabledFurniture: none,
+  putRoomsBack: none,
 
   // characters
   createActor: none,

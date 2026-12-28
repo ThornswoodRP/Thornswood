@@ -146,7 +146,7 @@ try {
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
         // How Skyrim places a gate, for one the server has not moved (#9536).
-        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
+        startPose:id=>globalThis.__thornswoodPlacedScripts.startPose(id)});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

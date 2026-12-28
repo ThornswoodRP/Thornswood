@@ -2502,31 +2502,12 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
-    A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
-    See the dungeon puzzles block: the server turns the piece for everybody
-    and opens what the puzzle guards, so the press is its alone. Anything
-    else answers false there and goes on down the chain.
-  */
-  const puzzles = globalThis.__thornswoodPuzzles;
-  if (puzzles && puzzles.pressed) {
-    let piece = false;
-    try {
-      piece = puzzles.pressed(casterRefrId, refrId);
-    } catch (e) {
-      log('the puzzle piece at', Number(refrId).toString(16), 'threw, so it did not move:', e);
-      piece = true;
-      say(casterRefrId, 'It does not move. Tell staff with /helpme.');
-    }
-    if (piece) return false;
-  }
-
-  /*
     PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
     whose own Skyrim script presses the next piece arrives here as the
     presser. Everything below asks who the presser is, what they hold and
     whether they stand close enough, which is about a person, so the press
     is the engine's alone, as it always ended up. The engine's lock was
-    asked before this event, and a puzzle's piece is the block above.
+    asked before this event, and a puzzle's piece is the engine's too.
   */
   let presser = '';
   try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
@@ -3145,7 +3126,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
 // out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
 // (issues/8106.md in Ops). Their bases stand on chains and bars that are no
 // puzzle's all over Skyrim, so these two references wait for the server, not
-// their bases. The puzzles block checks each one is a puzzle lever at load.
+// their bases.
 const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 // The claws people take where they lie (#8742, #8492; dragon-claws.ts says

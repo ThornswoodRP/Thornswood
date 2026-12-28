@@ -1673,7 +1673,7 @@
     /*
       Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
       /dungeons alone opens the dungeon panel; its buttons send the rest.
-      The dungeons block answers it, after the start poses block.
+      The dungeons block answers it.
     */
     if (word === '/dungeons') {
       var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;

@@ -69,9 +69,11 @@ function blockWith(changes) {
   };
   try { return BUILD.block(); } finally { fs.readFileSync = real; }
 }
-// A change of a file's first or last number, as staff would make it.
-function firstNumber(t) { return t.replace(/: \d+(?=[,\n])/, ': 987654'); }
-function lastNumber(t) { return t.replace(/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'); }
+// A change of a file's first or last number, as staff would make it, or of its
+// first or last words where a file holds no number (dungeon-people.json).
+function changed(t, number, words) { const to = t.replace(number[0], number[1]); return to === t ? t.replace(words[0], words[1]) : to; }
+function firstNumber(t) { return changed(t, [/: \d+(?=[,\n])/, ': 987654'], [/: "/, ': "987654 ']); }
+function lastNumber(t) { return changed(t, [/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'], [/^([\s\S]*: ")/, '$1987654 ']); }
 function merges(name, mine, theirs, both) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-2873-'));
   try {
