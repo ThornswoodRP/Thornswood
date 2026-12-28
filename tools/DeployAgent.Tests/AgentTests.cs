@@ -178,8 +178,15 @@ sealed class FakeGitHub : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
     {
+        // A request that was called off gets no answer, before it is sent or
+        // while it is answered, as on a real connection (#10700).
+        ct.ThrowIfCancellationRequested();
         if (r.RequestUri!.Host != "gh.test")
-            return Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+        {
+            var answer = Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+            ct.ThrowIfCancellationRequested();
+            return answer;
+        }
         var raw = r.Content == null ? [] : await r.Content.ReadAsByteArrayAsync(ct);
         var body = Encoding.UTF8.GetString(raw);
         var p = r.RequestUri.AbsolutePath;
@@ -532,7 +539,9 @@ sealed class FakeControl(FakeServer s) : IServerControl
         return $"pid {pid} wrote every save and stopped";
     }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
-    public void Start(string task) { Starts++; s.Start(); }
+    /// <summary>Called as the task is started, before the server answers.</summary>
+    public Action? OnStart { get; set; }
+    public void Start(string task) { Starts++; OnStart?.Invoke(); s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
 }
 
@@ -1930,6 +1939,72 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id2, "error", last: true);
         Assert.False(File.Exists(state));
         Assert.False(File.Exists(state2));
+    }
+
+    // ---- the agent told to stop part way through a Deployment (#10700) -------------
+
+    static string[] Notes(Config cfg) => Directory.GetFiles(Path.Combine(cfg.Home, "state"), "working*.json");
+
+    [Theory]
+    [InlineData("", "success")]
+    [InlineData("WONTSTART", "failure")]
+    public async Task AStopWhileANewServerBuildStartsStillEndsTheSwapAndAnswersItsDeployment(string engine, string state)
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB, engineExtra: engine);
+        PinRelease(gh, "build-40", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-40\"}");
+        using var stop = new CancellationTokenSource();
+        ((FakeControl)server.Control).OnStart = stop.Cancel;
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress," + state);
+        var ok = state == "success";
+        Assert.Equal(ok ? newRec : oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        Assert.Equal(ok ? "// gamemode for B\n" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+        Assert.Equal(RestartNotice.Back, (string?)Notice(cfg, "dev")["state"]);
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopAsAReloadIsCheckedKeepsTheGamemodeThatLoaded()
+    {
+        var (a, gh, s, _, cfg) = Make();
+        GamemodeRelease(gh, "build-41", "// new gamemode\n");
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-41\"}");
+        using var stop = new CancellationTokenSource();
+        // The health question that comes after the load, not the one before it.
+        s.SickWhen = () => { if (s.Read("gamemode.js") == "// new gamemode\n") stop.Cancel(); return false; };
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopBeforeTheSwapTouchesNothingAndTheNextStartAnswersTheDeployment()
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-42", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-42\"}");
+        using var stop = new CancellationTokenSource();
+        server.Wait = (_, _) => { stop.Cancel(); return Task.FromCanceled(stop.Token); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.Pass("dev", stop.Token));
+        var ctl = (FakeControl)server.Control;
+        Assert.Equal((0, 0), (ctl.Stops, ctl.Starts));
+        Assert.Equal(oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        HasStates(gh, s, id, "in_progress");
+        Assert.Single(Notes(cfg));
+        await a.Start(default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Empty(Notes(cfg));
     }
 
     // ---- after a dev Deployment: the parity check ---------------------------------
