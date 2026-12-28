@@ -9399,6 +9399,10 @@ function table(name) {
 }
 
 const DATA = table('DATA');
+// What the game calls each place and which hold it is in, by the square of
+// ground outdoors and by the room (#10246, scripts/dev/Build-PlaceTable.py);
+// see groundOf in respawn-resolution.ts.
+const PLACES = table('PLACES');
 const STATIONS = {"saltQuarry":"dde4ef:Thornswood-Content.esp","charcoalKiln":"1547e:Thornswood-Content.esp","beehive":"dbf8b3:Thornswood-Content.esp"};
 const ITEMS = {"saltPile":"34cdf:Skyrim.esm","fireSalts":"3ad5e:Skyrim.esm","frostSalts":"3ad5f:Skyrim.esm","voidSalts":"3ad60:Skyrim.esm","firewood":"6f993:Skyrim.esm","charcoal":"33760:Skyrim.esm","charcoalT1":"15481:Thornswood-Content.esp","charcoalT2":"15482:Thornswood-Content.esp","charcoalT3":"15484:Thornswood-Content.esp","charcoalT4":"15485:Thornswood-Content.esp","butter":"353c:HearthFires.esm","milk":"3534:HearthFires.esm","chickenEgg":"23d77:Skyrim.esm","honeycomb":"b08c5:Skyrim.esm"};
 const WATERS = table('WATERS');
@@ -9408,6 +9412,9 @@ const FIRE_SPOTS = table('FIRE_SPOTS');
 // Where every tent of the load order stands, turned and scaled, with the box
 // its model fills (#6479); see tentHere in the needs block.
 const TENT_SPOTS = table('TENT_SPOTS');
+// The snow on the ground, the water planes and the placed waters of the load
+// order (#8318); see the place in the needs block.
+const GROUND = table('GROUND');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');

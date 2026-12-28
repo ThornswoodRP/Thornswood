@@ -21,7 +21,8 @@
     2. -Install: nothing back from the box ends 1, and never says so either
     3. -Install: every step done ends 0, and says what it does from now on
     4. -Install, on the box: each write, the task read back after it is
-       registered and its first run say FAILED with why when they fail
+       registered, the crash dump setting (#4352) and its first run say
+       FAILED with why when they fail
     5. -SetWebhook: a lock that failed ends 1
     6. -SetWebhook: a test message that did not go ends 1
     7. -SetWebhook: nothing back from the box ends 1
@@ -104,6 +105,21 @@ function Get-ThornswoodFarCommand { param($Script, [switch]$Bypass, $Exe = 'pwsh
     Yes '   and one of say-staff.ps1' ($box -match '(?s)try \{\s*\[IO\.File\]::WriteAllBytes\(''\$Root\\say-staff\.ps1''.*?\} catch \{ ''FAILED')
     Yes '   the task is read back after it is registered, and not there says FAILED' ($box -match 'Get-ScheduledTask -TaskName ''\$Task'' -ErrorAction SilentlyContinue' -and $box.Contains("'FAILED    the task is not there after registering it"))
     Yes '   and a first run the box refused says FAILED' ($box -match '(?s)schtasks /run /tn ''\$Task''.*?if \(`\$LASTEXITCODE -ne 0\) \{ ''FAILED')
+
+    # The crash dump setting (#4352), run as it is against a pretend registry.
+    $m = [regex]::Match($box, '(?ms)^`\$wer = .*?^\} catch \{ ''FAILED    the crash dump setting: ''[^\r\n]*')
+    Yes '   the crash dump setting is there' $m.Success
+    $setting = [scriptblock]::Create($m.Value.Replace('`$', '$'))
+    function Arm([bool]$folder, [bool]$keeps) {
+        $script:reg = @{ DumpType = 2; DumpCount = 3; DumpFolder = 'C:\Thornswood-Dumps' }
+        function Test-Path { param($LiteralPath, $PathType) if ($LiteralPath -like 'HKLM:*') { return $true }; return $folder }
+        function Set-ItemProperty { [CmdletBinding()] param($LiteralPath, $Name, $Type, $Value) if ($keeps) { $script:reg[$Name] = $Value } }
+        function Get-ItemProperty { [CmdletBinding()] param($LiteralPath) return [pscustomobject]$script:reg }
+        return (& $setting)
+    }
+    Yes '   it turns the full dumps set by hand into small ones, the newest ten' (((Arm $true $true) -match '^saved     crash dumps: small') -and $script:reg.DumpType -eq 1 -and $script:reg.DumpCount -eq 10)
+    Yes '   a setting that did not take says FAILED' ((Arm $true $false) -eq 'FAILED    the crash dump setting: the setting read back is not what was written')
+    Yes '   and so does a box with no folder for them' ((Arm $false $true) -eq 'FAILED    the crash dump setting: there is no C:\Thornswood-Dumps for them')
 
     $r = Run 'SetWebhook' 'FAILED    icacls exited with 5 locking C:\Thornswood-Watch\alerts-webhook.txt|posted    a test message. Look for it in the channel.'
     Yes "5. -SetWebhook: a lock that failed ends 1 (exit $($r.Code))" ($r.Code -eq 1)

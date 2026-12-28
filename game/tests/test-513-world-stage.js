@@ -24,6 +24,11 @@
       one proposal and moves nothing, confirmWorldStage makes that move as
       the confirmer's, dropWorldStageProposal clears it, and a direct move
       clears it too.
+    - #9737: after a story beat suggestAfter(beat) proposes the stage after
+      the one the world is at, as the server, through the same proposal, and
+      moves nothing. It never replaces a proposal already waiting, proposes
+      nothing at the last stage or with war.json unreadable, and puts its line
+      in the staff log.
     - The stage list in the gamemode is game/data/war-stages.json, and today
       that is peace alone.
     - proclaim(holds, office, title, body) puts one notice on each named
@@ -224,7 +229,7 @@ function call(s, name) { const args = Array.prototype.slice.call(arguments, 2); 
 attempt('the stage', function () {
   let s = boot(worldTest);
   yes('S0 the block runs and hands out what it has', !!s.S && ['worldStage', 'worldHistory', 'setWorldStage',
-      'proposeWorldStage', 'confirmWorldStage', 'dropWorldStageProposal', 'pendingWorldStage', 'proclaim']
+      'proposeWorldStage', 'confirmWorldStage', 'dropWorldStageProposal', 'pendingWorldStage', 'suggestAfter', 'proclaim']
       .every(function (k) { return typeof s.S[k] === 'function'; }));
   let st = call(s, 'worldStage');
   yes('S1 no file is the first stage, at no time, with no force, and it names nobody',
@@ -497,6 +502,51 @@ attempt('the id rule', function () {
   const plain = boot(worldTest);
   yes('I5 a list that keeps the rule leaves nothing out and logs nothing about it',
       !plain.logs.some(function (l) { return /left out of the list/.test(l); }));
+});
+
+/* #9737: the server proposes the next stage after a story beat, and staff confirm it. */
+attempt('the server proposes', function () {
+  try { fs.rmSync(warFile, { force: true }); } catch (e) { }
+  const s = boot(worldTest);
+  const records = [];
+  s.box.__thornswoodStaff = { record: function () { records.push(Array.prototype.slice.call(arguments)); } };
+  let r = call(s, 'suggestAfter', '  ');
+  yes('N1 a beat that says nothing proposes nothing', r.ok === false && warText() === null && records.length === 0);
+  r = call(s, 'suggestAfter', 'The undead uprising cleared');
+  const p = call(s, 'pendingWorldStage');
+  yes('N2 after a beat the stage after the one the world is at waits on the card, proposed by the server',
+      r.ok === true && p && p.id === 'test-landing' && p.by === 'the server');
+  yes('N3 and the world has not moved: only staff\'s confirm moves it',
+      call(s, 'worldStage').id === 'peace' && call(s, 'worldHistory').length === 0 && onDisk().history.length === 0);
+  yes('N4 the staff log has it, from the server, saying what ended and with the stage\'s force',
+      records.length === 1 && records[0][0] === 'worldpropose' && records[0][1] === 0 && records[0][2] === 'the server' &&
+      /from peace to test-landing after The undead uprising cleared, force: remnant/.test(records[0][5]) &&
+      records[0][7].after === 'The undead uprising cleared' && records[0][7].stage === 'test-landing');
+  yes('N5 and the file still names nobody', !/server|uprising/i.test(warText()));
+  r = call(s, 'suggestAfter', 'Another beat');
+  yes('N6 a proposal already waiting is never replaced by the server\'s: "' + r.why + '"',
+      r.ok === false && /already waiting/.test(r.why) && call(s, 'pendingWorldStage').id === 'test-landing' && records.length === 1);
+  r = call(s, 'confirmWorldStage', 'Aela (profile 303)');
+  yes('N7 a staff confirm makes the move, as theirs, and hands back that the server proposed it',
+      r.ok === true && r.proposedBy === 'the server' && call(s, 'worldStage').id === 'test-landing');
+  r = call(s, 'suggestAfter', 'A third beat');
+  yes('N8 the next beat proposes the stage after that one', r.ok === true && call(s, 'pendingWorldStage').id === 'test-free');
+  call(s, 'dropWorldStageProposal', 'Aela (profile 303)');
+  call(s, 'setWorldStage', 'test-free', 'Aela (profile 303)');
+  r = call(s, 'suggestAfter', 'The last beat');
+  yes('N9 at the last stage in the list nothing comes after, so nothing is proposed: "' + r.why + '"',
+      r.ok === false && /No stage comes after Whatever staff wrote/.test(r.why) && call(s, 'pendingWorldStage') === null);
+  fs.writeFileSync(warFile, '{not json');
+  const u = boot(worldTest);
+  r = call(u, 'suggestAfter', 'A beat');
+  yes('N10 with war.json unreadable the server proposes nothing and the file is left as it is',
+      r.ok === false && /cannot be read/.test(r.why) && warText() === '{not json');
+  try { fs.rmSync(warFile, { force: true }); } catch (e) { }
+  const n = boot(worldTest);
+  r = call(n, 'suggestAfter', 'A beat');
+  yes('N11 with no staff log loaded the proposal still waits on the card, and the server log says the staff log missed it',
+      r.ok === true && n.logs.some(function (l) { return /staff log is not loaded/.test(l); }));
+  try { fs.rmSync(warFile, { force: true }); } catch (e) { }
 });
 
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }

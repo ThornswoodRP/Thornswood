@@ -315,9 +315,9 @@ try {
     JSON.stringify(froms) === JSON.stringify(['721:Skyrim.esm', '726:Skyrim.esm', '723:Skyrim.esm', '725:Skyrim.esm']));
   yes('W5 each stands where its scrap lay, turned about the vertical only',
     t.wreckage.every(r => JSON.stringify(r.pos) === JSON.stringify(r.fromAt) && r.rot[0] === 0 && r.rot[1] === 0 && r.rot[2] === 0.75));
-  yes('W6 ids from 0xE00, in order, and the table says they end at 0xEFF, clear of the plugin\'s fixed records',
-    JSON.stringify(t.wreckage.map(r => r.id)) === JSON.stringify([0xE00, 0xE01, 0xE02, 0xE03]) &&
-    !!t.rules && JSON.stringify(t.rules.ids) === JSON.stringify([0xE00, 0xEFF]));
+  yes('W6 new ids from 0x200000, in order, and the table says which it gives (#10186)',
+    JSON.stringify(t.wreckage.map(r => r.id)) === JSON.stringify([0x200000, 0x200001, 0x200002, 0x200003]) &&
+    !!t.rules && JSON.stringify(t.rules.ids) === JSON.stringify([0x200000, 0x2FFFFF]));
   yes('W9 a cell of the Dwemer kit whose location is no Dwarven ruin\'s (a palace, a dwelling) takes none, and is counted',
     /not a Dwemer ruin's location, so left out: 1/.test(W.stdout) && !t.wreckage.some(r => r.cell === '880:Skyrim.esm'));
   const packed = /----- dwemer-wreckage\.json, gzip, base64 -----\n([\s\S]*?)\n----- end -----/.exec(W.stdout);
@@ -326,13 +326,17 @@ try {
   // Measured again with the scrap at 726 moved: its id goes, the others stay.
   const moved = path.join(work, 'Moved');
   const txt2 = lay(moved, true);
+  // The first two have ids from before #10186, and keep them the same way.
+  const before = path.join(work, 'before.json');
+  t.wreckage.slice(0, 2).forEach((r, i) => { r.id = 0xE00 + i; });
+  fs.writeFileSync(before, JSON.stringify(t));
   const again = path.join(work, 'again.json');
-  const W2 = node(['scripts/dev/Measure-DwemerWreckage.js', '--data', moved, '--plugins', txt2, '--table', table, '--out', again]);
+  const W2 = node(['scripts/dev/Measure-DwemerWreckage.js', '--data', moved, '--plugins', txt2, '--table', before, '--out', again]);
   const t2 = W2.status === 0 ? JSON.parse(fs.readFileSync(again, 'utf8')) : { wreckage: [], retired: [] };
   const idOf = (tb, from) => (tb.wreckage.find(r => r.from === from) || {}).id;
   yes('W8 a row whose scrap has not moved keeps its id; a moved one takes a new id and its old one is retired',
-    W2.status === 0 && idOf(t2, '721:Skyrim.esm') === 0xE00 && idOf(t2, '723:Skyrim.esm') === 0xE02 &&
-    idOf(t2, '725:Skyrim.esm') === 0xE03 && idOf(t2, '726:Skyrim.esm') === 0xE04 && t2.retired.includes(0xE01));
+    W2.status === 0 && idOf(t2, '721:Skyrim.esm') === 0xE00 && idOf(t2, '723:Skyrim.esm') === 0x200002 &&
+    idOf(t2, '725:Skyrim.esm') === 0x200003 && idOf(t2, '726:Skyrim.esm') === 0x200000 && t2.retired.includes(0xE01));
 
   // ---------------------------------------------------------------- S --
   const seams = require(path.join(ROOT, 'scripts', 'dev', 'Measure-NewSeams.js'));

@@ -63,7 +63,8 @@ on the box, and a pull request built there runs only what its change can
 reach. Sections 1 to 9 are the Linux study as it was measured. A Windows
 map drops the Linux-only rules in section 5 and keeps the git rule and the
 rule for a harness that did not pass. It adds two more: a harness runs when
-anything outside the harnesses opened the checkout while it ran, and when a
+anything outside the harnesses opened the checkout while it ran (other than
+Windows or GitHub's runner looking at a file a harness had just used), and when a
 file changes in place in a folder it listed, because a Windows listing
 gives every entry's size and times.
 

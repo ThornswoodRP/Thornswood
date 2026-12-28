@@ -258,8 +258,8 @@ let r = null;
 try { r = JSON.parse(run.stdout.trim().split('\n').pop()); } catch (e) { r = null; }
 yes('L0 the builder runs over two small plugins written here' + (r ? '' : ' (' + (run ? run.stderr.slice(-400) : 'no python') + ')'), !!r);
 if (!r) { done(); } else {
-yes('L1 the re-costed recipe is one override in a COBJ group of a light plugin', r.records === 1 &&
-    r.groups[0] === 'GRUP' && r.groups[1] === 'COBJ' && r.light);
+yes('L1 the re-costed recipe is one override in a COBJ group of a full plugin (#10186)', r.records === 1 &&
+    r.groups[0] === 'GRUP' && r.groups[1] === 'COBJ' && !r.light);
 yes('L2 it asks the table\'s counts, each input in the new plugin\'s numbering (' + JSON.stringify(r.cnto) + ')',
     JSON.stringify(r.cnto) === JSON.stringify([[0x0005ACE4, 5], [0x01000900, 7]]) && r.fid === 0x01000800 &&
     r.masters.join() === 'Skyrim.esm,Mod.esp');

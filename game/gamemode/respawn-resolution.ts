@@ -6,9 +6,83 @@
 // (Older comments named respawn-holds.json; that file never lived in this repo.)
 // ---------------------------------------------------------------------------
 
+/** The hold a room is in: by DATA.cellToHold, which names Skyrim's and
+ *  Solstheim's, or by the room's own location (PLACES), which names every
+ *  other plugin's too (#10246). The build stops when the two disagree. */
 function holdOfCell(cellDesc) {
   const h = DATA.cellToHold[cellDesc];
-  return h || null;
+  if (h) return h;
+  const r = PLACES.rooms[cellDesc];
+  return (r && PLACES.holds[r[1]]) || null;
+}
+
+/*
+  WHOSE GROUND IT IS (#10246).
+
+  Patrick, 23 Dec: "it says tamriel when I am clearly in Whitrun maybe that
+  will also help with the respawns so we respawn in the right place". The
+  mainland outdoors is one worldspace, and nothing here knew which of its
+  ground was whose: a place was called by the worldspace, "Tamriel", and a
+  death outdoors answered to the hold whose capital is nearest, which is
+  another hold's for 214 of the 994 squares the game itself gives to a hold
+  (Rorikstead, Ivarstead, Loreius Farm, Anga's Mill).
+
+  PLACES has the game's own answer for every square of ground, 4096 units a
+  side, that carries a location. Every reader asks here, so the name somebody
+  is told and the hold they wake in are always the same place's.
+*/
+const GROUND_SQUARE = 4096;
+const TAMRIEL_GROUND = '3c:Skyrim.esm';
+const HOLD_WORDS = {
+  WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar',
+  RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
+  EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
+  HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale',
+  WinterholdHoldLocation: 'Winterhold', DLC2SolstheimLocation: 'Solstheim',
+};
+
+/** The hold of the square nearest this one that the game gives to a hold, for
+ *  the wild between places, which it gives to nobody. Tamriel's squares only,
+ *  so only for a worldspace laid out in Tamriel's coordinates. */
+function nearestGroundHold(sx, sy) {
+  if (!nearestGroundHold.squares) {
+    nearestGroundHold.found = {};
+    nearestGroundHold.squares = [];
+    const all = PLACES.grounds[TAMRIEL_GROUND].squares;
+    for (const k in all) {
+      const hold = PLACES.holds[all[k][1]];
+      const xy = k.split(',');
+      if (hold) nearestGroundHold.squares.push([Number(xy[0]), Number(xy[1]), hold]);
+    }
+  }
+  const key = sx + ',' + sy;
+  if (nearestGroundHold.found[key]) return nearestGroundHold.found[key];
+  let best = null;
+  let bestD = Infinity;
+  for (const s of nearestGroundHold.squares) {
+    const d = dist2(s[0], s[1], sx, sy);
+    if (d < bestD) { bestD = d; best = s[2]; }
+  }
+  nearestGroundHold.found[key] = best;
+  return best;
+}
+
+/**
+ * A spot in a worldspace: { name, hold, via }. name is what the game calls it,
+ * '' in the wild; hold is the hold's location record, or null; via is
+ * 'location' when the game gives the ground to that hold, 'nearest-place'
+ * when it is the wild and the nearest place's hold answers.
+ */
+function groundOf(desc, pos) {
+  const world = PLACES.grounds[desc];
+  const spot = pos && isFinite(pos[0]) && isFinite(pos[1])
+    ? [Math.floor(pos[0] / GROUND_SQUARE), Math.floor(pos[1] / GROUND_SQUARE)] : null;
+  const said = world && ((spot && world.squares[spot[0] + ',' + spot[1]]) || world.at);
+  const name = (said && PLACES.names[said[0]]) || (world && world.name) || '';
+  const hold = (said && PLACES.holds[said[1]]) || null;
+  if (hold) return { name: name, hold: hold, via: 'location' };
+  if (!spot || !WORLDSPACES.has(desc) || ownWorldOf(desc)) return { name: name, hold: null, via: null };
+  return { name: name, hold: nearestGroundHold(spot[0], spot[1]), via: 'nearest-place' };
 }
 
 function capitalPos(hold) {
@@ -27,15 +101,29 @@ function nearestCapital(pos) {
   return best;
 }
 
+/*
+  A HELD TOWN (#9722, #10494). While a world event holds a town its occupiers
+  stand in its streets and halls, so nobody new starts there and nobody wakes
+  there. The world events block answers which event holds a town (heldBy).
+  Answers the event's name, or null when the town is free. townKey is a
+  destination's key, the same word the events file names the town by.
+*/
+function heldTown(townKey) {
+  const events = globalThis.__thornswoodWorldEvents;
+  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
+}
+
 /**
  * Nearest single consecrated entrance, weighing every temple and every Hall of
- * the Dead separately rather than picking a city first. Solstheim is excluded:
- * its coordinates are not in Tamriel's frame, so a distance to it is noise.
+ * the Dead separately rather than picking a city first. A held town's are left
+ * out (heldTown). Solstheim is excluded: its coordinates are not in Tamriel's
+ * frame, so a distance to it is noise.
  */
 function nearestEntrance(pos) {
   let best = null;
   let bestD = Infinity;
   for (const key in DATA.destinations) {
+    if (heldTown(key)) continue;
     const d = DATA.destinations[key];
     for (const slot in d) {
       const s = d[slot];
@@ -113,9 +201,13 @@ function resolveArrival(site) {
   //    Retching Netch. A worldspace with none of the three (every other one,
   //    measured 5 Oct) wakes where a death in the hold of the door they came
   //    in by would wake (Patrick, 5 Oct; see THE DOOR A PERSON CAME IN BY
-  //    below), via came-in-by. Only a person with no door recorded into this
-  //    worldspace, or none with a hold, wakes at the fallback temple, and the
-  //    death log says which: own-world-no-door or own-world-no-hold.
+  //    below), via came-in-by. Somebody with no door recorded into it (staff
+  //    brought them) wakes in the hold they were last in, via last-hold, as
+  //    in a room no hold names (step 3). Two did in the Soul Cairn on
+  //    27 Nov, last in the Rift and Eastmarch, and woke in Whiterun
+  //    (#10246). Only a person with no hold recorded at all wakes at the
+  //    fallback temple, and the death log says which: own-world-no-door or
+  //    own-world-no-hold.
   const own = ownWorldOf(site.desc);
   if (own) {
     let best = null;
@@ -127,12 +219,12 @@ function resolveArrival(site) {
     if (!best) {
       const came = site.cameIn;
       const here = String(site.desc).toLowerCase();
-      if (!came || !came.world || String(came.world).toLowerCase() !== here) {
-        return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-door');
-      }
-      if (!came.hold) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-hold');
-      return holdWake(came.hold, capitalPos(came.hold) || { x: 0, y: 0 }, 'own-ground', 'came-in-by') ||
-        arrive(FALLBACK_DESTINATION, came.hold, 'fallback', null, 'came-in-by');
+      const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
+      const from = (byDoor ? came.hold : came && came.lastHold) || null;
+      if (!from) return fallbackWake(null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      const via = byDoor ? 'came-in-by' : 'last-hold';
+      return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
+        fallbackWake(from, via);
     }
     return {
       destination: best.destination || '',
@@ -158,24 +250,24 @@ function resolveArrival(site) {
 
   // 3. Died in a room the table does not map (#9526): the hold they were last
   //    in, which the door they came in by wrote (lastHold, see nextCameIn).
-  //    A room's numbers are its own, so measured against the capitals they
-  //    always fell nearest Whiterun's, about 23,000 units from the middle of
-  //    the map, and every death in such a room (a Dawnguard dungeon, a room
-  //    of Thornswood-Content.esp, a building DATA.cellToHold leaves out) woke
-  //    in Whiterun's temple, whichever hold it was in.
+  //    A room's numbers are its own and say nothing about where on the map it
+  //    is, so with no such record either it wakes at the fallback temple.
   if (!hold && !outdoors && site.cameIn && site.cameIn.lastHold) {
     hold = site.cameIn.lastHold;
     via = 'last-hold';
   }
 
   // 4. Died outdoors, in Tamriel's coordinates (step 1 took every other
-  //    worldspace): nearest of the nine hold capitals. Resolving the HOLD
-  //    first is what keeps the mapping in charge. Dawnstar proves it: Solitude
-  //    is closer as the crow flies, but the Pale answers to Windhelm.
-  if (!hold) {
-    hold = nearestCapital(pos);
-    via = outdoors ? 'nearest-capital' : 'unmapped-interior';
+  //    worldspace): the hold whose ground it is (#10246, see groundOf).
+  //    Resolving the HOLD first is what keeps the mapping in charge. Dawnstar
+  //    proves it: Solitude is closer as the crow flies, but the Pale answers
+  //    to Windhelm.
+  if (outdoors) {
+    const ground = groundOf(site.desc, site.pos);
+    hold = ground.hold;
+    via = ground.via;
   }
+  if (!hold) via = 'unmapped-interior';
 
   if (hold) {
     // 5. An interior's coordinates are local to that cell, so a borrowed door
@@ -184,27 +276,39 @@ function resolveArrival(site) {
     if (a) return a;
   }
 
-  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
+  return fallbackWake(hold, via);
 }
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
- * hold with none of its own (the Pale, Hjaalmarch, Winterhold, Falkreath), the
+ * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
- * genuinely in Tamriel's frame. Null when neither answers.
+ * genuinely in Tamriel's frame. A hold whose town is held (heldTown) borrows
+ * the same way, and the death log says held. Null when neither answers.
  */
 function holdWake(hold, from, reason, via) {
   const dest = DATA.holdToDestination[hold];
-  if (dest) {
+  const held = !!dest && heldTown(dest);
+  if (dest && !held) {
     const a = arrive(dest, hold, reason, null, via);
     if (a) return a;
   }
   const near = nearestEntrance(from);
   if (near) {
-    const a = arrive(near.destination, hold, 'borrowed', near.slot, via);
+    const a = arrive(near.destination, hold, held ? 'held' : 'borrowed', near.slot, via);
     if (a) return a;
   }
   return null;
+}
+
+/** Where somebody wakes when no hold is known: Whiterun's temple, or, while
+ *  Whiterun is held, the nearest door to it in a town that is not. */
+function fallbackWake(hold, via) {
+  if (heldTown(FALLBACK_DESTINATION)) {
+    const near = nearestEntrance(capitalPos('WhiterunHoldLocation'));
+    if (near) return arrive(near.destination, hold, 'held', near.slot, via);
+  }
+  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
 }
 
 /*
@@ -221,8 +325,8 @@ function holdWake(hold, from, reason, via) {
 
   The record is { lastHold, world, hold, door }:
     lastHold  the last hold they pressed anything in: a room the load order
-              maps to a hold, or a worldspace in Tamriel's coordinates by its
-              nearest capital. A room it does not map (the Pit's waiting room)
+              maps to a hold, or ground outdoors by whose it is (groundOf).
+              A room it does not map (the Pit's waiting room)
               and a worldspace of its own leave it as it was.
     world     the worldspace of its own the door they came in by leads into,
               out of DATA.ownWorldDoors (Build-WakeTable.js);
@@ -237,14 +341,13 @@ function holdWake(hold, from, reason, via) {
 */
 const CAME_IN_PROPERTY = 'thornswoodCameIn';
 
-/** The hold a place answers to, or null: a room by DATA.cellToHold, a
- *  worldspace in Tamriel's coordinates by its nearest capital. */
+/** The hold a place answers to, or null: a room by holdOfCell, ground in
+ *  Tamriel's coordinates by whose it is (groundOf). */
 function holdAt(place) {
   if (!place || !place.desc) return null;
   if (ownWorldOf(place.desc)) return null;
   if (WORLDSPACES.has(place.desc)) {
-    const p = place.pos || [];
-    return nearestCapital({ x: Number(p[0]) || 0, y: Number(p[1]) || 0 });
+    return groundOf(place.desc, place.pos).hold;
   }
   return holdOfCell(place.desc);
 }

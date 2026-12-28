@@ -56,6 +56,7 @@ Yes 'the site is Config.cs''s SiteUrl' ($S.Site -eq 'https://thornswood.net/' -a
 Yes 'the collection comes from Config.cs' ($S.NexusSlug -and $S.NexusGame)
 $ipLike = $null
 Yes 'the game''s name comes from scripts\vps\vps.json, a name and not the box''s address (#3690)' ($S.GameHost -and -not [Net.IPAddress]::TryParse($S.GameHost, [ref]$ipLike))
+Yes 'voice''s names come from Config.cs, on the proxy''s port (#6574)' ((@($S.Signals | ForEach-Object { $_.Host + ':' + $_.Port } | Sort-Object) -join ',') -eq 'dev-signal.thornswood.net:44789,main-signal.thornswood.net:44789')
 Yes 'the certificate line is 14 days' ($S.CertDays -eq 14)
 Yes 'the webhook''s channel is #staff-updates, bot\staff-channel.txt''s id (#2501)' ($S.StaffChannel -eq '1549254991082946570')
 Yes 'the runners are Thornswood-Ops''s, where the box''s runners are registered since the flip (#4013), from thornswood-vps' ($S.Repo -eq 'ThornswoodRP/Thornswood-Ops' -and $S.RunnerName -eq 'thornswood-vps')
@@ -123,6 +124,8 @@ try {
     $script:certEnd = $script:clock.ToUniversalTime().AddDays(60)
     $script:certProblems = 'None'
     $script:certError = ''
+    # Voice's two certificates: days each has left, of how long, and what is wrong.
+    $script:signal = @{ 'dev-signal.thornswood.net' = @(51, 90, 'None', ''); 'main-signal.thornswood.net' = @(51, 90, 'None', '') }
     $script:dns = @('104.21.5.10', '172.67.130.5')
     $script:gameDns = @('192.0.2.10')
     $script:cfCode = 200
@@ -161,7 +164,13 @@ try {
     if ($url -eq $HookUrl -and $method -eq 'GET') { return @{ Code = $script:hookCode; Body = $script:hookBody; Error = '' } }
     return @{ Code = 0; Body = ''; Error = 'not in the table' }
   }
-  function Get-Cert([string]$hostName) { return @{ NotAfter = $script:certEnd; Problems = $script:certProblems; Error = $script:certError } }
+  function Get-Cert([string]$hostName, [int]$port = 443) {
+    if ($port -eq 44789) {
+      $v = $script:signal[$hostName]; $end = $script:clock.ToUniversalTime().AddDays($v[0])
+      return @{ NotBefore = $end.AddDays(-$v[1]); NotAfter = $end; Problems = $v[2]; Error = $v[3] }
+    }
+    return @{ NotAfter = $script:certEnd; Problems = $script:certProblems; Error = $script:certError }
+  }
   function Get-Dns([string]$name) {
     $a = $(if ($name -eq 'play.example.invalid') { @($script:gameDns) } else { @($script:dns) })
     return @{ Addresses = $a; Error = $(if ($a.Count) { '' } else { 'does not resolve' }) }
@@ -209,7 +218,7 @@ try {
   # ---- everything fine ----------------------------------------------------
   Reset-World
   $r = Pass-Once
-  Yes 'a healthy world: every check ran, twelve of them' ($r.Count -eq 12)
+  Yes 'a healthy world: every check ran, thirteen of them' ($r.Count -eq 13)
   Yes 'a healthy world: nothing is wrong and nothing could not be checked' (@($r.Values | Where-Object { $_.Bad -or $_.Unknown }).Count -eq 0)
   Yes 'a healthy world: nothing is posted' ($script:posted.Count -eq 0)
   Yes 'Nexus was asked for the collection from Config.cs' ($script:nexusQuery -match $S.NexusSlug)
@@ -274,6 +283,32 @@ try {
   $c = Check-Cert $S
   Yes 'no handshake is could not check, not a certificate gone wrong (#2857)' ($c.Unknown -and -not $c.Bad -and $c.Why -match 'could not be read')
   Reset-World
+
+  # ---- voice and chat's certificates (#6574) -------------------------------
+  $m = 'main-signal.thornswood.net'
+  $script:signal[$m][0] = 23
+  Yes 'voice''s certificate with 23 of 90 days left is fine: the renewal has had a week' (-not (Check-Signal $S).Bad)
+  $script:signal[$m] = @(17, 64, 'None', '')
+  Yes '  as is one with 17 of 64' (-not (Check-Signal $S).Bad)
+  $script:signal[$m] = @(22, 90, 'None', '')
+  $c = Check-Signal $S
+  Yes '  with 22 of 90 it is wrong, and names the one' ($c.Bad -and $c.Why -match "^$m`: its certificate runs out on .* and the next one is not in$")
+  Clear-Posted
+  $null = Pass-Once
+  Yes '  one run is no message yet' ((Posted '*Voice and chat*') -eq 0)
+  $null = Pass-Once; $null = Pass-Once
+  Yes '  two in a row are one, which says where the renewal''s log is' ((Posted '*Voice and chat*needs a look*signal-certs.yml*') -eq 1 -and (Posted '*Voice and chat*') -eq 1)
+  $script:signal[$m] = @(89, 90, 'None', '')
+  $null = Pass-Once; $null = Pass-Once
+  Yes '  and renewed is one more' ((Posted '*Voice and chat*is fine again*') -eq 1)
+  $script:signal[$m] = @(-1, 90, 'RemoteCertificateChainErrors', '')
+  Yes 'one that ran out says so, before that it is not accepted' ((Check-Signal $S).Why -match 'ran out on')
+  $script:signal[$m] = @(51, 90, 'RemoteCertificateNameMismatch', '')
+  Yes 'one a client would refuse is wrong' ((Check-Signal $S).Bad -and (Check-Signal $S).Why -match 'not accepted.*NameMismatch')
+  $script:signal[$m] = @(51, 90, 'None', 'did not answer on 44789 within 15 seconds')
+  Yes 'no answer is voice down, so it is wrong and not could not check' ((Check-Signal $S).Bad -and -not (Check-Signal $S).Unknown -and (Check-Signal $S).Why -match "$m`: did not answer on 44789")
+  Reset-World
+  Clear-Posted
 
   # ---- site down, then back -------------------------------------------------
   $script:site = 0

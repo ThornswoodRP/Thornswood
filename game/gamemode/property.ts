@@ -11254,13 +11254,19 @@
     try { return String(mp.getDescFromId(n) || ''); } catch (e) { return ''; }
   }
 
-  /* What a container's place is called, for its storage's words. */
-  function storagePlace(cell) {
+  /* What the place of a container, a board or a person is called: its room, or the ground it is on. */
+  function storagePlace(cell, pos) {
     if (cell && Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return placeOf(cell); }
     var named = '';
     var f = g.__thornswoodPlaceName;
-    try { named = typeof f === 'function' ? String(f(cell) || '') : ''; } catch (e) { named = ''; }
+    try { named = typeof f === 'function' ? String(f(cell, pos) || '') : ''; } catch (e) { named = ''; }
     return named || 'the open';
+  }
+
+  /* Where a container by its plugin stands, or null when the world has none. */
+  function containerPos(desc) {
+    try { return mp.get(idOf(desc), 'pos') || null; }
+    catch (e) { plog('could not read where the container', desc, 'stands:', e); return null; }
   }
 
   /*
@@ -11501,8 +11507,8 @@
 
   /*
     The container this press or look is about, and whether it may be
-    claimed: { desc, cell, why, house }, why '' when it may, house the held
-    building it belongs to, or null when it is not a container at all.
+    claimed: { desc, cell, pos, why, house }, why '' when it may, house the
+    held building it belongs to, or null when it is not a container at all.
   */
   function storageAt(refrId, profileId) {
     var id = Number(refrId) >>> 0;
@@ -11510,12 +11516,13 @@
     var base = '';
     try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return null; }
     if (!base || typeof kindIsContainer !== 'function' || !kindIsContainer(base)) { return null; }
-    var desc = '', cell = '';
+    var desc = '', cell = '', pos = null;
     try {
       desc = String(mp.getDescFromId(id) || '');
       cell = String(mp.get(id, 'worldOrCellDesc') || '');
+      pos = mp.get(id, 'pos');
     } catch (e) { return null; }
-    var out = { desc: desc, cell: cell, why: '', house: '' };
+    var out = { desc: desc, cell: cell, pos: pos, why: '', house: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
@@ -11668,7 +11675,7 @@
     var now = Date.now();
     var who = personName(actorId);
     storage[at.desc] = { by: profileId, name: who, at: now, touched: now, cell: at.cell,
-                         label: 'Storage in ' + storagePlace(at.cell) };
+                         label: 'Storage in ' + storagePlace(at.cell, at.pos) };
     if (!save()) {
       delete storage[at.desc];
       toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
@@ -11849,7 +11856,7 @@
       return { why: 'A court\'s coffer is one of the chests that belong to its hall.' };
     }
     if (storageHolder(at.desc)) { return { why: 'Somebody has claimed that chest as their storage.' }; }
-    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell, at.pos) };
   }
 
   /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
@@ -11862,7 +11869,7 @@
     if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
-    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell, at.pos) };
   }
 
   /* The chest is a coffer now: no longer its owner's own storage, and locked. */
@@ -11887,7 +11894,7 @@
     var kept = false;
     if (cell && owner.pid && !storageHouse(id) && !stewardsStorage(cell) && !ownStorageOf(owner.pid).length) {
       var now = Date.now();
-      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell) };
+      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell, containerPos(desc)) };
       kept = save();
       if (!kept) { delete storage[desc]; }
     }
@@ -12298,7 +12305,7 @@
       if (!c) { return null; }
       var count = -1;
       try { count = boxItems(idOf(d)).reduce(function (n, x) { return n + x.count; }, 0); } catch (e) { plog('could not count the storage', d, e); }
-      return { id: d, name: c.label, where: storagePlace(c.cell), hold: holdOfBuilding(c.cell) || '', by: c.name, pid: c.by, items: count, seen: c.touched, at: c.at };
+      return { id: d, name: c.label, where: storagePlace(c.cell, containerPos(d)), hold: holdOfBuilding(c.cell) || '', by: c.name, pid: c.by, items: count, seen: c.touched, at: c.at };
     }).filter(Boolean).sort(function (a, b) { return a.where.localeCompare(b.where) || a.id.localeCompare(b.id); });
   }
   function staffStorageRename(desc, words) {
@@ -12322,7 +12329,7 @@
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
     tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
-    tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell) + '.');
+    tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
@@ -12355,7 +12362,7 @@
   }
   function staffBoards() {
     return LEDGER_HOLDS.filter(function (h) { return Object.prototype.hasOwnProperty.call(boards, h); }).map(function (h) {
-      return { hold: h, where: boards[h].where || h, near: storagePlace(boards[h].cell), moved: Number(boards[h].placed) || 0, posts: staffWall(h).length };
+      return { hold: h, where: boards[h].where || h, near: storagePlace(boards[h].cell, boards[h].pos), moved: Number(boards[h].placed) || 0, posts: staffWall(h).length };
     });
   }
   /* Where a reader of the board stands, facing it. */
@@ -12459,7 +12466,7 @@
   function standsNow(actorId) {
     try {
       var turn = mp.get(actorId, 'angle');
-      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
+      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
   function officeBuildings(actorId,holds,viewer) {
@@ -12603,7 +12610,7 @@
     for (var h = 0; h < LEDGER_HOLDS.length; h++) {
       var bh = LEDGER_HOLDS[h];
       if (!Object.prototype.hasOwnProperty.call(boards, bh) || keeps.indexOf(bh) === -1) { continue; }
-      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell), facing: Math.round(boardFacing(bh)),
+      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell, boards[bh].pos), facing: Math.round(boardFacing(bh)),
                          moved: Number(boards[bh].placed) || 0, movedBy: String(boards[bh].placedBy || ''),
                          fees: BOARD_FEE_KINDS.map(function (kind) { return { kind: kind, amount: boardFeeNow(bh, kind) }; }) });
     }
@@ -12822,7 +12829,7 @@
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
-    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed, nobodysPlace: nobodysPlace,
     // A faction's base (#8110). See A FACTION'S BASE.
     grantFaction: grantFaction, factionMember: factionMember, isCopyBase: isCopyBase,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,

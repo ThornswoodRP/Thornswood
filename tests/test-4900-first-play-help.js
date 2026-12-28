@@ -9,14 +9,15 @@
   (#4571) nothing is built there: they are built once on the machine that
   ships, and since 15 Dec the launcher fetches them from thornswood.net once
   the person is signed in with Discord (locked, never in the download). What can still stop Play is
-  a body in the folder that is nude (#405): a box says so, and Fix puts
-  Thornswood's own files back.
+  a body in the folder that is nude (#405): a box says so, and what will put
+  it right. Since #10587 that is Fix only when the release names a covered
+  body that is not in the folder.
 
   This reads the launcher's own words out of its source:
 
-    - the sentence GeneratedHere.cs gives when a body is nude, and the line
-      ShellPlay.cs adds sending people to Fix on the Diagnostics page;
-    - Scan's card for it (Upkeep.cs), whose Fix puts the release's files back;
+    - the sentence GeneratedHere.cs gives when a body is nude, and that
+      ShellPlay.cs adds no promise about Fix to it;
+    - Scan's card for it (Upkeep.cs), whose Fix asks thornswood.net;
     - that Play builds nothing any more.
 
   and fails unless Help and the join guide say nothing is built on the
@@ -66,15 +67,13 @@ const play = read('launcher/app/ShellPlay.cs') || '';
 const upkeep = read('launcher/app/Upkeep.cs') || '';
 
 yes('Play builds nothing: no GeneratedHere.Ensure, and GeneratedHere has none', !/GeneratedHere\.Ensure/.test(play) && !/Ensure\(/.test(here) && !/new GeneratedBuild/.test(here));
-// return "A body in Thornswood's game folder is nude, or cannot be read" + which + ...
-const nude = /return "(A body in Thornswood's game folder is nude)/.exec(here);
+// Problem = "A body in Thornswood's game folder is nude, or cannot be read" + which + ...
+const nude = /Problem = "(A body in Thornswood's game folder is nude)/.exec(here);
 const nudeWords = nude ? nude[1] : '';
 yes('GeneratedHere.cs says when a body is nude (' + nudeWords + ')', !!nude);
 yes('  and Play asks it before the game starts', /OffThread\([\s\S]{0,200}GeneratedHere\.Problem\(\)/.test(play));
-// notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
-const fixLine = /notBuilt \+= " (Press Fix on the Diagnostics page)/.exec(play);
-yes('ShellPlay.cs sends people to Fix on the Diagnostics page', !!fixLine);
-yes('Scan\'s card says Fix puts the release\'s files back', /IssueKind\.Generated, problem,\s*"Fix checks every file of this release/.test(upkeep));
+yes('ShellPlay.cs adds no promise about Fix to it (#10587)', !/notBuilt \+=/.test(play));
+yes('Scan\'s card says Fix asks thornswood.net for the covered body', /IssueKind\.Generated, f\.Problem, "Fix asks thornswood\.net for the covered one this release names\."/.test(upkeep));
 
 // ------------------------------------------------------------------- pages --
 function says(name, f) {

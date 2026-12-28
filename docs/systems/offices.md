@@ -139,9 +139,9 @@ Who holds the building and who locks its cells are separate (#502):
   there locked, apart from that hold's guards. It says so, and `/helpme`
   still reaches staff.
 - Dying in a cell wakes you out of the jail, where dying anywhere in
-  that hold wakes you: its temple, or for Morthal, Dawnstar, Winterhold
-  and Falkreath, which have none of their own, the nearest temple or
-  hall of the dead ([Death](death.md)).
+  that hold wakes you: its temple, Falkreath's Hall of the Dead, or for
+  Morthal, Dawnstar and Winterhold, which have neither, the nearest temple
+  or hall of the dead ([Death](death.md)).
 
 A guard of a hold also takes down any post but a proclamation on that
 hold's notice board, and on no other hold's board, and so does that hold's

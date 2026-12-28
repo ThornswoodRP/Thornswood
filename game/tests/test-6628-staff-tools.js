@@ -8,6 +8,7 @@ const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/staff-tools.ts'), 'utf8');
 const parseNumber = require('../../tests/fixtures/character-number-source')(fs.readFileSync(path.join(__dirname, '../gamemode/small-helpers.ts'), 'utf8'));
 const staffSource = parseNumber + '\n' + fs.readFileSync(path.join(__dirname, '../gamemode/staff.ts'), 'utf8');
+const wordsSource = fs.readFileSync(path.join(__dirname, '../gamemode/chat-commands.ts'), 'utf8');
 const catalogSource = fs.readFileSync(path.join(__dirname, '../gamemode/command-tools.ts'), 'utf8');
 let checks = 0;
 function test(name, run) { run(); checks++; console.log('PASS  ' + name); }
@@ -20,7 +21,7 @@ function setup() {
     isGodMode: false,npc:{runtimeLifeIdentity:'actor-10-life-1'}}], [20, {profileId: 456}]]);
   const writes = [], said = [], records = [], properties = {}, natives = [], timers = [], teleports = [];
   let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0, online = [10,20];
-  const context = {console, Date, Math, Number, Object, Array, JSON, String, WORDS:[],serverRunId:()=> 'test-run',
+  const context = {console, Date, Math, Number, Object, Array, JSON, String, serverRunId:()=> 'test-run',
     log: (...args) => said.push(args.join(' ')), guard: (_, fn) => fn,
     setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => {},
     __thornswoodPassSeen: {passes: {123: {x: Date.now() + 60000}}},
@@ -67,7 +68,7 @@ function setup() {
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
     })
   };
-  vm.createContext(context); vm.runInContext(catalogSource,context); vm.runInContext(source, context); vm.runInContext(staffSource,context);
+  vm.createContext(context); vm.runInContext(wordsSource,context); vm.runInContext(catalogSource,context); vm.runInContext(source, context); vm.runInContext(staffSource,context);
   context.__thornswoodStaff.record = (...args) => records.push(args);
   const tools = context.__thornswoodStaffTools;
   const run = (word, args = [], cmd = {proven:true}, pid = 123, actor = 10) =>

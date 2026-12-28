@@ -284,7 +284,7 @@ WHAT IT PUTS IN THE PLUGIN
       where a piece of Dwemer scrap lay on the floor of a Dwarven ruin's
       room (the scrap step 4 switches off), and its heading. Each is placed
       here as this plugin's own record, in its cell's temporary children,
-      with its own id from the table (0xE00 to 0xEFF), the base being
+      with its own id from the table (0xE00 up), the base being
       Thornswood-Content.esp's wreckage vein, which carries MineOreScript
       with its Ore set to Skyrim's Large Dwemer Plate Metal. Scrap that moved
       or went since it was measured stops the build: the table is measured
@@ -310,6 +310,10 @@ WHAT IT PUTS IN THE PLUGIN
       stands, and Embers XD, loading later, copies it back on, so its coals
       hung over the statue. kept_switch_offs.py carries the winning copy
       switched off, and stops when the reference is no longer what was read.
+
+  10i. The pine growing through the paving outside Solitude (#9520).
+      kept_switch_offs.py switches off only Update.esm's fcc and checks
+      both it and the road it grew through before doing so.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -361,6 +365,21 @@ WHAT IT PUTS IN THE PLUGIN
       to one that never runs (SILENT_QUEST), so the quest's roars stay. A
       topic there with both kinds of line stops the build, to be decided.
 
+  15. Frost slows by a third (#10536; Patrick, 27 Dec 2026). Odin slows
+      whoever its frost spells strike by half, through one script whose
+      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50), and a
+      frost weapon and a vampire's ice storm slow by half through Skyrim's
+      own value effect, whose number is in every enchantment and spell that
+      has it. Every winning effect with that script is copied with its
+      number changed and nothing else, and those two value effects
+      (VALUE_FROST_SLOWS) become that same script effect, with its
+      conditions after any of their own (Dawnguard's leaves dragons alone),
+      so one number holds for every frost slow. Each also ends
+      an earlier one as it lands (Dispel Effects, by their keyword
+      MagicSlow), so two blows in a row slow no more than one. The server
+      runs the script (skymp, #9919) and holds the slow on whoever was
+      struck.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them but for a room's location (4) and its Public Area flag (13), form ids
@@ -388,13 +407,27 @@ WHY NOT IN Thornswood-Content.esp
   masters at all; and a new master renumbers every record the content plugin
   adds. Here the copy is the winner, and any plugin can be a master.
 
-WHY IT IS LIGHT (ESL FLAGGED)
+WHY IT IS A FULL PLUGIN, NOT LIGHT (#10186)
 
-  It takes no full load order slot: every full plugin keeps its index, and no
-  world reset follows from adding it. Nearly everything in it overrides a
-  record; the only records of its own are the new seams (10c) and the
-  Dwemer wreckage (10e), in a light plugin's own ids (0x800 to 0xFFF), which
-  their tables keep from build to build. The server's load order already carries light plugins (#1715).
+  It was light (ESL flagged) until #10186. The game gives a light plugin 2,048
+  ids of its own (0x800 to 0xFFF) and a full one about 16.7 million. The
+  copies of the leveled spots' creatures (1b) had taken all but 30 of the
+  2,048 by 23 Dec 2026, and past the last one no content build could be made.
+  It loads last, so the full index it takes moves no other plugin's, and it
+  was the last light one, so the light index it gives up moves none either.
+
+  WHICH IDS ITS OWN RECORDS TAKE
+
+    0x800 to 0xFFF        the records it had while it was light: the seams
+                          (10c) and the Dwemer wreckage (10e) by their
+                          tables, the creature copies by
+                          game/data/leveled-spot-ids.json, the fixed ones
+    0x100000 to 0x1FFFFF  every seam measured since
+    0x200000 to 0x2FFFFF  every Dwemer wreckage measured since
+    0x300000 to 0xFFFFFF  every creature copy made since, by its name
+
+  What a saved world names is an id and this plugin's name, so an id once
+  given stays with its record and nothing new moves it.
 
 WHAT IT READS
 
@@ -616,8 +649,10 @@ RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
 # A magic effect's DATA (#9538): its associated item (a summon's creature)
 # and its archetype, by their offsets, and the two archetypes this reads.
 MGEF_DATA_SIZE = 152
+MGEF_FLAGS = 0x00
 MGEF_ASSOCIATED = 0x08
 MGEF_ARCHETYPE = 0x40
+MGEF_ACTOR_VALUE = 0x44
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
@@ -652,6 +687,21 @@ FORM_VERSION = 44
 # than no gold, and a Story Manager event with no subject fails it as well.
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
+
+# Frost's slow (#10536), in points of a person's speed, 100 whole. The
+# script and its number on an effect (VMAD: the name's length, the name, a
+# float's type and state), the effect whose script and conditions the two
+# value effects take, and those two, as read on 27 Dec 2026.
+FROST_SLOW = -33.0
+SLOW_SCRIPT = b'ODN_Slow_Script'
+SLOW_PROPERTY = struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04'
+FROST_SLOW_MODEL = ('skyrim.esm', 0x0B729F)
+VALUE_FROST_SLOWS = {('skyrim.esm', 0x0B72A0): b'FrostSlowFFContact',
+                     ('dawnguard.esm', 0x014CC7): b'DLC1FrostSlowFFAimed'}
+VALUE_ARCHETYPES = (0, 34)
+DISPEL_EFFECTS = 0x100
+MAGIC_SLOW = ('skyrim.esm', 0x0B729E)
+SPEED_MULT = 30
 
 # A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
 # nothing (#9995).
@@ -1345,7 +1395,7 @@ class Renumber(object):
 
     def own(self, obj):
         """A record of this plugin's own (#7477): its index is the one after
-        its masters, and a light plugin's own object ids are 0x800 to 0xFFF."""
+        its masters, and its own object ids start at 0x800."""
         if self.masters is None:
             return obj
         return (len(self.masters) << 24) | obj
@@ -1552,11 +1602,12 @@ def kept_off(pairs):
 # first NPC down the chain that owns it.
 USE_TRAITS = 0x0001
 TEMPLATE_GROUPS = 0x1FFF
-# The copies take this plugin's own ids from the top down, so they never
-# meet the new seams, which take theirs from 0x800 up, nor the ids a table
-# names (the Dwemer wreckage, the Creation Hall doors, the satchel, the
-# Harmugstahl light).
-SPOT_HEAD_TOP = 0xFFF
+# The copies' ids (#10186). A copy made by 27 December 2026 has the id it had
+# then, from the table. Every other works its id out from its name, so a spot
+# that comes or goes moves no other copy's id: until then they were counted
+# off in order, and the catalogue of 23 December gave 905 copies another's.
+SPOT_HEAD_TABLE = os.path.join(ROOT, 'game', 'data', 'leveled-spot-ids.json')
+SPOT_HEAD_IDS = (0x300000, 0xFFFFFF)
 
 
 def npc_template(src, e, what):
@@ -1628,15 +1679,57 @@ def spot_kept(plugins, layers):
     return kept if owned else []
 
 
-def spot_head_ids(keys, taken):
-    """{key: this plugin's own object id} for the copies, in the keys' sorted
-    order from the top of a light plugin's ids down, past every id taken."""
-    free = [i for i in range(SPOT_HEAD_TOP, 0x7FF, -1) if i not in taken]
-    keys = sorted(keys)
-    if len(keys) > len(free):
-        raise SystemExit('STOP. the leveled spots need %d NPC copies and a light plugin has %d ids left. '
-                         'Nothing was written.' % (len(keys), len(free)))
-    return dict(zip(keys, free))
+def spot_head_name(key):
+    """What a copy is named by: the NPCs from the copied one down its chain,
+    then the creature the catalogue picked, each an id and its plugin."""
+    chain, pick = key
+    return '>'.join('%x:%s' % (obj, owner.lower()) for owner, obj in chain + (pick,))
+
+
+def spot_head_from_name(name):
+    """The object id a copy's name works out to."""
+    first, last = SPOT_HEAD_IDS
+    return first + int.from_bytes(hashlib.sha256(name.encode('utf-8')).digest()[:8], 'big') % (last - first + 1)
+
+
+def spot_head_ids(keys, taken, kept_ids):
+    """({key: this plugin's own object id}, how many ids are left) for the
+    copies: the id the table keeps for its name, or the one its name works
+    out to. When a new name works out to an id another record has (with two
+    thousand of them, one chance in six thousand), the build stops and says
+    the row to add: moving on by itself would let a later copy move an
+    earlier one."""
+    kept_ids = {name: int(obj, 16) for name, obj in kept_ids.items()}
+    held = {obj: 'a new seam, the wreckage or a fixed record' for obj in taken}
+    for name, obj in kept_ids.items():
+        if obj in held:
+            raise SystemExit('STOP. leveled-spot-ids.json gives 0x%X to %s, and it is also the id of %s. '
+                             'Nothing was written.' % (obj, name, held[obj]))
+        held[obj] = name
+    out = {}
+    for name, key in sorted((spot_head_name(key), key) for key in keys):
+        if name in kept_ids:
+            out[key] = kept_ids[name]
+            continue
+        obj = spot_head_from_name(name)
+        if obj in held:
+            free = next(i for i in (spot_head_from_name('%s#%d' % (name, n)) for n in range(1, 1000)) if i not in held)
+            raise SystemExit('STOP. the copy %s works out to 0x%X, the id of %s. Add this row to "ids" in '
+                             'game/data/leveled-spot-ids.json: "%s": "%x". Nothing was written.'
+                             % (name, obj, held[obj], name, free))
+        held[obj] = name
+        out[key] = obj
+    first, last = SPOT_HEAD_IDS
+    return out, last - first + 1 - sum(1 for i in held if first <= i <= last)
+
+
+def id_in(obj, blocks):
+    """Whether a table's id is in one of its blocks of ids, (first, last) each."""
+    return isinstance(obj, int) and any(lo <= obj <= hi for lo, hi in blocks)
+
+
+def blocks_said(blocks):
+    return ' or '.join('0x%X to 0x%X' % b for b in blocks)
 
 
 def spot_head(src, e, template, rn, strings, what):
@@ -2538,10 +2631,10 @@ def seam_target(row, choices, ranks, standing, hold, closed):
 # scripts/dev/Measure-NewSeams.js measures each one's place out of the load
 # order's own plugins: a Bethesda seam's place on a kit piece, put on another
 # placement of the same piece, held to the cell's navmesh. This plugin places
-# them as its own records, in a light plugin's own ids, so a seam keeps its
+# them as its own records, in the seams' own ids, so a seam keeps its
 # id (and the deposit the server keeps under it) from build to build.
 NEW_SEAMS = os.path.join(ROOT, 'game', 'data', 'new-seams.json')
-NEW_SEAM_IDS = (0x800, 0xFFF)
+NEW_SEAM_IDS = ((0x800, 0xDFF), (0x100000, 0x1FFFFF))
 
 
 def shape_bases(ores, detail):
@@ -2602,15 +2695,14 @@ def js_fixed(v, n):
 def new_seam_places(table, plugins, win, canon, blocked):
     """The new seams' rows, each held to the load order as it was measured:
     [(row, cell gid, host entry, template entry)]. A host that moved, a cell
-    that went, or an id outside a light plugin's own stops the build, so the
+    that went, or an id outside the seams' own stops the build, so the
     table is measured again rather than a seam set where no rock stands."""
     out, ids = [], set()
-    lo, hi = NEW_SEAM_IDS
     for row in table.get('seams', []):
         what = 'new seam %s in %s' % (row.get('id'), row.get('cell'))
-        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
-            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
-                             % (what, lo, hi))
+        if not id_in(row.get('id'), NEW_SEAM_IDS) or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside %s, or one used twice. Nothing was written.'
+                             % (what, blocks_said(NEW_SEAM_IDS)))
         ids.add(row['id'])
         cg, hg, tg = ref_key(row['cell']), ref_key(row['host']), ref_key(row['from'])
         cell = win.get((b'CELL', cg))
@@ -2652,7 +2744,7 @@ def new_seam_places(table, plugins, win, canon, blocked):
 # record, in its own ids, the base being Thornswood-Content.esp's wreckage
 # vein (scripts/mods/Add-ContentRecords.py, THE DWEMER WRECKAGE).
 DWEMER_WRECKAGE = os.path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json')
-DWEMER_WRECKAGE_IDS = (0xE00, 0xEFF)
+DWEMER_WRECKAGE_IDS = ((0xE00, 0xEFF), (0x200000, 0x2FFFFF))
 DWEMER_WRECKAGE_BASE = ('thornswood-content.esp', 0x018034)
 
 
@@ -2662,12 +2754,11 @@ def wreckage_places(table, plugins, win, blocked):
     that went, or an id outside the wreckage's own range stops the build, so
     the table is measured again rather than wreckage set where no scrap lay."""
     out, ids = [], set()
-    lo, hi = DWEMER_WRECKAGE_IDS
     for row in table.get('wreckage', []):
         what = 'Dwemer wreckage %s in %s' % (row.get('id'), row.get('cell'))
-        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
-            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
-                             % (what, lo, hi))
+        if not id_in(row.get('id'), DWEMER_WRECKAGE_IDS) or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside %s, or one used twice. Nothing was written.'
+                             % (what, blocks_said(DWEMER_WRECKAGE_IDS)))
         ids.add(row['id'])
         cg, sg = ref_key(row['cell']), ref_key(row['from'])
         cell = win.get((b'CELL', cg))
@@ -2821,6 +2912,87 @@ def summon_override(plugins, entry, rn, strings):
         pairs.append((t, b))
     return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
+
+
+def slows_by_script(pairs):
+    return SLOW_SCRIPT in dict(pairs).get(b'VMAD', b'')
+
+
+def frost_slow_effects(plugins, win):
+    """Every winning magic effect that slows as frost does (#10536), sorted by
+    its id: [entry]. Those are the ones with Odin's slow script, and Skyrim's
+    and Dawnguard's own value effects."""
+    out, seen = [], set()
+    for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if tag != b'MGEF' or e.flags & DELETED:
+            continue
+        if g in VALUE_FROST_SLOWS or slows_by_script(subrecords(plugins[e.pi].data(e))):
+            out.append(e)
+            seen.add(g)
+    missing = sorted(({FROST_SLOW_MODEL} | set(VALUE_FROST_SLOWS)) - seen)
+    if missing:
+        raise SystemExit('STOP. The frost slow %x:%s is gone. Nothing was written.' % (missing[0][1], missing[0][0]))
+    return out
+
+
+def frost_slow_override(plugins, win, entry, rn, strings):
+    """The effect's winning record slowing by FROST_SLOW: its script's number
+    changed, or, for a value effect, the script given to it, with the script's
+    conditions after its own: all of them must hold (#10620: Dawnguard's own
+    leaves dragons alone). It ends an earlier slow as it lands, by their
+    keyword."""
+    src = plugins[entry.pi]
+    what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    pairs = list(subrecords(src.data(entry)))
+    if MAGIC_SLOW not in [src.gid(v) for t, b in pairs if t == b'KWDA' for v, in struct.iter_unpack('<I', b)]:
+        raise SystemExit('STOP. %s has no MagicSlow keyword to end an earlier slow by. Nothing was written.' % what)
+    lent = []
+    if not slows_by_script(pairs):
+        d = dict(pairs)
+        data = d.get(b'DATA', b'')
+        differs = []
+        name = d.get(b'EDID', b'').rstrip(b'\0')
+        if name != VALUE_FROST_SLOWS.get(src.gid(entry.fid)):
+            differs.append('its editor id is %s' % name.decode('latin-1'))
+        if b'VMAD' in d:
+            differs.append('it has a script')
+        if len(data) != MGEF_DATA_SIZE:
+            differs.append('its DATA is %d bytes' % len(data))
+        else:
+            archetype = struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0]
+            value = struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0]
+            if archetype not in VALUE_ARCHETYPES:
+                differs.append('its archetype is %d' % archetype)
+            if value != SPEED_MULT:
+                differs.append('it changes actor value %d' % value)
+        own = [b for t, b in pairs if t == b'CTDA']
+        if own and own[-1][0] & CTDA_OR:
+            differs.append('its last condition is joined to the next by OR')
+        if differs:
+            raise SystemExit('STOP. %s is not the frost slow that was read: %s. Nothing was written.'
+                             % (what, ', '.join(differs)))
+        data = bytearray(data)
+        struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
+        pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
+        model = win[(b'MGEF', FROST_SLOW_MODEL)]
+        lent = [(t, b) for t, b in copy_record(plugins[model.pi], model, rn, strings, what)
+                if t in (b'VMAD', b'CTDA', b'CIS1', b'CIS2')]
+    pairs = copy_record(src, entry, rn, strings, what, pairs)
+    if lent:
+        after = [t for t, _ in pairs].index(b'EDID') + 1
+        pairs = pairs[:after] + [p for p in lent if p[0] == b'VMAD'] + pairs[after:] + \
+            [p for p in lent if p[0] != b'VMAD']
+    out = []
+    for t, b in pairs:
+        if t == b'DATA':
+            b = struct.pack('<I', struct.unpack_from('<I', b, MGEF_FLAGS)[0] | DISPEL_EFFECTS) + b[4:]
+        if t == b'VMAD':
+            at = b.find(SLOW_PROPERTY) + len(SLOW_PROPERTY) + 1
+            if b.count(SLOW_PROPERTY) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
+                raise SystemExit('STOP. %s does not say once by how much it slows. Nothing was written.' % what)
+            b = b[:at] + struct.pack('<f', FROST_SLOW) + b[at + 4:]
+        out.append((t, b))
+    return rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(out), entry
 
 
 def riekling_ability_override(plugins, wins, rn, strings):
@@ -3369,6 +3541,8 @@ def build(data_dir, tables_dir=None):
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
+    # 15. Frost's slows (#10536).
+    frost_slows = frost_slow_effects(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -3946,7 +4120,8 @@ def build(data_dir, tables_dir=None):
     taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
-    head_ids = spot_head_ids(head_keys, taken)
+    with open(SPOT_HEAD_TABLE, encoding='utf-8') as f:
+        head_ids, head_ids_left = spot_head_ids(head_keys, taken, json.load(f)['ids'])
     own_key = PLUGIN.lower()
     spot_heads = []
     for (chain, pick), obj in sorted(head_ids.items(), key=lambda x: x[1]):
@@ -4130,7 +4305,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
+                  [e for e, _, _ in hold_locs] + summons + frost_slows + [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -4160,7 +4335,8 @@ def build(data_dir, tables_dir=None):
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
-               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
+               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
+                       [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
                'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
@@ -4644,6 +4820,7 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(new_seam_cells),
     }
     manifest['counts']['newSeams'] = len(new_seams)
+    manifest['counts']['spotHeadIdsLeft'] = head_ids_left
     # The Dwemer wreckage (#8415): each by its id here, its cell and the scrap
     # it stands in place of.
     manifest['dwemerWreckage'] = {
@@ -4713,6 +4890,12 @@ def build(data_dir, tables_dir=None):
                     for e in summons],
     }
     manifest['counts']['summonsMadeScript'] = len(summons)
+    manifest['frostSlows'] = {
+        'issue': 10536, 'speed': FROST_SLOW,
+        'effects': [{'effect': desc_of(plugins[e.pi].gid(e.fid), canon), 'editorId': edid_of(plugins, e),
+                     'wonBy': plugins[e.pi].name} for e in frost_slows],
+    }
+    manifest['counts']['frostSlows'] = len(frost_slows)
     return plugin, manifest, recipe
 
 
@@ -5254,7 +5437,7 @@ def write_plugin(made, masters, plugins, rn):
     own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
     own += [fid & 0xFFFFFF for tag in ('acti', 'cont', 'npc_') for fid, _, _, _ in made.get(tag, [])]
     if len(own) != len(set(own)):
-        raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
+        raise SystemExit('STOP. The build reused one of its own object ids. Nothing was written.')
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
@@ -5335,7 +5518,7 @@ def write_plugin(made, masters, plugins, rn):
     for m in masters:
         head += [(b'MAST', m.encode('latin1') + b'\x00'), (b'DATA', struct.pack('<Q', 0))]
     hdata = pack_subrecords(head)
-    header = b'TES4' + struct.pack('<IIIIHH', len(hdata), LIGHT, 0, 0, FORM_VERSION, 0) + hdata
+    header = b'TES4' + struct.pack('<IIIIHH', len(hdata), 0, 0, 0, FORM_VERSION, 0) + hdata
     return header + b''.join(out[t] for t in GROUP_ORDER if t in out)
 
 
@@ -5363,8 +5546,8 @@ def verify(data_dir, plugin_bytes, manifest):
     last = read_plugin(plugin_bytes, PLUGIN, len(plugins))
     canon[PLUGIN.lower()] = PLUGIN
     last.masters = [canon.get(m.lower(), m) for m in last.masters]
-    if not last.hflags & LIGHT:
-        return ['the plugin is not flagged light']
+    if last.hflags & LIGHT:
+        return ['the plugin is flagged light, which leaves it 2,048 ids of its own (#10186)']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
                                           b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK', b'ARMO'})
@@ -5528,6 +5711,14 @@ def verify(data_dir, plugin_bytes, manifest):
     if left:
         fails.append('%d effects still summon a creature in the caster\'s own game: %s'
                      % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
+    # 15. Every frost slow is the one this made (#10536).
+    for entry in frost_slow_effects(source_plugins, effects):
+        fid, flags, data, _ = frost_slow_override(
+            source_plugins, effects, entry, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'MGEF'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the frost slow %s must slow by %d points'
+                         % (desc_of(source_plugins[entry.pi].gid(entry.fid), canon), -FROST_SLOW))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
@@ -5963,6 +6154,7 @@ def main():
         print('    left: %s, which only a plugin nothing is copied from has' % d)
     print('  %d of their head NPCs copied so each keeps its own factions, aggression and scripts (#9465)'
           % len(manifest['leveledSpots']['heads']))
+    print('  %d ids left for more of them (#10186)' % c['spotHeadIdsLeft'])
     print('  %d kept actors switched off for the server to make (#8886); %d cells copied only for them'
           % (len(manifest['keptOff']['refs']), manifest['keptOff']['cellsAdded']))
     print('  left as they are: %d deleted by a plugin, %d already off, %d authored corpses kept'

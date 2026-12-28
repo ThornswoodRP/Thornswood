@@ -13,7 +13,8 @@ says how. From Nexus to a release it goes like this:
 1. The merge's run (`Publish-CollectionRecord.ps1`) drafts the revision, lays
    it out, holds it to the merged record and only then publishes it, and puts
    the rebuild on the board.
-2. The records follow in a pull request of their own:
+2. The records follow in a pull request of their own, which
+   `collection-published.yml` opens with `New-PublishedRecords.ps1` (#9937):
    `collection-plugins.json` (written by
    `scripts/mods/New-CollectionPluginRecord.ps1` from the revision's plugins),
    `collection-dropped.json`, `collection-permissions.json`,

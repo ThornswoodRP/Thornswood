@@ -199,9 +199,9 @@ function hand(race, gives) {
   const measure = read('scripts/dev/Measure-DwemerWreckage.js');
   const first = /const FIRST_ID = (0x[0-9A-F]+);/i.exec(measure);
   const lastId = /const LAST_ID = (0x[0-9A-F]+);/i.exec(measure);
-  const ids = /DWEMER_WRECKAGE_IDS = \((0x[0-9A-F]+), (0x[0-9A-F]+)\)/i.exec(last);
-  yes('A5 the measure and the builder give the wreckage the same ids, 0xE00 to 0xEFF',
-    !!first && !!lastId && !!ids && Number(first[1]) === 0xE00 && Number(lastId[1]) === 0xEFF &&
+  const ids = /DWEMER_WRECKAGE_IDS = \(\((0x[0-9A-F]+), (0x[0-9A-F]+)\), \((0x[0-9A-F]+), (0x[0-9A-F]+)\)\)/i.exec(last);
+  yes('A5 the measure gives new wreckage the ids the builder takes past the first ones, 0xE00 to 0xEFF (#10186)',
+    !!first && !!lastId && !!ids && ids[3] === first[1] && ids[4] === lastId[1] &&
     Number(ids[1]) === 0xE00 && Number(ids[2]) === 0xEFF);
 
   const table = JSON.parse(read('game/data/dwemer-wreckage.json'));
@@ -210,7 +210,7 @@ function hand(race, gives) {
   const seen = {};
   yes('A6 the committed table keeps to those ids, each once, with every field the builder reads (' + rows.length + ' rows)',
     rows.every(function (r) {
-      const ok = Number.isInteger(r.id) && r.id >= 0xE00 && r.id <= 0xEFF && !seen[r.id] &&
+      const ok = Number.isInteger(r.id) && ((r.id >= 0xE00 && r.id <= 0xEFF) || (r.id >= 0x200000 && r.id <= 0x2FFFFF)) && !seen[r.id] &&
         ['cell', 'from', 'fromBase'].every(function (k) { return typeof r[k] === 'string' && /^[0-9a-f]+:/i.test(r[k]); }) &&
         ['fromAt', 'pos', 'rot'].every(function (k) { return Array.isArray(r[k]) && r[k].length === 3; });
       seen[r.id] = true;
@@ -231,7 +231,7 @@ function hand(race, gives) {
     /Below expert it gives nothing/.test(part));
   yes('A10 the leveled spots\' own NPCs never take an id the wreckage table names',
     !!last && /taken \|= \{row\['id'\] for row in wreck_table\.get\('wreckage', \[\]\)\}/.test(last) &&
-    last.indexOf("taken |= {row['id'] for row in wreck_table") < last.indexOf('head_ids = spot_head_ids(head_keys, taken)'));
+    last.indexOf("taken |= {row['id'] for row in wreck_table") < last.indexOf('head_ids_left = spot_head_ids(head_keys, taken, '));
   yes('A11 the miner page\'s rank table has the plate at expert, with the table\'s ' + rows.length + ' heaps',
     page.indexOf('| Large Dwemer plate | Expert | ' + rows.length + ' | 1, and a chance of one more |') >= 0 &&
     !!part && part.indexOf('There are ' + rows.length + ' heaps') >= 0);

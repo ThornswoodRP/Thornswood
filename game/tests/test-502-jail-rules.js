@@ -340,8 +340,9 @@ const sbox = {
   __thornswoodProperty: W,
   __thornswoodToProfile: function (pid, m) { told.push([pid, m]); }
 };
+sbox.PLACES = table('const', 'PLACES');
 sbox.globalThis = sbox;
-vm.runInNewContext(stuckBlock, sbox, { filename: 'gamemode.js stuck' });
+vm.runInNewContext(slice(gm, '\nfunction holdOfCell(', '\n}\n') + slice(gm, '\nfunction heldTown(', '\n}\n') + stuckBlock, sbox, { filename: 'gamemode.js stuck' });
 const stuck = sbox.__thornswoodStuck;
 function useStuck(p) {
   told.length = 0;
@@ -421,8 +422,8 @@ const arrivalSrc = (function () {
 }());
 yes('D0 the respawn resolver is sliced out of the gamemode', !!arrivalSrc);
 if (arrivalSrc) {
-  const resolve = new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
-    arrivalSrc + '\nreturn resolveArrival;')(DATA, new Set(DATA.worldspaces), 'temple', 'whiterun', null, function () { });
+  const resolve = new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
+    arrivalSrc + '\nreturn resolveArrival;')(DATA, require('../../tests/gamemode-tables').table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', null, function () { });
   const where = [];
   const ok = HOLDS10.every(function (h) {
     const a = resolve({ desc: byHold[h], pos: [0, 0, 0] });

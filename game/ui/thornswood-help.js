@@ -67,7 +67,8 @@
     { id: 'talking', title: 'Talking', text: [
       ['Hold {talk} to talk to whoever is close.', '{voiceMode} changes how far your voice carries.',
         '{voiceLock} keeps the microphone open.', '{chat} opens chat.'],
-      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/roll** dice'
+      '**/help** lists your commands. In the chat, the up arrow brings back earlier ones and Tab fills one in.',
+      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/f** your faction or court \u00b7 **/b** your business \u00b7 **/roll** dice'
     ] },
     { id: 'people', title: 'People', text: [
       '**Esc, People, Online**: who is on. Friends show by name, everyone else by number.',
@@ -95,7 +96,8 @@
       '{lock} at a door claims it, or locks and unlocks one you hold.',
       'Keys open what you hold; give one to let somebody in.',
       '{sleep} lets somebody you look at sleep in your building.',
-      '{mold} cuts a key from the mold you carry, at a forge.'
+      '{mold} cuts a key from the mold you carry, at a forge.',
+      '**/dungeons** builds a dungeon where you stand.'
     ] },
     { id: 'help', title: 'Getting help', text: [
       'Ask in **/ooc**, or use **Report a problem**.',
