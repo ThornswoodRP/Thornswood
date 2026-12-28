@@ -473,6 +473,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         // A confirmed refusal and a broken pipe can both have code 65.
         // Even SWAP DONE is just output until the gate answers with @END.
         if (run.Taken && !run.Ended) return ("the gate went away during the save swap", true);
+        // A timeout reports an attempted tree stop. The broker doesn't
+        // verify the wait's result, so Main has no proof that writing ended.
+        if (srv.Env.Approved && run.Taken && run.Code == -1) return ("the gate timed out during the save swap", true);
         srv.SavesEnded(logf);
         if (!run.Taken) return ("the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line"), false);
         if (run.Code != 0) return ("the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason"), false);

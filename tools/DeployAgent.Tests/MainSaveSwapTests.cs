@@ -100,12 +100,14 @@ public sealed partial class AgentTests
     [InlineData("lost")]
     [InlineData("lost after output")]
     [InlineData("exception")]
+    [InlineData("timeout")]
     public async Task NoBuildStartsOnMainWhenTheGateHasNotAnswered(string how)
     {
         var gate = new MainGate(log =>
         {
             log($"  gate: gate run {SaveRun}: {MainSwap}");
             if (how == "exception") throw new IOException("the gate went away");
+            if (how == "timeout") return Task.FromResult(new GateRun(-1, ["the gate ended it: it ran past its 10 minutes"]));
             if (how == "lost after output") return Task.FromResult(new GateRun(0, ["SWAP DONE on main"], Ended: false));
             return Task.FromResult(new GateRun(65, [], Ended: false));
         });

@@ -357,7 +357,8 @@ hour even if the gate is silent.
 
 Main has no automatic recovery note. Only Patrick can approve a restart.
 If the agent cannot write the hold, it never requests the conversion. If
-the connection breaks after the request, the Deployment reports **error**.
+the connection breaks or the conversion times out, the Deployment reports
+**error**.
 The agent leaves Main stopped, keeps the new files and the previous copy,
 and renews the hold for two hours. Another Deployment cannot replace that
 hold while it is active. Check the gate's record before restarting Main.
