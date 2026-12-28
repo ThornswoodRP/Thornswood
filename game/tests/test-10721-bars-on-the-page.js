@@ -57,7 +57,8 @@ const HURT = script('// ==== thornswood injury and disease ====', '// ==== end t
 yes('the needs bars and the wounds box have their scripts in the gamemode', !!NEEDS && !!HURT);
 
 const pageCode = between(front, '  let hudPages = 0;', '\n  }\n');
-const offCode = between(front, '  function worldOffScreen() {', '\n  }\n');
+const offCode = between(front, '  function closeWindows(windows) {', '\n  }\n') +
+  between(front, '  function worldOffScreen() {', '\n  }\n');
 const backCode = between(front, '  function cameBack(now) {', '\n  }\n');
 yes('the front says which page is up, takes the world down and knows when it is back',
     !!pageCode && !!offCode && !!backCode);
@@ -82,7 +83,7 @@ function game(withFront) {
   };
   const box = {
     console: console, page: page, connected: true, relogAt: 0, PROFILE: 1, WORLD_WINDOWS: {},
-    T: { js: page.run, claimFocus: function () {} },
+    T: { js: page.run, claimFocus: function () {}, placing: function () {} },
     sp: {
       storage: {}, destroyText: function () {},
       mpClientPlugin: { isConnected: function () { return box.connected; } },
