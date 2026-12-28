@@ -16,11 +16,13 @@
 //
 //   A. At 1920 by 1080 each box is drawn at its own size, centred.
 //   B. At 2560 by 1440 and 3840 by 2160 each box takes the same share of the
-//      screen as at 1920 by 1080 (the skills and journal rule, #958), and at
-//      3440 by 1440 the share of the height.
-//   C. The text size: at 1920 by 1080, 130 makes each box 1.3 times as big,
-//      or as big as fits with 24 pixels to spare, never past the edge.
-//   D. The Settings panel offers the four sizes, and the front reads, writes
+//      screen as at 1920 by 1080. At 3440 by 1440 and 5120 by 1440 it is drawn
+//      larger than its height alone asks for, and one that shows lists is laid
+//      out wider. At 1280 by 720 it keeps its size and takes more of the screen
+//      (#10372).
+//   C. The text size: at 1920 by 1080, 130 draws everything in each box 1.3
+//      times as big, and the box is laid out to stay on the screen.
+//   D. The Settings panel offers the five sizes, and the front reads, writes
 //      and hands over TextSize.
 //
 // Without a Chrome, A to C print SKIP. Run it against main's game/ui with
@@ -79,7 +81,7 @@ const PANELS = {
   // The board in a group's hall (#9838).
   'thornswood-hallboard.js': "thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] })"
 };
-const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
+const SIZES = [[1920, 1080], [1280, 720], [2560, 1440], [3440, 1440], [5120, 1440], [3840, 2160]];
 
 const scalePath = path.join(UI, 'thornswood-scale.js');
 // Where each script is, for the page to read itself (tests/chrome-audio.js:
@@ -172,16 +174,22 @@ async function main() {
       for (const [w, h] of SIZES.slice(1)) {
         const r = at(f, w, h, 100);
         if (!r || r.err) { yes('B ' + f + ' at ' + w + ' by ' + h + ' draws', false, r ? r.err : 'not run'); continue; }
-        const s = Math.min(w / 1920, h / 1080);
+        // Larger by the root of how much wider than 16:9 the screen is, 1.25 at most, never under the
+        // size it was laid out in, and never past the 36 pixels its thorns take on each side.
+        const wider = Math.max(1, w * 1080 / (h * 1920));
+        const asked = Math.max(1, Math.min(w / 1920, h / 1080) * Math.min(Math.sqrt(wider), 1.25));
+        const s = Math.min(asked, w / (r.ow + 72), h / (r.oh + 72));
+        const wide = Math.max(1, Math.min(w / asked / 1920, 1.7)), roomW = w / asked - 72, roomH = h / asked - 72;
+        const laid = (near(r.ow, one.ow) || near(r.ow, Math.min(one.ow * wide, roomW), 4)) &&
+          (near(r.oh, Math.min(one.oh, roomH), 3) || r.ow > one.ow + 2 && r.oh < one.oh);
         yes('B ' + f + ' at ' + w + ' by ' + h + ' is drawn ' + s.toFixed(3) + ' times its size (' + Math.round(r.bw) + ' by ' + Math.round(r.bh) + '), centred',
-            near(r.bw, one.ow * s, 3) && near(r.bh, one.oh * s, 3) && near(r.x + r.bw / 2, w / 2) && near(r.y + r.bh / 2, h / 2),
-            Math.round(r.bw) + 'x' + Math.round(r.bh));
+            laid && near(r.bw, r.ow * s, 3) && near(r.bh, r.oh * s, 3) && near(r.x + r.bw / 2, w / 2) && near(r.y + r.bh / 2, h / 2),
+            Math.round(r.bw) + 'x' + Math.round(r.bh) + ', laid out ' + r.ow + 'x' + r.oh + ' for ' + one.ow + 'x' + one.oh);
       }
       const big = at(f, 1920, 1080, 130);
       if (!big || big.err) { yes('C ' + f + ' at text size 130 draws', false, big ? big.err : 'not run'); continue; }
-      const want = Math.max(1, Math.min(1.3, (1920 - 48) / one.ow, (1080 - 48) / one.oh));
-      yes('C ' + f + ' at text size 130 is drawn ' + want.toFixed(3) + ' times its size, inside the screen',
-          near(big.bw, one.ow * want, 3) && near(big.bh, one.oh * want, 3) && big.x >= 23 && big.y >= 23 &&
+      yes('C ' + f + ' at text size 130 is drawn 1.3 times what it is laid out at, inside the screen',
+          near(big.bw, big.ow * 1.3, 3) && near(big.bh, big.oh * 1.3, 3) && big.ow <= one.ow + 2 && big.x >= 23 && big.y >= 23 &&
           big.x + big.bw <= 1920 - 23 && big.y + big.bh <= 1080 - 23,
           Math.round(big.bw) + 'x' + Math.round(big.bh) + ' at ' + Math.round(big.x) + ',' + Math.round(big.y));
     }
@@ -190,9 +198,9 @@ async function main() {
   const settings = read(path.join(UI, 'thornswood-settings.js'));
   const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
   yes('D the Settings panel offers the text sizes and asks the front to set TextSize',
-      /chips\('TextSize', state\.textChoices\.map\(/.test(settings) && /tell\('set ' \+ what\)/.test(settings));
-  yes('D the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
-      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
+      /\['Scale', 'TextSize', \[\[85, 'Small'\], \[100, 'Normal'\], \[115, 'Large'\], \[130, 'Larger'\], \[150, 'Largest'\]\]/.test(settings) && /tell\('set ' \+ what\)/.test(settings));
+  yes('D the front offers 85, 100, 115, 130 and 150, reads TextSize, and anything else is 100',
+      /const TEXT_SIZE_CHOICES = \[85, 100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('D the front writes TextSize from the panel, 100 taking its line out',
       /name === 'TextSize'/.test(front) && /changes = \[\[name, v === 100 \? null : String\(v\)\]\];/.test(front));
@@ -200,7 +208,12 @@ async function main() {
       /c\.textSize=' \+ TEXT_SIZE/.test(front) && /window\.thornswoodScale\.settings\(\)/.test(front) &&
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);
   const scale = fs.existsSync(scalePath) ? read(scalePath) : '';
-  yes('D the page\'s choices are the front\'s', /var TEXT_CHOICES = \[100, 115, 130, 150\];/.test(scale));
+  // A size in vw or vh inside a box is wrong by the scale (thornswood-scale.js, THE SCREEN IN A BOX'S OWN PIXELS).
+  // The loot and carcass boxes go out for the game's own menus (#10249); the character choice's own size is in #10377.
+  const plain = fs.readdirSync(UI).filter((f) => /^thornswood-(?!loot|carcass|select).*\.js$/.test(f)).filter((f) =>
+    read(path.join(UI, f)).split('\n').some((l) => /\.panel\{/.test(l) && /[^,]\b\d+v[wh]\b/.test(l.replace(/var\(--s[wh],100v[wh]\)/g, ''))));
+  yes('D no box says its own size in vw or vh', !plain.length, plain.join(', '));
+  yes('D the page\'s choices are the front\'s', /var TEXT_CHOICES = \[85, 100, 115, 130, 150\];/.test(scale));
   done();
 }
 

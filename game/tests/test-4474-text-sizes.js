@@ -67,6 +67,8 @@ for (const f of SCRIPTS) {
   const re = /font(?:-size)?\s*:[^;'"}]*?(\d+(?:\.\d+)?)px/g;
   let m;
   while ((m = re.exec(src))) {
+    // So much over the size picked in Settings, which is never under 12 itself.
+    if (/calc\(+var\(--size\) \+ [\d.]+px$/.test(m[0])) { continue; }
     if (Number(m[1]) < SMALLEST) { small.push(src.slice(0, m.index).split('\n').length + ': ' + m[0]); }
   }
   yes('A ' + f + ' sets no text under ' + SMALLEST + ' pixels', small.length === 0, small.join(', '));
@@ -213,7 +215,7 @@ function expression() {
             if (bg && bg[3] > 0) { chain.push(bg); }
             // A window drawn as a gradient: its lightest end, where light words read worst.
             var ends = (s.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(rgba).sort(function (x, y) { return lum(y) - lum(x); });
-            if (ends.some(function (c) { return c[3] < 0.8; })) { ends = []; }
+            if (ends.some(function (c) { return c[3] < 0.5; })) { ends = []; }
             if (ends.length && s.backgroundSize === 'auto') { chain.push(ends[0]); }
           }
           if (!shown) { continue; }

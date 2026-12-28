@@ -350,11 +350,20 @@ attempt('A', function () {
   p.press('tab', 'look');
   s.setState({ menuLook: { theme: 0 } });
   p.press('set', 'MenuTheme 2');
-  p.change('data-set', 'MenuTextSize', 15);
+  p.press('set', 'MenuTextSize 17');
   p.change('data-set', 'MenuOpacity', 20);
   p.change('data-set', 'MenuOpens', 'journal');
   yes('A11 a theme, the text size, the transparency and the tab it opens at are sent as asked',
-      p.asks() === 'set MenuTheme 2; set MenuTextSize 15; set MenuOpacity 80; set MenuOpens journal');
+      p.asks() === 'set MenuTheme 2; set MenuTextSize 17; set MenuOpacity 80; set MenuOpens journal');
+  // Scale, width, height and font size, each a row of its own (27 Dec 2026).
+  s.setState({ menuLook: { width: 1180, height: 0, text: 15 }, textSize: 130 });
+  yes('A11 each size is a row of choices, the one in use marked',
+      ['TextSize 130', 'MenuWidth 1180', 'MenuHeight 0', 'MenuTextSize 15'].every(function (w) { return p.html().indexOf('aria-pressed="true" data-do="set" data-what="' + w + '"') >= 0; }) &&
+      ['TextSize 85', 'TextSize 150', 'MenuWidth 980', 'MenuWidth 1840', 'MenuHeight 2', 'MenuTextSize 13', 'MenuTextSize 19'].every(function (w) { return !!p.find('set', w); }));
+  p.press('set', 'TextSize 85'); p.press('set', 'MenuWidth 1840'); p.press('set', 'MenuHeight 2');
+  yes('A11 and each is sent on its own', p.asks() === 'set TextSize 85; set MenuWidth 1840; set MenuHeight 2');
+  s.setState({ menuLook: { width: 1100 } });
+  yes('A11 a width written into the file by hand has a button of its own while it is in use', !!p.find('set', 'MenuWidth 1100'));
   p.press('colour', 'MenuAccent');
   p.press('paint', 'MenuAccent ' + 0x8fb2de);
   const first = p.asks();
@@ -392,8 +401,7 @@ attempt('A', function () {
   s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, ownName: false, partyStrip: true, textSize: 130 });
   const screen = p.html();
   yes('A14 the screen page shows the field of view the front said, 90', /data-set="Fov"[^>]*min="60" max="140"[^>]*value="90"/.test(screen));
-  yes('A14 the needs bars hidden, and the text at 130 percent',
-      /aria-label="Needs bars" aria-pressed="false">Hidden</.test(screen) && /aria-pressed="true" data-do="set" data-what="TextSize 130"/.test(screen));
+  yes('A14 the needs bars hidden', /aria-label="Needs bars" aria-pressed="false">Hidden</.test(screen));
   yes('A14 your own name hidden, in the row under other people\'s names (#9832)',
       /aria-label="Names over other people"[\s\S]*aria-label="Your own name" aria-pressed="false">Hidden<[\s\S]*aria-label="Needs bars"/.test(screen));
   yes('A14 every row of the look prompt can be hidden, and all are shown to begin with',
@@ -402,13 +410,12 @@ attempt('A', function () {
   p.press('set', 'OwnName 1');
   p.press('set', 'NeedsBars 1');
   p.press('set', 'PartyStrip 0');
-  p.press('set', 'TextSize 100');
   p.press('set', 'LookShowMute 0');
   p.press('reset', 'rows');
   p.press('choose', 'names 0');
   p.press('first', 'hide');
   yes('A14 each is asked for as pressed',
-      p.asks() === 'set Fov 100; set OwnName 1; set NeedsBars 1; set PartyStrip 0; set TextSize 100; set LookShowMute 0; reset rows');
+      p.asks() === 'set Fov 100; set OwnName 1; set NeedsBars 1; set PartyStrip 0; set LookShowMute 0; reset rows');
   yes('A14 names over people and First steps go where they are kept', p.chosen.slice(-1)[0] === 'names false' && p.steps.join() === 'false');
 
   yes('A15 the menu\'s search finds a row by its words', s.find('hand over')[0].label === 'Hand over a letter' && /Settings . Keys/.test(s.find('hand over')[0].where));
@@ -607,7 +614,7 @@ attempt('B', function () {
       look.many('MenuTheme=1 MenuAccent=99999999').bad === true && look.many('MenuTheme=1 WheelKey=33').bad === true &&
       look.many('MenuTheme=1 toString=1').bad === true && look.writes.length === 1);
   st = look.reset('look');
-  yes('B12 Back to default takes the look out and leaves the keys', st.menuLook.theme === 0 && !/Menu/.test(look.file) && st.keys.WheelKey[0] === 33);
+  yes('B12 Back to default takes the look out and leaves the keys', st.menuLook.theme === 4 && !/Menu/.test(look.file) && st.keys.WheelKey[0] === 33);
   st = look.reset('keys');
   yes('B12 Put every key back takes the keys out, second ones too, and leaves the rest', look.file === '; mine\n' && st.said === 'Every key is back.' && st.keys.WheelKey[0] === 34);
   yes('B12 and a page that is none of them does nothing', look.reset('everything') === null);

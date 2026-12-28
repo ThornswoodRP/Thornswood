@@ -40,7 +40,9 @@
 
   function build() {
     if (root) { return; }
-    root = K.mount(ID, 'Who is it for?', K.css(ID, 460) + '\n#' + ID + ' .in{width:100%}', close);
+    // A question, so it is as tall as its words, and its buttons stand clear of the gem.
+    root = K.mount(ID, 'Who is it for?', K.css(ID) + '\n#' + ID + ' .panel{width:calc(460px*var(--wide,1)*var(--big,1))}' +
+      '\n#' + ID + ' .in{width:100%}\n#' + ID + ' .pf{padding-bottom:26px}', close);
     root.querySelector('#' + ID + '-acts').innerHTML = '<button class="btn main" type="button" data-do="leave">Leave them</button>';
     root.querySelector('#' + ID + '-close').textContent = 'Keep them';
     root.querySelector('[data-do="leave"]').onclick = leave;

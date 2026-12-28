@@ -144,7 +144,9 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut living
+     itself, the way it holds the three chopping blocks (#495). Only a kind
+     of reference the server makes can be held that way (#10580): one it
+     never makes, a static body model for one, stops the build by name. A cut living
      actor in such a place is held off the same way (refs.heldByServer).
      A body placed dead has no server actor, so it uses the checked copy of
      the place from below, like a kept actor (#8886, #10119).
@@ -373,7 +375,8 @@ WHAT IT PUTS IN THE PLUGIN
       has it. Every winning effect with that script is copied with its
       number changed and nothing else, and those two value effects
       (VALUE_FROST_SLOWS) become that same script effect, with its
-      conditions, so one number holds for every frost slow. Each also ends
+      conditions after any of their own (Dawnguard's leaves dragons alone),
+      so one number holds for every frost slow. Each also ends
       an earlier one as it lands (Dispel Effects, by their keyword
       MagicSlow), so two blows in a row slow no more than one. The server
       runs the script (skymp, #9919) and holds the slow on whoever was
@@ -1585,6 +1588,35 @@ def actors_held_by_server(actors, in_blocked_place):
     # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
     # step 6 checks the cell or world from below, as for kept actors.
     return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
+# What the server makes of a placed reference (WorldState::AttachEspmRecord
+# in the engine fork, #10580): furniture, an activator, a door, a container,
+# an item, and a flora or tree that gives something. Statics, movable
+# statics and the rest are left to each person's own game, so one of those
+# on the server's hold list is never made, never held off and stays in view.
+SERVER_MADE = {b'FURN', b'ACTI', b'DOOR', b'CONT', b'AMMO', b'ARMO', b'BOOK', b'INGR', b'ALCH',
+               b'SCRL', b'SLGM', b'WEAP', b'MISC', b'KEYM', b'LIGH'}
+SERVER_MADE_IF_IT_GIVES = {b'FLOR', b'TREE'}
+
+
+def server_makes(plugins, win, e):
+    """Whether the server makes the placed reference e, from its base's
+    winning record. win has to hold every type in SERVER_MADE and
+    SERVER_MADE_IF_IT_GIVES."""
+    src = plugins[e.pi]
+    name = dict(subrecords(src.data(e))).get(b'NAME')
+    if name is None or len(name) < 4:
+        return False
+    base = src.gid(struct.unpack_from('<I', name, 0)[0])
+    if any((tag, base) in win for tag in SERVER_MADE):
+        return True
+    for tag in SERVER_MADE_IF_IT_GIVES:
+        b = win.get((tag, base))
+        if b is not None:
+            gives = dict(subrecords(plugins[b.pi].data(b))).get(b'PFIG', b'')
+            return len(gives) >= 4 and struct.unpack_from('<I', gives, 0)[0] != 0
+    return False
 
 
 def kept_off(pairs):
@@ -2936,8 +2968,10 @@ def frost_slow_effects(plugins, win):
 
 def frost_slow_override(plugins, win, entry, rn, strings):
     """The effect's winning record slowing by FROST_SLOW: its script's number
-    changed, or, for a value effect, the script given to it with its
-    conditions. It ends an earlier slow as it lands, by their keyword."""
+    changed, or, for a value effect, the script given to it, with the script's
+    conditions after its own: all of them must hold (#10620: Dawnguard's own
+    leaves dragons alone). It ends an earlier slow as it lands, by their
+    keyword."""
     src = plugins[entry.pi]
     what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
     pairs = list(subrecords(src.data(entry)))
@@ -2947,11 +2981,27 @@ def frost_slow_override(plugins, win, entry, rn, strings):
     if not slows_by_script(pairs):
         d = dict(pairs)
         data = d.get(b'DATA', b'')
-        if d.get(b'EDID', b'').rstrip(b'\0') != VALUE_FROST_SLOWS.get(src.gid(entry.fid)) or b'VMAD' in d or \
-                b'CTDA' in d or len(data) != MGEF_DATA_SIZE or \
-                struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] not in VALUE_ARCHETYPES or \
-                struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0] != SPEED_MULT:
-            raise SystemExit('STOP. %s is not the frost slow that was read. Nothing was written.' % what)
+        differs = []
+        name = d.get(b'EDID', b'').rstrip(b'\0')
+        if name != VALUE_FROST_SLOWS.get(src.gid(entry.fid)):
+            differs.append('its editor id is %s' % name.decode('latin-1'))
+        if b'VMAD' in d:
+            differs.append('it has a script')
+        if len(data) != MGEF_DATA_SIZE:
+            differs.append('its DATA is %d bytes' % len(data))
+        else:
+            archetype = struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0]
+            value = struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0]
+            if archetype not in VALUE_ARCHETYPES:
+                differs.append('its archetype is %d' % archetype)
+            if value != SPEED_MULT:
+                differs.append('it changes actor value %d' % value)
+        own = [b for t, b in pairs if t == b'CTDA']
+        if own and own[-1][0] & CTDA_OR:
+            differs.append('its last condition is joined to the next by OR')
+        if differs:
+            raise SystemExit('STOP. %s is not the frost slow that was read: %s. Nothing was written.'
+                             % (what, ', '.join(differs)))
         data = bytearray(data)
         struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
         pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
@@ -3499,7 +3549,7 @@ def build(data_dir, tables_dir=None):
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF',
                             b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
-                  {b'NPC_'})
+                  {b'NPC_'} | SERVER_MADE | SERVER_MADE_IF_IT_GIVES)
     elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
@@ -3794,10 +3844,18 @@ def build(data_dir, tables_dir=None):
                 return True
         return False
 
+    def held_by_server(g, e, kind, server):
+        # Only one the server makes can be held off by it (#10580).
+        if not server_makes(plugins, win, e):
+            raise SystemExit('STOP. %s %s %s stands where this plugin cannot switch it off, and the '
+                             'server never makes its kind of reference, so it cannot hold it off either. '
+                             'Nothing was written.' % (plugins[e.pi].name, kind, desc_of(g, canon)))
+        server.append((g, kind))
+
     def sort_off(g, e, kind, off, rows, server):
         """Where one placed reference to switch off goes: off (switched off
         here, from the record that is copied), rows (deleted or already off,
-        left alone) or server (held off by the server)."""
+        left alone) or server (held off by the server, only one it makes)."""
         src = plugins[e.pi]
         tags = [t for t, _ in subrecords(src.data(e))]
         if e.flags & DELETED:
@@ -3812,14 +3870,14 @@ def build(data_dir, tables_dir=None):
             # switching it off here would copy that plugin's record of the
             # place, or undo its edit with the one below. The server holds
             # it off instead.
-            server.append((g, kind))
+            held_by_server(g, e, kind, server)
         elif src.name.lower() in blocked and not carries(b'REFR', g):
             if under(e, b'REFR', g) is not None:
                 off.append((g, under(e, b'REFR', g), kind))
             elif canon[g[0]].lower() in blocked:
                 # Its own, placed by it: nothing below to switch off, and its
                 # record is not copied. The server holds it off.
-                server.append((g, kind))
+                held_by_server(g, e, kind, server)
             else:
                 raise SystemExit('STOP. %s wins %s %s and no plugin below it has it. Nothing was '
                                  'written.' % (src.name, kind, desc_of(g, canon)))
