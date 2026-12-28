@@ -41,7 +41,9 @@ respawn.
 - its locks: the buildings nobody can claim while it is on, and the holds
   whose city it holds;
 - for a held city, its ground: the worldspaces that are the city throughout,
-  and the squares of Tamriel that are its.
+  and the squares of Tamriel that are its;
+- `takes`, for a held city that ends what people hold there. All six have
+  it.
 
 ## Where the numbers come from
 
@@ -90,6 +92,7 @@ from `game/data/building-holds.json`:
 - Nobody wakes in a held city either. A death in its hold wakes at the nearest
   temple or Hall of the Dead in a city that is free, and `/stuck` picks its
   temple the same way ([Death](death.md#the-temple)).
+- An event that takes homes says on its button how many claims it ends.
 - A member killed lies its body time and is then gone until the event is
   switched off and on again.
 - When the last member of a run falls, people have cleared it, and the server
@@ -104,5 +107,20 @@ from `game/data/building-holds.json`:
   cities open at once.
 - The state is kept in `private/world-events.json`, so a restart keeps it. It
   names nobody.
+
+## What people had there
+
+A city takes what people hold in it as it falls, every time (Patrick,
+27 December 2026, #10494). [Property](property.md#when-a-city-falls) says what that means
+for them. It happens once each time the event is switched on:
+
+- What everybody held, and every stack in their chests, is written to
+  `private/property.json` in the same write that ends the claims. If that
+  write fails, nobody loses anything, and the next start tries again.
+- Only then are the chests emptied, each marked with the number of its row.
+  After a stop in the middle, a chest that comes back without the mark still
+  holds what was written down, and the start empties it. So nothing is lost
+  and nothing is there twice.
+- A stop between the switch and the write takes at the next start.
 
 `game/gamemode/world-events.ts` is the block that keeps all of this.

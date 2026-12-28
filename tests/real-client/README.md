@@ -370,6 +370,20 @@ iron sword takes 5.6 to 5.8. It needs a build whose harder tiers have their
 enemies (#10100). Tier 2 is the task for #8615 and tier 3 the one for
 #10100, so one that cannot be reached leaves the other.
 
+## What a blow does, by weapon
+
+`combat-count.json` is the counted fight for #8650. It is not added to any
+automatic run, and runs only on a tick on the shared game card. Outside
+Morthal it spawns a Restless Draugr of its own for each of seven iron weapons
+and a bow, and strikes it with real mouse clicks: two swings and a power
+attack, god mode off and `/heal` before each, then one blow in god mode to
+clear it away. Six swings follow as fast as the button goes, for how many the
+server refuses as too fast. Last the character stands still for a draugr:
+twelve seconds in no armour, twelve in iron armour, and nine blocking with a
+shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
+and `weapon hit refused as too fast`), by their time. The task names begin
+with the issue and name the weapon, so one that fails leaves the others.
+
 ## A throne's camera
 
 `throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,

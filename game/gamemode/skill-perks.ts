@@ -70,8 +70,9 @@
     Tireless           What a sprint, a power attack and a shield bash cost
                        is the game's own sum on your own machine, so the front
                        plugin holds those game settings at half there. A bash
-                       counts as a swing (Patrick, 12 Oct). Running and a
-                       plain swing cost nothing in this game.
+                       counts as a swing (Patrick, 12 Oct). A plain swing is
+                       taken by the front plugin itself (#9823), and it takes
+                       half. Running costs nothing in this game.
     Second Wind        Stamina that reaches nothing fills, once every 5
                        minutes.
     Windwalker         +4 speed, through the tree's totals. The fall is the
@@ -84,10 +85,10 @@
                        Oct: the engine change), and the front plugin puts your
                        own character on it while Pack Mule is held. Nothing
                        here reads carry weight.
-    Lethal Aim         An arrow or a bolt takes what it would have taken
-                       against half the armour: the engine's own armour sum
-                       (TES5DamageFormula, worn ARMO and their enchantments),
-                       worked again with half of it.
+    Lethal Aim         An arrow or a bolt is worked out against half the
+                       armour, by the engine itself: bowArmourMult in the
+                       hitMods of whoever holds it (hitModsOf in
+                       progression.ts).
 
   PRECISION. Critical chance is the engine's: TES5DamageFormula rolls it on
   every blow (#9089). It counts a fifth of the number with a weapon and all
@@ -160,14 +161,14 @@
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
                          say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
-                         say: 'A sprint, a power attack and a shield bash cost half stamina.' },
+                         say: 'A sprint, a swing, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
                          say: 'When stamina hits 0 it fills, once every 5 minutes.' },
     windwalker:        { name: 'Windwalker', skill: 'agility',
                          say: '+4 speed, and a fall deals no damage.' },
     packmule:          { name: 'Pack Mule', skill: 'burden',
                          say: 'Being overloaded does not slow you.' },
-    lethalaim:         { name: 'Lethal Aim', skill: 'precision', armour: 0.5,
+    lethalaim:         { name: 'Lethal Aim', skill: 'precision',
                          say: 'An arrow ignores half the armour it hits.' }
   };
   var ORDER = ['cheatdeath', 'trollsblood', 'devastatingblow', 'unshakeable', 'purifiedblood',
@@ -239,7 +240,7 @@
     var out = {};
     if (!s) { return out; }
     var list = P.perks(s);
-    for (var i = 0; i < list.length; i++) { if (has(PERKS, list[i])) { out[list[i]] = true; } }
+    for (var i = 0; i < list.length; i++) { out[list[i]] = true; }
     return out;
   }
 
@@ -261,7 +262,7 @@
   var ST = g.__thornswoodPerkState;
   if (!ST || typeof ST !== 'object') {
     ST = g.__thornswoodPerkState = { held: {}, last: {}, fight: {}, font: {}, troll: {}, ley: {},
-                                     spells: {}, holding: {}, charged: {}, sb: {}, blow: {} };
+                                     spells: {}, holding: {}, charged: {}, sb: {} };
   }
   if (!ST.holding || typeof ST.holding !== 'object') { ST.holding = {}; }
   if (!ST.charged || typeof ST.charged !== 'object') { ST.charged = {}; }
@@ -279,7 +280,7 @@
 
   /** Does this character hold that perk right now. Read fresh, for any block. */
   function holds(actorId, key) {
-    if (!actorId || !has(PERKS, key) || !personOf(actorId)) { return false; }
+    if (!actorId || !personOf(actorId)) { return false; }
     return !!heldIn(stateOf(actorId))[key];
   }
 
@@ -385,7 +386,6 @@
   // -------------------------------------------------------------- the hits --
   var kinds = {};
   var records = {};
-  var gmst = null;
 
   function lookup(id) {
     if (!id) { return null; }
@@ -437,14 +437,22 @@
       var type = typeOf(r);
       if (type === 'SPEL') { kind = 'spell'; }
       else if (type === 'WEAP') {
-        // WEAP DNAM: the animation type is the first byte. Bow 7, crossbow 9.
-        var dnam = fieldOf(r, 'DNAM');
-        var anim = dnam && dnam.length ? dnam[0] : -1;
+        var anim = animOf(id);
         kind = (anim === 7 || anim === 9) ? 'bow' : 'melee';
       }
     }
     kinds[id] = kind;
     return kind;
+  }
+
+  /* A weapon's animation type, the first byte of its DNAM: fists 0, sword 1,
+     dagger 2, war axe 3, mace 4, greatsword 5, battleaxe and warhammer 6,
+     bow 7, staff 8, crossbow 9. -1 for anything else. */
+  function animOf(id) {
+    if (id === 0x1f4) { return 0; }
+    var r = lookup(id);
+    var dnam = typeOf(r) === 'WEAP' ? fieldOf(r, 'DNAM') : null;
+    return dnam && dnam.length ? dnam[0] : -1;
   }
 
   /*
@@ -632,131 +640,41 @@
   }
 
   /*
-    THE ARMOUR, the way the engine sums it (TES5DamageFormula,
-    CalcOpponentArmorRating): each worn ARMO's DNAM rating over 100, and each
-    of its enchantment's effects whose primary value is DamageResist (39, MGEF
-    DATA at 0x44) by its magnitude. The penalty is the engine's too, out of
-    the two game settings it reads.
+    Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
+    who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
-  var DAMAGE_RESIST = 39;
-  function settings() {
-    if (gmst) { return gmst; }
-    var cap = f32(fieldOf(lookup(0x37deb), 'DATA'), 0);     // fMaxArmorRating
-    var scale = f32(fieldOf(lookup(0x21a72), 'DATA'), 0);   // fArmorScalingFactor
-    gmst = (isFinite(cap) && isFinite(scale) && scale > 0) ? { cap: cap, scale: scale } : { broken: true };
-    if (gmst.broken) { plog('the two armour settings could not be read, so Lethal Aim adds nothing'); }
-    return gmst;
-  }
-  function enchantArmour(enchId) {
-    var r = lookup(enchId);
-    var fields = (r && r.record && r.record.fields) || [];
-    var total = 0, av = -1;
-    for (var i = 0; i < fields.length; i++) {
-      var f = fields[i];
-      if (!f) { continue; }
-      if (String(f.type) === 'EFID') {
-        var mgef = lookup(globalOf(r, u32(f.data, 0)));
-        var data = fieldOf(mgef, 'DATA');
-        var n = u32(data, 0x44);
-        av = n === null ? -1 : (n | 0);
-      } else if (String(f.type) === 'EFIT') {
-        var mag = f32(f.data, 0);
-        if (av === DAMAGE_RESIST && isFinite(mag)) { total += mag; }
-        av = -1;
-      }
-    }
-    return total;
-  }
-  function armourOf(target) {
-    var eq = null;
-    try { eq = mp.get(target, 'equipment'); } catch (e) { return 0; }
-    var entries = (eq && eq.inv && eq.inv.entries) || (eq && eq.entries) || [];
-    var total = 0;
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (!e || !e.baseId || !(e.worn || e.wornLeft)) { continue; }
-      var r = lookup(e.baseId);
-      if (typeOf(r) !== 'ARMO') { continue; }
-      var rating = u32(fieldOf(r, 'DNAM'), 0);
-      if (rating !== null) { total += rating / 100; }
-      var ench = u32(fieldOf(r, 'EITM'), 0);
-      if (ench) { total += enchantArmour(globalOf(r, ench)); }
-    }
-    return total;
-  }
-  /* What a blow against this much armour keeps, out of 1. */
-  function penalty(armour, set) {
-    return (100 - Math.min(armour * set.scale, set.cap)) / 100;
-  }
-  /* What Lethal Aim adds to a bow hit that took this much. */
-  function lethalExtra(target, took) {
-    var set = settings();
-    if (set.broken) { return 0; }
-    var armour = armourOf(target);
-    if (!(armour > 0)) { return 0; }
-    var full = penalty(armour, set);
-    var half = penalty(armour * PERKS.lethalaim.armour, set);
-    if (!(full > 0)) { return 0; }
-    return took * (half / full - 1);
-  }
-
-  /*
-    WHAT A HIT TOOK, MEASURED. The same way the maneuvers measure it: OnHit
-    comes before the engine's damage, so health is read at the event and again
-    on the next turn, and the difference is the blow. A hit the engine threw
-    away took nothing and changes nothing.
-  */
-  var pending = {};
-  var queued = false;
-
-  function hit(targetId, aggressor, source, power, bash) {
+  function hit(targetId, aggressor, source) {
     var target = Number(targetId) || 0;
     if (!target) { return; }
     var t = now();
     var by = idOfForm(aggressor);
     if (personOf(target)) { ST.fight[target] = t; }
     if (by && by !== target && personOf(by)) { ST.fight[by] = t; }
-    var open = pending[target];
-    if (open && open.length && open[open.length - 1].after === null) {
-      open[open.length - 1].after = (pct(target) || { health: -1 }).health;
-    }
-    var kind = kindOf(idOfForm(source));
-
-    // Spellbreaker is on the one hit, now.
-    if (kind === 'spell' && heldOf(target, t).spellbreaker) { breakSpell(target, by, idOfForm(source), t); }
-
-    if (!by || by === target || !personOf(by)) { return; }
-    var identity = MERCHANT_TRADING.actorIdentity(mp, by);
-    if (!identity) { return; }
-    var mine = heldOf(by, t);
-    var e = { before: -1, after: null, by: by, identity: identity, more: 0, overcharge: false, aim: false };
-    if (kind === 'melee' && power && !bash && mine.devastatingblow) { e.more = PERKS.devastatingblow.more; }
-    if (kind === 'spell' && mine.overcharge && charged(by, idOfForm(source))) { e.overcharge = true; }
-    if (kind === 'bow' && mine.lethalaim) { e.aim = true; }
-    if (!e.more && !e.overcharge && !e.aim) { return; }
-    e.target = targetLife(target);
-    var p = pct(target);
-    e.before = p ? p.health : -1;
-    if (!(e.before > 0)) { return; }
-    if (!pending[target]) { pending[target] = []; }
-    pending[target].push(e);
-    if (!queued) {
-      queued = true;
-      setTimeout(guard('perkHits', flush), 0);
-    }
+    var spell = idOfForm(source);
+    if (kindOf(spell) === 'spell' && heldOf(target, t).spellbreaker) { breakSpell(target, by, spell, t); }
   }
 
   /*
-    WHOSE BODY A QUEUED BLOW IS FOR (#2069). Queues are keyed by the target's
-    actor ID, and a new life or another character can be loaded at that ID
-    before the flush. The descriptor and native life are taken when the blow
-    is queued and asked again before the target is read or written, and a
-    blow whose target was replaced is let go. The attacker's side is #2070's.
+    WHAT A PERK ADDS TO A HIT, from mp.onBlow, before the hit lands (#10530):
+    the health points to add. It is part of the holder's own blow, so what it
+    kills is their kill. info is the engine's (fork BlowEvent.h).
   */
-  function targetLife(target) {
-    return MERCHANT_TRADING.targetIdentity(mp, target);
+  function blow(targetId, aggressorId, source, info) {
+    var target = Number(targetId) || 0;
+    var by = Number(aggressorId) || 0;
+    if (!target || !by || by === target || !info || !(info.damage > 0) || !personOf(by)) { return 0; }
+    var mine = heldOf(by, now());
+    var kind = kindOf(source);
+    var add = 0;
+    if (kind === 'melee' && info.power && !info.bash && mine.devastatingblow) {
+      add += info.damage * PERKS.devastatingblow.more;
+      fired(by, 'devastatingblow');
+    }
+    // The armour it ignores is in the damage already (hitMods, bowArmourMult).
+    if (kind === 'bow' && mine.lethalaim) { fired(by, 'lethalaim'); }
+    if (kind === 'spell' && mine.overcharge && charged(by, source)) { add += info.damage * PERKS.overcharge.more; }
+    return add;
   }
-  function sameTarget(target, life) { return typeof life === 'string' && targetLife(target) === life; }
 
   function breakSpell(target, by, spellId, t) {
     var info = spellOf(spellId);
@@ -770,70 +688,6 @@
     if (restore(target, 'Magicka', gain)) {
       fired(target, 'spellbreaker', '(' + (Math.round(gain * 10) / 10) + ' magicka from ' + hex(spellId) + ')');
     }
-  }
-
-  function setHealth(target, h, change, killer) {
-    var next = h + change;
-    if (next > 1) { next = 1; }
-    if (next <= 0) {
-      next = 0;
-      // The engine asks mp.onDying on this write with nobody named, and
-      // mp.onDeath asks this block who it was.
-      if (killer) { ST.blow[target] = { by: killer.by, identity: killer.identity, at: now() }; }
-    }
-    if (has(ST.blow, target) && next <= 0) { ST.blow[target].target = targetLife(target); }
-    var p = pct(target);
-    if (!p) { return; }
-    setPct(target, next, p.magicka, p.stamina);
-  }
-
-  function flush() {
-    queued = false;
-    var all = pending;
-    pending = {};
-    for (var k in all) {
-      if (!has(all, k)) { continue; }
-      var target = Number(k);
-      var list = all[k].filter(function (q) { return sameTarget(target, q.target); });
-      if (!list.length) { continue; }
-      var p = pct(target);
-      var h = p ? p.health : -1;
-      if (list.length && list[list.length - 1].after === null) { list[list.length - 1].after = h; }
-      var change = 0, killer = 0;
-      for (var i = 0; i < list.length; i++) {
-        var e = list[i];
-        if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { continue; }
-        var took = e.before - e.after;
-        if (!(e.after >= 0) || !(took > 0)) { continue; }
-        if (e.more) {
-          change -= took * e.more;
-          killer = e;
-          fired(e.by, 'devastatingblow');
-        }
-        if (e.aim) {
-          var extra = lethalExtra(target, took);
-          if (extra > 0) {
-            change -= extra;
-            killer = e;
-            fired(e.by, 'lethalaim');
-          }
-        }
-        if (e.overcharge) {
-          change -= took * PERKS.overcharge.more;
-          killer = e;
-        }
-      }
-      if (h > 0 && change !== 0) { setHealth(target, h, change, killer); }
-    }
-  }
-
-  /** Whose blow it was, when this block's own write was the killing one. */
-  function killerOf(target) {
-    var b = has(ST.blow, target) ? ST.blow[target] : null;
-    if (!b) { return 0; }
-    if (!sameTarget(target, b.target)) { delete ST.blow[target]; return 0; }
-    delete ST.blow[target];
-    return (now() - b.at) < 2000 && b.identity && MERCHANT_TRADING.actorIdentity(mp, b.by) === b.identity ? b.by : 0;
   }
 
   // -------------------------------------------------------------- the tick --
@@ -926,7 +780,6 @@
       for (var k in maps[j]) { if (has(maps[j], k) && !here[k]) { delete maps[j][k]; } }
     }
     for (var key in ST.sb) { if (has(ST.sb, key) && t - ST.sb[key] > 5 * SECOND) { delete ST.sb[key]; } }
-    for (var b in ST.blow) { if (has(ST.blow, b) && t - ST.blow[b].at > 5 * SECOND) { delete ST.blow[b]; } }
   }
 
   // ------------------------------------------------------------- the words --
@@ -1070,9 +923,9 @@
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
-    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
-    use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
+    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
+    use: use, clocks: clocks, spendLine: spendLine, effects: effects,
+    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();

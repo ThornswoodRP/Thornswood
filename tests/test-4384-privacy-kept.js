@@ -79,6 +79,7 @@ const KEPT = {
   thornswoodHallBoard: { page: PANELS },
   thornswoodCourtPoured: { not: 'a court chest and the gold put into it' },
   thornswoodSocialCommands: { not: 'the commands they can type, a session copy, cleared on disconnect' },
+  thornswoodLostMark: { not: 'a chest a fallen city emptied, and the number of its row (#10494)' },
   thornswoodSocialJournals: { not: 'a session copy, cleared on disconnect or character change' },
   thornswoodPurseHistory: { page: 'your last 30 changes in gold' },
   thornswoodStaffPeople: { page: PANELS },
