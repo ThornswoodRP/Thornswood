@@ -332,6 +332,8 @@ function removeSpawned(actorId) {
     const runtime = globalThis.__thornswoodNpcRuntime;
     if (runtime && runtime.forget) runtime.forget(actorId);
   } catch (e) { log('removeSpawned', actorId.toString(16), 'could not leave the NPC runtime:', e); }
+  const omens = globalThis.__thornswoodDungeonOmens;
+  if (omens) omens.forget(actorId);
   try {
     mp.callPapyrusFunction('method', 'ObjectReference', 'Delete',
       { type: 'form', desc: mp.getDescFromId(actorId) }, []);

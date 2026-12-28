@@ -9,6 +9,12 @@
     "restMinutes": 30,
     "leftMinutes": 5
   },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
   "roadside": {
     "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
     "containers": {

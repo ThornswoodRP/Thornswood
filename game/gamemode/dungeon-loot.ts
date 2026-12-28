@@ -184,6 +184,7 @@
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
   var ROADS_KEY = /^roads:[0-9a-f]{1,8}$/;
   var ROAD_KEY = /^road:[0-9a-f]{1,8}:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
+  var OMEN_BODY = 'omen:';
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
@@ -244,6 +245,11 @@
           }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
         if (key === 'runes') continue;
+        // The body of an omen's second one, gone with the last run of the server, or still there after a reload.
+        if (key.indexOf(OMEN_BODY) === 0) {
+          if (!(g.__thornswoodOmenExtras && g.__thornswoodOmenExtras.made[parseInt(key.slice(OMEN_BODY.length), 16)])) delete ledger.entries[key];
+          continue;
+        }
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -1290,6 +1296,17 @@
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
+  /* What an omen adds to an end chest: more gold, never past the most a chest may hold, and more things of its tier. */
+  function sweeten(rolled, by, rng, theme) {
+    rolled.gold = Math.min(MOST_GOLD, Math.round(rolled.gold * by.chestGold));
+    var pool = smallPile(rolled.tier, theme);
+    for (var n = 0; n < by.chestThings; n++) {
+      var good = pickWeighted(pool, rng);
+      if (good) rolled.items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
+    }
+    rolled.items = mergeItems(rolled.items);
+  }
+
   // A good that is its own plural (bone meal, iron ore, black robes) is
   // "some", not "a": "You take some bone meal off the body." A tome or a
   // burial piece is one named thing, so it is never "some".
@@ -1480,7 +1497,9 @@
       if (state.isDisabled) continue;
       if (!state.isDead) return true;
     }
-    return false;
+    // The second boss of an omen (dungeon-omens.ts) guards it too.
+    var omens = g.__thornswoodDungeonOmens;
+    return !!(omens && omens.bossStanding(cell));
   }
 
   /*
@@ -2016,6 +2035,9 @@
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+    // The end chest of a place with an omen pays a little more (dungeon-omens.ts).
+    var omens = boss && !bronze ? g.__thornswoodDungeonOmens : null;
+    if (omens && omens.over(cell)) sweeten(rolled, omens.SETTINGS, Math.random, themeOf(cell));
     aged(rolled, tier, Math.random);
     if (unique) rolled.items.push(uniqueItem(unique));
     var next=JSON.parse(JSON.stringify(ledger));
@@ -2317,7 +2339,16 @@
     return 'You take ' + body + ' off the body.';
   }
 
+  /*
+    The second ones of an omen (dungeon-omens.ts) are no placement of the
+    world: their bodies are kept by their id. No restart keeps such an actor,
+    so its body is not written to the file as it falls, and one that another
+    save took along is dropped at the next start.
+  */
+  function omenBody(reference) { return reference.indexOf(OMEN_BODY) === 0; }
   function bodyKey(actorId) {
+    var omens = g.__thornswoodDungeonOmens;
+    if (omens && omens.isExtra(actorId)) return OMEN_BODY + (Number(actorId) >>> 0).toString(16);
     var reference = '';
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
@@ -2347,7 +2378,7 @@
       gold: rolled.gold, items: rolled.items, camp: !!camp,
       left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
-    try { storage.saveBody(reference,body); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return;
     }
@@ -2360,7 +2391,7 @@
     if (!reference) return;
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
-    try { storage.saveBody(reference,null); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,null); } catch (error) {
       console.log('[dungeon] body clear failed: ' + error);
       return;
     }

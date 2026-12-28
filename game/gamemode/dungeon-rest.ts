@@ -320,7 +320,8 @@
         else if (mp.get(id, 'isDisabled') !== true) standing++;
       } catch (e) { /* not read: not standing */ }
     });
-    return dead > 0 && !standing;
+    var omens = g.__thornswoodDungeonOmens;
+    return dead > 0 && !standing && !(omens && omens.standing(part));
   }
   /* The end chest of a part has paid: when the part is down and nobody is in another, the place rests now. */
   function cleared(place, i) {
@@ -663,7 +664,7 @@
     many may be, Legends, built ones and shut ones left out of both.
   */
   function staffRows() {
-    var now = Date.now(), l = loot(), where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
+    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
       var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
@@ -672,12 +673,22 @@
       return { key: t.key, name: name, hold: place ? place.words.hold : t.built[0].rooms.map(holdOf).filter(Boolean)[0] || '',
         tiers: place ? place.tiers : t.built[0].tiers, active: open, until: open || off ? 0 : until,
         waiting: !open && !off && !t.built.length && now >= until, shut: off, inside: peopleIn(rooms, where).length,
-        opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0 };
+        opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0,
+        omen: place && o ? o.omenOf(t.key) : null, omens: place && o && !t.built.length ? o.fits(place) : [] };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
     return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
-      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok };
+      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok, omens: o ? Object.keys(o.KINDS).map(function (k) { return [k, o.KINDS[k].name]; }) : [] };
+  }
+  /* What the omens draw from (dungeon-omens.ts): every place that is active and no built dungeon's, with its words, tiers and whether somebody is inside. */
+  function openPlaces() {
+    var where = whoIsWhere();
+    return foundPlaces().filter(function (p) { return stateOf(p).active && !isOff(p.key) && !builtRuns(p); }).map(function (p) {
+      if (!p.words) p.words = wordsOf(p);
+      if (!p.tiers) p.tiers = tiersOf(p);
+      return { place: p, words: p.words, tiers: p.tiers, inside: peopleIn(p.rooms, where).length > 0 };
+    });
   }
   function targetOf(key) {
     if (!ok) throw new Error('Dungeons do not rest on this server now.');
@@ -816,6 +827,8 @@
   g.__thornswoodDungeonRest = {
     isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
+    openPlaces: openPlaces, found: function () { return !!toFind && !toFind.length; },
+    inside: function (cell) { var p = placeFor(cell); return !!p && peopleIn(p.rooms, whoIsWhere()).length > 0; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
     staffShutAll: staffShutAll, SETTINGS: SETTINGS, MARK: MARK,

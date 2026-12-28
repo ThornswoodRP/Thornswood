@@ -203,20 +203,24 @@ const expression = C.readText + ';(' + (async function (sources, made) {
 
   // The dungeons people walk into (#9570)
   go('staff-dungeons');
-  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until cleared34/.test(text()), text().slice(0, 300));
+  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until clearedTwice as many34/.test(text()), text().slice(0, 300));
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
   yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2waits its turn/.test(text()) && /Active now\s*30 of 30/.test(text()), text().slice(-600));
   yes('who a door turned away is under them, with why', /Turned away at the door/.test(text()) && /Imani Saadia 1204Bleak Falls Barrow4Tier 4 needs 3 or more.* 2 times/.test(text()), text().slice(-900));
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Start the cooldown'); });
   silent('one with people inside says how many first', /Press again: 3 inside/, function () { inRow('Bleak Falls Barrow', 'Start the cooldown'); });
   sends('and goes on the second press', '/staffworld dungeons cooldown ' + wire('Bleak Falls Barrow'), function () { inRow('Bleak Falls Barrow', 'Press again: 3 inside'); });
+  yes('the omen over a place somebody is in is only read', !box('Omen over Bleak Falls Barrow') && /Bleak Falls Barrow.*Twice as many/.test(all('tr').filter(function (r) { return r.cells[0].textContent === 'Bleak Falls Barrow'; })[0].textContent));
+  yes('an empty place offers the omens that fit it, and says which is this week\'s', offered('Omen over Ironbind Barrow').join() === 'None,Twice as many,No light, this week,Two bosses', offered('Omen over Ironbind Barrow').join());
+  sends('an admin puts another over it', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', 'bosses']), function () { pick('Omen over Ironbind Barrow', 'Two bosses'); });
+  sends('or takes it off', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', '']), function () { pick('Omen over Ironbind Barrow', 'None'); });
   sends('Open now', '/staffworld dungeons open ' + wire('Halted Stream Camp'), function () { inRow('Halted Stream Camp', 'Open now'); });
   yes('one the builder runs has nothing to press', !all('tr').filter(function (r) { return /Old hall/.test(r.textContent); })[0].querySelector('button'));
   sends('the next page is asked for', '/staffworld dungeons query ' + wire(['', 20]), function () { press('More'); });
   type('Find a place', 'barrow'); await wait(400);
   yes('and a place by name', last() === '/staffworld dungeons query ' + wire(['barrow', 0]), last());
   world('dungeons', {admin: false});
-  yes('who is not an admin only reads', !button('Open now') && !button('Start the cooldown') && /Bleak Falls Barrow/.test(text()));
+  yes('who is not an admin only reads', !button('Open now') && !button('Start the cooldown') && !box('Omen over Ironbind Barrow') && /Ironbind Barrow.*No light/.test(text()) && /Bleak Falls Barrow/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});

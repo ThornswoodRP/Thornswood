@@ -330,6 +330,10 @@ link, and the old line goes.
   fighting. 13 and 27 Dec 2026,
   [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
   [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **A bigger group meets the same enemies.** Nothing in a dungeon is scaled by
+  how many go in. 27 Dec 2026.
+- **There is no limit on the gold a character takes out of dungeons in a day.**
+  27 Dec 2026.
 - **Gear found at tiers 1 to 3 is worn, at 30 to 60%. At tiers 4 and 5 it is as
   new.** 27 Dec 2026.
 - **What is in a dungeon fits the place.** Burial goods lie in a barrow and
@@ -363,6 +367,23 @@ link, and the old line goes.
   one that is active opens the same panel. The easiest tier's enemies stand
   there, and a harder tier brings more and makes the ones standing stronger. 27
   Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Each Sunday one active dungeon in each hold has an omen for a week, and staff
+  can put one on any dungeon.** Twice as many enemies with less health, no light,
+  or a second boss. Its end chest pays a little more, and the traders talk about
+  it. 27 Dec 2026.
+- **The bosses of tiers 4 and 5 fight with moves of their own, both tiers
+  together.** Four or five moves are shared by all of them, by the kind of boss.
+  27 Dec 2026.
+- **A fifth of tier 4 end chests and every tier 5 one hold an old plan.** It is for
+  a piece nobody can make without it, and a crafter of the right trade uses it up
+  to make that piece once. 27 Dec 2026.
+- **From tier 3 some dungeons have a side room that needs a trade:** a fallen wall
+  for a miner, an old ward for a mage, a broken gate for a smith. One more chest is
+  behind it, and nobody needs it to finish the dungeon. 27 Dec 2026.
+- **An Expeditions page in the Esc menu keeps where a character has been:** the
+  dungeons, the tiers cleared and every clue found. 27 Dec 2026.
+- **The notice board gets no paper for finding a group.** A notice is enough. 27 Dec
+  2026.
 
 ### Legends, clues and quests
 
@@ -370,6 +391,14 @@ link, and the old line goes.
   opens.** Whoever clears one is its champion, and the lore timeline says so. 6
   Dec 2026, [#8111](https://github.com/ThornswoodRP/Thornswood/issues/8111),
   [#8112](https://github.com/ThornswoodRP/Thornswood/issues/8112).
+- **Legends run out.** None wakes again and no more are made to fill the list.
+  After the last, tier 5 is only the taken cities the designer writes. 27 Dec 2026.
+- **The group that clears a Legend writes its story.** Its party's leader writes it
+  in the game, and the timeline shows it with the names of those who say yes to
+  being named. Staff can change it or take it down. 27 Dec 2026.
+- **Renown opens doors, and each town's board names the hold's most renowned, if
+  they say yes to being named.** The first clear of each tier 4 counts too. 27 Dec
+  2026.
 - **A faction's Legend is its winner's to keep as a base.** 6 Dec 2026,
   [#8110](https://github.com/ThornswoodRP/Thornswood/issues/8110).
 - **Tiers 4 and 5 give things there is one of in the world.** Wuuthrad at

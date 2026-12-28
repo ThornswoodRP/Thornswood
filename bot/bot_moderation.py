@@ -79,6 +79,7 @@ _MOD_DID = {
     'quest': 'changed a staff quest',
     'dungeonpopulation': 'changed a dungeon population',
     'dungeonrest': 'opened a dungeon or started its cooldown',
+    'dungeonomen': 'changed a dungeon\'s omen',
     'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',

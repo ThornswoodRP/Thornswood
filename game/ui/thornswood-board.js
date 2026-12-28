@@ -479,7 +479,7 @@
   function troubleOf(rows, whole) {
     return '<span class="surface" aria-hidden="true"></span><h4>Trouble in the hold</h4><table><thead><tr><th>Place</th><th class="r">Tiers</th></tr></thead><tbody>' +
       rows.map(function (p) {
-        return '<tr><td>' + esc(p.name) + (whole ? '<div class="age">' + esc(p.where.charAt(0).toUpperCase() + p.where.slice(1)) + '</div>' : '') +
+        return '<tr><td>' + esc(p.name) + (whole ? '<div class="age">' + esc(p.where.charAt(0).toUpperCase() + p.where.slice(1)) + (p.omen ? '. An omen is over it: ' + esc(p.omen) + '.' : '') + '</div>' : '') +
           '</td><td class="r">' + esc(tiersOf(p.tiers)) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }

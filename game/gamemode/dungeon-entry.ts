@@ -311,6 +311,11 @@
   }
   // A place made for stealth (npc-server-runtime.ts, notices).
   var QUIET_LINE = ' Some walk a round here, and none fights you until it sees or hears you: crouch, and keep behind them.';
+  /* What an omen does to a tier (dungeon-omens.ts), read in any room of it. */
+  function omenLine(room) {
+    var omens = g.__thornswoodDungeonOmens, o = omens && room ? omens.over(room) : null;
+    return o ? ' There is an omen over it: ' + o.line + '.' : '';
+  }
   function foesLine(place, tier) {
     var l = loot();
     var table = l && l.TIER_ENEMIES;
@@ -561,7 +566,7 @@
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemyKinds: foesLine(place, tier),
+      enemyKinds: (foesLine(place, tier) + omenLine(found ? Object.keys(roomsOfTier(found.place, tier))[0] : cell)).trim(),
       runsLeft: limit, note: note || selectedReason || '',
       group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1, needOf(tier, cell, found, actorId), function () { return fightingIn(cell, found, tier); }),
       partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),

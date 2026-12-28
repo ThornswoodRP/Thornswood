@@ -41,6 +41,12 @@ const STAFF_DATA = {
     "restMinutes": 30,
     "leftMinutes": 5
   },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
   "roadside": {
     "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
     "containers": {
@@ -6928,6 +6934,8 @@ function removeSpawned(actorId) {
     const runtime = globalThis.__thornswoodNpcRuntime;
     if (runtime && runtime.forget) runtime.forget(actorId);
   } catch (e) { log('removeSpawned', actorId.toString(16), 'could not leave the NPC runtime:', e); }
+  const omens = globalThis.__thornswoodDungeonOmens;
+  if (omens) omens.forget(actorId);
   try {
     mp.callPapyrusFunction('method', 'ObjectReference', 'Delete',
       { type: 'form', desc: mp.getDescFromId(actorId) }, []);
@@ -12107,7 +12115,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       // What an effect's script placed lies as long as the effect lasts: a
       // body somebody exhumed is there to be raised (#9889).
       const summons = globalThis.__thornswoodSummons;
-      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      // One an omen added (dungeon-omens.ts) lies as long as the one it stands beside.
+      const omens = globalThis.__thornswoodDungeonOmens;
+      const summoned = summons && summons.bodySeconds(actorId) || omens && omens.bodySeconds(actorId) || 0;
       if (summoned > 0) {
         mp.set(actorId, 'spawnDelay', summoned);
       } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
@@ -12201,6 +12211,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var commanded = null;
       try { commanded = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { commanded = null; }
       var staffSpawned = !!commanded && typeof commanded === 'object' && typeof commanded.run === 'string';
+      // One an omen added to a dungeon (dungeon-omens.ts) is the world's, and is made once each time the dungeon opens.
+      if (globalThis.__thornswoodDungeonOmens && globalThis.__thornswoodDungeonOmens.isExtra(actorId)) staffSpawned = false;
       // A pet or a stray waiting in its den is nobody's kill (#8109): one
       // that comes back would otherwise be credit on a loop.
       var deadIsPet = false;
@@ -47124,6 +47136,7 @@ module.exports = {
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
   var ROADS_KEY = /^roads:[0-9a-f]{1,8}$/;
   var ROAD_KEY = /^road:[0-9a-f]{1,8}:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
+  var OMEN_BODY = 'omen:';
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
@@ -47184,6 +47197,11 @@ module.exports = {
           }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
         if (key === 'runes') continue;
+        // The body of an omen's second one, gone with the last run of the server, or still there after a reload.
+        if (key.indexOf(OMEN_BODY) === 0) {
+          if (!(g.__thornswoodOmenExtras && g.__thornswoodOmenExtras.made[parseInt(key.slice(OMEN_BODY.length), 16)])) delete ledger.entries[key];
+          continue;
+        }
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -48230,6 +48248,17 @@ module.exports = {
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
+  /* What an omen adds to an end chest: more gold, never past the most a chest may hold, and more things of its tier. */
+  function sweeten(rolled, by, rng, theme) {
+    rolled.gold = Math.min(MOST_GOLD, Math.round(rolled.gold * by.chestGold));
+    var pool = smallPile(rolled.tier, theme);
+    for (var n = 0; n < by.chestThings; n++) {
+      var good = pickWeighted(pool, rng);
+      if (good) rolled.items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
+    }
+    rolled.items = mergeItems(rolled.items);
+  }
+
   // A good that is its own plural (bone meal, iron ore, black robes) is
   // "some", not "a": "You take some bone meal off the body." A tome or a
   // burial piece is one named thing, so it is never "some".
@@ -48420,7 +48449,9 @@ module.exports = {
       if (state.isDisabled) continue;
       if (!state.isDead) return true;
     }
-    return false;
+    // The second boss of an omen (dungeon-omens.ts) guards it too.
+    var omens = g.__thornswoodDungeonOmens;
+    return !!(omens && omens.bossStanding(cell));
   }
 
   /*
@@ -48956,6 +48987,9 @@ module.exports = {
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+    // The end chest of a place with an omen pays a little more (dungeon-omens.ts).
+    var omens = boss && !bronze ? g.__thornswoodDungeonOmens : null;
+    if (omens && omens.over(cell)) sweeten(rolled, omens.SETTINGS, Math.random, themeOf(cell));
     aged(rolled, tier, Math.random);
     if (unique) rolled.items.push(uniqueItem(unique));
     var next=JSON.parse(JSON.stringify(ledger));
@@ -49257,7 +49291,16 @@ module.exports = {
     return 'You take ' + body + ' off the body.';
   }
 
+  /*
+    The second ones of an omen (dungeon-omens.ts) are no placement of the
+    world: their bodies are kept by their id. No restart keeps such an actor,
+    so its body is not written to the file as it falls, and one that another
+    save took along is dropped at the next start.
+  */
+  function omenBody(reference) { return reference.indexOf(OMEN_BODY) === 0; }
   function bodyKey(actorId) {
+    var omens = g.__thornswoodDungeonOmens;
+    if (omens && omens.isExtra(actorId)) return OMEN_BODY + (Number(actorId) >>> 0).toString(16);
     var reference = '';
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
@@ -49287,7 +49330,7 @@ module.exports = {
       gold: rolled.gold, items: rolled.items, camp: !!camp,
       left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
-    try { storage.saveBody(reference,body); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return;
     }
@@ -49300,7 +49343,7 @@ module.exports = {
     if (!reference) return;
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
-    try { storage.saveBody(reference,null); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,null); } catch (error) {
       console.log('[dungeon] body clear failed: ' + error);
       return;
     }
@@ -49959,6 +50002,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
   // A place made for stealth (npc-server-runtime.ts, notices).
   var QUIET_LINE = ' Some walk a round here, and none fights you until it sees or hears you: crouch, and keep behind them.';
+  /* What an omen does to a tier (dungeon-omens.ts), read in any room of it. */
+  function omenLine(room) {
+    var omens = g.__thornswoodDungeonOmens, o = omens && room ? omens.over(room) : null;
+    return o ? ' There is an omen over it: ' + o.line + '.' : '';
+  }
   function foesLine(place, tier) {
     var l = loot();
     var table = l && l.TIER_ENEMIES;
@@ -50209,7 +50257,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemyKinds: foesLine(place, tier),
+      enemyKinds: (foesLine(place, tier) + omenLine(found ? Object.keys(roomsOfTier(found.place, tier))[0] : cell)).trim(),
       runsLeft: limit, note: note || selectedReason || '',
       group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1, needOf(tier, cell, found, actorId), function () { return fightingIn(cell, found, tier); }),
       partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
@@ -50918,7 +50966,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         else if (mp.get(id, 'isDisabled') !== true) standing++;
       } catch (e) { /* not read: not standing */ }
     });
-    return dead > 0 && !standing;
+    var omens = g.__thornswoodDungeonOmens;
+    return dead > 0 && !standing && !(omens && omens.standing(part));
   }
   /* The end chest of a part has paid: when the part is down and nobody is in another, the place rests now. */
   function cleared(place, i) {
@@ -51261,7 +51310,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     many may be, Legends, built ones and shut ones left out of both.
   */
   function staffRows() {
-    var now = Date.now(), l = loot(), where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
+    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
       var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
@@ -51270,12 +51319,22 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       return { key: t.key, name: name, hold: place ? place.words.hold : t.built[0].rooms.map(holdOf).filter(Boolean)[0] || '',
         tiers: place ? place.tiers : t.built[0].tiers, active: open, until: open || off ? 0 : until,
         waiting: !open && !off && !t.built.length && now >= until, shut: off, inside: peopleIn(rooms, where).length,
-        opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0 };
+        opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0,
+        omen: place && o ? o.omenOf(t.key) : null, omens: place && o && !t.built.length ? o.fits(place) : [] };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
     return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
-      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok };
+      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok, omens: o ? Object.keys(o.KINDS).map(function (k) { return [k, o.KINDS[k].name]; }) : [] };
+  }
+  /* What the omens draw from (dungeon-omens.ts): every place that is active and no built dungeon's, with its words, tiers and whether somebody is inside. */
+  function openPlaces() {
+    var where = whoIsWhere();
+    return foundPlaces().filter(function (p) { return stateOf(p).active && !isOff(p.key) && !builtRuns(p); }).map(function (p) {
+      if (!p.words) p.words = wordsOf(p);
+      if (!p.tiers) p.tiers = tiersOf(p);
+      return { place: p, words: p.words, tiers: p.tiers, inside: peopleIn(p.rooms, where).length > 0 };
+    });
   }
   function targetOf(key) {
     if (!ok) throw new Error('Dungeons do not rest on this server now.');
@@ -51414,6 +51473,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   g.__thornswoodDungeonRest = {
     isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
+    openPlaces: openPlaces, found: function () { return !!toFind && !toFind.length; },
+    inside: function (cell) { var p = placeFor(cell); return !!p && peopleIn(p.rooms, whoIsWhere()).length > 0; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
     staffShutAll: staffShutAll, SETTINGS: SETTINGS, MARK: MARK,
@@ -55156,6 +55217,414 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   };
 })();
 // ==== end thornswood legends ====
+// ==== thornswood dungeon omens ====
+/*
+  OMENS: A DUNGEON THAT IS NOT AS IT ALWAYS IS.
+
+  Patrick, 27 Dec 2026, on the page (q-dun-weekly-omen, "A+B"). A: each Sunday
+  one active dungeon in each hold gets a change for a week, its end chest pays
+  a little more, and the traders talk about it. B: staff can put a change on
+  any dungeon when a story needs one.
+
+  THE THREE (KINDS):
+    swarm   Twice as many. Every ordinary enemy gets a second one like it, and
+            all of them have the health of omens.health.
+    dark    No light. Every lamp and fire of the place is out, in each
+            person's own game (LIGHTS). A torch in the hand still burns.
+    bosses  Two bosses. The boss gets a second one like it, and the end chest
+            stays shut until both are down (dungeon-loot.ts, bossStanding).
+
+  A LEGEND in a place with lower tiers keeps out of its omen: it is cleared
+  once for everybody, and stays as it is. On a place that is a Legend in every
+  tier staff can put out the light, and no more. A place a built dungeon runs
+  (dungeons.ts) has none.
+
+  EACH WEEK, from Sunday midnight Mountain Standard Time, each hold draws one
+  of its places that is active with nobody inside, and one of the changes that
+  fit it. A hold where none is waits for one. The place of the week before
+  waits, when there is another. A place made for stealth or for one person is
+  never drawn: twice as many there is another place. Staff may still pick them.
+  What staff put on a place stays until staff take it off, and what the week
+  put on it goes at the next Sunday, both once nobody is inside.
+
+  WHAT FITS. Twice as many needs two enemies that walk in each tier, and no
+  fewer of those than of the ones that lie in wait in a coffin or a wall,
+  which have no room for a second. Two bosses needs one boss in each tier, and
+  one that walks.
+
+  THE SECOND ONES are made as the place opens, some a second, where the first
+  stands, and go as it rests. They are temporary actors (#2623), so a restart
+  takes them out and they are made again. They count with the rest: a tier is
+  not cleared while one stands (dungeon-rest.ts, isDown), their bodies hold
+  what any body there holds, and they lie as long.
+
+  The state is private/dungeon-omens.json, written whole on every change.
+  The numbers are staff settings in game/data/dungeon-tiers.json ("omens").
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  if (g.__thornswoodDungeonOmens && g.__thornswoodDungeonOmens.shutdown) { g.__thornswoodDungeonOmens.shutdown(); }
+
+  var FILE = 'dungeon-omens.json';
+  // The mark the population reads to leave an actor's tier as it was set (npc-population-policy.ts, afterOwnership).
+  var MARK = 'private.thornswoodDungeonActor';
+  var DARK_PROPERTY = 'thornswoodDungeonDark';
+  var TICK_MS = 1000, DRAW_MS = 60000, MADE_PER_TICK = 4;
+  var WEEK_MS = 7 * 24 * 60 * 60000;
+  // Sunday 4 Jan 1970, midnight Mountain Standard Time.
+  var FIRST_SUNDAY = Date.UTC(1970, 0, 4, 7);
+  var LEGEND_TIER = 5;
+  var KINDS = {
+    swarm: { name: 'Twice as many', line: 'twice as many walk it, each of them weaker' },
+    dark: { name: 'No light', line: 'every lamp and fire in it is out' },
+    bosses: { name: 'Two bosses', line: 'two bosses hold it, and its end chest stays shut until both are beaten' }
+  };
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function olog() { console.log.apply(console, ['[dungeon omens]'].concat([].slice.call(arguments))); }
+  function rest() { return g.__thornswoodDungeonRest || null; }
+  function loot() { return g.__thornswoodDungeonLoot || null; }
+
+  var SETTINGS = (function () {
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json'] ||
+      JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+    var o = doc.omens;
+    if (!o || !(o.health >= 0.1 && o.health <= 1) || !(o.chestGold >= 1 && o.chestGold <= 3) || !Number.isInteger(o.chestThings) || o.chestThings < 0 || o.chestThings > 5) {
+      throw new Error('dungeon-tiers.json needs omens: health 0.1 to 1, chestGold 1 to 3, chestThings 0 to 5');
+    }
+    return { health: o.health, chestGold: o.chestGold, chestThings: o.chestThings };
+  })();
+
+  // ------------------------------------------------------------ the file --
+  function privFile() {
+    var st = mp.getServerSettings(), priv = st && typeof st.privDir === 'string' && st.privDir || 'private';
+    return priv.replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  function weekOf(now) { return Math.floor((now - FIRST_SUNDAY) / WEEK_MS); }
+  function count(v) { return Number.isSafeInteger(v) && v >= 0; }
+  // omens: a place's key to { what, week }, week 0 for one staff put there. drawn: a hold to { week, key } of its last draw.
+  var ok = true, omens = {}, drawn = {};
+  (function load() {
+    var raw = null;
+    try { raw = require('fs').readFileSync(privFile(), 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { ok = false; olog('could not read', privFile() + ', so there are no omens until it is fixed:', String(e)); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !doc.omens || !doc.drawn) throw new Error('not version 1');
+      Object.keys(doc.omens).forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(KINDS, doc.omens[k].what) || !count(doc.omens[k].week)) throw new Error('the omen of ' + k + ' does not read');
+      });
+      Object.keys(doc.drawn).forEach(function (h) { if (!count(doc.drawn[h].week)) throw new Error('the draw of ' + h + ' does not read'); });
+      omens = doc.omens; drawn = doc.drawn;
+    } catch (e2) { ok = false; olog(privFile(), 'is refused, so there are no omens until it is fixed:', String(e2 && e2.message || e2)); }
+  })();
+  function save() {
+    var file = privFile(), dir = file.slice(0, file.lastIndexOf('/'));
+    if (dir) require('fs').mkdirSync(dir, { recursive: true });
+    mp.writeFileWhole(file, JSON.stringify({ version: 1, omens: omens, drawn: drawn }));
+  }
+
+  // ------------------------------------------------------- who is in there --
+  function catalogue() { return typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA || g.NPC_POPULATION_DATA || {}; }
+  /* A room's own form, from its key: the engine takes a plugin's name letter for letter, and a key is in lower case. */
+  function roomId(cell) {
+    var cut = cell.indexOf(':'), file = cell.slice(cut + 1);
+    var name = (catalogue().plugins || []).filter(function (p) { return lower(p) === file; })[0];
+    if (!name) throw new Error('no plugin of the load order is called ' + file);
+    return mp.getIdFromDesc(cell.slice(0, cut + 1) + name);
+  }
+  /* Everything that fights, by room, as the catalogue keeps it. */
+  var byRoom = null;
+  function rowsIn(room) {
+    if (!byRoom) {
+      byRoom = {};
+      (catalogue().keep || []).forEach(function (row) {
+        if (row[6] !== 'enemy' && row[6] !== 'animal') return;
+        var c = lower(row[2]), flags = Number(row[11]) || 0;
+        // 1 swims, 2 lies in wait: neither has room for a second one. 4 is the boss.
+        (byRoom[c] = byRoom[c] || []).push({ ref: row[0], base: row[1], cell: row[2], pos: row[3], minutes: row[5], boss: !!(flags & 4), walks: !(flags & 3) });
+      });
+    }
+    return byRoom[lower(room)] || [];
+  }
+  function tierOf(room) { return Number(loot().tierOf(room)) || 0; }
+  /* The rooms an omen is over, tier by tier: a Legend's only where there is nothing else. */
+  function partsOf(place) {
+    if (!place.omenParts) {
+      var all = place.parts.map(function (part) { return Object.keys(part); });
+      var lowerTiers = all.map(function (rooms) { return rooms.filter(function (c) { return tierOf(c) < LEGEND_TIER; }); }).filter(function (rooms) { return rooms.length; });
+      place.omenLegend = !lowerTiers.length;
+      place.omenParts = lowerTiers.length ? lowerTiers : all;
+    }
+    return place.omenParts;
+  }
+  function rowsOf(rooms) { return [].concat.apply([], rooms.map(rowsIn)); }
+  /* The ones that get a second: every ordinary enemy that walks, or the boss. */
+  function firstOnes(what, rooms) {
+    return rowsOf(rooms).filter(function (r) { return r.walks && r.boss === (what === 'bosses'); });
+  }
+  function fits(place) {
+    if (place.omenFits) return place.omenFits;
+    var parts = partsOf(place);
+    place.omenFits = Object.keys(KINDS).filter(function (what) {
+      if (what === 'dark') return true;
+      return !place.omenLegend && parts.every(function (rooms) {
+        var some = firstOnes(what, rooms).length, all = rowsOf(rooms).filter(function (r) { return r.boss === (what === 'bosses'); }).length;
+        return what === 'bosses' ? some === 1 && all === 1 : some >= 2 && some * 2 >= all;
+      });
+    });
+    return place.omenFits;
+  }
+
+  // -------------------------------------------------------- the second ones --
+  /*
+    On globalThis, because they outlive a reload of the gamemode that did not
+    restart the server. made: an actor's id to { key, room, boss, of, minutes }.
+    stood: the keys whose second ones this opening has had. todo: those still
+    to be made.
+  */
+  var extras = g.__thornswoodOmenExtras = g.__thornswoodOmenExtras || { made: {}, stood: {}, todo: [] };
+  function extraOf(id) { return extras.made[Number(id) >>> 0] || null; }
+  function isUp(id) {
+    try { return mp.get(Number(id), 'isDead') !== true && mp.get(Number(id), 'isDisabled') !== true; } catch (e) { return false; }
+  }
+  function anyUp(rooms, boss) {
+    return Object.keys(extras.made).some(function (id) {
+      var x = extras.made[id];
+      return rooms[x.room] && (!boss || x.boss) && isUp(id);
+    });
+  }
+  function make(key, row) {
+    var ref = 0;
+    try {
+      ref = mp.place(mp.getIdFromDesc(row.base)) >>> 0;
+      mp.set(ref, 'locationalData', { cellOrWorldDesc: row.cell, pos: row.pos.slice(), rot: [0, 0, 0] });
+      mp.set(ref, MARK, { omen: key, of: row.ref });
+      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+      if (!g.__thornswoodNpcPopulation.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
+      g.__thornswoodNpcRuntime.enroll(ref);
+      mp.setNpcDifficultyTier(ref, tierOf(row.cell));
+      if (!row.boss) weaken(ref, true);
+      extras.made[ref] = { key: key, room: lower(row.cell), boss: row.boss, of: row.ref, minutes: row.minutes };
+    } catch (e) {
+      olog('a second', row.ref, 'could not be stood up in', row.cell + ':', String(e && e.message || e));
+      if (ref) removeSpawned(ref);
+    }
+  }
+  function sendAway(key) {
+    extras.todo = extras.todo.filter(function (x) { return x.key !== key; });
+    delete extras.stood[key];
+    Object.keys(extras.made).forEach(function (id) {
+      if (extras.made[id].key !== key) return;
+      // What its body still held goes with it.
+      if (loot().onStand) loot().onStand(Number(id));
+      removeSpawned(Number(id));
+      delete extras.made[id];
+    });
+  }
+  function weaken(id, on) { mp.setNpcCombatStats(id, on ? JSON.stringify({ healthMultiplier: SETTINGS.health }) : null); }
+  function weakenAll(place, on) {
+    rowsOf([].concat.apply([], partsOf(place))).forEach(function (row) {
+      if (row.boss) return;
+      try { weaken(mp.getIdFromDesc(row.ref), on); } catch (e) { olog('the health of', row.ref, 'could not be set:', String(e)); }
+    });
+  }
+
+  // --------------------------------------------------------- begin and end --
+  function begin(place, what, week) {
+    omens[place.key] = { what: what, week: week };
+    if (what === 'swarm') weakenAll(place, true);
+    seen[place.key] = true;
+    darkNow = null;
+    save();
+    olog(KINDS[what].name.toLowerCase(), 'over', place.key, week ? 'for the week' : 'until staff take it off');
+  }
+  function end(place) {
+    var o = omens[place.key];
+    if (o.what === 'swarm') weakenAll(place, false);
+    sendAway(place.key);
+    delete omens[place.key];
+    darkNow = null;
+    save();
+    olog('the omen over', place.key, 'is over');
+  }
+  /* Each hold with no draw this week draws, once it has a place to draw. */
+  function draw(now) {
+    var week = weekOf(now), holds = {};
+    rest().openPlaces().forEach(function (p) {
+      var hold = p.words.hold;
+      if (!hold || !p.words.name || p.inside || omens[p.place.key] || drawn[hold] && drawn[hold].week === week) return;
+      partsOf(p.place);
+      if (p.place.omenLegend || set(p.place, 'quiet') || set(p.place, 'solo')) return;
+      (holds[hold] = holds[hold] || []).push(p.place);
+    });
+    Object.keys(holds).sort().forEach(function (hold) {
+      var last = drawn[hold] && drawn[hold].key;
+      var list = holds[hold].filter(function (p) { return p.key !== last; });
+      if (!list.length) list = holds[hold];
+      var place = list[Math.floor(Math.random() * list.length)], may = fits(place);
+      drawn[hold] = { week: week, key: place.key };
+      begin(place, may[Math.floor(Math.random() * may.length)], week);
+    });
+  }
+  /* What the tier table says of a place: quiet, or solo. */
+  function set(place, word) {
+    return (loot().TIER_PLACES || []).some(function (p) { return p[word] && p.cells.some(function (c) { return place.rooms[lower(c)]; }); });
+  }
+
+  // ------------------------------------------------------------- the tick --
+  // The omens looked at since this load: a release can bring a place enemies that were not there when its omen began.
+  var seen = {}, nextDraw = 0;
+  function tick(now) {
+    var r = rest();
+    if (!ok || !r || !g.__thornswoodNpcPopulation || !g.__thornswoodNpcRuntime) return;
+    Object.keys(omens).forEach(function (key) {
+      var o = omens[key], place = r.placeFor(key);
+      // The place is in this release no more.
+      if (!place) { sendAway(key); delete omens[key]; darkNow = null; save(); return; }
+      if (o.week && o.week !== weekOf(now) && !r.inside(key)) { end(place); return; }
+      if (!seen[key]) { seen[key] = true; if (o.what === 'swarm') weakenAll(place, true); }
+      if (o.what === 'dark') return;
+      var on = r.state(key).active && !r.isShut(key);
+      if (!on && extras.stood[key]) sendAway(key);
+      if (on && !extras.stood[key]) {
+        extras.stood[key] = true;
+        var had = {};
+        partsOf(place).forEach(function (rooms) { firstOnes(o.what, rooms).forEach(function (row) {
+          if (had[row.ref]) return;
+          had[row.ref] = true;
+          extras.todo.push({ key: key, row: row });
+        }); });
+      }
+    });
+    extras.todo.splice(0, MADE_PER_TICK).forEach(function (x) { make(x.key, x.row); });
+    if (now >= nextDraw && r.openPlaces) { nextDraw = now + DRAW_MS; if (r.found()) draw(now); }
+    tellDark();
+  }
+
+  // ---------------------------------------------------------------- lights --
+  /*
+    LIGHTS. A light is a reference of the room, and so is a fire, and only a
+    person's own game draws either, so each game puts out its own. The server
+    sends the rooms that are dark; in one of them the game looks through its
+    lights (31) and its moving things (36), some a pass, and switches off
+    every light and every fire (FIRES). It keeps which it switched off, by
+    room, and switches those on again once that person stands in the room and
+    it is dark no more. What is left is the faint light Skyrim gives the whole
+    room, and the wick of a candle, which is drawn with its candlestick.
+    FIRES is how a moving thing that burns is told: by its model, so a fire a
+    mod adds goes out with Skyrim's own. It takes the fires of braziers and
+    campfires, standing torches and the Dwemer's green flames.
+  */
+  var FIRES = 'fx\\w*(fire|flame)|magicfire|burning|torch|embers';
+  try { mp.makeProperty(DARK_PROPERTY, {
+    isVisibleByOwner: true, isVisibleByNeighbors: false,
+    updateOwner: [
+      '(function () {',
+      '  var v = ctx.value, sp = ctx.sp, st = ctx.state;',
+      '  if (!v || !v.rooms || !st) { return; }',
+      '  var pc = sp.Game.getPlayer(), cell = pc && pc.getParentCell();',
+      '  if (!cell) { return; }',
+      '  var id = cell.getFormID(), dark = v.rooms.indexOf(id) >= 0, at = st.thornswoodDark;',
+      '  if (!at || at.cell !== id) { at = st.thornswoodDark = { cell: id, kind: 0, i: 0 }; }',
+      '  var kept = sp.storage.thornswoodDark, all = kept && typeof kept === "object" ? kept : {}, was = all[id] || [], n, ref;',
+      '  if (!dark) {',
+      '    if (!was.length) { return; }',
+      '    was.splice(0, 20).forEach(function (r) {',
+      '      ref = sp.ObjectReference.from(sp.Game.getFormEx(r));',
+      '      if (ref) { ref.enableNoWait(false); }',
+      '    });',
+      '    if (was.length) { all[id] = was; } else { delete all[id]; }',
+      '    at.kind = 0; at.i = 0;',
+      '    sp.storage.thornswoodDark = all;',
+      '    return;',
+      '  }',
+      '  var TYPES = [31, 36], FIRES = new RegExp(' + JSON.stringify(FIRES) + ', "i"), out = [];',
+      '  for (n = 0; n < 6 && at.kind < TYPES.length; n++) {',
+      '    if (at.i >= cell.getNumRefs(TYPES[at.kind])) { at.kind++; at.i = 0; continue; }',
+      '    ref = cell.getNthRef(at.i++, TYPES[at.kind]);',
+      '    if (!ref || ref.isDisabled()) { continue; }',
+      '    if (TYPES[at.kind] === 36) { var base = ref.getBaseObject(); if (!base || !FIRES.test(base.getWorldModelPath())) { continue; } }',
+      '    ref.disableNoWait(false);',
+      '    if (was.indexOf(ref.getFormID()) < 0) { out.push(ref.getFormID()); }',
+      '  }',
+      '  if (out.length) { all[id] = was.concat(out); sp.storage.thornswoodDark = all; }',
+      '})();'
+    ].join('\n'),
+    updateNeighbor: ''
+  }); } catch (e) { /* made by the load before this one */ }
+  var darkNow = null, darkRooms = {}, told = {};
+  function tellDark() {
+    if (!darkNow) {
+      darkRooms = {};
+      Object.keys(omens).forEach(function (key) {
+        if (omens[key].what === 'dark') partsOf(rest().placeFor(key)).forEach(function (rooms) { rooms.forEach(function (c) { darkRooms[c] = true; }); });
+      });
+      darkNow = { rooms: Object.keys(darkRooms).sort().map(roomId) };
+      told = {};
+    }
+    var here = {};
+    (mp.get(0, 'onlinePlayers') || []).forEach(function (id) {
+      here[id] = true;
+      if (!told[id]) mp.set(id, DARK_PROPERTY, darkNow);
+    });
+    told = here;
+  }
+
+  // ----------------------------------------------------- what others ask --
+  /* The omen over a room, or null: { what, name, line, week }. */
+  function over(cell) {
+    var r = rest(), place = ok && Object.keys(omens).length && r ? r.placeFor(cell) : null, o = place && omens[place.key];
+    if (!o || !partsOf(place).some(function (rooms) { return rooms.indexOf(lower(cell)) >= 0; })) return null;
+    return { what: o.what, name: KINDS[o.what].name, line: KINDS[o.what].line, week: o.week };
+  }
+  /* The active places of a hold with an omen, by name: { name, rooms, tiers, line }. */
+  function inHold(hold) {
+    var r = rest();
+    return !ok || !Object.keys(omens).length || !r ? [] : r.openPlaces().filter(function (p) { return omens[p.place.key] && lower(p.words.hold) === lower(hold); }).map(function (p) {
+      return { name: p.words.name, rooms: Object.keys(p.place.rooms), tiers: p.tiers, line: KINDS[omens[p.place.key].what].line };
+    }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+  }
+  /* Staff put an omen on a place, or take it off (what ''). Returns what happened in words, or throws with the reason. */
+  function staffSet(key, what, name) {
+    var r = rest(), place = ok && r ? r.placeFor(key) : null;
+    if (!place || place.key !== key || place.plain) throw new Error('That dungeon cannot have an omen.');
+    if (r.inside(key)) throw new Error('Somebody is inside ' + name + '. Its omen can change once it is empty.');
+    if (!what) {
+      if (!omens[key]) throw new Error(name + ' has no omen.');
+      end(place);
+      return 'The omen over ' + name + ' is gone.';
+    }
+    if (fits(place).indexOf(what) < 0) throw new Error('That omen does not fit ' + name + '.');
+    if (omens[key]) end(place);
+    begin(place, what, 0);
+    return name + ': ' + KINDS[what].name.toLowerCase() + ', until staff take it off.';
+  }
+
+  if (g.__thornswoodDungeonOmensTimer) clearInterval(g.__thornswoodDungeonOmensTimer);
+  g.__thornswoodDungeonOmensTimer = setInterval(function () {
+    try { tick(Date.now()); } catch (e) { olog('tick threw:', String(e && e.stack || e)); }
+  }, TICK_MS);
+
+  g.__thornswoodDungeonOmens = {
+    KINDS: KINDS, SETTINGS: SETTINGS, over: over, inHold: inHold, fits: fits, staffSet: staffSet, tick: tick, weekOf: weekOf,
+    omenOf: function (key) { return omens[key] || null; },
+    isDark: function (cell) { return !!darkRooms[lower(cell)]; },
+    isExtra: function (id) { return !!extraOf(id); },
+    bossOf: function (id) { var x = extraOf(id); return !!x && x.boss; },
+    bodySeconds: function (id) { var x = extraOf(id); return x ? x.minutes * 60 : 0; },
+    /* Whether a second one still stands in these rooms, or a second boss in this one. */
+    standing: function (rooms) { return anyUp(rooms, false); },
+    bossStanding: function (cell) { var rooms = {}; rooms[lower(cell)] = true; return anyUp(rooms, true); },
+    /* removeSpawned took an actor out: its id can be another's next. */
+    forget: function (id) { delete extras.made[Number(id) >>> 0]; },
+    shutdown: function () { ok = false; clearInterval(g.__thornswoodDungeonOmensTimer); }
+  };
+})();
+// ==== end thornswood dungeon omens ====
 // ==== thornswood dungeon rumours ====
 /*
   CLUES AND RUMOURS: HOW A PLACE IS FOUND (#8113).
@@ -55190,6 +55659,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     door offers (Patrick's answer A on q-dun-find-active, 27 Dec 2026: traders
     and notice boards both know). It is nobody's paper: it changes as the
     places do, and nobody takes it down (property.ts boardPanel, trouble).
+
+  An OMEN over an active place of the hold (dungeon-omens.ts) is talked of by
+  every trader there, on top of the day's rumour, and stands on the paper.
 
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
@@ -55366,7 +55838,18 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!here.length) return '';
     var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
     var place = here[(day + turn(lower(merchantRef))) % here.length];
-    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place) + omenTalk(hold, place);
+  }
+  /* The active places of a hold with an omen (dungeon-omens.ts), as a place of the tier table is: { name, hold, cells }. */
+  function omened(hold) {
+    var omens = g.__thornswoodDungeonOmens;
+    return !omens ? [] : omens.inHold(hold).map(function (o) { return { name: o.name, hold: hold, cells: o.rooms, tiers: o.tiers, omen: o.line }; });
+  }
+  /* What the traders of a hold say of its omens, all of them, on top of the day's talk. */
+  function omenTalk(hold, told) {
+    return omened(hold).map(function (p) {
+      return ' People speak of an omen over ' + (p.name === told.name ? 'it' : p.name + ', ' + whereIs(p)) + ': ' + p.omen + '.';
+    }).join('');
   }
 
   // Each notice board's town (property.ts HOLD_TOWN), and the hold its places are listed in.
@@ -55375,9 +55858,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   /* What a board's paper says: every active place of its hold, by name, with where it is and its tiers. */
   function trouble(town) {
     var hold = BOARD_HOLDS[lower(town)];
-    return !hold ? [] : places().filter(function (p) { return p.hold === hold && isActiveNow(p); })
-      .sort(function (a, b) { return a.name < b.name ? -1 : 1; })
-      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p) }; });
+    if (!hold) return [];
+    var over = {}, here = places().filter(function (p) { return p.hold === hold && isActiveNow(p); });
+    // A place with an omen is on it whether or not its door has a pick of tiers.
+    omened(hold).forEach(function (p) {
+      over[p.name] = p.omen;
+      if (!here.some(function (h) { return h.name === p.name; })) here.push(p);
+    });
+    return here.sort(function (a, b) { return a.name < b.name ? -1 : 1; })
+      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p), omen: over[p.name] || '' }; });
   }
 
   /*
@@ -111215,6 +111704,13 @@ function questItemBlocked(baseId) {
         if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
         else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
         else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='omen'){
+        var asked=sent(3),omens=g.__thornswoodDungeonOmens,over=g.__thornswoodDungeonRest;
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may put an omen on a dungeon.'};
+        else if(!Array.isArray(asked)||asked.length!==2||!asked.every(function(w){return typeof w==='string';})||!omens||!over)said={no:'That dungeon cannot be changed.'};
+        else{try{var omened=over.staffRows().rows.filter(function(r){return r.key===asked[0];})[0];
+          said=omens.staffSet(asked[0],asked[1],omened&&omened.name||'The dungeon');
+          staff.record('dungeonomen',pid,name(actor),0,'',(asked[1]||'none')+' '+(omened&&omened.name||'')+' '+asked[0],0,{from:'game',realm:realm()});}catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{

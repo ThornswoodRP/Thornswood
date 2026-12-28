@@ -433,6 +433,13 @@
         if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
         else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
         else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='omen'){
+        var asked=sent(3),omens=g.__thornswoodDungeonOmens,over=g.__thornswoodDungeonRest;
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may put an omen on a dungeon.'};
+        else if(!Array.isArray(asked)||asked.length!==2||!asked.every(function(w){return typeof w==='string';})||!omens||!over)said={no:'That dungeon cannot be changed.'};
+        else{try{var omened=over.staffRows().rows.filter(function(r){return r.key===asked[0];})[0];
+          said=omens.staffSet(asked[0],asked[1],omened&&omened.name||'The dungeon');
+          staff.record('dungeonomen',pid,name(actor),0,'',(asked[1]||'none')+' '+(omened&&omened.name||'')+' '+asked[0],0,{from:'game',realm:realm()});}catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{

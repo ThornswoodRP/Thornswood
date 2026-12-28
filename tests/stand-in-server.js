@@ -1075,6 +1075,12 @@ function world(opts) {
       if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
       actorRow(id).difficultyTier = tier;
     },
+    // MpActor::SetNpcCombatStats: null takes them off, and only the known names are taken.
+    setNpcCombatStats: function (id, json) {
+      const stats = json === null ? null : JSON.parse(json), known = ['health', 'healthMultiplier', 'damageMultiplier'];
+      if (stats && !Object.keys(stats).every(function (k) { return known.indexOf(k) >= 0 && stats[k] > 0; })) { throw new Error('Combat stats are not known: ' + json); }
+      actorRow(id).combatStats = stats;
+    },
     // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
     // above its walk the games are sent a run.
     updateNpcMovement: function (id, pos, angle, speed) {

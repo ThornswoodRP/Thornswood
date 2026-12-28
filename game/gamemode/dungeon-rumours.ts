@@ -33,6 +33,9 @@
     and notice boards both know). It is nobody's paper: it changes as the
     places do, and nobody takes it down (property.ts boardPanel, trouble).
 
+  An OMEN over an active place of the hold (dungeon-omens.ts) is talked of by
+  every trader there, on top of the day's rumour, and stands on the paper.
+
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
   BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
@@ -208,7 +211,18 @@
     if (!here.length) return '';
     var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
     var place = here[(day + turn(lower(merchantRef))) % here.length];
-    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place) + omenTalk(hold, place);
+  }
+  /* The active places of a hold with an omen (dungeon-omens.ts), as a place of the tier table is: { name, hold, cells }. */
+  function omened(hold) {
+    var omens = g.__thornswoodDungeonOmens;
+    return !omens ? [] : omens.inHold(hold).map(function (o) { return { name: o.name, hold: hold, cells: o.rooms, tiers: o.tiers, omen: o.line }; });
+  }
+  /* What the traders of a hold say of its omens, all of them, on top of the day's talk. */
+  function omenTalk(hold, told) {
+    return omened(hold).map(function (p) {
+      return ' People speak of an omen over ' + (p.name === told.name ? 'it' : p.name + ', ' + whereIs(p)) + ': ' + p.omen + '.';
+    }).join('');
   }
 
   // Each notice board's town (property.ts HOLD_TOWN), and the hold its places are listed in.
@@ -217,9 +231,15 @@
   /* What a board's paper says: every active place of its hold, by name, with where it is and its tiers. */
   function trouble(town) {
     var hold = BOARD_HOLDS[lower(town)];
-    return !hold ? [] : places().filter(function (p) { return p.hold === hold && isActiveNow(p); })
-      .sort(function (a, b) { return a.name < b.name ? -1 : 1; })
-      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p) }; });
+    if (!hold) return [];
+    var over = {}, here = places().filter(function (p) { return p.hold === hold && isActiveNow(p); });
+    // A place with an omen is on it whether or not its door has a pick of tiers.
+    omened(hold).forEach(function (p) {
+      over[p.name] = p.omen;
+      if (!here.some(function (h) { return h.name === p.name; })) here.push(p);
+    });
+    return here.sort(function (a, b) { return a.name < b.name ? -1 : 1; })
+      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p), omen: over[p.name] || '' }; });
   }
 
   /*

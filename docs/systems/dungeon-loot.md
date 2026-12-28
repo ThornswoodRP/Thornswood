@@ -24,6 +24,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [How many go in](#how-many-go-in)
 - [Places made for stealth](#places-made-for-stealth)
 - [How a place is found](#how-a-place-is-found)
+- [Omens](#omens)
 - [What opens](#what-opens)
 - [Worn gear](#worn-gear)
 - [Champions of a tier 5 place](#champions-of-a-tier-5-place)
@@ -349,6 +350,44 @@ door offers. It changes as places open and rest, and nobody pins it or takes
 it down. A place that rests, one staff shut down and a Legend that waits or
 was cleared are not on it. Decided by Patrick on 27 December 2026: the
 traders and the boards both know.
+
+## Omens
+
+An omen changes a dungeon for a time (Patrick, 27 December 2026). There are
+three:
+
+- **Twice as many.** Every ordinary enemy that walks has a second one like it,
+  and all of them have 60% of their health.
+- **No light.** Every lamp and fire in it is out. A torch in the hand burns, and
+  a little of the rooms' own dimness stays, which no lamp makes.
+- **Two bosses.** The boss has a second one like it, and the end chest stays shut
+  until both are dead.
+
+Each Sunday at midnight, Mountain Standard Time, one active dungeon with nobody
+inside in each hold gets one of them, for the week. The hold's place of the week
+before is passed over when there is another. The three places made for stealth,
+the three made for one person and a Legend are never drawn.
+
+An admin puts any omen that fits on any dungeon, or takes one off, in the Esc
+menu under Staff, Content, Dungeons. It takes effect once nobody is inside. What
+staff put there stays until staff take it off, and the week's goes the next
+Sunday, once nobody is inside. The staff log has who did it.
+
+The end chest of a place with an omen holds a quarter more gold, never past the
+most its tier's chest may hold, and one more thing of its tier. The door's panel
+says what the omen is. Every guild trader of the hold talks of it, and it stands
+on the notice board's paper.
+
+Which omens fit is worked out from the place. Twice as many needs two enemies
+that walk in each tier, and at least as many of those as of the ones that lie in
+wait in a coffin or a wall, where a second has no room. Two bosses needs exactly
+one boss in each tier, and one that walks. A place with a pick of tiers that ends
+in a Legend has its omen in the lower tiers only. A place that is a Legend and
+nothing else takes No light, from staff. A dungeon an admin built has none.
+
+The second ones count with the rest: a tier is cleared when they are dead too,
+and their bodies hold what the others' do. The numbers are staff settings,
+"omens" in game/data/dungeon-tiers.json.
 
 ## What opens
 
