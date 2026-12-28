@@ -32254,7 +32254,12 @@ log('gamemode loaded:',
   docs/systems/temperature.md and docs/systems/classes/farmer.md.
   Four seasons, 7 real days each, one for the whole province. The first
   time this server counts one, that moment is spring. The count is kept
-  in private/season.json so a restart does not start spring over.
+  in private/season.json so a restart does not start spring over. When
+  staff pick a season on Time and weather, the new count runs from that
+  moment on, and the time before it keeps the season it had: the count
+  in force until then is kept with the moment it stopped (earlier), so a
+  crop's growth and a chest's winter days are never read again against
+  the new count (#10646).
 
   A season shifts an outdoor target. Indoors ignores it. Spring 0,
   summer 4 warmer, autumn 2 colder, winter 6 colder. That shift is
@@ -32434,7 +32439,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
+    return { epoch: now, earlier: [], rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
   }
 
   /* How many degrees winter takes off outdoors. Staff set it on Time and weather. */
@@ -32462,7 +32467,11 @@ log('gamemode loaded:',
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
+    var earlier = (Array.isArray(raw.earlier) ? raw.earlier : []).filter(function (e) {
+      return e && Number.isSafeInteger(e.until) && e.until > 0 && Number.isSafeInteger(e.epoch) && e.epoch > 0;
+    }).map(function (e) { return { until: e.until, epoch: e.epoch }; })
+      .sort(function (a, b) { return a.until - b.until; });
+    return { epoch: epoch, earlier: earlier, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
       winterCold: validCold(raw.winterCold) ? raw.winterCold : -SHIFT.winter };
   }
 
@@ -32475,7 +32484,7 @@ log('gamemode loaded:',
         var row = state.rolls[k];
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, earlier: state.earlier, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -32484,19 +32493,36 @@ log('gamemode loaded:',
   var state = g.__thornswoodSeasonState;
   // A state carried over a reload from before staff could set it.
   if (!validCold(state.winterCold)) { state.winterCold = -SHIFT.winter; }
+  if (!Array.isArray(state.earlier)) { state.earlier = []; }
   // A new server writes its year at once. One whose file did not read keeps
   // it as it is until something rolls (#4529): storeWrite sets it aside then.
   if (!require('fs').existsSync(seasonPath())) { saveState(); }
 
 
+  /* The count in force at t: an earlier one until the moment staff changed
+     it, then the one after (#10646). */
+  function epochAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].epoch; }
+    }
+    return state.epoch;
+  }
+  /* When the count in force at t stops, or Infinity for the one now. */
+  function countEndsAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].until; }
+    }
+    return Infinity;
+  }
+
   function seasonIndex(t) {
-    var elapsed = t - state.epoch;
+    var elapsed = t - epochAt(t);
     if (elapsed < 0) { return 0; }
     return Math.floor(elapsed / WEEK);
   }
 
   function seasonName(t) {
-    if (t < state.epoch) { return 'spring'; }
+    if (t < epochAt(t)) { return 'spring'; }
     return SEASONS[seasonIndex(t) % 4];
   }
 
@@ -32516,15 +32542,16 @@ log('gamemode loaded:',
     var guard = 0;
     while (t < to && guard < 80) {
       guard++;
-      var name, next;
-      if (t < state.epoch) {
+      var name, next, epoch = epochAt(t), stops = countEndsAt(t);
+      if (t < epoch) {
         name = 'spring';
-        next = state.epoch;
+        next = epoch;
       } else {
-        var idx = Math.floor((t - state.epoch) / WEEK);
+        var idx = Math.floor((t - epoch) / WEEK);
         name = SEASONS[idx % 4];
-        next = state.epoch + (idx + 1) * WEEK;
+        next = epoch + (idx + 1) * WEEK;
       }
+      if (stops < next) { next = stops; }
       var end = next < to ? next : to;
       if (end <= t) { t += 1; continue; }
       if (allows(rank, name)) { total += end - t; }
@@ -32999,9 +33026,20 @@ log('gamemode loaded:',
     high: HIGH,
     skyAdjust: skyAdjust,
     loading: loading,
+    // The count for all time, as a new server's first start sets it: a
+    // harness sets a year with it. Staff turn the season with turnTo.
     setEpoch: function (ms) {
-      var before=state.epoch;state.epoch=Number(ms)||Date.now();
-      if(!saveState()){state.epoch=before;return false;}return true;
+      var before=state.epoch,earlier=state.earlier;state.epoch=Number(ms)||Date.now();state.earlier=[];
+      if(!saveState()){state.epoch=before;state.earlier=earlier;return false;}return true;
+    },
+    // Staff pick a season on Time and weather: ms is the new count, from
+    // now on. The count until now is kept with the moment it stopped, so
+    // the time before keeps the season it had (#10646).
+    turnTo: function (ms) {
+      var before=state.epoch,now=Date.now(),next=Number(ms)||now;
+      if(next===before)return true;
+      state.earlier.push({until:now,epoch:before});state.epoch=next;
+      if(!saveState()){state.earlier.pop();state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
     staffWeather:staffWeather,
@@ -33011,8 +33049,8 @@ log('gamemode loaded:',
     // When the season at t gives way to the next one. Time before the first
     // count is spring, and that spring runs a whole week from the count.
     turnsAt: function (t) {
-      var idx = t < state.epoch ? 0 : seasonIndex(t);
-      return state.epoch + (idx + 1) * WEEK;
+      var epoch = epochAt(t), idx = t < epoch ? 0 : seasonIndex(t), next = epoch + (idx + 1) * WEEK, stops = countEndsAt(t);
+      return stops < next ? stops : next;
     }
   };
   /*
@@ -117533,7 +117571,7 @@ function questItemBlocked(baseId) {
     var season=g.__thornswoodSeason,staff=g.__thornswoodStaff,not=[],did=0,index=['spring','summer','autumn','winter'].indexOf(ask.season);
     function part(words,ok,what,why){if(ok){did++;staff.record(what,pid,name(actor),0,'',why,0,{from:'game',realm:realm()});}else not.push(words);}
     if(ask.rate!==undefined)part('the clock',Number.isInteger(ask.rate)&&setClock(ask.clock,'rate',ask.rate),'gameclock','rate '+ask.rate);
-    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.setEpoch(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
+    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.turnTo(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
     if(ask.winterCold!==undefined)part('the winter cold',!!season&&season.setWinterCold(ask.winterCold),'season','winter '+ask.winterCold+' degrees colder');
     var weather=season?season.staffWeatherView():null,revision=ask.weather;
     if(ask.sky!==undefined&&(!Array.isArray(ask.sky)||ask.sky.length>10||!ask.sky.every(Array.isArray)))return {no:'That weather could not be read.'};
