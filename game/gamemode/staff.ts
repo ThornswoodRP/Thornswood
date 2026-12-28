@@ -98,7 +98,7 @@
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
+  var WORDS_STAFF = ['/testroom', '/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
@@ -1106,7 +1106,8 @@
       tell(pid, dp.why || 'Use a single character number for the destination.');
       return true;
     } else {
-      var fp = look.findPlace(lower(a.to));
+      // Never inside a building the person moved may not pass into (#4935).
+      var fp = look.findPlace(lower(a.to), them.actorId, them.pid);
       if (!fp.where) { tell(pid, fp.why); return true; }
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
@@ -1662,6 +1663,40 @@
     lookups (findThing, findBeast, byFormId, findPlace). True when this
     answered the line, false to let handle() carry on.
   */
+  // #4302. Skyrim's own test room has no return door. Keep the origin
+  // on the character so a second visit or server restart cannot strand them.
+  function testRoom(pid, actorId, words) {
+    if (serverName() !== 'dev') { tell(pid, 'The test room is only on Dev.'); return; }
+    if (!actorId || !canMoveSelf(pid, actorId)) { return; }
+    var room = '32ae7:Skyrim.esm', key = 'private.thornswoodTestRoomReturn';
+    var here = placeOf(actorId);
+    if (!here) { tell(pid, 'Your current location could not be read.'); return; }
+    var inside = here.desc.toLowerCase() === room.toLowerCase();
+    var back = words.length === 1 && String(words[0]).toLowerCase() === 'back';
+    if (words.length && !back) { tell(pid, 'Use /testroom or /testroom back.'); return; }
+    if (inside !== back) {
+      tell(pid, inside ? 'You are already here. Use /testroom back.' : 'You are outside the test room.');
+      return;
+    }
+    // Skyrim.esm 32afb, the XMarkerHeading in QASmoke. Face the benches.
+    var dest = { desc: room, pos: [2496, 2304, 6976], rot: [0, 0, 180] };
+    try {
+      if (back) {
+        dest = mp.get(actorId, key);
+        if (!dest || typeof dest.desc !== 'string' || !dest.desc || !vector(dest.pos) || !vector(dest.rot)) {
+          tell(pid, 'There is no return spot. Use /tp to leave.');
+          return;
+        }
+      } else {
+        mp.set(actorId, key, here);
+        if (!samePlace(mp.get(actorId, key), here)) { tell(pid, 'Could not save your return spot.'); return; }
+      }
+    } catch (error) { tell(pid, 'The return spot is unavailable.'); return; }
+    if (!moveStaffPerson(actorId, pid, dest, pid)) { return; }
+    tell(pid, back ? 'Back where you left.' : 'In the test room. Use /testroom back to return.');
+    record('testroom', pid, nameOf(actorId), pid, nameOf(actorId), back ? 'back' : 'enter', 0);
+  }
+
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
@@ -1735,6 +1770,7 @@
       return true;
     }
 
+    if (word === '/testroom') { testRoom(pid, actorId, words); return true; }
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
     if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');

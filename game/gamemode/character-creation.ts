@@ -970,6 +970,9 @@ globalThis.__thornswoodChargen = {
       log('chargen', actorId.toString(16), 'could not be dressed:', e);
     }
   },
+  // Whether a cell is the room new characters are made in, which nobody may
+  // hold (the property block, nobodysPlace).
+  isHall: function (cell) { return String(cell || '').toLowerCase() === HALL.desc.toLowerCase(); },
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
@@ -1552,13 +1555,12 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not say the profession:', e);
       }
 
-      // A guard is issued their Prisoner's Cuffs as they arrive, and a new
-      // session looks at their pair afresh (#2573, cameIn()).
+      // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
         if (cuffsHere && cuffsHere.cameIn) { cuffsHere.cameIn(actorId); }
       } catch (e) {
-        log('login', actorId.toString(16), 'could not issue the cuffs:', e);
+        log('login', actorId.toString(16), 'could not start the cuffs afresh for them:', e);
       }
 
       /*

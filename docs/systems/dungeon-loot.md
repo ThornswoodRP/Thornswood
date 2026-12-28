@@ -60,28 +60,39 @@ the same thing. The enemies there have that tier too:
 
 ## Active and resting
 
-A dungeon is active for a while, then rests as a plain cave (Patrick,
-20 December 2026, #9570). While it is active it has its enemies and its
-chests pay, and the door asks first. While it rests there is nobody in
-it to fight and its chests are empty. Its ore and plants are there as
-always, and its door opens like any other door, with no panel.
+Only a set number of dungeons is active at a time, and the rest are plain
+caves (Patrick, 20, 23 and 27 December 2026, #9570 and #10367). While a dungeon
+is active it has its enemies and its chests pay, and the door asks first.
+While it rests nothing in it fights, animals included, and its chests are
+empty. Its ore and plants are there as always, and its door opens like any
+other door, with no panel.
 
-- A dungeon stays active for an hour. The hour only counts down while
-  nobody is inside, so it never runs out on the people in it. Each
-  dungeon starts at its own point of the hour, so they do not all rest
-  at once.
-- It rests at once when it is cleared: every enemy in it is dead and its
-  end chest has paid.
-- When people leave without clearing it, it rests five minutes after the
-  last one leaves.
-- It rests for half an hour. Then, once nobody is inside, it is active
-  again: its enemies are back where they stood, and its chests are full,
-  ready to pay again.
+- 30 dungeons of tiers 1 to 4 are active at once. Each hold has its share
+  of them by how many dungeons it has, and always one at least. When one
+  goes to rest, the one in that hold that has waited longest takes its turn.
+- A dungeon goes to rest once a tier of it is cleared: everything that
+  fights in that tier is dead. It does so at once when that tier's end chest
+  has paid as well, and otherwise as the last person walks out. While
+  somebody is in another of its tiers, it waits for them.
+- When people leave without clearing it, or the last one inside loses
+  their connection, it rests five minutes later. Kilkreath's end chest
+  stands outside on the balcony, so people who cleared it have those five
+  minutes to open it.
+- One nobody goes into rests after an hour. The hour only counts down
+  while nobody is inside, so it never runs out on the people in it.
+- It rests for half an hour at least, and then until its turn comes and
+  nobody is inside. Then its enemies are back where they stood, and its
+  chests are full, ready to pay again.
+- Guild work that names a resting dungeon can be taken all the same. It
+  says the place is quiet now, has no last day, and waits for its turn.
 
-All of a place's rooms rest together, its tier copies too. A dungeon an
-admin built and turned on keeps its own cooldown. The hour, the half
-hour and the five minutes are staff settings, "rest" in
-game/data/dungeon-tiers.json.
+All of a place's rooms rest together, its tier copies too. A place that is
+tier 5 only is not one of the 30: ten Legends are open at a time, and one
+that was cleared stays as it was left. A place where nothing fights is a
+plain cave always. A dungeon an admin built and turned on keeps its own
+cooldown. The numbers are staff settings, "rest" in
+game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
+Esc menu under Staff, Content, Dungeons.
 
 ## A pick of tiers
 
@@ -93,7 +104,8 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928).
+tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
+The bandits outside belong to the camp and count separately (#9578).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -693,6 +705,14 @@ does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
 
 ## Traps
+
+In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
+5), a frost or lightning rune waits where Skyrim put one in the original
+room (#10158). Each game draws the mark only when the room has loaded.
+The server checks how close people are and sets off one blast for the group
+at the feet of the first person within 150 units. Each copy keeps the time
+in the dungeon rewards file, under entries.runes, and uses the rest below.
+The original rooms keep Skyrim's own traps.
 
 A trap that is used up comes back when its room has rested (#8918). An oil
 pool burns down and goes out, and a hanging oil lamp an arrow brings down is

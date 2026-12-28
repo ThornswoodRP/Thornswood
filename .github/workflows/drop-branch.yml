@@ -1,0 +1,62 @@
+# Deletes the branch of a pull request that was closed without merging, and a
+# measurement's branch once its last run has ended (#10168).
+#
+# WHY. pr-dropped.yml's header says why a dropped pull request's branch stayed.
+# A measurement's branch never has a pull request, so nothing ended it either:
+# on 23 Dec 2026 Thornswood had 53 of them, marked throwaway or not to merge by
+# whoever pushed them.
+#
+# WHAT STARTS IT.
+#   "Pull request dropped" (pr-dropped.yml) ended well.
+#   "Run named harnesses" (harnesses.yml) ended, whatever its result, on a
+#   branch of this repository named measure/<what>. The name is how a branch
+#   says it is a measurement: no other branch is touched for a run that ended.
+#
+# WHAT IT DOES. scripts/ops/Drop-Branch.js, from main, says what it deletes and
+# when a branch stays. What the event says reaches it through the environment,
+# never pasted into the script.
+#
+# Its own token may delete a branch (contents: write) and read pull requests
+# and runs, nothing else, and there is no secret. No code of a pull request or
+# of a branch runs here. GitHub's ubuntu-latest, never the box.
+name: Drop a finished branch
+run-name: Drop the branch of "${{ github.event.workflow_run.display_title }}"
+on:
+  workflow_run:
+    workflows: [Pull request dropped, Run named harnesses]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  drop:
+    name: Delete the finished branch
+    if: >-
+      ${{ (github.event.workflow_run.name == 'Pull request dropped' && github.event.workflow_run.conclusion == 'success') ||
+        (github.event.workflow_run.name == 'Run named harnesses' && startsWith(github.event.workflow_run.head_branch, 'measure/') &&
+          github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    # Seven calls at most. Past this it is stuck, not slow.
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: read
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts/ops/Drop-Branch.js
+          sparse-checkout-cone-mode: false
+
+      - name: Delete it, or say why it stays
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DROP_WORKFLOW: ${{ github.event.workflow_run.name }}
+          DROP_TITLE: ${{ github.event.workflow_run.display_title }}
+          DROP_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DROP_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          DROP_RUN: ${{ github.event.workflow_run.id }}
+          DROP_DEFAULT: ${{ github.event.repository.default_branch }}
+        run: node scripts/ops/Drop-Branch.js

@@ -115,6 +115,11 @@ The people who are accepted run it as a business: they make, they
 sell, and they buy. What they wear on the road while a crate is in
 the pack is their own affair, in the world. It is not a server rule.
 
+The company's terms, the haul fee, the cuts and the charter, are
+staff's, on the Office page of K: one press proposes a change and
+another confirms it. One staff member may do both (Patrick, 6 Dec
+2026, #4857). The staff log records who pressed each.
+
 Nobody is handed a company ware before the first haul has moved.
 The Riekling pieces that stay in the open book are company wares as
 well as race locked. They are named on [Cut items](cut-items.md).
@@ -160,6 +165,23 @@ The price is the worker's own gold, from their pack. No hold's ledger
 pays for a sale or moves with one. Decided by Patrick on 4 Oct
 (#1646): "Most of these can only be got from the trading company, so
 the hold's ledger makes no sense."
+
+## Freight
+
+The company charges a freight, a number of gold staff set on the Office
+page of K. It is 0 in the shipped terms, so nothing is charged until
+staff confirm one. Decided by Patrick on 22 Dec 2026 (#4627), it is
+charged at three points, each time from the person named, and the gold
+leaves the server:
+
+- **A sale out of Skyrim**: from the seller's share, after the worker's
+  cut and the cut that leaves. A price whose share is less than the
+  freight is refused, and the panel says why.
+- **A load into a ship's hold**: from the person loading, out of their
+  pack in the same save as the goods. Without the gold, nothing is taken.
+- **A sail**: from the person who charters the sail, once for each load
+  aboard. The Sail tab shows each route's freight. Without the gold, the
+  ship stays and nothing is taken. A cart's load pays no freight.
 
 ## What is not a haul
 

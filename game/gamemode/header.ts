@@ -35,7 +35,8 @@ const STAFF_DATA = {
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
   "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
   "rest": {
-    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
+    "activeAtOnce": 30,
     "activeMinutes": 60,
     "restMinutes": 30,
     "leftMinutes": 5
@@ -3042,6 +3043,18 @@ const STAFF_DATA = {
           "base": "2025c:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "White River Watch",
+      "hold": "Whiterun",
+      "location": "192c5:Skyrim.esm",
+      "tiers": [
+        1
+      ],
+      "cells": [
+        "151f9:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
@@ -3309,17 +3322,17 @@ const STAFF_DATA = {
     {"key": "longopencrate", "item": "cfdfc7", "recipe": "aa5d77", "edid": "ThornswoodFurnitureLongOpenCrate", "name": "Long Open Crate", "base": "dae80:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "opencrate", "item": "95d1e3", "recipe": "a1b874", "edid": "ThornswoodFurnitureOpenCrate", "name": "Open Crate", "base": "dae82:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "crate", "item": "afaa86", "recipe": "7131b5", "edid": "ThornswoodFurnitureCrate", "name": "Crate", "base": "7a603:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "East Empire Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "Free Skyrim Trading Company Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowcrate", "item": "71d6cf", "recipe": "d55cf4", "edid": "ThornswoodFurnitureLowCrate", "name": "Low Crate", "base": "7a609:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "squarecrate", "item": "84ce08", "recipe": "6707c3", "edid": "ThornswoodFurnitureSquareCrate", "name": "Square Crate", "base": "7a617:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square East Empire Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square Free Skyrim Trading Company Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainsquarecrate", "item": "a73a06", "recipe": "cda667", "edid": "ThornswoodFurniturePlainSquareCrate", "name": "Plain Square Crate", "base": "7a619:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longcrate", "item": "9d6840", "recipe": "ad83d4", "edid": "ThornswoodFurnitureLongCrate", "name": "Long Crate", "base": "7a605:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long East Empire Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long Free Skyrim Trading Company Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongcrate", "item": "613340", "recipe": "78886b", "edid": "ThornswoodFurnitureLowLongCrate", "name": "Low Long Crate", "base": "7a60b:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "widelongcrate", "item": "85c9ba", "recipe": "7e1183", "edid": "ThornswoodFurnitureWideLongCrate", "name": "Wide Long Crate", "base": "7a60d:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainlongcrate", "item": "b78037", "recipe": "7233d4", "edid": "ThornswoodFurniturePlainLongCrate", "name": "Plain Long Crate", "base": "7a610:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long East Empire Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long Free Skyrim Trading Company Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longfinecrate", "item": "da0536", "recipe": "cef921", "edid": "ThornswoodFurnitureLongFineCrate", "name": "Long Fine Crate", "base": "c6cba:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "finecrate", "item": "d270c0", "recipe": "646b68", "edid": "ThornswoodFurnitureFineCrate", "name": "Fine Crate", "base": "c6cbc:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongfinecrate", "item": "bd759e", "recipe": "77729f", "edid": "ThornswoodFurnitureLowLongFineCrate", "name": "Low Long Fine Crate", "base": "d4ee1:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},

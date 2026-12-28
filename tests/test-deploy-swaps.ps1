@@ -519,7 +519,8 @@ Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/con
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
 const VERSION = '@@V@@';
-if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
+// Six seconds, as a busy machine takes to get there: Deploy-Docs says why by what it does, not by when.
+if (VERSION.indexOf('will-not-start') >= 0) { setTimeout(function () { console.error('this site will not start'); process.exitCode = 1; }, 6000); return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
 setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
@@ -968,7 +969,7 @@ if ($Part -eq 'SiteVoice') {
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
     # The site's data\for-bot and data\from-bot, which Install-Bot waits for
     # before it sends the bot (#1102, and #3140 for from-bot, where the bot
-    # writes the site's known issues and roadmap): a site that has not made
+    # writes the site's known issues): a site that has not made
     # one yet is refused below.
     $siteForBot = Join-Path $box 'Thornswood-Docs'
     $null = [IO.Directory]::CreateDirectory((Join-Path $siteForBot 'data\for-bot'))

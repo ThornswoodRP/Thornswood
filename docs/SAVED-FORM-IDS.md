@@ -55,6 +55,7 @@ load order.
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
 | `thornswoodLootView` | dungeon-loot.ts | no form id | view |
+| `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
@@ -75,7 +76,6 @@ load order.
 | `thornswoodShrineBlessing` | scripted-activators.ts | descriptor (active altar spell) and expiry | state |
 | `thornswoodCuffed` | cuffs.ts | descriptor (the cuffs), since #6245 | state |
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
-| `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
 | `thornswoodWrittenQuests` | written-quests.ts | descriptors (each quest held, as it was taken: its items, NPCs and places) | state |
 | `thornswoodStaffGuild` | staff-guild.ts | descriptors (the traders and goods on the page) | view |

@@ -432,6 +432,8 @@
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
+    // And whether it offers a guard "Take the cuffs off" (#10365).
+    var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
@@ -477,6 +479,8 @@
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
         if (them.down) { w[them.id.toString(16)].dn = 1; }
+        // cf: they are in cuffs, and you are a guard who may take them off (#10365).
+        if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }
@@ -1814,7 +1818,7 @@
           var roleNames=info&&info.roles||[], tags=[];
           ['Owner','Co-Owner','Dev','Gamemaster','Admin','Business Owner'].forEach(function(role){if(roleNames.some(function(r){return String(r).toLowerCase().indexOf(role.toLowerCase())>=0;}))tags.push(role);});
           if(roleNames.some(function(r){return / Leader$/.test(r);}))tags.push('Faction Leader');
-          if(roleNames.some(function(r){return /^Jarl of /.test(r);}))tags.push('Jarl');
+          ['Jarl','Councilor'].forEach(function(seat){if(roleNames.some(function(r){return String(r).indexOf(seat+' of ')===0;}))tags.push(seat);});
           if(roleNames.some(function(r){return /^Steward of /.test(r);}))tags.push('Steward');
           if(roleNames.some(function(r){return / Court$/.test(r);}))tags.push('Court');
           if(roleNames.some(function(r){return /^Guard of /.test(r);}))tags.push('Guard');

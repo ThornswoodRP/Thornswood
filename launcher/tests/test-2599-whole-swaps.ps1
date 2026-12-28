@@ -130,16 +130,17 @@ __BLOCK__
         static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
 
         // Holds path open without letting anyone delete or rename over it,
-        // the way a scan does, until the rename's first refusal is logged and
+        // without delete sharing, until the rename's first refusal is logged and
         // ms milliseconds after it (-1: until the process ends) (#9144).
-        static void Lock(string path, int ms, ManualResetEvent held)
+        static void Lock(string path, FileAccess access, int ms, ManualResetEvent held)
         {
             var t = new Thread(delegate () {
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var fs = new FileStream(path, FileMode.Open, access, FileShare.ReadWrite))
                 {
                     held.Set();
                     if (ms >= 0) LauncherLog.Refused.WaitOne();
                     Thread.Sleep(ms < 0 ? Timeout.Infinite : ms);
+                    GC.KeepAlive(fs);
                 }
             });
             t.IsBackground = true;
@@ -162,12 +163,22 @@ __BLOCK__
                 using (var held = new FileStream(args[3], FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                     return Try(delegate { ReplaceName(args[2], path, false); });
             }
-            if (mode == "lockedswap" || mode == "lockednamein")
+            if (mode == "lockedswap" || mode == "lockednamein" || mode == "lockedsource")
             {
-                Lock(path, int.Parse(args[3]), new ManualResetEvent(false));
+                // A read-only target still needs a reader. For the replace test,
+                // hold a writable handle, as an editor would, without delete sharing.
+                // Restart Manager must name this process and the wait must span the hold.
+                int delay = int.Parse(args[3]);
+                Lock(mode == "lockedsource" ? args[2] : path, mode == "lockednamein" ? FileAccess.Read : FileAccess.ReadWrite,
+                     delay, new ManualResetEvent(false));
                 Console.WriteLine("PID " + Environment.ProcessId);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                int r = mode == "lockedswap" ? Try(delegate { ReplaceName(args[2], path, false); }) : Try(delegate { SwapNameIn(args[2], path, true); });
+                int r = mode != "lockednamein" ? Try(delegate { ReplaceName(args[2], path, false); }) : Try(delegate { SwapNameIn(args[2], path, true); });
+                if (delay >= 0 && r == 0 && sw.ElapsedMilliseconds < delay)
+                {
+                    Console.WriteLine("Rename went through before this driver released its lock.");
+                    return 6;
+                }
                 Console.WriteLine("MS " + sw.ElapsedMilliseconds);
                 return r;
             }
@@ -249,8 +260,17 @@ __BLOCK__
     $waits = $step * $tries * ($tries - 1) / 2
     Yes ('...its own waits come to {0} ms over {1} tries, under a second' -f $waits, $tries) ($waits -gt 0 -and $waits -lt 1000)
     $pid2 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
-    Yes '...the log says it was still refused, with the holder, and the refusal names the holder too' ($pid2 -and $script:out -match ('(?m)^LOG OwnGame: .*locked\.ini still refused \((32|5)\) after \d+ ms, held by .*\b' + $pid2 + '\b') -and $script:out -match ('could not be replaced by .*\(.*\b' + $pid2 + '\)'))
+    Yes '...the log says it was still refused, with the holder, and the refusal names the holder too' ($pid2 -and $script:out -match ('(?m)^LOG OwnGame: .*locked\.ini still refused \((32|5)\) after \d+ ms, held by .*\b' + $pid2 + '\b') -and $script:out -match ('could not be replaced by .*\(.*locked\.ini held by [^;]*\b' + $pid2 + '\b;'))
     Remove-Item -LiteralPath $n -Force -ErrorAction SilentlyContinue
+
+    # A program may hold the staged file, not the destination (#8512).
+    Put $n 'staged'
+    $code = Run @('lockedsource', $l, $n, '-1')
+    $sourcePid = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+    Yes 'the held source and the destination both keep their bytes' ($code -eq 3 -and (Text $l) -eq 'new' -and (Text $n) -eq 'staged')
+    $sourceOwner = [regex]::Escape($n) + ' held by [^;]*\b' + $sourcePid + '\b'
+    Yes 'the final log and the error both name the program holding the staged file' ($sourcePid -and $script:out -match ('(?m)^LOG OwnGame: .*still refused .*' + $sourceOwner) -and $script:out -match ('(?m)^.*could not be replaced by .*' + $sourceOwner))
+    Remove-Item -LiteralPath $n -Force
 
     # DeleteName.
     $v2 = Join-Path $work 'steam.bsa'; $s2 = Join-Path $work 'steam.bsa.thornswood-share'

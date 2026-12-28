@@ -30,7 +30,8 @@
   var KINDS = {
     'box-gold': 'Drop box', 'box-left': 'Drop box', fare: 'Fare', post: 'Notice board', letter: 'Letter', haul: 'Haul',
     parcel: 'Parcel', 'parcel-hand': 'Parcel', owed: 'Paid to you', upkeep: 'Upkeep',
-    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture'
+    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture',
+    'ship-load': 'Freight', 'ship-sail': 'Freight'
   };
 
   function goldOf(actorId) {

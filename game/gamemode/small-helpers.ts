@@ -110,7 +110,10 @@ function stamp() {
 }
 
 function log() {
-  const args = Array.prototype.slice.call(arguments);
+  // Each part on one line (#10052): a name, a site's answer or an error with
+  // a line break in it cannot start an entry of its own in thornswood.log or
+  // on the console.
+  const args = Array.prototype.slice.call(arguments).map((a) => (a == null ? '' : String(a)).replace(/[\u0000-\u001f\u007f]/g, ' '));
   const line = '[thornswood] ' + args.join(' ');
   console.log(line);
   if (logBroken) { return; }
@@ -795,9 +798,11 @@ function clientHexOfDesc() {
   Coming in, what came from a plugin in forgetPlugins is dropped, and so is
   whatever holds it, up to the nearest list: a stock row goes from the
   stock, a line from the stall. A plugin neither loaded nor forgotten throws,
-  naming where. The engine's notes go to the server log.
+  naming where. The engine's notes go to the server log. A stolen item's
+  owner (#9080) is an id the engine keeps too; one from a forgotten plugin
+  is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }

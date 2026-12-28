@@ -26,7 +26,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..', '..');
 const ranked = require(path.join(root, 'game/data/merchant-ranked-quests.json')).quests;
-const activation = require(path.join(root, 'game/data/merchant-quest-activation.json')).commissions;
+const activation = require(path.join(root, 'game/data/merchant-commission-activation.json')).commissions;
 const { publication } = require(path.join(root, 'game/merchant-commissions.js'));
 const hash = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

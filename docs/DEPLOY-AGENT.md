@@ -57,7 +57,7 @@ build** (the engine).
 | Dev plugins and load order | Moved by the agent after a dev Deployment (#5180): when the Deployment's commit changed what the order is made from since the agent last moved it (`records/collection.json`, `records/collection-plugins.json`, `records/collection-dropped.json` or `records/load-order.json`, what the box's content build reads its order from, #6209; our own plugins, Thornswood-Content.esp and Thornswood-Last.esp, are the Release's and go in with it, #6175), the agent asks the gate for `Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows -At <the Deployment's commit>`, the tested move a person runs with Box-Run, which sends nothing of the gamemode (#6166). See "After a dev Deployment" below. Settings flags (`-RequirePass`, `-Npcs` and the like) stay a person's Deploy-DevGamemode run. |
 | Server load order | Applied with every server Deployment (#6209): the order is the plugin list of the Release's own NPC catalogue (`NPC_POPULATION_DATA.json` in its tables), which the gamemode holds the server's `loadOrder` to name for name, or starts no NPC runtime. When the server loads another, the new order goes into `server-settings.json` in the same stop, swap and start as the Release's plugins, and the bot pass runs on that order first. A plugin the order adds is taken at the bytes the Release commit's `records/collection-plugins.json` names (read from GitHub at that commit), from the server's `plugins` folder when it is there already and otherwise from the box's store of that revision (`C:\Thornswood-Deploys\collection\<slug>-<revision>`, which `Deploy-DevGamemode -LoadOrder -FromRecord` fills). A plugin the server loads that the order leaves out goes only when the Release commit's `records/collection-dropped.json` names it, with why its forms can go, for the revision that commit's `records/collection-plugins.json` is (the rule the gate's `Deploy-DevGamemode -LoadOrder -FromRecord` and `Deploy-Server` hold to), or when it is one the build the server runs added since this Release, by the two commits' own records: the way back to an older Release (#10059). An order that leaves out any other, or adds one that is neither on the server nor in the store at the record's bytes, stops the Deployment before anything is touched. Until 27 Nov 2026 every drop stopped it, so revision 13's first Release, without McmRecorder.esp, could reach neither server. A plugin dropped that way is also written into the settings' `forgetPlugins`, the engine's word that its forms can go, so a save that still names one of them loads without it; without that, main's server stopped at its first start on build-1.3.136 (27 Nov 2026) on a saved head part named 827:McmRecorder.esp, and the agent put the previous build back. The names stay in `forgetPlugins`, and one the order loads again leaves it. Before this, on 15 Nov 2026, build-1.3.72's catalogue named collection revision 8's 107 plugins while dev ran revision 7's 106, and the bot pass refused it at merchants. |
 | Server plugins | Applied with every server Deployment (#6175): the Release's game files carry `Thornswood-Content.esp` and `Thornswood-Last.recipe` from the box's content build, and when the server's `plugins\Thornswood-Content.esp` or `plugins\Thornswood-Last.esp` is not that Release's, the agent puts in the Release's content plugin and the Last plugin it makes from the Release's recipe, out of the server's other plugins, the plugins the same Release's load order adds (#10056) and the string tables of `C:\Thornswood-GameData` (the launcher's own `LastPlugin.cs`, compiled in), by a stop, swap and start that keeps the server build when the Release records the one the server runs. A recipe the server's plugins cannot make stops the Deployment before anything is touched. Before this, on 15 Nov 2026, main took build-1.3.69's box-built tables over its committed plugins, and every launcher on it refused Play. |
-| The game's scripts | Applied with every server Deployment (#5035, #8189): the engine reads the game's and the mods' compiled scripts from the folders its `scriptFolders` setting names, and the agent lays `<data>\game-scripts` out from the box's script pack (`papyrus-scripts.zip` in `C:\Thornswood-GameData`, `scripts\mods\New-ScriptPack.py`) on the load order the server runs after the Deployment: one script per name, the archives in the order of the plugins they belong to with a later one winning and the loose files over all of them, the rule of `Audit-PapyrusEvents.py`'s `script_index`. A stamp in the folder names the pack's sha256 and the order, so a Deployment that changes neither leaves it alone; one that changes either puts the new folder in, and the settings naming it, by the same stop, swap and start as the plugins, with the bot pass on it first. No pack on the box stops the Deployment before anything is touched. Before this, the dev server logged 923 "not found in the script storage" lines for 45 of Skyrim's own scripts in the three days to 6 Dec 2026. |
+| The game's scripts | Applied with every server Deployment (#5035, #8189): the engine reads the game's and the mods' compiled scripts from the folders its `scriptFolders` setting names, and the agent lays `<data>\game-scripts` out from the box's script pack in two parts (`scripts\mods\New-ScriptPack.py`, #9908): the game's own, `papyrus-scripts-base.zip` in `C:\Thornswood-GameData`, and that of the collection revision the Release's commit records, `scripts\papyrus-scripts-collection.zip` in the box's store of that revision, made from the revision's own mods when the store is filled (an archive in both is the collection's), on the load order the server runs after the Deployment: one script per name, the archives in the order of the plugins they belong to with a later one winning and the loose files over all of them, the rule of `Audit-PapyrusEvents.py`'s `script_index`. A stamp in the folder names the two parts' sha256 and the order, so a Deployment that changes none of them leaves it alone; one that changes any puts the new folder in, and the settings naming it, by the same stop, swap and start as the plugins, with the bot pass on it first. No base part on the box, or no part in the store of the recorded revision, stops the Deployment before anything is touched, and a record of the commit that cannot be read is an error. Until 23 Dec 2026 the pack was one file a PC made and sent by hand, which no collection change remade, so dev ran the pack of 26 Oct through every revision after it (#10103). Before this, the dev server logged 923 "not found in the script storage" lines for 45 of Skyrim's own scripts in the three days to 6 Dec 2026. |
 | Main | Applied by the agent once `Install-DeployAgent -Main` has run (#5181): the same Release dev ran, after Patrick approves its promotion on GitHub. See "Main" below. |
 | Site, Discord bot | Applied by the agent (#5190, #5187): a merge that changes either makes a Deployment to **Site** or **Discord bot** with the Release's `site.zip` or `discord.zip`, and the agent swaps it in the way Deploy-Docs and Install-Bot -CodeOnly do. See "The site, the Discord bot and voice" below. |
 | Voice | Applied with its server's Deployment: dev voice with dev's (#5187), live voice with main's (#5610). Voice has no Deployment of its own, because the gamemode pushes positions to it, so a promotion puts on live the voice dev ran with that Release. |
@@ -67,7 +67,7 @@ build** (the engine).
 | Launcher and game files | Not the agent's job: every Release carries them (the signed launcher, the game files and the Velopack packages of both, #5179), attested, and each launcher takes its channel's from GitHub (#5608); the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
-| Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and opens one issue labelled `parity` for each row to review that has no open issue by the same title. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
+| Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and keeps one issue labelled `parity` that lists every row to review: opened when there is none, put right when the rows change, closed when none is left. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
 
 The old way keeps working beside the agent until the agent has proved itself
 on dev. Both take the server folders' turn (#3247), so they never put files
@@ -113,8 +113,11 @@ step ran the whole dev deploy at main's tip, which put main's gamemode and
 the committed tables over the Release's.
 
 **The parity check.** After the status is set, the agent asks the gate for
-`Check-ProdParity`, reads each `REVIEW` row and opens an issue labelled
-`parity` for it, unless an open issue has the same title. The token for this
+`Check-ProdParity`, reads each `REVIEW` row and keeps one open issue labelled
+`parity`, "The box is not as records/prod-parity.json says", listing them. It
+opens it when there is none, puts its list right when the rows changed, and
+closes it with a "Box step output:" comment when no row is left. Until
+23 Dec 2026 each row got an issue of its own, which nothing closed. The token for this
 is minted apart from the service's own, asking only **Issues: write**, so an
 App without it costs only the filing: the log says the rows were not filed
 and the Deployment stays a success. Addresses are taken out of every gate
@@ -369,7 +372,7 @@ a copy of dev that nobody plays on:
    server's lines about its NPCs and traders), **jail** (the bot is a Guard of Falkreath: the copy's door has
    no site, so the pass writes the role into the copy's own
    `private\allowed.json` the way the site's answer lands, and the bot
-   takes the office over the relay as the Office tab does; it goes through
+   takes the office over the relay as Hold it here does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
    cell's lock, and Unlock, Lock and Unlock again are each answered,
    written to `private\law.json` and followed by the line at the door),
@@ -377,12 +380,17 @@ a copy of dev that nobody plays on:
    (the world on disk holds the character by name), **restart**
    (the copy is stopped and started again and loads again), **loads
    back** (a second bot logs in as the same profile and gets the same
-   character, where it was saved, with no race menu) and **kept** (still
+   character, where it was saved, with no race menu), **kept** (still
    in the jail, the cell door offers it Lock, so the office and the cell as
    the guard left it came back rather than as the game ships it; it walks
    out of the barracks and the stables' door still offers it Unlock, so the
-   claim and its lock came back with the restart). A FAIL at new, face,
-   home or saved ends with what the gamemode's creation said about the bot,
+   claim and its lock came back with the restart) and **towns** (a new
+   character is made for each of the other eight towns, by its door in the
+   creation cellar, and starts there: the engine sends it to that town's
+   start spot and loads the cells around it with their scripts, and
+   `/needs` is answered from there. A server that ends there is named with
+   the town, #10230). A FAIL at new, face,
+   home, saved or towns ends with what the gamemode's creation said about the bot,
    one at claim, keys, jail or kept with the property block's last lines, one
    at stations with the character block's,
    and one at relay with what the gamemode said of the pass and the voice
@@ -688,7 +696,10 @@ byte for byte, held to the same signature.
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
    to **Dev** that ended in success (for a hotfix, one to **Hotfix**, below),
-   then waits in the **Main** environment.
+   then waits in the **Main** environment. One waits at a time: a newer
+   build's promotion cancels the older one unless Patrick has answered it.
+   The issue labelled `notice: main approval` always says which one waits,
+   what it changes and where to approve it.
 3. Patrick approves it on the run ("Review deployments"). A rejection ends
    it and nothing reaches main.
 4. The approved job first puts out main's launcher package, when the
@@ -699,10 +710,11 @@ byte for byte, held to the same signature.
    (the header of promote-main.yml, "MAIN'S LAUNCHER"). Then it makes a
    Deployment to **Main** naming the Release and its run. The agent holds it to that run before anything is touched: the
    Deployment was made by GitHub Actions; the run is `promote-main.yml` on
-   main, started by hand; its wait on Main was approved and not rejected; it
+   main, started by hand, for that same Release; its wait on Main was approved and not rejected; it
    made no Main Deployment before (`state\main-runs.txt`); and dev applied
    that Release. A Deployment made any other way says why it was not
-   applied.
+   applied. GitHub also makes one of its own for the run that waits; it names
+   no Release and no run, and the agent writes nothing on it.
 5. The agent then puts the Release on `C:\Thornswood-Server` the way it does
    on dev: a reload when the live server runs the server build the Release
    records, otherwise a stop, swap and start under a hold. It refuses a

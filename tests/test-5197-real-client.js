@@ -947,21 +947,20 @@ foreach ($scan in @(1,23,36)) {
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
         /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
-    const fnAt = WATCH_TEXT.indexOf('if ($Now) {\n    . (Join-Path $PSScriptRoot');
-    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n}\n', fnAt)) : '';
+    const fnAt = WATCH_TEXT.indexOf('    if ($container) {\n');
+    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n    }\n', fnAt)) : '';
     yes('-Now inside a container writes the request and starts the task, making no run itself',
-        /\$container = Get-AppContainerStore/.test(hand) && /WriteAllText\(\$nowFile/.test(hand) &&
-        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*\}/.test(hand) &&
+        /if \(\$Now\) \{[^}]*\$container = Get-AppContainerStore/.test(WATCH_TEXT) && /WriteAllText\(\$nowFile/.test(hand) &&
+        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*$/.test(hand) &&
         hand.indexOf('WriteAllText($nowFile') < hand.indexOf('Start-ScheduledTask'));
-    yes('a task that is missing or turned off is said so, with the line that fixes it, and no request is left',
-        /if \(-not \$task\) \{ throw [^\n]*-Install makes it/.test(hand) &&
-        /if \(\$task\.State -eq 'Disabled'\) \{ throw [^\n]*Enable-ScheduledTask -TaskName/.test(hand) &&
-        hand.indexOf("State -eq 'Disabled'") < hand.indexOf('WriteAllText($nowFile'));
-    const lockAt = WATCH_TEXT.indexOf('[IO.File]::WriteAllText($lockFile, [string]$PID)');
-    const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
-    yes('the task takes the request off only once its run starts, so one that finds the game open waits',
-        lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    yes('the task has no times of its own, so nothing looks between runs (#10248)',
+        /Register-ScheduledTask -TaskName \$taskName -Action \$action -Principal/.test(hand) && !/New-ScheduledTaskTrigger|RepetitionInterval|-Trigger/.test(WATCH_TEXT));
+    const asks = WATCH_TEXT.indexOf("if ($verdict -ne 'run') { throw");
+    yes('a run that cannot start now is said so to whoever asked, before any task is made',
+        asks > 0 && asks < fnAt && /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    const last = WATCH_TEXT.slice(WATCH_TEXT.lastIndexOf('} finally {'));
+    yes('the task\'s run takes the request and the task off however it ends, and a -Now made by hand takes off neither',
+        /if \(-not \$Now\) \{\s*Remove-Item -LiteralPath \$nowFile -Force[^\n]*\n\s*Unregister-ScheduledTask -TaskName \$taskName -Confirm:\$false\s*\}/.test(last));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -1374,7 +1373,19 @@ foreach ($scan in @(1,23,36)) {
     const dr = dl.filter(function (x) { return x.do === 'refs'; });
     yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, five times, and presses nothing after the trip',
         dr.length === 5 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
-        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+        !dl.slice(22, dl.map(function (x) { return x.do; }).lastIndexOf('refs')).some(function (x) { return x.do === 'key'; }));
+    // Stop NPCs from speaking (23 Dec): after every reading, E on him says
+    // whether Skyrim's own Dialogue Menu opens, which it should not, and
+    // whether the fare panel does.
+    const lastRead = dl.map(function (x) { return x.do; }).lastIndexOf('refs');
+    const tail = dl.slice(lastRead + 1);
+    const e = tail.findIndex(function (x) { return x.do === 'key' && x.code === 18; });
+    const dlg = e >= 0 ? tail[e + 1] : null;
+    yes('  and only after the last reading presses E on him, watching for the Dialogue Menu before the fare panel',
+        e > 0 && tail[e - 1].do === 'shot' && !!dlg && dlg.do === 'wait' && dlg.menu === 'Dialogue Menu' && dlg.open === true && Number(dlg.skip) === 1 &&
+        tail.slice(e).some(function (x) { return x.do === 'wait' && x.match && x.match[1] === 'ride:opened'; }) &&
+        tail.slice(tail.findIndex(function (x) { return x.do === 'face' && x.what === 'driver'; })).filter(function (x) { return x.do !== 'end'; }).every(function (x) { return x.task === 4581; }) &&
+        tail.some(function (x) { return x.do === 'face' && x.what === 'driver' && x.ref === 'bbf6d:CFTO.esp'; }));
     // 22 Dec: the 1.3.270 run had him sitting in his seat on the air. A watch
     // of bones reads only the character's own cell, and the cells split at
     // y -12288, between the seat and the spot behind the carriage, so the
@@ -1391,6 +1402,53 @@ foreach ($scan in @(1,23,36)) {
         !!ahead && Math.floor(sy / 4096) === Math.floor(-12438.1 / 4096) && bodyReads.length === 2 && !!bones &&
         bones.from === 'NPC Root [Root]' && body.slice(1).every(function (n) { return bones.nodes.indexOf(n) >= 0; }) &&
         after.indexOf(bones) > after.indexOf(bodyReads[0]) && after.indexOf(bones) < after.indexOf(bodyReads[1]));
+  }
+  {
+    // #9548 and #9514, two tester reports read in the game. The dance is the
+    // wheel's own Dance, clicked by the ids the wheel's page draws, in third
+    // person, and watched past the emote plugin's twenty seconds of graph
+    // lines; the bedroll is Iron-Breaker Mine's, pressed and left with E.
+    let db = [];
+    try { db = JSON.parse(read(path.join('tests', 'real-client', 'dance-bedroll.json')) || '{}').steps || []; } catch (e4) { db = []; }
+    const wheel = read(path.join('game', 'ui', 'thornswood-emotes.js'));
+    const emotes = read(path.join('game', 'plugins', 'thornswood-emotes.js'));
+    const dance = db.filter(function (x) { return x.task === 9548; });
+    const click = dance.filter(function (x) { return x.do === 'page'; })[0];
+    const waited = dance.slice(dance.indexOf(click) + 1).filter(function (x) { return x.do === 'wait' && x.for === 'time'; })
+      .reduce(function (a, x) { return a + x.ms; }, 0);
+    const watchMs = Number((/const WATCH_MS = (\d+);/.exec(emotes) || [])[1]);
+    yes('dance-bedroll.json opens the wheel with its key and clicks Dance by the ids and the button the wheel\'s page draws',
+        dance.some(function (x) { return x.do === 'key' && x.code === Number((/key\('WheelKey', (\d+)\)/.exec(emotes) || [])[1]); }) && !!click &&
+        /thornswood-emote-find/.test(click.js) && /#thornswood-emote-rows button\[data-play="Dance"\]/.test(click.js) && /thornswood-wheel/.test(click.js) &&
+        wheel.indexOf("id=\"thornswood-emote-find\"") >= 0 && wheel.indexOf("id=\"thornswood-emote-rows\"") >= 0 &&
+        wheel.indexOf('data-play="') >= 0 && /thornswood-wheel\.gone\{display:none\}/.test(wheel) && /\{ name: 'Dance', event: '/.test(emotes));
+    yes('  in third person and back, with its weapon put away first, and watches past the emote plugin\'s ' + watchMs + ' ms of graph lines',
+        dance[0] && dance[0].do === 'sheathe' && dance.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+        watchMs > 0 && waited > watchMs);
+    const bed = db.filter(function (x) { return x.task === 9514; });
+    const tp = bed.filter(function (x) { return x.do === 'page' && /\/tp iron-breaker mine/.test(x.js || ''); });
+    const presses = bed.filter(function (x) { return x.do === 'key' && x.code === 18; });
+    yes('  and lies down on Iron-Breaker Mine\'s bedroll with E and gets up with E, faced the way a bed is',
+        tp.length === 1 && bed.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Iron-Breaker'; }) &&
+        bed.some(function (x) { return x.do === 'face' && x.what === 'bed'; }) && presses.length === 2 &&
+        db[db.length - 1].do === 'end');
+    // #9506: a punch at nothing. Empty hands, the fists raised with R, then
+    // punches at the air before any face step and at a door after one, each
+    // a click and a hit watch, so a blow the game reports on a miss shows.
+    let pa = [];
+    try { pa = JSON.parse(read(path.join('tests', 'real-client', 'punch-air.json')) || '{}').steps || []; } catch (e5) { pa = []; }
+    const raise = pa.findIndex(function (x) { return x.task === 9506 && x.do === 'key' && x.code === 19; });
+    const door = pa.findIndex(function (x) { return x.do === 'face' && x.what === 'door'; });
+    const pairs = function (from, to) {
+      let n = 0;
+      for (let i = from; i < to - 1; i++) { if (pa[i].do === 'click' && pa[i].button === 'left' && pa[i + 1].do === 'watch' && pa[i + 1].what === 'hit') { n++; } }
+      return n;
+    };
+    yes('punch-air.json empties the hands, raises the fists, punches the air three times and a door twice, each a click and a hit watch',
+        raise > 0 && pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '12eb7'; }) &&
+        pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
+        !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
+        door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
@@ -1601,6 +1659,24 @@ foreach ($scan in @(1,23,36)) {
   yes('  a click the runner could not deliver fails the step with its reason',
       st.length === 2 && st[1].ok === false && /not in front/.test(st[1].note));
 
+  const swings = JSON.parse(read(path.join('tests', 'real-client', 'claw.json'))).steps.filter(x => x.do === 'click');
+  yes('three unarmed trials per button and movement condition',
+      ['left', 'right'].every(b => [true, false].every(f =>
+        swings.filter(x => x.button === b && x.forward === f && x.clawTrace).length === 3)));
+  const trial = game({ steps: [swings[7], { do: 'end' }] });
+  arm(trial);
+  trial.box.skyrimPlatform.Game.getPlayer = () => ({
+    getRace: () => ({ getFormID: () => 0x13745 }),
+    getEquippedItemType: () => 0,
+    getAnimationVariableBool: n => n === 'IsBeastRace',
+    getAnimationVariableFloat: () => 90,
+    getAnimationVariableInt: () => 1
+  });
+  trial.frame();
+  yes('claw trace records beast selector and speed and asks for a moving right swing',
+      trial.lines().some(l => l.t === 'claw' && l.state.IsBeastRace && l.state.Speed === 90) &&
+      trial.lines().some(l => l.t === 'ask' && l.arg.button === 'right' && l.arg.forward === true));
+
   const g2 = game({ steps: [
     { do: 'face', what: 'actor', name: 'Werewolf' },
     { do: 'click', hold: 1800 },
@@ -1627,6 +1703,22 @@ foreach ($scan in @(1,23,36)) {
   yes('  and passes, a measurement, saying both',
       st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
   yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
+
+  const gone = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000 },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(gone);
+  for (let k = 0; k < 5; k++) { gone.frame(); }
+  gone.box.skyrimPlatform.Game.getFormEx = () => null;
+  gone.ack();
+  for (let k = 0; k < 13; k++) { gone.frame(200); }
+  const missing = gone.lines().find(l => l.t === 'watch' && l.what === 'hit');
+  yes('a vanished target cannot reuse the health from before the click as the result',
+      missing && missing.before && missing.before.hp === 100 && missing.after === null);
 
   const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
   pc.x = 0; pc.y = 0; pc.z = 0;
@@ -1669,9 +1761,48 @@ foreach ($scan in @(1,23,36)) {
   };
   yes('  godmode is off for each blow whose label says off, and on for each that says on',
       watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  each creature has a sword and bow comparison with godmode both off and on',
+      ['Restless Draugr', 'Werewolf'].every(t => [true, false].every(on =>
+        ['Hunting Bow', 'Iron Sword'].every(weapon => watches.some(o =>
+          o.x.label.startsWith(t + ', ' + weapon + ',') && godAt(o.k) === on)))));
   yes('  a bow is held long enough to draw, a swing is a tap',
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
+}
+// The count of blows in the harder tiers (#8615): every blow is an iron
+// sword's with god mode off, on a draugr and on the boss, in the copy the
+// panel was asked for. The boss is named by its reference, so it has
+// to be one of that copy's own.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'tier-hits.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const lair = JSON.parse(read(path.join('game', 'data', 'dungeon-tiers.json'))).places.find(function (p) { return p.name === 'Silverdrift Lair'; });
+  [2, 3].forEach(function (n) {
+    const steps = list.filter(function (x) { return x.task === (n === 2 ? 8615 : 10100); });
+    const first = list.indexOf(steps[0]);
+    yes('tier-hits.json, tier ' + n + ': one task whose steps follow each other', steps.length > 0 && steps.every(function (x, k) { return list[first + k] === x; }));
+    const pick = steps.findIndex(function (x) { return x.do === 'page' && x.js.indexOf('data-tier="' + n + '"') >= 0 && /aria-pressed/.test(x.js); });
+    const enter = steps.findIndex(function (x) { return x.do === 'page' && /data-do="enter"/.test(x.js); });
+    const inside = steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Silverdrift'; });
+    yes('  it goes to the lair in god mode, picks the tier and waits for it to show, then presses Enter',
+        /'\/godmode on'.*'\/tp silverdrift lair'/.test((steps[0] || {}).js || '') && pick > 0 && enter > pick && inside > enter);
+    const blows = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch' && o.x.what === 'hit'; });
+    yes('  four blows on a draugr and four on the boss, each a tap straight after a face step or its picture',
+        blows.length === 8 && blows.every(function (o) {
+          const click = steps[o.k - 1], before = steps[o.k - 2].do === 'shot' ? steps[o.k - 3] : steps[o.k - 2];
+          return o.k > inside && click.do === 'click' && click.hold <= 300 && before.do === 'face' && before.what === 'actor' &&
+            (/boss/.test(o.x.label) ? /:Thornswood-Content\.esp$/.test(before.ref || '') : before.name === 'Draugr');
+        }));
+    const says = steps.map(function (x) { return x.do === 'page' && /\/godmode/.test(x.js) ? /\/godmode off/.test(x.js) : null; });
+    yes('  with god mode off and a heal before every one', blows.every(function (o) {
+      const said = says.slice(0, o.k).filter(function (v) { return v !== null; });
+      return said[said.length - 1] === true && steps.slice(Math.max(0, o.k - 5), o.k).some(function (x) { return x.do === 'page' && /\/heal/.test(x.js); });
+    }));
+    const copy = lair && lair.copies[n], boss = (steps.find(function (x) { return x.ref; }) || {}).ref || '';
+    const room = copy ? parseInt(copy.first, 16) : 0, id = parseInt(boss, 16);
+    yes('  and the boss is one of that tier\'s own copy', room > 0 && id > room && id < room + 0x4000);
+  });
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
@@ -1701,6 +1832,10 @@ namespace ThornswoodRealClient {
     public static bool SetForegroundWindow(IntPtr h) { NativeCalls++; if (Activate) Foreground = h; return Activate; }
     public static IntPtr GetForegroundWindow() { NativeCalls++; return Foreground; }
     public static string ForegroundWho() { return "notepad"; }
+    public static uint SendScan(ushort scan, bool up) {
+      Events += scan + (up ? "U" : "D") + ";";
+      return 1u;
+    }
     public static uint SendMouseButton(bool right, bool up) {
       NativeCalls++; Events += (right ? "R" : "L") + (up ? "U" : "D") + ";";
       return up ? 1u : DownSent;
@@ -1712,14 +1847,14 @@ namespace ThornswoodRealClient {
 ${clickFunction[0]}
 ${matchFunction[0]}
 function Start-Sleep([int]$Milliseconds) { [ThornswoodRealClient.Win]::Hold($Milliseconds) }
-function Case($name, $handle, $foreground, $activate, $down, $lose, $button='left', $hold=150) {
+function Case($name, $handle, $foreground, $activate, $down, $lose, $button='left', $hold=150, $forward=$false) {
   [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground
   [ThornswoodRealClient.Win]::Activate = $activate
   [ThornswoodRealClient.Win]::DownSent = $down
   [ThornswoodRealClient.Win]::LoseOnHold = $lose
   [ThornswoodRealClient.Win]::NativeCalls = 0
   [ThornswoodRealClient.Win]::Events = ''
-  $r = Invoke-GameClick ([IntPtr]$handle) $button $hold
+  $r = Invoke-GameClick ([IntPtr]$handle) $button $hold $forward
   @{name=$name; ok=$r.ok; note=$r.note; native=[ThornswoodRealClient.Win]::NativeCalls; events=[ThornswoodRealClient.Win]::Events} | ConvertTo-Json -Compress
 }
 Case 'button' 42 42 $true 1 $false 'middle'
@@ -1729,6 +1864,8 @@ Case 'denied' 42 99 $false 1 $false
 Case 'zero-down' 42 42 $true 0 $false
 Case 'lost' 42 42 $true 1 $true
 Case 'swing' 42 99 $true 1 $false
+Case 'forward' 42 42 $true 1 $false 'right' 150 $true
+Case 'interrupted' 42 42 $true 1 $true 'right' 150 $true
 Case 'draw' 42 42 $true 1 $false 'left' 1800
 $plans = @(
   [pscustomobject]@{ do = 'face' },
@@ -1750,7 +1887,10 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
     const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
     const cases = (r.stdout || '').split('\n').filter(function (l) { return l.trim().startsWith('{'); }).map(JSON.parse);
     const c = function (n) { return cases.find(function (x) { return x.name === n; }) || {}; };
-    yes('click delivery cases run without real Windows calls', r.status === 0 && cases.length === 8);
+    yes('click delivery cases run without real Windows calls', r.status === 0 && cases.length === 10);
+    yes('W spans a right click and releases even when focus is lost during the lead-in',
+        c('forward').ok && c('forward').events === '17D;H300;RD;H150;RU;17U;' &&
+        !c('interrupted').ok && c('interrupted').events === '17D;H300;RU;17U;');
     yes('  a button other than left or right, or a hold past 10 s, is refused before any Windows call',
         c('button').ok === false && c('button').native === 0 && c('hold').ok === false && c('hold').native === 0);
     yes('  no game window, or Windows refusing it focus, sends nothing',
@@ -2374,20 +2514,19 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const stopAt = WATCH.indexOf('if (-not $asked) { return }');
   yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
       stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
-      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('    Note ("') &&
       stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
   yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
       !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
-  yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
+  yes('the task runs the watcher from its own worktree, moved to origin/main before every run',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
-      /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
-      /-Command "' \+ \$look/.test(WATCH));
+      /git -C \$watcher checkout -q --detach origin\/main \} else \{ git -C \$repoRoot worktree add -q --detach \$watcher origin\/main \}/.test(WATCH) &&
+      /-File "' \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
       /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
-  yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");

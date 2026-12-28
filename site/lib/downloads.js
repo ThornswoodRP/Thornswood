@@ -17,11 +17,12 @@ const fs     = require('fs');
 const path   = require('path');
 const { FILES } = require('./base');
 const { cfg } = require('./config');
-const { escAttr } = require('./pages');
+const { escAttr, pageMarkdown } = require('./pages');
 const { jsonFile } = require('./store');
 const { newestSetup, serverRevision } = require('./feed');
 const { NEWS } = require('./news');
 const { publicJson } = require('./limits');
+const { needTable } = require('./written');
 
 // ------------------------------------------------------------- downloads --
 // The old installer's names: the setup program and its payload zip, stamped or
@@ -123,7 +124,8 @@ function ageStated(req) {
 function ageGateBody() {
   return '<div class="age-gate" id="ageGate">' +
     '<h1>Eighteen and over</h1>' +
-    '<span class="dim">Thornswood is an adult roleplay server.</span>' +
+    '<span class="dim">Thornswood is an adult roleplay server. It contains sexual content between adult characters, ' +
+    'violence, and language that is not written for children.</span>' +
     '<div class="row"><button class="btn first" type="button" id="ageYes">I am eighteen or older</button>' +
     '<a class="btn" href="/">Leave</a></div>' +
     '<span class="faint"><a href="/rules">Rules</a> &middot; <a href="/terms">Terms</a></span></div>';
@@ -145,6 +147,7 @@ function downloadsFacts() {
     open: cfg.open === true,
     invite: cfg.discord.invite || '',
     launcher: feed.launcher || '',
+    need: needTable(pageMarkdown('join') || '', true),
     collection: base && revision > 0 ? base + '/revisions/' + revision : '',
     collectionRevision: revision,
     files: listFiles()
@@ -229,6 +232,7 @@ function downloadsBody(d) {
 
   let out = '<h1>Download</h1>';
   if (d.launcher) out += '<p>Launcher <b>' + esc(d.launcher) + '</b> is current.</p>';
+  out += d.need || '';
   // The one switch (#428): joining is applying in the alpha, and only being
   // in the Discord once it is open.
   out += '<h2>' + (open ? 'Join the Discord, then five steps' : 'Apply in Discord, then five steps') + '</h2><div class="steps">';

@@ -75,10 +75,12 @@ async function main() {
   let t = load({});
   for (const c of require('./fixtures/news-picture-cases.json')) {
     const n = t.api.noteOf('A clearer character panel\n- Keep this text\n- ' + c.line, '2026-11-17T23:00:00Z');
-    yes('screenshot note: ' + c.line, JSON.stringify(n.image || null) === JSON.stringify(c.image) &&
+    yes('screenshot note: ' + c.line, JSON.stringify(n.images || []) === JSON.stringify(c.image ? [c.image] : []) &&
       n.details[0] === 'Keep this text' && (c.image ? n.details.length === 1 : n.details[1] === c.line));
   }
-  yes('bare image syntax does not become a screenshot', !t.api.noteOf('A clearer character panel\n![Panel](https://thornswood.net/news-panel.png)', null).image);
+  yes('bare image syntax does not become a screenshot', !t.api.noteOf('A clearer character panel\n![Panel](https://thornswood.net/news-panel.png)', null).images);
+  const three = t.api.noteOf('A clearer character panel\n- ![One](https://thornswood.net/news-one.png)\n- Another note\n- ![Two](https://thornswood.net/news-two.webp)\n- ![One](https://thornswood.net/news-one.png)', null);
+  yes('every screenshot of a release is kept, each once', three.images.map((i) => i.alt).join() === 'One,Two' && three.details.join() === 'Another note');
   const n = t.api.noteOf('Restarts are announced on Discord\n- Before the server restarts, #updates says when.\nAnd one plain line.\r\n- A second change.\n',
     '2026-11-11T21:20:11Z');
   yes('the first line is the title, "- " lines the details, any other line the text',

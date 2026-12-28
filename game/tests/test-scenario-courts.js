@@ -57,7 +57,8 @@ const START = Date.UTC(2026, 11, 22, 18, 0, 0);
 const ROLE = { jarl: 'Jarl of Whiterun', court: 'Whiterun Court', steward: 'Steward of Whiterun', guard: 'Guard of Whiterun' };
 const PEOPLE = {
   1001: { name: 'Balgruuf', offices: { jarl: ['whiterun'] } }, 1002: { name: 'Proventus' }, 1003: { name: 'Irileth' },
-  1004: { name: 'Farengar' }, 1005: { name: 'Hrothmar' }, 1006: { name: 'Nazeem' }, 1009: { name: 'Sam' }
+  1004: { name: 'Farengar' }, 1005: { name: 'Hrothmar' }, 1006: { name: 'Nazeem' }, 1009: { name: 'Sam' },
+  1010: { name: 'Lleril', offices: { jarl: ['ravenrock'] } }
 };
 let asked = [], down = false;
 function site(where, body) {
@@ -112,7 +113,7 @@ Object.keys(PEOPLE).forEach(function (p, i) {
   ids[PEOPLE[p].name] = w.person(0xff001700 + i, Object.assign({ profileId: Number(p), name: PEOPLE[p].name, cell: HALL, pos: [60 + 20 * i, 0, 0] }, purse(500)));
 });
 const { Balgruuf: JARL, Proventus: PRO, Irileth: IRI, Farengar: FAR, Hrothmar: HRO, Nazeem: NAZ, Sam: SAM } = ids;
-const ALL = Object.values(ids);
+let ALL = Object.values(ids);
 function fed() { ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() }; }); }
 fed();
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
@@ -148,6 +149,10 @@ let r = row(JARL);
 yes('A0 the Jarl has the court (' + r.name + ', ' + r.kind + ', ' + r.town + ', ' + r.role + ')',
     r.name === 'Whiterun Court' && r.kind === 'hold' && r.town === 'Dragonsreach' && r.role === 'Jarl' && seat(r, 'jarl') === 'Balgruuf' && r.names === true);
 yes('A0 and nobody else yet', !row(PRO).key && r.seats.map(function (s) { return s.seat; }).join() === 'jarl,steward,housecarl,wizard,thane');
+w.say(ids.Lleril, '/office hold jarl ravenrock');
+const rock = view(ids.Lleril).rows.find(function (x) { return x.key === 'court:ravenrock'; }) || {};
+yes('A0 Raven Rock\'s court has a Councilor and no Jarl (' + rock.role + ')', rock.role === 'Councilor' &&
+    (rock.seats || []).filter(function (s) { return s.seat === 'jarl'; }).map(function (s) { return s.label + ' ' + s.held.map(function (h) { return h.name; }).join(); }).join() === 'Councilor Lleril');
 send(JARL, 'seat', KEY, 'steward', 1002);
 yes('A1 Proventus is Steward, and the role follows (' + LAST + ')', seat(row(JARL), 'steward') === 'Proventus' && roles(1002) === 'steward' && P().isStewardOf(1002, 'whiterun'));
 send(JARL, 'seat', KEY, 'steward', 1004);
@@ -364,7 +369,12 @@ yes('K2 and once it can, it does', send(JARL, 'rank', KEY, 1005, 'Recruit') !== 
 const kept = function () { const b = w.readPrivate('courts.json').holds.whiterun; return [Object.keys(b.titles).map(function (t) { return b.titles[t].pid; }), Object.keys(b.ranks).map(Number)]; };
 const before = kept();
 w.writePrivate('deleted-characters.json', { profiles: [1004, 1005], actors: [], done: {} });
+// The two are taken out of the world at this start, so they don't come in.
+const gone = ALL.filter(function (a) { return [1004, 1005].indexOf(w.prop(a, 'profileId')) >= 0; });
+ALL = ALL.filter(function (a) { return gone.indexOf(a) < 0; });
 restart();
+yes('L0 the two deleted are out of the world, with every part of the release done', gone.length === 2 &&
+    gone.every(function (a) { return !w.mp().hasForm(a); }) && w.logged(/release: every part is done/).length === 1);
 yes('L1 the title and the rank go with the two deleted, and the Housecarl stays (' + JSON.stringify([before, kept()]) + ')',
     before[0].indexOf(1004) >= 0 && before[0].indexOf(1003) >= 0 && before[1].indexOf(1005) >= 0 &&
     kept()[0].indexOf(1004) < 0 && kept()[0].indexOf(1003) >= 0 && kept()[1].indexOf(1005) < 0);

@@ -269,8 +269,9 @@
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -851,6 +852,24 @@
   var JAIL_KEY = table('JAIL_KEY');
   var JAIL_ROAD = table('JAIL_ROAD');
 
+  /*
+    A LOOSE GRATE IS THE CELL'S SECOND WAY OUT (#10363). Two cells have one: a
+    grate the game lets a prisoner crawl out through, and it is a door like
+    any other. A gate locked beside an open grate held nobody (Patrick, 23
+    Dec 2026), so a guard's lock turns both, whichever of the two they are
+    at. Each grate, and the gate of the cell it is in, measured from where
+    the plugins place them in all ten jails. The other grates there are not in
+    a cell: 37b19:Dragonborn.esm is further down the Bulwark's tunnel, and
+    ab46a and e8217:Skyrim.esm are the one between Riften's guards and the
+    Ratway.
+  */
+  var CELL_GRATE = {
+    'a577d:Skyrim.esm': 'a7618:Skyrim.esm',        // Dragonsreach Dungeon
+    '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' // The Bulwark Jail
+  };
+  /* How hard a guard's cell lock is to open: Apprentice, which a lockpick and both of Ondusi's spells open (#10364). */
+  var CELL_LOCK_LEVEL = 25;
+
   function lawPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'law.json');
@@ -940,6 +959,9 @@
     windhelm: 'Windhelm', falkreath: 'Falkreath', morthal: 'Morthal', dawnstar: 'Dawnstar',
     winterhold: 'Winterhold', ravenrock: 'Raven Rock'
   };
+  /* What a hold's seat is called. Raven Rock is Dunmer and led by a councilor (The Infamous Storyteller, 23 Dec 2026);
+     the same in bot/bot_holds.py and site/lib/members.js, which read the role by this name. */
+  function seatTitle(hold) { return hold === 'ravenrock' ? 'Councilor' : 'Jarl'; }
 
   /* The holds whose Jarl role this profile's account holds with another account (#2551). */
   function jarlClashOf(profileId, onRecord) {
@@ -1134,7 +1156,7 @@
     // A cell a guard locked, which nobody has picked open since (#9062).
     for (var d in law.cells) {
       if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold &&
-          lockedNow(d)) {
+          cellShut(d)) {
         return JAIL_NAME[hold];
       }
     }
@@ -1144,6 +1166,21 @@
   /** Whether a cell door is locked, for everybody: the server's lock (#9062). */
   function cellLocked(doorDesc) {
     return lockedNow(String(doorDesc || ''));
+  }
+
+  /** The gate of the cell this door is in: a grate's own gate, or the door itself. */
+  function gateOf(doorDesc) {
+    var d = String(doorDesc || '');
+    return Object.prototype.hasOwnProperty.call(CELL_GRATE, d) ? CELL_GRATE[d] : d;
+  }
+  /** Every door out of the cell this door is in: its gate first, then its grate. */
+  function cellDoors(doorDesc) {
+    var gate = gateOf(doorDesc);
+    return [gate].concat(Object.keys(CELL_GRATE).filter(function (d) { return CELL_GRATE[d] === gate; }));
+  }
+  /** Whether the whole cell is locked. One door of it picked open, and it is not. */
+  function cellShut(doorDesc) {
+    return cellDoors(doorDesc).every(cellLocked);
   }
 
   /** The cell door a key press names, by the form id the crosshair gives, or null. */
@@ -1160,7 +1197,8 @@
     while the cell door is the door they just opened or are looking at, the
     way a house is locked at its door: /lock or /unlock with the door's id,
     which nobody is told to type. Only a guard of the jail's hold. It turns
-    the server's lock, for everybody (#9062).
+    the server's lock, for everybody (#9062), on every door out of that cell
+    (CELL_GRATE). The register keeps the cell by its gate.
   */
   function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
@@ -1181,20 +1219,21 @@
         : 'A cell is a guard\'s to lock.');
       return true;
     }
-    if (cellLocked(doorDesc) === !!on) {
+    var ways = cellDoors(doorDesc), gate = ways[0];
+    if (ways.every(function (d) { return cellLocked(d) === !!on; })) {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    if (!turnLock(doorDesc, on)) {
-      toProfile(profileId, 'The cell\'s lock did not turn, so nothing changed. Ask staff to check it.');
+    if (!ways.map(function (d) { return (!on || setLockLevel(d, CELL_LOCK_LEVEL)) && turnLock(d, on); }).every(Boolean)) {
+      toProfile(profileId, 'The cell\'s lock did not turn. Ask staff to check it.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
+    law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = { pid: Number(profileId), name: personName(actorId) };
-      var shut = shutIn(doorDesc, actorId);
-      if (shut) { law.cellIn[doorDesc] = shut; } else { delete law.cellIn[doorDesc]; }
-    } else { delete law.cellTimes[doorDesc]; delete law.cellBy[doorDesc]; delete law.cellIn[doorDesc]; }
+      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      var shut = shutIn(gate, actorId);
+      if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
+    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
     // record of which cells a guard locked, and when. Said as it is, not
     // turned back: saveLaw logs why it could not write.
@@ -1203,7 +1242,7 @@
     }
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
-         'cell door', doorDesc, 'in', JAIL_NAME[hold]);
+         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
     toProfile(profileId, on
       ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
       : 'You unlock the cell. It opens for anybody now.');
@@ -1250,7 +1289,7 @@
   function nearestCell(actorId, hold) {
     var best = '', bestD = Infinity;
     for (var d in JAIL_DOOR) {
-      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold || gateOf(d) !== d) { continue; }
       var far = distanceTo(actorId, idOf(d));
       if (far >= 0 && far < bestD) { bestD = far; best = d; }
     }
@@ -1269,9 +1308,11 @@
   }
   /* Who the cell is shut on, as it is locked, or null when the door's place could not be read. */
   function shutIn(doorDesc, guardActor) {
-    var at = throughDoor(idOf(doorDesc), guardActor);
+    // A grate is inside its cell, wherever the guard stands.
+    var grate = cellDoors(doorDesc)[1];
+    var at = throughDoor(idOf(doorDesc), grate ? idOf(grate) : guardActor);
     if (!at || !at.deep) { return null; }
-    var side = at.deep > 0 ? -1 : 1;
+    var side = (at.deep > 0) === !!grate ? 1 : -1;
     return { side: side, people: peopleBehind(doorDesc, side) };
   }
   /* Who is in a locked cell now: whoever is behind its door, and whoever left the world from in there. */
@@ -1435,10 +1476,10 @@
   }
 
   function holderOf(building) {
-    if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
+    if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
     var days = lapseDays();
-    if (days > 0 && Date.now() > lapsesAt(c)) {
+    if (days > 0 && Date.now() >= lapsesAt(c)) {
       // What the holder owed, counted up to the lapse and no further, stays theirs (#3950).
       keepOwed(building, c, lapsesAt(c));
       delete claims[building];
@@ -1490,6 +1531,50 @@
   }
 
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
+  var CREATION_ROOM_CLAIM = 'This is where new characters are made, so nobody can claim it.';
+
+  /*
+    WHAT NOBODY MAY HOLD. Patrick, 23 Dec 2026: "Nobody should be able to
+    claim the creation hall." The door table lists every door the plugins
+    place, so the claim is where a place is refused, and this is the one
+    question every claim, grant, prompt and register read asks:
+
+      - the room new characters are made in. The creation block answers for
+        it out of chargen.json, the record that puts people there, so the
+        rule goes with the room when it moves. The rule used to be a cell
+        named in last-plugin-policy.json, and it stayed on the old hall when
+        creation moved to the cellar (#9614);
+      - a public dungeon, and a gate standing inside one. A room of a dungeon
+        is known by its own id. A gate in a dungeon that is a world of its
+        own (Labyrinthian and its tier copies) is a site named after the
+        door, so it is asked about the world it stands in.
+
+    Answers what a person who tries is told, or '' for a place like any other.
+  */
+  function nobodysPlace(building) {
+    if (isCreationRoom(building)) { return CREATION_ROOM_CLAIM; }
+    return isPublicDungeon(building) || isDungeonGate(building) ? PUBLIC_DUNGEON_CLAIM : '';
+  }
+
+  function isCreationRoom(cell) {
+    var chargen = g.__thornswoodChargen;
+    return !!(cell && chargen && typeof chargen.isHall === 'function' && chargen.isHall(cell));
+  }
+
+  // Where a gate stands never changes, so each is read once.
+  var gateInDungeon = {};
+  function isDungeonGate(building) {
+    // Only a site named after one of its own doors is a gate; the rest are rooms.
+    if (!building || buildingOf(building) !== building) { return false; }
+    if (Object.prototype.hasOwnProperty.call(gateInDungeon, building)) { return gateInDungeon[building]; }
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || typeof loot.tierOf !== 'function') { return false; }
+    var world = '';
+    try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
+    if (!world) { return false; }
+    gateInDungeon[building] = isPublicDungeonSpace(world);
+    return gateInDungeon[building];
+  }
 
   /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
@@ -1574,7 +1659,7 @@
     }
     if (isStewardOf(profileId, hold)) { return null; }
     var town = HOLD_TOWN[hold] || hold;
-    return nameOf(building) + ' answers to ' + town + '. Only the Steward of ' + town + ' or its Jarl ends a claim ' +
+    return nameOf(building) + ' answers to ' + town + '. Only the Steward of ' + town + ' or its ' + seatTitle(hold) + ' ends a claim ' +
       'or sets rent there.';
   }
 
@@ -1625,6 +1710,19 @@
     var unproven = st.unproven(cmd, profileId);
     if (unproven) { return { why: unproven }; }
     return { as: 'staff' };
+  }
+
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
   }
 
   /* The building and its hold, as the staff log and the staff member read them. */
@@ -1965,7 +2063,7 @@
       line.left = DOOR_MEMORY_MS - since;
       // By plugin (#6245): the owner's script finds each in its own game.
       line.d.push(cellDoor);
-    } else if (building && !isPublicDungeon(keyBuilding(building))) {
+    } else if (building && !nobodysPlace(keyBuilding(building))) {
       // At a public dungeon's door, the base behind it (#9587); the doors under the line stay the ones here.
       var keyed = keyBuilding(building);
       var held = holderOf(keyed);
@@ -2088,8 +2186,9 @@
                            'the server knows which one it is.');
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var held = holderOf(building);
@@ -2237,7 +2336,12 @@
     evict, and it goes in the staff log.
   */
   function grant(parts, actorId, profileId, toProfile, cmd) {
-    var building = here(actorId);
+    // The one picked on the Steward's Door page, or the door just opened.
+    var building = parts && parts[3] ? String(parts[3]) : here(actorId);
+    if (parts && parts[3] && !settledByName(profileId, building)) {
+      toProfile(profileId, 'Only its hold\'s Steward or staff may grant that building.');
+      return true;
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -2247,14 +2351,15 @@
       toProfile(profileId, how.why);
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Pick somebody in the world on Door, under Office in the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -2422,6 +2527,17 @@
       return true;
     } catch (e) {
       plog('could not', on ? 'lock' : 'unlock', desc + ':', e);
+      return false;
+    }
+  }
+
+  /* How hard one door's lock is to open, in the game's own levels. Answers whether the server took it. */
+  function setLockLevel(desc, level) {
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'SetLockLevel', { type: 'form', desc: desc }, [level]);
+      return true;
+    } catch (e) {
+      plog('could not set the lock level of', desc + ':', e);
       return false;
     }
   }
@@ -2916,7 +3032,7 @@
     var own = [];
     if (!profileId) { return own; }
     for (var h in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, h) || isPublicDungeon(h)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, h) || nobodysPlace(h)) { continue; }
       var held = holderOf(h);
       // A faction's base is its people's too (#8110). See A FACTION'S BASE.
       if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
@@ -4058,8 +4174,7 @@
     if(!boardRuleAllowed(pid))return null;
     return LEDGER_HOLDS.filter(h=>Object.prototype.hasOwnProperty.call(boards,h)).map(function(hold){
       return {hold:hold,name:boards[hold].where||hold,rows:BOARD_FEE_KINDS.map(function(kind){
-        var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
-        return {kind:kind,amount:boardFee(hold,kind,def),deleted:boardDeletedShare(hold,kind)};
+        return {kind:kind,amount:boardFeeNow(hold,kind),deleted:boardDeletedShare(hold,kind)};
       })};
     });
   }
@@ -4071,6 +4186,10 @@
     boardFeeShares=Object.assign({},oldShares,{[hold]:Object.assign({},oldShares[hold],{[kind]:deleted})});
     if(save(true))return true;
     boardFees=oldFees;boardFeeShares=oldShares;return false;
+  }
+  function boardFeeNow(hold,kind){
+    var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
+    return boardFee(hold,kind,def);
   }
   function boardFee(hold, type, fallback) {
     var value = boardFees[hold] && boardFees[hold][type];
@@ -5329,7 +5448,7 @@
   function rentDue() {
     var out = [];
     for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || nobodysPlace(b)) { continue; }
       if (countRent(claims[b], Date.now())) { out.push(b); }
     }
     if (out.length) { save(); }
@@ -5395,7 +5514,7 @@
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building,settled) {
+  function rentOwing(building,settled,viewer) {
     if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
@@ -5408,6 +5527,7 @@
       if (mineToo) { mineToo.owed += list[i].owed; continue; }
       out.push({ pid: list[i].by, name: list[i].name, owed: list[i].owed, holds: !!held && held.by === list[i].by });
     }
+    if (viewer) out.forEach(function (row) { row.mine = ownRent(viewer, row.pid); });
     return out;
   }
 
@@ -5435,6 +5555,11 @@
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0];
     if (!row) {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
+      return true;
+    }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
       return true;
     }
     if (n > row.owed) {
@@ -5479,24 +5604,26 @@
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on Door, under Office in the Esc menu, within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId), reason='', remoteStaff=false;
     if (parts[1]==='building') {
-      if (!isStaffHere(profileId) || !(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[2])||Object.prototype.hasOwnProperty.call(claims,parts[2])||Object.prototype.hasOwnProperty.call(arrears,parts[2]))) {
-        toProfile(profileId,'Only staff may settle a building by its ID.'); return true;
+      // One picked from the list: the Steward's Door page, or staff's Rents page, which always gives a reason.
+      var tail=parts.slice(3), by=settledByName(profileId,parts[2]);
+      reason=tail[0]==='paid'?'':tail.slice(1).join(' ').trim().slice(0,300);
+      remoteStaff=by==='staff'||(!!reason&&isStaffHere(profileId));
+      if (!by) {
+        toProfile(profileId,'Only its hold\'s Steward or staff may settle that building.'); return true;
       }
-      var proof=g.__thornswoodStaff;
-      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
-      if(unproven){toProfile(profileId,unproven);return true;}
-      remoteStaff=true; building=parts[2];
-      var tail=parts.slice(3);
-      if(tail[0]==='paid') {parts=[parts[0]].concat(tail);} else {
-        reason=tail.slice(1).join(' ').trim().slice(0,300);
-        if(!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
-        parts=[parts[0],tail[0]];
+      if(remoteStaff){
+        var proof=g.__thornswoodStaff;
+        var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+        if(unproven){toProfile(profileId,unproven);return true;}
+        if(tail[0]!=='paid'&&!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
       }
+      building=parts[2];
+      parts=[parts[0]].concat(tail[0]==='paid'?tail:[tail[0]]);
     }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
@@ -5537,6 +5664,11 @@
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -7358,7 +7490,7 @@
     }
     if (!isStewardOf(profileId, hold) && !staff) {
       toProfile(profileId, 'That is ' + ((boards[hold] && boards[hold].where) || hold) +
-                '\'s board. Its Steward or its Jarl moves it.');
+                '\'s board. Its Steward or its ' + seatTitle(hold) + ' moves it.');
       return true;
     }
     if(staff){
@@ -7391,7 +7523,7 @@
     var face = null;
     try { var ang = mp.get(actorId, 'angle'); face = ang ? Number(ang[2]) : null; } catch (e) { face = null; }
     boards[hold] = { cell: cell, pos: [pos[0], pos[1], pos[2]],
-                     where: (was && was.where) || hold, placed: Date.now() };
+                     where: (was && was.where) || hold, placed: Date.now(), placedBy: staff ? 'staff' : personName(actorId) };
     if (face !== null && isFinite(face)) { boards[hold].facing = (((face + (Number(rotation) || 0)) % 360) + 360) % 360; }
     if (was && was.ref) { boards[hold].ref = was.ref; }
     if (was && was.boxRef) { boards[hold].boxRef = was.boxRef; }
@@ -7682,6 +7814,30 @@
   */
   var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
+  // #4302. On Dev only, stand these on the same floor as the tabletop
+  // enchanter in QASmoke. Keep their ids with the workstations so that a
+  // reload does not renew an exhausted seam, an empty plot or a fishing spot.
+  var roomStations = {};
+  try {
+    if (String((mp.getServerSettings() || {}).thornswoodServer || '').trim().toLowerCase() === 'dev') {
+      var roomStation = function (base, kind, x, y) {
+        return { base: base, kind: kind, beside: '101972:Skyrim.esm', cell: '32ae7:Skyrim.esm',
+                 pos: [x, y, 6976], angle: 0 };
+      };
+      roomStations.roomIron = roomStation('10dcc9:Skyrim.esm', 'iron seam', 448, 2048);
+      roomStations.roomLeek = roomStation('bb952:Skyrim.esm', 'leek', 1216, 2048);
+      roomStations.roomFishing = roomStation('806:ccBGSSSE001-Fish.esm', 'fishing supplies', 2048, 2048);
+      // One plot per field crop. The apple trees are wider than the aisle.
+      roomStations.roomCabbage = roomStation('bcf48:Skyrim.esm', 'cabbage', 448, 2304);
+      roomStations.roomPotato = roomStation('bcf47:Skyrim.esm', 'potato', 448, 1792);
+      roomStations.roomGourd = roomStation('be3e6:Skyrim.esm', 'gourd', 832, 1792);
+      roomStations.roomCarrot = roomStation('2493d:JKs Skyrim.esp', 'carrot', 832, 2352);
+      roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
+      roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
+      roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);
+    }
+  } catch (e) { plog('stations: could not read the Dev setting:', e); }
+
   function benchBookPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'benches.json');
@@ -7691,7 +7847,7 @@
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS, roomStations];
     for (var t = 0; t < tables.length; t++) {
       for (var site in tables[t]) {
         if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
@@ -7749,7 +7905,7 @@
 
   /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
   function standStation(site) {
-    var s = STATIONS_THE_SERVER_STANDS[site];
+    var s = roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
     if (!s) { return false; }
     var nextTo = 0;
     try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
@@ -7791,6 +7947,7 @@
       if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
       standStation(station);
     }
+    Object.keys(roomStations).forEach(standStation);
   }
 
   /*
@@ -8581,16 +8738,16 @@
     var standing = boardHere(actorId);
 
     if (arg === 'fees') {
-      // Every fee on the Board fees page, in BOARD_FEE_KINDS' order.
+      // Every fee of a hold's board, in BOARD_FEE_KINDS' order: from the board's own page, or Notice board under Office in the Esc menu.
       var feeHold = String(parts[2] || '').toLowerCase(), amounts = String(parts[3] || '').split(',');
-      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) || amounts.length !== BOARD_FEE_KINDS.length ||
+      if (!Object.prototype.hasOwnProperty.call(boards, feeHold) || !isStewardOf(profileId, feeHold) || amounts.length !== BOARD_FEE_KINDS.length ||
           !amounts.every(function (word) { return /^\d{1,7}$/.test(word) && Number(word) <= 1000000; })) {
-        toProfile(profileId, 'A Steward sets whole fees, up to 1,000,000 gold, at their own board.'); return true;
+        toProfile(profileId, 'A Steward sets whole fees, up to 1,000,000 gold, for their own hold\'s board.'); return true;
       }
-      if (!boardFees[standing]) boardFees[standing] = {};
-      var oldFees = Object.assign({}, boardFees[standing]);
-      BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[standing][type] = Number(amounts[i]); });
-      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
+      if (!boardFees[feeHold]) boardFees[feeHold] = {};
+      var oldFees = Object.assign({}, boardFees[feeHold]);
+      BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[feeHold][type] = Number(amounts[i]); });
+      if (!save(true)) { boardFees[feeHold] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
       toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
@@ -8621,7 +8778,7 @@
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
+        toProfile(profileId, 'Move a board on Notice board, under Office in the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
@@ -9070,7 +9227,7 @@
       if (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId)) {
         return guardTakedown(hold, at, n, actorId, profileId, toProfile);
       }
-      toProfile(profileId, 'Only a guard of ' + hold + ' or its Jarl takes a wanted poster down.');
+      toProfile(profileId, 'Only a guard of ' + hold + ' or its ' + seatTitle(hold) + ' takes a wanted poster down.');
       return true;
     }
     /*
@@ -9153,7 +9310,7 @@
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
     var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId, hold) ? 'jarl' : isStewardOf(profileId, hold) ? 'steward' : isCourtOf(profileId, hold) ? 'court' : 'staff';
-    var byWhom = { guard: 'a guard', jarl: 'the Jarl', steward: 'a Steward', court: 'the court', staff: 'staff' }[how];
+    var byWhom = { guard: 'a guard', jarl: 'the ' + seatTitle(hold), steward: 'a Steward', court: 'the court', staff: 'staff' }[how];
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -10475,7 +10632,7 @@
     takedown(hold, at, profileId);
     var later = owed ? ' when they are next in the world' : '';
     var fee = 'The fee is not refunded.';
-    var office = how === 'guard' ? 'a guard' : (how === 'jarl' ? 'the Jarl' : 'a steward');
+    var office = how === 'guard' ? 'a guard' : (how === 'jarl' ? 'the ' + seatTitle(hold) : 'a steward');
     plog(how === 'drop' ? (n.takenName || 'the hauler') + ' dropped' : (how === 'own' ? n.name : office) + ' took down',
          'a haul to', n.dest, 'in', hold, 'and', pay, owed ? 'is held for' : 'went back to', n.name);
     if (how === 'own') {
@@ -10697,7 +10854,7 @@
   */
   function officeRole(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
-    if (office === 'jarl') { return 'Jarl of ' + town; }
+    if (office === 'jarl') { return seatTitle(hold) + ' of ' + town; }
     if (office === 'court') { return town + ' Court'; }
     if (office === 'steward') { return 'Steward of ' + town; }
     return 'Guard of ' + town;
@@ -10737,13 +10894,13 @@
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Choose the office on Your office, under Office in the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
     if (rolesOfProfile(profileId)[office].indexOf(hold) === -1) {
       toProfile(profileId, office === 'jarl' && jarlClashOf(profileId).indexOf(hold) !== -1
-        ? 'Two Discord accounts hold the ' + role + ' role, so neither acts as Jarl until staff fix it. Staff have been told.'
+        ? 'Two Discord accounts hold the ' + role + ' role, so neither acts as ' + seatTitle(hold) + ' until staff fix it. Staff have been told.'
         : 'Your account does not hold the ' + role + ' role in Discord.');
       return true;
     }
@@ -10755,11 +10912,6 @@
     var had = holdHere(office, hold, profileId, name);
     pushAll();
     officeRedraw(actorId, had ? had.pid : 0);
-    // A guard now: their Prisoner's Cuffs, if they have none (#2573).
-    var cuffsOffice = g.__thornswoodCuffs;
-    if (office === 'guard' && cuffsOffice && cuffsOffice.guardOffice) {
-      try { cuffsOffice.guardOffice(actorId); } catch (e) { plog('law: the cuffs issue for', name, 'failed:', e); }
-    }
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
     toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
@@ -10784,12 +10936,13 @@
     var town = HOLD_TOWN[hold];
     // Staff name them in any hold (Patrick, R239), as they did on the Discord panel this took the place of.
     var asStaff = !isJarlOf(profileId, hold) && isStaffHere(profileId);
-    var giver = asStaff ? 'Staff' : 'The Jarl of ' + town;
+    var seat = officeRole('jarl', hold);
+    var giver = asStaff ? 'Staff' : 'The ' + seat;
     if (!asStaff && !isJarlOf(profileId, hold)) {
       toProfile(profileId, jarlClashOf(profileId).indexOf(hold) !== -1
-        ? 'Two Discord accounts hold the Jarl of ' + town + ' role, so neither acts as Jarl until staff fix it. ' +
+        ? 'Two Discord accounts hold the ' + seat + ' role, so neither acts as ' + seatTitle(hold) + ' until staff fix it. ' +
           'Staff have been told.'
-        : 'Only the Jarl of ' + town + ' or staff give its offices.');
+        : 'Only the ' + seat + ' or staff give its offices.');
       return true;
     }
     var take = arg.charAt(0) === '-';
@@ -10901,6 +11054,7 @@
         keep a claim on, and furniture is the building's;
       - outside a dungeon, a cave or a sewer, whose chests fill again from
         the place's tier for whoever comes next (the dungeon loot block);
+      - not in the room new characters are made in (isCreationRoom);
       - not a trade ship's or a cart stop's crate, which opens its panel;
       - not in a building somebody holds: what is inside a held building
         is its holder's already (#6883), and the holder's own chests need
@@ -10986,11 +11140,13 @@
     return dungeonRooms[String(cell || '').toLowerCase()] === true;
   }
 
-  function isPublicDungeonStorage(cell) {
+  function isPublicDungeonSpace(cell) {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // The Tribune is shared beyond the tier-five door (#10189). It has no
+    // loot tier and the population table lists only interiors, not worlds.
+    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -11000,7 +11156,7 @@
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonSpace(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -11054,7 +11210,11 @@
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
-    if (isPublicDungeonStorage(cell)) {
+    if (isCreationRoom(cell)) {
+      out.why = CREATION_ROOM_CLAIM;
+      return out;
+    }
+    if (isPublicDungeonSpace(cell)) {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -11388,7 +11548,7 @@
     var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
-    if (!ours || isPublicDungeonStorage(at.cell)) {
+    if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
     return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
@@ -11423,6 +11583,46 @@
     if (!kept) { turnLock(desc, false); }
     plog('the chest', desc, 'is a coffer no longer', kept ? 'and its owner\'s storage again' : 'and is unlocked');
     pushAll();
+  }
+
+  /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
   }
 
   /*
@@ -11581,12 +11781,10 @@
     }
     var building = here(actorId);
     if(parts&&parts[1]) {
-      if(!isStaffHere(profileId)||!(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[1])||Object.prototype.hasOwnProperty.call(claims,parts[1]))){
-        toProfile(profileId,'Only staff may end a claim by its ID.');return true;
+      // One picked from the list on the Steward's Door page, or from staff's Claims page. settleAs asks staff for their proof.
+      if(!settledByName(profileId,parts[1])){
+        toProfile(profileId,'Only its hold\'s Steward or staff may end that claim.');return true;
       }
-      var proof=g.__thornswoodStaff;
-      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
-      if(unproven){toProfile(profileId,unproven);return true;}
       building=parts[1];
     }
     if (!building) {
@@ -11610,7 +11808,7 @@
     save();
     claimEnded(building);
     pushAll();
-    if (how.as === 'staff' || (parts&&parts[1])) {
+    if (how.as === 'staff') {
       staffRecord('evict', actorId, profileId, building, held, settleWhere(building));
       toProfile(profileId, 'As staff, you end ' + was + '\'s claim on ' + nameOf(building) +
                 '. What is inside is untouched, and any key they hold still works. It is in the staff log.');
@@ -11646,6 +11844,12 @@
       if (e.worn || e.wornLeft) { row.worn = true; }
       return row;
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  /* The building a press names, for its hold's Steward or for staff, or null when it is neither's to settle. */
+  function settledByName(profileId, id) {
+    var known = [BUILDING_NAME, claims, arrears].some(function (list) { return Object.prototype.hasOwnProperty.call(list, id); });
+    if (!known) { return null; }
+    return !notStewardHere(profileId, id) ? 'steward' : isStaffHere(profileId) ? 'staff' : null;
   }
   /* Where staff who go to it stand: in front of its street door, or just inside when they ask for that. */
   function staffPlace(building, within) {
@@ -11807,18 +12011,19 @@
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
-  function staffRents() {
+  function staffRents(viewer) {
     rentDue();
     var ids = Object.keys(claims).concat(Object.keys(arrears)).filter(function (b, i, all) { return all.indexOf(b) === i; });
     return ids.map(function (b) {
-      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true);
+      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true, viewer);
       if (!c && !owing.length) { return null; }
       var r = c && c.rent;
-      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0,
+      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0, mine: !!c && ownRent(viewer, c.by),
                rent: r ? r.amount : 0, due: r ? r.since + (r.everyDays || 7) * 86400000 : 0, owing: owing };
     }).filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
   }
-  function staffForgive(building, pid) {
+  function staffForgive(building, pid, viewer) {
+    if (ownRent(viewer, pid)) return { ok: false, said: 'Somebody else must forgive your rent.' };
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0], held = holderOf(building);
     if (!row) { return { ok: false, said: 'They owe nothing there now.' }; }
     var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null, owed = held && held.rent ? held.rent.owed : 0;
@@ -11935,7 +12140,14 @@
     return out;
   }
 
-  function officeBuildings(actorId,holds) {
+  /* The place somebody stands in and the way they look, for turning a board before it is set down. */
+  function standsNow(actorId) {
+    try {
+      var turn = mp.get(actorId, 'angle');
+      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
+    } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
+  }
+  function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
@@ -11943,11 +12155,19 @@
       seen[id]=true;
       var hold=holdOfBuilding(id), c=holderOf(id);
       if (holds.indexOf(hold)<0) return;
-      if (isPublicDungeon(id) && !c) return;
+      if (nobodysPlace(id) && !c) return;
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
-        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
-        owing:rentOwing(id,true)});
+        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
+          due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
+    // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
+    var market=g.__thornswoodStalls;
+    if(market&&typeof market.ofHold==='function')holds.forEach(function(hold){market.ofHold(hold).forEach(function(st){
+      var owed=st.by&&st.rent&&st.due<=Date.now()?st.rent:0;
+      rows.push({id:st.id,name:st.place,hold:hold,where:HOLD_TOWN[hold]||hold,current:false,by:st.by,profile:st.profile,rent:st.rent?{amount:st.rent,every:7,owed:owed,due:st.due}:null,
+        owing:owed?[{pid:st.profile,name:st.by,owed:owed,holds:true}]:[],free:!st.by,kind:'stall'});
+    });});
     rows.sort(function(a,b){return Number(b.current)-Number(a.current)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);});
     return rows;
   }
@@ -11987,11 +12207,11 @@
     var byName = function (a, b) {
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : a.pid - b.pid);
     };
-    var where = function (h) { return { hold: h, where: HOLD_TOWN[h] }; };
+    var where = function (h) { return { hold: h, where: HOLD_TOWN[h], seat: seatTitle(h) }; };
 
     var view = { jarls: o.jarl.map(where), clash: clash.map(where), courtOf: o.court.map(where),
                  stewardOf: o.steward.map(where),
-                 guardOf: o.guard.map(function (h) { return { hold: h, where: HOLD_TOWN[h], jail: JAIL_NAME[h] || null }; }),
+                 guardOf: o.guard.map(function (h) { return { hold: h, where: HOLD_TOWN[h], seat: seatTitle(h), jail: JAIL_NAME[h] || null }; }),
                  // The offices this character's account holds that another of
                  // its characters, or none yet, holds (#2551): Hold it here.
                  toHold: toHold.map(function (t) {
@@ -12001,16 +12221,16 @@
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
                  steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
-                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
+                 buildings: keeps.length?officeBuildings(actorId,keeps,pid):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
                  carts: permitted('world') && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
     var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
     if(guardHolds.length)view.jails=guardHolds.map(function(h){
-      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
-      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellLocked(d);
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
         return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
@@ -12019,7 +12239,7 @@
       var data=boxView(actorId,pid,h,'',isStewardOf(pid,h));
       var court=o.court.includes(h)||isStewardOf(pid,h),rent=0;
       if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
-      return {hold:h,where:data.where,rows:data.rows,records:data.records||[],rent:court?rent:null};
+      return {hold:h,where:data.where,rows:data.rows,records:data.records||null,fares:data.fareGroups||[],rent:court?rent:null,gold:court?data.allGold:null};
     });
     // Where the world is, for staff only (#513): the world stage block's staff card.
     var worldStageApi = g['__thornswoodWorldStage'];
@@ -12046,17 +12266,18 @@
       var ours = !!bhold && keeps.indexOf(bhold) !== -1;
       var doorMemory=mp.get(actorId,DOOR_PROPERTY)||{};
       view.door = { id:building,openedAt:Number(doorMemory.at)||0,openedAge:Math.max(0,Date.now()-Number(doorMemory.at)),name: nameOf(building), by: held ? held.name : null,
-                    hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null,
+                    hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null, seat: seatTitle(bhold),
                     ours: ours, staff: staff && !ours,
                     rent: ((ours || staff) && held && held.rent) ? { amount: Number(held.rent.amount) || 0,
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: (ours || staff) ? rentOwing(building) : [] };
+                    // Only officers see debts. Another account handles their own rent (#4866).
+                    owing: (ours || staff) ? rentOwing(building, false, pid) : [],
+                    mine: !!(ours || staff) && !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -12067,8 +12288,13 @@
     for (var h = 0; h < LEDGER_HOLDS.length; h++) {
       var bh = LEDGER_HOLDS[h];
       if (!Object.prototype.hasOwnProperty.call(boards, bh) || keeps.indexOf(bh) === -1) { continue; }
-      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh });
+      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell), facing: Math.round(boardFacing(bh)),
+                         moved: Number(boards[bh].placed) || 0, movedBy: String(boards[bh].placedBy || ''),
+                         fees: BOARD_FEE_KINDS.map(function (kind) { return { kind: kind, amount: boardFeeNow(bh, kind) }; }) });
     }
+    view.stand = standsNow(actorId);
+    // Who in the world a free building may be given to (#6894), not the steward themselves.
+    view.grant = order.filter(function (op) { return op !== pid; }).map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
     return view;
   }
 
@@ -12313,7 +12539,7 @@
     DOOR_PROPERTY: DOOR_PROPERTY,
     claims: function () { return claims; },
     // The hold offices (#2551), every one a Discord role: officeOf is the one place.
-    officeOf: officeOf, officeView: officeView, officeCmd: officeCmd, HOLD_TOWN: HOLD_TOWN,
+    officeOf: officeOf, officeView: officeView, officeCmd: officeCmd, HOLD_TOWN: HOLD_TOWN, seatTitle: seatTitle,
     isJarl: isJarl, isJarlOf: isJarlOf, jarlHoldsOf: jarlHoldsOf, isCourtOf: isCourtOf,
     rolesRead: rolesRead, held: function () { return JSON.parse(JSON.stringify(law.held)); },
     isSteward: isSteward, isStewardOf: isStewardOf, stewardHoldsOf: stewardHoldsOf,
@@ -12351,7 +12577,7 @@
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
@@ -12372,6 +12598,10 @@
     boxOffset: boxOffset, boardAngle: boardAngle,
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
+    roomFishingSpot: function (ref) {
+      var s = roomStations.roomFishing;
+      return !!s && ref === benchRefs.roomFishing && refStands(ref, s.base, s.cell);
+    },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
     standStation: standStation,

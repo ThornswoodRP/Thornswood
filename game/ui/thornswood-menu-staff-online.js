@@ -11,9 +11,9 @@
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el, net = K.net;
-  var COLOURS = {'Jarl': 'gold', 'Steward': 'gold', 'Court': 'gold', 'Guard': 'blue', 'Business Owner': 'violet', 'Faction Leader': 'violet',
+  var COLOURS = {'Jarl': 'gold', 'Councilor': 'gold', 'Steward': 'gold', 'Court': 'gold', 'Guard': 'blue', 'Business Owner': 'violet', 'Faction Leader': 'violet',
     'Trading Company': 'violet', 'New': 'ok', 'Muted': 'bad', 'Frozen': 'bad', 'Owner': 'gold', 'Co-Owner': 'gold', 'Admin': 'gold', 'Gamemaster': 'gold', 'Dev': 'gold'};
-  var OFFICES = ['Jarl', 'Steward', 'Court', 'Guard'];
+  var OFFICES = ['Jarl', 'Councilor', 'Steward', 'Court', 'Guard'];
   var LENGTHS = [['15m', '15 min'], ['30m', '30 min'], ['1h', '1 hour'], ['1d', '1 day']];
 
   function plural(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }

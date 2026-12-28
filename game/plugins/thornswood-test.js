@@ -571,6 +571,7 @@ function faceActor(desc, name, out, up) {
   try { sp.Game.forceFirstPerson(); } catch (e) { log('could not go to first person:', e); }
   pc.setPosition(sx, sy, az + 10);
   facedActor = ac.getFormID() >>> 0;
+  healthSeen.length = 0; // Each approach needs its own baseline, even for the same actor.
   faceMove = { sx: sx, sy: sy, sz: az + 10, heading: Math.atan2(ax - sx, ay - sy) * 180 / Math.PI, stood: '',
                actor: facedActor, up: above,
                note: 'before ' + refName(ac) + ', ' + d + ' units off, it was ' + Math.round(len) + ' units off, health ' +
@@ -1399,6 +1400,29 @@ function answerPasses(a) {
   return a !== undefined && a !== '' && a !== 'false' && a !== 'null' && a !== 'undefined' && a !== '0' && a.charAt(0) !== '!';
 }
 
+let clawSample = '';
+function sampleClaw(step) {
+  const pc = sp.Game.getPlayer();
+  if (!pc || !pc.getRace() || pc.getRace().getFormID() !== 0x13745 ||
+      pc.getEquippedItemType(0) !== 0 || pc.getEquippedItemType(1) !== 0) {
+    fail('Use a Khajiit with both hands empty for the claw check');
+    return;
+  }
+  const state = {};
+  function read(key, fn) {
+    try { state[key] = fn(); } catch (e) { state[key] = null; }
+  }
+  read('IsBeastRace', () => pc.getAnimationVariableBool('IsBeastRace'));
+  read('IsAttacking', () => pc.getAnimationVariableBool('IsAttacking'));
+  read('iState', () => pc.getAnimationVariableInt('iState'));
+  read('Speed', () => Math.round(pc.getAnimationVariableFloat('Speed')));
+  const signature = JSON.stringify([at, state]);
+  if (signature !== clawSample) {
+    clawSample = signature;
+    write({ t: 'claw', i: at, button: step.button, forward: step.forward, state });
+  }
+}
+
 stepAt = Date.now();
 prevAt = stepAt;
 
@@ -1415,6 +1439,10 @@ sp.on('tick', function () {
   if (at >= steps.length) { end(failedTasks.length === 0, tasksNote()); return; }
 
   const s = steps[at] || {};
+  if (s.clawTrace && (s.do === 'click' || s.do === 'watch')) {
+    try { sampleClaw(s); } catch (e) { fail('claw sample: ' + e); }
+    if (failing || finished || steps[at] !== s) { return; }
+  }
   const limit = Number(s.timeout) || TIMEOUT;
   const late = now - stepAt > limit;
 
@@ -1653,7 +1681,8 @@ sp.on('tick', function () {
         const on = seen.filter(function (h) { return facedActor && h.target === facedActor; });
         const mine = healthSeen.filter(function (h) { return h.id === facedActor; });
         const before = mine.filter(function (h) { return h.t < prevAt; }).pop() || null;
-        const after = mine.length ? mine[mine.length - 1] : null;
+        // A lost reference after the click is missing evidence, not zero damage.
+        const after = mine.filter(function (h) { return h.t >= stepAt && h.t > prevAt; }).pop() || null;
         const hp = function (h) { return h ? { hp: Math.round(h.hp * 10) / 10, pct: Math.round(h.pct * 1000) / 10, dead: h.dead } : null; };
         const say = function (h) { return h ? Math.round(h.hp * 10) / 10 + (h.dead ? ' (dead)' : '') : 'unread'; };
         write({ t: 'watch', what: 'hit', did: on.length > 0, value: seen.length, onTarget: on.length, target: hex(facedActor),
@@ -1754,7 +1783,7 @@ sp.on('tick', function () {
         // A click (#9552) goes as { button, hold }: the left button swings
         // or, held, draws and lets fly a bow.
         waitingAsk = ask(s.do, s.do === 'shot' ? String(s.name || ('step-' + at)) :
-          s.do === 'click' ? { button: String(s.button || 'left'), hold: Number(s.hold) || 150 } :
+          s.do === 'click' ? { button: String(s.button || 'left'), hold: Number(s.hold) || 150, forward: s.forward === true } :
           held ? { code: Number(s.code), hold: Number(s.hold) || 120, with: (s.with || []).map(Number) } : Number(s.code));
         return;
       }
