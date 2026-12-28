@@ -137,7 +137,29 @@ $now.dropped = @(@($now.dropped) | Where-Object { $_ -and -not (Test-CollectionN
 $waiting = -not (Get-CollectionChangeSet $now $onNexus).Empty
 
 $q = { param($s) ConvertTo-CollectionJsonString ([string]$s) }
-$dropText = if ($rows.Count) { "[`n" + (@($rows | ForEach-Object { '    { "name": ' + (& $q $_.name) + ', "mod": ' + [long]$_.mod + ', "why": ' + (& $q $_.why) + ' }' }) -join ",`n") + "`n  ]" } else { '[]' }
+# A staged removal can carry a one-time save conversion (#9569). The
+# collection has only the name and reason. Read conversions from the
+# reviewed server record, never from the publication artifact.
+$staged = Read-CollectionRecord (At 'records/collection-dropped.json')
+$swaps = @{}
+foreach ($row in @($staged.dropped)) {
+    if (-not $row -or -not $row.PSObject.Properties['becomes']) { continue }
+    $name = [string]$row.name
+    if ($goneNames -notcontains $name -or $hadPlugin -notcontains $name) { continue }
+    if ($staged.collection -cne $now.collection -or $staged.revision -ne $was -or
+        $staged.version -ne 1 -or $hasPlugin -contains $name -or $swaps.ContainsKey($name) -or
+        $row.becomes -isnot [pscustomobject] -or -not @(Get-CollectionKeys $row.becomes).Count) {
+        Stop-Records "The staged conversion for $name does not match revision $was and its removal. Nothing was written."
+    }
+    $swaps[$name] = $row
+}
+$lines = foreach ($row in $rows) {
+    $swap = $swaps[[string]$row.name]
+    $why = if ($swap) { $swap.why } else { $row.why }
+    $extra = if ($swap) { ', "becomes": ' + ($swap.becomes | ConvertTo-Json -Compress) } else { '' }
+    '    { "name": ' + (& $q $row.name) + ', "mod": ' + [long]$row.mod + ', "why": ' + (& $q $why) + $extra + ' }'
+}
+$dropText = if ($rows.Count) { "[`n" + ($lines -join ",`n") + "`n  ]" } else { '[]' }
 Set-One 'records/collection-dropped.json' "(?m)(?<=^  `"revision`": )$was(?=,)" "$n" "revision $was"
 Set-One 'records/collection-dropped.json' '(?s)(?<=\n  "dropped": )\[.*\](?=\s*\}\s*$)' $dropText 'what is dropped'
 Set-One 'records/collection-page.json' "(?m)(?<=^  `"revision`": )$was(?=,)" "$n" "revision $was"

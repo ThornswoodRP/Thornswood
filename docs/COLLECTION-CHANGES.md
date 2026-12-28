@@ -278,7 +278,13 @@ on), `load-order.json`, the record's `revision`, in 7essxf's numbers, and the
 two pages that name the newest revision. A change merged since and not yet
 published stays in the record. Read the collection page's text again in that
 pull request, and say on [COLLECTION-REVISIONS.md](COLLECTION-REVISIONS.md)
-why the revision was made: the job gives only its counts.
+why the revision was made. The job gives only its counts.
+
+A server can stop loading a plugin before the collection removes it. If the
+current server record gives that plugin a `becomes` exchange, the records
+keep the reviewed exchange and its reason when the published revision
+removes the plugin. A published file cannot add an exchange. The deployment
+applies it only when a server first drops that plugin.
 
 That pull request merges on Patrick's Main card. It changes
 `records/collection.json`, so its merge publishes a change the record already
