@@ -86,6 +86,8 @@ w.run(30000);
 yes('the switch and the fallen member are kept over a restart',
   events().isOn(MARKARTH) && row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 
+// What the record of rewards holds of a member's body is read back at every start.
+yes('and the dungeons still pay after it', w.logged(/rewards unavailable/).length === 0);
 const second = parseInt(state.slots[Object.keys(state.slots).filter(k => k.indexOf(MARKARTH + '/') === 0)[1]], 16) >>> 0;
 w.die(second, ADMIN, null);
 w.moveTo(ADMIN, w.row(second).worldOrCellDesc, w.row(second).pos);
