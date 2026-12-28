@@ -135,11 +135,11 @@
       unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
       mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
-      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
-      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
-      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+      destruction: { name: 'Destruction',  perk: 'overload',  school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
@@ -817,6 +817,7 @@
         assassin           a sneak attack with a dagger deals triple, on top
                            of the game's own sneak attack: three times three
         juggernaut         all heavy pieces: 10% less damage taken
+        stoneskin          an armour spell adds 20 more
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
@@ -871,6 +872,7 @@
       deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
+      stoneskin:  { armourSpellAdd: 20 },
       shieldwall: { blockStopsShots: 1 },
       riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
       lightfingers: { pickpocketWornJewellery: 1 }

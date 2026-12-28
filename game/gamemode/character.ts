@@ -1538,6 +1538,8 @@
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
+      // And Quiet Casting, which every game near has to know of (skill-perks.ts).
+      if (g.__thornswoodPerks) { g.__thornswoodPerks.tellQuiet(actorId, s); }
     }
     return s;
   }
