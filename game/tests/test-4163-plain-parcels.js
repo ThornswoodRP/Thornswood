@@ -158,8 +158,8 @@ check('8. the panel shows retired work with Leave work and no payment or Turn in
   assert.match(html, /<span>Retired work<\/span>/);
   assert.match(html, /No longer offered, and not paid/);
   assert.doesNotMatch(html, /<b>Pays<\/b>|gold/i);
-  assert.match(html, /data-action="return" data-token="3" disabled="">Turn in work/);
-  assert.match(html, /data-action="abandon" data-token="3">Leave work/);
+  assert.match(html, /data-action="return" data-token="3" disabled="">Turn in Work/);
+  assert.match(html, /data-action="abandon" data-token="3">Leave Work/);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

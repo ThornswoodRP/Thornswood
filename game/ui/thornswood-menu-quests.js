@@ -32,34 +32,34 @@
     if(!row||!Array.isArray(row.pos))return;
     var target=row.map||{world:row.cell,name:row.cell,pos:row.pos,landmarks:[],interior:true};
     var layer=el('div','destination-map');layer.id='ts-destination';destinationPanel=layer;
-    layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.60);font:calc(var(--size,15px) + 2px) Georgia,serif;color:#f2e4c5;';
-    var panel=el('section','panel');panel.style.cssText='width:min(720px,calc(var(--sw,100vw)*.88));padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
+    layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:var(--over);font:var(--size,15px)/1.45 var(--font);color:var(--text);';
+    var panel=el('section','panel');panel.style.cssText='width:min(720px,calc(var(--sw,100vw)*.88));position:relative;box-sizing:border-box;padding:24px 26px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 12px 48px rgba(0,0,0,.65);';
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Destination map');
-    var heading=el('h2','',row.title||'Destination');heading.style.cssText='font-size:calc(var(--size,15px) + 10px);margin:0 0 6px;';panel.appendChild(heading);
-    var location=el('div','',String(target.name||target.world));location.style.cssText='color:#c6aa6d;margin-bottom:8px;';panel.appendChild(location);
+    var heading=el('h2','',row.title||'Destination');heading.style.cssText='font:400 calc(var(--size,15px) + 8px) var(--head);color:var(--bright);margin:0 0 6px;';panel.appendChild(heading);
+    var location=el('div','',String(target.name||target.world));location.style.cssText='color:var(--acc);margin-bottom:8px;';panel.appendChild(location);
     panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':''));
-    var grid=el('div');grid.style.cssText='position:relative;height:min(380px,calc(var(--sh,100vh)*.46));margin:16px 0;overflow:hidden;border:1px solid #8d7955;background:repeating-linear-gradient(0deg,transparent 0 39px,#87765344 40px),repeating-linear-gradient(90deg,#16140e 0 39px,#87765344 40px);';
+    var grid=el('div');grid.style.cssText='position:relative;height:min(380px,calc(var(--sh,100vh)*.46));margin:16px 0;overflow:hidden;border:1px solid var(--edge);border-radius:var(--round);background:repeating-linear-gradient(0deg,transparent 0 39px,var(--line2) 40px),repeating-linear-gradient(90deg,var(--field) 0 39px,var(--line2) 40px);';
     panel.appendChild(grid);
     var marks=(target.landmarks||[]).filter(function(m){return m&&Array.isArray(m.pos)&&m.pos.length===2&&m.pos.every(Number.isFinite);});
     var radius=marks.reduce(function(max,m){return Math.max(max,Math.abs(m.pos[0]-target.pos[0]),Math.abs(m.pos[1]-target.pos[1]));},2800)*1.18;
     var scale=1;
     function addPoint(name,x,y,chosen){
       if(x<5||x>95||y<5||y>95)return;
-      var d=el('div','',chosen?'◆ '+name:'• '+name);d.style.cssText='position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--size,15px);color:'+(chosen?'#f4cf83':'#c1b9a3')+';text-shadow:0 1px 4px #000;';grid.appendChild(d);
+      var d=el('div','',chosen?'◆ '+name:'• '+name);d.style.cssText='position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--size,15px);color:'+(chosen?'var(--acc)':'var(--text)')+';';grid.appendChild(d);
     }
     function drawMap(){
       grid.textContent='';
-      var north=el('div','','↑ N');north.style.cssText='position:absolute;top:8px;right:10px;color:#c6aa6d;';grid.appendChild(north);
+      var north=el('div','','↑ N');north.style.cssText='position:absolute;top:8px;right:10px;color:var(--acc);';grid.appendChild(north);
       var width=grid.clientWidth||640,height=grid.clientHeight||380,ratio=height/width;
       function project(pos){return [50+(pos[0]-target.pos[0])*42*ratio*scale/radius,50-(pos[1]-target.pos[1])*42*scale/radius];}
       marks.forEach(function(m){var pt=project(m.pos);addPoint(m.name,pt[0],pt[1],false);});
       var pt=project(target.pos);addPoint(target.entrance||row.title||'Destination',pt[0],pt[1],true);
     }
-    function action(label,run){var button=el('button','',label);button.style.cssText='margin:4px 8px 0 0;padding:8px 14px;background:#33291b;color:#f3e4c1;border:1px solid #b49b66;font:calc(var(--size,15px) + 2px) Georgia,serif;cursor:pointer;';button.onclick=run;panel.appendChild(button);return button;}
+    function action(label,run){var button=el('button','',label);button.style.cssText='margin:4px 8px 0 0;padding:6px 14px;background:var(--btn);color:var(--bright);border:1px solid var(--btnline);border-radius:var(--round);font:var(--size,15px) var(--font);cursor:pointer;';button.onclick=run;panel.appendChild(button);return button;}
     action('−',function(){scale=Math.max(.5,scale/1.5);drawMap();});
     action('+',function(){scale=Math.min(8,scale*1.5);drawMap();});
     action('Center',function(){scale=1;drawMap();});
-    action('Clear marker',function(){mark(row,'map',false);mark(row,'compass',false);closeDestinationMap();});
+    action('Clear Marker',function(){mark(row,'map',false);mark(row,'compass',false);closeDestinationMap();});
     var closeButton=action('Close',closeDestinationMap);
     layer.appendChild(panel);document.body.appendChild(layer);drawMap();
     if(closeButton.focus)closeButton.focus();
@@ -123,7 +123,7 @@
       return [kindOf(r),r.kind,r.title,progress(r),el('span','dim',r.from||''),pays(r),buttons];
     }))):K.none('Nothing taken on'),
     back.length?[K.heading('Handed back'),K.table(['','What','From','Take again in'],back.map(function(r){
-      return [kindOf(r),r.title,r.from||'',K.left(r.waitUntil,'now')];
+      return [kindOf(r),r.title,r.from||'',K.left(r.waitUntil,'Now')];
     }))]:null,
     past.length?[K.heading('Finished'),K.table(['','Kind','What','From','Paid','When','Kept for'],past.map(function(r){
       return [kindOf(r),r.kind,r.title,r.from||'',r.paid?K.number(r.paid):'',K.day(r.at),K.left(r.keptTo,'')];

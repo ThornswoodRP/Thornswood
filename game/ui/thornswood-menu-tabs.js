@@ -110,9 +110,14 @@
     vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':'Rules' })); });
     if (!S.character || S.character.creating) return out;
     out = placed(out);
+    // Written as titles are; a section of Office is a group's own name, which stays as they wrote it.
+    out.forEach(function (t) {
+      t.label = window.thornswoodTheme.title(t.label);
+      if (t.source !== 'group') t.section = window.thornswoodTheme.title(t.section);
+    });
     // Staff opens on a page with all of theirs on it, once there is more than one to pick from.
     var staff = out.filter(function (t) { return t.group === 'Staff'; });
-    if (staff.length > 1) out.splice(out.indexOf(staff[0]), 0, {key: K.STAFF_FRONT, label: 'All staff pages', group: 'Staff', section: '', source: 'staff-front', ready: true});
+    if (staff.length > 1) out.splice(out.indexOf(staff[0]), 0, {key: K.STAFF_FRONT, label: 'All Staff Pages', group: 'Staff', section: '', source: 'staff-front', ready: true});
     return out;
   }
 

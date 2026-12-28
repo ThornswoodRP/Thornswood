@@ -75,7 +75,7 @@
     return (v && v.letters) || null;
   }
   function letter(l, open) {
-    return news('', 'A letter from ' + l.from, [l.by ? 'brought by ' + l.by : '', l.parcel ? 'with ' + l.parcel : ''].filter(Boolean).join(' \u00b7 '), l.at,
+    return news('', 'A letter from ' + l.from, [l.by ? 'Brought by ' + l.by : '', l.parcel ? (l.by ? 'with ' : 'With ') + l.parcel : ''].filter(Boolean).join(' \u00b7 '), l.at,
       [K.press(open ? 'Close' : 'Read', function () { net('/board letter' + (open ? '' : ' ' + l.id)); }),
         K.twice('Delete', 'Press again to delete', function () { net('/board forget ' + l.id); })], open && open.text);
   }

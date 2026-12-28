@@ -5,7 +5,7 @@
 // staff's own page. The server's half is test-scenario-office.js.
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings', 'hallboard'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme', 'icons', 'skills', 'party', 'journal', 'help', 'settings', 'hallboard'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -63,13 +63,13 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('an owner has every tab', tabs('book:a') === 'Overview People Roles Prices Coffer Board Events Chat');
   yes('a plain member has only what their role opens', tabs('book:b') === 'People Prices Board Events Chat');
   yes('each is a section under its own name', !!named('The Bee') || !!(menu.openTab('group-book:a-people'), named('The Bee') && named('The Night Hand')));
-  yes('whoever may found one has New group', tabs('new') === 'New group' && !menu.availableTabs().some(function (t) { return t.key === 'staff-groups'; }));
+  yes('whoever may found one has New group', tabs('new') === 'New Group' && !menu.availableTabs().some(function (t) { return t.key === 'staff-groups'; }));
 
   // ---- Overview
   menu.openTab('group-book:a-overview');
   type('Name', 'The Busy Bee'); type('Motto', 'Mead for all');
   yes('the preview follows what is typed', /The Busy Bee/.test(root.querySelector('.g-cols').lastChild.textContent) && /Mead for all/.test(root.querySelector('.g-cols').lastChild.textContent));
-  press('Pick a sigil'); field('Moon').click(); press('Anybody may ask'); press('Save');
+  press('Pick a Sigil'); field('Moon').click(); press('Anybody May Ask'); press('Save');
   yes('Save sends the look, the hall and who is taken', last() === sent('look', 'book:a', { name: 'The Busy Bee', short: '', motto: 'Mead for all', letter: 'B', sigil: 'moon',
     colours: ['#d9b25f', '#8a6a34', '#1b1408'], hall: 'c1', taking: 'ask' }));
   press('Disband');
@@ -79,15 +79,15 @@ const expression = C.readText + ';(' + (function (sources) {
   // ---- the logo's picture
   var PIC = 'data:image/webp;base64,UklGRg==', pics = function () { return root.querySelectorAll('.g-logo img').length; };
   view([bee({ logo: { state: '', has: false } })]); menu.openTab('group-book:a-overview');
-  yes('with no picture there is one button, and the letter is the logo', !!named('Send a picture') && !named('Send another') && !named('Remove') && pics() === 0);
-  press('Send a picture');
+  yes('with no picture there is one button, and the letter is the logo', !!named('Send a Picture') && !named('Send Another') && !named('Remove') && pics() === 0);
+  press('Send a Picture');
   yes('it asks the server', last() === sent('logo', 'book:a'));
   view([bee({ logo: { state: 'asked', has: false } })]);
   yes('then it says where the picture goes', /Send it with \/logo in Discord/.test(root.textContent) && !!named('Remove'));
   view([bee({ logo: { state: 'sent', has: false } })]);
   yes('and that staff have it', /Staff have it/.test(root.textContent));
   view([bee({ logo: { state: 'refused', has: false } })]);
-  yes('or refused it, and it can be sent again', /Staff refused it/.test(root.textContent) && !!named('Send another') && !named('Remove'));
+  yes('or refused it, and it can be sent again', /Staff refused it/.test(root.textContent) && !!named('Send Another') && !named('Remove'));
   view([bee({ logo: { state: '', has: true } })]);
   type('Motto', 'Kept'); menu.setLogos({ 'book:a': PIC });
   yes('an approved picture is the logo everywhere on the page, and nothing typed is lost', pics() === 2 && field('Motto').value === 'Kept' && root.querySelector('.g-logo img').src === PIC);
@@ -100,13 +100,13 @@ const expression = C.readText + ';(' + (function (sources) {
   // ---- People
   view([bee(), guild], { business: true });
   menu.openTab('group-book:a-people');
-  press('Invite somebody near you'); press('Sera <x>');
+  press('Invite Somebody Near You'); press('Sera <X>');
   yes('Invite sends the person near by their id', last() === sent('invite', 'book:a', 'ff000004'));
   type('Role of Bjorn', 'Clerk');
   yes('a role is picked from a list', last() === sent('role', 'book:a', 42, 'Clerk'));
   press('Remove'); agree();
   yes('Remove asks first, then sends the person', last() === sent('remove', 'book:a', 42));
-  press('Take back');
+  press('Take Back');
   yes('an invite can be taken back', last() === sent('unask', 'book:a', 44));
   yes('an owner has no Leave and no Remove beside them', !named('Leave') && all('table')[0].querySelectorAll('button').length === 1);
 
@@ -116,7 +116,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('a permission switched on is added to the role', last() === sent('perms', 'book:a', 'Clerk', ['Read', 'Prices', 'Gold']));
   field('Member, Speak').click();
   yes('one switched off is taken out', last() === sent('perms', 'book:a', 'Member', ['Read']));
-  press('New role'); type('Name of the role', 'Runner'); press('Make it');
+  press('New Role'); type('Name of the role', 'Runner'); press('Make It');
   yes('New role sends its name', last() === sent('newrole', 'book:a', 'Runner'));
   press('Rename'); type('Name of the role', 'Scribe'); press('Rename', '.g-form button');
   yes('Rename sends both names', last() === sent('renamerole', 'book:a', 'Clerk', 'Scribe'));
@@ -156,13 +156,13 @@ const expression = C.readText + ';(' + (function (sources) {
   type('We buy Mead at', '1.5'); before = lines.length; press('Save');
   yes('part of a gold is refused before it is sent', lines.length === before && /whole number/.test(root.textContent));
   type('We buy Mead at', '5');
-  press('Add a line'); type('Item', 'Wax'); type('We buy at', '3'); press('Add');
+  press('Add a Line'); type('Item', 'Wax'); type('We buy at', '3'); press('Add');
   yes('a line may have one price', last() === sent('price', 'book:a', 'Wax', '3', '-'));
-  yes('the list is handed in only at a board', named('Submit at a hold\'s box').disabled);
-  view([bee({ atBoard: true })]); press('Submit at a hold\'s box');
+  yes('the list is handed in only at a board', named('Submit at a Hold\'s Box').disabled);
+  view([bee({ atBoard: true })]); press('Submit at a Hold\'s Box');
   yes('at one it is', last() === sent('submit', 'book:a'));
   view([bee({ frozen: true, atBoard: true })]);
-  yes('while it is frozen the prices are only read, and the page says why', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen, the owner no longer holds Business Owner/.test(root.textContent));
+  yes('while it is frozen the prices are only read, and the page says why', !named('Save') && !named('Add a Line') && !root.querySelector('.g-t input') && /frozen, the owner no longer holds Business Owner/.test(root.textContent));
   menu.openTab('group-book:a-overview');
   yes('and so does Overview, where the owner lands', /Frozen, the owner no longer holds Business Owner/.test(root.textContent));
   menu.openTab('group-book:a-prices');
@@ -171,35 +171,35 @@ const expression = C.readText + ';(' + (function (sources) {
   view([bee()]);
   menu.openTab('group-book:a-coffer');
   yes('the coffer shows its gold and what went missing, with nobody named', /1,440 gold/.test(root.textContent) && /Gold missing-60/.test(root.textContent.replace(/\s+/g, ' ')));
-  press('Pay in'); type('How much gold', '50'); press('Pay in', '.g-form button');
-  yes('Pay in', last() === sent('payin', 'book:a', 50));
-  press('Take out'); type('How much gold', '20'); press('Take out', '.g-form button');
-  yes('Take out', last() === sent('takeout', 'book:a', 20));
-  press('Pay out'); type('How much gold', '30'); press('Pay out', '.g-form button');
+  press('Pay In'); type('How much gold', '50'); press('Pay In', '.g-form button');
+  yes('Pay In', last() === sent('payin', 'book:a', 50));
+  press('Take Out'); type('How much gold', '20'); press('Take Out', '.g-form button');
+  yes('Take Out', last() === sent('takeout', 'book:a', 20));
+  press('Pay Out'); type('How much gold', '30'); press('Pay Out', '.g-form button');
   yes('Pay out names who is paid', last() === sent('payout', 'book:a', 42, 30));
-  press('Pay in'); type('How much gold', '0'); before = lines.length; press('Pay in', '.g-form button');
+  press('Pay In'); type('How much gold', '0'); before = lines.length; press('Pay In', '.g-form button');
   yes('no gold sends nothing', lines.length === before);
   var away = bee(); away.coffer.here = false; view([away]);
-  yes('away from the chest there is nothing to press but the chest itself', !named('Pay in') && !named('Take out') && !named('Pay out') && /1,440 gold/.test(root.textContent));
+  yes('away from the chest there is nothing to press but the chest itself', !named('Pay In') && !named('Take Out') && !named('Pay Out') && /1,440 gold/.test(root.textContent));
 
   // ---- Board
   menu.openTab('group-book:a-board');
-  press('Pin a note'); type('Title', 'Dues'); type('What it says', 'Fifty a week');
+  press('Pin a Note'); type('Title', 'Dues'); type('What it says', 'Fifty a week');
   yes('the hall\'s board is ticked to begin with', field('On the board in the hall too').getAttribute('aria-checked') === 'true');
-  field('On the board in the hall too').click(); press('Pin it');
+  field('On the board in the hall too').click(); press('Pin It');
   yes('Pin it sends the note and the tick', last() === sent('pin', 'book:a', 'Dues', 'Fifty a week', false));
-  press('Take down'); agree();
+  press('Take Down'); agree();
   yes('Take down asks first', last() === sent('unpin', 'book:a', 'n1'));
   view([bee({ hallBoard: { up: false, here: false } })]);
-  yes('the hall board goes up only from inside the hall', named('Put the hall board here').disabled && !named('Take the hall board down'));
-  view([bee({ hallBoard: { up: false, here: true } })]); press('Put the hall board here');
+  yes('the hall board goes up only from inside the hall', named('Put the Hall Board Here').disabled && !named('Take the Hall Board Down'));
+  view([bee({ hallBoard: { up: false, here: true } })]); press('Put the Hall Board Here');
   yes('and from there it is one press', last() === sent('hang', 'book:a'));
-  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the hall board here');
+  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the Hall Board Here');
   yes('one that is up is moved', last() === sent('hang', 'book:a'));
-  press('Take the hall board down'); agree();
+  press('Take the Hall Board Down'); agree();
   yes('or taken down, asked first', last() === sent('unhang', 'book:a'));
   view([bee({ hall: '', hallBoard: { up: false, here: false } })]);
-  yes('with no hall there is no button for it', !named('Put the hall board here'));
+  yes('with no hall there is no button for it', !named('Put the Hall Board Here'));
   view([bee()]);
   // The board itself, as anybody reads it.
   var hall = window.thornswoodHallBoard, told = [];
@@ -221,10 +221,10 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('only the group\'s events are here', /Tasting/.test(root.querySelector('.g-t').textContent) && !/Fair/.test(root.querySelector('.g-t').textContent));
   press('Going');
   yes('Going signs up', last() === '/event-v1 ["signup","e1",3]');
-  press('New event'); type('Event', 'Hunt'); type('Where', 'Falkreath'); type('What happens', 'We hunt');
+  press('New Event'); type('Event', 'Hunt'); type('Where', 'Falkreath'); type('What happens', 'We hunt');
   var at = new Date(now + 48 * H); at.setSeconds(0, 0);
   type('When', new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
-  press('Only the group'); press('Send to staff');
+  press('Only the Group'); press('Send to Staff');
   yes('a group\'s event names its group and who may see it', last() === '/event-v1 ' + JSON.stringify(['create', { group: 'book:a', only: true, title: 'Hunt', place: 'Falkreath', details: 'We hunt', when: at.getTime(), until: at.getTime() + 2 * H, gold: 0, places: 80 }]));
 
   // ---- Chat, and a view that arrives while somebody types
@@ -244,24 +244,24 @@ const expression = C.readText + ';(' + (function (sources) {
   view([bee()], { business: true });
   menu.availableTabs().filter(function (t) { return t.key.indexOf('group-') === 0; }).forEach(function (t) {
     menu.openTab(t.key);
-    ['Add a line', 'New role', 'Pin a note', 'New event'].forEach(function (b) { if (named(b)) press(b); });
+    ['Add a Line', 'New Role', 'Pin a Note', 'New Event'].forEach(function (b) { if (named(b)) press(b); });
     yes(t.label + ' names every box and list on it', all('input, textarea, select').every(function (b) { return b.getAttribute('aria-label') || b.closest('label'); }));
   });
 
   // ---- a member leaves
   view([guild]); menu.openTab('group-book:b-people'); press('Leave'); agree();
   yes('a member leaves from their own line', last() === sent('leave', 'book:b'));
-  yes('and has nothing else to press there', !named('Remove') && !named('Invite somebody near you') && !root.querySelector('.g-t select'));
+  yes('and has nothing else to press there', !named('Remove') && !named('Invite Somebody Near You') && !root.querySelector('.g-t select'));
 
   // ---- New group
   view([], { business: true, faction: true }); menu.openTab('group-new');
-  type('Name', 'Third House'); press('Faction'); press('Start it');
+  type('Name', 'Third House'); press('Faction'); press('Start It');
   yes('New group sends its kind and name', last() === '/group-v1 ["found","faction","Third House"]');
 
   // ---- staff
   view([bee({ staff: true, owner: false })], {}); menu.openTab('staff-groups');
   yes('staff have the list under Staff, not an Office of their own', !tabs('book:a') && /The Bee/.test(root.querySelector('.g-t').textContent));
-  press('Open'); press('People', '.g-chip'); press('Make owner'); agree();
+  press('Open'); press('People', '.g-chip'); press('Make Owner'); agree();
   yes('and hand a business on from it', last() === sent('hand', 'book:a', 42));
   return results;
 }).toString() + ')(' + JSON.stringify(scripts) + ')';

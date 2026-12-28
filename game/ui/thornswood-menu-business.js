@@ -145,7 +145,7 @@
       } else if (row.canRemove && !p.owner && p.pid !== me) {
         tools.push(button('Remove', 'small bad', function () { K.confirmChoice('Remove ' + p.name, 'They are out of ' + row.name + ' at once.', function () { G.send('remove', row, p.pid); }); }));
       }
-      return [p.name, String(p.pid), role, p.on ? el('span', 'g-ok', 'here') : el('span', 'g-faint', G.ago(p.left)), tools];
+      return [p.name, String(p.pid), role, p.on ? el('span', 'g-ok', 'Here') : el('span', 'g-faint', G.ago(p.left)), tools];
     })));
     if (row.asked && row.asked.length) {
       var asked = G.heading('Asked'); 
@@ -302,7 +302,7 @@
       if (source === 'court-staff') {
         S.elBody.appendChild(table(['Court', 'Jarl', 'Guards', 'On shift', ''], all.map(function (r) {
           var jarls = r.seats[0].held.map(function (h) { return h.name; });
-          return [r.where, jarls.length ? jarls.join(', ') : el('span', 'g-dim', 'empty'), String(r.guards.length), String(r.guards.filter(function (g) { return g.since; }).length),
+          return [r.where, jarls.length ? jarls.join(', ') : el('span', 'g-dim', 'Empty'), String(r.guards.length), String(r.guards.filter(function (g) { return g.since; }).length),
             button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
         })));
         return;

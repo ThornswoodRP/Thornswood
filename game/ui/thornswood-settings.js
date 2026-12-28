@@ -47,7 +47,7 @@
   var surely = false;      // Put every key back was pressed once
   var colourOpen = '';     // the colour whose sliders are out, or ''
 
-  var TABS = [['keys', 'Keys'], ['panels', 'Panel keys'], ['look', 'Look'], ['chat', 'Chat'], ['voice', 'Voice'],
+  var TABS = [['keys', 'Keys'], ['panels', 'Panel Keys'], ['look', 'Look'], ['chat', 'Chat'], ['voice', 'Voice'],
               ['screen', 'Screen'], ['connection', 'Connection']];
 
   /*
@@ -117,7 +117,7 @@
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n > 0)) { return 'not set'; }   // no key has code 0 or below (#8518)
+    if (!(n > 0)) { return 'Not set'; }   // no key has code 0 or below (#8518)
     var base = n % 1024;
     return (n & 2048 ? 'Ctrl+' : '') + (n & 4096 ? 'Alt+' : '') + (n & 1024 ? 'Shift+' : '') + (DIK[base] || ('code ' + base));
   }
@@ -182,7 +182,7 @@
 
   // -- the pieces a page is made of
   function button(words, does, what, cls, more) {
-    return '<button type="button" class="tsbtn small' + (cls ? ' ' + cls : '') + '" data-do="' + does + '" data-what="' + esc(what) + '"' + (more || '') + '>' + esc(words) + '</button>';
+    return '<button type="button" class="tsbtn small' + (cls ? ' ' + cls : '') + '" data-do="' + does + '" data-what="' + esc(what) + '"' + (more || '') + '>' + esc(window.thornswoodTheme.title(words)) + '</button>';
   }
   /* The same, as tall as a field, for the bar under a table. */
   function large(words, does, what, cls) { return button(words, does, what, cls).replace('tsbtn small', 'tsbtn'); }
@@ -213,7 +213,7 @@
   function chips(name, options, value) {
     return '<div class="chips">' + options.map(function (o) {
       var on = String(o[0]) === String(value);
-      return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-do="set" data-what="' + esc(name + ' ' + o[0]) + '">' + esc(o[1]) + '</button>';
+      return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-do="set" data-what="' + esc(name + ' ' + o[0]) + '">' + esc(window.thornswoodTheme.title(o[1])) + '</button>';
     }).join('') + '</div>';
   }
 
@@ -228,7 +228,7 @@
     var second = /_1$/.test(first) ? first.replace(/_1$/, '_2') : first + '2';
     return '<tr><td>' + esc(label) + '</td>' + place(first, codes[0]) + (one ? '<td></td>' : place(second, codes[1])) + '</tr>';
   }
-  function heading(words) { return '<tr><td colspan="3" class="part"><h4>' + esc(words) + '</h4></td></tr>'; }
+  function heading(words) { return '<tr><td colspan="3" class="part"><h4>' + esc(window.thornswoodTheme.title(words)) + '</h4></td></tr>'; }
   function codesOf(name) { return state.keys[name] || [0, 0]; }
   function ourRow(r) { return keyRow(r[1], r[0], codesOf(r[0]), r[2]); }
   var KEY_HEAD = ['Action', 'Key', 'Other key'];
@@ -241,7 +241,7 @@
         LOOK_KEYS.map(function (r) { return keyRow(r[1], 'LookAction' + r[0], state.look.keys[r[0]] || [0, 0]); }),
         heading('Doors, furniture and your inventory'), THING_KEYS.map(ourRow), heading('Now and then'), OTHER_KEYS.map(ourRow)), KEY_HEAD) +
       '<div class="bar">' + (surely ? large('Yes, put every key back', 'reset', 'keys', 'bad') + large('Keep them', 'unsure', '') : large('Put every key back', 'sure', '')) + '</div>' +
-      (theirs.length ? '<h4>Set by the server</h4>' + table(theirs.map(function (m) { return row(m[1], esc(nameOf(state.mods[m[0]]))); }), ['Action', 'Key']) : '') +
+      (theirs.length ? '<h4>Set by the Server</h4>' + table(theirs.map(function (m) { return row(m[1], esc(nameOf(state.mods[m[0]]))); }), ['Action', 'Key']) : '') +
       '</div>';
   }
   function menuTabs() {
@@ -266,7 +266,7 @@
   var SIZES = [
     ['Scale', 'TextSize', [[85, 'Small'], [100, 'Normal'], [115, 'Large'], [130, 'Larger'], [150, 'Largest']], function () { return state.textSize; }],
     ['Width', 'MenuWidth', [[980, 'Narrow'], [1180, 'Normal'], [1400, 'Wide'], [1840, 'Full']], function () { return state.menuLook.width; }],
-    ['Height', 'MenuHeight', [[2, 'Short'], [1, 'Three quarters'], [0, 'Full']], function () { return state.menuLook.height; }],
+    ['Height', 'MenuHeight', [[2, 'Short'], [1, 'Three Quarters'], [0, 'Full']], function () { return state.menuLook.height; }],
     ['Font size', 'MenuTextSize', [[13, 'Small'], [15, 'Normal'], [17, 'Large'], [19, 'Largest']], function () { return state.menuLook.text; }]
   ];
   /* A number somebody wrote into Thornswood.ini by hand has a button of its own while it is the one in use. */
@@ -288,9 +288,9 @@
     }).join('') + '</td></tr>';
   }
   function lookPage() {
-    var look = state.menuLook, known = menuTabs(), opens = [['last', 'Last seen']];
+    var look = state.menuLook, known = menuTabs(), opens = [['last', 'Last Seen']];
     var cards = theme.THEMES.map(function (t) { return [t.name, t.values.bg1, t.values.acc, t.values.text, t.id]; });
-    cards.push(['Your own', theme.hex(look.background), theme.hex(look.accent), theme.hex(look.ink), theme.OWN]);
+    cards.push(['Your Own', theme.hex(look.background), theme.hex(look.accent), theme.hex(look.ink), theme.OWN]);
     ['identity', 'online', 'journal', 'inbox'].forEach(function (k) {
       known.forEach(function (t) { if (t.key === k) opens.push([k, t.label]); });
     });
@@ -303,13 +303,13 @@
         '<span class="sample" style="background:' + c[1] + '"><i style="background:' + c[2] + '"></i><i style="background:' + c[3] + '"></i></span><span>' + c[0] + '</span></button>';
     }).join('') + '</div>' +
       '<h4>Size</h4><table class="sizes">' + SIZES.map(sizeRow).join('') + '</table>' +
-      '<h4>Font and shape</h4><table class="four">' +
+      '<h4>Font and Shape</h4><table class="four">' +
       '<tr><td>Font</td><td>' + pick('MenuFont', 'Font', fonts, look.font) + '</td><td>Headings</td><td>' + pick('MenuHead', 'Headings', fonts, look.head) + '</td></tr>' +
       '<tr><td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [7, 'Slight'], [12, 'Round']], look.corners) + '</td>' +
       '<td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 50, (100 - look.opacity) + '%') + '</td></tr></table>' +
       '<h4>Colours</h4>' + table(COLOURS.map(function (c) { return colourRow(c[0], c[1], colourOf(c)); }), null, 'near') + '</div>' +
-      '<div class="col"><h4>Opens at</h4>' + chips('MenuOpens', opens, at).replace(/<\/div>$/, pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>') +
-      '<h4>Uses this look</h4>' + table(theme.PANELS.map(function (p, i) {
+      '<div class="col"><h4>Opens At</h4>' + chips('MenuOpens', opens, at).replace(/<\/div>$/, pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>') +
+      '<h4>Uses This Look</h4>' + table(theme.PANELS.map(function (p, i) {
         var on = !(look.off & (1 << i));
         return flip(p.name, 'MenuLookOff', on).replace(/data-what="[^"]*"/, 'data-what="MenuLookOff ' + (look.off ^ (1 << i)) + '"');
       })) + '<div class="bar">' + large('Back to default', 'reset', 'look') + '</div></div>';
@@ -365,9 +365,9 @@
     rows.push(show('Needs bars', 'set', 'NeedsBars ' + (state.needsBars ? 0 : 1), state.needsBars));
     if (typeof state.partyStrip === 'boolean') rows.push(show('Party strip', 'set', 'PartyStrip ' + (state.partyStrip ? 0 : 1), state.partyStrip));
     if (first) rows.push(show('First steps', 'first', first === 'shown' ? 'hide' : 'show', first === 'shown'));
-    return '<div class="col"><h4>On the screen</h4>' + table(rows) +
+    return '<div class="col"><h4>On the Screen</h4>' + table(rows) +
       '<h4>Camera</h4>' + table([row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, f.value))]) + '</div>' +
-      '<div class="col"><h4>Look prompt rows</h4>' + table(LOOK_KEYS.map(function (r) {
+      '<div class="col"><h4>Look Prompt Rows</h4>' + table(LOOK_KEYS.map(function (r) {
         var on = state.look.visible[r[0]] !== false;
         return show(r[1], 'set', 'LookShow' + r[0] + ' ' + (on ? 0 : 1), on);
       })) + '<div class="bar">' + button('Show every row', 'reset', 'rows') + '</div></div>';
@@ -389,7 +389,7 @@
     } else if (!s || !s.at) panels.push(row('Pauses', '<span class="faint">Measuring</span>'));
     if (s && typeof s.loadMs === 'number') panels.push(row('Loaded in', esc((s.loadMs / 1000).toFixed(1)) + ' s'));
     if (s && typeof s.heapMb === 'number') panels.push(row('Memory', esc(s.heapMb) + ' MB'));
-    return '<div class="col"><h4>The game server</h4>' + table(rows) + '</div><div class="col"><h4>The panels</h4>' + table(panels) + '</div>';
+    return '<div class="col"><h4>The Game Server</h4>' + table(rows) + '</div><div class="col"><h4>The Panels</h4>' + table(panels) + '</div>';
   }
 
   var PAGES = { keys: keysPage, panels: panelsPage, look: lookPage, chat: chatPage, voice: voicePage, screen: screenPage, connection: connectionPage };
@@ -409,7 +409,7 @@
   var R = '#' + ID;
   var CSS = theme.css(R) + '\n' + [
     '{display:none}',
-    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
+    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483110;background:var(--veil)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
     ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:18px 24px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
@@ -437,8 +437,8 @@
     ' td.mixer{height:auto;white-space:normal;padding:8px 10px 12px}', ' .mixer label{display:inline-flex;align-items:center;gap:8px;margin:10px 12px 0 0;color:var(--dim)}', ' .mixer input[type=range]{width:74px}',
     ' .said{position:absolute;left:50%;bottom:8px;z-index:3;transform:translateX(-50%);padding:8px 16px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);color:var(--bright)}',
     ' .said:empty{display:none}', ' .said.no{border-color:var(--bad);color:var(--bad)}',
-    ' .over{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(0,0,0,.45)}',
-    ' .ask{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:420px;max-width:100%;padding:18px 20px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
+    ' .over{position:absolute;inset:0;z-index:4;display:grid;place-items:center;border-radius:inherit;background:var(--over)}',
+    ' .ask{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:420px;max-width:100%;padding:24px 26px;border-radius:var(--round);background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
     ' .ask .name{color:var(--bright);font:max(12px,calc(var(--size) + 4px)) var(--head)}'
   ].map(function (line) {
     var at = line.indexOf('{');
@@ -578,7 +578,7 @@
     var pages = TABS.filter(function (t) { return escHost || (t[0] !== 'panels' && t[0] !== 'look'); });
     if (!pages.some(function (t) { return t[0] === tab; })) { tab = 'keys'; }
     put('nav', pages.map(function (t) {
-      return '<button type="button"' + (t[0] === tab ? ' class="on" aria-current="page"' : '') + ' data-do="tab" data-what="' + t[0] + '">' + t[1] + '</button>';
+      return '<button type="button" class="pictured' + (t[0] === tab ? ' on" aria-current="page"' : '"') + ' data-do="tab" data-what="' + t[0] + '">' + window.thornswoodIcons.html('settings-' + t[0]) + t[1] + '</button>';
     }).join(''));
     put('page', PAGES[tab](), tab);
     if (fresh) { root.querySelector('#' + ID + '-page').scrollTop = 0; }
@@ -586,6 +586,7 @@
     said.className = 'said' + (state.bad ? ' no' : '');
     said.textContent = state.said;
     put('taken', takenBox());
+    if (window.thornswoodThorns) window.thornswoodThorns.put(root.querySelector('.ask'), { size: 0.42, foot: false });
   }
   /* In place, so what has the keyboard keeps it (thornswoodDialog.patch). */
   function put(part, html, subject) {
@@ -620,7 +621,7 @@
     function second(r) { return r[1]; }
     TABS.forEach(function (t) { add(t[0], [t[1]]); });
     add('keys', KEYS.concat(LOOK_KEYS, THING_KEYS, OTHER_KEYS).map(second));
-    add('look', ['Theme', 'Font', 'Headings', 'Size', 'Scale', 'Width', 'Height', 'Font size', 'Corners', 'Transparency', 'Colours', 'Opens at', 'Uses this look']);
+    add('look', ['Theme', 'Font', 'Headings', 'Size', 'Scale', 'Width', 'Height', 'Font size', 'Corners', 'Transparency', 'Colours', 'Opens At', 'Uses This Look']);
     add('chat', ['Fade after, seconds']);
     add('voice', ['Push to talk', 'Starts in', 'Your voice as words, speech to text', 'Marks over the head of who is talking']);
     add('screen', ['Names over other people', 'Your own name', 'Needs bars', 'First steps', 'Field of view', 'Look prompt rows']);
