@@ -1,4 +1,4 @@
-// ==== thornswood staff player base rules ====
+// ==== thornswood staff base stats rules ====
 (function () {
   'use strict';
   var g = globalThis;
@@ -13,7 +13,7 @@
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
   var error = '', initialized = false;
-  function log(text, cause) { console.log('[player base rules] ' + text, String(cause || '')); }
+  function log(text, cause) { console.log('[base stats rules] ' + text, String(cause || '')); }
   function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
   function object(obj) { return !!obj && typeof obj === 'object' && !Array.isArray(obj); }
   function nativeReady() {
@@ -49,12 +49,12 @@
       catch (e) { if (e.code !== 'ENOENT') throw e; saved = state; }
       var known = new Set(catalog().races.map(r => r.desc));
       if (!object(saved) || saved.version !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0 || !validRows(saved.rows, known)) {
-        throw Error('Invalid player base revision or descriptor');
+        throw Error('Invalid base stats revision or descriptor');
       }
       mp.setPlayerBaseOverrides(saved.rows);
       state = saved;
     } catch (e) {
-      error = 'Player base settings could not be loaded. Saving is disabled.';
+      error = 'Base stats could not be loaded. Saving is disabled.';
       log(error, e);
     }
   }
@@ -75,15 +75,15 @@
       global: data.global, races: data.races.map(r => ({desc:r.desc, name:r.editorId || r.desc, original:r.original,value:r.value,overrides:r.overrides})) };
   }
   function save(pid, me, revision, edits) {
-    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Player base access is unavailable.'};
+    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Base stats are unavailable.'};
     initialize();
     if (error) return {ok:false, why:error};
     if (revision !== state.revision) return {ok:false, why:'Settings changed. Refresh before saving.'};
     var known = new Set(catalog().races.map(r => r.desc));
-    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid player base changes.'};
+    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid base stats changes.'};
     var next = copy(state), rows = new Map(next.rows.map(r => [r.desc,r.value])), seen = new Set(), changes = [];
     for (var edit of edits) {
-      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid player base change.'};
+      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid base stats change.'};
       var [desc,key,value] = edit, field = activeFields().find(f => f[0] === key), id = JSON.stringify([desc,key]);
       if ((desc !== '*' && !known.has(desc)) || !field || seen.has(id) ||
           (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < field[2] || value > field[3]))) {
@@ -108,7 +108,7 @@
     catch (e) {
       log('Settings write failed', e);
       try { mp.setPlayerBaseOverrides(state.rows); }
-      catch (rollback) { error = 'Player base rollback failed. Saving is disabled.'; log(error, rollback); }
+      catch (rollback) { error = 'Putting the base stats back failed. Saving is disabled.'; log(error, rollback); }
       return {ok:false, why:error || 'The server could not save the settings.'};
     }
     state = next;
@@ -123,4 +123,4 @@
   initialize();
   g.__thornswoodPlayerBaseRules = {view:view,save:save,allowed:allowed};
 })();
-// ==== end thornswood staff player base rules ====
+// ==== end thornswood staff base stats rules ====

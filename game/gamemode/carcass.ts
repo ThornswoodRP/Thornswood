@@ -77,6 +77,8 @@ function createCarcassWork(env) {
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
+    // A werewolf (#5038) stands as big as a troll.
+    WerewolfBeastRace: 5,
     MammothRace: 7,
     // A ghost's remains (#9760) are a person's size: the races of Skyrim's
     // people, which its ghosts are, sit with the bull elk and the horse.

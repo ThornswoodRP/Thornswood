@@ -73,6 +73,10 @@ A ghost's remains are a hunter's too, at expert: the panel works them
 like a body, and they give ectoplasm (Patrick, 22 December 2026, issue
 9760). A ghost nothing can strike never lies as remains.
 
+A dead werewolf is a hunter's too, at expert, and gives a Werewolf
+Pelt (Patrick, 27 December 2026, issue 5038). Nobody else searches
+that body.
+
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
 [mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun

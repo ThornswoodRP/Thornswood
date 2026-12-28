@@ -11,8 +11,13 @@ This page is the character ending, and the wake when it does not.
 
 If nobody agreed, you wake in a temple. That happened. Move on.
 
-The wake is the nearest consecrated door, a temple or a Hall of the
-Dead, chosen one door at a time rather than one city at a time.
+The wake is the temple of the hold you died in, or its Hall of the
+Dead: Whiterun, Solitude, Windhelm, Markarth, Riften and Falkreath
+each have one. Dawnstar, Morthal and Winterhold have neither, so a
+death in their holds wakes at the nearest temple or Hall of the Dead
+door of the rest. While a [world event](world-events.md) holds a city,
+nobody wakes in it: a death in its hold wakes at the nearest door in a
+city that is free, and the death log says `ground=held` (#10494).
 
 A worldspace with coordinates of its own (Solstheim, Blackreach, the
 Soul Cairn, Sovngarde, Apocrypha, the Forgotten Vale, the arena's
@@ -25,10 +30,12 @@ wakes where a death in the hold of the door you came in by would
 (Patrick, 5 Oct): Blackreach come into from the Reach wakes at
 Markarth's temple, the Pit under Windhelm at Windhelm's. The server
 writes that door on your character when you press it, so a relog keeps
-it. Only somebody with no door into that worldspace written down wakes
-in the Temple of Kynareth in Whiterun, the fallback, and the death log
-says why (`own-world-no-door`, or `own-world-no-hold` when no hold was
-known behind the door).
+it. Somebody with no door into that worldspace written down, because
+staff brought them there, wakes in the hold they were last in. Only
+somebody with no hold written down at all wakes in the Temple of
+Kynareth in Whiterun, the fallback, and the death log says why
+(`own-world-no-door`, or `own-world-no-hold` when no hold was known
+behind the door).
 
 A room is in the hold the load order puts it in. A room it puts in
 no hold (a Dawnguard dungeon, a room Thornswood added, a building the

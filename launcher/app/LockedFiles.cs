@@ -21,7 +21,8 @@ namespace Thornswood
     /// Play waits for them (ShellPlay): it fetches what is missing, and does
     /// not start the game while any is still missing, because without them
     /// the bodies are the collection's nude ones and the animations miss the
-    /// behaviour patches. The sync lists them among the release's own files
+    /// behaviour patches. Fix fetches them the same way, by the same Fetch
+    /// (Upkeep, #10587). The sync lists them among the release's own files
     /// (release-files.txt), so the folder counts them as Thornswood's own.
     /// The list itself is LockedList's, which the sync writes.
     ///
@@ -43,6 +44,13 @@ namespace Thornswood
         /// </summary>
         internal static Getter Get = Discord.LockedFile;
         internal static Func<bool> SignedIn = () => Discord.Linked;
+
+        /// <summary>
+        /// Why the last Fetch, Play's or Fix's, left a file out, "" when every
+        /// one was in place, null before the first. Fix's card says it word
+        /// for word (Upkeep, #10587).
+        /// </summary>
+        public static volatile string LastWhy;
 
         static string SeenFile { get { return Path.Combine(Paths.ProfileDir, "locked-seen.txt"); } }
         static string Stage { get { return Path.Combine(Paths.ProfileDir, "Locked"); } }
@@ -108,12 +116,39 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Fetch would ask the site for every one of these paths: the
+        /// list names each, and none is in the game folder with the bytes it
+        /// names. False for no paths.
+        /// </summary>
+        public static bool WouldFetch(ICollection<string> rels)
+        {
+            if (rels.Count == 0) return false;
+            var need = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (LockedList.Entry e in Missing()) need.Add(e.Rel);
+            foreach (string rel in rels) if (!need.Contains(rel)) return false;
+            return true;
+        }
+
+        /// <summary>
         /// Fetches every listed file that is missing or not the bytes the list
         /// names from thornswood.net, checks each, and puts it into the game
         /// folder. "" when every one is in place, otherwise why not, in words
-        /// for the person. The caller holds the game folder (OwnGame.Alone).
+        /// for the person. The one way they are fetched, for Play and for Fix
+        /// (#10587). The caller holds the game folder (OwnGame.Alone).
         /// </summary>
         public static string Fetch(Action<string> log)
+        {
+            string why;
+            try { why = FetchMissing(log); }
+            catch (Exception ex)
+            {
+                why = "Thornswood's animation, body and outfit files could not be fetched (" + Failure.Why("LockedFiles.Fetch", ex) + ").";
+            }
+            LastWhy = why;
+            return why;
+        }
+
+        static string FetchMissing(Action<string> log)
         {
             lock (gate)
             {

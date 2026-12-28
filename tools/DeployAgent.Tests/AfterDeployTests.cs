@@ -84,9 +84,9 @@ public sealed partial class AgentTests
     }
 
     /// <summary>The lines the gate was asked for that are steps after a
-    /// deploy: a dev Deployment also moves the load order and runs the
-    /// parity check through it (Agent.LoadOrder, Agent.Parity).</summary>
-    static List<string> StepLines(FakeGate g) => g.Asked.Where(l => !l.StartsWith(Agent.LoadOrderLine, StringComparison.Ordinal) && l != "Check-ProdParity").ToList();
+    /// deploy: a dev Deployment also runs the parity check through it
+    /// (Agent.Parity).</summary>
+    static List<string> StepLines(FakeGate g) => g.Asked.Where(l => l != "Check-ProdParity").ToList();
 
     JsonObject Published(FakeServer s, long id) => JsonNode.Parse(s.Read(Path.Combine("data", $"deploy-{id}.after.json")))!.AsObject();
 
@@ -106,7 +106,7 @@ public sealed partial class AgentTests
         Assert.StartsWith("build-1: ", (string)gh.Last(id)!["description"]!);
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         // The whole summary is the log's last line; GitHub's description is cut to fit.
-        Assert.Matches("SUCCESS: build-1: .*; load order moved; 1 after-deploy step\\(s\\) ran, 1 in-game check\\(s\\) filed", log);
+        Assert.Matches("SUCCESS: build-1: .*; 1 after-deploy step\\(s\\) ran, 1 in-game check\\(s\\) filed", log);
         Assert.Contains($"after-deploy 5186-gates#1 (#5186): {DevNpcSurvey}", log);
         Assert.Contains("  gate: the verb said something", log);
         Assert.Contains("after-deploy 5186-gates#2: for a person in the game: Walk in at Whiterun's main gate.", log);

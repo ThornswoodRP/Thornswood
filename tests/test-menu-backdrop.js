@@ -506,9 +506,9 @@ if (format === 'BC7_UNORM' && d.length === expect) {
 }
 
 // -------------------------------------------------------- the build script --
-const art = path.join(REPO, 'launcher', 'art', 'thornswood-mainmenu-1535.png');
-yes("Build-Backdrop.py's default picture is launcher\\art\\thornswood-mainmenu-1535.png",
-  /DEFAULT_SRC = REPO \/ "launcher" \/ "art" \/ "thornswood-mainmenu-1535\.png"/.test(build) && fs.existsSync(art));
+const art = path.join(REPO, 'launcher', 'art', 'mainmenu.png');
+yes("Build-Backdrop.py's default picture is launcher\\art\\mainmenu.png",
+  /DEFAULT_SRC = REPO \/ "launcher" \/ "art" \/ "mainmenu\.png"/.test(build) && fs.existsSync(art));
 yes("Build-Backdrop.py writes into game\\menu by default",
   /^MENU = REPO \/ "game" \/ "menu"$/m.test(build) && /^DEFAULT_OUT = MENU \/ "Mainmenuwallpaper\.dds"$/m.test(build) &&
   /^REPO = HERE\.parent\.parent$/m.test(build));

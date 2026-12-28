@@ -151,7 +151,9 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   // #9062: IsLockedBinding and LockLatchBinding, booleans
   // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
   // over a restart. A latch takes only on a door that teleports.
-  'isLocked', 'lockLatch'];
+  'isLocked', 'lockLatch',
+  // OwnerBinding (ThornswoodRP/skymp#369, Thornswood #9080): who owns a reference, as the gamemode says.
+  'owner'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -798,16 +800,18 @@ function world(opts) {
       else observations.delete(owner);
       return true;
     },
+    // ScampServer::HasForm: whether the world holds a form, with nothing thrown for one it does not.
+    hasForm: function (id) { return store.has(id >>> 0); },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
       if (k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
       if (BUILT_IN.indexOf(k) < 0) {
-        if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+        if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
         return customGet(id, k);
       }
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       switch (k) {
         case 'locationalData': return { cellOrWorldDesc: row.worldOrCellDesc, pos: copy(row.pos), rot: copy(row.angle) };
         case 'isOnline': return online.indexOf(id) >= 0;
@@ -823,6 +827,8 @@ function world(opts) {
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
         // ValueAddsBinding (#8416): what was written, {} for none.
         case 'valueAdds': return copy(row.valueAdds || {});
+        // OwnerBinding::Get (#9080): what was set, null when nothing was.
+        case 'owner': return row.owner === undefined ? null : row.owner;
         // HitModsBinding (#9823): what was written, {} for none.
         case 'hitMods': return copy(row.hitMods || {});
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
@@ -833,7 +839,7 @@ function world(opts) {
       godModeFormId(id, k);
       id = id >>> 0;
       const row = store.get(id);
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       saw(id, 'set', k, copy(v));
       if (BUILT_IN.indexOf(k) < 0) {
         if (k.indexOf(PRIVATE) !== 0 && !made.has(k)) { throw new Error('Property \'' + k + '\' doesn\'t exist'); }
@@ -903,6 +909,14 @@ function world(opts) {
           row.valueAdds = out;
           return;
         }
+        case 'owner':
+          // OwnerBinding::Set (#9080): null or undefined gives the load
+          // order's owner back; anything else is read as a uint32
+          // (NapiHelper::ExtractUInt32), which refuses what is not a number.
+          if (v === null || v === undefined) { delete row.owner; return; }
+          if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 0xffffffff) { throw new Error('newValue must be a uint32 integer'); }
+          row.owner = v >>> 0;
+          return;
         case 'hitMods': {
           // HitModsBinding::Set (#9823, HitMods::FromNames): an object of
           // the six names to numbers, written whole; another name, a number
@@ -933,6 +947,12 @@ function world(opts) {
           row.percentages = p;
           return;
         }
+        case 'isDead':
+          // MpActor::SetIsDead(false) goes through Respawn, so onRespawn may
+          // refuse it, and it stands up where it lies (kShouldTeleport).
+          if (!v && row.isDead) { w.respawn(id, true); return; }
+          row.isDead = !!v;
+          return;
         default: row[k] = copy(v);
       }
     },
@@ -949,7 +969,13 @@ function world(opts) {
     },
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
-    getIdFromDesc: function (d) { return w.idOf(d); },
+    // LoadOrder::FindByFileName compares the plugin's name letter for letter, so a
+    // descriptor somebody lower-cased names nothing here either.
+    getIdFromDesc: function (d) {
+      const file = String(d).split(':').slice(1).join(':');
+      if (file && !SLOTS.some(function (x) { return x.file === file; })) { throw new Error(file + ' not found in loaded files'); }
+      return w.idOf(d);
+    },
     // StableIds over an inventory (#6245): an id a plugin owns as its
     // descriptor and back. A brewed bottle's id stays the number it is,
     // since this world has one load order and nothing to work it out again.
@@ -1511,7 +1537,11 @@ function world(opts) {
     }
     function clear(t) { timers.delete(t); }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
-    const box = {
+    // Give the gamemode its own ordinary global object. Over the two
+    // days of #7738 the same timers read globals millions of times. Going
+    // through the extra proxy on each read cost 52 seconds on Windows.
+    const box = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+    Object.assign(box, {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
       setInterval: function (fn, ms) {
@@ -1527,9 +1557,7 @@ function world(opts) {
       clearImmediate: clear,
       queueMicrotask: queueMicrotask,
       Date: FakeDate, URL: URL, URLSearchParams: URLSearchParams, TextEncoder: TextEncoder, TextDecoder: TextDecoder
-    };
-    box.globalThis = box;
-    vm.createContext(box);
+    });
     /*
       The dice (w.dice) go in before the gamemode loads, so a block that keeps
       Math.random itself (the durability block's api.random) rolls them too.
@@ -2078,7 +2106,7 @@ function world(opts) {
     or a placed reference's own place in the plugin (GetEditorLocationalData),
     wherever it fell.
   */
-  w.respawn = function (actorId) {
+  w.respawn = function (actorId, whereItLies) {
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row.isDead) { return; }
@@ -2088,6 +2116,7 @@ function world(opts) {
     runtimeIds.delete(actorId);
     // SendAndSetDeathState: the respawn percentages, full unless written.
     row.percentages = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.respawnPercentages || {});
+    if (whereItLies) { return; }
     const sp = row.spawnPoint;
     const placed = records.get(actorId);
     if ((row.profileId || actorId >= 0xff000000) && sp && sp.cellOrWorldDesc && Array.isArray(sp.pos)) {

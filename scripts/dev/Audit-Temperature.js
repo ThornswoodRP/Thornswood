@@ -60,20 +60,28 @@ const FIRE_SPOTS = { reach: SPOTS.reach, inside: SPOTS.inside, items: {} };
 const EVERYDAY = ['1be1a:Skyrim.esm', '1be1b:Skyrim.esm'];
 
 // ------------------------------------------------------------------ the rig
-const clock = { now: 1700000000000 };
+/*
+  WHERE SOMEBODY IS, AS THE SERVER MEASURES IT (#7805, #8318). The server
+  takes the room from the cell it has somebody in, the height from their
+  feet, the night from its own clock, and the snow and the water from the
+  GROUND table, whatever the client's line says. So each scenario stands its
+  person where it is true: a room is a cell that is not one of the
+  worldspaces, the snow is a world all snow round the one spot everybody
+  stands on, the water is a lake whose surface is at 0 with their feet a
+  swim or a wade under it, and the night is nine at night UTC.
+*/
+const OPEN_AIR = 'cell:X.esm', ROOM = 'room:X.esm', SNOWY = 'snow:X.esm', LAKE = 'lake:X.esm';
+const WORLDSPACES = new Set([OPEN_AIR, SNOWY, LAKE]);
+const GROUND = {
+  snow: { [SNOWY]: { '-1|-1': 1, '0|-1': 1, '-1|0': 1, '0|0': 1 } },
+  water: { worlds: { [LAKE]: 0 }, cells: {}, rooms: {} },
+  placed: {}
+};
+const clock = { now: Date.UTC(2023, 10, 14, 12, 0, 0) };
 const store = {};
 const worn = {};
 const cells = {};
-const pos = {};
-/*
-  THE ROOM IS THE CELL AND THE HEIGHT IS THE POSITION (#8321, #9037). The
-  block takes indoors from the cell the server has somebody in, against the
-  load order's worldspaces, and the height from where they stand; the
-  client's roof and height fields are not read. So each scenario stands in a
-  cell of its own, a room when it has a roof and a worldspace when it does
-  not, at the height it names, the way game\tests\test-temp.js's rig does.
-*/
-const WORLDSPACES = new Set();
+const feet = {};
 const ids = {};
 let nextId = 0x10;
 function idOf(desc) {
@@ -88,9 +96,9 @@ const mp = {
     return '';
   },
   get: (id, key) => {
-    if (key === 'worldOrCellDesc') { return cells[id] || ''; }
+    if (key === 'worldOrCellDesc') { return cells[id] || OPEN_AIR; }
     if (key === 'inventory') { return { entries: worn[id] || [] }; }
-    if (key === 'pos') { return pos[id] || [0, 0, 0]; }
+    if (key === 'pos') { return feet[id] || [0, 0, 0]; }
     if (key === 'equipment') { return { inv: { entries: worn[id] || [] } }; }
     return store[id] ? store[id].v : undefined;
   },
@@ -107,33 +115,45 @@ const block = src.slice(ids0, ids1) + '\n' + src.slice(a, b);
 const fn = new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
+  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES', 'GROUND',
   block + '\nreturn globalThis.__thornswoodNeeds;');
 const g = {};
 const api = fn(g, mp, fakeDate, { log: () => {} }, () => 0, () => {},
                (n, f) => f, () => {}, () => {}, Math, Number, String, Object,
-               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS, WORLDSPACES);
+               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS, WORLDSPACES, GROUND);
 
 // ------------------------------------------------------------- the scenarios
 /*
-  Each one is a place the client can actually report, with the fields it
-  sends: the word, the weather id, night, roof and height; and a fire that
-  far away when there is one. A person is made fresh for each, so nothing
-  carries over.
+  Each one is a place the client can actually report: the word and the
+  weather id it sends, stood where the server measures that word (above),
+  at night or by day, that high up, and with a fire that far away when
+  there is one. A forge is a fire at their feet in a room. A person is made
+  fresh for each, on a day of their own, so nothing carries over.
 */
 let who = 100;
+let day = 0;
 function run(what, place, opts) {
   const id = who++;
-  api.view(id);                       // make a state at comfort
   const o = opts || {};
-  worn[id] = (o.wear || EVERYDAY).map((d) => ({ baseId: idOf(d), worn: true }));
-  cells[id] = (o.roof ? 'room' : 'open') + id + ':X.esm';
-  if (!o.roof) { WORLDSPACES.add(cells[id]); }
-  pos[id] = [0, 0, o.high || 0];
-  if (o.fire !== undefined) {
-    FIRE_SPOTS.items[cells[id]] = [[o.fire, 0, o.high || 0, 1, 0]];
+  day++;
+  clock.now = Date.UTC(2023, 10, 14 + day, o.night ? 21 : 12, 0, 0);
+  const forge = place === 'fire';
+  const fire = forge ? 0 : o.fire;
+  const roof = o.roof || forge || place === 'indoors';
+  if (place === 'snow') { cells[id] = SNOWY; }
+  if (place === 'water' || place === 'shallow') { cells[id] = LAKE; }
+  if (roof) { cells[id] = ROOM; }
+  if (fire !== undefined) {
+    cells[id] = 'audit' + id + ':X.esm';
+    if (!roof) { WORLDSPACES.add(cells[id]); }
+    FIRE_SPOTS.items[cells[id]] = [[fire, 0, 0, 1, 0]];
   }
-  api.place(id, place, o.sky || '-', o.night ? '1' : '0');
+  if (o.cell) { cells[id] = o.cell; }
+  const z = place === 'water' ? -100 : place === 'shallow' ? -30 : (o.high || 0);
+  feet[id] = [0, 0, z];
+  api.view(id);                       // make a state at comfort
+  worn[id] = (o.wear || EVERYDAY).map((d) => ({ baseId: idOf(d), worn: true }));
+  api.place(id, forge ? 'indoors' : place, o.sky || '-');
   const v0 = api.view(id);
   // The clock is this file's own, the way the harness drives it: move it and
   // ask again, so every number below is the shipped settle curve.

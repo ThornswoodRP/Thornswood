@@ -59,9 +59,9 @@
   g.__thornswoodCommandTools.register('repair', {
     command: command,
     help: [{ word: '/repairgear', role: 'playtester', syntax: '/repairgear',
-      text: 'Repair your carried equipment below 100% for testing, preserving stronger pieces and every item extra.' },
+      text: 'Repair what you carry.' },
       { word: '/repairgear', role: 'admin', syntax: '/repairgear for <person>',
-        text: 'Repair another character\'s carried equipment for testing.' }]
+        text: 'Repair what they carry.' }]
   });
 })();
 // ==== end thornswood equipment testing repair ====
