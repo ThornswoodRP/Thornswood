@@ -321,11 +321,10 @@ whoever opens it.
 ### The glow on a chest that pays
 
 A chest that would pay you glows gold (#10368), and only you see your
-glow. It goes dark once it is emptied, while it rests, once it has paid
-you on this tier 1 run or your runs are used, and on an end chest whose
-boss still stands, which lights when the boss falls. What glows is
-decided by the same rule that opens the list, so a dark container has
-nothing for you.
+glow. It goes dark once it is emptied, while its place rests, once your
+three tier 1 runs are used, and on an end chest whose boss still stands,
+which lights when the boss falls. What glows is decided by the same rule
+that opens the list, so a dark container has nothing for you.
 
 Opening a container shows what it holds as a list to take from: the
 gold, then each thing, each with its own Take, and Take all (Patrick, 13

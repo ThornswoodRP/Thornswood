@@ -507,6 +507,8 @@ if (block) {
   W.api.command(['/dungeon', 'enter'], ME, 100, function () {});
   yes('W2 and its tier 2 is entered in that tier\'s copy', W.actors[ME].cell === MINE2);
   yes('W3 a way out the tier table does not name still asks nothing', W.api.pressed(ME, REFS[DOOR_OUT].id, DOOR_OUT) === '');
+  yes('W4 and staff read the tier table\'s name for its room, which no door table names',
+      W.api.nameOf(MINE) === 'Redbelly Mine' && W.api.nameOf(MINE.toLowerCase()) === 'Redbelly Mine');
 }
 
 // ===================================================================== B. where onActivate asks
