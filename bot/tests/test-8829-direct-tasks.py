@@ -19,15 +19,16 @@ told them why the queue left it out. On a stand-in forum this holds:
 Exit code 0 when everything passes, 1 when anything fails, 0 with a SKIP line
 when discord.py is not installed.
 """
-import asyncio
 import os
 import sys
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
+import asyncio
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
 try:
     import discord
 except ImportError:
@@ -35,6 +36,9 @@ except ImportError:
     sys.exit(0)
 scratch = tempfile.TemporaryDirectory()
 os.environ['THORNSWOOD_BOT_DATA'] = scratch.name
+os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
+os.environ.pop('GITHUB_TOKEN', None)
+os.environ['GITHUB_TOKEN_FILE'] = ''
 import harness_bot  # noqa: E402
 bot = harness_bot.whole()
 
