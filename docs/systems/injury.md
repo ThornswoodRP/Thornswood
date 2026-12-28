@@ -53,6 +53,12 @@ on 28 and 29 November eight people went down and none got back up,
 because every way up took an item or a spell, and there was no way out
 but the clock (#7705).
 
+**Knocked out.** If the last blow was a person's fist, you are knocked
+out instead (Patrick, 27 Dec 2026, #10558). You lie still for 30 seconds and get
+up by yourself with a tenth of your health. There is no temple, no Give up
+and no question for staff. Somebody near you can get you up sooner. A
+werewolf's claws are not fists, and an enemy's fists put you down as ever.
+
 ## The wounds
 
 **Cut.** Bleeds 2 health a second until stopped. Torn cloth slows it to

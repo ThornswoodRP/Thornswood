@@ -66,7 +66,11 @@ animal uses the rank of its kind: a pit wolf is still a wolf. A
 body's own hunter rank counts only when no line on this page names
 its race.
 
-One kill is that many pieces, all on the half you hold. The party
+Whoever hit it, or whose block it hit, in its last minute had a part in it
+(Patrick, 27 Dec 2026, #10558). The pieces are shared evenly among the
+Warriors who did, rounded up, so nobody has to race for the last blow and a
+Bulwark who held it is paid for that. Somebody who fought alone gets them
+all, on the half they hold. The party
 bonus is 15% of that total, banked the same way as any other work, and
 only if somebody from the party is in the same cell.
 
