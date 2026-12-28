@@ -106,12 +106,12 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel"><div class="ph" style="padding-right:18px"><h2 id="' + ID + '-title">Trade</h2><span class="sub" id="' + ID + '-number"></span><span class="sp"></span>' +
-      '<span class="dim" id="' + ID + '-idle"></span><button class="btn small" type="button" id="' + ID + '-past">Past trades</button></div>' +
+      '<span class="dim" id="' + ID + '-idle"></span><button class="btn small" type="button" id="' + ID + '-past">Past Trades</button></div>' +
       '<div class="pb"><div class="watch" id="' + ID + '-watch" hidden></div><div id="' + ID + '-split" hidden></div><div class="three">' +
       '<div class="side pack" id="' + ID + '-pack"></div><div class="side" id="' + ID + '-mine"></div><div class="side" id="' + ID + '-theirs"></div></div></div>' +
       '<div class="pf"><span class="bad" id="' + ID + '-gift"></span><span class="dim" id="' + ID + '-state"></span><span class="sp"></span>' +
-      '<button class="btn" type="button" id="' + ID + '-sale">Buy for the company</button>' +
-      '<button class="btn bad" type="button" id="' + ID + '-cancel">Walk away</button>' +
+      '<button class="btn" type="button" id="' + ID + '-sale">Buy for the Company</button>' +
+      '<button class="btn bad" type="button" id="' + ID + '-cancel">Walk Away</button>' +
       '<button class="btn main" type="button" id="' + ID + '-ok">Agree</button></div><div id="' + ID + '-history"></div></div>';
     document.body.appendChild(root);
     part('cancel').onclick = leave;
@@ -149,13 +149,14 @@
   }
 
   function drawHistory() {
-    put(part('history'), !past ? '' : '<div class="over"><div class="sheet" style="width:760px"><h3>Past trades</h3><table><thead><tr><th>When</th><th>With</th><th>You gave</th><th>You got</th></tr></thead><tbody>' +
+    put(part('history'), !past ? '' : K.sheet('class="sheet" style="width:760px"', '<h3>Past Trades</h3><table><thead><tr><th>When</th><th>With</th><th>You gave</th><th>You got</th></tr></thead><tbody>' +
       ((data.history || []).map(function (row) {
         return '<tr><td class="dim nw">' + new Date(row.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(row.them) +
           (row.company ? ' <span class="tag">For the company</span>' : '') + '</td><td>' + pile(row.gave, row.goldGave) + '</td><td>' + pile(row.got, row.goldGot) +
           (row.company ? '<div class="dim">Price ' + row.companyPrice + ' · cut ' + row.workerCut + ' · leaves Skyrim ' + row.companyFee + '</div>' : '') + '</td></tr>';
       }).join('') || '<tr><td colspan="4" class="dim">None</td></tr>') +
-      '</tbody></table><div class="row"><span class="sp"></span><button class="btn" type="button" id="' + ID + '-back">Close</button></div></div></div>');
+      '</tbody></table><div class="row"><span class="sp"></span><button class="btn" type="button" id="' + ID + '-back">Close</button></div>'));
+    K.ringed(part('history'));
     if (past) { part('back').onclick = function () { past = false; draw(); }; }
   }
 
@@ -204,8 +205,8 @@
   }
 
   function you() { return data.watching ? data.you : 'You'; }
-  function agreed(on, waiting) { return '<span class="tag' + (on ? ' ok' : '') + '">' + (on ? 'agreed' : waiting) + '</span>'; }
-  function small(words, attrs, off) { return '<button class="btn small" type="button" ' + attrs + (off ? ' disabled' : '') + '>' + words + '</button>'; }
+  function agreed(on, waiting) { return '<span class="tag' + (on ? ' ok' : '') + '">' + (on ? 'Agreed' : waiting) + '</span>'; }
+  function small(words, attrs, off) { return '<button class="btn small" type="button" ' + attrs + (off ? ' disabled' : '') + '>' + window.thornswoodTheme.title(words) + '</button>'; }
 
   function packHtml() {
     var off = !!data.watching;
@@ -222,7 +223,7 @@
       return !low || String(it.n).toLowerCase().indexOf(low) !== -1 ||
         String(it.k || '').toLowerCase().indexOf(low) !== -1;
     });
-    return '<h3>' + (off ? esc(data.you) + '\'s pack' : 'Your pack') + '</h3><div class="chips">' + [''].concat(kinds).map(function (k) {
+    return '<h3>' + (off ? esc(data.you) + '\'s Pack' : 'Your Pack') + '</h3><div class="chips">' + [''].concat(kinds).map(function (k) {
       return '<button type="button" data-cat="' + esc(k) + '" class="' + (cat === k ? 'on' : '') + '" aria-pressed="' + (cat === k) + '">' + (esc(k) || 'All') + '</button>';
     }).join('') + '</div><input class="in find" type="search" id="' + ID + '-find" aria-label="Find by name" placeholder="Find by name" value="' + esc(filter) + '"><div class="list">' +
       (items.length > 200 ? '<div class="dim">200 of ' + items.length + ' shown</div>' : '') +
@@ -247,7 +248,7 @@
         (off ? '' : '<div class="ctl"><input class="in" inputmode="numeric" data-side="rem" data-for="' + at + '" aria-label="Count to take back" placeholder="1" value="' + esc(typed[key] || '') + '">' +
           small('Take', 'data-take="' + at + '"') + (row.c > 1 ? small('Take 1', 'data-rem="' + at + '" data-n="1"') : '') + small('Take back', 'data-rem="' + at + '"') + '</div>') + '</div>';
     }).join('');
-    return '<h3>' + (off ? esc(data.you) + ' is offering ' : 'You are offering ') + agreed(data.iAgreed, 'not agreed') + '<span class="sp"></span><span class="dim nums">' + (data.mine || []).length + ' / ' + (data.mostLines || 48) + '</span></h3>' +
+    return '<h3>' + (off ? esc(data.you) + ' is offering ' : 'You are offering ') + agreed(data.iAgreed, 'Not agreed') + '<span class="sp"></span><span class="dim nums">' + (data.mine || []).length + ' / ' + (data.mostLines || 48) + '</span></h3>' +
       '<div class="list">' + rows + (data.myGold ? '<div class="ln' + (changed['mine:gold'] ? ' chg' : '') + '"><div class="top"><span class="nm">Gold</span><span class="c">' + data.myGold + '</span></div></div>' : rows ? '' : '<div class="dim">Nothing yet.</div>') + '</div>' +
       '<div class="ln"><div class="top"><span class="nm">Gold in pack</span><span class="c">' + (data.heldGold || 0) + '</span></div>' + (off ? '' :
         '<div class="ctl"><input class="in" style="width:80px" id="' + ID + '-gold" inputmode="numeric" aria-label="Gold to offer" value="' + esc(goldDraft === null ? (data.myGold || 0) : goldDraft) + '">' +
@@ -292,7 +293,7 @@
     var saleBtn = part('sale');
     saleBtn.hidden = watching || !data.canBuy;
     saleBtn.textContent = data.sale && data.sale.mine ? 'Make it a trade' : 'Buy for the company';
-    part('cancel').textContent = watching ? 'Close' : 'Walk away';
+    part('cancel').textContent = watching ? 'Close' : 'Walk Away';
     var okBtn = part('ok');
     okBtn.hidden = watching;
     okBtn.textContent = data.iAgreed ? 'Agreed' : 'Agree';

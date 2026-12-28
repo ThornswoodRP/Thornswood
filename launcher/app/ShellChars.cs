@@ -173,7 +173,7 @@ namespace Thornswood
         static void DrawInGameBrowser()
         {
             if (pathRows == null || cfg == null) return;
-            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "not known yet" : cfg.BrowserBackend;
+            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "Not known yet" : cfg.BrowserBackend;
             if (browserLine == null || !pathRows.IsLogicalAncestorOf(browserLine)) browserLine = AddFactRow(pathRows, "Browser", words);
             else { browserLine.Text = words; ToolTip.SetTip(browserLine, words); }
         }

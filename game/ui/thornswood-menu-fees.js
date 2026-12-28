@@ -135,7 +135,7 @@
         here ? [K.heading('Notice board'),
           K.line(el('span', 'dim', 'In'), K.pickList('Hold', boards.map(function (h) { return [h.hold, h.name]; }), here.hold, function (h) { hold = h; K.draw(true); })),
           K.table(['Fee', 'Gold', 'Deleted', 'Court of that board', ''], notices)] : null
-      ]}, [limits, K.line(key('faint', 'deleted'), key('acc', 'leaves'), key('blue', 'reaches'))]));
+      ]}, [limits, K.line(key('faint', 'Deleted'), key('acc', 'Leaves'), key('blue', 'Reaches'))]));
   }
 
   K.css('#' + K.ID + ' .share-dot{width:6px;height:6px;border-radius:50%}');

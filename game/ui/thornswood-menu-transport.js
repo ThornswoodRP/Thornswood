@@ -54,7 +54,7 @@
     K.show(
       K.line(K.search('Find a stop or driver', find, function (t) { find = t; K.draw(true); }), null, count, K.button('Undo', function () { fares = {}; K.draw(true); }), K.button('Save', save)),
       K.beside({wide: 1.3, parts: [K.heading('Drivers'), drivers.length ? K.table(['Stop', 'Driver', 'Runs', {end: true}], drivers.map(function (d) {
-        return [[d.name, ' ', el('span', 'dim', d.hold)], d.driver, d.stopped ? el('span', 'bad', 'stopped by staff') : el('span', 'ok', 'running'), [
+        return [[d.name, ' ', el('span', 'dim', d.hold)], d.driver, d.stopped ? el('span', 'bad', 'Stopped by staff') : el('span', 'ok', 'Running'), [
           K.press('Go to', function () { K.whenLeave(function () { K.net('/to ' + d.name); K.close(''); }); }),
           d.stopped ? K.press('Start', function () { K.net('/ride staff all start ' + d.key); })
             : K.press('Stop', function () { K.confirmChoice('Stop ' + d.driver, 'Nobody rides from ' + d.name + ' till staff start it again.', function () { K.net('/ride staff all stop ' + d.key); }); })
@@ -62,7 +62,7 @@
       })) : K.none('Nobody by that')]},
       [K.heading('Fares by hold'), K.table(['Hold', 'Same hold', 'Another', 'Ferry', {end: true}], holds.map(function (h) {
         return [rides.holdNames[h], box(h, 0, 'same hold'), box(h, 1, 'another hold'), box(h, 2, 'ferry'),
-          rules.holds[h] ? K.press('Use the default', function () { delete fares[h]; K.net('/ride staff all hold-default ' + h); }) : el('span', 'faint', 'default')];
+          rules.holds[h] ? K.press('Use the default', function () { delete fares[h]; K.net('/ride staff all hold-default ' + h); }) : el('span', 'faint', 'Default')];
       })), K.tabOf('fee-rules') ? K.line(el('span', 'dim', 'The defaults and shares are on'), K.press('Fares and fees', function () { K.choose('fee-rules'); })) : null]));
   }
 
@@ -83,7 +83,7 @@
     return b;
   }
   function list(key, words, choices) { return K.pickList(words, choices, typed[key], function (v) { typed[key] = v; K.draw(true); }); }
-  function until(d, ms) { return K.left(d.cameAt + ms - (S.ahead || 0), 'there'); }
+  function until(d, ms) { return K.left(d.cameAt + ms - (S.ahead || 0), 'There'); }
 
   function draftCard(d, w) {
     var changes = d.changes || [], strands = d.strands || [], some = changes.length > 0;
@@ -106,7 +106,7 @@
       var more = [];
       if (live) more.push([w.here, function () { K.net(w.word + ' add ' + p.key); }]);
       if (free) more.push(['Use the opened crate', function () { K.net(w.word + ' draft crate ' + p.key); }]);
-      return [p.name, el('span', 'faint', p.key), p.hold, p.crate ? el('span', 'ok', 'set') : el('span', 'bad', 'no crate'), live ? live.ships.length : 0, [
+      return [p.name, el('span', 'faint', p.key), p.hold, p.crate ? el('span', 'ok', 'Set') : el('span', 'bad', 'No crate'), live ? live.ships.length : 0, [
         more.length ? K.more(p.name, more) : null,
         K.press('Remove', function () { K.net(w.word + ' draft unport ' + p.key); }, 'bad')
       ]];
@@ -155,7 +155,7 @@
       el('div', 'lbl', 'A new ' + w.route),
       K.line(list('from', 'From', choices), list('to', 'To', choices), field('minutes', 'minutes', 70, '60'), K.press('Put in the draft', add, 'primary')),
       cart ? [K.heading('On the road'), d.onRoad && d.onRoad.length ? K.table(['Cart', 'Road', 'Driver', 'Raids', 'Left', {end: true}], d.onRoad.map(function (c) {
-        return [c.id, c.from + ' to ' + c.to, c.driver ? c.driverName || 'somebody' : el('span', 'bad', 'gone'), c.raids || 0, c.dueMs > 0 ? until(d, c.dueMs) : 'road done',
+        return [c.id, c.from + ' to ' + c.to, c.driver ? c.driverName || 'Somebody' : el('span', 'bad', 'Gone'), c.raids || 0, c.dueMs > 0 ? until(d, c.dueMs) : 'Road done',
           K.twice('Bring it in', 'Press again to bring it in', function () { K.net('/cart bring ' + c.id); })];
       })) : K.none('No cart is on the road')] : null];
   }
@@ -180,7 +180,7 @@
         var out = K.press('\u00d7', function () { set(refs.filter(function (x) { return x !== ref; })); });
         out.setAttribute('aria-label', 'Take ' + ref + ' off the crew');
         return K.box('tag', [ref + ' ', out], 'span');
-      }) : el('span', 'faint', 'nobody'), [field(key, 'record of a person', 170), K.press('Add', function () {
+      }) : el('span', 'faint', 'Nobody'), [field(key, 'record of a person', 170), K.press('Add', function () {
         var ref = plain(typed[key]);
         if (!RECORD.test(ref)) { no('The person\'s record in full, like 1a2b3:Skyrim.esm.'); return; }
         delete typed[key]; set(refs.concat(ref));

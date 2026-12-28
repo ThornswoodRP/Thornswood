@@ -451,11 +451,11 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
     { name: 'Your farm', mine: true, farm: true, days: 9, lapses: clock.t + 9 * DAY },
     { name: 'Tax owed to Whiterun', mine: false, taxOwed: 24, where: 'Whiterun' }
   ] });
-  yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed now50 gold/.test(all));
+  yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed Now50 gold/.test(all));
   yes('P6 the weekly tax of the hold on it, and what is owed to a hold and where it is paid',
-      /Tax12 gold a week to the hold/.test(all) && /Tax you owe.*Whiterun24 goldits drop box/.test(all));
-  yes('P7 and the farm, with its days', /Your farmfarm9 days/.test(all));
-  yes('P8 and whether the door is locked, with nothing to type', /Doorunlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
+      /Tax12 gold a week to the hold/.test(all) && /Tax You Owe.*Whiterun24 goldIts drop box/.test(all));
+  yes('P7 and the farm, with its days', /Your farmFarm9 days/.test(all));
+  yes('P8 and whether the door is locked, with nothing to type', /DoorUnlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
 }
 
 // ================================================================ the client
