@@ -158,6 +158,15 @@ store[ids[2]].appearance = { name: 'Newname', raceId: 7 };
 onePass();
 yes('C2 a rename shows on the next pass', nearOf(ids[0])[ids[2].toString(16)].n === 'Newname');
 
+// Whoever a spell hides (#10550): no name and no look prompt gives them away.
+mp.isActorInvisible = function (id) { return id === ids[2]; };
+onePass();
+yes('C3 somebody a spell hides is on nobody\'s near list, and sees everybody on theirs',
+  !nearOf(ids[0])[ids[2].toString(16)] && !!nearOf(ids[2])[ids[0].toString(16)]);
+mp.isActorInvisible = function () { return false; };
+onePass();
+yes('C3 and is back on it once it ends', !!nearOf(ids[0])[ids[2].toString(16)]);
+
 // ---------------------------------------------------- outside a pass, fresh --
 store[ids[3]].appearance = { name: 'Between', raceId: 7 };
 const found = S.findPerson('Between');

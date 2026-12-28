@@ -415,7 +415,8 @@
         if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
       } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
       var tools = g.__thornswoodStaffTools;
-      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      // Or whoever a spell or a potion hides (#10550).
+      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id)) || mp.isActorInvisible(id);
       /*
         And their fame (#8111): the titles and renown a tier 5 clear gave
         them, shown to anybody who looks at them, a stranger too.

@@ -338,6 +338,8 @@ There is no custom packet. Two paths:
   (`gamemode.js:dispatch`), which holds a line for a character not yet back in
   the world, and acknowledges with `POST /commands/ack`. Ids already run are
   remembered so a command offered twice runs once (`gamemode.js:pollSaid`).
+  The same answer names who has spoken since the last ask, in the chat or on
+  voice (`spoke`, by profile), which ends being invisible.
 - **Answers and state out.** Chat replies go back through the same service,
   `POST /say` (`toProfile`, `gamemode.js:toProfile`). Everything a panel or HUD
   draws is an actor property made with `mp.makeProperty`

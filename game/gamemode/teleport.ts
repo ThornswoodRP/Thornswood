@@ -3655,6 +3655,9 @@
         try { doc = JSON.parse(body) || {}; list = doc.commands || []; } catch (e) { pollSaid(false); return; }
         pollSaid(true);
         relayBoot(doc.boot);
+        // Who spoke since the last ask, by profile: it ends being unseen (#10550).
+        try { if (Array.isArray(doc.spoke) && doc.spoke.length) { g.__thornswoodSpellHolds.spoke(doc.spoke.map(Number)); } }
+        catch (e) { log('ending being unseen for whoever spoke failed:', e && e.stack ? e.stack : e); }
         var ran = [];
         for (var i = 0; i < list.length; i++) {
           var id = (list[i] && list[i].id) ? String(list[i].id) : '';

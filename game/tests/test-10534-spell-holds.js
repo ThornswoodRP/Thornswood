@@ -170,6 +170,28 @@ function world(magic) {
   yes('the next broken one ends the next cast', ended === 2);
 }
 {
+  // Somebody a spell or a potion hides (#10550).
+  const w = world(), hidden = new Set(), ended = [];
+  w.ctx.mp.isActorInvisible = id => hidden.has(id);
+  w.ctx.mp.endSpellHold = (id, kind) => { ended.push([id, kind]); hidden.delete(id); };
+  yes('Invisibility lasts what the spell says, on a person and a boss', w.cast(MAGE, MAGE, 'invisible', 30) === 30 &&
+    w.cast(BOSS, BOSS, 'invisible', 30) === 30 && w.said.length === 0);
+  yes('and no enemy is told of somebody who can be seen', w.npc.unseen(MAGE) === false);
+  hidden.add(MAGE);
+  yes('nor of somebody who can\'t', w.npc.unseen(MAGE) === true);
+  w.ctx.__thornswoodSpellHolds.spoke([8]);
+  yes('somebody else speaking changes nothing', ended.length === 0);
+  w.tick(1000);
+  yes('nothing is said while it lasts', w.said.length === 0);
+  w.ctx.__thornswoodSpellHolds.spoke([8, 7]);
+  yes('their own word ends it', ended.length === 1 && ended[0][0] === MAGE && ended[0][1] === 'invisible', ended);
+  w.tick(1000); w.tick(1000);
+  yes('and they read once that they can be seen', w.said.length === 1 && w.said[0][0] === MAGE &&
+    w.said[0][1] === 'You can be seen again.', w.said);
+  w.ctx.__thornswoodSpellHolds.spoke([7]);
+  yes('a word later ends nothing more', ended.length === 1);
+}
+{
   // The line on the screen, run as each game runs it, every frame.
   let now = 5000;
   const ran = [], state = {};

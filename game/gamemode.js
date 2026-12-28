@@ -79963,6 +79963,9 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         try { doc = JSON.parse(body) || {}; list = doc.commands || []; } catch (e) { pollSaid(false); return; }
         pollSaid(true);
         relayBoot(doc.boot);
+        // Who spoke since the last ask, by profile: it ends being unseen (#10550).
+        try { if (Array.isArray(doc.spoke) && doc.spoke.length) { g.__thornswoodSpellHolds.spoke(doc.spoke.map(Number)); } }
+        catch (e) { log('ending being unseen for whoever spoke failed:', e && e.stack ? e.stack : e); }
         var ran = [];
         for (var i = 0; i < list.length; i++) {
           var id = (list[i] && list[i].id) ? String(list[i].id) : '';
@@ -95400,7 +95403,8 @@ module.exports = {
         if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
       } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
       var tools = g.__thornswoodStaffTools;
-      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      // Or whoever a spell or a potion hides (#10550).
+      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id)) || mp.isActorInvisible(id);
       /*
         And their fame (#8111): the titles and renown a tier 5 clear gave
         them, shown to anybody who looks at them, a stranger too.
@@ -116916,7 +116920,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
 });
 /*
   WHAT CALM, FEAR, FRENZY AND PARALYZE DO, AND FOR HOW LONG (#10534), AND
-  WHAT A BROKEN WARD DOES TO WHOEVER HELD IT (#10535).
+  WHAT A BROKEN WARD DOES TO WHOEVER HELD IT (#10535), AND WHO IS UNSEEN
+  (#10550).
 
   The engine lands these spells and keeps what holds somebody
   (skymp5-server/cpp/server_guest_lib/SpellHolds.h in the fork). Before one
@@ -116939,14 +116944,20 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   - WARDS stop spells until they break, which is the engine's to do
     (SpellWards.h in the fork). The spell that breaks one staggers its holder.
 
+  - UNSEEN: within about three metres somebody invisible is a shimmer, and
+    further off nothing. No enemy sees them until they strike or touch
+    something. Striking, casting and opening something end it in the engine;
+    speaking ends it here. The voice service says who spoke, in the chat or on
+    voice (GET /commands). Nobody has them on their near list meanwhile
+    (social.ts), so no name and no look prompt gives them away.
+
   A BOSS is what the dungeons say is one: an actor the catalogue marks as the
   boss of its room, the boss of a built dungeon's run, the second boss an omen
   brings, and any dragon priest.
 
   WHAT AN ENEMY DOES ABOUT IT is the NPC runtime's: it asks
-  __thornswoodNpcMagic at every step who is held, by what and by whom. rangeOf
-  and act are for enemies that cast (#10536) and unseen is for somebody
-  invisible (#10550). Until those are built nobody casts and nobody is unseen.
+  __thornswoodNpcMagic at every step who is held, by what and by whom, and who
+  is unseen. rangeOf and act are npc-casting.ts's.
 */
 // ==== thornswood spell holds ====
 (function () {
@@ -116973,6 +116984,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   // whose screen shows how they feel -> which of the four.
   var state = g.__thornswoodSpellHoldState ||
     (g.__thornswoodSpellHoldState = { held: new Map(), safeUntil: new Map(), shown: new Map() });
+  // Who a spell or a potion hides, until they have read that it is over.
+  if (!state.unseen) { state.unseen = new Set(); }
 
   function hlog(text) { log('spell holds: ' + text); }
   function hex(id) { return (Number(id) >>> 0).toString(16); }
@@ -117068,6 +117081,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     }
     var over = now + answer.seconds * 1000;
     state.held.set(targetId, Math.max(over, state.held.get(targetId) || 0));
+    if (kind === 'invisible' && isPerson(targetId)) { state.unseen.add(targetId); }
     if (!isPerson(targetId) || !FEELS[kind]) { return; }
     if (kind === 'frozen') { state.safeUntil.set(targetId, over + setting('freezeSafe') * 1000); }
     show(targetId, kind, answer.seconds, now);
@@ -117091,6 +117105,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     hlog('the ward of ' + hex(holderId) + ' broke under a spell of ' + hex(casterId));
   }
 
+  /** Who has just spoken, by profile: somebody unseen is seen again. */
+  function spoke(profiles) {
+    state.unseen.forEach(function (id) {
+      if (profiles.indexOf(profileOf(id)) >= 0) { mp.endSpellHold(id, 'invisible'); }
+    });
+  }
+
   /** What the engine says holds this actor now, or null. */
   function holdOf(id) {
     var until = state.held.get(id);
@@ -117110,6 +117131,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     state.shown.forEach(function (kind, id) {
       try { if (heldBy(id) !== kind) { hide(id); } }
       catch (e) { state.shown.delete(id); hlog(hex(id) + ' has left while a spell held them: ' + e); }
+    });
+    state.unseen.forEach(function (id) {
+      try {
+        if (mp.isActorInvisible(id)) { return; }
+        say(id, 'You can be seen again.');
+      } catch (e) { hlog(hex(id) + ' has left while unseen: ' + e); }
+      state.unseen.delete(id);
     });
     state.held.forEach(function (until, id) { if (now > until + TICK_MS) { state.held.delete(id); } });
     state.safeUntil.forEach(function (until, id) { if (now > until) { state.safeUntil.delete(id); } });
@@ -117170,7 +117198,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   makeView(VIEW_PROPERTY, ownerScript());
   makeView(WARD_PROPERTY, wardScript());
 
-  g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, tick: tick,
+  g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, spoke: spoke, tick: tick,
     ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
   // The NPC runtime asks all five (npc-server-runtime.ts).
   g.__thornswoodNpcMagic = {
@@ -117178,13 +117206,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     act: function () { return 0; },
     heldBy: heldBy,
     heldFrom: heldFrom,
-    unseen: function () { return false; }
+    unseen: function (id) { return mp.isActorInvisible(id); }
   };
 })();
 
 /*
   A spell is about to hold somebody (SpellHoldEvent.h in the fork): whom, who
-  cast it, which of frozen, calm, fear, frenzy and rally, for how many
+  cast it, which of frozen, calm, fear, frenzy, rally and invisible, for how many
   seconds, and the spell. The seconds are the target's spellHoldSeconds while
   this runs.
 */

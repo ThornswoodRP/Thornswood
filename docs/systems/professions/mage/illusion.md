@@ -27,6 +27,17 @@ Whoever cast it is told.
 
 ## Being unseen
 
+Somebody invisible is a shimmer within about three metres. Further off
+nobody sees them, and no name is over their head. They see their own
+shimmer, so they know it holds. An enemy doesn't see them until they
+strike or touch something. A spell, a scroll and a potion all do this.
+
+It ends when its time is up, or as soon as they strike, shoot, cast,
+open or use something, or speak. Speaking is a line, a whisper or a
+shout in the chat, and voice for as long as the talk key is down. A
+/me, a /do and an /ooc give nobody away. They read when they can be
+seen again.
+
 Invisibility is not a license to empty a house. Theft is the property
 rule: take something, take a good thing, leave the rest.
 

@@ -245,6 +245,15 @@ function owns(ticket, profileId, then) {
 // Held in memory on purpose: a command nobody was there to run is not worth
 // keeping across a restart.
 const commands = [];
+/* Who has spoken aloud, in the chat or on voice, since the gamemode last
+   asked for the commands, by profile (#10550): speaking gives away somebody
+   invisible. /me, /do and /ooc are not speech, and nobody hears somebody
+   staff have silenced. */
+const spoke = new Set();
+function heardSpeak(p) {
+  const profileId = Number(p && p.profileId) || 0;
+  if (profileId && !silencedLeft(profileId, Date.now())) spoke.add(profileId);
+}
 
 /*
   A COMMAND STAYS UNTIL THE GAMEMODE SAYS IT RAN.
@@ -3288,6 +3297,11 @@ const server = http.createServer((req, res) => {
   // ran. See the note over COMMANDS_BOOT.
   if (req.method === 'GET' && route === '/commands') {
     if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    // Who spoke since the last ask (#10550): a voice talks for as long as its
+    // key is down, so whoever is talking now is among them.
+    for (const [, p] of peers) if (p.talking) heardSpeak(p);
+    const spokeNow = Array.from(spoke);
+    spoke.clear();
     let out;
     if (/(^|&)ack=1(&|$)/.test((req.url || '').split('?')[1] || '')) {
       for (let i = commands.length - 1; i >= 0; i--) {
@@ -3304,7 +3318,7 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, { 'content-type': 'application/json' });
     // boot: a new stamp tells the gamemode this service restarted (see lineClosed).
-    res.end(JSON.stringify({ commands: out, boot: COMMANDS_BOOT }));
+    res.end(JSON.stringify({ commands: out, boot: COMMANDS_BOOT, spoke: spokeNow }));
     return;
   }
 
@@ -3933,6 +3947,7 @@ server.on('upgrade', (req, socket, head) => {
         }
         if (!chatAllow(me, myId, Date.now())) return;
         chatWrite('say', myId, me, text);
+        if (floated.kind === 'whisper' || floated.kind === 'shout') heardSpeak(me);
         const actor = actorOf(me && me.profileId);
         const out = {
           t: 'chat', from: myId, profileId: me ? me.profileId : 0, name: peerName(me),
@@ -4071,6 +4086,7 @@ server.on('upgrade', (req, socket, head) => {
          before this process went down, which is exactly the line an argument
          turns on. */
       chatWrite('say', myId, me, text);
+      heardSpeak(me);
 
       const profileId = me ? me.profileId : 0;
       const actor = actorOf(profileId);

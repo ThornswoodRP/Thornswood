@@ -164,6 +164,9 @@ const ENGINE = {
   getServerNpcSpells: empty,
   serverNpcCast: none,
   freezeActor: no,
+  // ThornswoodRP/skymp (Thornswood #10550): somebody a spell or a potion hides.
+  isActorInvisible: no,
+  endSpellHold: nothing,
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,

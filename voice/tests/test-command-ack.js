@@ -398,6 +398,13 @@ function done() {
     yes('and nothing is acknowledged, because that service already emptied its queue',
         fake.acks.length === acksBefore);
 
+    const heard = [];
+    g.__thornswoodSpellHolds = { spoke: (profiles) => { heard.push(profiles); } };
+    await pollFake(api, JSON.stringify({ commands: [], spoke: [] }));
+    await pollFake(api, JSON.stringify({ commands: [], spoke: [7, 8] }));
+    yes('who spoke goes to the spell holds block, and nobody speaking says nothing (#10550)',
+        JSON.stringify(heard) === '[[7,8]]');
+
     const reloaded = rig(FAKE, g, handle);
     await pollFake(reloaded, one);
     yes('after a hot reload the ids that ran are still remembered', ran.length === 4);
