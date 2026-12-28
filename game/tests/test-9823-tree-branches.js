@@ -18,8 +18,8 @@
        not counted held.
     E  The view the menu draws carries the tree, with this character's points.
     F  What the tree does to a hit the server works out (hitMods, the engine
-       fork's HitMods.h): Backstab's points, Assassin, Juggernaut, Shield Wall
-       and Riposte, written on the character with every write.
+       fork's HitMods.h): the points in Backstab, Mounted and Dual wield, and
+       every perk of a hit, written on the character with every write.
     G  A point in Conjuration makes a summon last a twentieth longer
        (summonLengthOf, which summons.ts reads when it makes the summon).
 
@@ -111,11 +111,13 @@ yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(
 const stabber = P.buyUnlock(plain, 'sneak');
 r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
 yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
-for (const k of ['dualwield', 'mounted']) {
-  const from = k === 'dualwield' && dual.ok ? dual.state : plain;
-  r = P.spendPoint(from, k);
-  yes('C ' + k + ' takes no point yet and says why', !r.ok && /not (set|in the game|count)/.test(r.why), r.why);
-}
+yes('C no skill waits for a part of the game any more', Object.keys(P.TREE).every(k => !P.TREE[k].waits),
+  Object.keys(P.TREE).filter(k => P.TREE[k].waits).join(', '));
+yes('C Dual wield and Mounted need their unlock first', /Dual wield first/.test(P.spendPoint(plain, 'dualwield').why) &&
+  /Fight from the saddle first/.test(P.spendPoint(plain, 'mounted').why));
+const rider = withPoints(plain, 10);
+rider.unlocks = Object.assign({}, rider.unlocks, { ride: true, saddle: true });
+yes('C and take a point with it', dual.ok && P.spendPoint(dual.state, 'dualwield').ok && P.spendPoint(rider, 'mounted').ok);
 const view = P.treeBranches(plain);
 const lp = [].concat(...view.map(b => [].concat(...b.groups.map(gr => gr.skills)))).find(k => k.key === 'lockpicking');
 yes('C the tree says why a point cannot go in', !lp.open && /Pick locks/.test(lp.why) && lp.needs.unlock === 'locks');
@@ -132,12 +134,14 @@ const filled = P.treeBranches(s)[1].groups[0].skills[0];
 yes('D the tree says Riposte is held', filled.key === 'onehanded' && filled.points === 5 && filled.perk.inGame === true &&
   filled.perk.held === true && filled.open === false);
 let s2 = withPoints(plain, 10);
-for (let i = 0; i < 5; i++) s2 = P.spendPoint(s2, 'twohanded').state;
+for (let i = 0; i < 5; i++) s2 = P.spendPoint(s2, 'sneak').state;
 yes('D a full skill whose perk is not in the game yet is not counted held',
-  s2.tree.twohanded === 5 && P.perks(s2).indexOf('cleave') < 0);
-const cleave = P.treeBranches(s2)[1].groups[0].skills[1];
-yes('D the tree says the perk is not in the game yet', cleave.key === 'twohanded' && cleave.points === 5 &&
-  cleave.perk.inGame === false && cleave.perk.held === false && cleave.open === false);
+  s2.tree.sneak === 5 && P.perks(s2).indexOf('lightstep') < 0);
+const step = [].concat(...P.treeBranches(s2)[3].groups.map(gr => gr.skills)).find(k => k.key === 'sneak');
+yes('D the tree says the perk is not in the game yet', step.points === 5 &&
+  step.perk.inGame === false && step.perk.held === false && step.open === false);
+yes('D all nine Combat perks are in the game',
+  [].concat(...P.treeBranches(plain)[1].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
 
 // ---- E -----------------------------------------------------------------
 const panel = C.forPanel(s, false, who);
@@ -167,6 +171,17 @@ for (const k of ['onehanded', 'block', 'heavyarmour']) for (let i = 0; i < 5; i+
 yes('F Riposte, Shield Wall and Juggernaut each write their names',
   JSON.stringify(P.hitModsOf(tank)) === mods({ afterBlockMult: 1.3, afterBlockSeconds: 2, blockStopsShots: 1, heavySetIncomingMult: 0.9 }),
   JSON.stringify(P.hitModsOf(tank)));
+let fighter = withPoints(plain, 20);
+for (const k of ['twohanded', 'archery', 'lightarmour', 'unarmed']) for (let i = 0; i < 5; i++) fighter = P.spendPoint(fighter, k).state;
+yes('F Cleave is a quarter turn to either side, Deadeye a quarter more, and Fleet Foot and Iron Fist nothing here',
+  JSON.stringify(P.hitModsOf(fighter)) === mods({ powerSweepAngle: 90, fullDrawMult: 1.25 }), JSON.stringify(P.hitModsOf(fighter)));
+let two = withPoints(dual.state, 10), ride = rider;
+for (let i = 0; i < 3; i++) { two = P.spendPoint(two, 'dualwield').state; ride = P.spendPoint(ride, 'mounted').state; }
+yes('F three in Dual wield is 15% faster, three in Mounted 15% more from the saddle',
+  JSON.stringify(P.hitModsOf(two)) === mods({ dualWieldSpeedMult: 1 + 0.05 * 3 }) &&
+  JSON.stringify(P.hitModsOf(ride)) === mods({ mountedMult: 1 + 0.05 * 3 }));
+yes('F the view carries the speed for the person\'s own game to swing at',
+  C.forPanel(two, false, who).swingSpeed === 1 + 0.05 * 3 && C.forPanel(plain, false, who).swingSpeed === 1);
 C.writeState(who, tank, true);
 yes('F a write puts them on the character for the server\'s hits',
   JSON.stringify(w.prop(who, 'hitMods')) === JSON.stringify(P.hitModsOf(tank)), JSON.stringify(w.prop(who, 'hitMods')));

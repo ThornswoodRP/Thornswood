@@ -13002,6 +13002,18 @@
     Mule is held, your own character is on that list. The inventory still
     shows your real carry weight.
 
+    FLEET FOOT, "all light pieces: no speed lost to weight" (#9823). What the
+    weight of worn armour takes off how fast you move is the game's own sum,
+    from fMoveEncumEffect with a weapon out and fMoveEncumEffectNoWeapon with
+    none. Both are 0 while it is held and you wear a light cuirass and no
+    heavy piece.
+
+    DUAL WIELD, "+5% attack speed with two weapons" a point (#9823). The game
+    swings a hand WeaponSpeedMult and LeftWeaponSpeedMult times as fast, 0
+    being no change. They are the view's swingSpeed while each hand holds a
+    one-handed weapon, and 0 otherwise. The server holds the blows to the same
+    pace (dualWieldSpeedMult in hitMods).
+
     OVERCHARGE, "one spell in five ... holds twice as long". A spell's
     effects run on the machine that runs the actor they land on, and the
     game gives each one its duration there. The engine fork counts the casts
@@ -13031,12 +13043,17 @@
     tireless: {
       fSprintStaminaDrainMult: 0.5, fStaminaAttackWeaponBase: 0.5, fStaminaAttackWeaponMult: 0.5,
       fStaminaBashBase: 0.5, fStaminaPowerBashBase: 0.5
-    }
+    },
+    fleetfoot: { fMoveEncumEffect: 0, fMoveEncumEffectNoWeapon: 0 }
   };
 
   let perksHeld = {};               // perk -> true, the view's list
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
+  let swingSpeed = 1;               // Dual wield's points, the view's number
+  let swingSpeedKept = null;        // what this character's swings were last set to, null until a view has said
+  let lightSet = false;             // a light cuirass and no heavy piece, read only while Fleet Foot is held
+  let wornSeenAt = 0;
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
   // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
   // staggers refused while blocking, and tw.unshakeableOpen, staggers that
@@ -13066,10 +13083,13 @@
       const k = view.perks[i];
       if (typeof k === 'string' && /^[a-z]+$/.test(k)) { held[k] = true; }
     }
-    const sig = Object.keys(held).sort().join(',');
+    const speed = Number(view.swingSpeed) >= 1 ? Number(view.swingSpeed) : 1;
+    const sig = Object.keys(held).sort().join(',') + ' ' + speed;
     if (sig === perksSig) { return; }
     perksSig = sig;
     perksHeld = held;
+    swingSpeed = speed;
+    wornSeenAt = 0;
     perksDirty = true;
     sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
     if (!held.unshakeable) {
@@ -13096,7 +13116,7 @@
     for (const key in PERK_SETTINGS) {
       for (const name in PERK_SETTINGS[key]) {
         if (!Object.prototype.hasOwnProperty.call(share, name)) { share[name] = 1; }
-        if (perksHeld[key]) { share[name] *= PERK_SETTINGS[key][name]; }
+        if (perksHeld[key] && (key !== 'fleetfoot' || lightSet)) { share[name] *= PERK_SETTINGS[key][name]; }
       }
     }
     const said = [];
@@ -13136,6 +13156,39 @@
          held comes through here again. */
       log('perks: could not set Pack Mule:', e);
     }
+  }
+
+  /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
+     shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
+  const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
+  function wearsLightSet(pc) {
+    const weight = (slot) => {
+      const piece = sp.Armor.from(pc.getWornForm(slot));
+      return piece ? piece.getWeightClass() : 2;
+    };
+    return weight(0x4) === 0 && ARMOUR_SLOTS.every((slot) => weight(slot) !== 1);
+  }
+  /* A one-handed weapon in each hand: a sword, a dagger, a war axe, a mace. */
+  function dualWields(pc) {
+    return [false, true].every((left) => {
+      const weapon = pc.getEquippedWeapon(left);
+      const type = weapon ? weapon.getWeaponType() : 0;
+      return type >= 1 && type <= 4;
+    });
+  }
+  /* What Fleet Foot and Dual wield follow is what is worn and in the hands,
+     so it is looked at twice a second while either is held. */
+  function wornNow(pc) {
+    const light = !!perksHeld.fleetfoot && wearsLightSet(pc);
+    if (light !== lightSet) { lightSet = light; perksDirty = true; }
+    // 0 is the game's own value for both, no change at all.
+    const speed = swingSpeed > 1 && dualWields(pc) ? swingSpeed : 0;
+    swingSpeedKept = speed;
+    // The game keeps it as a 32 bit float (#8572).
+    const now = ['WeaponSpeedMult', 'LeftWeaponSpeedMult'].filter((n) => pc.getBaseActorValue(n) !== Math.fround(speed));
+    if (!now.length) { return; }
+    now.forEach((n) => pc.setActorValue(n, speed));
+    log('perks: ' + (speed ? 'a weapon in each hand, swung ' + speed + ' times as fast' : 'weapons swing at their own speed'));
   }
 
   /* Your own character's casts counted while Overcharge is held, and not
@@ -13199,6 +13252,10 @@
   }
 
   sp.on('update', guard('perks', () => {
+    if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
+      const me = sp.Game.getPlayer();
+      if (me) { wornSeenAt = Date.now(); wornNow(me); }
+    }
     if (perksDirty) {
       perksDirty = false;
       perkSettingsNow();
@@ -13271,10 +13328,19 @@
   } catch (e) {
     log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
   }
+  // Flurry (#9823): with a weapon in each hand, every fourth swing is free.
+  const FLURRY_EVERY = 4;
+  let flurry = 0;
   function swingCost(pc, left) {
+    if (perksHeld.flurry && dualWields(pc) && ++flurry % FLURRY_EVERY === 0) { return 0; }
     const weapon = pc.getEquippedWeapon(left);
     const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
     return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  function swingsCost(pc, swings, left) {
+    let cost = 0;
+    for (let i = 0; i < swings; i++) { cost += swingCost(pc, left); }
+    return cost;
   }
   sp.on('update', guard('swing cost', () => {
     const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
@@ -13282,7 +13348,7 @@
     if (!right && !left) { return; }
     const pc = sp.Game.getPlayer();
     if (!pc) { return; }
-    const cost = (right ? right * swingCost(pc, false) : 0) + (left ? left * swingCost(pc, true) : 0);
+    const cost = swingsCost(pc, right, false) + swingsCost(pc, left, true);
     const takes = Math.min(cost, pc.getActorValue('Stamina'));
     if (takes > 0) { pc.damageActorValue('Stamina', takes); }
   }));
