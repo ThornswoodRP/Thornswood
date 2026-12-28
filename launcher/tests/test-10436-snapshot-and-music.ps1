@@ -68,9 +68,11 @@ namespace Thornswood
         __ASK__
         __MUSIC__
 
+        static int passed;
         static void Check(bool ok, string name)
         {
             if (!ok) throw new Exception(name);
+            passed++;
             Console.WriteLine("PASS  " + name);
         }
 
@@ -116,6 +118,8 @@ namespace Thornswood
             File.WriteAllText(target, "modified in Profile");
             Check(File.ReadAllText(primary) == "fixture B" && File.GetLastWriteTimeUtc(primary) == originalTime &&
                 File.ReadAllText(alternate) == "fixture A", "the game files stay independent of the copy");
+            Console.WriteLine("");
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }
