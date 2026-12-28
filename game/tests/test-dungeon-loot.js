@@ -1240,6 +1240,63 @@ if (block) {
     r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
 }
 
+/*
+  BY THE ROADS AND THE CITIES (Patrick, 6 Dec 2026): a listed container that
+  stands outdoors pays every character once, whatever their tier 1 runs.
+*/
+if (block) {
+  const LISTED = Object.keys(TIERS.roadside.containers);
+  yes('the listed containers are forty or more, each a container of Skyrim named once, in lower case',
+    LISTED.length >= 40 && LISTED.every(function (ref) { return /^[1-9a-f][0-9a-f]{0,5}:skyrim\.esm$/.test(ref); }));
+  yes('and none of them is a chest a dungeon pays for', LISTED.every(function (ref) { return !rig().CHEST_ROOMS[ref]; }));
+  const chest = parseInt(LISTED[0], 16), other = parseInt(LISTED[1], 16), TAMRIEL = '3c:Skyrim.esm';
+  let least = Infinity;
+  for (let i = 0; i < 200; i++) {
+    const one = rig();
+    one.putActor(1, TAMRIEL);
+    one.putChest(chest, 'TreasBanditChest');
+    const pile = one.onChest(1, chest);
+    least = Math.min(least, pile ? pile.gold + pile.items.length : 0);
+  }
+  yes('one is never empty the first time (least gold and things over 200 openings: ' + least + ')', least >= 2);
+
+  const r = rig();
+  r.putActor(1, TAMRIEL); r.putActor(2, TAMRIEL);
+  r.putChest(chest, 'TreasBanditChest'); r.putChest(other, 'TreasBanditChest'); r.putChest(0x1300, 'TreasBanditChest');
+  yes('a container that is not listed pays nothing outdoors', r.onChest(1, 0x1300) === null);
+  r.openChest(1, chest);
+  const shown = r.lists(1), gold = shown.rows[0].count;
+  yes('a listed one shows what it holds as a list', shown.open && shown.rows[0].id === 'g' && gold >= 2 && gold <= 5);
+  r.take(1, 'g', shown.rows[0].desc);
+  r.openChest(1, chest);
+  yes('what is left waits for that character, and is not rolled again',
+    r.lists(1).rows.length === shown.rows.length - 1 && r.lists(1).rows.every(function (row) { return row.id !== 'g'; }));
+  r.onChest(1, chest);
+  const paid = r.given.length;
+  r.advance(400 * 24 * 60 * 60 * 1000);
+  yes('once it is all taken it never pays that character again, and says so',
+    r.onChest(1, chest) === null && r.given.length === paid && r.said[r.said.length - 1] === 'You have already taken what was in this.');
+  yes('the next character finds their own', !!r.onChest(2, chest) && r.given.length > paid);
+  yes('and the next container still pays the first', !!r.onChest(1, other));
+  yes('it uses no tier 1 run', r.runsRemaining(1) === r.TIER1_RUNS && r.runsRemaining(2) === r.TIER1_RUNS);
+  const e = r.ledger().entries;
+  yes('the record keeps one line for each character and no emptied pile',
+    Object.keys(e).sort().join() === 'roads:1,roads:2' && e['roads:1'].had.join() === LISTED.slice(0, 2).join());
+
+  const back = rig(undefined, r.ledger());
+  back.putActor(1, TAMRIEL); back.putChest(chest, 'TreasBanditChest');
+  yes('a restart does not fill it again', back.runsRemaining(1) === back.TIER1_RUNS && back.onChest(1, chest) === null);
+  back.openChest(1, parseInt(LISTED[2], 16));
+  const gone = back.release({ actor: function (id) { return id === 1; } });
+  yes('a deleted character\'s finds go with them, and nobody else\'s',
+    gone.saved && gone.counts.roads === 2 && Object.keys(back.ledger().entries).join() === 'roads:2');
+
+  const stuck = rig();
+  stuck.putActor(1, TAMRIEL); stuck.putChest(chest, 'TreasBanditChest');
+  stuck.refuseWrite();
+  yes('a find that cannot be written down is not shown', stuck.onChest(1, chest) === null && stuck.given.length === 0);
+}
+
 // ONE SHOT, 27 Dec 2026, deleted in the next release with dropOldClocks: the
 // record from when a chest filled again after some minutes.
 if (block) {

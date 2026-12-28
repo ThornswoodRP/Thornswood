@@ -24,6 +24,9 @@
   enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
+  The containers Skyrim stands outdoors pay nothing, save the ones listed for
+  people who are starting (onRoadside).
+
   A mine is on the chest table only when the population catalogue gives
   that place enemies. A wilderness mine with no dungeon tier stays off.
 
@@ -179,6 +182,8 @@
   */
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
+  var ROADS_KEY = /^roads:[0-9a-f]{1,8}$/;
+  var ROAD_KEY = /^road:[0-9a-f]{1,8}:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
@@ -244,6 +249,18 @@
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
                 (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && typeof r.over==='boolean';
             })) throw new Error('Invalid tier 1 run record');
+          continue;
+        }
+        // What one character found by the roads (onRoadside below).
+        if(ROADS_KEY.test(key)) {
+          if(!saved || saved.kind!=='roads' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Array.isArray(saved.had) ||
+            !saved.had.every(function (ref) { return typeof ref==='string' && ref.length>0 && ref.length<=80; })) throw new Error('Invalid roadside record');
+          continue;
+        }
+        if(ROAD_KEY.test(key)) {
+          if(!saved || saved.kind!=='road' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Number.isSafeInteger(saved.at) || saved.at<=0 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD || !Array.isArray(saved.items) ||
+            !soundLeft(saved, MOST_GOLD)) throw new Error('Invalid roadside reservation');
           continue;
         }
         // Who took a one-of-a-kind item (#8114); actor 0 went with a deleted character.
@@ -509,6 +526,8 @@
       : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
   var TIER_PLACES = TIER_DOC.places || [];
+  // The containers by the roads and the cities (onRoadside below).
+  var ROADSIDE = TIER_DOC.roadside && TIER_DOC.roadside.containers || {};
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
@@ -1601,6 +1620,11 @@
       // A tier 1 body pays inside a run and does not start one (#8103).
       kept.taken = isEmpty(keptLeft);
     } else if (run && run.kind === 'new') startRun(next, actorId, place, run, Date.now());
+    if (look.road && isEmpty(keptLeft)) {
+      var roads = next.entries[roadsKey(actorId)] || (next.entries[roadsKey(actorId)] = { kind: 'roads', actor: Number(actorId) >>> 0, had: [] });
+      roads.had.push(look.road);
+      delete next.entries[look.key];
+    }
     var unique = null;
     gone.forEach(function (it) {
       if (!it.unique) return;
@@ -1655,6 +1679,40 @@
   }
 
   /*
+    BY THE ROADS AND THE CITIES. Patrick, 6 Dec 2026: people who are starting
+    find something in somewhat hidden containers there too, as long as they
+    open them, "Even if it's 3 gold, fur boots, or a blue flower". The
+    containers are ones Skyrim stands outdoors (dungeon-tiers.json, roadside),
+    picked with nobody hostile near them. Each holds a tier 1 chest's pile for
+    every character, once: nobody takes it from under a beginner, nobody farms
+    it, and it uses none of their tier 1 runs. What a character has not taken
+    yet is a road: entry of its own; once it is all taken only the container's
+    name stays, in the character's one roads: entry.
+  */
+  function roadsKey(actorId) { return 'roads:' + (Number(actorId) >>> 0).toString(16); }
+  function onRoadside(actorId, refrId, reference) {
+    var had = ledger.entries[roadsKey(actorId)];
+    if (had && had.had.indexOf(reference) >= 0) {
+      try { say(actorId, 'You have already taken what was in this.'); } catch (eHad) { /* it stays empty either way */ }
+      return null;
+    }
+    var key = 'road:' + (Number(actorId) >>> 0).toString(16) + ':' + reference;
+    var entry = ledger.entries[key];
+    if (!entry) {
+      var rolled = rollPile(1, 'chest', Math.random, 'general');
+      var next = JSON.parse(JSON.stringify(ledger));
+      entry = next.entries[key] = { kind: 'road', at: Date.now(), actor: Number(actorId) >>> 0, gold: rolled.gold, items: rolled.items,
+        left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) } };
+      try { storage.save(next); } catch (error) { console.log('[dungeon] roadside reservation failed: ' + error); return null; }
+      ledger = next;
+    }
+    var left = leftOf(entry);
+    showList(actorId, { kind: 'chest', key: key, refrId: refrId, tier: 0, cell: '', managed: '', road: reference, at: entry.at,
+      title: 'Forgotten things', word: 'container', from: 'container' }, left);
+    return { tier: 1, gold: left.gold, items: left.items };
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -1672,6 +1730,7 @@
     var reference='';
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
+    if (Object.prototype.hasOwnProperty.call(ROADSIDE, reference.toLowerCase())) return onRoadside(actorId, refrId, reference.toLowerCase());
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
     // A chest that stands outside its rooms pays as its room (#8628).
@@ -2308,6 +2367,11 @@
         if (e.actor > 0 && who.actor(e.actor)) { delete next.entries[key]; c.runs = (c.runs || 0) + 1; }
         return;
       }
+      // So does what they found by the roads.
+      if (e && (e.kind === 'roads' || e.kind === 'road')) {
+        if (who.actor(e.actor)) { delete next.entries[key]; c.roads = (c.roads || 0) + 1; }
+        return;
+      }
       // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
       if (e && e.kind === 'unique') {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
@@ -2316,7 +2380,7 @@
       if (!e || key === 'runes' || e.kind === 'body') return;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
+    if (!c.chests && !c.runs && !c.uniques && !c.roads) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -2405,6 +2469,7 @@
     heldLine: heldLine,
     PILES: PILES,
     CHEST_ROOMS: CHEST_ROOMS,
+    ROADSIDE: ROADSIDE,
     rollPile: rollPile,
     pileKind: pileKind,
     rollDrop: rollDrop,

@@ -41,6 +41,56 @@ const STAFF_DATA = {
     "restMinutes": 30,
     "leftMinutes": 5
   },
+  "roadside": {
+    "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
+    "containers": {
+      "365d6:skyrim.esm": "near Brinewater Grotto, outside Solitude",
+      "c76c6:skyrim.esm": "on the shore by Dawnstar",
+      "c76b3:skyrim.esm": "on the slopes above Dawnstar",
+      "e93eb:skyrim.esm": "by the Abandoned Prison, in Eastmarch",
+      "fcb27:skyrim.esm": "in the pass near Fort Neugrad",
+      "99782:skyrim.esm": "by the road east of Falkreath",
+      "3e8a7:skyrim.esm": "by the road near Lost Valley Redoubt",
+      "993fb:skyrim.esm": "by the road near Halldir's Cairn",
+      "993a6:skyrim.esm": "in the woods north of Falkreath",
+      "643e1:skyrim.esm": "in the woods by Lakeview Manor",
+      "9790c:skyrim.esm": "near Bonechill Passage",
+      "99535:skyrim.esm": "by the road between Falkreath and Riverwood",
+      "231b8:skyrim.esm": "by the East Empire warehouse, under Solitude",
+      "d95e8:skyrim.esm": "near Chillwind Depths",
+      "60a8f:skyrim.esm": "by the road near Labyrinthian",
+      "60a57:skyrim.esm": "above the road near Labyrinthian",
+      "613f6:skyrim.esm": "by the road into Labyrinthian",
+      "61430:skyrim.esm": "on the rocks by Labyrinthian",
+      "6cd44:skyrim.esm": "near Ironbind Barrow",
+      "10e7d6:skyrim.esm": "by the road near Kolskeggr Mine",
+      "45a3d:skyrim.esm": "near Purewater Run, by Markarth",
+      "106900:skyrim.esm": "by the road near Old Hroldan",
+      "c260a:skyrim.esm": "in the marsh by Morthal",
+      "1068ed:skyrim.esm": "in the west of the plains of Whiterun",
+      "cd6df:skyrim.esm": "near Anga's Mill",
+      "a7362:skyrim.esm": "near Hillgrund's Tomb",
+      "476cc:skyrim.esm": "by Treva's Watch",
+      "4e1f4:skyrim.esm": "by the river at Treva's Watch",
+      "10689f:skyrim.esm": "near Stendarr's Beacon",
+      "8a81c:skyrim.esm": "by the road near Fort Greenwall",
+      "10e7ad:skyrim.esm": "near Angarvunde",
+      "cf306:skyrim.esm": "by the road south of Riften",
+      "6b4be:skyrim.esm": "on the arch over the bay at Solitude",
+      "988da:skyrim.esm": "by the road into Solitude",
+      "ef53b:skyrim.esm": "by the road near Fort Greymoor",
+      "10e7d0:skyrim.esm": "near Whitewatch Tower",
+      "10e5b9:skyrim.esm": "under the walls of Whiterun",
+      "dc579:skyrim.esm": "near Battle-Born Farm",
+      "db5a6:skyrim.esm": "by the road in the west of the plains of Whiterun",
+      "10e7cf:skyrim.esm": "by the road near Brittleshin Pass",
+      "f18d6:skyrim.esm": "by the road near Loreius Farm",
+      "c740c:skyrim.esm": "near Greenspring Hollow",
+      "10e77b:skyrim.esm": "by the road near Barleydark Farm",
+      "73fd3:skyrim.esm": "by the road west of Anga's Mill",
+      "ecabe:skyrim.esm": "near Mixwater Mill"
+    }
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -46887,6 +46937,9 @@ module.exports = {
   enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
+  The containers Skyrim stands outdoors pay nothing, save the ones listed for
+  people who are starting (onRoadside).
+
   A mine is on the chest table only when the population catalogue gives
   that place enemies. A wilderness mine with no dungeon tier stays off.
 
@@ -47042,6 +47095,8 @@ module.exports = {
   */
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
+  var ROADS_KEY = /^roads:[0-9a-f]{1,8}$/;
+  var ROAD_KEY = /^road:[0-9a-f]{1,8}:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
@@ -47107,6 +47162,18 @@ module.exports = {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
                 (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && typeof r.over==='boolean';
             })) throw new Error('Invalid tier 1 run record');
+          continue;
+        }
+        // What one character found by the roads (onRoadside below).
+        if(ROADS_KEY.test(key)) {
+          if(!saved || saved.kind!=='roads' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Array.isArray(saved.had) ||
+            !saved.had.every(function (ref) { return typeof ref==='string' && ref.length>0 && ref.length<=80; })) throw new Error('Invalid roadside record');
+          continue;
+        }
+        if(ROAD_KEY.test(key)) {
+          if(!saved || saved.kind!=='road' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Number.isSafeInteger(saved.at) || saved.at<=0 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD || !Array.isArray(saved.items) ||
+            !soundLeft(saved, MOST_GOLD)) throw new Error('Invalid roadside reservation');
           continue;
         }
         // Who took a one-of-a-kind item (#8114); actor 0 went with a deleted character.
@@ -47372,6 +47439,8 @@ module.exports = {
       : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
   var TIER_PLACES = TIER_DOC.places || [];
+  // The containers by the roads and the cities (onRoadside below).
+  var ROADSIDE = TIER_DOC.roadside && TIER_DOC.roadside.containers || {};
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
@@ -48464,6 +48533,11 @@ module.exports = {
       // A tier 1 body pays inside a run and does not start one (#8103).
       kept.taken = isEmpty(keptLeft);
     } else if (run && run.kind === 'new') startRun(next, actorId, place, run, Date.now());
+    if (look.road && isEmpty(keptLeft)) {
+      var roads = next.entries[roadsKey(actorId)] || (next.entries[roadsKey(actorId)] = { kind: 'roads', actor: Number(actorId) >>> 0, had: [] });
+      roads.had.push(look.road);
+      delete next.entries[look.key];
+    }
     var unique = null;
     gone.forEach(function (it) {
       if (!it.unique) return;
@@ -48518,6 +48592,40 @@ module.exports = {
   }
 
   /*
+    BY THE ROADS AND THE CITIES. Patrick, 6 Dec 2026: people who are starting
+    find something in somewhat hidden containers there too, as long as they
+    open them, "Even if it's 3 gold, fur boots, or a blue flower". The
+    containers are ones Skyrim stands outdoors (dungeon-tiers.json, roadside),
+    picked with nobody hostile near them. Each holds a tier 1 chest's pile for
+    every character, once: nobody takes it from under a beginner, nobody farms
+    it, and it uses none of their tier 1 runs. What a character has not taken
+    yet is a road: entry of its own; once it is all taken only the container's
+    name stays, in the character's one roads: entry.
+  */
+  function roadsKey(actorId) { return 'roads:' + (Number(actorId) >>> 0).toString(16); }
+  function onRoadside(actorId, refrId, reference) {
+    var had = ledger.entries[roadsKey(actorId)];
+    if (had && had.had.indexOf(reference) >= 0) {
+      try { say(actorId, 'You have already taken what was in this.'); } catch (eHad) { /* it stays empty either way */ }
+      return null;
+    }
+    var key = 'road:' + (Number(actorId) >>> 0).toString(16) + ':' + reference;
+    var entry = ledger.entries[key];
+    if (!entry) {
+      var rolled = rollPile(1, 'chest', Math.random, 'general');
+      var next = JSON.parse(JSON.stringify(ledger));
+      entry = next.entries[key] = { kind: 'road', at: Date.now(), actor: Number(actorId) >>> 0, gold: rolled.gold, items: rolled.items,
+        left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) } };
+      try { storage.save(next); } catch (error) { console.log('[dungeon] roadside reservation failed: ' + error); return null; }
+      ledger = next;
+    }
+    var left = leftOf(entry);
+    showList(actorId, { kind: 'chest', key: key, refrId: refrId, tier: 0, cell: '', managed: '', road: reference, at: entry.at,
+      title: 'Forgotten things', word: 'container', from: 'container' }, left);
+    return { tier: 1, gold: left.gold, items: left.items };
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -48535,6 +48643,7 @@ module.exports = {
     var reference='';
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
+    if (Object.prototype.hasOwnProperty.call(ROADSIDE, reference.toLowerCase())) return onRoadside(actorId, refrId, reference.toLowerCase());
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
     // A chest that stands outside its rooms pays as its room (#8628).
@@ -49171,6 +49280,11 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { delete next.entries[key]; c.runs = (c.runs || 0) + 1; }
         return;
       }
+      // So does what they found by the roads.
+      if (e && (e.kind === 'roads' || e.kind === 'road')) {
+        if (who.actor(e.actor)) { delete next.entries[key]; c.roads = (c.roads || 0) + 1; }
+        return;
+      }
       // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
       if (e && e.kind === 'unique') {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
@@ -49179,7 +49293,7 @@ module.exports = {
       if (!e || key === 'runes' || e.kind === 'body') return;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
+    if (!c.chests && !c.runs && !c.uniques && !c.roads) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -49268,6 +49382,7 @@ module.exports = {
     heldLine: heldLine,
     PILES: PILES,
     CHEST_ROOMS: CHEST_ROOMS,
+    ROADSIDE: ROADSIDE,
     rollPile: rollPile,
     pileKind: pileKind,
     rollDrop: rollDrop,

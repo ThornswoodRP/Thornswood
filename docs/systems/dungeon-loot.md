@@ -3,7 +3,8 @@
 A chest in a dungeon, a cave, or a sewer pays from the tier of that
 place. The tier is the place's, not the person's. Walking in with a
 stronger character does not raise it. Camps are not on the chest
-table. A bandit camp and a giant camp have no tier. A camp enemy
+table, and out in the world only a few hidden containers pay
+([By the roads](#by-the-roads)). A bandit camp and a giant camp have no tier. A camp enemy
 carries a little on the body instead.
 
 No container in the world holds anything the world put there. A
@@ -19,6 +20,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
+- [By the roads](#by-the-roads)
 - [How many go in](#how-many-go-in)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
@@ -231,6 +233,24 @@ whether your run there is still going, or that they are used. You can
 still go in. The runs are kept with the chests' record, so a restart does
 not give one back, and a deleted character's runs go with them.
 
+## By the roads
+
+Dungeons are not the only place somebody who is starting finds something.
+Forty-five containers near the roads and the cities hold a small find: a
+tier 1 chest's pile, 2 to 5 gold and 1 to 3 common things, and never
+nothing (Patrick, 6 December 2026). They are chests, strongboxes and
+knapsacks Skyrim itself stands outdoors, off the path and a little out of
+sight, in places where nobody hostile stands. A few have a Novice or an
+Apprentice lock. None is near an outdoor camp that has tiers.
+
+Each one pays every character once, and never again, so nobody farms them
+and nobody finds one emptied by somebody else. What you leave in it waits
+for you. Opening one uses none of your three tier 1 runs. What each
+character has found is kept with the chests' record, so a restart does not
+fill them again, and a deleted character's finds go with them.
+
+They are listed in `game/data/dungeon-tiers.json` under `roadside`.
+
 ## How many go in
 
 Each tier says how many it is meant for. Tier 3 is best with 2 to 4
@@ -276,7 +296,7 @@ world. Kilkreath's end chest is on the balcony in Tamriel, reached through
 Kilkreath Temple's second door, and pays as the Temple, its tier the
 Temple's and once each time the Temple opens, whoever opens it (#8628). It paid nothing before,
 because Tamriel has no tier. Another chest of the same kind out in the
-world still pays nothing.
+world still pays nothing, save the ones [by the roads](#by-the-roads).
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
 safe, or a knapsack. A barrel, a sack, a cupboard, a dresser, a

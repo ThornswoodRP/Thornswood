@@ -306,6 +306,10 @@ link, and the old line goes.
 - **About 100 dungeons near towns and roads offer tiers 1 and 2, and about 50
   of them tier 3 too. About 50 far and hidden ones are the hard ones.** 6 Dec
   2026, [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **Somewhat hidden containers by the roads and the cities hold something for
+  people who are starting, and never nothing.** Each pays a character once,
+  so nobody farms them. 6 Dec 2026,
+  [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
 - **A character gets three tier 1 runs in a dungeon.** It counts for the
   character, not the person. After that its chests pay that character nothing
   at tier 1. 6 and 13 Dec 2026,
