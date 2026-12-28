@@ -4468,6 +4468,13 @@ foreach ($desc in $owned.Keys) {
     }
 }
 
+# An old plan is in no plugin's containers: a hard dungeon's end chest rolls it
+# (addPlan in game/gamemode/dungeon-loot.ts), out of this table.
+$plansFile = Join-Path $PSScriptRoot '..\..\game\data\dungeon-plans.json'
+foreach ($planned in (Get-Content -LiteralPath $plansFile -Raw -Encoding UTF8 | ConvertFrom-Json).pieces) {
+    if ($wantedItems.Contains($planned.plan)) { $wantedItems[$planned.plan].Found = 'in a dungeon''s end chest (game/data/dungeon-plans.json)' }
+}
+
 if ($wantedItems.Count -eq 0) {
     Ok 'no recipe in this table asks for an item first'
 } else {

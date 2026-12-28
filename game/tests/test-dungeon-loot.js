@@ -45,7 +45,8 @@ const CLIENT_FORMS = ['clientIdOfDesc', 'clientFormOfDesc'].map(function (name) 
   return SMALL.slice(at, SMALL.indexOf('\n}', at) + 2);
 }).join('\n');
 const PEOPLE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-people.json'), 'utf8'));
-const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE,
+const PLANS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-plans.json'), 'utf8'));
+const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE, 'dungeon-plans.json': PLANS,
   'world-events.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'world-events.json'), 'utf8')) };
 
 function edidRecord(text) {
@@ -1606,6 +1607,39 @@ if (block) {
     e['runs:1'].runs.length === 2 && e['runs:1'].runs[0].over === true && e['runs:1'].runs[1].over === false &&
     e['runs:1'].runs.every(function (run) { return run.chests === undefined && run.last === undefined; }));
   yes('and the rewards run', old.runsRemaining(1) === old.TIER1_RUNS - 2);
+}
+
+// THE OLD PLANS (Patrick, 27 Dec 2026): one tier 4 end chest in five and every
+// tier 5 one holds the plan for a piece nobody makes without it.
+if (block) {
+  const api = rig().api || rig();
+  const plans = {};
+  PLANS.pieces.forEach(function (p) { plans[p.plan] = p; });
+  const held = function (t, kind, theme) {
+    return api.rollPile(t, kind, Math.random, theme).items.filter(function (it) { return plans[it.desc]; });
+  };
+  const count = function (t, kind, theme, n) {
+    let had = 0;
+    for (let i = 0; i < n; i++) if (held(t, kind, theme).length === 1) had++;
+    return had;
+  };
+  const four = count(4, 'end', 'barrow', 2000);
+  yes('one tier 4 end chest in five holds a plan (' + four + ' of 2000)', four > 340 && four < 460);
+  yes('every tier 5 end chest holds one plan', count(5, 'end', 'barrow', 300) === 300 && count(5, 'end', 'general', 300) === 300);
+  yes('no end chest below tier 4 holds one', [1, 2, 3].every(function (t) { return count(t, 'end', 'barrow', 500) === 0; }));
+  yes('no ordinary chest or urn holds one', ['chest', 'urn'].every(function (k) { return count(5, k, 'barrow', 500) === 0; }));
+  const seen = {};
+  ['barrow', 'dwemer', 'bandit'].forEach(function (theme) {
+    seen[theme] = {};
+    for (let i = 0; i < 1500; i++) seen[theme][plans[held(5, 'end', theme)[0].desc].key] = 1;
+  });
+  yes('a barrow holds the plans of the Nord Hero pieces and no other place does',
+    seen.barrow.NordHeroSword && seen.barrow.NordHeroBow && !seen.dwemer.NordHeroSword && !seen.bandit.NordHeroSword);
+  yes('a Dwemer ruin holds the crossbow\'s and no other place does',
+    seen.dwemer.EnhancedDwarvenCrossbow && !seen.barrow.EnhancedDwarvenCrossbow && !seen.bandit.EnhancedDwarvenCrossbow);
+  yes('the plans of no one place lie in every kind', Object.keys(seen).every(function (t) {
+    return PLANS.pieces.filter(function (p) { return !p.themes; }).every(function (p) { return seen[t][p.key]; }); }));
+  yes('a plan says what it is for', held(5, 'end', 'barrow').every(function (it) { return /^old plan for (an? )?[A-Z]/.test(it.name); }));
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

@@ -484,8 +484,10 @@ link, and the old line goes.
   together.** Four or five moves are shared by all of them, by the kind of boss.
   27 Dec 2026.
 - **A fifth of tier 4 end chests and every tier 5 one hold an old plan.** It is for
-  a piece nobody can make without it, and a crafter of the right trade uses it up
-  to make that piece once. 27 Dec 2026.
+  one of eleven pieces nobody makes without it, and a crafter of the right trade
+  uses it up to make that piece once. They are as strong as ebony and lighter,
+  never stronger than what a master makes. 27 Dec 2026,
+  [#10567](https://github.com/ThornswoodRP/Thornswood/issues/10567).
 - **From tier 3 some dungeons have a side room that needs a trade:** a fallen wall
   for a miner, an old ward for a mage, a broken gate for a smith. One more chest is
   behind it, and nobody needs it to finish the dungeon. 27 Dec 2026.

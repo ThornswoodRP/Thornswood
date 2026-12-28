@@ -35,6 +35,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [The lore timeline](#the-lore-timeline)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
+- [Old plans](#old-plans)
 - [One of a kind](#one-of-a-kind)
 - [Mines](#mines)
 - [Bodies](#bodies)
@@ -845,6 +846,29 @@ The Ancient Nord burial set is dungeon only: no bench makes any of it
 recipe, and its helmet, armour, boots and gauntlets, which Skyrim makes
 at the Skyforge, are in the cut file
 ([Cut items](cut-items.md)).
+
+## Old plans
+
+An old plan is for a piece nobody can make without it. One tier 4 end chest
+in five holds one, and every tier 5 one does. A crafter of the right trade
+uses the plan up to make its piece, once (Patrick, 27 December 2026,
+#10567). The bench shows the recipe only to somebody who carries the plan,
+and anybody can sell or give a plan away.
+
+| Plan | Who makes it | Lies in |
+| --- | --- | --- |
+| Nord Hero Sword, War Axe, Greatsword and Battleaxe | Edgewright | barrows |
+| Nord Hero Bow | Woodwright | barrows |
+| Enhanced Dwarven Crossbow | Woodwright | Dwemer ruins |
+| Gilded Elven Armor, Improved Bonemold Armor, Shellbug Helmet | Platewright | any |
+| Radiant Raiment Clothes, Solstheim Fine Clothes | Haberdasher | any |
+
+In a barrow or a Dwemer ruin its own plans come twice as often as the ones
+that lie anywhere. The pieces are as strong as ebony or glass and lighter,
+and the clothes are as warm as fur: nothing is stronger than what a master
+makes without a plan. A Nord Hero weapon also takes the Ancient Nord weapon
+of its kind, and the crossbow a Dwarven Crossbow. The pieces, what they take
+and how often a plan comes are in `game/data/dungeon-plans.json`.
 
 ## One of a kind
 

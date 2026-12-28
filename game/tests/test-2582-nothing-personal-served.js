@@ -67,6 +67,7 @@ const SHIPPED = {
   'dungeon-work.json': 'the work the guild gives in the tier 3 and 4 dungeons, from the repository (#10510), naming nobody',
   'dungeon-people.json': 'the kinds of enemy the server made for a dungeon, by kind and never a person\'s name (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'quest-givers.json': 'who stands on a road to give a quest, by their rank (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
+  'dungeon-plans.json': 'the old plans hard dungeons hold and the pieces they make, from the repository, naming nobody',
   'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'world-events.json': 'the staff World events (#9721): where each group stands and which buildings a held city locks, from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'event-stories.json': 'what the people of a world event say and what comes of it (#9581), from the repository, naming nobody. On a server STAFF_DATA carries it; a harness or a checkout reads it from the disk beside the gamemode',
