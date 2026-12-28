@@ -73,7 +73,7 @@ function floatBytes(x, at, size) {
 // The records the block reads: spells, weapons, armour, an enchantment, its
 // effect, the two armour settings and a race.
 const SPELL = 0x5ee, HOLD_SPELL = 0x5ef, SWORD = 0x6a0, BOW = 0x6b0, CROSSBOW = 0x6b1;
-const CUIRASS = 0x7a0, ENCH = 0x7b0, MGEF_ARMOUR = 0x7c0, MGEF_OTHER = 0x7c1, RACE = 0x13746;
+const RACE = 0x13746;
 function spit(cost, castType) {
   const b = new Array(36).fill(0);
   bytes(cost, 0).slice(0, 4).forEach(function (v, i) { b[i] = v; });
@@ -93,14 +93,6 @@ RECORDS[HOLD_SPELL] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spit(14, 2)
 RECORDS[SWORD] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
 RECORDS[BOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
 RECORDS[CROSSBOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
-RECORDS[CUIRASS] = { type: 'ARMO', fields: [{ type: 'EITM', data: bytes(ENCH, 0) }, { type: 'DNAM', data: bytes(4000, 0) }] };
-RECORDS[ENCH] = { type: 'ENCH', fields: [
-  { type: 'EFID', data: bytes(MGEF_ARMOUR, 0) }, { type: 'EFIT', data: floatBytes(20, 0, 12) },
-  { type: 'EFID', data: bytes(MGEF_OTHER, 0) }, { type: 'EFIT', data: floatBytes(99, 0, 12) }] };
-RECORDS[MGEF_ARMOUR] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefData(39) }] };
-RECORDS[MGEF_OTHER] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefData(24) }] };
-RECORDS[0x37deb] = { type: 'GMST', fields: [{ type: 'DATA', data: floatBytes(80, 0) }] };
-RECORDS[0x21a72] = { type: 'GMST', fields: [{ type: 'DATA', data: floatBytes(0.12, 0) }] };
 RECORDS[RACE] = { type: 'RACE', fields: [{ type: 'DATA', data: floatBytes(3, 88, 128) }] };
 // Overcharge's other half: spells that hold, and spells that do not.
 const OAK = 0x5f0, LIGHT = 0x5f1, BURN = 0x5f2, HELD_WARD = 0x5f3, POWER = 0x5f4, BOLT = 0x5f5;
@@ -287,7 +279,7 @@ yes('the numbers are the page\'s: 2 a second, 25% more, a tenth to half, one in 
   K.PERKS.trollsblood.perSecond === 2 && K.PERKS.devastatingblow.more === 0.25 &&
   K.PERKS.archmagesvessel.below === 0.1 && K.PERKS.archmagesvessel.to === 0.5 &&
   K.PERKS.overcharge.inEvery === 5 && K.PERKS.overcharge.more === 1 && K.PERKS.spellbreaker.share === 0.2 &&
-  K.PERKS.fontofmagic.seconds === 15 && K.PERKS.secondwind.every === 5 * 60 * 1000 && K.PERKS.lethalaim.armour === 0.5 &&
+  K.PERKS.fontofmagic.seconds === 15 && K.PERKS.secondwind.every === 5 * 60 * 1000 &&
   K.PERKS.cheatdeath.every === DAY && K.PERKS.archmagesvessel.every === DAY && K.PERKS.fontofmagic.every === DAY &&
   K.PERKS.cheatdeath.health === 1 && K.PERKS.leylineattunement.rate === 0.5);
 
@@ -460,27 +452,15 @@ yes('nobody\'s blow, a blow on oneself and one that takes nothing are left as th
 // ------------------------------------------------------------ Lethal Aim --
 const AIM = actor(0xff000005);
 states.set(AIM, filled(['precision']));
-world.actors.get(WOLF).worn = [CUIRASS];
-yes('the armour is the engine\'s sum: the cuirass\'s 40 and its enchantment\'s 20 DamageResist, not its other effect',
-  near(K.armourOf(WOLF), 60));
+// The half of the armour it ignores is the engine's sum (bowArmourMult in the
+// character's hitMods, game/tests/test-9823-tree-branches.js); nothing is
+// added to it here.
 strike(AIM, WOLF, 0.1, BOW);
-settle();
-// 60 armour keeps 1 - 7.2% = 0.928 of a blow; half of it keeps 0.964.
-yes('an arrow takes what it would have against half the armour: 0.1 at 0.928 becomes 0.1 at 0.964',
-  near(1 - health(WOLF), 0.1 * 0.964 / 0.928));
-heal(WOLF);
 strike(AIM, WOLF, 0.1, CROSSBOW);
 settle();
-yes('a crossbow bolt the same', near(1 - health(WOLF), 0.1 * 0.964 / 0.928));
-heal(WOLF);
+yes('an arrow and a bolt take what the engine worked out, and no more', near(health(WOLF), 0.8));
 strike(AIM, WOLF, 0.1, SWORD);
 settle();
-yes('a sword is not an arrow', health(WOLF) === 0.9);
-heal(WOLF);
-world.actors.get(WOLF).worn = [];
-strike(AIM, WOLF, 0.1, BOW);
-settle();
-yes('against no armour there is nothing to ignore', health(WOLF) === 0.9);
 heal(WOLF);
 yes('Lethal Aim fired twice and the log says so', logged('Lethal Aim') === 2);
 

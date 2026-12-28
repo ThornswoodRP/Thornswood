@@ -30208,8 +30208,16 @@ log('gamemode loaded:',
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
+        lethalaim          an arrow or a bolt ignores half the armour it hits
+      everybody is no perk. Each kind of weapon is good at one thing in
+      anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
+      critically 20 times in a hundred more often, a mace and a warhammer
+      ignore a quarter of the armour. An axe leaves enemies bleeding
+      (combat-blows.ts), and a dagger stays the sneak attack's weapon.
     */
     hitMods: {
+      everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
+      lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
@@ -32041,12 +32049,11 @@ log('gamemode loaded:',
 
   /**
     The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
-    reads as nothing changed.
+    the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
-    var out = {};
+    var out = Object.assign({}, TUNING.hitMods.everybody);
     var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
     var held = perks(s);
@@ -67762,10 +67769,10 @@ return module.exports;
                        Oct: the engine change), and the front plugin puts your
                        own character on it while Pack Mule is held. Nothing
                        here reads carry weight.
-    Lethal Aim         An arrow or a bolt takes what it would have taken
-                       against half the armour: the engine's own armour sum
-                       (TES5DamageFormula, worn ARMO and their enchantments),
-                       worked again with half of it.
+    Lethal Aim         An arrow or a bolt is worked out against half the
+                       armour, by the engine itself: bowArmourMult in the
+                       hitMods of whoever holds it (hitModsOf in
+                       progression.ts).
 
   PRECISION. Critical chance is the engine's: TES5DamageFormula rolls it on
   every blow (#9089). It counts a fifth of the number with a weapon and all
@@ -67845,7 +67852,7 @@ return module.exports;
                          say: '+4 speed, and a fall deals no damage.' },
     packmule:          { name: 'Pack Mule', skill: 'burden',
                          say: 'Being overloaded does not slow you.' },
-    lethalaim:         { name: 'Lethal Aim', skill: 'precision', armour: 0.5,
+    lethalaim:         { name: 'Lethal Aim', skill: 'precision',
                          say: 'An arrow ignores half the armour it hits.' }
   };
   var ORDER = ['cheatdeath', 'trollsblood', 'devastatingblow', 'unshakeable', 'purifiedblood',
@@ -68063,7 +68070,6 @@ return module.exports;
   // -------------------------------------------------------------- the hits --
   var kinds = {};
   var records = {};
-  var gmst = null;
 
   function lookup(id) {
     if (!id) { return null; }
@@ -68270,75 +68276,6 @@ return module.exports;
   }
 
   /*
-    THE ARMOUR, the way the engine sums it (TES5DamageFormula,
-    CalcOpponentArmorRating): each worn ARMO's DNAM rating over 100, and each
-    of its enchantment's effects whose primary value is DamageResist (39, MGEF
-    DATA at 0x44) by its magnitude. The penalty is the engine's too, out of
-    the two game settings it reads.
-  */
-  var DAMAGE_RESIST = 39;
-  function settings() {
-    if (gmst) { return gmst; }
-    var cap = f32(fieldOf(lookup(0x37deb), 'DATA'), 0);     // fMaxArmorRating
-    var scale = f32(fieldOf(lookup(0x21a72), 'DATA'), 0);   // fArmorScalingFactor
-    gmst = (isFinite(cap) && isFinite(scale) && scale > 0) ? { cap: cap, scale: scale } : { broken: true };
-    if (gmst.broken) { plog('the two armour settings could not be read, so Lethal Aim adds nothing'); }
-    return gmst;
-  }
-  function enchantArmour(enchId) {
-    var r = lookup(enchId);
-    var fields = (r && r.record && r.record.fields) || [];
-    var total = 0, av = -1;
-    for (var i = 0; i < fields.length; i++) {
-      var f = fields[i];
-      if (!f) { continue; }
-      if (String(f.type) === 'EFID') {
-        var mgef = lookup(globalOf(r, u32(f.data, 0)));
-        var data = fieldOf(mgef, 'DATA');
-        var n = u32(data, 0x44);
-        av = n === null ? -1 : (n | 0);
-      } else if (String(f.type) === 'EFIT') {
-        var mag = f32(f.data, 0);
-        if (av === DAMAGE_RESIST && isFinite(mag)) { total += mag; }
-        av = -1;
-      }
-    }
-    return total;
-  }
-  function armourOf(target) {
-    var eq = null;
-    try { eq = mp.get(target, 'equipment'); } catch (e) { return 0; }
-    var entries = (eq && eq.inv && eq.inv.entries) || (eq && eq.entries) || [];
-    var total = 0;
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (!e || !e.baseId || !(e.worn || e.wornLeft)) { continue; }
-      var r = lookup(e.baseId);
-      if (typeOf(r) !== 'ARMO') { continue; }
-      var rating = u32(fieldOf(r, 'DNAM'), 0);
-      if (rating !== null) { total += rating / 100; }
-      var ench = u32(fieldOf(r, 'EITM'), 0);
-      if (ench) { total += enchantArmour(globalOf(r, ench)); }
-    }
-    return total;
-  }
-  /* What a blow against this much armour keeps, out of 1. */
-  function penalty(armour, set) {
-    return (100 - Math.min(armour * set.scale, set.cap)) / 100;
-  }
-  /* What Lethal Aim adds to a bow hit that took this much. */
-  function lethalExtra(target, took) {
-    var set = settings();
-    if (set.broken) { return 0; }
-    var armour = armourOf(target);
-    if (!(armour > 0)) { return 0; }
-    var full = penalty(armour, set);
-    var half = penalty(armour * PERKS.lethalaim.armour, set);
-    if (!(full > 0)) { return 0; }
-    return took * (half / full - 1);
-  }
-
-  /*
     Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
     who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
@@ -68369,13 +68306,8 @@ return module.exports;
       add += info.damage * PERKS.devastatingblow.more;
       fired(by, 'devastatingblow');
     }
-    if (kind === 'bow' && mine.lethalaim) {
-      var extra = lethalExtra(target, info.damage);
-      if (extra > 0) {
-        add += extra;
-        fired(by, 'lethalaim');
-      }
-    }
+    // The armour it ignores is in the damage already (hitMods, bowArmourMult).
+    if (kind === 'bow' && mine.lethalaim) { fired(by, 'lethalaim'); }
     if (kind === 'spell' && mine.overcharge && charged(by, source)) { add += info.damage * PERKS.overcharge.more; }
     return add;
   }
@@ -68628,8 +68560,8 @@ return module.exports;
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
-    use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    use: use, clocks: clocks, spendLine: spendLine, effects: effects,
+    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
