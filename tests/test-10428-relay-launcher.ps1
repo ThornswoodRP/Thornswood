@@ -6,22 +6,32 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $repo=Split-Path -Parent $PSScriptRoot
+$pass=0;$fail=0;$ran=@{}
+function Yes($n,[bool]$ok){$script:ran[$ending]++;if($ok){$script:pass++;Write-Host "PASS  ${ending}: $n"}else{$script:fail++;Write-Host "FAIL  ${ending}: $n"}}
+function Why([scriptblock]$a){try{$null=& $a;return ''}catch{return $_.Exception.Message}}
+function Read-Script([string]$text){
+ $tokens=$null;$parseErrors=$null
+ $read=[Management.Automation.Language.Parser]::ParseInput($text,[ref]$tokens,[ref]$parseErrors)
+ if($parseErrors.Count){throw 'The installer''s text does not parse.'}
+ return $read
+}
+function Get-Exits([string]$text){(Read-Script $text).FindAll({param($node)$node -is [Management.Automation.Language.ExitStatementAst]},$true)}
+
+# Git checks a .ps1 file out with CRLF on Windows and LF on Linux, so every
+# check runs over the installer's text both ways, on either machine. The files
+# are loaded again each time because the checks below stand in for some of them.
+$installer=[IO.File]::ReadAllText((Join-Path $repo 'scripts/turn/Install-PionRelay.ps1')).Replace("`r`n","`n")
+foreach($ending in 'LF','CRLF'){
 . (Join-Path $repo 'scripts/turn/PionHost.ps1')
 . (Join-Path $repo 'scripts/deploy/ServiceAccount.ps1')
 . (Join-Path $repo 'scripts/vps/ServerHold.ps1')
-$pass=0;$fail=0
-function Yes($n,[bool]$ok){if($ok){$script:pass++;Write-Host "PASS  $n"}else{$script:fail++;Write-Host "FAIL  $n"}}
-function Why([scriptblock]$a){try{$null=& $a;return ''}catch{return $_.Exception.Message}}
-
-$source=Join-Path $repo 'scripts/turn/Install-PionRelay.ps1'
-$tokens=$null;$parseErrors=$null
-$ast=[Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$parseErrors)
-if($parseErrors.Count){throw 'Install-PionRelay.ps1 does not parse.'}
+$ast=Read-Script $(if($ending -ceq 'CRLF'){$installer.Replace("`n","`r`n")}else{$installer})
 $steps=@($ast.ParamBlock.Parameters | Where-Object {$_.Name.VariablePath.UserPath -eq 'Step'})[0].Attributes | Where-Object {$_.TypeName.Name -eq 'ValidateSet'} | ForEach-Object {$_.PositionalArguments.Value}
 Yes 'the installer takes -Step MoveLauncher' ($steps -ccontains 'MoveLauncher')
 
 # The lines every step after Stage runs, up to and with Verify's, as written.
-# exit would end this harness, so it is return here.
+# exit would end this harness with code 0, so each one is return here, found by
+# the parser and not by how its line ends.
 $lines=@($ast.EndBlock.Statements)
 $from=-1;$to=-1
 for($i=0;$i -lt $lines.Count;$i++){
@@ -30,7 +40,11 @@ for($i=0;$i -lt $lines.Count;$i++){
 }
 if($from -lt 0 -or $to -le $from){throw 'The shared checks and Verify were not found in Install-PionRelay.ps1.'}
 $body=($lines[$from..$to] | ForEach-Object {$_.Extent.Text}) -join "`n"
-$run=[scriptblock]::Create(($body -creplace '(?m)^ exit$',' return'))
+foreach($found in @(Get-Exits $body | Sort-Object {$_.Extent.StartOffset} -Descending)){
+ $body=$body.Remove($found.Extent.StartOffset,$found.Extent.EndOffset-$found.Extent.StartOffset).Insert($found.Extent.StartOffset,'return')
+}
+if(@(Get-Exits $body).Count){throw "${ending}: an exit is still in the installer's text, and it would end this harness early."}
+$run=[scriptblock]::Create($body)
 
 $scratch=Join-Path ([IO.Path]::GetTempPath()) ('tw-10428-'+[guid]::NewGuid().ToString('n'))
 $savedFiles=$env:ProgramFiles
@@ -161,6 +175,9 @@ try{
  if([IO.Path]::GetFileName($scratch) -cnotmatch '^tw-10428-[a-f0-9]{32}$'){throw 'Unexpected scratch folder.'}
  if(Test-Path -LiteralPath $scratch){Remove-Item -LiteralPath $scratch -Recurse -Force}
 }
+}
+$ending='both'
+Yes ('every check ran with each line ending ('+$ran['LF']+' and '+$ran['CRLF']+')') ($ran['LF'] -gt 0 -and $ran['LF'] -eq $ran['CRLF'])
 $doc=[IO.File]::ReadAllText((Join-Path $repo 'docs/WINDOWS-TURN.md'))
 Yes 'docs/WINDOWS-TURN.md names the step' ($doc.Contains('Install-PionRelay.ps1 -Step MoveLauncher'))
 Write-Host "$pass passed, $fail failed";if($fail){exit 1}
