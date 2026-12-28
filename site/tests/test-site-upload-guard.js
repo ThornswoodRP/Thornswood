@@ -91,5 +91,6 @@ async function main(){
   assert(box.mediaSignature('.mp4',Buffer.from('0000ftyp')));
   assert(box.mediaSignature('.webm',Buffer.from('1a45dfa3','hex')));
   console.log('PASS upload signatures, byte caps, deadlines, cleanup, hourly rate cap, two at once and retry guidance');
+  console.log('1 passed, 0 failed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await Promise.all(held.map(h=>h.finish()));fs.rmSync(work,{recursive:true,force:true});});

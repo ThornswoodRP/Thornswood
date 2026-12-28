@@ -34,4 +34,6 @@ try {
     if (text) { process.stderr.write(text); process.exitCode = 1; }
   }
   if (result.status !== 0) process.exitCode = 1;
+  const lines = result.stdout.split(/\r?\n/);
+  console.log(lines.filter(l => /^\s*PASS\b/.test(l)).length + ' passed, ' + lines.filter(l => /^\s*FAIL\b/.test(l)).length + ' failed');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

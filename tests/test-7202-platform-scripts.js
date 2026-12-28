@@ -168,4 +168,5 @@ for (const [original, absent] of [
 }
 const failures = missing(source, calls);
 assert.equal(failures.length, 0, failures.join('\n'));
-console.log('Checked ' + scope.size + ' property script lines against ' + api.commit);
+console.log('PASS  Checked ' + scope.size + ' property script lines against ' + api.commit);
+console.log('1 passed, 0 failed');

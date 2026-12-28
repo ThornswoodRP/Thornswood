@@ -106,3 +106,4 @@ console.log('PASS crimson actual harvesting, exact merchant, class, bounds, shar
  assert.match(s.pick(),/unavailable/);assert.ok(reads>=2);assert.equal(h.have(500,item),0);
  assert.equal(h.form(500).props.thornswoodQuests.open.crimson.drawn,0);assert.equal(s.stock.left(refs[0]),0);
 }
+console.log('1 passed, 0 failed');

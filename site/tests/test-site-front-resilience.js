@@ -62,5 +62,6 @@ async function main(){
   assert.equal(controls.galChosen.html,'blob:preview');assert.equal(controls.galMore.hidden,true);
   assert.equal(controls.galMoreStatus.focused,true,'focus moves to completion status');
   console.log('PASS request/body deadlines, failed requests, timer cleanup, no retry, image caps, compression, animation preservation and gallery draft preservation');
+  console.log('1 passed, 0 failed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

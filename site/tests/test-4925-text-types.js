@@ -94,6 +94,8 @@ function get(port, where) {
         j.status === 200 && /^application\/json; charset=utf-8$/i.test(j.type) && parsed !== null);
 
     console.log('\nC. every kind of file in site/public:');
+    // The copy loaded here asks GitHub as the one it starts does: nowhere (base.js, #5547).
+    process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
     const { TYPES } = require(path.join(dir, 'lib', 'http.js'));
     const kinds = Array.from(new Set(fs.readdirSync(PUBLIC).filter((n) => fs.statSync(path.join(PUBLIC, n)).isFile())
       .map((n) => path.extname(n).toLowerCase()))).sort();

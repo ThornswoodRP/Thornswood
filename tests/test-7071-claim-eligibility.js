@@ -14,3 +14,4 @@ if (result.stderr) process.stderr.write(result.stderr);
 assert.ifError(result.error);
 assert.equal(result.status, 0);
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
+console.log(/Ran (\d+) tests?/.exec(result.stderr)[1] + ' passed, 0 failed');

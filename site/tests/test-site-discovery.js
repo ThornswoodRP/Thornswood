@@ -134,6 +134,7 @@ async function main() {
   const parallel=await Promise.all(Array.from({length:30},(_,i)=>ask(port,routes[i%routes.length])));
   assert(parallel.every(r=>r.status===200),'simultaneous public readers');
   console.log('PASS all public pages, metadata, source content, crawl files, 404, map exclusion, HEAD and 30 simultaneous readers');
+  console.log('1 passed, 0 failed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
   if(server && server.exitCode===null) { const exited=new Promise(r=>server.once('exit',r));server.kill();await exited; }

@@ -33,9 +33,9 @@ function base() {
 }
 const masters = { masters: { 'QuickLootIE.esp': ['Skyrim.esm'] } };
 const rm = extra => Object.assign({ remove: true, modId: '17230', fileId: '725261', fileExpression: 'Engine Fixes Part 2-17230-7' }, extra);
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, f) {
-  try { f(); console.log('PASS  ' + what); } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
+  try { f(); console.log('PASS  ' + what); passed++; } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
 }
 
 yes('the preloader entry is taken out by its file, and the main file stays', () => {
@@ -125,5 +125,5 @@ yes('the Nexus run lets a session give -RemoveFile, file ids only', () => {
   assert.ok(!re.test('725261 -Publish 3'));
 });
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

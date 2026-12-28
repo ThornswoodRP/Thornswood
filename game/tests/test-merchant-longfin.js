@@ -130,3 +130,4 @@ console.log('PASS longfin actual fishing path: appointed Alchemist, Master rank/
  assert.match(s.fish(),/unavailable|Master/);assert.equal(h.have(500,item),0);assert.equal(s.stock.left(6000),0);
  assert.equal(h.form(500).props.thornswoodQuests.open.longfin.drawn,0);
 }
+console.log('1 passed, 0 failed');

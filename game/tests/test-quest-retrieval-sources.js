@@ -46,3 +46,4 @@ console.log('PASS all seven measured native retrieval records, winning provenanc
  assert.equal(policy.blocked(w.id('f:Skyrim.esm')),false);
  console.log('PASS generated retrieval manifest, native validator and bound-item policy exports');
 }
+console.log('2 passed, 0 failed');

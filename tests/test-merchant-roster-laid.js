@@ -60,7 +60,7 @@ function main() {
     if (!fails) { console.log('FAIL  tests/merchant-roster-laid.py ended with ' + run.status + ' after ' + passes + ' of 3 checks'); }
     return 1;
   }
-  console.log('All 3 checks passed.');
+  console.log(passes + ' passed, 0 failed');
   return 0;
 }
 process.exitCode = main();

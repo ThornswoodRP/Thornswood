@@ -94,3 +94,4 @@ for(const key of ['ref','base','space','pos','interior']) {
  assert.equal(sources.verify(10,native.id(rows[0].reference)),false);
  console.log('PASS generated production longfin exports and actual native source validation');
 }
+console.log('2 passed, 0 failed');

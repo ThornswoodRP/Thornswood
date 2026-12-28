@@ -55,7 +55,7 @@ async function answer(build, status, doc) {
   }
   await turn();
 }
-let failures = 0;
+let passes = 0, failures = 0;
 function check(label, revision) {
   const facts = downloadsFacts();
   const html = downloadsBody(facts);
@@ -65,6 +65,7 @@ function check(label, revision) {
     assert.deepEqual(html.match(/href="https:\/\/example\.invalid\/collection[^"]*"/g) || [],
       revision ? ['href="' + base + '/revisions/' + revision + '"'] : []);
     console.log('PASS  ' + label);
+    passes++;
   } catch (error) {
     failures++;
     console.log('FAIL  ' + label + ': ' + error.message.replace(/\n/g, '\n      '));
@@ -91,6 +92,7 @@ async function main() {
   downloadsFacts();
   await answer('build-1.3.13', 200, { tag: 'build-1.3.13' });
   check('manifest with no revision leaves no link', 0);
+  console.log(passes + ' passed, ' + failures + ' failed');
   process.exitCode = failures ? 1 : 0;
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

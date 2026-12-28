@@ -8,10 +8,10 @@ const setup = fs.readFileSync(path.join(app, 'InstallWindow.cs'), 'utf8');
 const shell = fs.readFileSync(path.join(app, 'Shell.cs'), 'utf8');
 const waiting = fs.readFileSync(path.join(app, 'Waiting.cs'), 'utf8');
 const ownUp = /static void OwnWindowUp\(\)\s*\{([\s\S]*?)\n        \}/.exec(waiting)?.[1] || '';
-let fails = 0;
+let passes = 0, fails = 0;
 function check(label, ok) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
-  if (!ok) fails++;
+  if (!ok) fails++; else passes++;
 }
 const success = /^        void ShowInstalled\(string root\)\s*\{([\s\S]*?)^        \}/m.exec(setup)?.[1] || '';
 check('successful worker completion shows the result on the window thread', /if \(why == null\)\s*\{\s*Dispatcher\.UIThread\.Post\(\(\) => ShowInstalled\(choice\.Root\)\);/.test(setup));
@@ -28,4 +28,5 @@ check('after success, closing hands the folder over and keeps the window up (#71
 check('startup waits for the window result, and lets setup go only after its own window is shown (#7152)',
   shell.includes('Pump(installing.Done)') && !/installing\??\.Close\(/.test(shell) && /win\.Show\(\);[\s\S]{0,200}OwnWindowUp\(\);/.test(shell) &&
   /standIn = setup;/.test(waiting) && /if \(w is InstallWindow setup\) setup\.LetGo\(\);/.test(ownUp));
+console.log(`${passes} passed, ${fails} failed`);
 process.exitCode = fails ? 1 : 0;

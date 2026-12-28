@@ -128,3 +128,4 @@ console.log('PASS geode actual harvesting, exact merchant, class, bounds, shared
  assert.equal(s.w.ctx.mp.onActivate(999999,500),false);assert.equal(ordinary,1,'ordinary references reach their existing handler');
  assert.equal(h.have(500,item),1);assert.equal(s.takes(),1,'ordinary activation makes no quest reservation');
 }
+console.log('1 passed, 0 failed');

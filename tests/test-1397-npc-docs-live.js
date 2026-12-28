@@ -12,8 +12,8 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-let fail = 0;
-function check(ok, msg) { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fail++; }
+let pass = 0, fail = 0;
+function check(ok, msg) { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fail++; else pass++; }
 
 const stale = [
   /not described as shipped until a complete dev release/i,
@@ -30,4 +30,5 @@ const pop = read('docs/NPC-POPULATION.md');
 const gen = read('scripts/dev/Build-NpcPopulation.py');
 const line = pop.split(/\r?\n/)[3];
 check(Boolean(line) && gen.includes(line), 'NPC-POPULATION.md line 4 matches the generator');
+console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

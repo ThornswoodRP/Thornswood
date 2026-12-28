@@ -32,6 +32,7 @@ if (!fs.existsSync(client)) {
     return;
   }
   console.log('SKIP  engine/skymp is not checked out here; the nightly fetches it at the pin and runs this');
+  console.log('0 passed, 0 failed, 1 skipped');
   return;
 }
 if (!fs.existsSync(harness)) {

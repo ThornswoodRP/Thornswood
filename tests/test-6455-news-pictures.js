@@ -62,6 +62,7 @@ async function integration() {
     const asset = await fetch(base + '/news-pictures.js');
     assert.equal(asset.status, 200); assert((await asset.text()).includes('ThornswoodNewsPictures'));
     console.log('PASS News screenshots through HTTP API, SSR and the public client');
+    console.log('2 passed, 0 failed');
   } finally {
     if (child && child.exitCode === null) { child.kill(); await new Promise(resolve => child.once('exit', resolve)); }
     fs.rmSync(dir, {recursive:true,force:true});

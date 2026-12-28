@@ -106,3 +106,4 @@ for(const defect of ['base-type','missing-data','moved-native']) {
  else {const field=w.records.get(ref).record.fields.find(f=>f.type==='DATA');if(field)field.data.writeFloatLE(0,0);}
  assert.equal(checked.verify(10,ref),false,defect+' must fail native source verification');
 }
+console.log('2 passed, 0 failed');

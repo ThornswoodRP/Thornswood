@@ -162,3 +162,4 @@ console.log('PASS six authored kill contracts, exact sources, lifecycle credit, 
   const corrupt=clone(compact);corrupt.keep.find(r=>r[0]==='86a88:Skyrim.esm')[12]='bear';
   assert.throws(()=>createKillContracts({mp:w.mp,population:corrupt,raceOf:()=> 'WolfRace',identity:()=>null}),/source/i);
 }
+console.log('1 passed, 0 failed');

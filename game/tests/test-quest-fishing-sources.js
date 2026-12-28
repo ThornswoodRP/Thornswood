@@ -60,3 +60,4 @@ for(const key of ['reference','base','world','position','item','rank','returnMin
  const bad=copy(doc);bad.sources[0][key]=key==='position'?[0,0,0]:'invalid';
  assert.throws(()=>validateScarceFishing(bad,locations),/source evidence/,key);
 }
+console.log('1 passed, 0 failed');

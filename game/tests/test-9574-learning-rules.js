@@ -15,7 +15,7 @@ const master = w.person(0xff009574, { profileId: 1100, name: 'Hroldan' });
 const learner = w.person(0xff009575, { profileId: 1102, name: 'Ingrid' });
 const third = w.person(0xff009576, { profileId: 1104, name: 'Sigrun' });
 yes('the whole gamemode loads', w.boot());
-if (!w.loaded()) { w.done(); return; }
+if (!w.loaded()) { w.done(); t.done(); return; }
 [master, learner, third].forEach(w.arrive);
 w.run(30000);
 const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
@@ -96,3 +96,4 @@ w.run(2000);
 yes('the learner ends it, and both sides are cleared', !(state(learner).classTaught || []).length &&
   (state(learner).classUntaught || []).join() === 'fisher' && !(state(master).apprentices || []).length);
 w.done();
+t.done();

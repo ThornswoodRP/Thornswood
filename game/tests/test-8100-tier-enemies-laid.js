@@ -34,9 +34,9 @@ const POPULATION = path.join(ROOT, 'game', 'data', 'npc-population.json');
 const SERVER_TABLE = path.join(ROOT, 'game', 'gamemode-tables', 'NPC_POPULATION_DATA.json');
 const TIERS = path.join(ROOT, 'game', 'data', 'dungeon-tiers.json');
 
-let fail = 0;
+let pass = 0, fail = 0;
 function yes(name, wrong) {
-  if (wrong.length) { fail++; }
+  if (wrong.length) { fail++; } else { pass++; }
   console.log((wrong.length ? 'FAIL  ' : 'PASS  ') + name + (wrong.length ? ': ' + wrong.join('; ') : ''));
 }
 const low = (v) => String(v || '').toLowerCase();
@@ -82,6 +82,7 @@ function main() {
   yes('E1 each of the ' + tiers + ' tiers the table offers keeps somebody to fight', empty);
   yes('E2 each of the ' + bosses + ' tiers with a boss keeps one', noBoss);
   yes('E3 the server holds all ' + inCopies + ' NPCs of the tier copies', notServed);
+  console.log(pass + ' passed, ' + fail + ' failed');
   return fail ? 1 : 0;
 }
 process.exitCode = main();

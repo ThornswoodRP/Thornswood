@@ -11,9 +11,9 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const { spawnSync } = require('node:child_process');
 const { applySwaps } = require('../scripts/release/nexus-collection.js');
 
-let failed = 0;
+let passed = 0, failed = 0;
 function check(name, fn) {
-  try { fn(); console.log('PASS ' + name); }
+  try { fn(); console.log('PASS ' + name); passed++; }
   catch (e) { failed++; console.log('FAIL ' + name + ': ' + e.message); }
 }
 
@@ -194,4 +194,5 @@ check('Publish-CollectionRecord hands New-NexusRevision the record whose answers
   assert.ok(/\$params\.CollectionRecord = \$Record/.test(pr));
 });
 
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;
