@@ -79,6 +79,11 @@ __OWNGAME__
     {
         public static void SetGame(string game, string myGames) { Paths.Game = game; Paths.LiveMyGames = myGames; }
         public static int RunEnforce() { return Enforce.Apply(); }
+        public static bool SetToggle(string file, bool add)
+        {
+            return add ? Enforce.SetOrAdd(file, "General", "Toggle", "new", "=")
+                       : Enforce.Set(file, "Toggle", "new", "=");
+        }
         public static string ActorFade() { return Enforce.ActorFade; }
         public static void ChooseAtMenu(int id) { AutoJoin.SetChooseAtMenu(id); }
         public static string SettingsFile() { return AutoJoin.SettingsFile; }
@@ -202,6 +207,27 @@ try {
     $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
     Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
+
+    # #10795. A deployment can still have two names for the same INI.
+    # Refuse the private copy while leaving the shared file writable.
+    foreach ($mode in 'replace', 'append', 'replace through SetOrAdd') {
+        $ini = Join-Path $game ($mode + '.ini')
+        $other = Join-Path $tmp ($mode + '.source')
+        $old = if ($mode -eq 'append') { "[General]`r`nOther=keep`r`n" } else { "[General]`r`nToggle=old`r`n" }
+        [IO.File]::WriteAllText($other, $old)
+        $null = New-Item -ItemType HardLink -Path $ini -Target $other
+        $busy = [IO.File]::Open($ini + '.mine', [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $reported = $Api::SetToggle($ini, $mode -ne 'replace')
+            Yes "$mode refused when Windows cannot give the setting its own file" (-not $reported)
+            Yes "$mode left both hard links untouched" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -ceq $old)
+        } finally { $busy.Dispose() }
+        Yes "$mode works once the private copy can be made" ($Api::SetToggle($ini, $mode -ne 'replace'))
+        Yes "$mode changed only the launcher's copy" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -match '(?m)^Toggle=new\r?$')
+        Yes "$mode left no half-made copy" (-not (Test-Path -LiteralPath ($ini + '.mine')))
+    }
+    $missing = Join-Path $game 'create.ini'
+    Yes 'a missing settings file can still be created' ($Api::SetToggle($missing, $true) -and [IO.File]::ReadAllText($missing) -ceq "[General]`r`nToggle=new`r`n")
 
     # The same for everybody: a person at Low (5) is raised to it too.
     [IO.File]::WriteAllText($prefs, "[LOD]`r`nfLODFadeOutMultActors=5`r`n")
