@@ -1245,6 +1245,13 @@ issue where the card did.
   This is the one exception to CONTRIBUTING's "Bethesda's files" rule
   (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **GitHub's Windows machine may build Thornswood's animation, body and
+  outfit files, starting with a trial that returns only counts and
+  checksums; after that the finished files may wait on GitHub for at most one
+  day, encrypted so that only our box can open them.** This is the one
+  exception to "never on GitHub" for these files (#4571): no readable copy
+  goes there. (dec_1CSqUpPWUFijs1gWO_wRLw) 28 Dec 2026,
+  [#10582](https://github.com/ThornswoodRP/Thornswood/issues/10582#issuecomment-8142772710).
 - **Thornswood is Skyrim Special Edition plus its four free Creation Club
   plugins**, which every 1.6.1170 copy has: ccBGSSSE001-Fish.esm,
   ccQDRSSE001-SurvivalMode.esl, ccBGSSSE037-Curios.esl and
