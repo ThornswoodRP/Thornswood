@@ -185,6 +185,13 @@ public sealed partial class AgentTests
         var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
         Assert.Equal("// old gamemode\r\n", File.ReadAllText(Path.Combine(prev, "gamemode.js")));
 
+        // The watchdog may have taken a renewed hold to check its expiry.
+        var file = Hold9605(srv);
+        if (how == "lost after output")
+        {
+            File.Move(file, file + ".checking");
+            file += ".checking";
+        }
         await a.Start(default);
         var next = Promoted(gh, "build-75", 76);
         await a.Pass("main", default);
@@ -192,7 +199,7 @@ public sealed partial class AgentTests
         Assert.Contains("watchdog hold", (string?)gh.Last(next)!["description"]);
         Assert.False(s.Running);
         Assert.Equal(0, ((FakeControl)srv.Control).Starts);
-        Assert.True(File.Exists(Hold9605(srv)));
+        Assert.True(File.Exists(file));
     }
 
     [Theory]
