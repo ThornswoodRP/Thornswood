@@ -73,14 +73,38 @@ const firstKey = Object.keys(state.slots).find(k => k.indexOf(MARKARTH + '/') ==
 const member = parseInt(state.slots[firstKey], 16) >>> 0;
 // The engine asks onRespawn when the actor's time down is up (w.die runs it).
 w.die(member, 0);
+w.moveTo(ADMIN, w.row(member).worldOrCellDesc, w.row(member).pos);
+const searched = w.loot(member, ADMIN);
+yes('its body opens in a window with something in it', searched.took.length > 0 && searched.took.every(e => e.moved));
+yes('and what was taken is not in it again', w.loot(member, ADMIN).took.length === 0);
 w.run(5000);
 yes('a member killed is not stood up again while the event is on', row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
+yes('and its window goes with its body', !!searched.opened && !w.row(searched.opened));
 
 yes('the server restarts', w.restart().loaded);
 [ADMIN, STAFF].forEach(w.arrive);
 w.run(30000);
 yes('the switch and the fallen member are kept over a restart',
   events().isOn(MARKARTH) && row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
+
+// A body whose window was not in the world's last save when the server stopped.
+const slots = w.readPrivate('world-events.json').slots;
+const second = parseInt(slots[Object.keys(slots).find(k => k.indexOf(MARKARTH + '/') === 0)], 16) >>> 0;
+const press = () => {
+  w.moveTo(ADMIN, w.row(second).worldOrCellDesc, w.row(second).pos);
+  w.activate(second, ADMIN);
+  const held = w.opened(ADMIN), sees = held ? w.sees(held, ADMIN) : [];
+  if (held) { w.activate(held, ADMIN); }
+  return { held, sees: JSON.stringify(sees), any: sees.length > 0 };
+};
+w.die(second, 0, null);
+const before = press();
+w.mp().callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: w.descOf(before.held) }, []);
+yes('the server restarts without the window of a body', w.restart().loaded && !w.row(before.held));
+[ADMIN, STAFF].forEach(w.arrive);
+w.run(5000);
+const after = press();
+yes('the body has a window again, with the same in it', before.any && !!after.held && after.sees === before.sees);
 
 yes('an admin switches Markarth off', /The event is off/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, false]))));
 w.run(5000);

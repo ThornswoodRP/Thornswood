@@ -328,6 +328,10 @@ function removeSpawned(actorId) {
     if (runtime && runtime.forget) runtime.forget(actorId);
   } catch (e) { log('removeSpawned', actorId.toString(16), 'could not leave the NPC runtime:', e); }
   try {
+    const loot = globalThis.__thornswoodDungeonLoot;
+    if (loot && loot.onGone) loot.onGone(actorId);
+  } catch (e) { log('removeSpawned', actorId.toString(16), 'could not take away what was on its body:', e); }
+  try {
     mp.callPapyrusFunction('method', 'ObjectReference', 'Delete',
       { type: 'form', desc: mp.getDescFromId(actorId) }, []);
   } catch (e) { log('removeSpawned', actorId.toString(16), 'could not mark its record deleted:', e); }

@@ -1939,8 +1939,17 @@
     return enemyKind(race, baseName);
   }
 
-  function bodyKey(actorId) {
+  // What a world event says of its member's body, or null: its key and its tier.
+  function eventMember(actorId) {
+    var events = g.__thornswoodWorldEvents;
+    return events && events.bodyOf ? events.bodyOf(actorId) : null;
+  }
+
+  function bodyKey(actorId, member) {
     var reference = '';
+    if (member === undefined) member = eventMember(actorId);
+    // A world event's member has no place in a plugin: its slot names it (#10494).
+    if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -1954,13 +1963,14 @@
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var dungeonTier = tierOf(deathCell);
+    var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
     var body = {
@@ -1970,6 +1980,8 @@
       // Placed now, not at the press: a game opens only what it already has.
       window: packWindow().place(actorId, 'Body')
     };
+    // Its key names a slot of the event, so whose body it is stands beside it.
+    if (member) body.of = String(mp.getDescFromId(actorId));
     try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       packWindow().remove(idOf(body.window));
@@ -1983,7 +1995,19 @@
   function onStand(actorId) {
     if (!active || !ledger || !actorId) return;
     var reference = bodyKey(actorId);
-    if (!reference) return;
+    if (reference) dropBody(reference);
+  }
+
+  /* An actor the server made is being taken out of the world, and its body's window with it. */
+  function onGone(actorId) {
+    if (!active || !ledger) return;
+    var desc = String(mp.getDescFromId(actorId));
+    Object.keys(ledger.entries).filter(function (reference) {
+      return ledger.entries[reference].of === desc;
+    }).forEach(dropBody);
+  }
+
+  function dropBody(reference) {
     killedBy.delete(reference);
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
@@ -2083,7 +2107,7 @@
       if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
       var refrId = 0, state = null, at = null;
       try {
-        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        refrId = Number(mp.getIdFromDesc(prior.of || reference)) || 0;
         state = mp.getNpcAIState(refrId);
         at = mp.get(refrId, 'locationalData');
       } catch (e) { return; } // a body the world no longer has
@@ -2160,7 +2184,7 @@
     Object.keys(ledger.entries).forEach(function (reference) {
       var body = ledger.entries[reference];
       if (!body || body.kind !== 'body' || packWindow().isWindow(idOf(body.window))) return;
-      var next = Object.assign({}, body, { window: packWindow().place(idOf(reference), 'Body') });
+      var next = Object.assign({}, body, { window: packWindow().place(idOf(body.of || reference), 'Body') });
       if (!next.window) return;
       try { storage.saveBody(reference, next); } catch (error) {
         console.log('[dungeon] body window could not be kept: ' + error);
@@ -2397,7 +2421,7 @@
     onDeath: onDeath,
     onBody: onBody,
     greed: greed, greedCast: greedCast,
-    onStand: onStand,
+    onStand: onStand, onGone: onGone,
     forgetChests: forgetChests,
     tieredCells: tieredCells,
     chestsOpened: chestsOpened,
