@@ -43,11 +43,16 @@ gate-map.yml measures the new file.
 A changed test helper does not drop the verdicts of the harnesses that load
 it, since about 100 load `tests/Launcher-Csc.ps1` alone (#10734). The map's
 platforms file keeps the SKIP and NOT RUN lines each verdict was measured
-with, and the Linux share fails a harness that can load the changed helper
-and says any other line: the part it skipped ran nowhere. If the skip is
-meant, say so in the harness's own file, and it runs on Windows. A helper
-that checks less and says nothing is seen only by the gate map, which counts
-passing lines.
+with. Changed product code can add a SKIP on Linux the same way, so a build's
+Linux shares compare every harness with those lines, whatever changed
+(#10783). One that passes and says another line runs on Windows in the same
+build, in the job "New Linux SKIPs run on Windows", and that is its result: "Build check result" waits for it. With no new line the job starts no
+runner. A line can also change with the commit or the runner and no check be
+lost, and the words do not say which, so nothing judges them. The merge
+release's content checks have no such job: there a share fails a harness that
+can load a changed helper and says a new line, and does not see one that
+product code added. A change that checks less and says nothing is seen only
+by the gate map, which counts passing lines.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs

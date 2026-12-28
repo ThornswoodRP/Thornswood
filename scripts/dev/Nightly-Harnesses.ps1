@@ -168,6 +168,11 @@
   said. One that passes and says another fails: the part it skipped ran
   nowhere, since the harness is on Linux only because it left nothing out.
 
+.PARAMETER NewSkipsTo
+  A file for the names of those that passed and said another, one a line,
+  written even when there are none (#10783). They do not fail here then:
+  whoever asked runs each on Windows, and that is its result.
+
 .PARAMETER Throttle
   The most harnesses at once, 1 to 16. 1, one at a time, unless asked.
 
@@ -221,6 +226,7 @@ param(
     [string]$Only = '',
     [string]$Unjudged = '',
     [string]$MeasuredSkips = '',
+    [string]$NewSkipsTo = '',
     [int]$Throttle = 1,
     [string]$Root = '',
     [string]$OutDir = '',
@@ -258,6 +264,7 @@ if ($MeasuredSkips) {
     $measuredRead = [IO.File]::ReadAllText([IO.Path]::GetFullPath($MeasuredSkips)) | ConvertFrom-Json
     foreach ($measuredOne in $measuredRead.PSObject.Properties) { $measured[$measuredOne.Name] = @($measuredOne.Value) }
 }
+if ($NewSkipsTo) { $NewSkipsTo = [IO.Path]::GetFullPath($NewSkipsTo); [IO.File]::WriteAllText($NewSkipsTo, '') }
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $Root = [IO.Path]::GetFullPath($Root)
 function Get-RootEntries([string]$path) {
@@ -609,6 +616,11 @@ function Finish-One($r, [bool]$timedOut) {
     # -MeasuredSkips (#10734): what it left out here that its measured run ran.
     $newSkips = @()
     if ($code -eq 0 -and $measured.ContainsKey($t.Name)) { $newSkips = @($skips | Where-Object { @($measured[$t.Name]) -cnotcontains $_ }) }
+    if ($newSkips.Count -and $NewSkipsTo) {
+        Write-Host ("::notice file={0}::harness said on Linux what its measured run did not: {1}. So it runs on Windows too, in this build, and that is its result (#10783)." -f $path, ($newSkips -join '; '))
+        [IO.File]::AppendAllText($NewSkipsTo, $t.Name + "`n")
+        $newSkips = @()
+    }
     if ($newSkips.Count) { Write-Host ("::error file={0}::harness said on Linux what its measured run did not: {1}. A test helper it can load changed, and nothing ran this part. If the skip is meant, say so in the harness's own file: a harness whose file changes runs on Windows." -f $path, ($newSkips -join '; ')) }
     if ($left.Count) { Write-Host ("::error file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
     [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left); NewSkips = $newSkips }
