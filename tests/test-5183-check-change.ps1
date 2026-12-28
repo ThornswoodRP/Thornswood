@@ -213,6 +213,15 @@ exit [int]$env:STUB_REBUILD_CODE
         $null = New-Item -ItemType Directory -Force -Path (Join-Path (Join-Path $sr 'site') 'public')
         $r = Invoke-Check -extra @('-Body', $noNote) -token 't0ken'
         Yes '  and in a clone that has origin/main, where it also reads what changed' ($r.Code -eq 1 -and $r.Text -match 'STOP  release note: there is no "Release note:" line' -and $r.Text -notmatch 'Cannot convert')
+        # #10611. The success path must also return zero and clean up.
+        # The bot is a separate check, so give the scratch repo a reader.
+        $bot = New-Item -ItemType Directory -Path (Join-Path $sr 'bot')
+        Set-Content -LiteralPath (Join-Path $bot.FullName 'pr_tasks.py') -Value 'import os, sys; sys.exit(0 if os.path.isfile(sys.argv[2]) else 1)'
+        $valid = Join-Path $scratch 'valid.md'
+        Set-Content -LiteralPath $valid -Value 'Release note: none'
+        $r = Invoke-Check -extra @('-Body', $valid) -token 't0ken'
+        Yes '-Body checks against origin/main and finishes on a valid note' ($r.Code -eq 0 -and $r.Text -match 'PASS  release note: none' -and $r.Text -notmatch 'there is no origin/main')
+        Yes '  the temporary file list is gone' (-not @(Get-ChildItem -LiteralPath (Join-Path $sr 'temp') -Filter 'check-change-note-*' -Directory))
     } else {
         Yes '-Body with no .NET SDK here fails and names it' ($r.Code -eq 1 -and $r.Text -match 'FAIL  the release note: the \.NET 10 SDK is not on this machine')
     }
