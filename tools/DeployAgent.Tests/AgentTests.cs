@@ -178,8 +178,15 @@ sealed class FakeGitHub : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
     {
+        // A request that was called off gets no answer, before it is sent or
+        // while it is answered, as on a real connection (#10700).
+        ct.ThrowIfCancellationRequested();
         if (r.RequestUri!.Host != "gh.test")
-            return Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+        {
+            var answer = Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+            ct.ThrowIfCancellationRequested();
+            return answer;
+        }
         var raw = r.Content == null ? [] : await r.Content.ReadAsByteArrayAsync(ct);
         var body = Encoding.UTF8.GetString(raw);
         var p = r.RequestUri.AbsolutePath;
