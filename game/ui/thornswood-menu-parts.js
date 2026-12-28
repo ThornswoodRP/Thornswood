@@ -67,7 +67,7 @@
     if (across) d.style.gridTemplateColumns = 'repeat(' + across + ',minmax(0,1fr))';
     return d;
   }
-  function dot(kind, words) { return el('span', 'tag dot ' + (kind || ''), words); }
+  function dot(kind, words) { return el('span', 'tag dot ' + (kind || ''), K.cap(words)); }
   function meter(percent, colour) {
     var d = el('span', 'meter ' + (colour || '')), fill = el('i');
     fill.style.width = Math.max(0, Math.min(100, Math.round(Number(percent) || 0))) + '%';
@@ -87,7 +87,7 @@
     var d = el('div', 'pairs');
     list.forEach(function (row) {
       if (!row) return;
-      d.appendChild(el('b', '', row[0]));
+      d.appendChild(box('', typeof row[0] === 'string' ? window.thornswoodTheme.title(row[0]) : row[0], 'b'));
       d.appendChild(box('', row[1], 'span'));
     });
     return d;
@@ -102,7 +102,7 @@
   function chips(list, on, pick) {
     var d = el('div', 'chips');
     list.forEach(function (row) {
-      var b = el('button', 'chip' + (row[0] === on ? ' on' : ''), row[1]);
+      var b = el('button', 'chip' + (row[0] === on ? ' on' : ''), window.thornswoodTheme.title(row[1]));
       b.setAttribute('aria-pressed', row[0] === on ? 'true' : 'false');
       b.setAttribute('data-chip', row[0]);
       b.onclick = function () { pick(row[0]); };
@@ -110,8 +110,8 @@
     });
     return d;
   }
-  function stat(value) { return box('chip stat', value, 'span'); }
-  function heading(words) { return box('', words, 'h4'); }
+  function stat(value) { return box('chip stat', typeof value === 'string' ? K.cap(value) : value, 'span'); }
+  function heading(words) { return box('', Array.isArray(words) ? words.map(window.thornswoodTheme.title) : window.thornswoodTheme.title(words), 'h4'); }
   function table(heads, rows) {
     var t = el('table'), top = el('tr'), ends = [];
     heads.forEach(function (h, i) {
@@ -140,7 +140,7 @@
     return put(d, parts);
   }
   function press(words, run, look) {
-    var b = el('button', 'tsbtn small' + (look ? ' ' + look : ''), words);
+    var b = el('button', 'tsbtn small' + (look ? ' ' + look : ''), window.thornswoodTheme.title(words));
     b.onclick = run;
     return b;
   }
@@ -152,10 +152,11 @@
   function unsaved(count) { return el('span', 'chip stat' + (count ? ' unsaved' : ''), count ? count + ' unsaved' : 'Saved'); }
   var ARM_MS = 5000;
   function twice(words, again, run, look) {
+    words = window.thornswoodTheme.title(words);
     var until = 0, b = press(words, function () {
       if (Date.now() < until) { until = 0; b.textContent = words; run(); return; }
       until = Date.now() + ARM_MS;
-      b.textContent = again;
+      b.textContent = window.thornswoodTheme.title(again);
       setTimeout(function () { if (Date.now() >= until) b.textContent = words; }, ARM_MS + 50);
     }, look === undefined ? 'bad' : look);
     return b;
@@ -183,7 +184,7 @@
     });
     return d;
   }
-  function none(words) { return el('div', 'dim', words); }
+  function none(words) { return el('div', 'dim', K.cap(words)); }
 
   function ask(title, parts, words, run) {
     K.cancelLeave();
@@ -208,7 +209,7 @@
     if (opened !== name) return d;
     var list = el('div', 'menu-pop');
     choices.forEach(function (c) {
-      var one = el('button', '', c[0]);
+      var one = el('button', '', window.thornswoodTheme.title(c[0]));
       one.onclick = function () { opened = ''; c[1](); K.draw(true); };
       list.appendChild(one);
     });

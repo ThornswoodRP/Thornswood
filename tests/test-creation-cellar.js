@@ -181,22 +181,22 @@ ok('a door whose base is not a DOOR record is said in the log, and its press sti
   const doors = (walking, town, choice) => m.feed(Object.assign({}, who, { hallDoors: { walking: walking, town: town, choice: choice } }));
   m.feed(who);
   m.win.thornswoodCreation.open();
-  const c = m.creation(), asked = () => !!c.host().querySelector('.over');
+  const c = m.creation(), asked = () => !!c.host().querySelector('.menu-leave');
   c.go('Review');
-  c.foot.press('Go to the doors');
+  c.foot.press('Go to the Doors');
   ok('Go to the doors asks the server for the walk', m.told.pop() === 'thornswood-front skills:pick halldoor walk');
   m.told.length = 0;
   doors(true, '', 0);
   ok('walking puts the panel down and tells the front', !c.up() && m.told.join() === 'thornswood-front skills:closed');
   doors(false, 'whiterun', 1);
   ok('a door press brings the panel back on Review with its question, and sends nothing by itself',
-    c.up() && c.at() === 'Review' && asked() && /Whiterun/.test(c.host().querySelector('.over').textContent) && m.told.join().indexOf('pick') < 0);
+    c.up() && c.at() === 'Review' && asked() && /Whiterun/.test(c.host().querySelector('.menu-leave').textContent) && m.told.join().indexOf('pick') < 0);
   c.press('Back', c.buttons().filter((b) => b === 'Back').length - 1);
   c.go('Class');
   doors(false, 'whiterun', 1);
   ok('the same view drawn again does nothing twice', c.at() === 'Class' && !asked());
   c.go('Review'); c.foot.press('Confirm'); m.told.length = 0;
-  c.host().querySelector('.over').querySelectorAll('button').pop().click();
+  c.host().querySelector('.menu-leave').querySelectorAll('button').pop().click();
   ok('and what Confirm sends is the door\'s hold', m.told.join() === 'thornswood-front skills:pick town whiterun');
   ok('no step chooses where to start: the doors are the only way', c.steps().every((step) => !/start|home|location/i.test(step)));
 }

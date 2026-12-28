@@ -127,7 +127,7 @@ function rig(state, patch) {
   };
   // Every skill with a point on it, by name, from each branch's table.
   p.tree = () => {
-    c.go('Skill tree');
+    c.go('Skill Tree');
     const out = {};
     c.content.all('.chip').map((x) => x.textContent).filter((n) => n !== 'Unlocks').forEach((name) => {
       c.content.press(name);
@@ -159,12 +159,12 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 }
 {
   const p = rig();
-  p.go('Skill tree');
+  p.go('Skill Tree');
   const chips = p.content.all('.chip').map((x) => x.textContent);
   yes('D the tree has an Unlocks tab beside the branches', chips.indexOf('Unlocks') === chips.length - 1 && chips.length >= 2, chips.join(', '));
   p.content.press('Stealth');
-  yes('D Lockpicking\'s need is a button', !!p.content.button('Needs Pick locks'), p.content.buttons().join(', '));
-  p.content.press('Needs Pick locks');
+  yes('D Lockpicking\'s need is a button', !!p.content.button('Needs Pick Locks'), p.content.buttons().join(', '));
+  p.content.press('Needs Pick Locks');
   const text = p.content.text();
   yes('D it opens the Unlocks tab with Pick locks on it', /Pick locks/.test(text) && /Try any lock with a lockpick/.test(text) && /Ride a horse/.test(text), text.slice(0, 300));
   yes('D an unlock the game does not offer says why and has no Unlock button',
@@ -177,13 +177,13 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 {
   const bought = P.buyUnlock(P.creationPoints(P.fresh()), 'locks').state;
   const p = rig(bought);
-  p.go('Skill tree');
+  p.go('Skill Tree');
   yes('D a bought unlock counts as placed', /2 of 5 placed/.test(p.c.side.text()) && /3 of 5 points left/.test(p.c.text()), p.c.side.text());
   p.content.press('Stealth');
-  yes('D and Lockpicking takes points with it held', !p.content.button('Needs Pick locks') && !!p.content.button('Put a point in Lockpicking'));
+  yes('D and Lockpicking takes points with it held', !p.content.button('Needs Pick Locks') && !!p.content.button('Put a point in Lockpicking'));
   p.content.press('Unlocks');
   const before = p.m.told.length;
-  const pressed = p.content.press('Take back');
+  const pressed = p.content.press('Take Back');
   yes('D a bought unlock can be taken back', pressed && /skills:pick refund unlock:locks/.test(p.m.told.slice(before).join(' | ')), p.m.told.slice(before).join(' | '));
 }
 done();

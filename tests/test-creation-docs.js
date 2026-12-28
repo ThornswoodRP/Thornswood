@@ -13,7 +13,7 @@
 // class, profession and home onto the K panel in the hall. beginChoosing in
 // gamemode.js opens that panel by itself once the face is made, the character
 // block ends creation the moment a home is picked, and the panel offers
-// "Choose later" for class and profession and never for the home. But the two
+// "Choose Later" for class and profession and never for the home. But the two
 // pages anybody can read without signing in, /known and /help (the known board
 // and help.md), still said the opposite:
 //
@@ -91,15 +91,15 @@ const esc = require('./fixtures/esc-pages')();
 esc.feed(Object.assign(require('./fixtures/esc-character').creating(Date.now()), { points: 0 }));
 esc.win.thornswoodCreation.open();
 const made = esc.creation();
-/* A step holds the next one back until something is picked, or Choose later is. */
+/* A step holds the next one back until something is picked, or Choose Later is. */
 function canWait(step) {
   made.go(step);
   const held = made.foot.button('Next').disabled;
-  return made.content.press(/^Choose later/) && held && !made.foot.button('Next').disabled;
+  return made.content.press(/^Choose Later/) && held && !made.foot.button('Next').disabled;
 }
 const profCanWait = canWait('Profession'), classCanWait = canWait('Class');
 made.go('Review');
-const homeMustBe = !made.foot.button('Confirm') && !!made.foot.button('Go to the doors') && !made.content.button(/^Choose later/);
+const homeMustBe = !made.foot.button('Confirm') && !!made.foot.button('Go to the Doors') && !made.content.button(/^Choose Later/);
 yes('in the hall a class can be left for later', classCanWait);
 yes('in the hall a profession can be left for later', profCanWait);
 yes('and a home cannot', homeMustBe);

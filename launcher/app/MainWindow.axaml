@@ -1308,8 +1308,8 @@
                 <StackPanel>
                   <Grid ColumnDefinitions="*,92,56" Margin="9,0,9,8">
                     <tw:CapsText Grid.Column="0" Text="Realm" Theme="{StaticResource Eyebrow}" Margin="0"/>
-                    <TextBlock Grid.Column="1" Text="awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                    <TextBlock Grid.Column="2" Text="ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="1" Text="Awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="2" Text="Ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                   </Grid>
                   <StackPanel x:Name="ServerRows" Spacing="4">
                     <Button x:Name="BtnServerMain" Theme="{StaticResource RealmRow}" AutomationProperties.Name="Main server">

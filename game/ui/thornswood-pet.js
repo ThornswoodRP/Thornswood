@@ -107,7 +107,7 @@
   function draw() {
     if (!root) { return; }
     var d = data || {};
-    root.querySelector('h2').textContent = d.title || 'Pet';
+    root.querySelector('h2').textContent = window.thornswoodTheme.title(d.title || 'Pet');
     var out = '';
     if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
     (d.lines || []).forEach(function (l) { out += '<p>' + esc(l) + '</p>'; });

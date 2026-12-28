@@ -368,7 +368,7 @@ function pageRig() {
   yes('Escape closes it', !api.isOpen());
   api.open();
   P.at('close').click();
-  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk away');
+  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk Away');
 }
 
 // ===================================================================== the front plugin

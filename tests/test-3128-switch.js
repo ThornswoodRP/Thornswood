@@ -330,8 +330,8 @@ yes('the page\'s message reaches the change character block', /if \(what === 'me
 {
   const m = require('./fixtures/esc-pages')();
   m.show('identity');
-  yes('the Character page has Change character', !!m.button('Change character'));
-  m.press('Change character');
+  yes('the Character page has Change character', !!m.button('Change Character'));
+  m.press('Change Character');
   yes('which shuts the menu and then says menu:switch', !m.S.shown && m.told.pop() === 'thornswood-front menu:switch' && m.told.pop() === 'thornswood-front menu:closed');
 }
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
