@@ -16,6 +16,9 @@ still has to be in this book.
 A mage casts the spells they know, in the schools they hold, up to
 their rank in that school.
 
+Casting from the hands takes a robe, worn. Any robe does, and a new
+mage starts with one. A staff, a scroll and a power need none.
+
 Anybody else casts nothing until a master mage apprentices them. Then
 they hold 2 spells at most, novice, one school, learned from the tome.
 Those 2 places never become a third school and never climb past novice.
