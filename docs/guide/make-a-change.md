@@ -177,11 +177,11 @@ git add <the file>
 git commit -m "Resolve merge conflict"
 ```
 
-When the file is `game\gamemode.js`, do not edit it: it is built. Resolve the parts in `game\gamemode` that conflicted the same way, then build it again, which writes it whole:
+For a conflict in the gamemode, resolve the parts in `game\gamemode` and check their order in `order.json`. Build again and stage the parts. Git ignores the local `game\gamemode.js` output.
 
 ```powershell
 node scripts\dev\Build-Gamemode.js
-git add game\gamemode game\gamemode.js
+git add game\gamemode
 git commit -m "Resolve merge conflict in the gamemode"
 ```
 

@@ -32,13 +32,18 @@ const doc = fs.readFileSync(path.join(root, 'docs', 'GAMEMODE-SOURCE.md'), 'utf8
 yes('GAMEMODE-SOURCE records Patrick decision D', /Decision \(Patrick, 12 Oct 2026\): D/.test(doc));
 const check = run(['--check']);
 yes('Build-Gamemode --check passes on the checkout', check.status === 0);
-yes('it says gamemode.js is what the parts build', /PASS  game\/gamemode\.js is what the \d+ parts in game\/gamemode build/.test(check.stdout));
+const output = path.join(root, 'game', 'gamemode.js');
+const exists = fs.existsSync(output);
+yes('the check reports whether there was a local copy',
+  exists ? /PASS  game\/gamemode\.js is what the \d+ parts in game\/gamemode build/.test(check.stdout)
+         : /PASS  .+ parts build without a local copy/.test(check.stdout));
 const parts = source.order(source.SOURCE);
 yes('order.json lists more than one part', parts.length > 1);
-const committed = fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8');
-yes('the parts joined as they are, with nothing between them, are gamemode.js',
-  parts.map((p) => fs.readFileSync(path.join(source.SOURCE, p), 'utf8')).join('') === committed);
-yes('the built file says it is built and where its source is', /This file is built\. Its source is the TypeScript parts in game\/gamemode/.test(committed));
+const text = source.build();
+yes('the build joins stripped parts in order without extra lines',
+  parts.map((p) => require('node:module').stripTypeScriptTypes(fs.readFileSync(path.join(source.SOURCE, p), 'utf8'), { mode: 'strip' })).join('') === text);
+if (exists) yes('the local output matches the parts', fs.readFileSync(output, 'utf8') === text);
+yes('the built file says it is built and where its source is', /This file is built\. Its source is the TypeScript parts in game\/gamemode/.test(text));
 
 // B. A scratch copy of the source.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-2181-'));
@@ -90,6 +95,10 @@ yes('one that adds a part is refused', /names its parts differently/.test(threw(
 yes('one with text before its first part is refused', /before its first/.test(threw(() => source.write(dir, 'x\n' + j2))));
 yes('one that breaks a part is refused', /b\.ts/.test(threw(() => source.write(dir, j2.replace('const T = [1, 2];', 'const T = [1, 2;')))));
 yes('and nothing was written by any of them', fs.readFileSync(path.join(dir, 'b.ts'), 'utf8') === B && fs.readFileSync(built, 'utf8') === was);
+fs.unlinkSync(built);
+const absent = run(['--check', '--source', dir]);
+yes('an absent output checks the sources without writing a file',
+  absent.status === 0 && /parts build without a local copy/.test(absent.stdout) && !fs.existsSync(built));
 fs.writeFileSync(built, was.replace('const a = 1;', 'const a = 2;'));
 const hand = run(['--check', '--source', dir]);
 yes('a hand edit to the built file fails --check', hand.status === 1 && /is not what .* builds; the first line that differs is 2 \(a\.ts line 2\)/.test(hand.stderr));

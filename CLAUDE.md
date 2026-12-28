@@ -18,6 +18,9 @@ long form of every step, and CONTRIBUTING.md says how a change is sent.
 
 ## Test
 
+- Before running an individual gamemode harness in a fresh checkout or after
+  changing a part, run `node tests\harness-gamemode.js .`. The gate does this
+  once for the whole set. Git ignores the generated `game\gamemode.js`.
 - One harness: `node tests\test-<name>.js`, or
   `pwsh -NoProfile -File tests\test-<name>.ps1`, or
   `python tests\test-<name>.py`. Each prints a PASS or FAIL line per check

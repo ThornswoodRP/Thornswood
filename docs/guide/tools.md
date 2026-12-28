@@ -186,10 +186,10 @@ Stay in `C:\Thornswood-Repo`. Each big folder has its own `README.md`. Open that
 
 An edit to Shell.cs, Checks.cs, Keep.cs, Hold.cs, Updater.cs or Publish-Update.ps1 that blocks others' work gets a line in #dev-coordination first, from a Dev. Those files sit in `launcher\app` and `scripts\release`.
 
-Search one file from PowerShell:
+Search the gamemode source from PowerShell.
 
 ```powershell
-Select-String -Path .\game\gamemode.js -Pattern "door"
+Select-String -Path .\game\gamemode\*.ts -Pattern "door"
 ```
 
 For the whole repository, `Ctrl+Shift+F` is the search to use.
@@ -448,7 +448,7 @@ Thornswood
 | Folder | What it is for | Open this first |
 | --- | --- | --- |
 | `launcher` | The launcher window and the C# that runs it | [launcher/app/MainWindow.axaml](../../launcher/app/MainWindow.axaml), then [launcher/app/ARCHITECTURE.md](../../launcher/app/ARCHITECTURE.md) |
-| `game` | What the server and the Skyrim client run for Thornswood | [game/gamemode.js](../../game/gamemode.js) |
+| `game` | What the server and the Skyrim client run for Thornswood | [game/gamemode](../../game/gamemode) |
 | `site` | The website program and the public pages | [site/server.js](../../site/server.js) and the modules in `site\lib`, then `site\data\site` |
 | `bot` | The Discord bot | [bot/README.md](../../bot/README.md) |
 | `voice` | The proximity voice service | [voice/voice-server.js](../../voice/voice-server.js) |

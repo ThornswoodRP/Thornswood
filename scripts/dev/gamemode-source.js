@@ -14,9 +14,9 @@
 // types were and changes nothing else, so every line of the built file is
 // the same line of its part. The parts are then joined in order.json order,
 // with nothing added between them, into game/gamemode.js. That file is what
-// the server loads, what the deploys carry and what the tests read; it is
-// committed, and test-2181-gamemode-source.js fails when it is not exactly
-// what the parts build.
+// the server loads and what the deploys carry. Git holds the parts and
+// their order. The test runner builds the file once before sharing it
+// among the harnesses (#5348).
 //
 // THE JOINED SOURCE. A tool that edits the gamemode by its markers (the
 // builders of the code bundles and of the few consts still written into it,

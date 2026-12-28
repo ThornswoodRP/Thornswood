@@ -255,7 +255,7 @@ Each stage leaves the server's file behaving the same. Stages 1 to 3 also leave
   put-back. Before stage 5 merges, a run of that put-back from a built
   artifact is part of its proof.
 
-## Where it stands (1 Nov 2026)
+## Where it stands (28 Dec 2026)
 
 Stages 1 and 3 went in together, with the parts written as TypeScript, after
 the tables left the file for `game\gamemode-tables` (#5191):
@@ -273,9 +273,9 @@ the tables left the file for `game\gamemode-tables` (#5191):
   each line keeps its number; no source map is needed) and joins them with
   nothing added. Node prints an ExperimentalWarning for it on 22 and 24; the
   strip itself is what Node runs `.ts` files with. `Build-Gamemode.js` writes
-  `game\gamemode.js`, `--check` fails when the committed file is not what the
-  parts build, and `--where <line>` names the part. The built file stays
-  committed, so the deploys, the blob id proof and the tests are unchanged.
+  `game\gamemode.js`. Git ignores that file. `--check` builds the parts in
+  memory, verifies the code bundles and compares any local output with that
+  build. `--where <line>` identifies the source part.
 - **The builders.** A builder that still writes into the code (the bundles,
   the staff data, the NPC population data) edits the joined source (each part
   after a `// @part <file>` line) through `gamemode-source.js`, or
@@ -317,7 +317,19 @@ the tables left the file for `game\gamemode-tables` (#5191):
   `tests\test-deploy-artifact.ps1` holds the artifact's part, and
   `tests\test-5346-gamemode-types.js` the type check's.
 
-Left, each its own issue: the tables built and not committed
-(#5191), the rest of stages 4 and 5 (#5348: the harnesses on the build,
-`gamemodeId` logging the sha256 and git no longer holding the file), and
-regrouping parts by system once nothing outside a part uses its names.
+- **Individual harnesses (#5348).** Run `node tests\harness-gamemode.js .`
+  first. The gate, nightly runs and trace checkouts do this once for every
+  group. Only matching bytes are reused. Changed parts select the same tests
+  that read the joined file, including on a map traced before the move.
+- **Releases and rollback (#5348).** The merge release, hotfix and hand
+  deploys use the source at the selected commit. Each release carries
+  `gamemode.js`, its tables and `thornswood-build.json`. The gamemode logs
+  its SHA256 over the bytes it loaded, alongside the existing blob id.
+  `Check-LiveGamemode.ps1` compares the last completed load with the file
+  and stamp. It distinguishes a file match from a load match when the
+  report has rolled out of the logs. A put-back restores the previous
+  build and stamp together. `tests\test-3196-dev-reload.ps1` and
+  `tests\test-deploy-server-swap.ps1` exercise the restore with local
+  stand-ins.
+
+Parts can be regrouped by system once nothing outside a part uses its names.
