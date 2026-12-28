@@ -31,9 +31,9 @@ const page = require('../../tests/fixtures/game-page');
 const world = require('../../tests/fixtures/world-panels');
 const who = require('../../tests/fixtures/esc-character');
 
-let failed = 0;
+let failed = 0, passed = 0;
 function yes(what, ok, why) {
-  if (!ok) { failed++; }
+  if (!ok) { failed++; } else { passed++; }
   console.log(((ok ? 'PASS  ' : 'FAIL  ') + what + (ok || !why ? '' : ' (' + why + ')')).replace(/[\r\n]+/g, ' '));
 }
 const agrees = page.agrees();
@@ -41,7 +41,7 @@ if (agrees === null) { console.log('SKIP  the engine is not checked out here, so
 else { yes('the sheet under the panels here is the one the engine has', agrees); }
 
 const exe = C.find();
-if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); process.exitCode = failed ? 1 : 0; return; }
+if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); console.log(passed + ' passed, ' + failed + ' failed'); process.exitCode = failed ? 1 : 0; return; }
 
 const now = Date.now();
 const menus = world(now);
@@ -201,6 +201,6 @@ C.evaluate(exe, expression, 180000).then(function (rows) {
   });
   const smallest = Math.min.apply(null, plainOnes.reduce(function (all, r) { return all.concat(names.map(function (k) { return r.menus[k].words[0]; })); }, []));
   yes('F  no word of a menu is under 12 pixels on any screen, 1280 by 720 with it', smallest >= 11.95, smallest.toFixed(1));
-  console.log(failed ? failed + ' failed' : 'all passed');
+  console.log(passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
-}).catch(function (e) { console.log(('FAIL  ' + (e && e.message)).replace(/[\r\n]+/g, ' ').slice(0, 900)); process.exitCode = 1; });
+}).catch(function (e) { console.log(('FAIL  ' + (e && e.message)).replace(/[\r\n]+/g, ' ').slice(0, 900)); console.log(passed + ' passed, ' + (failed + 1) + ' failed'); process.exitCode = 1; });
