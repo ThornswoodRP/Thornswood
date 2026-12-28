@@ -259,6 +259,15 @@ pkgRefs.forEach(function (r) {
   yes('  and the credits page names ' + family, flat(C).indexOf(family) >= 0);
 });
 
+// #10626. A restore may still use the preceding SDK. Verify the installer
+// against the exact package named as its source, independently of that SDK.
+const runtimeFile = path.join(REPO, 'installer', 'licences', 'dotnet-THIRD-PARTY-NOTICES.txt');
+const runtimeRow = N.split('\n').find((l) => l.includes('| dotnet-THIRD-PARTY-NOTICES.txt |')) || '';
+const [, , runtimePack, noticeVersion, , noticeHash] = runtimeRow.split('|').map((col) => col.replace(/`/g, '').trim());
+yes('the installer includes the .NET notices recorded in THIRD-PARTY.md',
+    runtimePack === 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64' && !!noticeVersion &&
+    fs.existsSync(runtimeFile) && sha256(runtimeFile) === noticeHash);
+
 // What the restore says the project takes code from, with the packages the
 // references bring, where a restore has run here (dotnet build or publish
 // writes it under out\, which git ignores). On a fresh clone it is not there,
@@ -335,6 +344,26 @@ if (!assets) {
     yes(ilc.replace('/', ' ') + ' is named in THIRD-PARTY.md at that version', namedAt(N, ilc.split('/')[0], ilc.split('/')[1]));
   }
 
+  // These two runtime packs do not have a managed assembly in the list above.
+  const nativePacks = [];
+  if (aot) nativePacks.push(['Microsoft.NETCore.App.Runtime.NativeAOT.win-x64', aot]);
+  if (ilc) nativePacks.push(ilc.split('/'));
+  nativePacks.forEach(([name, version]) => {
+    const pack = inCache(name, version, name.toLowerCase() + '.' + version + '.nupkg');
+    if (!pack) return skip('cannot hash the uncached ' + name + ' ' + version);
+    const hash = sha256(pack);
+    yes(name + ' ' + version + ' has the restored package hash on its own row',
+        N.split('\n').some((line) => line.startsWith('| ' + name + ' | ' + version + ' |') && line.includes(hash)));
+  });
+  if (runtimePack && noticeVersion) {
+    const source = inCache(runtimePack, noticeVersion, 'THIRD-PARTY-NOTICES.TXT');
+    if (source) {
+      yes('the installed .NET notices match the source runtime package ' + noticeVersion,
+          sha256(source) === noticeHash);
+    } else {
+      skip('the source runtime pack ' + noticeVersion + ' is not in the package cache');
+    }
+  }
   // The licences the packages carry, word for word on both pages. The MIT and
   // BSD licences ask for their notice with every copy.
   [['Microsoft.NETCore.App.Runtime.NativeAOT.win-x64', aot, 'LICENSE.TXT', '.NET'],
