@@ -124,7 +124,8 @@
       schoolValues in the progression block sends. Both are per cent.
     */
     eye: { MarksmanPowerMod: -20, DestructionPowerMod: -20 },
-    // The most wounds one record holds, so a run of /hurt cannot grow it for ever.
+    // Ordinary wound limit, including /hurt. Keep room for a single
+    // broken leg from a fall even when all these places are taken.
     most: 12
   };
 
@@ -397,8 +398,12 @@
     var out = fresh();
     if (!v || typeof v !== 'object') { return out; }
     var ws = Array.isArray(v.wounds) ? v.wounds : [];
-    for (var i = 0; i < ws.length && out.wounds.length < HURT.most; i++) {
+    for (var i = 0; i < ws.length && out.wounds.length <= HURT.most; i++) {
       var w = ws[i];
+      // A fall can add the first leg break after the ordinary limit (#8899).
+      // Keep every earlier wound, including its treatment and healing clock.
+      if (out.wounds.length === HURT.most &&
+          (!w || w.k !== 'break' || w.limb !== 'leg' || limbsOf(out).leg)) { break; }
       if (!w || typeof w !== 'object') { continue; }
       var k = String(w.k || '');
       if (k !== 'cut' && k !== 'bite' && k !== 'break' && k !== 'burn') { continue; }
@@ -1063,11 +1068,14 @@
 
   /* A cut, a bite or a break, opened now. A light bite does not bleed.
      Answers what to tell them, or '' when the record is full. */
-  function wound(actorId, k, limb, now, light, rec) {
+  function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
-    rec = rec || read(actorId);
-    now = now || Date.now();
+    var rec = read(actorId);
     if (rec.wounds.length >= HURT.most) { return ''; }
+    return openWound(actorId, rec, k, limb, now || Date.now(), light);
+  }
+
+  function openWound(actorId, rec, k, limb, now, light) {
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
@@ -1091,7 +1099,7 @@
     var rec = read(actorId);
     // Leave a splint and the time the bone was set alone.
     if (rec.down || rec.wake || limbsOf(rec).leg) { return; }
-    tell(actorId, wound(actorId, 'break', 'leg', Date.now(), false, rec));
+    tell(actorId, openWound(actorId, rec, 'break', 'leg', Date.now(), false));
   });
 
   /*

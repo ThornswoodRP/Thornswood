@@ -6,9 +6,9 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 const w = standIn.world({ name: '8899-fall-leg' });
-const people = ['Edda', 'Thora', 'Inga', 'Erik', 'Olaf', 'Tora', 'Tove'].map((name, i) =>
+const people = ['Edda', 'Thora', 'Inga', 'Erik', 'Olaf', 'Tora', 'Tove', 'Rune', 'Runa'].map((name, i) =>
   w.person(0xff008900 + i, { profileId: 860 + i, name }));
-const [small, half, lethal, other, protectedActor, invalid, treated] = people;
+const [small, half, lethal, other, protectedActor, invalid, treated, full, boosted] = people;
 const npc = w.person(0xff008999, { profileId: 0 });
 yes('the gamemode loads', w.boot());
 if (w.loaded()) {
@@ -79,6 +79,32 @@ if (w.loaded()) {
   fall(protectedActor, 0.75);
   yes('a fall above half adds one leg break alongside an existing arm break',
     wounds(protectedActor).length === 2 && record(protectedActor).limbs.arm === 1 && record(protectedActor).limbs.leg === 1);
+  // Follow the real owner script through the same path used for a break
+  // from any other cause. The front plugin reads this value to stop sprint.
+  const shown = {};
+  const updateOwner = new Function('ctx', 'globalThis', w.propertyDefinition('thornswoodHurt').updateOwner);
+  const draw = id => updateOwner({ state: {}, value: record(id), sp: { browser: { executeJavaScript() {} } } }, shown);
+  draw(half);
+  yes('the long fall shuts the existing sprint gate', shown.thornswoodBrokenLimbs.leg === 1);
+  draw(small);
+  yes('no sprint restriction from two short falls', shown.thornswoodBrokenLimbs.leg === 0);
+
+  w.row(boosted).maxHealth = 220;
+  w.fire('onFallDamage', [boosted, 110 / 220]);
+  w.hurtBy(boosted, 110);
+  yes('the share of maximum health works above 100', broken(boosted) && w.health(boosted) === .5);
+
+  for (let i = 0; i < hurt.HURT.most; ++i) hurt.wound(full, 'break', 'arm', w.now());
+  const oldWounds = JSON.stringify(wounds(full));
+  fall(full, .5);
+  yes('a full wound record still allows the leg to break without displacing care',
+    record(full).limbs.leg === 1 && JSON.stringify(wounds(full).slice(0, hurt.HURT.most)) === oldWounds);
+  w.fire('onFallDamage', [full, .5]);
+  yes('the extra space is bounded to one leg fracture', wounds(full).length === hurt.HURT.most + 1);
+  yes('the world restarts', w.restart().loaded);
+  const injury = w.box().__thornswoodHurt;
+  yes('both breaks survive a save and fresh read', injury.limbsOf(injury.read(full)).leg === 1 &&
+    injury.limbsOf(injury.read(boosted)).leg === 1);
   yes('no event or handler failed', !w.faults.length && !w.logged(/onFallDamage threw/).length);
 }
 t.done(w);

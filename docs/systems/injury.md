@@ -69,8 +69,10 @@ chance. See [Disease](disease.md).
 
 **Falls.** A single fall that costs at least half your maximum health
 breaks your leg, even if the fall puts you down. Smaller falls never add
-up. If your leg is already broken, the splint and healing time stay as
-they were (#8899).
+up. A hit or a spell as you land does not count toward the fall. If your
+leg is already broken, the splint and healing time stay as they were.
+A fall can still break a leg when you have twelve other wounds. You
+keep those wounds and their treatment (#8899).
 
 **Break.** An arm: -0.15 melee damage, a block costs twice the stamina,
 and crafting that needs both hands is refused. A leg: -8 speed, and
