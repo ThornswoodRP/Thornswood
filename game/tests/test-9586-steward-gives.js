@@ -181,6 +181,15 @@ yes('H3 and gives it to who is there (' + say(PROVENTUS, '/office grant 1000 ' +
 w.leave(HULDA);
 yes('H4 it is taken back from somebody who is not in the world (' + say(PROVENTUS, '/office take ' + MARE) + ')', holder(MARE) === 7000);
 
+// ------------------------------------------- I. a city that has fallen --
+// Kynareth's temple is Brill's from G3. The event's own locks are test-9721's; here is what the office does with one.
+const events = w.box().__thornswoodWorldEvents, refusal = events.claimRefusal;
+events.claimRefusal = b => b === KYNARETH ? 'Whiterun has fallen: nobody can claim this until it is over.' : refusal(b);
+yes('I1 the Steward takes back nothing a world event holds (' + say(PROVENTUS, '/office take ' + KYNARETH) + ')',
+    holder(KYNARETH) === 2000 && last(PROVENTUS) === 'Whiterun has fallen: nobody can claim this until it is over.');
+events.claimRefusal = refusal;
+yes('I2 and takes it once the event is over (' + say(PROVENTUS, '/office take ' + KYNARETH) + ')', holder(KYNARETH) === 7000);
+
 yes('Z0 the gamemode stayed loaded without missing server methods (' + Object.keys(w.missing).join(', ') + ')', w.loaded() && !Object.keys(w.missing).length);
 yes('Z1 no handler threw (' + w.faults.concat(w.threw).slice(0, 3).join(' | ') + ')', w.faults.length === 0 && w.threw.length === 0);
 t.done(w);

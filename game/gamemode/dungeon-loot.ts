@@ -1828,7 +1828,7 @@
     for (var i = 0; i < keep.length; i++) {
       var row = keep[i];
       if (!row || !row[0]) continue;
-      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8] };
+      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8], boss: !!((Number(row[11]) || 0) & 4) };
     }
     return places;
   }
@@ -1843,6 +1843,12 @@
       try { source = String(mp.getDescFromId(actorId) || ''); } catch (e2) { source = ''; }
     }
     return placeMap()[source.toLowerCase()] || null;
+  }
+
+  /* The boss of its room (the catalogue's flag 4, bossesIn above). */
+  function isBoss(actorId) {
+    var row = placeOf(actorId);
+    return !!row && row.boss;
   }
 
   function isCampEnemy(row) {
@@ -2472,6 +2478,7 @@
     command: command,
     LOOT_PROPERTY: LOOT_PROPERTY,
     bossesIn: bossesIn,
+    isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,

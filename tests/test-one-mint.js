@@ -375,6 +375,7 @@ const WRITERS = {
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
+  'property/finishTaking': [1, 'empties a chest in a city that fell (#10494), once what lay in it is on the register\'s lost book: it adds nothing (test-scenario-fallen-city.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
   'spoils/purse': [1, 'THE MINT: forty gold once per character'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
@@ -683,9 +684,16 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And the drop box (#2298): boxTake owes back what a row holds, gold a
   // pack or a fare put in, and takes the row down by the same.
-  yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
+  // And staff giving back what a fallen city took (#10494): the stacks its
+  // row holds, which were taken out of their chests, once, off the row in the
+  // same write.
+  yes('owe\'s callers are payHeld, the haul, the drop box, its direct letter collection refund and a fallen city\'s things',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
+      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld,property/staffGiveLost');
+  const lost = bodyOf('property/staffGiveLost') || '';
+  yes('a fallen city\'s things are given once: refused when given, taken off the row in the same write, and both put back when it fails',
+      /if \(r\.given\) \{ return \{ ok: false/.test(lost) && /delete kept\.entries; return kept;/.test(lost) &&
+      /if \(!owed \|\| !save\(true\)\) \{\s*if \(had\) \{ owing\[key\] = had; \} else \{ delete owing\[key\]; \}\s*delete r\.given;\s*r\.chests = chests;/.test(lost));
   const collect = bodyOf('property/dropboxCmd') || '';
   yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
       /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
