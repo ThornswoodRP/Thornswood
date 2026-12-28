@@ -1052,6 +1052,10 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A Dev release uses the content build the merge queue already made when
+  its key is the same, and builds its own when it is not.**
+  (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,
+  [#7624](https://github.com/ThornswoodRP/Thornswood/issues/7624#issuecomment-8135461338).
 
 ### The engine
 
