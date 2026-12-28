@@ -27,6 +27,7 @@ It does two jobs with the same code:
 ## Contents
 
 - [What this first slice does, and what it does not](#what-this-first-slice-does-and-what-it-does-not)
+- [A changed plugin on dev](#a-changed-plugin-on-dev)
 - [After a dev Deployment](#after-a-dev-deployment)
 - [Deploying a Release by its tag, and rolling back](#deploying-a-release-by-its-tag-and-rolling-back)
 - [How a change reaches dev](#how-a-change-reaches-dev)
