@@ -2489,11 +2489,12 @@
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -2503,7 +2504,9 @@
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -2514,6 +2517,7 @@
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',

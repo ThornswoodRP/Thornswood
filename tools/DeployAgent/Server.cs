@@ -177,7 +177,9 @@ public sealed class Server(EnvConfig env, HttpClient http)
         var sl = new ServerLog(Root);
         sl.Mark();
         var placed = new List<string>();
-        why = "";
+        // Written before the first file goes in (#9605).
+        why = Keep(prevName, stage, (withTables ? new[] { Tables.Dir } : []).Concat(ReloadFiles).Select(r => new SwapNote.Item(r, r, Path.Exists(Path.Combine(Root, r)))));
+        if (why != "") { TryDelete(stage); return new Outcome("failure", "not applied: " + why, Prev: prevName); }
         // The tables first: the running gamemode read its own once, as it
         // loaded, so the folder can change under it, and the reload that
         // gamemode.js's arrival starts reads the new one.
@@ -205,10 +207,13 @@ public sealed class Server(EnvConfig env, HttpClient http)
         }
         if (why == "")
         {
-            var sick = await Unhealthy(ct);
+            // The new files are in, so a stop of the agent no longer ends this
+            // (#10700): cancelled, the question read as a server that is sick.
+            var sick = await Unhealthy(CancellationToken.None);
             if (sick != "") why = "the health check failed after the load: " + sick;
             else log($"health: {env.Health} answers 200");
         }
+        if (why == "") why = Forget();
         if (why == "")
         {
             TryDelete(stage);
@@ -272,9 +277,157 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 if (got != "") { log("the old gamemode did not take either: " + got); clean = false; }
             }
         }
+        if (clean && Forget() is { Length: > 0 } stays) { log(stays); clean = false; }
         return clean
             ? new Outcome("failure", Trim(why) + "; the previous gamemode is back and loaded", oldBlob, prevName)
-            : new Outcome("error", Trim(why) + "; putting the old one back did not take either, so dev needs Deploy-DevGamemode.ps1 -PutBack", Prev: prevName);
+            : new Outcome("error", Trim(why) + "; putting the old one back did not take either, so " + (env.Approved ? "dev needs Deploy-DevGamemode.ps1 -PutBack" : FinishesLater), Prev: prevName);
+    }
+
+    // ---- a swap that did not end (#9605) -------------------------------------
+
+    const string FinishesLater = "the agent finishes it before the next Release goes in, or as it starts";
+
+    /// <summary>Writes the swap's note (SwapNote). "" when it is written.
+    /// The live server gets none: finishing from one restarts the server, and
+    /// there that is Patrick's to say.</summary>
+    string Keep(string prevName, string stage, IEnumerable<SwapNote.Item> items)
+    {
+        if (env.Approved) return "";
+        try
+        {
+            var port = Settings().TryGetProperty("port", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : 0;
+            new SwapNote(prevName, Path.GetFileName(stage), port, [.. items]).Write(Root);
+            return "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { return "what the swap is about to move could not be written down: " + e.Message; }
+    }
+
+    /// <summary>Removes the note, one whole set of files running. Left behind,
+    /// it would have the next Deployment undo this one, so why it could not
+    /// be removed counts as the swap not having ended.</summary>
+    string Forget()
+    {
+        if (env.Approved) return "";
+        try { SwapNote.Clear(Root); return ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"{SwapNote.Name} could not be removed: {e.Message}"; }
+    }
+
+    /// <summary>The gate's record of its runs (GateLog). A test names its own.</summary>
+    public string GateRecord { get; set; } = GateLog.Default;
+
+    static readonly Regex GateRunId = new(@"^\s*gate: gate run (\d{8}-\d{6}-[0-9a-f]+): ");
+
+    // The longest hold there is, over the swap's own 30 minutes: the wait in
+    // the gate's line has no end of its own, and a watchdog that started the
+    // server then would have it write the same saves.
+    void SavesHold(string who, Action<string> log) => Hold.Set(env.Watch, env.Task, "the gate may still be swapping items in the saves", who, 120, log);
+
+    /// <summary>Writes in the note that the gate is about to be asked to swap
+    /// items in the saves, and holds the watchdog back for it. "" when it is
+    /// written; without it the gate is not asked.</summary>
+    public string SavesBegin(string line, string who, Action<string> log)
+    {
+        if (env.Approved) return "";
+        try
+        {
+            var note = SwapNote.Read(Root) ?? throw new InvalidDataException("there is no " + SwapNote.Name);
+            (note with { Saves = new(line, DateTime.UtcNow.ToString(GateLog.When, System.Globalization.CultureInfo.InvariantCulture), false, "") }).Write(Root);
+            SavesHold(who, log);
+            return "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return "that the saves are being swapped could not be written down: " + e.Message; }
+    }
+
+    /// <summary>Keeps what the gate says of that run before the verb's own
+    /// lines: that it waits its turn, and its id. The hold starts again with
+    /// each, so the run itself always begins under a whole one.</summary>
+    public void SavesHeard(string said, string who, Action<string> log)
+    {
+        var id = GateRunId.Match(said);
+        var waits = said.StartsWith("  gate: waits its turn: ", StringComparison.Ordinal);
+        if (env.Approved || !(id.Success || waits)) return;
+        SavesHold(who, log);
+        SavesNote(s => s.Run != "" ? s : s with { Waited = s.Waited || waits, Run = id.Success ? id.Groups[1].Value : "" }, log);
+    }
+
+    /// <summary>The gate answered, so nothing of that run goes on.</summary>
+    public void SavesEnded(Action<string> log) => SavesNote(_ => null, log);
+
+    // Not written, the note says less than is known, and what decides is the
+    // gate's record, so the server is never started on a guess.
+    void SavesNote(Func<SwapNote.SaveSwap, SwapNote.SaveSwap?> change, Action<string> log)
+    {
+        if (env.Approved) return;
+        try { if (SwapNote.Read(Root) is { Saves: { } s } note) (note with { Saves = change(s) }).Write(Root); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { log($"what the gate said of the save swap could not be written in {SwapNote.Name}: {e.Message}"); }
+    }
+
+    /// <summary>"" when no swap of the saves can still be running; otherwise
+    /// why that cannot be said. The watchdog is then held back for as long as
+    /// it can be, since a server started now could write the same saves.</summary>
+    string SavesOpen(string who, Action<string> log)
+    {
+        if (env.Approved) return "";
+        string open;
+        try { open = SwapNote.Read(Root)?.Saves is { } s ? GateLog.NotEnded(GateRecord, s.Line, s.BegunUtc, s.Waited, s.Run) : ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { open = e.Message; }
+        if (open == "") return "";
+        SavesHold(who, log);
+        return "the saves may still be being swapped, so the server stays stopped: " + open;
+    }
+
+    /// <summary>Finishes a swap or reload that did not end, from its note: the
+    /// server stopped, every old file back, and the old server started and
+    /// asked. "" when there was nothing to finish or it is finished; otherwise
+    /// why not, with the note left. A restart and not a reload: how much of
+    /// the new set the running process read is not known. A stop of the agent
+    /// waits for it, as for a swap (#10700).</summary>
+    public async Task<string> FinishSwap(string who, Action<string> log, Quote quote)
+    {
+        if (env.Approved || !File.Exists(Path.Join(Root, SwapNote.Name))) return "";
+        Turn turn;
+        try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
+        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { return e.Message; }
+        using var _ = turn;
+        // Read once the turn is held: until then it can be the note of a swap
+        // another run of the agent (a deploy by tag) is in the middle of.
+        SwapNote? note;
+        try { note = SwapNote.Read(Root); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return e.Message; }
+        if (note == null) return "";
+        // First, since it moves and starts nothing: a put-back by hand is the
+        // way out when the gate's record never says how the save swap ended.
+        if (note.Overtaken(Root))
+        {
+            log($"the swap that kept its old files in {note.Prev} did not end, and another was made since, so its files stay");
+            return Forget();
+        }
+        // Before anything is moved or started: that run reads this folder.
+        var open = SavesOpen(who, log);
+        if (open != "") return open;
+        if (env.Task == "") return "no scheduled task is named for this server, so it cannot be stopped and started";
+        log($"the last swap did not end; putting back what it replaced, from {note.Prev}");
+        Hold.Set(env.Watch, env.Task, $"the deploy agent is finishing a put-back at {Root}", who, 30, log);
+        try
+        {
+            var why = StopServer(note.Port, log);
+            if (why == "") why = note.PutBack(Root, log);
+            if (why == "")
+            {
+                var gm = Path.Combine(Root, "gamemode.js");
+                why = await StartAndCheck(note.Port, note.Port == 7777 ? 3000 : note.Port + 1, Files.GamemodeBlob(gm), Tables.Reads(gm) ? Tables.Tree(Path.Combine(Root, Tables.Dir)) : "", log, quote, CancellationToken.None);
+            }
+            if (why == "") why = Forget();
+            if (why != "") return why;
+            TryDelete(Path.Join(Root, note.Stage));
+            TryDelete(Path.Join(Root, note.Prev));
+            log("what the server ran before that swap is back and answering");
+            // The restart that swap announced, if it did, has its end now.
+            if (RestartNotice.Read(env.Store, Which) is { } said && said.Id == $"{Which}-{note.Prev[".prev-".Length..]}" && said.State != RestartNotice.Back)
+                RestartNotice.Write(env.Store, Which, said.Id, RestartNotice.Back, said.DownUtc, said.Why, log);
+            return "";
+        }
+        finally { Hold.Clear(env.Watch, env.Task, log); }
     }
 
     // ---- a new server build: stop, swap, start under a hold ------------------
@@ -419,31 +572,40 @@ public sealed class Server(EnvConfig env, HttpClient http)
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
         }
-        Outcome swapped;
-        try { swapped = await SwapUnderHold(); }
-        catch (OperationCanceledException)
-        {
-            RestartNotice.Write(env.Store, Which, noticeId, RestartNotice.Down, downAt, about, log);
-            throw;
-        }
+        // Once the server is stopped, a stop of the agent waits for this
+        // (#10700): it ends on the new build, or on the old one put back.
+        // Cancelled part way, it left the new files in unchecked.
+        var swapped = await SwapUnderHold(CancellationToken.None);
         RestartNotice.Write(env.Store, Which, noticeId, swapped.State == "error" ? RestartNotice.Down : RestartNotice.Back, downAt, about, log);
         return swapped;
 
-        async Task<Outcome> SwapUnderHold()
+        async Task<Outcome> SwapUnderHold(CancellationToken ct)
         {
+        var keepHold = false;
         Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
         try
         {
+            // The fork files the new record does not list go aside too, so the
+            // folder is one build, the way a whole install leaves it.
+            var stale = zip != null ? ServerBuild.FolderForkFiles(Root).Where(r => !sums.ContainsKey(r)).ToList() : [];
+            // Written down before the server stops (#9605).
+            var folders = new List<SwapNote.Item>();
+            if (withTables) folders.Add(new(Tables.Dir, Tables.Dir, Directory.Exists(tablesAt)));
+            if (scripts != null) folders.Add(new(Path.GetRelativePath(Root, scriptsAt), ServerScripts.Dir, Directory.Exists(scriptsAt)));
+            var unkept = Keep(prevName, stage, folders.Concat(want.Concat(stale).Select(r => new SwapNote.Item(r, r, File.Exists(Path.Combine(Root, r))))));
+            if (unkept != "")
+            {
+                TryDelete(stage);
+                return new Outcome("failure", "not applied: " + unkept);
+            }
             var stopWhy = StopServer(port, log);
             if (stopWhy != "")
             {
+                if (Forget() is { Length: > 0 } stays) log(stays);
                 TryDelete(stage);
                 return new Outcome("error", $"not applied: {stopWhy}, so nothing was swapped; the old files are in place and the watchdog starts the server once the hold is gone");
             }
 
-            // The fork files the new record does not list go aside too, so the
-            // folder is one build, the way a whole install leaves it.
-            var stale = zip != null ? ServerBuild.FolderForkFiles(Root).Where(r => !sums.ContainsKey(r)).ToList() : [];
             var placed = new List<string>();
             var aside = new List<string>();
             var why = "";
@@ -502,6 +664,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 // and the old files go back the same way.
                 if (beforeStart != null) why = await beforeStart(log, ct);
                 if (why == "") why = await StartAndCheck(port, resPort, newBlob, newHeld, log, quote, ct);
+                if (why == "") why = Forget();
             }
             if (why == "")
             {
@@ -514,6 +677,15 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
             // The way back: stop what was started, the new files out, the old ones in, and the old server started.
             log(why);
+            // Not while the gate may still be writing the saves (#9605): the
+            // note stays, and the put-back is finished from it.
+            var open = beforeStart == null ? "" : SavesOpen(who, log);
+            if (open != "")
+            {
+                keepHold = true;
+                log(open);
+                return new Outcome("error", $"the saves may still be being swapped, so the server stays stopped; {FinishesLater}", Prev: prevName);
+            }
             log("putting the previous server build back");
             var clean = StopServer(port, log) == "";
             for (int i = want.Count + stale.Count - 1; i >= 0; i--)
@@ -554,15 +726,16 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 if (back != "") { log("the previous server build is back and does not answer either: " + back); clean = false; }
                 else log("the previous server build is back and answering");
             }
+            if (clean && Forget() is { Length: > 0 } left) { log(left); clean = false; }
             if (clean)
             {
                 TryDelete(stage);
                 TryDelete(prev);
                 return new Outcome("failure", Trim(why) + "; the previous server build is back and answering");
             }
-            return new Outcome("error", Trim(why) + $"; putting the old build back did not take either: what it replaced is in {prevName}, and dev needs Publish-Server -PutBack", Prev: prevName);
+            return new Outcome("error", Trim(why) + $"; putting the old build back did not take either: what it replaced is in {prevName}, and {(env.Approved ? "dev needs Publish-Server -PutBack" : FinishesLater)}", Prev: prevName);
         }
-        finally { Hold.Clear(env.Watch, env.Task, log); }
+        finally { if (!keepHold) Hold.Clear(env.Watch, env.Task, log); }
         }
     }
 

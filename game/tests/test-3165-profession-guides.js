@@ -144,7 +144,7 @@ const pages = [];
 m.feed(who(Date.now()));
 m.open('help');
 const before = m.lines.length;
-yes('C1 Help has the guides', m.press('Profession guides'));
+yes('C1 Help has the guides', m.press('Profession Guides'));
 const chip = function () { return m.all('button[data-guide]'); };
 yes('C1 with a tab for each of the eight professions, one of them open',
     chip().length === 8 && chip().filter(function (b) { return b.getAttribute('aria-pressed') === 'true'; }).length === 1);
@@ -167,25 +167,25 @@ m.feed(fresh);
 m.win.thornswoodSkills.open();
 const c = m.creation();
 yes('C6 creation opens on Profession, with the guides right before Review and no Starting Location step (' + c.steps().join(', ') + ')',
-    c.at() === 'Profession' && c.steps().join('|') === 'Profession|Class|Skill tree|Profession guides|Review');
+    c.at() === 'Profession' && c.steps().join('|') === 'Profession|Class|Skill Tree|Profession Guides|Review');
 const sends = function () { return m.told.filter(function (t) { return /skills:(pick|closed)/.test(t); }).length; };
 yes('C7 the first step has no Back and waits for a profession', !c.foot.button('Back') && c.foot.button('Next').disabled && /Profession needed/.test(c.foot.text()));
-c.content.press(/^Choose later/);
-yes('C7 Choose later lights Next and sends no pick', !c.foot.button('Next').disabled && sends() === 0 && m.lines.some(function (l) { return /^\/pick marks .*"later":\["profession"\]/.test(l); }));
+c.content.press(/^Choose Later/);
+yes('C7 Choose Later lights Next and sends no pick', !c.foot.button('Next').disabled && sends() === 0 && m.lines.some(function (l) { return /^\/pick marks .*"later":\["profession"\]/.test(l); }));
 m.win.thornswoodCreation.close(); m.win.thornswoodSkills.close();
 yes('C7 nothing closes the panel on an unfinished character', c.up() && sends() === 0);
 c.foot.press('Next');
 yes('C7 Next reaches Class and waits again', c.at() === 'Class' && c.foot.button('Next').disabled);
-c.content.press(/^Choose later/);
+c.content.press(/^Choose Later/);
 c.foot.press('Next');
-yes('C7 the skill tree waits for its points', c.at() === 'Skill tree' && c.foot.button('Next').disabled && /5 skill points to place/.test(c.foot.text()));
+yes('C7 the skill tree waits for its points', c.at() === 'Skill Tree' && c.foot.button('Next').disabled && /5 skill points to place/.test(c.foot.text()));
 fresh.points = 0;
 m.feed(fresh);
 c.foot.press('Next');
 pages.push(c.content.text());
-yes('C6 the guides are read and wait for nothing', c.at() === 'Profession guides' && !c.foot.button('Next').disabled && c.content.press('Cook') && /HearthcookDinners/.test(c.content.text()));
+yes('C6 the guides are read and wait for nothing', c.at() === 'Profession Guides' && !c.foot.button('Next').disabled && c.content.press('Cook') && /HearthcookDinners/.test(c.content.text()));
 c.foot.press('Next');
-yes('C7 Review has the walk to the doors in place of Next', c.at() === 'Review' && !c.foot.button('Next') && !!c.foot.button('Go to the doors'));
+yes('C7 Review has the walk to the doors in place of Next', c.at() === 'Review' && !c.foot.button('Next') && !!c.foot.button('Go to the Doors'));
 const backward = [c.at()];
 while (c.foot.press('Back')) { backward.push(c.at()); }
 yes('C7 Back visits the same steps in reverse and ends on Profession', backward.join('|') === c.steps().reverse().join('|'));
@@ -197,7 +197,7 @@ c.content.press(/^Restoration/);
 c.foot.press('Next');
 yes('C8 two are, and Next reaches Spells', c.at() === 'Spells');
 c.foot.press('Back');
-c.content.press(/^Choose later/);
+c.content.press(/^Choose Later/);
 yes('C8 choosing later takes the Spells step away', c.steps().indexOf('Spells') < 0 && !c.foot.button('Next').disabled);
 
 // ---------------------------------------------------------- D. the words --

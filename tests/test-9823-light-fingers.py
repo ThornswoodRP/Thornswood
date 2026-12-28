@@ -40,7 +40,8 @@ def yes(what, cond):
 made = perk.records(acr)
 rec = made[0]
 pairs = [(t, bytes(b)) for t, b in acr.subrecords(rec.data)]
-front = open(os.path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'), encoding='utf-8').read()
+with open(os.path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'), encoding='utf-8') as f:
+    front = f.read()
 yes('1 one PERK under its name\'s own id, the one the front plugin asks for',
     len(made) == 1 and rec.tag == b'PERK' and rec.fid == acr.own_id('ThornswoodPerkLightFingers') and
     'LIGHT_FINGERS_PERK = 0x%x;' % (rec.fid & 0xFFFFFF) in front)

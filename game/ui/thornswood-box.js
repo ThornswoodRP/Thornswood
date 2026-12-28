@@ -232,7 +232,7 @@
     return [rent ? '<b>' + rent + '</b> of it pays your rent' : '', tax ? '<b>' + tax + '</b> of it pays your tax' : ''].filter(Boolean).join('<br>');
   }
 
-  var ACTS = { in: 'put in', out: 'took out', rent: 'was handed', tax: 'paid tax' };
+  var ACTS = { in: 'Put in', out: 'Took out', rent: 'Was handed', tax: 'Paid tax' };
   /* Fares go to the court's coffer; what each driver took is read here, their total and then every ride. */
   function fareRows(q) {
     return ((data || {}).fareGroups || []).map(function (g) {
@@ -248,7 +248,7 @@
     var list = (d.records || []).filter(function (x) { return recordKind === 'all' || x.kind === recordKind; }).map(function (x) {
       var what = [x.what + (x.forName ? ' for ' + x.forName : ''), x.route || x.note,
         x.act === 'rent' ? 'by ' + (x.by || 'somebody') : x.act === 'out' && x.by && x.by !== x.who ? 'put in by ' + x.by : ''].filter(Boolean).join(', ');
-      return { at: x.at, who: x.driver || x.who, act: x.kind === 'fare' && x.act === 'in' ? 'fare' : ACTS[x.act] || x.act, count: x.count, what: what };
+      return { at: x.at, who: x.driver || x.who, act: x.kind === 'fare' && x.act === 'in' ? 'Fare' : ACTS[x.act] || x.act, count: x.count, what: what };
     }).filter(function (x) { return !q || (x.who + ' ' + x.what).toLowerCase().indexOf(q) >= 0; });
     return '<div class="over"><div class="sheet recs" data-row-key="records"><h3>Records</h3><div class="row">' +
       '<input class="in wide" type="search" id="' + ID + '-find-r" data-find="r" aria-label="Find a name or item" placeholder="Find a name or item" value="' +

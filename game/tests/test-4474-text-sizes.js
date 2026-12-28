@@ -145,13 +145,13 @@ const UNDER = {
 };
 // Where each script is, for the page to read itself (tests/chrome-audio.js:
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
-const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {}, under: {} };
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), icons: C.fileUrl(path.join(UI, 'thornswood-icons.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {}, under: {} };
 for (const f of Object.keys(UNDER)) { sources.under[f] = UNDER[f].map((u) => C.fileUrl(path.join(UI, u))); }
 for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
   return C.readText + ';\n(' + (async function (AT, OPEN) {
-    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), kit: readText(AT.kit), panels: {} };
+    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme) + '\n' + readText(AT.icons), kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
@@ -264,13 +264,13 @@ async function main() {
   const party = rows.find((r) => r.panel === 'thornswood-party.js');
   const said = (verb) => (party ? party.buttons : []).filter((b) => b[0] === verb).map((b) => b[1]);
   yes('D the voice switch says it is the voice: ' + said('mute').join(', '),
-      said('mute').length > 0 && said('mute').every((t) => /^(Mute|Unmute) voice$/.test(t)));
+      said('mute').length > 0 && said('mute').every((t) => /^(Mute|Unmute) Voice$/.test(t)));
   yes('D the text switch says it is their text: ' + said('mtext').join(', '),
-      said('mtext').length > 0 && said('mtext').every((t) => /^(Hide|Show) text$/.test(t)) &&
-      said('mtext').indexOf('Show text') >= 0);
+      said('mtext').length > 0 && said('mtext').every((t) => /^(Hide|Show) Text$/.test(t)) &&
+      said('mtext').indexOf('Show Text') >= 0);
   yes('D the name switch says it is their name: ' + said('mname').join(', '),
-      said('mname').length > 0 && said('mname').every((t) => /^(Hide|Show) name$/.test(t)) &&
-      said('mname').indexOf('Show name') >= 0);
+      said('mname').length > 0 && said('mname').every((t) => /^(Hide|Show) Name$/.test(t)) &&
+      said('mname').indexOf('Show Name') >= 0);
   const strip = rows.find((r) => r.panel === 'thornswood-party.js strip');
   const stripWords = strip ? strip.words.map((w) => w.text).join(' | ') : '';
   yes('D the party strip says "same room" beside the distance for somebody in your room (' + stripWords + ')',
@@ -278,7 +278,7 @@ async function main() {
   // Bjorn stands in another place (#9542): his coordinates are not comparable
   // with Aldric's, so the strip names him as elsewhere and gives no distance.
   yes('D and not for somebody in another place, who is elsewhere with no distance',
-      /Bjorn \| elsewhere/.test(stripWords) && !/km/.test(stripWords));
+      /Bjorn \| Elsewhere/.test(stripWords) && !/km/.test(stripWords));
   done();
 }
 

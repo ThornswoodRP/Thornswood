@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-3-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -1418,12 +1418,13 @@ const pingTimer = setInterval(() => {
   const tick = performance.now();
   pingLoopLag = Math.max(0, Math.round(tick - pingTickAt - PING_EVERY));
   pingTickAt = tick;
-  const now = Date.now();
+  // Use the same elapsed clock as the socket's receive and close records.
+  // A correction to the system clock says nothing about a peer (#6494).
   for (const s of live) {
-    if (now - s.heard > SILENT_AFTER) {
+    if (tick - s.rxAt > SILENT_AFTER) {
       closedSilent++;
       console.log('[voice] closed a connection that answered nothing for ' +
-                  Math.round((now - s.heard) / 1000) + ' s. It can reconnect.');
+                  Math.round((tick - s.rxAt) / 1000) + ' s. It can reconnect.');
       s.close('silent');
       continue;
     }
@@ -1611,12 +1612,11 @@ class Sock {
     this.latest = null;
     // When the log last said this one is behind. See sendLossy.
     this.saidBehind = 0;
-    // When anything last arrived from the other end: a pong, a message, a
-    // ping of its own. See SILENT_AFTER.
-    this.heard = Date.now();
     // One bounded record at close answers whether heartbeats were written,
     // received, or held behind a queue. Never store endpoints or payloads.
     this.startedAt = performance.now();
+    // Every received chunk resets the silence deadline, including a
+    // control frame or a fragment of a message. See feed and SILENT_AFTER.
     this.rxAt = this.startedAt;
     this.txAt = this.startedAt;
     this.peer = 0;
@@ -1631,10 +1631,7 @@ class Sock {
     live.add(this);
 
     socket.on('drain', () => { this.backed = false; this.flushLatest(); });
-    socket.on('data', (d) => {
-      this.heard = Date.now();
-      this.feed(d);
-    });
+    socket.on('data', (d) => this.feed(d));
     /*
       The other end has shut its side without a close frame: a process
       killed, a tab gone, a raw socket ended. The HTTP server hands the

@@ -77,7 +77,7 @@
     var pieces = rows.reduce(function (n, row) { return n + (Number(row.count) || 0); }, 0);
     var saltCount = Math.min(salt, pieces);
     var out = '<div class="tiles">' + tile('Salt Piles', salt, '', 'Sold by Cook traders and general goods') +
-      tile('Firewood', wood, '', 'smokes ' + wood * per) +
+      tile('Firewood', wood, '', 'Smokes ' + wood * per) +
       tile(d.pot ? 'Cooking pot' : 'Fire', d.fire ? (d.pot ? 'Hot' : 'Lit') : (d.pot ? 'Cold' : 'None'), d.fire ? 'ok' : 'bad') + '</div>';
     var wrong = d.note || (d.may ? '' : 'Only a Hearthcook or a Confectioner preserves food.');
     if (wrong) { out += '<div class="err" role="status">' + esc(wrong) + '</div>'; }
@@ -86,7 +86,7 @@
         { raw: 'Raw', smoking: 'Smoking', kept: 'Preserved' }[name] + '</button>';
     }).join('') + '</div><span class="sp"></span>' + (d.may && salt > 0 && rows.length
       ? '<button type="button" class="btn small" data-salt-all="true">' +
-        (allArmed ? 'Press again: ' + saltCount + (saltCount === 1 ? ' piece, ' : ' pieces, ') + saltCount + (saltCount === 1 ? ' Salt Pile' : ' Salt Piles') : 'Salt all') + '</button>'
+        (allArmed ? 'Press again: ' + saltCount + (saltCount === 1 ? ' piece, ' : ' pieces, ') + saltCount + (saltCount === 1 ? ' Salt Pile' : ' Salt Piles') : 'Salt All') + '</button>'
       : '') + '</div>';
 
     out += '<div data-row-key="raw-view"' + (tab === 'raw' ? '' : ' hidden') + '><table><thead><tr><th>Food</th><th class="r">Count</th><th>Left</th><th></th></tr></thead><tbody>';

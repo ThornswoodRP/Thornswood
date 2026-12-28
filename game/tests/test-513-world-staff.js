@@ -419,10 +419,10 @@ attempt('the War stage page', function () {
   yes('K2 staff see where the world is and what is proposed, by whom (' + text.slice(0, 200) + ')', /Now:Peace/.test(text) &&
       /Waiting: A test landing/.test(text) && /proposed by Aela \(profile 303\)/.test(text));
   yes('K3 every stage is in the list, and the current one is marked', ['Peace', 'A quiet stage', 'A test landing'].every(function (n) { return text.indexOf(n) >= 0; }) &&
-      m.all('tr').filter(function (r) { return /^Peace/.test(r.textContent) && /now$/.test(r.textContent); }).length === 1);
+      m.all('tr').filter(function (r) { return /^Peace/.test(r.textContent) && /Now$/.test(r.textContent); }).length === 1);
   const quiet = m.all('tr').filter(function (r) { return /^A quiet stage/.test(r.textContent); })[0];
   quiet.click();
-  press('Propose this stage');
+  press('Propose This Stage');
   yes('K4 the stage picked can be proposed (' + m.lines.join(' | ') + ')', m.lines.join() === '/world propose test-quiet');
   press('Confirm');
   yes('K5 Confirm sends nothing and asks first: "' + m.box() + '"', m.lines.length === 0 && /Move the world to A test landing/.test(m.box()) && /its notice goes up/.test(m.box()));

@@ -41,7 +41,8 @@
   pass picked up at the menu, off a disk, or over the wire is good for a
   minute and a half, not for the ten minutes it lives; after that it only
   keeps the session it already proved trusted (proven, for roles). The
-  launcher renews every minute, so a reconnect has a new pass within one.
+  launcher fetches one for every character picked and every connection the
+  game makes by itself (#10720), and renews it every minute.
   Kept on globalThis, so a hot reload keeps every binding; a restart loses
   them, and then a pass can be shown again only within ISSUED_MS of its
   issue. Measured on 5 Oct: the pass never travels on the game's own port.
@@ -302,6 +303,13 @@
     return true;
   }
 
+  /* The session pid was in has ended: the next one needs a pass of its own. */
+  function over(pid) {
+    delete seen.online[pid];
+    delete seen.passes[pid];
+    delete seen.behind[pid];
+  }
+
   /* A new session for pid on conn, from now. */
   function begin(pid, conn, now) {
     var e = seen.online[pid] = { joined: now, judged: false, actorId: 0, sid: ++seen.serial, conn: conn };
@@ -348,6 +356,9 @@
     if (rec && rec.actorId) {
       var connNow = connOf(rec.actorId);
       if (moved(profileId, connNow)) { begin(profileId, connNow, now).actorId = rec.actorId; }
+      // Or the connection it was on has gone and the sweep has not seen that
+      // yet, so this pass is for the session about to start (#10720).
+      else if (rec.conn && !connNow) { over(profileId); }
     }
     if (r.ok && r.keep && !keeps(profileId, now)) {
       seen.behind[profileId] = now;
@@ -466,11 +477,7 @@
     }
     // Gone: the next session under that number needs a pass of its own.
     for (var k in seen.online) {
-      if (Object.prototype.hasOwnProperty.call(seen.online, k) && !here[k]) {
-        delete seen.online[k];
-        delete seen.passes[k];
-        delete seen.behind[k];
-      }
+      if (Object.prototype.hasOwnProperty.call(seen.online, k) && !here[k]) { over(k); }
     }
     for (var h in seen.behind) {
       if (Object.prototype.hasOwnProperty.call(seen.behind, h) && !here[h] &&

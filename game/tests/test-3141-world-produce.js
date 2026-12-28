@@ -21,7 +21,8 @@
 //     nobody record its reason, refuses any other plant or tree and names it
 //     once in the log, and leaves a door or a body alone;
 //   - a rack in RACKS_BY_HAND is answered through its owner's gate, ladder,
-//     waits and yields, and hands one item of its leveled list;
+//     waits and yields, and hands its produce or one item of its leveled
+//     list (the fisher's racks left with WindhelmSSE.esp in revision 7);
 //   - listItems walks a leveled list, a list inside it included, and says so
 //     when the list hands over nothing.
 //
@@ -109,7 +110,7 @@ if (harvests && harvests.unranked) {
   try { rules = new Function(rulesSrc + '\nreturn CROP_RULES;')(); } catch (e) { rules = null; }
   yes('CROP_RULES reads', !!rules);
   const field = { Cabbage: 'bcf48:Skyrim.esm', Gourd: 'be3e6:Skyrim.esm', Leek: 'bb952:Skyrim.esm',
-                  Carrot: '2493d:JKs Skyrim.esp', Potato: 'bcf47:Skyrim.esm', Wheat: 'bb953:Skyrim.esm' };
+                  Carrot: "1503ff:JK's Whiterun's Outskirts.esp", Potato: 'bcf47:Skyrim.esm', Wheat: 'bb953:Skyrim.esm' };
   const planters = { Cabbage: '1045e:HearthFires.esm', Gourd: '1045f:HearthFires.esm',
                      Leek: '10460:HearthFires.esm', Carrot: '110b9:HearthFires.esm',
                      Potato: '110ba:HearthFires.esm', Wheat: '110cd:HearthFires.esm' };
@@ -188,7 +189,7 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
 
 // ---- a rack in RACKS_BY_HAND -----------------------------------------------
 {
-  const parts = ['FISH_TUNING', 'GAME_BY_BASE', 'GAME_TUNING', 'RACKS_BY_HAND', 'RACK_OWNERS'].map(table)
+  const parts = ['GAME_BY_BASE', 'GAME_TUNING', 'RACKS_BY_HAND', 'RACK_OWNERS'].map(table)
     .concat(['isGame', 'rackOf', 'game'].map(liftFn));
   yes('the rack tables and game(), rackOf() and isGame() are in the gamemode', parts.every(Boolean));
   const rec = { gates: [], ladders: [], given: [], credited: [] };
@@ -203,14 +204,14 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
       return { ok: true };
     }
   };
-  const lists = { '19647b:WindhelmSSE.esp': ['106e1a:Skyrim.esm'], '3c6a8:Dragonborn.esm': [] };
+  const lists = { '3c6a8:Dragonborn.esm': [] };
   let api = null;
   try {
     api = new Function('globalThis', 'withinResourceReach', 'classGate', 'rankStep', 'rankWord',
       'RANK_LADDER', 'randInt', 'addItemsAtomic', 'creditWork', 'waitWord', 'listItems',
       "'use strict';\n" + 'function economyGathered() { }\n' + parts.join('\n') + '\nreturn { game: game, isGame: isGame };')(
       { __thornswoodResourceStock: stock }, function () { return true; },
-      function (a, verb) { rec.gates.push(verb); return a === 0x99 ? 'Only a fisher can fish. Ask one.' : null; },
+      function (a, verb) { rec.gates.push(verb); return a === 0x99 ? 'Only a hunter can do that. Ask one.' : null; },
       function (a, ladder) { rec.ladders.push(ladder); return 0; },
       function (r) { return r === 'advanced' ? 'an Advanced' : 'a ' + r; },
       ['novice', 'advanced', 'expert', 'master'],
@@ -221,20 +222,22 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
       function (d) { return lists[d] || []; });
   } catch (e) { console.log('      would not build: ' + e.message); }
   if (api) {
-    const fishRack = '17ba31:WindhelmSSE.esp';
-    yes('the landed fish and the Skaal horker are racks',
-        api.isGame(fishRack) && api.isGame('38a83:Dragonborn.esm') && !api.isGame('__proto__'));
-    const said = api.game(0x14, 0x501, fishRack);
-    yes('a fisher takes the hanging catch through the fish verb and the fisher ladder: "' + said + '"',
-        rec.gates[0] === 'fish' && rec.ladders[0] === 'fisher' &&
-        said === 'You take 1 from the hanging catch.');
-    yes('and is handed one item of the record\'s list, counted as fishing',
-        rec.given.length === 1 && rec.given[0].item === '106e1a:Skyrim.esm' && rec.given[0].count === 1 &&
-        rec.credited.join() === 'fish');
-    yes('the same rack again waits the fisher\'s novice ten minutes',
-        /^This one is picked clean for now\. 10 minutes to go\.$/.test(api.game(0x14, 0x501, fishRack)));
-    yes('somebody who is not a fisher is told so and handed nothing',
-        api.game(0x99, 0x502, fishRack) === 'Only a fisher can fish. Ask one.' && rec.given.length === 1);
+    // The fisher's racks were WindhelmSSE.esp's landed catch, which left the
+    // collection with it in revision 7 (#9569). A spider egg sac is the
+    // hunter's novice rack that hands its produce.
+    const sac = '3fa7d:Skyrim.esm';
+    yes('the spider egg sac and the Skaal horker are racks, and the landed fish is not',
+        api.isGame(sac) && api.isGame('38a83:Dragonborn.esm') && !api.isGame('17ba31:WindhelmSSE.esp') && !api.isGame('__proto__'));
+    const said = api.game(0x14, 0x501, sac);
+    yes('a hunter takes from the egg sac through the loot verb and the hunter ladder: "' + said + '"',
+        rec.gates[0] === 'loot' && rec.ladders[0] === 'hunter' && said === 'You take 1 Spider Egg off the spider egg sac.');
+    yes('and is handed one Spider Egg, counted as hunting',
+        rec.given.length === 1 && rec.given[0].item === '9151b:Skyrim.esm' && rec.given[0].count === 1 &&
+        rec.credited.length === 1);
+    yes('the same sac again waits the hunter\'s novice ten minutes',
+        /^This one is picked clean for now\. 10 minutes to go\.$/.test(String(api.game(0x14, 0x501, sac))));
+    yes('somebody the hunter\'s gate refuses is told so and handed nothing',
+        api.game(0x99, 0x502, sac) === 'Only a hunter can do that. Ask one.' && rec.given.length === 1);
     const horker = api.game(0x14, 0x503, '38a83:Dragonborn.esm');
     yes('the horker asks for an Advanced Hunter: "' + horker + '"',
         rec.gates[rec.gates.length - 1] === 'loot' && rec.ladders[rec.ladders.length - 1] === 'hunter' &&

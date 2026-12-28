@@ -894,17 +894,17 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   show({ fontofmagic: { ready: 0 }, archmagesvessel: { ready: t0 + 20 * 3600 * 1000 }, cheatdeath: { ready: 0 } });
   m.open('skill-tree');
   yes('the page shows how long a waiting perk still has, and that a ready one is ready',
-    /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start it') && /ReadyStart it/.test(pick('efficiency')));
+    /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start It') && /ReadyStart It/.test(pick('efficiency')));
   const picks = function () { return m.lines.filter(function (l) { return /^\/pick perk/.test(l); }); };
-  m.press('Start it');
+  m.press('Start It');
   yes('Start it sends /pick perk fontofmagic, once', picks().join('|') === '/pick perk fontofmagic');
-  m.press('Start it');
+  m.press('Start It');
   yes('and a second press before the server answers sends nothing', picks().length === 1);
   show({ fontofmagic: { ready: t0 + DAY, until: t0 + 15000 } });
-  yes('while it runs, the page counts it down and has no Start it', /Running0:15/.test(m.all('.skill-detail')[0].textContent) && !m.button('Start it'));
+  yes('while it runs, the page counts it down and has no Start it', /Running0:15/.test(m.all('.skill-detail')[0].textContent) && !m.button('Start It'));
   skill('efficiency').points = 4;
   show({ fontofmagic: { ready: 0 } });
-  yes('and a tree that is not full has none either', !m.button('Start it'));
+  yes('and a tree that is not full has none either', !m.button('Start It'));
 }
 
 // ------------------------------- a restart while Font of Magic runs (#1642) --
