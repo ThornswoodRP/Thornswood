@@ -952,7 +952,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
                  fStaminaBashBase: 35, fStaminaPowerBashBase: 55 };
   function front(settings, storage) {
     const hook = require(path.join(root, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
-    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [],
+    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [], given: [], loads: [],
                 worn: {}, hands: [null, null], values: {}, valueSets: [], clock: 0 };
     const sp = {
       storage: storage,
@@ -960,18 +960,22 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
       setCastDurationEvery: function (formId, every, mult) { g.casts.push(formId + ',' + every + ',' + mult); },
       hooks: { sendAnimationEvent: hook.target },
       hooksStorage: hook.storage,
-      on: function (ev, fn) { if (ev === 'update') { g.updates.push(fn); } },
+      on: function (ev, fn) { if (ev === 'update') { g.updates.push(fn); } if (ev === 'loadGame') { g.loads.push(fn); } },
       Game: {
         getGameSettingFloat: function (n) { return Object.prototype.hasOwnProperty.call(settings, n) ? settings[n] : 0; },
+        getFormFromFile: function (id, file) { return { id: id.toString(16) + ':' + file }; },
         setGameSettingFloat: function (n, v) { settings[n] = v; g.sets.push(n + '=' + v); },
         getPlayer: function () { return {
           getAnimationVariableBool: function (n) { return n === 'IsBlocking' && g.blocking; },
           getWornForm: function (slot) { return Object.prototype.hasOwnProperty.call(g.worn, slot) ? { weight: g.worn[slot] } : null; },
           getEquippedWeapon: function (left) { const t = g.hands[left ? 1 : 0]; return t === null ? null : { getWeaponType: function () { return t; } }; },
+          addPerk: function (p) { g.given.push('+' + p.id); },
+          removePerk: function (p) { g.given.push('-' + p.id); },
           getBaseActorValue: function (n) { return g.values[n] || 0; },
           setActorValue: function (n, v) { g.values[n] = Math.fround(v); g.valueSets.push(n + '=' + v); }
         }; }
       },
+      Perk: { from: function (form) { return form; } },
       Armor: { from: function (form) { return form && { getWeightClass: function () { return form.weight; } }; } }
     };
     const api = new Function('sp', 'guard', 'say', 'log', 'Date',
@@ -1126,6 +1130,22 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     const lsAgain = front(locks, kept);
     lsAgain.view([]); lsAgain.frame();
     yes('and a character without it, after a plugin reload, has the game\'s own Expert lock back', expert() === '3.75,10');
+
+    // Light Fingers (#9823): the content plugin's perk, by the id its name works out to.
+    const LF = '71d3ed:Thornswood-Content.esp';
+    yes('Light Fingers\' perk is the content plugin\'s record by its name',
+      (0x600000n + require('crypto').createHash('sha256').update('ThornswoodPerkLightFingers').digest().readBigUInt64BE(0) %
+        (0xDAFFFFn - 0x600000n + 1n)).toString(16) + ':Thornswood-Content.esp' === LF);
+    const lf = front(Object.assign({}, GAME), {});
+    lf.view([]); lf.frame();
+    yes('without Light Fingers the character does not have it', lf.given.join(',') === '-' + LF);
+    lf.view(['lightfingers']); lf.frame(); lf.frame();
+    yes('with it the character is given it, once', lf.given.join(',') === '-' + LF + ',+' + LF);
+    lf.view([]); lf.frame();
+    yes('and it is taken back with the points', lf.given.slice(-1)[0] === '-' + LF);
+    lf.view(['lightfingers']); lf.frame();
+    lf.loads.forEach(function (f) { f(); }); lf.frame();
+    yes('a character who comes in from a load is given it again', lf.given.slice(-2).join(',') === '+' + LF + ',+' + LF);
 
     const keys = /const PERK_SETTINGS = \{([\s\S]*?)\n  \};/.exec(block);
     yes('the page\'s table of game settings is the block\'s, at the same share',

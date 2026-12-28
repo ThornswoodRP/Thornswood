@@ -13076,6 +13076,7 @@
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
+  let lightFingersKept = null;      // whether the character was last given Light Fingers' perk, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
   let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
   let spellLengthKept = null;       // what the client was last told, null until a view has said
@@ -13188,6 +13189,27 @@
     }
   }
 
+  /* Light Fingers: the steal window lists a ring or a necklace somebody is
+     wearing only to a thief with this perk (scripts/mods/content_records/
+     light_fingers.py). The server holds the take to the same rule. */
+  const LIGHT_FINGERS_PERK = 0x71d3ed;   // ThornswoodPerkLightFingers, by content_ids.py
+  function lightFingersNow() {
+    const on = !!perksHeld.lightfingers;
+    if (lightFingersKept === on) { return; }
+    lightFingersKept = on;
+    try {
+      const perk = sp.Perk.from(sp.Game.getFormFromFile(LIGHT_FINGERS_PERK, 'Thornswood-Content.esp'));
+      const me = sp.Game.getPlayer();
+      if (!perk) { log('perks: Thornswood-Content.esp has no Light Fingers perk, so a worn ring is not offered'); return; }
+      if (on) { me.addPerk(perk); } else { me.removePerk(perk); }
+      log('perks: Light Fingers ' + (on ? 'held, so a worn ring or necklace can be taken from a pocket' : 'not held'));
+    } catch (e) {
+      /* Said once and not retried: the next view that changes what is
+         held comes through here again. */
+      log('perks: could not set Light Fingers:', e);
+    }
+  }
+
   /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
      shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
   const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
@@ -13281,6 +13303,14 @@
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
 
+  /* A character comes into the world from a save that holds no perk and no
+     changed value, so what was put on the last one is put on again. */
+  sp.on('loadGame', guard('perks after a load', () => {
+    lightFingersKept = null;
+    swingSpeedKept = null;
+    perksDirty = perksSig !== null;
+  }));
+
   sp.on('update', guard('perks', () => {
     if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
       const me = sp.Game.getPlayer();
@@ -13292,6 +13322,7 @@
       packMuleNow();
       overchargeNow();
       spellLengthNow();
+      lightFingersNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
