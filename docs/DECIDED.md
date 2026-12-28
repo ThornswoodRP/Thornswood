@@ -1219,6 +1219,10 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **The Client Runtime's Nexus page takes the corrected text in
+  records/client-runtime-page.md, in one edit of that page's description and
+  nothing else.** (dec_qu0u65VgmvFHDLvufSqftg) 28 Dec 2026,
+  [#4596](https://github.com/ThornswoodRP/Thornswood/issues/4596#issuecomment-8142576884).
 - **Thornswood's animation, body and outfit files are built once, on the
   machine that ships, and every release carries them; no person's computer
   builds them.** Pandora's behaviour files, the six covered bodies, and every
