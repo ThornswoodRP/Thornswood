@@ -572,6 +572,10 @@ namespace Thornswood
             if (!File.Exists(lnk)) return false;
             try
             {
+                // Every shortcut starts with a header of 76 bytes. Windows
+                // opens a shorter file, an empty one too, as a shortcut that
+                // runs nothing, and it is no shortcut of anybody's.
+                if (new FileInfo(lnk).Length < 76) return false;
                 using (Link sc = Link.Open(lnk)) target = sc.Target;
                 return true;
             }
