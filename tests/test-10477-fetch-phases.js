@@ -86,14 +86,29 @@ function makeSource() {
   git(['add', '.'], src);
   git(['commit', '-q', '-m', 'one'], src);
 }
-function serve(stop, reached) {
+// Resolves once a process has ended and nothing holds its output any more: a
+// process it started holds that too, so then those have ended as well.
+function gone(p) {
+  for (const out of [p.stdout, p.stderr]) { if (out) { out.resume(); } }
+  return new Promise((r) => p.on('close', r));
+}
+// Each git the server starts works inside the scratch folder, and Windows
+// deletes no folder a process works in, so `kids` gets the end of each one.
+function serve(stop, reached, kids) {
+  const start = (args, e, stdin) => {
+    const p = spawn('git', args, { env: e, stdio: [stdin, 'pipe', 'ignore'] });
+    kids.push(new Promise((r) => p.on('close', r)));
+    return p;
+  };
   return http.createServer((q, s) => {
     if (stop === 'connection') { reached(); return; }
     const e = Object.assign({}, env, { GIT_PROTOCOL: q.headers['git-protocol'] || '' });
     if (q.method === 'GET') {
       s.setHeader('content-type', 'application/x-git-upload-pack-advertisement');
       s.write('001e# service=git-upload-pack\n0000');
-      spawn('git', ['upload-pack', '--stateless-rpc', '--advertise-refs', src], { env: e }).stdout.pipe(s);
+      const refs = start(['upload-pack', '--stateless-rpc', '--advertise-refs', src], e, 'ignore');
+      refs.stdout.on('data', (d) => s.write(d));
+      refs.stdout.on('end', () => s.end());
       return;
     }
     const parts = [];
@@ -103,7 +118,7 @@ function serve(stop, reached) {
       if (stop === (fetching ? 'server wait' : 'list of refs')) { reached(); return; }
       if (stop === 'refused' && fetching) { s.statusCode = 500; s.end(); return; }
       s.setHeader('content-type', 'application/x-git-upload-pack-result');
-      const p = spawn('git', ['upload-pack', '--stateless-rpc', src], { env: e });
+      const p = start(['upload-pack', '--stateless-rpc', src], e, 'pipe');
       const half = fetching && stop === 'pack transfer';
       let sent = 0;
       p.stdout.on('data', (d) => {
@@ -139,7 +154,8 @@ async function run(name, stop, what) {
   fs.mkdirSync(work); fs.mkdirSync(temp);
   let reached;
   const there = new Promise((r) => { reached = r; });
-  const server = serve(stop, () => reached());
+  const kids = [];
+  const server = serve(stop, () => reached(), kids);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   git(['init', '-q'], work);
   // As a pack of the real repository's size is taken: by index-pack.
@@ -147,8 +163,8 @@ async function run(name, stop, what) {
   git(['remote', 'add', 'origin', 'http://127.0.0.1:' + server.address().port + '/r'], work);
   const trace = path.join(temp, 'fetch-trace.txt');
   const p = spawn('git', ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--prune', '--no-recurse-submodules'].concat(what || ALL),
-    { cwd: work, env: Object.assign({}, env, { GIT_TRACE: trace, GIT_TRACE_PACKET: trace, GIT_TRACE_PERFORMANCE: trace }), stdio: 'ignore', detached: process.platform !== 'win32' });
-  const ended = new Promise((r) => p.on('exit', r));
+    { cwd: work, env: Object.assign({}, env, { GIT_TRACE: trace, GIT_TRACE_PACKET: trace, GIT_TRACE_PERFORMANCE: trace }), stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
+  const ended = new Promise((r) => p.on('exit', r)), allEnded = gone(p);
   try {
     await Promise.race([ended, there]);
     // What the server sent has to reach the disk before a size can be read.
@@ -158,9 +174,9 @@ async function run(name, stop, what) {
     return Object.assign(said, { running: running && p.exitCode === null, fetch: p.exitCode, temp, work, trace: fs.readFileSync(trace, 'utf8') });
   } finally {
     stopTree(p);
-    await ended;
     server.closeAllConnections();
     await new Promise((r) => server.close(r));
+    await Promise.all([allEnded].concat(kids));
   }
 }
 
@@ -226,8 +242,29 @@ async function main() {
   const none = again('none', null);
   yes('no trace at all is said, and passes', none.code === 0 && none.out.trim() === 'fetch phases: git left no trace', none.out + none.err);
 }
+// rmSync names only the folder it was given. This names what in it would not
+// go, and on Windows the git and pwsh processes there are, so a delete that
+// fails says what held it.
+function held() {
+  const said = [];
+  const take = (p) => {
+    const dir = fs.lstatSync(p).isDirectory();
+    if (dir) { fs.readdirSync(p).forEach((n) => take(path.join(p, n))); }
+    try { if (dir) { fs.rmdirSync(p); } else { fs.unlinkSync(p); } }
+    catch (e) { said.push(e.code + ' ' + (path.relative(T, p) || 'the folder itself')); }
+  };
+  take(T);
+  if (process.platform === 'win32') {
+    const r = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(git|pwsh|sh|conhost)' } | ForEach-Object { '{0} {1}, started by {2}' -f $_.Name, $_.ProcessId, $_.ParentProcessId }"], { encoding: 'utf8' });
+    said.push('this harness is ' + process.pid + '; running now:', String(r.stdout || r.stderr || r.error).trim());
+  }
+  return said.join('\n');
+}
 main().catch((e) => { fail++; console.log('FAIL  the harness itself stopped: ' + (e.stack || e)); }).finally(() => {
-  fs.rmSync(T, { recursive: true, force: true, maxRetries: 0 });
+  let kept = '';
+  try { fs.rmSync(T, { recursive: true, force: true, maxRetries: 0 }); } catch (e) { kept = e.message + '\n' + held(); }
+  yes('nothing the harness started still has its scratch folder open, so it deletes', kept === '', kept);
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 });
