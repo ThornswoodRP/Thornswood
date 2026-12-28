@@ -101,7 +101,7 @@ Yes '  it keeps the settings from before and refuses a second change' ($soText -
 Yes '  it starts node again taking only the new process''s endpoint, then checks again' ($reText.IndexOf('Set-RehearsalOrder') -lt $reText.IndexOf('Start-Rehearsal -Own') -and $reText.IndexOf('Start-Rehearsal -Own') -lt $reText.IndexOf('Invoke-Check $json2') -and $src -match 'OwningProcess -eq \$script:Server\.Id')
 Yes '  and passes only when a plugin the character''s ids name moved' ($reText -match 'if \(-not \$changed\.Count\) \{ Fail' -and $reText -match 'LOAD ORDER CHECK PASSED')
 Yes 'the gate''s Rehearse-Restore verb takes -Reorder' ((Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Rehearse-Restore'.params.Reorder -eq 'switch')
-Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile @expect -Work \`$Work -Rehearse" -and
+Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$restoreFrom -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile @expect -Work \`$Work -Rehearse" -and
     $src.Contains("`$expect = @(if (`$ProfileId) { '-Expect'; `$ProfileId })"))
 # #5953: the monthly run names no character, so with no -ProfileId the bot
 # loads the first rehearsal.json names, the one with the most in its record.
