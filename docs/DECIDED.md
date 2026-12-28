@@ -1882,6 +1882,9 @@ issue where the card did.
   the Merchant's Guild traders and no new kind of NPC is added, for this
   quest only.** (q-9578-white-river-quest) 27 Dec 2026,
   [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
+
+### Fallen cities, and the Legends in them
+
 - **Dying inside the walls in the Siege of Markarth ends the character for
   good, the way the designer wrote it** (Patrick: "change the seaige of
   markarth one and you can die here too"). It replaces the answer of earlier

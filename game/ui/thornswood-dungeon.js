@@ -101,7 +101,7 @@
     '#' + ID + ' .says{display:grid;gap:8px;margin-top:14px}',
     '#' + ID + ' .says button{text-align:left;white-space:normal;padding:10px 12px}',
     '#' + ID + '.answers{background:none;place-content:end center;padding-bottom:24px}',
-    '#' + ID + '.answers .panel{width:560px;max-height:45vh}',
+    '#' + ID + '.answers .panel{width:560px;max-height:calc(var(--sh,100vh) * .45)}',
     '#' + ID + '.answers h2{padding:10px 18px;font-size:calc(var(--size,15px) + 4px)}',
     '#' + ID + '.answers .body{padding:10px 18px}',
     '#' + ID + '.answers .says{margin-top:0}',
