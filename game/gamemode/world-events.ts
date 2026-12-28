@@ -25,6 +25,13 @@
   since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
+  A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
+  run falls, so every slot of the event is on the dead list, the world
+  stage block is asked to put the next war stage on the staff card
+  (suggestAfter in world-stage.ts). That is a proposal only: staff confirm
+  or drop it there, and nothing here moves the world. Switching an event
+  off is staff's own act, not a beat, so it proposes nothing.
+
   A RUN. Switching an event on starts a run with an id of its own. Each slot
   of each group gets a member, marked {event, group, slot, run} before the
   NPC population admits it (eventRule in the policy gives it its point, the
@@ -339,11 +346,26 @@
     if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
       var next = JSON.parse(JSON.stringify(state));
       delete next.slots[key];
-      if (next.dead.indexOf(key) < 0) next.dead.push(key);
-      commit(next);
+      var wasDead = next.dead.indexOf(key) >= 0;
+      if (!wasDead) next.dead.push(key);
+      if (commit(next) && !wasDead) cleared(mark.event);
     }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     return true;
+  }
+
+  // Every slot of the event fell in this run: people cleared it (#9737).
+  function cleared(id) {
+    var ev = eventOf(id);
+    if (!ev || !state) return;
+    var slots = 0;
+    ev.groups.forEach(function (gr) { slots += gr.points.length; });
+    var fallen = state.dead.filter(function (k) { return parseKey(k).event === id; }).length;
+    if (!slots || fallen < slots) return;
+    var S = g.__thornswoodWorldStage;
+    if (!S || typeof S.suggestAfter !== 'function') { wlog(id + ': cleared, and the world stage is not loaded, so nothing is proposed'); return; }
+    var r = S.suggestAfter(ev.name + ' cleared');
+    wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
   }
 
   // The event that keeps a building from being claimed, or null.
