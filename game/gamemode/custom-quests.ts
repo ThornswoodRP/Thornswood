@@ -1324,6 +1324,9 @@
     }
     function activeView(actor){
       var written=deps.written?deps.written().activeView(actor):[];
+      // The work of a world event, whose story keeps it (event-story.ts).
+      var story=typeof globalThis!=='undefined'&&globalThis.__thornswoodEventStory;
+      if(story)written=written.concat(story.journal(actor));
       var held=questsOf(actor),others=othersOf(actor);
       if(!held||!others)return written;
       var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));

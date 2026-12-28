@@ -1377,19 +1377,44 @@ class ThePeopleOfItsOwn(unittest.TestCase):
             had = dict(pairs)
             self.assertEqual((tag, had[b'EDID'], had[b'FULL']), (b'NPC_', edid.encode() + b'\0', row['name'].encode() + b'\0'))
             flags = struct.unpack_from('<H', had[b'ACBS'], 18)[0]
-            # A creature takes what it carries from what it is made after (#9579).
-            creature = 'outfit' not in row
-            self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0x0100 if creature else 0, 0x0004), edid)
-            self.assertEqual(had[b'TPLT'], struct.pack('<I', int(row['as'].split(':')[0], 16)))
-            if creature:
-                self.assertFalse({b'COCT', b'CNTO', b'DOFT'} & set(had), edid)
-                continue
+            if 'face' in row:
+                self.a_face_and_a_fighter(edid, row, pairs, flags)
+            else:
+                # A creature takes what it carries from what it is made after (#9579).
+                creature = 'outfit' not in row
+                self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0x0100 if creature else 0, 0x0004), edid)
+                self.assertEqual(had[b'TPLT'], struct.pack('<I', int(row['as'].split(':')[0], 16)))
+                if creature:
+                    self.assertFalse({b'COCT', b'CNTO', b'DOFT'} & set(had), edid)
+                    continue
             self.assertEqual([struct.unpack('<Ii', b) for t, b in pairs if t == b'CNTO'],
-                             [(int(d.split(':')[0], 16), n) for d, n in row['carries']])
-            self.assertEqual(struct.unpack('<I', had[b'COCT'])[0], len(row['carries']))
+                             [(int(d.split(':')[0], 16), n) for d, n in row.get('carries', [])])
+            self.assertEqual(struct.unpack('<I', had.get(b'COCT', bytes(4)))[0], len(row.get('carries', [])))
             wears = row['outfit']
             self.assertEqual(struct.unpack('<I', had[b'DOFT'])[0],
                              DC.content_ids.own_id(wears) if wears in self.doc['outfits'] else int(wears.split(':')[0], 16))
+
+    def a_face_and_a_fighter(self, edid, row, pairs, flags):
+        # An Argonian who fights (#9577): the face gives the traits alone, and
+        # everything a template would give is the person's own record's.
+        had, fighter = dict(pairs), self.doc['fighters'][row['fighter']]
+        self.assertEqual((flags, had[b'TPLT']), (0x0001, struct.pack('<I', int(row['face'].split(':')[0], 16))), edid)
+        own = struct.unpack('<IhhHHHHHHhH', had[b'ACBS'])
+        self.assertEqual((own[0] & 1, own[1], own[2], own[3], own[9]),
+                         (int(bool(row.get('female'))), fighter['magicka'], fighter['stamina'], fighter['level'], fighter['health']), edid)
+        self.assertEqual([struct.unpack('<Ib', b[:5]) for t, b in pairs if t == b'SNAM'],
+                         [(int(d.split(':')[0], 16), 0) for d in fighter['factions']], edid)
+        self.assertEqual([struct.unpack('<IB', b[:5]) for t, b in pairs if t == b'PRKR'],
+                         [(int(d.split(':')[0], 16), 1) for d in fighter['perks']], edid)
+        self.assertEqual((had[b'AIDT'].hex(), had[b'DNAM'].hex()), (fighter['ai'], fighter['skills']), edid)
+        self.assertEqual(had[b'CNAM'], struct.pack('<I', int(fighter['class'].split(':')[0], 16)))
+
+    def test_a_person_is_made_one_way_or_the_other(self):
+        for extra in ({'face': '1:Skyrim.esm'}, {'fighter': 'traveler'}):
+            doc = DC.load_people()
+            doc['people']['ThornswoodDeserterLeader'].update(extra)
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, 'made after one of Skyrim'):
+                DC.people_records(lambda d: int(d.split(':')[0], 16), doc)
 
     def test_every_person_the_table_names_is_made_and_every_one_made_is_named(self):
         real = DC.load()
@@ -1400,6 +1425,11 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         # The rest stand somewhere to give a quest (#9578).
         with open(os.path.join(os.path.dirname(DC.PEOPLE), 'quest-givers.json'), encoding='utf-8') as f:
             named |= {g['person'] for g in json.load(f)['givers'].values()}
+        # Or in a world event, which names a person by its record (#9581).
+        with open(os.path.join(os.path.dirname(DC.PEOPLE), 'world-events.json'), encoding='utf-8') as f:
+            bases = {int(b.split(':')[0], 16) for e in json.load(f)['events'] for g in e['groups']
+                     for b in g['bases'] if b.endswith(':Thornswood-Content.esp')}
+        named |= {n for n in self.doc['people'] if DC.content_ids.own_id(n) & 0xffffff in bases}
         self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
 
     def test_an_animal_of_our_own_is_dressed_by_its_records_id(self):
@@ -1819,7 +1849,9 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
                                'JSON.stringify([...p.added].map(([f, rooms]) => [f, ...rooms]))'],
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
-                                            for r in p['things'] for t in r['tiers'] if t == lowest[n]])
+                                            for r in p['things'] for t in r['tiers'] if t == lowest[n]] +
+                     # and the ways into the rooms of our own (own_rooms.py, #10494).
+                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']])
 
     def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
         # A thing in a tier's copy of the Chasm stands in the copy worldspace's

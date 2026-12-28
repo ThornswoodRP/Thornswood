@@ -684,7 +684,7 @@ if (block) {
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
   const back = p.doc.querySelector('[data-do="back"]');
-  yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
+  yes('D6 it has Enter and Turn Back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
       /Turn Back/.test(back.textContent + back._html));
   enter.click();
   yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
@@ -719,6 +719,44 @@ if (block) {
   p.doc.querySelectorAll('[data-tier]')[1].click();
   yes('D15 a tier button sends /dungeon tier 2, and the server sends the view back', p.sent[p.sent.length - 1] === '/dungeon tier 2');
   api.setData({ open: false, at: 6 });
+
+  // A death for good is asked on the same panel (event-for-good.ts, #9581).
+  const ask = { open: true, name: 'A held city', status: 'Asked once', at: 8,
+    ask: { words: ['Going in is a choice.', 'A character who dies in there is dead for good.'], yes: 'Yes, I Accept', no: 'No, Stay Out', send: '/foreverdeath' } };
+  api.setData(ask);
+  const askRoot = p.doc.getElementById('ts-dungeon');
+  yes('D18 a question shows its own words and buttons, and nothing of a dungeon', api.isOpen() &&
+      /dead for good/.test(askRoot.innerHTML) && !/Tier|Possible enemies|runs left/.test(askRoot.innerHTML) &&
+      p.doc.querySelector('[data-do="enter"]').textContent === 'Yes, I Accept' && p.doc.querySelector('[data-do="back"]').textContent === 'No, Stay Out');
+  p.doc.querySelector('[data-do="enter"]').click();
+  yes('D19 the yes sends the question\'s own command with yes, once', p.sent[p.sent.length - 1] === '/foreverdeath yes');
+  api.setData({ open: false, at: 9 });
+  api.setData(Object.assign({}, ask, { at: 10 }));
+  p.key('Escape');
+  yes('D20 closing it is a no, never a yes', !api.isOpen() && p.sent[p.sent.length - 1] === '/foreverdeath no' &&
+      p.sent.filter(function (l) { return l === '/foreverdeath yes'; }).length === 1);
+  api.setData(Object.assign({}, view, { at: 11 }));
+  yes('D21 the next dungeon has its own buttons back', p.doc.querySelector('[data-do="enter"]').textContent === 'Enter' &&
+      p.doc.querySelector('[data-do="back"]').textContent === 'Turn Back');
+  api.setData({ open: false, at: 12 });
+
+  // Somebody of a world event speaks on it too (event-story.ts, #9581).
+  const talk = { open: true, name: 'Army Commander', status: '', at: 13,
+    ask: { words: ['Five of you, no fewer.'], no: 'Leave', send: '/eventsay', choices: ['We accept.', 'Which <way>?'] } };
+  api.setData(talk);
+  const says = function () { return p.doc.querySelectorAll('[data-choice]'); };
+  yes('D22 somebody speaking has a button for each choice and one to leave, and no yes', says().length === 2 && says()[1].textContent === 'Which <way>?' &&
+      p.doc.querySelector('[data-do="enter"]').style.display === 'none' && p.doc.querySelector('[data-do="back"]').textContent === 'Leave');
+  const sentBefore = p.sent.length;
+  says()[1].click(); says()[1].click();
+  yes('D23 a choice sends its number, once', p.sent.length === sentBefore + 1 && p.sent[p.sent.length - 1] === '/eventsay 1');
+  api.setData(Object.assign({}, talk, { at: 14, ask: Object.assign({}, talk.ask, { choices: [], no: 'Close', words: ['North.'] }) }));
+  yes('D24 their answer comes up in its place', says().length === 0 && /North\./.test(p.doc.getElementById('ts-dungeon').innerHTML) && p.doc.querySelector('[data-do="back"]').textContent === 'Close');
+  p.key('Escape');
+  yes('D25 and closing it says so', !api.isOpen() && p.sent[p.sent.length - 1] === '/eventsay no');
+  api.setData(Object.assign({}, view, { at: 15 }));
+  yes('D26 the next dungeon has its Enter back', p.doc.querySelector('[data-do="enter"]').style.display === '');
+  api.setData({ open: false, at: 16 });
 }
 
 // ===================================================================== E. the front plugin

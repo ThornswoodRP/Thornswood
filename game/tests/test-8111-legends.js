@@ -298,7 +298,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
     while ((m = re.exec(text))) { sets.push(f); }
   });
   yes('F: only legends.ts sets the property, so what is held stays right (' + sets.join(', ') + ')',
-    sets.length > 0 && sets.every(f => f === 'legends.ts'));
+    sets.length > 0 && sets.every(function (f) { return f === 'legends.ts'; }));
 }
 
 done();

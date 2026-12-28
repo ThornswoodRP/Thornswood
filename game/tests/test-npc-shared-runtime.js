@@ -269,7 +269,7 @@ function fixture(options = {}) {
   const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
-    text => logs.push(text), population, options.startPose || options.stealth ? {startPose:options.startPose,stealth:options.stealth} : undefined);
+    text => logs.push(text), population, options.startPose || options.stealth || options.fightBegan ? {startPose:options.startPose,stealth:options.stealth,fightBegan:options.fightBegan} : undefined);
   function advance(ms) {
     const until = time + ms;
     let runs = 0;
@@ -1707,7 +1707,7 @@ test('An NPC hostile to the caster fights their summon as it would the caster', 
   assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'and the summon fights it');
   f.stop();
 });
-// #10494: a world event's members are one side.
+// #10494: a world event's members are one side, and say when one of them starts a fight with a person.
 const eventPolicy = sides => id => ({home:[300,300,0],leash:1024,cell:60,...(sides[id] ? {side:sides[id]} : {})});
 test('Two members of one world event leave each other alone, whatever their factions', () => {
   const run = sides => {
@@ -1721,6 +1721,16 @@ test('Two members of one world event leave each other alone, whatever their fact
   assert.equal(run({1:'event:a',2:'event:a'}), 0);
   assert.ok(run({1:'event:a',2:'event:b'}) > 0, 'two events are two sides');
   assert.ok(run({1:'event:a'}) > 0, 'and a creature of the wild is on neither');
+});
+test('A member that starts a fight with a person says so once', () => {
+  const seen = [];
+  const f = fixture({ids:[1,2], humans:[100], population:eventPolicy({1:'event:a'}), fightBegan:(id,person) => seen.push([id,person]),
+    npc:{1:{pos:[300,300,0], aggression:2}, 2:{pos:[60,60,0], aggression:2}}, human:{100:{isConnected:true, pos:[280,280,0]}}});
+  f.advance(15000);
+  assert.ok(f.attackAttempts.some(a => a.id === 1 && a.target === 100));
+  assert.deepEqual(seen.filter(s => s[1] === 100), [[1,100]]);
+  assert.equal(seen.length, 1, 'nobody but a member, and only about a person');
+  f.stop();
 });
 // #8546: a fight with a person that ends says why, once, in the server log.
 test('A fight that ends says why: the target left the cell', () => {

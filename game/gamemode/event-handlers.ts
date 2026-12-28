@@ -430,6 +430,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var legends = globalThis.__thornswoodLegends;
       if (legends && legends.onDeath) legends.onDeath(actorId);
     } catch (eLegend) { /* a clear must not block the rest of death */ }
+    // The last of a world event's group tells its word (#9581, world-events.ts).
+    try {
+      var events = globalThis.__thornswoodWorldEvents;
+      if (events && events.memberDied) events.memberDied(actorId, killerId);
+    } catch (eEvent) { log('a world event did not take the death of', Number(actorId).toString(16) + ':', eEvent); }
   }
   if (npcDeath && killerId) {
     try {
@@ -560,11 +565,18 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
+  // A world event that ends characters ends this one before where they wake is settled (event-for-good.ts).
+  const forGood = globalThis.__thornswoodEventForGood;
+  const crashed = globalThis.__thornswoodEventPrayer;
+  // A Lich killed by somebody is beaten, and alive again (lich.ts).
+  const lich = globalThis.__thornswoodLich;
+  if (lich) { lich.died(actorId, killerId); }
+  const rises = forGood ? forGood.died(actorId, crashed ? crashed.droppedAt(actorId) : undefined) : null;
   // The dead for good wake in the Soul Cairn (#7475) and the banished in their
   // realm (#9812), wherever they fell.
   const boundTo = globalThis.__thornswoodBoundTo;
   const bound = boundTo ? boundTo(pid) : null;
-  const arrival = bound ? bound.wake() : resolveArrival(site);
+  const arrival = rises || (bound ? bound.wake() : resolveArrival(site));
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;

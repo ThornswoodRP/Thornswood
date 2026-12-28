@@ -98,8 +98,8 @@ yes('B2 at its place, its tier and its record', seconds.every(function (id) {
   return w.idOf(it.baseDesc) === w.idOf(of[1]) && lower(it.worldOrCellDesc) === lower(of[2]) && it.difficultyTier === L().tierOf(room);
 }));
 yes('B3 all of them, the first ones too, have 60% health, and the boss his own', seconds.concat(ordinary.map(function (r) { return w.idOf(r[0]); })).every(function (id) {
-  return w.row(id).combatStats && w.row(id).combatStats.healthMultiplier === 0.6;
-}) && keep.filter(function (r) { return HAEMAR.cells.map(lower).includes(lower(r[2])) && r[11] & 4; }).every(function (r) { return !w.row(w.idOf(r[0])).combatStats; }));
+  return w.row(id).npcCombatStats && w.row(id).npcCombatStats.healthMultiplier === 0.6;
+}) && keep.filter(function (r) { return HAEMAR.cells.map(lower).includes(lower(r[2])) && r[11] & 4; }).every(function (r) { return !w.row(w.idOf(r[0])).npcCombatStats; }));
 yes('B4 so do its other tiers', extraIn(Object.values(HAEMAR.copies['2'].cells)[HAEMAR.cells.indexOf(room)]).length > 0);
 R().staffTurn(keyOf(room), false);
 w.run(5000);
@@ -133,7 +133,7 @@ w.moveTo(BOB, OUTSIDE, [5040, 5000, 0]);
 w.run(MIN);
 yes('C6 and once he walks out it is cleared', rowOf(room).active === false && Object.keys(extras()).length === 0);
 O().staffSet(keyOf(room), '', "Haemar's Shame");
-yes('C7 the omen gone, the first ones have their own health', ordinary.every(function (r) { return !w.row(w.idOf(r[0])).combatStats; }));
+yes('C7 the omen gone, the first ones have their own health', ordinary.every(function (r) { return !w.row(w.idOf(r[0])).npcCombatStats; }));
 
 // ----------------------------------------------------------------- D --
 const CHILL = place('Harmugstahl'), hall = CHILL.copies['2'].cells[CHILL.cells[0]];
@@ -142,7 +142,7 @@ open(hall);
 O().staffSet(keyOf(hall), 'bosses', 'Harmugstahl');
 w.run(MIN);
 const second = Object.keys(extras()).map(Number).filter(function (id) { return extras()[id].of === boss[0]; });
-yes('D1 the boss of tier 2 has a second one, whole', second.length === 1 && O().bossOf(second[0]) && !O().bossOf(w.idOf(boss[0])) && !w.row(second[0]).combatStats);
+yes('D1 the boss of tier 2 has a second one, whole', second.length === 1 && O().bossOf(second[0]) && !O().bossOf(w.idOf(boss[0])) && !w.row(second[0]).npcCombatStats);
 w.die(w.idOf(boss[0]), BOB, null);
 yes('D2 the first down, the second still guards its room', O().bossStanding(boss[2]) === true);
 w.die(second[0], BOB, null);
