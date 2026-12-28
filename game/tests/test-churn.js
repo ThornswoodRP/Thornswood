@@ -174,7 +174,7 @@ function world(opts) {
         if (!Object.prototype.hasOwnProperty.call(bases, id)) { throw new Error('no such reference'); }
         return bases[id];
       }
-      if (key === 'type') { return actors[id] ? 'MpActor' : 'MpObjectReference'; }
+      if (key === 'type') { return actors[id] || !bases[id] ? 'MpActor' : 'MpObjectReference'; } // no base here: whoever presses
       if (key === 'isDead') { return !!(actors[id] && actors[id].dead); }
       return null;
     },
