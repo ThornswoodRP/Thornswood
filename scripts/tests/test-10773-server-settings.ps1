@@ -9,9 +9,10 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/vps/gate/GateRules.ps1')
 $verbs = Read-ThornswoodGateVerbs
 $reader = Join-Path $repo 'scripts/vps/Read-ServerSettings.ps1'
+$script:passed = 0
 $script:failed = 0
 function Check([string]$name, [bool]$ok) {
-    if ($ok) { Write-Host "PASS  $name" }
+    if ($ok) { Write-Host "PASS  $name"; $script:passed++ }
     else { Write-Host "FAIL  $name"; $script:failed++ }
 }
 
@@ -108,4 +109,5 @@ try {
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
 }
+Write-Host "$script:passed passed, $script:failed failed"
 if ($script:failed) { exit 1 }
