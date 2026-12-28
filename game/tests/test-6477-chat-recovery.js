@@ -8,9 +8,9 @@ const chat = fs.readFileSync(path.join(root, 'game/ui/thornswood-chat.js'), 'utf
 const front = fs.readFileSync(path.join(root, 'game/plugins/thornswood-front.js'), 'utf8').replace(/\r\n/g, '\n');
 let passed = 0, failed=0;
 function check(name, run) { try { run(); passed++; console.log('PASS ' + name); } catch(e) { failed++; console.log('FAIL '+name+': '+e.message); } }
-function page(brokenLog) {
-  let now = 1000000, next = 1;
-  const timers = new Map(), sockets = [], lines = [], asks = [], logs = [];
+function page(brokenLog, brokenFront) {
+  let now = 1000000, next = 1, wallOffset = 0;
+  const timers = new Map(), sockets = [], lines = [], asks = [], logs = [], reports = [];
   function add(fn, ms, every) { const id = next++; timers.set(id, {fn, at: now + ms, every}); return id; }
   function advance(ms) {
     const end = now + ms;
@@ -28,25 +28,101 @@ function page(brokenLog) {
     send(text) { this.sent.push(JSON.parse(text)); }
     close() { this.readyState=2; } // Browser close events arrive asynchronously.
     finishClose() { this.readyState=3; if(this.onclose)this.onclose({}); }
-    admit() { this.readyState=1; if(this.onopen)this.onopen({}); this.say({t:'welcome',peer:sockets.indexOf(this)+1}); }
+    open() { this.readyState=1; if(this.onopen)this.onopen({}); }
+    admit() { this.open(); this.say({t:'welcome',peer:sockets.indexOf(this)+1}); }
     say(data) { if(this.onmessage)this.onmessage({data:JSON.stringify(data)}); }
   }
   const window = {
     THORNSWOOD:{host:'h',profileId:7,name:'Tester',base:'https://example.invalid/voice',token:'initial'},
     thornswoodChat:{add(parts){lines.push(parts.map(p=>p.text).join(''));}},
-    skyrimPlatform:{sendMessage(to,what){if(String(what).startsWith('token? '))asks.push(what);}}
+    skyrimPlatform:{sendMessage(to,what){
+      if(String(what).startsWith('token? '))asks.push(what);
+      if(to==='thornswood-front' && String(what).startsWith('[chat] heartbeat ')) {
+        if(brokenFront)throw Error('no front log');
+        reports.push(Array.from(arguments));
+      }
+    }}
   };
-  vm.runInNewContext(chat, {window,WebSocket:Socket,Date:{now:()=>now},console:{log:text=>{if(brokenLog)throw Error('no log sink');logs.push(text);}},Math,JSON,Object,Array,Number,String,isFinite,parseInt,
+  vm.runInNewContext(chat, {window,WebSocket:Socket,Date:{now:()=>now+wallOffset},performance:{now:()=>now},
+    console:{log:text=>{if(brokenLog)throw Error('no log sink');logs.push(text);}},Math,JSON,Object,Array,Number,String,isFinite,parseInt,
     setTimeout:(fn,ms)=>add(fn,ms,0),clearTimeout:id=>timers.delete(id),
     setInterval:(fn,ms)=>add(fn,ms,ms),clearInterval:id=>timers.delete(id)});
-  return {window,sockets,lines,asks,logs,advance};
+  return {window,sockets,lines,asks,logs,reports,advance,adjustWall(ms){wallOffset+=ms;}};
 }
-check('a failed diagnostic sink cannot prevent chat cleanup and recovery', () => {
-  const p=page(true); p.sockets[0].admit(); p.advance(100000);
-  assert(p.lines.some(l=>l.includes('Chat lost its connection')));
-  assert(p.asks.includes('token? 7'));
-  p.window.thornswoodNet.setToken('after-log-failed');
-  assert.equal(p.sockets[1].token,'after-log-failed');
+for(const [sink,noConsole,noFront] of [['console',true,false],['front',false,true],['both',true,true]]) {
+  check('chat recovers even if close reporting fails at ' + sink, () => {
+    const p=page(noConsole,noFront); p.sockets[0].admit(); p.advance(100000);
+    assert(p.lines.some(l=>l.includes('Chat lost its connection')));
+    assert(p.asks.includes('token? 7'));
+    p.window.thornswoodNet.setToken('after-log-failed');
+    assert.equal(p.sockets[1].token,'after-log-failed');
+    assert.equal(p.logs.filter(l=>l.startsWith('[chat] heartbeat ')).length,noConsole?0:1);
+    assert.equal(p.reports.length,noFront?0:1);
+  });
+}
+check('an unavailable socket counter cannot prevent the next connection', () => {
+  const p=page(), socket=p.sockets[0]; socket.admit();
+  Object.defineProperty(socket,'bufferedAmount',{get(){throw Error('socket disposed');}});
+  p.advance(76000);
+  assert.equal(socket.readyState,2);
+  assert.deepEqual(p.asks,['token? 7']);
+  p.window.thornswoodNet.setToken('next-connection');
+  assert.equal(p.sockets[1].token,'next-connection');
+});
+for(const jump of [60000,-60000]) {
+  check('a wall clock adjustment of '+jump+' ms leaves the chat deadline and counters alone', () => {
+    const p=page(), socket=p.sockets[0]; socket.admit();
+    p.advance(5000); socket.say({t:'pong'});
+    p.adjustWall(jump);
+    p.advance(70000);
+    assert.equal(socket.readyState,1); // exactly 70s since the last message
+    p.advance(25000);
+    assert.equal(socket.readyState,2);
+    const s=JSON.parse(p.logs.find(l=>l.startsWith('[chat] heartbeat ')).slice(17));
+    assert.equal(s.ageMs,100000);
+    assert.equal(s.rxAgeMs,95000);
+    assert.equal(s.txAgeMs,25000);
+    assert.equal(s.pingTx,3);
+    assert.equal(s.pongRx,1);
+  });
+}
+check('an open socket needs its welcome even if other messages arrive', () => {
+  const p=page(), socket=p.sockets[0];
+  p.advance(30000); socket.open();
+  for(const peer of [0,-1,1.5,'3',true,null,2147483648]) {
+    socket.say({t:'welcome',peer});
+    assert.equal(p.window.thornswoodNet.isUp(),false);
+  }
+  p.advance(65000); socket.say({t:'pong'});
+  p.advance(5000);
+  assert.equal(socket.readyState,1); // 70s since open, 100s since creation
+  p.advance(25000);
+  assert.equal(socket.readyState,2);
+  assert.deepEqual(socket.sent.map(m=>m.t),['join']);
+  const reports=p.logs.filter(l=>l.startsWith('[chat] heartbeat ')).map(l=>JSON.parse(l.slice(17)));
+  assert.equal(reports.length,1);
+  assert.equal(reports[0].reason,'no_welcome');
+  assert.equal(reports[0].peer,0);
+  assert(reports[0].rxAgeMs<70000, 'the pong is recent even though admission timed out');
+  assert.equal(p.window.thornswoodNet.isUp(),false);
+  p.advance(1000); // first backoff, before an unanswered token request repeats
+  assert.deepEqual(p.asks,['token? 7']);
+  p.window.thornswoodNet.setToken('fresh-session');
+  const replacement=p.sockets[1]; replacement.admit(); socket.finishClose();
+  assert.equal(p.window.thornswoodNet.peer(),2);
+  assert.equal(p.reports.length,1);
+});
+check('welcome starts the joined heartbeat with a fresh deadline', () => {
+  const p=page(), socket=p.sockets[0]; socket.open();
+  const welcomes=[];
+  p.window.thornswoodNet.on(m=>{if(m.t==='welcome')welcomes.push(m.peer);});
+  p.advance(65000); socket.say({t:'welcome',peer:3});
+  socket.say({t:'welcome',peer:4});
+  assert.deepEqual(welcomes,[3]);
+  assert.equal(p.window.thornswoodNet.peer(),3);
+  p.advance(60000);
+  assert(p.window.thornswoodNet.isUp());
+  assert.equal(socket.sent.filter(m=>m.t==='ping').length,3);
 });
 check('a silent chat reports its peer and heartbeat counters once without payloads', () => {
   const p=page(), socket=p.sockets[0]; socket.admit();
@@ -60,6 +136,17 @@ check('a silent chat reports its peer and heartbeat counters once without payloa
   assert(reports[0].pingTx>0 && reports[0].rxAgeMs>=70000);
   assert.deepEqual(Object.keys(reports[0]).sort(),
     ['event','reason','peer','ageMs','rxAgeMs','pingTx','pongRx','rxMessages','txMessages','txAgeMs','bufferedBytes','closeCode','clean'].sort());
+  assert.deepEqual(p.reports,[['thornswood-front',p.logs.find(l=>l.startsWith('[chat] heartbeat '))]]);
+});
+check('only the bounded counters and local reason reach either log', () => {
+  const p=page(), socket=p.sockets[0]; socket.admit();
+  p.window.thornswoodNet.typed('private message');
+  socket.say({t:'chat',profileId:12345678,name:'PrivateName',text:'inbound text'});
+  socket.onclose({code:1000,reason:'private detail',wasClean:true});
+  const summary=p.logs.find(l=>l.startsWith('[chat] heartbeat '));
+  assert.deepEqual(p.reports,[['thornswood-front',summary]]);
+  assert(!/private|Tester|initial|example\.invalid|12345678|inbound/i.test(summary));
+  assert.equal(JSON.parse(summary.slice(17)).reason,'close');
 });
 check('a late old close cannot mark the replacement disconnected or stop its heartbeats', () => {
   const p=page(), old=p.sockets[0]; old.admit();
