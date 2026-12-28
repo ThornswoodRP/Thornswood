@@ -71,6 +71,7 @@
     "favourites.ts",
     "emote-slots.ts",
     "staff-spells.ts",
+    "founding.ts",
     "groups.ts",
     "faction-robes.ts",
     "office.ts",

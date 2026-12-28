@@ -38312,6 +38312,11 @@ log('gamemode loaded:',
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
   };
+  // The Discord name an account goes by, whether or not its person is in the world: staff see it beside a founder's (founding.ts).
+  globalThis.__thornswoodDiscordNameOf = function (profileId) {
+    var l = load(), row = l && l.ownerFacts[Number(profileId)];
+    return (row && row.name) || '';
+  };
   globalThis.__thornswoodRoleCatalog = function () {var l=load();return l?l.roleCatalog.map(r=>({...r})):[];};
   function freshPermissionFacts(l,pid) {
     var row=l&&l.ownerFacts[pid];
@@ -49999,6 +50004,18 @@ module.exports = {
   claims is held for the faction, as a faction's base is (property.ts, A
   FACTION'S BASE). Any other is the one property its holder claims of their own.
 
+  A FACTION A PARTY FOUNDED (founding.ts, #10471) counts by its kind: a bandit
+  gang where the rule says Bandits, a Daedric cult where it says Daedric Cults,
+  any of them where any faction may. Everybody counted is of the same one, and
+  it is held under that one's key ("book:" and its id). Patrick, 27 December
+  2026: a bandit camp nobody holds is theirs once it is cleared and claimed;
+  any other place, and any place somebody holds, is theirs once staff approve
+  the request their claim sends.
+
+  TAKING A HELD PLACE (TAKING, below) is how such a request comes about: they
+  stand in it with as many as its rule asks for and none of its holders, claim
+  it, and keep it for thirty minutes. The holders are told at once.
+
   A PLACE IS ONE CLAIM, whatever number of rooms it has: the register keys it
   by the first of its rooms, and property.ts reads every other room and every
   door of it as that one (wholeOf). A camp outdoors has no door, so it is
@@ -50152,13 +50169,15 @@ module.exports = {
   }
 
   // ----------------------------------------------------- the rule in words --
-  function theFaction(name) { return /^the /i.test(name) ? name : 'the ' + name; }
+  // What a rule calls the factions that count by their kind.
+  const BY_KIND = { 'Bandits': 'one bandit gang', 'Daedric Cults': 'one Daedric cult' };
+  function theFaction(name) { return BY_KIND[name] || property().factionName(name); }
   function who(place) {
     const rule = place.rule, expert = rule.expert ? 'an ' + TRADES[rule.expert] : '';
     const whose = rule.factions === 'any' ? ' of one faction' : rule.factions ? ' of ' + rule.factions.map(theFaction).join(' or ') : '';
     if (rule.leader) { return 'a Leader' + whose; }
     if (rule.people) { return 'the leader of a party of ' + rule.people + ' or more' + whose + (expert ? ', one of them ' + expert + ',' : ''); }
-    return expert || (whose ? 'anybody' + whose : 'anybody');
+    return expert || (rule.factions && BY_KIND[rule.factions[0]] ? 'anybody in ' + BY_KIND[rule.factions[0]].replace('one ', 'a ') : 'anybody' + whose);
   }
   function times(n) { return n === 1 ? 'once' : n + ' times'; }
   function wait(ms) {
@@ -50205,15 +50224,29 @@ module.exports = {
     const keys = trade === 'miner' ? ['miner'] : P.halvesOf(trade === 'mage' ? 'mage' : 'smith');
     return keys.some(function (key) { return ['expert', 'master'].indexOf(g.__thornswoodCharacter.rankOf(actorId, key)) >= 0; });
   }
+  /* Whether the place is held for a faction, or is the one property of whoever claims it. */
+  function forFaction(rule) { return !!rule.factions && ((rule.people || 1) > 1 || !!rule.leader); }
+  /* The faction of this person's that a party founded, where the rule counts it: { key, as, name }, or null. */
+  function foundedFor(rule, profileId) {
+    const theirs = rule.factions && g.__thornswoodBooks ? g.__thornswoodBooks.foundedOf(profileId) : null;
+    return theirs && (rule.factions === 'any' || rule.factions.indexOf(theirs.as) >= 0) ? theirs : null;
+  }
   /*
-    Whether this person may claim the place now: { why, faction }. why is ''
-    when they may, and faction the one it is held for, if any.
+    Whether this person may claim the place now: { why, faction, staff }. why
+    is '' when they may, faction the one it is held for, if any, and staff
+    whether staff approve it first.
   */
   function mayClaim(place, actorId, profileId) {
+    const shut = whyNot(place);
+    if (shut) { return { why: shut, faction: '', staff: false }; }
+    const may = mayStand(place, actorId, profileId), founded = foundedFor(place.rule, profileId);
+    may.staff = !may.why && !!founded && founded.key === may.faction && (place.rule.factions === 'any' || place.rule.factions.indexOf('Bandits') < 0);
+    return may;
+  }
+  /* The part of the rule about who stands there: { why, faction }. */
+  function mayStand(place, actorId, profileId) {
     const rule = place.rule, need = rule.people || 1, P = property();
     const refuse = function (why) { return { why: why, faction: '' }; };
-    const shut = whyNot(place);
-    if (shut) { return refuse(shut); }
     let here = standingBy(actorId, profileId), faction = '';
     if (need > 1) {
       const party = g.__thornswoodSocial.partyOf(profileId);
@@ -50222,11 +50255,12 @@ module.exports = {
       }
     }
     if (rule.factions) {
-      const names = rule.factions === 'any' ? g.__thornswoodFactionsOf(profileId) : rule.factions;
+      const founded = foundedFor(rule, profileId);
+      const names = (rule.factions === 'any' ? g.__thornswoodFactionsOf(profileId) : rule.factions).concat(founded ? founded.key : []);
       const theirs = names.filter(function (f) { return P.factionMember(profileId, f) && (!rule.leader || P.leadsFaction(profileId, f)); });
       if (!theirs.length) {
         return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + ', and you are ' +
-          (rule.leader ? 'no Leader of theirs.' : rule.factions === 'any' ? 'of no faction.' : 'not one of them.'));
+          (rule.leader ? 'no Leader of theirs.' : rule.factions === 'any' ? 'of no faction.' : need > 1 ? 'not of one.' : 'in none.'));
       }
       const withThem = function (f) { return here.filter(function (p) { return P.factionMember(p.pid, f); }); };
       faction = theirs.sort(function (a, b) { return withThem(b).length - withThem(a).length; })[0];
@@ -50234,14 +50268,102 @@ module.exports = {
     }
     if (here.length < need) {
       return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + '. ' +
-        (here.length === 1 ? 'Only you are' : here.length + ' of you are') + ' here' + (faction ? ' from ' + theFaction(faction) : '') + '.');
+        (here.length === 1 ? 'Only you are' : here.length + ' of you are') + ' here' + (faction ? ' from ' + P.factionName(faction, profileId) : '') + '.');
     }
     if (rule.expert && !here.some(function (p) { return isExpert(p.id, rule.expert); })) {
       return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + '. ' +
         (need > 1 ? 'None of you here is one.' : 'You are not one.'));
     }
-    return { why: '', faction: need > 1 || rule.leader ? faction : '' };
+    return { why: '', faction: forFaction(rule) ? faction : '' };
   }
+
+  // ------------------------------------------------------------- taking it --
+  /*
+    TAKING A PLACE SOMEBODY HOLDS (page cards, 27 December 2026). One row a
+    place, in memory only: a restart leaves nobody standing there. A place one
+    person claims alone is that person's own property, and nobody takes it.
+
+    It is over when fewer of them are in it, alive, than its rule asks for,
+    or when whoever held it does no more. While one of its holders is in it
+    alive the thirty minutes stand still. Once they are kept, the request goes
+    to staff, and the place is its holders' until staff say yes.
+  */
+  const TAKE_MS = 30 * 60000, TAKE_TICK_MS = 5000;
+  let taking = {};
+  function minutes(ms) { const n = Math.ceil(ms / 60000); return n + (n === 1 ? ' minute' : ' minutes'); }
+  /* In one of its rooms, or on its ground outdoors. */
+  function standsIn(place, id) {
+    const cell = mp.get(id, 'worldOrCellDesc');
+    return place.rooms.some(function (r) { return lower(r) === lower(cell); }) || onGround(place, cell, mp.get(id, 'pos'));
+  }
+  function isHolder(claim, pid) { return claim.by === pid || (!!claim.faction && property().factionMember(pid, claim.faction)); }
+  function inWorld() {
+    return mp.get(0, 'onlinePlayers').map(function (id) { return { id: id, pid: Number(mp.get(id, 'profileId')) }; }).filter(function (p) { return p.pid > 0; });
+  }
+  function tellAll(people, text) { people.forEach(function (p) { g.__thornswoodToProfile(p.pid, text); }); }
+  /* Whether a Claim here would begin to take the place from whoever holds it. */
+  function takeable(place, actorId, profileId) {
+    const claim = place && forFaction(place.rule) ? property().holderOf(place.key) : null, theirs = claim && foundedFor(place.rule, profileId);
+    return !!theirs && !isHolder(claim, profileId) && standsIn(place, actorId);
+  }
+  /* A Claim at a place somebody holds. What whoever pressed it is told, or '' when it is not theirs to take. */
+  function take(place, actorId, profileId) {
+    const claim = property().holderOf(place.key), theirs = foundedFor(place.rule, profileId);
+    if (!claim || !theirs || !forFaction(place.rule) || isHolder(claim, profileId)) { return ''; }
+    const need = place.rule.people || 1;
+    if (g.__thornswoodBooks.placeAsked(theirs.key, place.key)) { return 'Your request for ' + place.name + ' is with staff.'; }
+    if (taking[place.slug]) {
+      return taking[place.slug].faction === theirs.key ? 'You are taking ' + place.name + '. ' + minutes(TAKE_MS - taking[place.slug].kept) + ' left.'
+        : 'Somebody else is taking ' + place.name + '.';
+    }
+    if (!standsIn(place, actorId)) { return place.name + ' is held by ' + property().factionHolder(claim, profileId) + '. Stand in it with ' + need + ' of you and none of them to take it.'; }
+    const may = mayStand(place, actorId, profileId), all = inWorld();
+    if (may.why) { return may.why; }
+    const holders = all.filter(function (p) { return isHolder(claim, p.pid); });
+    if (holders.some(function (p) { return !read(p.id, 'isDead') && standsIn(place, p.id); })) { return 'Its holders are in ' + place.name + '.'; }
+    taking[place.slug] = { pid: profileId, faction: theirs.key, of: theirs.of, at: claim.at, kept: 0, last: Date.now(), shared: false, met: holders.length };
+    tellAll(holders, 'Somebody is taking ' + place.name + ' from you. If they keep it for ' + minutes(TAKE_MS) + ', they ask staff for it.');
+    tellAll(all.filter(function (p) { return p.pid !== profileId && property().factionMember(p.pid, theirs.key) && standsIn(place, p.id); }),
+      'You are taking ' + place.name + '. Keep ' + need + ' of you in it, and its holders out, for ' + minutes(TAKE_MS) + '.');
+    clog(theirs.name, 'began to take', place.name, 'from', claim.name, '(profile ' + claim.by + ')');
+    return 'You are taking ' + place.name + '. Keep ' + need + ' of you in it, and its holders out, for ' + minutes(TAKE_MS) + '. Then it goes to staff.';
+  }
+  function tickTaking(now) {
+    PLACES.forEach(function (place) {
+      const row = taking[place.slug];
+      if (!row) { return; }
+      const claim = property().holderOf(place.key), all = inWorld(), need = place.rule.people || 1;
+      const theirs = all.filter(function (p) { return property().factionMember(p.pid, row.faction); });
+      const holders = claim ? all.filter(function (p) { return isHolder(claim, p.pid); }) : [];
+      const here = function (p) { return !read(p.id, 'isDead') && standsIn(place, p.id); };
+      const over = function (why, toHolders) {
+        delete taking[place.slug];
+        tellAll(theirs, why);
+        tellAll(holders, toHolders);
+        clog('taking', place.name, 'is over:', why);
+      };
+      if (!claim || claim.at !== row.at) { over('Whoever held ' + place.name + ' does not any more, so there is nobody to take it from.', ''); return; }
+      if (theirs.filter(here).length < need) {
+        over('Fewer than ' + need + ' of you are in ' + place.name + ', so you are not taking it any more.', 'Nobody is taking ' + place.name + ' from you any more.');
+        return;
+      }
+      const shared = holders.some(here);
+      if (!shared && !row.shared) { row.kept += now - row.last; }
+      if (shared !== row.shared) {
+        tellAll(theirs, shared ? 'One of its holders is in ' + place.name + '. ' + minutes(TAKE_MS - row.kept) + ' left once they are out.'
+          : 'Its holders are out of ' + place.name + '. ' + minutes(TAKE_MS - row.kept) + ' left.');
+      }
+      row.shared = shared;
+      row.last = now;
+      row.met = Math.max(row.met, holders.length);
+      if (row.kept < TAKE_MS) { return; }
+      const said = g.__thornswoodBooks.askPlace(row.faction, row.pid, place, claim.at,
+        'They kept it for 30 minutes. ' + (row.met ? row.met + ' of its holders ' + (row.met === 1 ? 'was' : 'were') + ' in the world.' : 'None of its holders was in the world.'));
+      over('You kept ' + place.name + ' for 30 minutes. ' + said, place.name + ' was kept from you for 30 minutes, and staff are asked for it. It is yours until they answer.');
+    });
+  }
+  if (g.__thornswoodTakingTimer) { clearInterval(g.__thornswoodTakingTimer); }
+  g.__thornswoodTakingTimer = setInterval(function () { tickTaking(Date.now()); }, TAKE_TICK_MS);
 
   // ------------------------------------------------------- while it is held --
   function held(place) { return !place.rule.chest && !!property().holderOf(place.key); }
@@ -50299,7 +50421,7 @@ module.exports = {
 
   g.__thornswoodDungeonClaims = {
     PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, groundAt: groundAt,
-    whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, claimed: claimed, ended: ended, settle: settle,
+    whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, take: take, takeable: takeable, claimed: claimed, ended: ended, settle: settle,
     heldRoom: heldRoom, onDeath: onDeath, state: function () { return state; }
   };
 })();
@@ -51660,18 +51782,54 @@ module.exports = {
     not with a book in a pack. Its holder is handed the master key at the
     door, as any holder without one is (A HOLDING FROM BEFORE MASTER KEYS).
   */
+  /*
+    A FACTION A PARTY FOUNDED (#10471, founding.ts) holds a place under its
+    key, "book:" and its id, and the books say who is in it and whose it is.
+    Its owner is the one it is held by, so a claim follows the faction when it
+    is handed on, and ends the moment the faction does (ofFounded). Nobody
+    outside it is shown that a group exists (Patrick, 21 December 2026), so
+    they read "a bandit gang" where its people read its name.
+  */
+  function founded(faction) {
+    return /^book:/.test(String(faction || '')) && g.__thornswoodBooks ? g.__thornswoodBooks.founded(faction) : undefined;
+  }
+  /* A claim held for one, set right by the books. Answers false when the faction is over. */
+  function ofFounded(building, c) {
+    var f = founded(c.faction);
+    if (f === undefined) { return true; }
+    if (!f) { return false; }
+    if (c.by !== f.owner) {
+      plog(nameOf(building), 'is held for', f.name, 'by profile', f.owner, 'now, who owns it (it was profile ' + c.by + ')');
+      c.by = f.owner;
+      delete c.master;
+      save();
+    }
+    return true;
+  }
   function factionMember(profileId, faction) {
+    var own = founded(faction);
+    if (own) { return own.people.indexOf(Number(profileId)) >= 0; }
     var f = g.__thornswoodFactionsOf;
     if (!profileId || !faction || typeof f !== 'function') { return false; }
     var mine = f(profileId);
     return Array.isArray(mine) && mine.indexOf(faction) >= 0;
   }
   function leadsFaction(profileId, faction) {
+    var own = founded(faction);
+    if (own) { return own.owner === Number(profileId); }
     var f = g.__thornswoodBookRoles;
     var row = (profileId && typeof f === 'function') ? f(profileId) : null;
     return !!(row && Array.isArray(row.leads) && row.leads.indexOf(faction + ' Leader') >= 0);
   }
-  function factionName(faction) { return /^the /i.test(faction) ? faction : 'the ' + faction; }
+  /* What a faction is called, to this person: 'staff' reads every name. */
+  function factionName(faction, viewer) {
+    if (/^book:/.test(faction)) {
+      var own = founded(faction);
+      return !own ? 'a faction' : viewer === 'staff' || own.people.indexOf(Number(viewer)) >= 0 ? own.name : own.of;
+    }
+    return /^the /i.test(faction) ? faction : 'the ' + faction;
+  }
+  function factionHolder(c, viewer) { return c.faction ? factionName(c.faction, viewer) : c.name; }
   /* The faction's Legend this building is a room of, or ''. */
   function factionLegendOf(building) {
     var L = g.__thornswoodLegends;
@@ -51777,6 +51935,15 @@ module.exports = {
     building = cleared().wholeOf(building);
     if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
+    if (!ofFounded(building, c)) {
+      keepOwed(building, c, Date.now());
+      delete claims[building];
+      save();
+      claimEnded(building);
+      pushAll();
+      plog('the claim on', nameOf(building), 'ended with the faction it was held for');
+      return null;
+    }
     var days = lapseDays();
     if (days > 0 && Date.now() >= lapsesAt(c)) {
       // What the holder owed, counted up to the lapse and no further, stays theirs (#3950).
@@ -52505,6 +52672,8 @@ module.exports = {
         var shut = buildingLocked(keyed, lockAt(cellDoor));
         if (mayTurn(actorId, profileId, keyed, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
       }
+      // Another faction's place, for one a party founded that stands in it (dungeon-claims.ts, TAKING).
+      if (held && cleared().takeable(cleared().placeOf(keyed), actorId, profileId)) { line.x = 'claim'; }
       if (line.x) {
         line.n = line.x === 'claim' ? nameOf(keyed) : lockName(keyed, lockAt(cellDoor));
         line.left = DOOR_MEMORY_MS - since;
@@ -52628,8 +52797,9 @@ module.exports = {
       return true;
     }
     if (held) {
-      toProfile(profileId, nameOf(building) + ' is held by ' + held.name +
-                           '. Take it up with them, or with the court.');
+      var ruled = cleared().placeOf(building), taken = ruled ? cleared().take(ruled, actorId, profileId) : '';
+      toProfile(profileId, taken || nameOf(building) + ' is held by ' + factionHolder(held, profileId) +
+                           (held.faction && factionMember(profileId, held.faction) ? ', and you are one of them.' : '. Take it up with them, or with the court.'));
       return true;
     }
     var inside = insideHeld(building, profileId);
@@ -52662,6 +52832,10 @@ module.exports = {
       var may = cleared().mayClaim(ruled, actorId, profileId);
       if (may.why) {
         toProfile(profileId, may.why);
+        return true;
+      }
+      if (may.staff) {
+        toProfile(profileId, g.__thornswoodBooks.askPlace(may.faction, profileId, ruled, 0, 'They cleared it, and nobody holds it.'));
         return true;
       }
       if (may.faction) {
@@ -52780,12 +52954,41 @@ module.exports = {
 
   /* A cleared dungeon taken for a faction by its rule (#9586): held as a faction's base is. */
   function claimedForFaction(ruled, faction, profileId) {
-    if (!grantFaction([ruled.key], faction, profileId)) { return 'The register could not save the claim. Ask staff to check it.'; }
+    var own = founded(faction);
+    if (!grantFaction([ruled.key], faction, own ? own.owner : profileId)) { return 'The register could not save the claim. Ask staff to check it.'; }
     houseTakesStorage(ruled.key);
     cleared().claimed(ruled);
-    return 'You claim ' + ruled.name + ' for ' + factionName(faction) + '. Its people pass its locked doors, ' +
-           'and somebody of ' + factionName(faction) + ' must go in at least once every ' + lapseDays() + ' days or it goes back.';
+    return 'You claim ' + ruled.name + ' for ' + factionName(faction, profileId) + '. Its people pass its locked doors, ' +
+           'and somebody of ' + factionName(faction, profileId) + ' must go in at least once every ' + lapseDays() + ' days or it goes back.';
   }
+
+  /* Who holds one of those places, for staff: { at, key, name, people: [{ pid }] }, or null. */
+  function placeHolder(key) {
+    var c = holderOf(key);
+    if (!c) { return null; }
+    var own = founded(c.faction);
+    return { at: c.at, key: c.faction || '', name: factionHolder(c, 'staff'), people: (own ? own.people : [c.by]).map(function (pid) { return { pid: pid }; }) };
+  }
+  function holdsPlace(key, pid) {
+    var c = holderOf(key);
+    return !!c && (c.by === pid || (!!c.faction && factionMember(pid, c.faction)));
+  }
+  /* Staff approved one for a founded faction (founding.ts), taken from whoever holds it. */
+  function grantPlace(key, faction, pid) {
+    var held = holderOf(key);
+    if (!grantFaction([key], faction, pid)) { return false; }
+    if (held) {
+      keepOwed(key, held, Date.now());
+      save();
+      if (!lockBuilding(key, false)) { plog('the doors of', nameOf(key), 'could not all be unlocked as it changed hands'); }
+      hallMoved(key);
+    }
+    houseTakesStorage(key);
+    cleared().claimed(cleared().placeOf(key));
+    return true;
+  }
+  /* A founded faction is over: holderOf ends what was held for it. */
+  function freePlaces() { Object.keys(claims).forEach(holderOf); }
 
   /*
     ONE PROPERTY OF THEIR OWN (#6894, Patrick, 26 Nov). One character
@@ -62701,7 +62904,7 @@ module.exports = {
     var desc = containerDesc(refrId);
     if (!storageAt(refrId, 0) || cofferOf(desc) || storageHolder(desc)) { return ''; }
     var held = claimAround(refrId);
-    return held && held.faction && !factionMember(profileId, held.faction) ? factionName(held.faction) : '';
+    return held && held.faction && !factionMember(profileId, held.faction) ? factionName(held.faction, profileId) : '';
   }
 
   /*
@@ -63437,7 +63640,7 @@ module.exports = {
     var c = holderOf(building);
     if (!c) { return null; }
     var hold = holdOfBuilding(building);
-    return { id: building, name: nameOf(building), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c.name, pid: Number(c.by) || 0,
+    return { id: building, name: nameOf(building), hold: hold || '', where: HOLD_TOWN[hold] || '', by: factionHolder(c, 'staff'), pid: Number(c.by) || 0,
              at: c.at, seen: c.touched, lapses: lapsesAt(c), locked: buildingLocked(building), granted: c.granted ? c.granted.name : '' };
   }
   function staffClaims() {
@@ -64135,6 +64338,7 @@ module.exports = {
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed, nobodysPlace: nobodysPlace,
     // A faction's base (#8110). See A FACTION'S BASE.
+    placeHolder: placeHolder, holdsPlace: holdsPlace, grantPlace: grantPlace, freePlaces: freePlaces, factionName: factionName, factionHolder: factionHolder,
     grantFaction: grantFaction, factionMember: factionMember, leadsFaction: leadsFaction, isCopyBase: isCopyBase,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
@@ -89295,6 +89499,465 @@ mp.onReadBook = guard('onReadBook', function (actorId, bookBaseId) {
 
 /* BOOKS-START */
 /*
+  FOUNDING A FACTION FROM A PARTY (#10471, docs/systems/factions.md, "Founding
+  one"). Patrick, 27 Dec 2026: five or more of a party who stand together ask
+  for a faction of their own, staff approve it, and the kind they pick is how
+  the game knows a bandit or a cultist.
+
+  The books block (groups.ts) makes one of these and hands itself in as host:
+  a founded faction is a book of its own with book.founded, its kind, and no
+  Leader role. This part has what comes before the book, and what only such a
+  book has:
+
+    gathering   the leader's request while the party agrees to it, in memory
+                only: whoever agreed did so standing there, just now
+    asks        what waits for staff, or came back refused, kept in books.json
+                with the books: 'found', a new faction, 'name', a new name for
+                one there is, and 'place', a place it cleared or kept from
+                its holders (dungeon-claims.ts)
+    word        what staff decided for somebody who was away, told the next
+                time they are in the world, kept there too
+    handing     the owner's offer to hand the faction to one of its members
+
+  Everything that is saved is changed inside the books' own mutate, so a save
+  that fails puts all of it back.
+*/
+var FOUNDED = {
+  // as: the name dungeon-claims.json has for its kind.
+  bandits: { name: 'Bandit Gang', of: 'a bandit gang', leader: '', as: 'Bandits' },
+  // Its people learn the Daedric Cults' spells, as that faction's own do (progression.ts, TRADITIONS).
+  cult: { name: 'Daedric Cult', of: 'a Daedric cult', leader: 'Daedric Cults Leader', as: 'Daedric Cults' },
+  other: { name: 'Other', of: 'a faction', leader: '', as: '' }
+};
+function thornswoodFounding(host) {
+  var NEED = 5, MOST_ABOUT = 500, MOST_WHY = 300, OFFER_MS = 45000;
+  var DAY = 86400000, IDLE_DAYS = 30, SEEN_EVERY = 3600000;
+  var asks = [], word = [], gathering = {}, handing = {};
+
+  function kindOf(key) { return Object.prototype.hasOwnProperty.call(FOUNDED, key) ? FOUNDED[key] : null; }
+  function low(s) { return String(s || '').trim().toLowerCase(); }
+  function askOf(id) { return asks.filter(function (a) { return a.id === id; })[0] || null; }
+  function foundAskOf(pid) { return asks.filter(function (a) { return a.what === 'found' && a.pid === pid; })[0] || null; }
+  function nameAskOf(book) { return asks.filter(function (a) { return a.what === 'name' && a.book === book.id; })[0] || null; }
+  function placeAskOf(book, key) { return asks.filter(function (a) { return a.what === 'place' && a.book === book.id && a.place === key; })[0] || null; }
+  function bookOf(ask) { return ask.what === 'found' ? null : host.byId(ask.book); }
+  function drop(ask) { asks = asks.filter(function (a) { return a !== ask; }); }
+
+  // ------------------------------------------------------------- what is kept --
+  function validAsk(a, books) {
+    return !!a && typeof a === 'object' && /^[a-z0-9]{1,40}$/.test(a.id) &&
+      Number.isInteger(a.pid) && a.pid > 0 && typeof a.by === 'string' && typeof a.account === 'string' && !!a.account &&
+      typeof a.name === 'string' && !!a.name.trim() && a.name.length <= 60 &&
+      typeof a.about === 'string' && a.about.length <= MOST_ABOUT && Number.isFinite(a.at) && a.at >= 0 &&
+      (a.state === 'staff' ? a.why === '' : a.state === 'refused' && typeof a.why === 'string' && !!a.why && a.why.length <= MOST_WHY) &&
+      Array.isArray(a.people) && a.people.every(function (p) { return p && Number.isInteger(p.pid) && p.pid > 0 && typeof p.name === 'string'; }) &&
+      (a.what === 'found' ? !!kindOf(a.kind) && a.people.some(function (p) { return p.pid === a.pid; })
+        : !!books[a.book] && !!books[a.book].founded && (a.what === 'name' ||
+          (a.what === 'place' && a.state === 'staff' && typeof a.place === 'string' && !!a.place && Number.isFinite(a.held) && a.held >= 0)));
+  }
+  function load(doc, books) {
+    asks = doc.asks === undefined ? [] : doc.asks;
+    word = doc.word === undefined ? [] : doc.word;
+    var ids = Object.create(null);
+    if (!Array.isArray(asks) || !asks.every(function (a) {
+      var ok = validAsk(a, books) && !ids[a.id];
+      if (ok) { ids[a.id] = true; }
+      return ok;
+    })) { throw new Error('Saved faction requests cannot be verified'); }
+    if (!Array.isArray(word) || !word.every(function (w) {
+      return w && Number.isInteger(w.pid) && w.pid > 0 && typeof w.text === 'string' && !!w.text && w.text.length <= 1000;
+    })) { throw new Error('Saved faction answers cannot be verified'); }
+  }
+  function kept() { return { asks: asks, word: word }; }
+  function restore(was) { asks = was.asks; word = was.word; }
+
+  /* Told now, or the next time they are in the world. The caller saves. */
+  function tell(pid, text) {
+    if (host.online()[pid]) { host.tell(pid, text); } else { word.push({ pid: pid, text: text }); }
+  }
+
+  // --------------------------------------------------------------- who may --
+  /* On a request that is with staff, their own or somebody else's. */
+  function waiting(pid) {
+    return asks.some(function (a) {
+      return a.what === 'found' && a.state === 'staff' && a.people.some(function (p) { return p.pid === pid; });
+    });
+  }
+  /* Free to be one of the people a new faction starts with. but is the request they are on already. */
+  function free(pid, but) {
+    return !host.already(pid) && !asks.some(function (a) {
+      return a !== but && a.what === 'found' && a.state === 'staff' && a.people.some(function (p) { return p.pid === pid; });
+    });
+  }
+  /* Why this character cannot lead a new faction, or ''. */
+  function leaderWhy(pid) {
+    var r = host.rolesOf(pid);
+    if (host.already(pid)) { return 'You are in a faction already.'; }
+    if (waiting(pid)) { return 'You are on a request that is with staff.'; }
+    if (r.staff || r.dev) { return 'Nobody on staff leads a faction.'; }
+    if (host.owns(r.account)) { return 'Another character of yours leads a faction.'; }
+    if (asks.some(function (a) { return a.what === 'found' && a.state === 'staff' && a.account === r.account; })) {
+      return 'Another character of yours has a request with staff.';
+    }
+    return '';
+  }
+  function taken(name, book, ask) {
+    return host.books().some(function (b) { return b !== book && low(b.name) === low(name); }) ||
+      asks.some(function (a) { return a !== ask && a.what !== 'place' && a.state === 'staff' && low(a.name) === low(name); });
+  }
+  function wordsOf(kind, name, about, own) {
+    if (!kindOf(kind)) { return { why: 'Pick what kind of faction it is.' }; }
+    var named = host.clipName(name), text = String(about || '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    if (!named.name) { return { why: named.why }; }
+    if (!text) { return { why: 'Say what it is for.' }; }
+    if (text.length > MOST_ABOUT) { return { why: 'What it is for is at most ' + MOST_ABOUT + ' characters.' }; }
+    if (taken(named.name, null, own)) { return { why: 'Another faction or business has that name.' }; }
+    return { why: '', kind: kind, name: named.name, about: text };
+  }
+
+  // --------------------------------------------------- the party agrees to it --
+  /* The leader's own party, or null when this person leads none. */
+  function partyOf(pid) {
+    var p = host.party(pid);
+    return p && p.leader === pid ? p : null;
+  }
+  /* How it stands with one of the party, now. */
+  function stands(g, pid, member) {
+    var row = g && g.people[member];
+    if (!free(member, null)) { return 'taken'; }
+    if (!host.actorOf(member)) { return 'away'; }
+    if (!host.together(pid, member)) { return 'far'; }
+    if (!row) { return ''; }
+    return row.state === 'asked' && host.now() - row.at > OFFER_MS ? 'late' : row.state;
+  }
+  function agreed(g, pid) {
+    var p = partyOf(pid);
+    return !p ? [] : p.members.filter(function (m) { return m === pid || stands(g, pid, m) === 'yes'; });
+  }
+  function gather(pid, kind, name, about) {
+    var p = partyOf(pid), own = foundAskOf(pid), why = leaderWhy(pid);
+    if (why) { return why; }
+    if (!p) { return 'The leader of a party founds a faction.'; }
+    if (p.members.length < NEED) { return 'A faction needs ' + NEED + ' in the party.'; }
+    var said = wordsOf(kind, name, about, own);
+    if (said.why) { return said.why; }
+    var g = gathering[pid];
+    // Whoever agreed, agreed to these words.
+    if (!g || g.kind !== said.kind || g.name !== said.name || g.about !== said.about) {
+      g = gathering[pid] = { kind: said.kind, name: said.name, about: said.about, people: {} };
+    }
+    var asked = 0, no = '';
+    p.members.forEach(function (m) {
+      var is = m === pid ? 'yes' : stands(g, pid, m);
+      if (is === 'yes' || is === 'asked' || is === 'taken' || is === 'away' || is === 'far') { return; }
+      var refused = host.offer('found', pid, m, kindOf(g.kind).of + ' called ' + g.name);
+      if (refused) { no = refused; delete g.people[m]; return; }
+      g.people[m] = { state: 'asked', at: host.now(), name: '' };
+      asked++;
+    });
+    host.refresh();
+    return asked ? '' : no || (agreed(g, pid).length >= NEED ? '' : 'There is nobody with you left to ask.');
+  }
+  /* One of them answers the prompt. Answers { ok, text }: what they are told. */
+  function agree(pid, from, yes, name) {
+    var g = gathering[from], row = g && g.people[pid], p = partyOf(from);
+    if (!row || row.state !== 'asked' || host.now() - row.at > OFFER_MS || !p || p.members.indexOf(pid) < 0) {
+      return { ok: false, text: 'That request has gone.' };
+    }
+    if (!yes) { row.state = 'no'; host.refresh(); return { ok: true, text: '' }; }
+    var why = host.already(pid) ? 'You are in a faction already. Leave it first.'
+      : waiting(pid) ? 'You are on a request that is with staff.'
+      : !host.together(from, pid) ? 'You have to stand together. Ask them to send it again.' : '';
+    if (why) { delete g.people[pid]; host.refresh(); return { ok: false, text: why }; }
+    row.state = 'yes'; row.name = name || 'somebody';
+    host.refresh();
+    return { ok: true, text: 'You agreed to found ' + g.name + '.' };
+  }
+
+  // ------------------------------------------------------------ to the staff --
+  /* The staff record has it, and whoever is in the world and may answer it is told. */
+  function toStaff(pid, name, what) {
+    host.sent(pid, name, what);
+    Object.keys(host.online()).map(Number).filter(function (p) { return p !== pid && host.approves(p); }).forEach(function (p) {
+      host.tell(p, name + ' asks ' + what + '. It is on Businesses and Factions, under Staff.');
+    });
+  }
+  function send(pid, actorId) {
+    var g = gathering[pid], own = foundAskOf(pid), why = leaderWhy(pid);
+    if (why) { return why; }
+    var who = g ? agreed(g, pid) : [];
+    if (who.length < NEED) { return NEED + ' of you have to agree, and stand together.'; }
+    if (taken(g.name, null, own)) { return 'Another faction or business has that name.'; }
+    if (own) { drop(own); }
+    var mine = host.nameOf(actorId, pid);
+    asks.push({ id: host.id(), what: 'found', state: 'staff', why: '', at: host.now(), pid: pid, by: mine, account: host.rolesOf(pid).account,
+                kind: g.kind, name: g.name, about: g.about,
+                people: who.map(function (m) { return { pid: m, name: m === pid ? mine : g.people[m].name }; }) });
+    host.save();
+    delete gathering[pid];
+    toStaff(pid, mine, 'to found ' + g.name + ', ' + kindOf(g.kind).of);
+    host.refresh();
+    return g.name + ' is with staff.';
+  }
+  /* A refused request, changed and sent again. The same people stand by it while its kind is the same (page card, 27 Dec 2026, A). */
+  function again(pid, kind, name, about) {
+    var own = foundAskOf(pid), why = leaderWhy(pid);
+    if (!own || own.state !== 'refused') { return 'That request has gone.'; }
+    if (why) { return why; }
+    var said = wordsOf(kind, name, about, own);
+    if (said.why) { return said.why; }
+    if (said.kind !== own.kind) { return 'Another kind of faction needs ' + NEED + ' of you to agree again.'; }
+    if (stillFree(own).length < NEED) { return 'Fewer than ' + NEED + ' of those who agreed are still free to join.'; }
+    own.name = said.name; own.about = said.about; own.state = 'staff'; own.why = ''; own.at = host.now();
+    host.save();
+    toStaff(pid, own.by, 'again to found ' + own.name + ', ' + kindOf(own.kind).of);
+    host.refresh();
+    return own.name + ' is with staff.';
+  }
+  function takeBack(pid, id) {
+    var ask = askOf(id), book = ask && bookOf(ask);
+    if (!ask || !(ask.what === 'found' ? ask.pid === pid : host.mayLook(book, pid))) { return 'That request has gone.'; }
+    drop(ask);
+    host.save();
+    host.refresh();
+    return '';
+  }
+  /* A new name for a founded faction goes to staff first; until they say yes the old one stays. */
+  function rename(book, pid, actorId, name) {
+    var had = nameAskOf(book);
+    if (had && had.state === 'staff' && had.name === name) { return ''; }
+    if (taken(name, book, had)) { return 'Another faction or business has that name.'; }
+    if (had) { drop(had); }
+    var mine = host.nameOf(actorId, pid);
+    asks.push({ id: host.id(), what: 'name', state: 'staff', why: '', at: host.now(), pid: pid, by: mine, account: host.rolesOf(pid).account,
+                book: book.id, name: name, about: '', people: [] });
+    toStaff(pid, mine, 'to call ' + book.name + ' ' + name);
+    return '';
+  }
+
+  /*
+    A place for a founded faction, which staff approve: one it cleared (held
+    0), or one it kept from its holders, held being when their claim was made.
+    Answers what whoever asked is told.
+  */
+  function askPlace(book, pid, place, held, about) {
+    if (placeAskOf(book, place.key)) { return 'Your request for ' + place.name + ' is with staff.'; }
+    var holder = host.placeHolder(place.key), m = book.members.filter(function (x) { return Number(x.pid) === pid; })[0], mine = m ? m.name : 'somebody';
+    asks.push({ id: host.id(), what: 'place', state: 'staff', why: '', at: host.now(), pid: pid, by: mine, account: host.rolesOf(pid).account,
+                book: book.id, name: place.name, about: about, people: [], place: place.key, held: held });
+    host.save();
+    toStaff(pid, mine, 'for ' + place.name + ' for ' + book.name + (holder ? ', which ' + holder.name + ' holds' : ''));
+    host.refresh();
+    return 'Your request for ' + place.name + ' is with staff.';
+  }
+
+  // ----------------------------------------------------------- staff answer it --
+  function stillFree(ask) { return ask.people.filter(function (p) { return free(p.pid, ask); }); }
+  /* Somebody the request is about, by their account: nobody answers their own. */
+  function partOf(ask, pid) {
+    var mine = host.rolesOf(pid).account, book = bookOf(ask), holder = ask.what === 'place' ? host.placeHolder(ask.place) : null;
+    if (holder && host.holds(ask.place, pid)) { return true; }
+    var people = ask.people.concat([{ pid: ask.pid }], book ? book.members : [], holder ? holder.people : []);
+    return ask.account === mine || people.some(function (p) { return Number(p.pid) === pid || host.rolesOf(p.pid).account === mine; });
+  }
+  /* Why staff cannot approve it now, or ''. */
+  function stops(ask) {
+    if (ask.what === 'place') {
+      var holder = host.placeHolder(ask.place);
+      return holder && holder.at !== ask.held && holder.key !== 'book:' + ask.book ? holder.name + ' holds it now.' : '';
+    }
+    if (ask.what === 'name') { return taken(ask.name, host.byId(ask.book), ask) ? 'Another faction or business has that name now.' : ''; }
+    var left = stillFree(ask);
+    if (!left.some(function (p) { return p.pid === ask.pid; })) { return ask.by + ', who leads it, is in another faction now.'; }
+    if (host.owns(ask.account)) { return ask.by + ' leads another faction now.'; }
+    if (left.length < NEED) { return 'Fewer than ' + NEED + ' of them are still free to join.'; }
+    return taken(ask.name, null, ask) ? 'Another faction or business has that name now.' : '';
+  }
+  function answer(pid, actorId, id, yes, why) {
+    var ask = askOf(id);
+    if (!host.approves(pid)) { return 'A Gamemaster, a Loremaster or the Council answers it.'; }
+    if (!ask || ask.state !== 'staff') { return 'That request has gone.'; }
+    if (partOf(ask, pid)) { return 'You are part of that request, so somebody else answers it.'; }
+    if (ask.what === 'place') { return answerPlace(pid, actorId, ask, yes, why); }
+    var book = bookOf(ask), was = book ? book.name : '';
+    var what = book ? 'calling ' + was + ' ' + ask.name : 'founding ' + ask.name;
+    if (yes) {
+      var no = stops(ask);
+      if (no) { return no; }
+      drop(ask);
+      if (book) { book.name = ask.name; tell(ask.pid, 'Staff approved the name. ' + was + ' is ' + ask.name + ' now.'); }
+      else {
+        host.make({ founded: ask.kind, name: ask.name, account: ask.account, owner: ask.pid, members: stillFree(ask) });
+        ask.people.forEach(function (p) {
+          tell(p.pid, p.pid === ask.pid ? 'Staff approved ' + ask.name + '. It is under Office in the Esc menu.'
+            : host.already(p.pid) ? 'Staff approved ' + ask.name + ', and you are in it.' : 'Staff approved ' + ask.name + '. You are in another faction, so you are not in it.');
+        });
+      }
+    } else {
+      why = String(why || '').replace(/\s+/g, ' ').trim();
+      if (!why) { return 'Say why, so they can change it.'; }
+      ask.why = why.slice(0, MOST_WHY); ask.state = 'refused';
+      tell(ask.pid, 'Staff refused ' + (book ? 'the name ' + ask.name : ask.name) + ': ' + ask.why);
+    }
+    host.save();
+    host.answered(pid, host.nameOf(actorId, pid), ask.pid, ask.by, (yes ? 'approved ' : 'refused ') + what + (yes ? '' : ': ' + ask.why));
+    host.refresh();
+    return '';
+  }
+
+  /* A place: approved it is the faction's at once, and whoever held it is told. Refused, the request is over. */
+  function answerPlace(pid, actorId, ask, yes, why) {
+    var book = bookOf(ask), key = 'book:' + book.id, holder = host.placeHolder(ask.place), no = yes ? stops(ask) : '';
+    if (no) { return no; }
+    why = String(why || '').replace(/\s+/g, ' ').trim().slice(0, MOST_WHY);
+    if (!yes && !why) { return 'Say why, so they can change it.'; }
+    if (yes && (!holder || holder.key !== key) && !host.grantPlace(ask.place, key, Number(book.owner))) {
+      return 'The register could not save it. Ask a Dev to check it.';
+    }
+    drop(ask);
+    if (yes) {
+      book.members.forEach(function (m) { tell(Number(m.pid), 'Staff approved it: ' + ask.name + ' is held for ' + book.name + '.'); });
+      if (holder && holder.key !== key) {
+        holder.people.forEach(function (p) { tell(p.pid, 'You do not hold ' + ask.name + ' any more: staff approved it for whoever took it. What is inside stays inside.'); });
+      }
+      asks.filter(function (a) { return a.what === 'place' && a.place === ask.place; }).forEach(function (a) {
+        drop(a);
+        tell(a.pid, 'Somebody else holds ' + a.name + ' now, so your request for it is over.');
+      });
+    } else { tell(ask.pid, 'Staff refused ' + ask.name + ' for ' + book.name + ': ' + why); }
+    host.save();
+    host.answered(pid, host.nameOf(actorId, pid), ask.pid, ask.by, (yes ? 'approved ' : 'refused ') + ask.name + ' for ' + book.name + (yes ? '' : ': ' + why));
+    host.refresh();
+    return '';
+  }
+
+  // ------------------------------------------------------------- handing it on --
+  /* The owner offers it to one of its members, who has to say yes (page card, 27 Dec 2026, A). */
+  function handOver(book, pid, member) {
+    if (!book.founded || Number(book.owner) !== pid) { return 'Its owner hands it over.'; }
+    if (Number(member.pid) === pid) { return 'It is yours already.'; }
+    var no = keeperWhy(book, member) || (host.actorOf(member.pid) ? '' : member.name + ' is not in the world.') ||
+      host.offer('hand', pid, member.pid, book.name);
+    if (no) { return no; }
+    handing[member.pid] = { book: book.id, from: pid, at: host.now() };
+    host.refresh();
+    return 'You asked ' + member.name + '. They have 45 seconds.';
+  }
+  /* Why a member cannot own the faction, or ''. */
+  function keeperWhy(book, member) {
+    var r = host.rolesOf(member.pid), other = host.owns(r.account);
+    return r.staff || r.dev ? 'Nobody on staff leads a faction.' : other && other !== book ? member.name + ' leads another faction.' : '';
+  }
+  function takeOver(pid, yes) {
+    var h = handing[pid], book = h && host.byId(h.book);
+    delete handing[pid];
+    if (!yes) { return { ok: true, text: '' }; }
+    var member = book && book.members.filter(function (m) { return Number(m.pid) === pid; })[0];
+    if (!member || host.now() - h.at > OFFER_MS || Number(book.owner) !== h.from) { return { ok: false, text: 'That request has gone.' }; }
+    var no = keeperWhy(book, member);
+    if (no) { return { ok: false, text: no }; }
+    book.owner = pid;
+    book.account = host.rolesOf(pid).account;
+    host.save();
+    host.refresh();
+    return { ok: true, text: book.name + ' is yours now.' };
+  }
+
+  // ------------------------------------------------------- as the world goes on --
+  /*
+    Every five seconds. What staff decided is told to whoever is back, and a
+    founded faction none of whose people has been in the world for thirty days
+    is over (page card, 27 Dec 2026, A). book.seen is when somebody of it last
+    was, written once an hour while they are.
+  */
+  function tick(here) {
+    var changed = false, over = [];
+    var back = word.filter(function (w) { return !!here[w.pid]; });
+    if (back.length) { word = word.filter(function (w) { return !here[w.pid]; }); changed = true; }
+    host.books().forEach(function (b) {
+      if (!b.founded) { return; }
+      if (b.members.some(function (m) { return !!here[m.pid]; })) {
+        if (host.now() - b.seen >= SEEN_EVERY) { b.seen = host.now(); changed = true; }
+      } else if (host.now() - b.seen >= IDLE_DAYS * DAY) { over.push(b); }
+    });
+    over.forEach(function (b) {
+      tell(Number(b.owner), b.name + ' is over: none of its people was in the world for ' + IDLE_DAYS + ' days.');
+      host.end(b);
+    });
+    if (!changed && !over.length) { return; }
+    host.save();
+    back.forEach(function (w) { host.tell(w.pid, w.text); });
+    over.forEach(function (b) { host.ended(b); });
+    if (over.length) { host.refresh(); }
+  }
+  /* A book is over, or a character is deleted: what was asked for them goes. */
+  function forget(book) { asks = asks.filter(function (a) { return a.what === 'found' || a.book !== book.id; }); }
+  function release(gone) {
+    var n = asks.length + word.length, people = 0;
+    asks = asks.filter(function (a) { return !gone(a.pid); });
+    word = word.filter(function (w) { return !gone(w.pid); });
+    asks.forEach(function (a) {
+      var had = a.people.length;
+      a.people = a.people.filter(function (p) { return !gone(p.pid); });
+      people += had - a.people.length;
+    });
+    return n - asks.length - word.length + people;
+  }
+
+  // ------------------------------------------------------------ what is drawn --
+  function askRow(ask) {
+    return { id: ask.id, what: ask.what, state: ask.state, why: ask.why, at: ask.at, kind: ask.kind || '', name: ask.name, about: ask.about };
+  }
+  /* The Party page's part: what the leader may do, the request they are gathering, and the one they sent. */
+  function view(pid, actorId) {
+    var p = partyOf(pid), own = foundAskOf(pid), g = p && gathering[pid], out = {};
+    if (own) {
+      out.ask = askRow(own);
+      out.ask.stands = stillFree(own).length >= NEED;
+    }
+    if (!p && !own) { return null; }
+    out.need = NEED; out.most = MOST_ABOUT;
+    out.kinds = Object.keys(FOUNDED).map(function (k) { return [k, FOUNDED[k].name]; });
+    out.leads = !!p;
+    out.why = own && own.state === 'staff' ? '' : leaderWhy(pid);
+    if (p) {
+      out.count = p.members.length;
+      out.people = p.members.map(function (m) {
+        return { pid: m, name: m === pid ? '' : host.nameSeen(pid, m), state: m === pid ? 'leader' : stands(g, pid, m) };
+      });
+      out.ready = !!g && agreed(g, pid).length >= NEED;
+      if (g) { out.words = { kind: g.kind, name: g.name, about: g.about }; }
+    }
+    return out;
+  }
+  /* What waits for staff, for the Businesses and Factions page. */
+  function staffView(pid) {
+    var may = host.approves(pid);
+    return asks.filter(function (a) { return a.state === 'staff'; }).map(function (a) {
+      var row = askRow(a), book = bookOf(a), holder = a.what === 'place' ? host.placeHolder(a.place) : null;
+      row.by = a.by;
+      row.was = book ? book.name : '';
+      row.holder = holder ? holder.name : '';
+      row.kindName = kindOf(book ? book.founded : a.kind).name;
+      row.people = a.people.map(function (p) { return { name: p.name, discord: host.discord(p.pid), free: free(p.pid, a) }; });
+      row.own = partOf(a, pid);
+      row.may = may && !row.own;
+      row.stops = stops(a);
+      return row;
+    });
+  }
+
+  return {
+    NEED: NEED, kindOf: kindOf, load: load, kept: kept, restore: restore, view: view, staffView: staffView,
+    gather: gather, agree: agree, send: send, again: again, takeBack: takeBack, rename: rename, answer: answer,
+    askPlace: askPlace, placeAsked: function (book, key) { return !!placeAskOf(book, key); },
+    placeAsks: function (book) { return asks.filter(function (a) { return a.what === 'place' && a.book === book.id; }).map(askRow); },
+    nameAsk: function (book) { var a = nameAskOf(book); return a ? askRow(a) : null; },
+    handOver: handOver, takeOver: takeOver, keeperWhy: keeperWhy, tick: tick, forget: forget, release: release
+  };
+}
+/* The books block starts in founding.ts, and ends at the marker below. */
+/*
   A LINE SAID TO A GROUP, to each of the readers in the world, on the group's
   own channel in the chat box. Somebody who turned off the writer's words does
   not get it, and it carries the name each reader knows the writer by; staff
@@ -89345,6 +90008,7 @@ function thornswoodBooks(env) {
   var pending = {};
   var seq = 1;
   var active = true;
+  var founding = thornswoodFounding(foundingHost());
 
   function now() { return env.now ? env.now() : Date.now(); }
 
@@ -89462,6 +90126,42 @@ function thornswoodBooks(env) {
 
   function office() { return globalThis.__thornswoodOffice || null; }
 
+  /* Whoever answers a request for a faction: a Gamemaster, a Loremaster or the Council, as an event (events-register.ts). */
+  function approves(pid) { return rolesOf(pid).staff && !!env.approves && !!env.approves(pid); }
+
+  /* What founding.ts asks of the books and of the world. */
+  function foundingHost() {
+    return {
+      now: now, rolesOf: rolesOf, nameOf: myName, clipName: clipName, byId: byId, save: save, refresh: refresh, online: onlineMap,
+      approves: approves,
+      books: function () { return store; },
+      already: function (pid) { return already(pid, 'faction'); },
+      owns: function (account) { return ownsKind(account, 'faction'); },
+      mayLook: function (book, pid) { return hasPerm(book, pid, 'Look'); },
+      id: newId,
+      make: function (f) {
+        store.push({ id: newId(), kind: 'faction', name: f.name, account: f.account, owner: f.owner, founded: f.founded, seen: now(),
+          roles: [{ name: 'Member', perms: ['Read', 'Speak'] }],
+          members: f.members.map(function (m) { return { pid: m.pid, name: m.name, role: 'Member' }; }), prices: [], chat: [] });
+      },
+      end: end, ended: letGo,
+      tell: function (pid, text) { if (env.tell) { env.tell(pid, text); } },
+      party: function (pid) { return env.party ? env.party(pid) : null; },
+      actorOf: function (pid) { return env.actorOf ? env.actorOf(pid) : 0; },
+      together: function (a, b) { return !!env.together && env.together(a, b); },
+      nameSeen: function (viewer, pid) { return env.nameSeen ? env.nameSeen(viewer, pid) : 'somebody'; },
+      discord: function (pid) { return env.discord ? env.discord(pid) : ''; },
+      offer: function (kind, from, to, about) { return env.request ? env.request(kind, from, to, about) : 'Requests are unavailable right now.'; },
+      sent: function (pid, name, what) { if (env.sent) { env.sent(pid, name, what); } },
+      // The places the claim rules let a faction hold (dungeon-claims.ts), as the property block keeps them.
+      placeHolder: function (key) { return env.placeHolder ? env.placeHolder(key) : null; },
+      holds: function (key, pid) { return !!env.holds && env.holds(key, pid); },
+      grantPlace: function (key, faction, pid) { return !!env.grantPlace && env.grantPlace(key, faction, pid); },
+      answered: function (pid, name, who, whoName, what) { if (env.answered) { env.answered(pid, name, who, whoName, what); } }
+    };
+  }
+  function newId() { seq += 1; return 'b' + seq.toString(36) + now().toString(36); }
+
   function refresh() {
     if (env.refresh) { env.refresh(); return; }
     if (office()) { office().refresh(''); }
@@ -89522,6 +90222,9 @@ function thornswoodBooks(env) {
           !Array.isArray(book.members) || book.members.length > MAX_MEMBERS ||
           !Array.isArray(book.roles) || !Array.isArray(book.chat) || book.chat.length > MAX_CHAT ||
           !validPrices(book.prices)) { throw new Error('Saved book entries cannot be verified'); }
+      // One a party founded (#10471): its kind, and when somebody of it was last in the world.
+      if (book.founded !== undefined && (book.kind !== 'faction' || book.leader !== undefined || !founding.kindOf(book.founded) ||
+          !Number.isFinite(book.seen) || book.seen < 0)) { throw new Error('Saved founded factions cannot be verified'); }
       if ((book.look !== undefined && !validLook(book.look)) || (book.hall !== undefined && typeof book.hall !== 'string') ||
           (book.taking !== undefined && TAKING.indexOf(book.taking) < 0)) { throw new Error('Saved book looks cannot be verified'); }
       bookIds[book.id] = book;
@@ -89586,12 +90289,13 @@ function thornswoodBooks(env) {
           return !isTraderRef(ref) || !row || !validHold(row.hold) || !validPrices(row.prices) ||
             !row.prices.length || !row.prices.every(pricesBoth);
         })) { throw new Error('Saved staff prices cannot be verified'); }
+    founding.load(doc || {}, bookIds);
     var left = readJson(leftFile(), null);
     leftAt = (left && typeof left === 'object' && !Array.isArray(left)) ? left : {};
   }
 
   function save() {
-    try { writeJson(booksFile(), { books: store, ledgers: ledgers, told: told, staffPrices: staffPrices }); }
+    try { writeJson(booksFile(), Object.assign({ books: store, ledgers: ledgers, told: told, staffPrices: staffPrices }, founding.kept())); }
     catch (e) {
       var failure = new Error('The server could not save the book. Nothing changed.');
       failure.bookSaveFailed = true;
@@ -89839,7 +90543,7 @@ function thornswoodBooks(env) {
     var r = rolesOf(pid);
     if (r.staff && !plain) { return true; }
     if (book.leader) { return leads(book, pid); }
-    if (r.account && book.account === r.account) { return true; }
+    if (!book.founded && r.account && book.account === r.account) { return true; }
     return Number(book.owner) === Number(pid);
   }
 
@@ -89894,8 +90598,8 @@ function thornswoodBooks(env) {
      gives a permission its holder does not hold, the holder's own role
      included. */
   function permsOf(book, pid, plain) {
-    // Officer is the faction's Officer role in Discord, which a business has none of.
-    if (isOwner(book, pid, plain)) { return PERMS.filter(function (p) { return p !== 'Officer' || book.kind === 'faction'; }); }
+    // Officer is the faction's Officer role in Discord, which a business and a founded faction have none of.
+    if (isOwner(book, pid, plain)) { return PERMS.filter(function (p) { return p !== 'Officer' || (book.kind === 'faction' && !book.founded); }); }
     var m = memberOf(book, pid);
     var role = m ? roleByName(book, m.role) : null;
     return role && role.perms ? role.perms.slice() : [];
@@ -89924,6 +90628,8 @@ function thornswoodBooks(env) {
   function belongs(book, pid) {
     if (memberOf(book, pid)) { return true; }
     if (book.leader) { return leads(book, pid); }
+    // The five who founded one are characters, and so is its owner: no other character of theirs is in it.
+    if (book.founded) { return false; }
     var r = rolesOf(pid);
     return !!(r.account && book.account === r.account);
   }
@@ -89977,9 +90683,8 @@ function thornswoodBooks(env) {
       if (!leader) { return 'Your faction already has its book.'; }
       if (already(pid, kind)) { return 'You are in a faction already. Leave it first.'; }
     }
-    seq += 1;
     var book = {
-      id: 'b' + seq.toString(36) + now().toString(36),
+      id: newId(),
       kind: kind,
       name: named.name,
       account: r.account,
@@ -89999,7 +90704,7 @@ function thornswoodBooks(env) {
   function ownsAccount(book, pid) {
     var r = rolesOf(pid);
     if (book.leader) { return leads(book, pid) || Number(book.owner) === Number(pid); }
-    return Number(book.owner) === Number(pid) || (!!r.account && book.account === r.account);
+    return Number(book.owner) === Number(pid) || (!book.founded && !!r.account && book.account === r.account);
   }
 
   function leave(book, pid) {
@@ -90194,6 +90899,10 @@ function thornswoodBooks(env) {
     // hand-on to an account that already owns another business is refused.
     // Another character on the owner's own account still owns just this one.
     var toAccount = rolesOf(member.pid).account;
+    if (book.founded) {
+      var no = founding.keeperWhy(book, member);
+      if (no) { return no; }
+    }
     var other = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
     if (other && other !== book) {
       return member.name + '\'s Discord account already has a business, ' + other.name +
@@ -90209,20 +90918,23 @@ function thornswoodBooks(env) {
   function disband(book, pid) {
     if (!isOwner(book, pid)) { return 'The owner disbands a book.'; }
     var name = book.name;
-    var keep = [];
-    for (var i = 0; i < store.length; i++) {
-      if (store[i] !== book) { keep.push(store[i]); }
-    }
-    store = keep;
-    forgetLedger(book.id);
+    end(book);
     save();
     letGo(book);
     refresh();
     return 'Disbanded ' + name + '.';
   }
 
-  /* The coffer and the notes of a group that is over (the office block). */
+  /* A group is over: out of the books, with its price lists and what it asked staff for. Once that is saved, letGo. */
+  function end(book) {
+    store = store.filter(function (b) { return b !== book; });
+    forgetLedger(book.id);
+    founding.forget(book);
+  }
+
+  /* The coffer and the notes of a group that is over (the office block), and the places held for it. */
   function letGo(book) {
+    if (book.founded && env.freePlaces) { env.freePlaces(); }
     var no = office() ? office().forget('book:' + book.id, ownerOf(book)) : '';
     if (no) { log('books: the coffer of', book.name, 'was not let go:', no); }
   }
@@ -90639,6 +91351,10 @@ function thornswoodBooks(env) {
       follows: !!b.leader,
       // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
       faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
+      founded: b.founded ? founding.kindOf(b.founded).name : '',
+      canHand: !!b.founded && isOwner(b, pid, true),
+      places: b.founded && hasPerm(b, pid, 'Look', plain) ? founding.placeAsks(b) : [],
+      newName: b.founded && hasPerm(b, pid, 'Look', plain) ? founding.nameAsk(b) : null,
       people: people,
       chat: chat,
       priceList: prices,
@@ -90670,7 +91386,7 @@ function thornswoodBooks(env) {
     if (!look.letter) { look.letter = book.name.charAt(0).toUpperCase(); }
     return look;
   }
-  function setLook(book, pid, next) {
+  function setLook(book, pid, actorId, next) {
     if (!hasPerm(book, pid, 'Look')) { return 'Your role may not change the name and look.'; }
     var named = clipName(next && next.name);
     if (!named.name) { return named.why; }
@@ -90682,13 +91398,18 @@ function thornswoodBooks(env) {
     if (next.hall !== '' && next.hall !== book.hall && hallsOf(book).every(function (h) { return h.cell !== next.hall; })) {
       return 'The hall is a building somebody in the group holds.';
     }
-    book.name = named.name;
+    // A founded faction's new name waits for staff; the rest of the look is theirs at once.
+    var waits = !!book.founded && named.name !== book.name && !approves(pid);
+    if (waits) {
+      var no = founding.rename(book, pid, actorId, named.name);
+      if (no) { return no; }
+    } else { book.name = named.name; }
     book.look = look;
     book.hall = next.hall;
     book.taking = next.taking;
     save();
     refresh();
-    return 'Saved.';
+    return waits ? 'Saved. The name is with staff.' : 'Saved.';
   }
 
   /* The buildings the owner holds, which the hall is picked from: [{ cell, name, town }]. */
@@ -90730,10 +91451,10 @@ function thornswoodBooks(env) {
   }
   function groupCommand(verb, book, args, who) {
     var pid = who.pid;
-    if (verb === 'remove' || verb === 'role' || verb === 'hand') {
+    if (verb === 'remove' || verb === 'role' || verb === 'hand' || verb === 'handover') {
       var member = memberOf(book, args[0]);
       if (!member) { return 'They are not in that book.'; }
-      return verb === 'remove' ? removeMember(book, pid, member)
+      return verb === 'remove' ? removeMember(book, pid, member) : verb === 'handover' ? founding.handOver(book, pid, member)
         : verb === 'role' ? setMemberRole(book, pid, member, args[1]) : handTo(book, pid, member);
     }
     if (verb === 'invite') { return invite(who.actorId, pid, book, args[0]); }
@@ -90746,7 +91467,7 @@ function thornswoodBooks(env) {
     if (verb === 'leave') { return leave(book, pid); }
     if (verb === 'disband') { return disband(book, pid); }
     if (verb === 'submit') { return submit(who.actorId, pid, book); }
-    if (verb === 'look') { return setLook(book, pid, args[0] || {}); }
+    if (verb === 'look') { return setLook(book, pid, who.actorId, args[0] || {}); }
     if (verb === 'price' || verb === 'unprice') {
       if (frozenFor(book, pid)) { return frozenWhy(book); }
       if (!hasPerm(book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
@@ -90783,6 +91504,26 @@ function thornswoodBooks(env) {
     /* found(who, kind, name) starts a group: ["found", "business" or "faction", its name]. */
     found: function (who, kind, name) { return mutate(function () { return found(who.actorId, who.pid, kind, name); }, false); },
     may: function (pid) { return active ? mayFound(pid) : {}; },
+    /* The lines about a faction that is not there yet (founding.ts): [verb, ...]. */
+    asks: {
+      gather: function (who, a) { return founding.gather(who.pid, a[0], a[1], a[2]); },
+      sendask: function (who) { return founding.send(who.pid, who.actorId); },
+      askagain: function (who, a) { return founding.again(who.pid, a[0], a[1], a[2]); },
+      takeback: function (who, a) { return founding.takeBack(who.pid, a[0]); },
+      approve: function (who, a) { return founding.answer(who.pid, who.actorId, a[0], true, ''); },
+      refuse: function (who, a) { return founding.answer(who.pid, who.actorId, a[0], false, a[1]); }
+    },
+    ask: function (verb, args, who) {
+      return Object.prototype.hasOwnProperty.call(provider.asks, verb) ? mutate(function () { return provider.asks[verb](who, args); }, false) : undefined;
+    },
+    /* What the view has beside the groups: the party's founding, and for staff what waits for them. */
+    beside: function (pid, actorId) {
+      if (!active) { return {}; }
+      var out = {}, mine = founding.view(pid, actorId);
+      if (mine) { out.founding = mine; }
+      if (rolesOf(pid).staff) { out.asks = founding.staffView(pid); }
+      return out;
+    },
     say: true,
     row: function (key, pid, actorId, plain, off) {
       var b = bookAt(key), v = bookView(b, pid, plain, off || {}), hall = hallOf(b);
@@ -90830,6 +91571,8 @@ function thornswoodBooks(env) {
       if (Object.prototype.hasOwnProperty.call(here, on)) { seen[on] = true; }
     }
     if (changed) { saveLeft(); }
+    var no = mutate(function () { founding.tick(here); return ''; }, false);
+    if (no) { log('books: ' + no); }
   }
 
   /*
@@ -90855,7 +91598,7 @@ function thornswoodBooks(env) {
   function mutate(action, structured) {
     var unavailable = 'The books are unavailable while their saved state is checked.';
     if (!active) { return structured ? { ok: false, text: unavailable } : unavailable; }
-    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, staffPrices: staffPrices, pending: pending, seq: seq }));
+    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, staffPrices: staffPrices, pending: pending, seq: seq, founding: founding.kept() }));
     try { return action(); }
     catch (e) {
       if (!e || !e.bookSaveFailed) { throw e; }
@@ -90864,6 +91607,7 @@ function thornswoodBooks(env) {
       staffPrices = before.staffPrices;
       pending = before.pending;
       seq = before.seq;
+      founding.restore(before.founding);
       return structured ? { ok: false, text: e.message } : e.message;
     }
   }
@@ -90884,13 +91628,13 @@ function thornswoodBooks(env) {
     mutate does, and the list waits. Answers the counts and whether it took.
   */
   function release(who) {
-    var c = { books: 0, members: 0, lines: 0, left: 0 };
+    var c = { books: 0, members: 0, lines: 0, left: 0, asks: 0 };
     if (!active) { return { counts: c, saved: false }; }
-    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, told: told, leftAt: leftAt }));
+    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, told: told, leftAt: leftAt, founding: founding.kept() }));
     var keep = [], over = [];
     for (var i = 0; i < store.length; i++) {
       var book = store[i];
-      if (who.profile(book.owner) && !book.leader) { forgetLedger(book.id); over.push(book); c.books++; continue; }
+      if (who.profile(book.owner) && !book.leader) { forgetLedger(book.id); founding.forget(book); over.push(book); c.books++; continue; }
       var m = book.members.length, l = book.chat.length;
       if (book.leader && who.profile(book.owner)) { book.owner = 0; book.account = ''; }
       book.members = book.members.filter(function (x) { return !who.profile(x.pid); });
@@ -90910,15 +91654,17 @@ function thornswoodBooks(env) {
     for (var p in pending) {
       if (Object.prototype.hasOwnProperty.call(pending, p) && who.profile(Number(p))) { delete pending[p]; }
     }
-    if (!c.books && !c.members && !c.lines && !c.left) { return { counts: c, saved: true }; }
+    c.asks = founding.release(who.profile);
+    if (!c.books && !c.members && !c.lines && !c.left && !c.asks) { return { counts: c, saved: true }; }
     try {
-      if (c.books || c.members || c.lines) { save(); }
+      if (c.books || c.members || c.lines || c.asks) { save(); }
       if (c.left) { saveLeft(); }
     } catch (e) {
       store = before.store;
       ledgers = before.ledgers;
       told = before.told;
       leftAt = before.leftAt;
+      founding.restore(before.founding);
       return { counts: c, saved: false };
     }
     // Nobody is left to be given the chest: the owner is the one who is gone.
@@ -90955,6 +91701,9 @@ function thornswoodBooks(env) {
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
+    // The answer to a founding or a handing over, from the P prompt: { ok, text }.
+    agree: function (pid, from, yes, name) { return mutate(function () { return founding.agree(pid, from, yes, name); }, true); },
+    takeOver: function (pid, yes) { return mutate(function () { return founding.takeOver(pid, yes); }, true); },
     journalOffices: function(pid) {
       return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id,kind:b.kind};}):[];
     },
@@ -90976,15 +91725,29 @@ function thornswoodBooks(env) {
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
     // The Leader roles of the faction books this profile is a member of
     // (#8583), read without copying the store: magic outside the College
-    // asks it whenever K is drawn.
+    // asks it whenever K is drawn. A cult a party founded has the Daedric Cults' (#10471).
     factionsOf: function (pid) {
       var out = [];
       if (!active) { return out; }
       for (var i = 0; i < store.length; i++) {
-        if (store[i].kind === 'faction' && store[i].leader && memberOf(store[i], pid)) { out.push(String(store[i].leader)); }
+        var role = store[i].leader || (store[i].founded && founding.kindOf(store[i].founded).leader);
+        if (store[i].kind === 'faction' && role && memberOf(store[i], pid)) { out.push(String(role)); }
       }
       return out;
     },
+    // The faction a party founded that this character is in: { key, name, as, of }, or null.
+    foundedOf: function (pid) {
+      var b = active ? store.filter(function (x) { return x.founded && memberOf(x, pid); })[0] : null;
+      return b ? { key: 'book:' + b.id, name: b.name, as: founding.kindOf(b.founded).as, of: founding.kindOf(b.founded).of } : null;
+    },
+    // One by its key: { name, of, owner, people }. null when there is none, undefined when the books do not answer.
+    founded: function (key) {
+      if (!active) { return undefined; }
+      var b = byId(String(key).slice(5));
+      return b && b.founded ? { name: b.name, of: founding.kindOf(b.founded).of, owner: Number(b.owner), people: b.members.map(function (m) { return Number(m.pid); }) } : null;
+    },
+    askPlace: function (key, pid, place, held, about) { return mutate(function () { return founding.askPlace(byId(key.slice(5)), pid, place, held, about); }, false); },
+    placeAsked: function (key, place) { var b = active && byId(key.slice(5)); return !!b && founding.placeAsked(b, place); },
     guildPrice: guildPrice,
     priceAt: priceAt,
     setTraderPrices: setTraderPrices,
@@ -91058,6 +91821,32 @@ function thornswoodBooks(env) {
       },
       company: companyWork,
       saved: function () { if (g.__thornswoodFactionRobes) { g.__thornswoodFactionRobes.tellAll(); } },
+      // Founding a faction from a party (founding.ts).
+      party: function (pid) { return g.__thornswoodSocial.partyOf(pid); },
+      actorOf: function (pid) { return g.__thornswoodSocial.actorForProfile(pid); },
+      together: function (a, b) { var soc = g.__thornswoodSocial; return soc.together(soc.actorForProfile(a), soc.actorForProfile(b)); },
+      nameSeen: function (viewer, pid) {
+        var soc = g.__thornswoodSocial, there = soc.actorForProfile(pid);
+        return there ? soc.nameSeenBy(soc.actorForProfile(viewer), there) : 'somebody';
+      },
+      request: function (kind, from, to, about) {
+        var soc = g.__thornswoodSocial, there = soc.actorForProfile(to), no = soc.offer(kind, soc.actorForProfile(from), there, about);
+        if (!no) { soc.push(there); }
+        return no;
+      },
+      tell: function (pid, text) { g.__thornswoodToProfile(pid, text); },
+      approves: function (pid) {
+        var facts = g.__thornswoodOwnRoleFacts(pid);
+        return g.__thornswoodIsCouncil(pid) || (!!facts && facts.roles.some(function (name) { return /^(?:Gamemaster|Loremaster)$/i.test(name); }));
+      },
+      discord: function (pid) { return g.__thornswoodDiscordNameOf(pid); },
+      placeHolder: function (key) { return g.__thornswoodProperty.placeHolder(key); },
+      holds: function (key, pid) { return g.__thornswoodProperty.holdsPlace(key, pid); },
+      grantPlace: function (key, faction, pid) { return g.__thornswoodProperty.grantPlace(key, faction, pid); },
+      freePlaces: function () { if (g.__thornswoodProperty) { g.__thornswoodProperty.freePlaces(); } },
+      // Into the staff record, which the bot posts for staff in Discord.
+      sent: function (pid, name, what) { g.__thornswoodStaff.record('factionask', pid, name, 0, '', what, 0, { from: 'game' }); },
+      answered: function (pid, name, who, whoName, what) { g.__thornswoodStaff.record('factionanswer', pid, name, who, whoName, what, 0, { from: 'game' }); },
       // Who the look prompt could name, by the same list and the same names.
       near: function (actorId) {
         var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};
@@ -91227,6 +92016,9 @@ function thornswoodBooks(env) {
                           what the provider adds to the view; off is whose words
                           this person turned off
       command(verb, key, args, who)   its own lines; undefined when not its
+      beside(pid, actorId)            more of the view that is no one group's
+      ask(verb, args, who)            a line about no group yet; undefined when
+                                      not its (founding.ts)
     })
 
   THE COFFER IS THE GOLD IN ONE CHEST. Nothing here counts it: the balance is
@@ -91700,6 +92492,7 @@ function thornswoodOffice(env) {
       p.keys(pid, actorId).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, false)); });
       if (p.staffKeys) { p.staffKeys(pid).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, true)); }); }
       if (p.may) { Object.assign(out.can, p.may(pid)); }
+      if (p.beside) { Object.assign(out, p.beside(pid, actorId)); }
     }
     return out;
   }
@@ -91720,6 +92513,8 @@ function thornswoodOffice(env) {
     var verb = args[0], key = args[1], rest = args.slice(2);
     if (verb === 'view') { env.show(actorId, true); return ''; }
     if (error) { return error; }
+    var asked = providers.book && providers.book.ask ? providers.book.ask(verb, args.slice(1), { actorId: actorId, pid: pid }) : undefined;
+    if (asked !== undefined) { env.show(actorId, true); return asked; }
     if (verb === 'found') {
       var made = providers.book ? providers.book.found({ actorId: actorId, pid: pid }, String(args[1]), args[2]) : 'Groups are not running on this server.';
       env.show(actorId, true);
@@ -95046,6 +95841,9 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
+          // A founding or a faction handed over (founding.ts).
+          if (o.kind === 'found') { globalThis.__thornswoodBooks.agree(mine, o.from, false, ''); }
+          if (o.kind === 'hand') { globalThis.__thornswoodBooks.takeOver(mine, false); }
           // The one who asked reads the no as they know the person: a book's
           // invite goes to whoever the crosshair is on, a stranger too, and a
           // stranger who says no never joins the book (#7476, #10882).
@@ -95068,6 +95866,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (o.kind === 'found' || o.kind === 'hand') {
+          var answered = o.kind === 'found' ? globalThis.__thornswoodBooks.agree(mine, o.from, true, soc.nameOfPerson(actorId))
+            : globalThis.__thornswoodBooks.takeOver(mine, true);
+          toProfile(profileId, answered.text);
+          if (answered.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' said yes.'); }
+          return true;
+        }
         if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a

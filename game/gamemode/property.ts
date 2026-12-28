@@ -1354,18 +1354,54 @@
     not with a book in a pack. Its holder is handed the master key at the
     door, as any holder without one is (A HOLDING FROM BEFORE MASTER KEYS).
   */
+  /*
+    A FACTION A PARTY FOUNDED (#10471, founding.ts) holds a place under its
+    key, "book:" and its id, and the books say who is in it and whose it is.
+    Its owner is the one it is held by, so a claim follows the faction when it
+    is handed on, and ends the moment the faction does (ofFounded). Nobody
+    outside it is shown that a group exists (Patrick, 21 December 2026), so
+    they read "a bandit gang" where its people read its name.
+  */
+  function founded(faction) {
+    return /^book:/.test(String(faction || '')) && g.__thornswoodBooks ? g.__thornswoodBooks.founded(faction) : undefined;
+  }
+  /* A claim held for one, set right by the books. Answers false when the faction is over. */
+  function ofFounded(building, c) {
+    var f = founded(c.faction);
+    if (f === undefined) { return true; }
+    if (!f) { return false; }
+    if (c.by !== f.owner) {
+      plog(nameOf(building), 'is held for', f.name, 'by profile', f.owner, 'now, who owns it (it was profile ' + c.by + ')');
+      c.by = f.owner;
+      delete c.master;
+      save();
+    }
+    return true;
+  }
   function factionMember(profileId, faction) {
+    var own = founded(faction);
+    if (own) { return own.people.indexOf(Number(profileId)) >= 0; }
     var f = g.__thornswoodFactionsOf;
     if (!profileId || !faction || typeof f !== 'function') { return false; }
     var mine = f(profileId);
     return Array.isArray(mine) && mine.indexOf(faction) >= 0;
   }
   function leadsFaction(profileId, faction) {
+    var own = founded(faction);
+    if (own) { return own.owner === Number(profileId); }
     var f = g.__thornswoodBookRoles;
     var row = (profileId && typeof f === 'function') ? f(profileId) : null;
     return !!(row && Array.isArray(row.leads) && row.leads.indexOf(faction + ' Leader') >= 0);
   }
-  function factionName(faction) { return /^the /i.test(faction) ? faction : 'the ' + faction; }
+  /* What a faction is called, to this person: 'staff' reads every name. */
+  function factionName(faction, viewer) {
+    if (/^book:/.test(faction)) {
+      var own = founded(faction);
+      return !own ? 'a faction' : viewer === 'staff' || own.people.indexOf(Number(viewer)) >= 0 ? own.name : own.of;
+    }
+    return /^the /i.test(faction) ? faction : 'the ' + faction;
+  }
+  function factionHolder(c, viewer) { return c.faction ? factionName(c.faction, viewer) : c.name; }
   /* The faction's Legend this building is a room of, or ''. */
   function factionLegendOf(building) {
     var L = g.__thornswoodLegends;
@@ -1471,6 +1507,15 @@
     building = cleared().wholeOf(building);
     if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
+    if (!ofFounded(building, c)) {
+      keepOwed(building, c, Date.now());
+      delete claims[building];
+      save();
+      claimEnded(building);
+      pushAll();
+      plog('the claim on', nameOf(building), 'ended with the faction it was held for');
+      return null;
+    }
     var days = lapseDays();
     if (days > 0 && Date.now() >= lapsesAt(c)) {
       // What the holder owed, counted up to the lapse and no further, stays theirs (#3950).
@@ -2199,6 +2244,8 @@
         var shut = buildingLocked(keyed, lockAt(cellDoor));
         if (mayTurn(actorId, profileId, keyed, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
       }
+      // Another faction's place, for one a party founded that stands in it (dungeon-claims.ts, TAKING).
+      if (held && cleared().takeable(cleared().placeOf(keyed), actorId, profileId)) { line.x = 'claim'; }
       if (line.x) {
         line.n = line.x === 'claim' ? nameOf(keyed) : lockName(keyed, lockAt(cellDoor));
         line.left = DOOR_MEMORY_MS - since;
@@ -2322,8 +2369,9 @@
       return true;
     }
     if (held) {
-      toProfile(profileId, nameOf(building) + ' is held by ' + held.name +
-                           '. Take it up with them, or with the court.');
+      var ruled = cleared().placeOf(building), taken = ruled ? cleared().take(ruled, actorId, profileId) : '';
+      toProfile(profileId, taken || nameOf(building) + ' is held by ' + factionHolder(held, profileId) +
+                           (held.faction && factionMember(profileId, held.faction) ? ', and you are one of them.' : '. Take it up with them, or with the court.'));
       return true;
     }
     var inside = insideHeld(building, profileId);
@@ -2356,6 +2404,10 @@
       var may = cleared().mayClaim(ruled, actorId, profileId);
       if (may.why) {
         toProfile(profileId, may.why);
+        return true;
+      }
+      if (may.staff) {
+        toProfile(profileId, g.__thornswoodBooks.askPlace(may.faction, profileId, ruled, 0, 'They cleared it, and nobody holds it.'));
         return true;
       }
       if (may.faction) {
@@ -2474,12 +2526,41 @@
 
   /* A cleared dungeon taken for a faction by its rule (#9586): held as a faction's base is. */
   function claimedForFaction(ruled, faction, profileId) {
-    if (!grantFaction([ruled.key], faction, profileId)) { return 'The register could not save the claim. Ask staff to check it.'; }
+    var own = founded(faction);
+    if (!grantFaction([ruled.key], faction, own ? own.owner : profileId)) { return 'The register could not save the claim. Ask staff to check it.'; }
     houseTakesStorage(ruled.key);
     cleared().claimed(ruled);
-    return 'You claim ' + ruled.name + ' for ' + factionName(faction) + '. Its people pass its locked doors, ' +
-           'and somebody of ' + factionName(faction) + ' must go in at least once every ' + lapseDays() + ' days or it goes back.';
+    return 'You claim ' + ruled.name + ' for ' + factionName(faction, profileId) + '. Its people pass its locked doors, ' +
+           'and somebody of ' + factionName(faction, profileId) + ' must go in at least once every ' + lapseDays() + ' days or it goes back.';
   }
+
+  /* Who holds one of those places, for staff: { at, key, name, people: [{ pid }] }, or null. */
+  function placeHolder(key) {
+    var c = holderOf(key);
+    if (!c) { return null; }
+    var own = founded(c.faction);
+    return { at: c.at, key: c.faction || '', name: factionHolder(c, 'staff'), people: (own ? own.people : [c.by]).map(function (pid) { return { pid: pid }; }) };
+  }
+  function holdsPlace(key, pid) {
+    var c = holderOf(key);
+    return !!c && (c.by === pid || (!!c.faction && factionMember(pid, c.faction)));
+  }
+  /* Staff approved one for a founded faction (founding.ts), taken from whoever holds it. */
+  function grantPlace(key, faction, pid) {
+    var held = holderOf(key);
+    if (!grantFaction([key], faction, pid)) { return false; }
+    if (held) {
+      keepOwed(key, held, Date.now());
+      save();
+      if (!lockBuilding(key, false)) { plog('the doors of', nameOf(key), 'could not all be unlocked as it changed hands'); }
+      hallMoved(key);
+    }
+    houseTakesStorage(key);
+    cleared().claimed(cleared().placeOf(key));
+    return true;
+  }
+  /* A founded faction is over: holderOf ends what was held for it. */
+  function freePlaces() { Object.keys(claims).forEach(holderOf); }
 
   /*
     ONE PROPERTY OF THEIR OWN (#6894, Patrick, 26 Nov). One character
@@ -12395,7 +12476,7 @@
     var desc = containerDesc(refrId);
     if (!storageAt(refrId, 0) || cofferOf(desc) || storageHolder(desc)) { return ''; }
     var held = claimAround(refrId);
-    return held && held.faction && !factionMember(profileId, held.faction) ? factionName(held.faction) : '';
+    return held && held.faction && !factionMember(profileId, held.faction) ? factionName(held.faction, profileId) : '';
   }
 
   /*
@@ -13131,7 +13212,7 @@
     var c = holderOf(building);
     if (!c) { return null; }
     var hold = holdOfBuilding(building);
-    return { id: building, name: nameOf(building), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c.name, pid: Number(c.by) || 0,
+    return { id: building, name: nameOf(building), hold: hold || '', where: HOLD_TOWN[hold] || '', by: factionHolder(c, 'staff'), pid: Number(c.by) || 0,
              at: c.at, seen: c.touched, lapses: lapsesAt(c), locked: buildingLocked(building), granted: c.granted ? c.granted.name : '' };
   }
   function staffClaims() {
@@ -13829,6 +13910,7 @@
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed, nobodysPlace: nobodysPlace,
     // A faction's base (#8110). See A FACTION'S BASE.
+    placeHolder: placeHolder, holdsPlace: holdsPlace, grantPlace: grantPlace, freePlaces: freePlaces, factionName: factionName, factionHolder: factionHolder,
     grantFaction: grantFaction, factionMember: factionMember, leadsFaction: leadsFaction, isCopyBase: isCopyBase,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,

@@ -158,6 +158,10 @@ _MOD_DID = {
     'board post': 'posted on the notice boards',
     'board takedown': 'took a notice down from a board',
     'event': 'managed a roleplay event',
+    # A party's request for a faction of its own, or for a new name for it, and
+    # what staff answered (#10471): the why says which faction, and why not.
+    'factionask': 'asked staff for a faction',
+    'factionanswer': 'answered the request of %s',
     'resetprogression': 'reset progression settings for %s',
     'shiproutes': 'confirmed changes to the ship routes',
     'cartroads': 'confirmed changes to the cart roads',
@@ -247,6 +251,12 @@ def moderation_text(where, row):
         why = clean(row.get('why'), 600) or 'nothing from their game for too long'
         return ('**Idle on the %s server:** %s was taken back to the character choice and put in line: %s'
                 % (where, person(row.get('whoName'), row.get('who')), why))[:1900]
+
+    # A party asks staff for a faction of its own, or for a new name for it
+    # (#10471). Whoever asks is not staff, so it reads as what waits for them.
+    if row['did'] == 'factionask':
+        return ('**Faction request on the %s server:** %s asks %s. Answer it in the game: Esc, Staff, Businesses and Factions.'
+                % (where, person(row.get('byName'), row.get('by')), clean(row.get('why'), 300)))[:1900]
 
     # A big move of gold (#6270): the gamemode writes the whole sentence, who
     # handed how much to whom and where, with the accounts.

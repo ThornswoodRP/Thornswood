@@ -53,7 +53,7 @@ Only the leader can do these three, with the buttons on the Party page:
 | Button | What it does |
 | --- | --- |
 | Remove, beside a name | That person leaves. If two or more remain, the party stays. |
-| Make leader, beside a name | That person becomes the leader. They have to be in the party. |
+| Make Leader, beside a name | That person becomes the leader. They have to be in the party. |
 | Disband | The party ends for everyone in it. |
 
 Remove, Leave and Disband ask for a second press. If the party changes
@@ -72,7 +72,7 @@ The dot has the same two colours. Somebody in another place is
 inside have their own coordinates. Settings hides the strip and
 the dots (`PartyStrip = 0` in Thornswood.ini).
 
-Map markers and Compass markers on the Party page turn each off, for
+Map Markers and Compass Markers on the Party page turn each off, for
 you alone.
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
@@ -93,7 +93,7 @@ Refuse on that prompt are what a person presses. Anyone in the party
 can already invite. The bonus is paid as a whole extra piece, not as
 a fraction on the screen.
 
-The leader is stored. The Party page shows Remove, Make leader and Disband to
+The leader is stored. The Party page shows Remove, Make Leader and Disband to
 the leader, and Leave to everyone. The server answers the lines those buttons
 and the prompt's key send, and no help names them. If the leader leaves,
 the lead already passes, and a party of one already ends. The green
