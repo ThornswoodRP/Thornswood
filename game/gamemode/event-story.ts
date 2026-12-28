@@ -261,6 +261,8 @@
       if (risen.length && !forGood.settle(id, risen, [])) slog(id, 'could not settle those who rose in it');
       if (!w.end(id)) slog(id, 'could not be switched off, so staff must switch it off on the World events page');
       else if (end.begins && !w.begin(end.begins)) slog(id, 'could not begin', end.begins + ', so staff must switch it on on the World events page');
+      // An ending that begins another event is no win: the city is still held.
+      if (!end.begins) w.wonOver(id);
     }, 0);
   }
 

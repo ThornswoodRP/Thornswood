@@ -137719,7 +137719,12 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     var slots = 0;
     ev.groups.forEach(function (gr) { slots += gr.points.length; });
     var fallen = state.dead.filter(function (k) { return parseKey(k).event === id; }).length;
-    if (!slots || fallen < slots) return;
+    if (slots && fallen >= slots) wonOver(ev.id);
+  }
+  // People won the event, by its last member's fall or by its story's ending (event-story.ts).
+  function wonOver(id) {
+    var ev = eventOf(id);
+    if (!ev) return;
     var S = g.__thornswoodWorldStage;
     if (!S || typeof S.suggestAfter !== 'function') { wlog(id + ': cleared, and the world stage is not loaded, so nothing is proposed'); return; }
     var r = S.suggestAfter(ev.name + ' cleared');
@@ -137941,7 +137946,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, setFighter: setFighter, startOver: startOver, bringBack: bringBack, memberFallen: memberFallen, memberDied: memberDied, told: told, tell: tell, personOf: personOf, lootOf: lootOf, chestsIn: chestsIn, chestOpened: chestOpened,
     begin: begin, watch: watch, lichNow: function () { return data && data.events.find(function (e) { return e.lich && isOn(e.id); }) || null; }, lichRow: function () { return data && data.events.find(function (e) { return e.lich; }) || null; }, thingOf: thingOf, questOf: function (id) { return questFor(eventOf(id)); },
     runOf: function (id) { return isOn(id) ? state.events[id].run : null; },
-    end: function (id) { return isOn(id) && state.revision < Number.MAX_SAFE_INTEGER && apply(state.revision, [id], false); }, bodyOf: bodyOf, fightBegan: fightBegan, plague: plague, carries: carries, claimRefusal: claimRefusal, placeRefusal: placeRefusal, heldBy: heldBy, isOn: isOn, forGoodNow: forGoodNow, forGoodAll: forGoodAll, worldEventsTable: worldEventsTable };
+    end: function (id) { return isOn(id) && state.revision < Number.MAX_SAFE_INTEGER && apply(state.revision, [id], false); }, wonOver: wonOver, bodyOf: bodyOf, fightBegan: fightBegan, plague: plague, carries: carries, claimRefusal: claimRefusal, placeRefusal: placeRefusal, heldBy: heldBy, isOn: isOn, forGoodNow: forGoodNow, forGoodAll: forGoodAll, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====
@@ -138313,6 +138318,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       if (risen.length && !forGood.settle(id, risen, [])) slog(id, 'could not settle those who rose in it');
       if (!w.end(id)) slog(id, 'could not be switched off, so staff must switch it off on the World events page');
       else if (end.begins && !w.begin(end.begins)) slog(id, 'could not begin', end.begins + ', so staff must switch it on on the World events page');
+      // An ending that begins another event is no win: the city is still held.
+      if (!end.begins) w.wonOver(id);
     }, 0);
   }
 

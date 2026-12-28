@@ -138,10 +138,10 @@ from `game/data/building-holds.json`:
 - An event that takes homes says on its button how many claims it ends.
 - A member killed lies its body time and is then gone until the event is
   switched off and on again.
-- When the last member of a run falls, people have cleared it, and the server
-  suggests the next war stage on the War stage card for staff to confirm
-  ([The Thalmor](thalmor.md) says how). Switching an event off suggests
-  nothing.
+- When the last member of a run falls, or an event's story is won, people have
+  cleared it, and the server suggests the next war stage on the War stage card
+  for staff to confirm ([The Thalmor](thalmor.md) says how). Switching an event
+  off suggests nothing.
 - A city is held by one event at a time. While one is on, the switch of another
   that holds the same city says which to switch off first.
 - Members of one event never fight each other, whatever their kinds do in the

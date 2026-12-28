@@ -160,6 +160,7 @@ yes('F2 the end chest opens', !!v);
 w.run(2000);
 yes('F3 which ends the event', !E().isOn(ID) && !stands('commander#0'));
 yes('F4 with the ending its words make, and its title for who said yes', w.heard(KESH).some(l => /won, and it is known/.test(l)) && w.heard(KESH).some(l => /You are Tester of Sieges/.test(l)) && !w.heard(ALDIS).some(l => /You are Tester/.test(l)));
+yes('F4b which counts as cleared: the world stage is asked for what comes next (#9737)', w.log.some(l => /test-story: cleared; nothing proposed: No stage comes after Peace/.test(l)));
 yes('F5 the journal is done with it', journal(KESH).length === 0);
 yes('F6 its door is locked again, and one that was open is not', w.prop(cell, 'isLocked') === true && w.prop(openDoor, 'isLocked') !== true);
 const won = takeAll(ALDIS, end) || takeAll(KESH, end);
