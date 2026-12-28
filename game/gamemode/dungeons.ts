@@ -36,10 +36,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         point a section, joined to the one before it, so the spawn order
         and the "nearby sections" prefetch read the walk).
     validation.ts                    the session, its 15-minute limit, its
-        progress and the layout proof hash, ported. The geometry probe is
-        the engine work below; until then a point counts as checked when
-        the builder stands on it again during the walk, which is ground a
-        body reached.
+        progress and the layout proof hash, ported. Each point and chest
+        near the builder is put to the game in a dungeonProbeChallenge, six
+        at a time, and the game's dungeonValidationService (the fork's
+        client) answers for it in ownerPanelDungeonProbeResult: an enemy
+        point has room when Skyrim Platform's checkDungeonGeometry finds
+        floor, support and headroom for the biggest monster the pool can
+        put there (MONSTERS' sizes, each the BBX box of its skeleton.nif),
+        and a chest when somebody can stand at one of its sides. A point
+        with no room is left out of the dungeon. These two packets are the
+        only ones the block uses: the panel and the zone title go to the
+        page as owner-only properties.
     vanilla.ts                       ported: placed enemies of the world
         near a point, found on the walk, are switched off while the dungeon
         runs and back on when it stops, each with a marker saying whose.
@@ -75,8 +82,6 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     mp.getPersistenceCapabilities and durable fences: not in the fork; the
         file and the changeforms are written apart, and every reward step
         is idempotent by its marker so a restart between them repeats it.
-    sp.checkDungeonGeometry    Skyrim Platform's floor and ceiling probe
-        (DungeonGeometryApi). Until then the walked check above.
 
   The lines (sent by the panel, never typed, except /dungeons alone, which
   opens it):
@@ -116,8 +121,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var MAX_POINTS = 64;          // a built dungeon's enemy points
   var MAX_CHESTS = 24;
   var POINT_RADIUS = 512;       // a point's section
-  var WALK_REACH = 160;         // standing on a point again, on the walk
-  var CHEST_REACH = 300;
+  var PROBE_REACH = 3072;       // a point this near the builder is put to the game
+  var MOVED = 256;              // how far they go before a point not loaded is asked again
   var PROBE_BATCH = 6;
   var VALIDATION_MS = 15 * 60 * 1000;
   var DEFAULT_MAX_ALIVE = 24;
@@ -176,7 +181,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     reward: function () { return hasNative('configureDungeonReward'); },
     combat: function () { return hasNative('setNpcCombatStats'); },
     fences: function () { return hasNative('getPersistenceCapabilities'); },
-    geometry: function () { return false; } // sp.checkDungeonGeometry is a client native; see the header
+    // sp.checkDungeonGeometry is a client native the server cannot see: the
+    // pinned engine has it (DungeonGeometryApi, version 4), and a game
+    // without it says so in its answer, which stops the walk with that.
+    geometry: function () { return true; }
   };
 
   if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { try { log('[dungeons] the last load did not stop cleanly:', e); } catch (eLog) { /* no log to say it in */ } } }
@@ -1099,32 +1107,90 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // ------------------------------------------------------------ the walk (validation.ts) --
   var walks = g.__thornswoodDungeonWalks || new Map();
   g.__thornswoodDungeonWalks = walks;
+  /* The room an enemy point needs: the biggest monster its pool can put there. */
+  function roomFor(d) {
+    var radius = 0, height = 0;
+    (d.monsters || []).forEach(function (k) {
+      var m = own(MONSTERS, k) ? MONSTERS[k] : null;
+      if (m) { radius = Math.max(radius, m.radius); height = Math.max(height, m.height); }
+    });
+    if (!radius || !height) { throw new Error('The dungeon\'s pool names no monster the server knows the size of'); }
+    return { radius: radius, height: height };
+  }
   function Walk(pid, actorId, d, now) {
     this.pid = pid; this.actorId = actorId; this.definition = clone(d); this.startedAt = now;
-    this.tasks = []; this.results = {}; this.status = 'checking';
-    this.message = 'Walk through the dungeon: stand on each enemy point and beside each chest. It is checked as you go.';
+    this.tasks = []; this.results = {}; this.rejected = {}; this.status = 'checking';
+    this.message = 'Walk through the dungeon. The game checks each enemy point and chest as you come near it.';
     if (d.enabled || !d.slots.length || !d.chests.length) { throw new Error('A walk needs a dungeon that is off, with enemy points and a chest'); }
+    this.room = roomFor(d);
     var self = this;
     d.slots.forEach(function (s) { self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos }); });
-    d.chests.forEach(function (c) { self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos }); });
+    d.chests.forEach(function (c) { self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos, ref: idOfDesc(c.id) }); });
     this.actors = {};
+    // The challenge the game has not answered yet, and where the builder
+    // stood when a point came back not loaded: it is asked again once they
+    // have moved, not over and over from the same spot.
+    this.asked = null; this.seq = 0; this.unloadedAt = {};
   }
+  Walk.prototype.done = function (id) { return own(this.results, id) || own(this.rejected, id); };
+  Walk.prototype.settle = function () {
+    var self = this;
+    if (this.tasks.some(function (t) { return !self.done(t.id); })) { return; }
+    var left = Object.keys(this.rejected).length;
+    this.status = 'complete';
+    this.message = left ? 'The walk is done, and ' + left + ' with no room ' + (left === 1 ? 'is' : 'are') + ' left out. Leave the dungeon, then turn it on.'
+      : 'The walk is done. Leave the dungeon, then turn it on.';
+  };
+  /* The game's answer to the challenge in flight (ownerPanelDungeonProbeResult). */
+  Walk.prototype.answer = function (token, results, error) {
+    var asked = this.asked;
+    if (this.status !== 'checking' || !asked || token !== asked.token) { return; }
+    this.asked = null;
+    if (error) { this.fail('The game could not check the points: ' + String(error).slice(0, 200)); return; }
+    var self = this;
+    results.forEach(function (r) {
+      if (!r || typeof r.id !== 'string' || asked.ids.indexOf(r.id) < 0 || self.done(r.id)) { return; }
+      var reason = text(r.reason, 80) ? r.reason : r.status;
+      if (r.status === 'valid') {
+        self.results[r.id] = { status: 'valid', reason: reason, groundZ: r.id.indexOf('slot:') === 0 && typeof r.groundZ === 'number' && isFinite(r.groundZ) ? r.groundZ : undefined };
+      } else if (r.status === 'blocked') {
+        self.rejected[r.id] = reason;
+      } else if (r.status === 'unloaded') {
+        self.unloadedAt[r.id] = { cell: asked.cell, pos: asked.pos };
+      }
+    });
+    this.settle();
+  };
   Walk.prototype.cancel = function (msg) { this.status = 'cancelled'; this.message = msg || 'The walk stopped.'; };
   Walk.prototype.fail = function (msg) { this.status = 'failed'; this.message = msg; };
-  /* One step: whatever is within reach of where the builder stands now. */
+  /* One step: the points near where the builder stands now go to the game,
+     one challenge at a time. */
   Walk.prototype.step = function (cell, pos, now) {
     if (this.status !== 'checking') { return; }
     if (now - this.startedAt > VALIDATION_MS) { this.fail('The walk took longer than 15 minutes. Start it again to check what is left.'); return; }
-    var self = this, n = 0;
-    this.tasks.forEach(function (t) {
-      if (own(self.results, t.id) || t.cell !== cell || n >= PROBE_BATCH) { return; }
-      var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1], dz = Math.abs(t.pos[2] - pos[2]);
-      var reach = t.kind === 'slot' ? WALK_REACH : CHEST_REACH;
-      if (dx * dx + dy * dy <= reach * reach && dz <= 128) {
-        self.results[t.id] = { status: 'valid', reason: t.kind === 'slot' ? 'stood_on' : 'reached_chest', groundZ: t.kind === 'slot' ? pos[2] : undefined };
-        n++;
+    var self = this;
+    if (!this.asked) {
+      var probes = [], ids = [];
+      this.tasks.forEach(function (t) {
+        if (self.done(t.id) || t.cell !== cell || probes.length >= PROBE_BATCH) { return; }
+        var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1];
+        if (dx * dx + dy * dy > PROBE_REACH * PROBE_REACH) { return; }
+        var was = self.unloadedAt[t.id];
+        if (was && was.cell === cell && dist2(was.pos, pos) < MOVED * MOVED) { return; }
+        if (t.kind === 'chest' && !t.ref) { self.rejected[t.id] = 'chest_gone'; return; }
+        var p = { id: t.id, kind: t.kind, cell: t.cell, pos: t.pos.slice(), radius: self.room.radius, height: self.room.height };
+        if (t.kind === 'chest') { p.referenceId = t.ref; }
+        probes.push(p); ids.push(t.id);
+      });
+      var cellId = idOfDesc(cell);
+      if (probes.length && cellId > 0) {
+        this.asked = { token: 'walk-' + this.startedAt.toString(36) + '-' + (++this.seq), cell: cell, pos: pos.slice(), ids: ids };
+        if (!askGame(this.actorId, { customPacketType: 'dungeonProbeChallenge', token: this.asked.token, cellId: cellId, probes: probes })) {
+          this.fail('The game could not be asked to check the points. Start the walk again.');
+          return;
+        }
       }
-    });
+    }
     // The world's own enemies near a point, found while walking (vanilla.ts).
     try {
       var near = mp.getNeighborsByPosition(cell, pos) || [];
@@ -1142,24 +1208,23 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         if (a.id) { self.actors[id] = a; }
       }
     } catch (e4) { /* no neighbours to read: nothing of the world's is switched off */ }
-    if (Object.keys(this.results).length === this.tasks.length) {
-      this.status = 'complete';
-      this.message = 'The walk is done. Leave the dungeon, then turn it on.';
-    }
+    this.settle();
   };
   Walk.prototype.progress = function () {
     var self = this;
-    var checked = Object.keys(this.results).length;
-    return { status: this.status, checked: checked, total: this.tasks.length, accepted: checked, rejected: 0,
-      remainingCells: uniq(this.tasks.filter(function (t) { return !own(self.results, t.id); }).map(function (t) { return t.cell; })).slice(0, 32),
-      remaining: this.tasks.filter(function (t) { return !own(self.results, t.id); }).slice(0, 12).map(function (t) { return t.id; }),
+    var accepted = Object.keys(this.results).length, rejected = Object.keys(this.rejected).length;
+    var left = this.tasks.filter(function (t) { return !self.done(t.id); });
+    return { status: this.status, checked: accepted + rejected, total: this.tasks.length, accepted: accepted, rejected: rejected,
+      remainingCells: uniq(left.map(function (t) { return t.cell; })).slice(0, 32),
+      remaining: left.slice(0, 12).map(function (t) { return t.id; }),
+      noRoom: Object.keys(this.rejected).slice(0, 12).map(function (id) { return { id: id, reason: self.rejected[id] }; }),
       message: this.message };
   };
   Walk.prototype.finish = function (now) {
     if (this.status !== 'complete') { throw new Error('The walk is not finished'); }
     var next = clone(this.definition), self = this;
     next.slots = next.slots.filter(function (s) { return own(self.results, 'slot:' + s.id); })
-      .map(function (s) { var r = self.results['slot:' + s.id]; var o = clone(s); o.pos = [s.pos[0], s.pos[1], r.groundZ]; return o; });
+      .map(function (s) { var r = self.results['slot:' + s.id]; var o = clone(s); o.pos = [s.pos[0], s.pos[1], r.groundZ === undefined ? s.pos[2] : r.groundZ]; return o; });
     next.chests = next.chests.filter(function (c) { return own(self.results, 'chest:' + c.id); });
     if (!next.slots.some(function (s) { return s.required; }) || !next.chests.length) { throw new Error('No enemy point or chest is left after the walk'); }
     next.nativeActors = Object.keys(this.actors).map(function (k) { return self.actors[k]; }).slice(0, 4096);
@@ -1168,7 +1233,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     next.verified = true; next.enabled = false; next.revision++;
     next.warnings = next.warnings.filter(function (w) { return w !== 'native_geometry_validation_required'; });
     next.validation = { version: 2, sourceHash: next.sourceHash, layoutHash: layoutHash(next), checkedAt: now, checkedBy: this.pid,
-      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: 0, geometry: ENGINE.geometry() ? 'probe' : 'walked' };
+      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: Object.keys(this.rejected).length, geometry: 'probe' };
     validateDefinition(next);
     return next;
   };
@@ -1513,6 +1578,28 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return w;
     });
   }
+  /* A walk's challenge goes to the builder's own game, whose
+     dungeonValidationService answers it with ownerPanelDungeonProbeResult. */
+  function askGame(actorId, packet) {
+    try {
+      var userId = mp.getUserByActor(actorId);
+      if (typeof userId !== 'number' || !mp.isConnected(userId)) { return false; }
+      mp.sendCustomPacket(userId, JSON.stringify(packet));
+      return true;
+    } catch (e) {
+      dlog('could not ask the game of', actorId, 'to check a walk:', String(e && e.message || e));
+      return false;
+    }
+  }
+  var packets = g.__thornswoodCustomPackets = g.__thornswoodCustomPackets || {};
+  packets.ownerPanelDungeonProbeResult = function (userId, type, content) {
+    var actorId = 0;
+    try { actorId = mp.getUserActor(userId) || 0; } catch (e) { actorId = 0; }
+    var w = actorId ? walks.get(profileOf(actorId)) : null;
+    if (!w || w.actorId !== actorId || !content || typeof content.token !== 'string') { return; }
+    w.answer(content.token, Array.isArray(content.results) ? content.results.slice(0, PROBE_BATCH) : [],
+      typeof content.error === 'string' ? content.error : '');
+  };
   function pumpWalks(now) {
     walks.forEach(function (w, pid) {
       var actorId = 0;
