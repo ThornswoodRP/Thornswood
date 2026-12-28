@@ -769,7 +769,6 @@
       fineMinutes: 30,
       burnt: { food: 8, stamina: -10, minutes: 10 },
       lines: {
-        burnt: 'It caught on the heat. What comes off it is a Burnt Meal.',
         fine: 'It comes out well. This one is fine work.',
         ateBurnt: 'It is burnt. It fills a corner and sits heavy.'
       }

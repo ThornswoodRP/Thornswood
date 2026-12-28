@@ -45,8 +45,8 @@
        snow they logged out in is not where they spent the time. A reload is
        not time away: the clock runs as it did and the meter goes on toward
        the snow;
-    H  the login is seen once: their profession is said once for each login
-       and not at all for the reload;
+    H  the login is seen once: their down state is put back once for each
+       login and not at all for the reload;
     X  and no other property of the character moved, apart from the views
        the server sends their game again, worked out from what is kept, and
        the stamp of the records a login restamps on purpose (the alchemy
@@ -98,10 +98,8 @@ function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringif
 // The rates and the time-away row are read out of the needs block, not copied.
 const drainM = /drain: \{ food: ([0-9.]+) \* 100 \/ ([0-9.]+), drink: ([0-9.]+) \* 100 \/ ([0-9.]+), rest:/.exec(gm);
 const upM = /\n\s+up: +\{ drain: ([0-9.]+), floor: ([0-9.]+), rest: 0, food: 0, drink: 0 \}/.exec(gm);
-const profM = /const line = 'Your profession: ' \+ prof\.name[\s\S]{0,160}notify\(actorId, line\);\s+say\(actorId, line\);/.test(gm);
-yes('P0 the needs block\'s clock and its time away on your feet, and the login\'s profession line, are where ' +
-    'this reads them', !!drainM && !!upM && profM);
-if (!drainM || !upM || !profM) { done(); } else {
+yes('P0 the needs block\'s clock and its time away on your feet are where this reads them', !!drainM && !!upM);
+if (!drainM || !upM) { done(); } else {
 const DRAIN = { food: Number(drainM[1]) * 100 / Number(drainM[2]), drink: Number(drainM[3]) * 100 / Number(drainM[4]) };
 const UP = { share: Number(upM[1]), floor: Number(upM[2]) };
 
@@ -325,7 +323,6 @@ function awayDrain(v, took, floor) {
   return v <= floor ? v : after;
 }
 function near(a, b) { return typeof a === 'number' && Math.abs(a - b) < 1e-9; }
-function said(text) { return did.filter(function (d) { return d[1] === 'said' && d[2].indexOf(text) === 0; }).length; }
 
 function check(way, before, claims, back, away) {
   const after = store.get(ME);
@@ -407,11 +404,12 @@ function leaveAndBack(way, how) {
   did = [];
   const r = how();
   check(way, before, claims, r.back, r.away);
-  return said('Your profession');
+  // The login puts their own down state back once (chargenTick, cameIn).
+  return did.filter(function (d) { return d[0] === ME && d[1] === 'set' && d[2] === 'thornswoodDown'; }).length;
 }
 
 // The four ways out and back.
-let lines = leaveAndBack('relog', function () {
+let logins = leaveAndBack('relog', function () {
   online = [];
   proc.run(AWAY);
   online = [ME];
@@ -419,17 +417,17 @@ let lines = leaveAndBack('relog', function () {
   proc.run(30000);
   return { back: back, away: true };
 });
-yes('relog H their profession is said once for the login (' + lines + ')', lines === 1);
+yes('relog H the login is seen once (' + logins + ')', logins === 1);
 
-lines = leaveAndBack('reload', function () {
+logins = leaveAndBack('reload', function () {
   const back = clock;
   load(proc);
   proc.run(30000);
   return { back: back, away: false };
 });
-yes('reload H a reload is not a login: their profession is not said again (' + lines + ')', lines === 0);
+yes('reload H a reload is not a login (' + logins + ')', logins === 0);
 
-lines = leaveAndBack('restart', function () {
+logins = leaveAndBack('restart', function () {
   online = [];
   proc.run(MIN);
   store = saved();
@@ -440,9 +438,9 @@ lines = leaveAndBack('restart', function () {
   proc.run(30000);
   return { back: back, away: true };
 });
-yes('restart H their profession is said once for the login (' + lines + ')', lines === 1);
+yes('restart H the login is seen once (' + logins + ')', logins === 1);
 
-lines = leaveAndBack('crash', function () {
+logins = leaveAndBack('crash', function () {
   store = saved();
   online = [];
   proc = boot();
@@ -452,7 +450,7 @@ lines = leaveAndBack('crash', function () {
   proc.run(30000);
   return { back: back, away: true };
 });
-yes('crash H their profession is said once for the login (' + lines + ')', lines === 1);
+yes('crash H the login is seen once (' + logins + ')', logins === 1);
 
 const RC=proc.box.__thornswoodCharacter;
 const prior=RC.recordsFor(ME);
