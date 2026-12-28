@@ -104,6 +104,14 @@ yes('A6 a place with nothing that fights is never active (' + empty.length + ' r
     empty.length > 0 && empty.every(function (c) { return !R().isActive(c); }) &&
     !R().staffRows().rows.some(function (r) { return R().placeFor(r.key).plain; }));
 
+// Each hold's omen of the week falls on a place drawn by chance, and one with
+// more enemies waits for them too (test-dungeon-omens.js). What follows kills
+// the enemies the tables name, so staff take the omens off. A hold draws once a
+// week, and this world's clock starts on a Monday and ends that week.
+R().staffRows().rows.filter(function (r) { return r.omen; }).forEach(function (r) { w.box().__thornswoodDungeonOmens.staffSet(r.key, '', r.name); });
+yes('A7 every hold has drawn its omen of the week, and staff take them off',
+    w.logged(/\[dungeon omens\] .* for the week/).length === 10 && !R().staffRows().rows.some(function (r) { return r.omen; }));
+
 // ----------------------------------------------------------------- B --
 yes('B1 everything that lives in Redbelly Mine is an animal (' + skeevers.length + ' and ' + spiders.length + ')',
     skeevers.length > 0 && spiders.length > 0 && keep.filter(function (r) { return lower(r[2]) === lower(MINE); }).every(function (r) { return r[6] === 'animal'; }));
