@@ -550,7 +550,8 @@
   "ThornswoodRecipeTomeOdinWizardRend": {"Rank":"expert","Why":"Spell Tome: Wizard Rend: expert Illusion in the College's book (SPELLS in game/gamemode/progression.ts), its tome's level 75 (#9612)."},
   "ThornswoodRecipeTomeOdinDeathHowl": {"Rank":"master","Why":"Spell Tome: Death Howl: master Illusion in the College's book (SPELLS in game/gamemode/progression.ts), its tome's level 100 (#9612)."},
   "ThornswoodRecipeTomeOdinElevramsSty": {"Rank":"master","Why":"Spell Tome: Elevram's Sty: master Illusion in the College's book (SPELLS in game/gamemode/progression.ts), its tome's level 100 (#9612)."},
-  "ThornswoodRecipeTomeOdinShadowWeave": {"Rank":"master","Why":"Spell Tome: Shadow Weave: master Illusion in the College's book (SPELLS in game/gamemode/progression.ts), its tome's level 100 (#9612)."}
+  "ThornswoodRecipeTomeOdinShadowWeave": {"Rank":"master","Why":"Spell Tome: Shadow Weave: master Illusion in the College's book (SPELLS in game/gamemode/progression.ts), its tome's level 100 (#9612)."},
+  "IWRecipeAmmoJusticiarArrow": {"Rank":"expert","Why":"the Justiciar Arrow of Immersive Weapons.esp does 18 damage, the Glass Arrow's, where the six arrows and bolts crafted at advanced do 10 to 16 and the six at expert 7 to 18. Its makings (a Corundum Ingot, a Quicksilver Ingot, firewood) put it at advanced, so the rank is set by what it does instead (#4558, the crafting comparison)."}
  },
  "class": {
   "ThornswoodRecipeBoneMeal": {"Class":"hunter","Rank":"novice","Why":"bone meal ground from a sabre cat's tooth at the grain mill (#4675). Patrick, 26 Oct 2026, A: a Hunter grinds it from bones there. A Hunter is a class and not a profession, so no bench or output rule can give it to one: it is named here, and the craft gate asks the class at its rank. Novice, because the tooth is a novice Hunter's (game/data/hunts.json)."}
