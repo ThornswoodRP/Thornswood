@@ -514,12 +514,11 @@ def mean(im, box):
     return [sum(p[i] for p in px) / float(len(px)) for i in range(3)]
 
 
-# The starfield was near black everywhere; this corner of the banner is the
-# setting sun. Measured on 24 Sep: red 196.6 on the banner, 17.8 on the
-# starfield.
-sun = mean(bg, (150, 0, 260, 40))
-yes('B3 it is the banner and not the starfield: the sunset is in the top '
-    'left corner (red %.1f)' % sun[0], sun[0] > 120)
+# The starfield was near black everywhere; this part of the banner is its
+# turquoise stone. Measured on 27 Dec: blue 104.6 on the banner.
+stone = mean(bg, (420, 0, 560, 40))
+yes('B3 it is the banner and not the starfield: the turquoise stone is at the '
+    'top (blue %.1f)' % stone[2], stone[2] > 80 and stone[2] > 2 * stone[0])
 
 # Close rather than identical, because the build check runs a newer Pillow
 # than the machine that made the committed file, and a JPEG decoder or a

@@ -21,7 +21,7 @@ What each part needs:
 | The site's app or `site\public` | The merge's Release, within minutes. `Deploy-Docs.ps1` sends no app once the agent has the site; it is for the documents, the boards and the password. |
 | The public pages, `site\data\site\*.md` | The same Release. `Deploy-Docs.ps1 -Site` is refused once the agent has the site. |
 | The bot's code or join card art in `bot` | The merge's Release. `Install-Bot.ps1` is for the service, its libraries and its token. |
-| The bot's avatar, `bot\thornswood-bot-*.png` | No script sends it. Upload it by hand in the Discord developer portal. |
+| The Discord pictures: the server's icon, banner and invite background and the bot's own picture (`bot\server-*.png`, `bot\invite-splash-*.jpg`, `bot\thornswood-bot-1024.png`) | `scripts\deploy\Apply-Discord.ps1 -OnBox -Pictures`, by hand after the merge. |
 | The voice service, `voice\voice-server.js` or `voice\headlines.js` | Dev voice with the Deployment to Dev, live voice with the promotion. `Install-Voice.ps1` is for the service's task and settings. |
 | Scripts that only change how a release is built (Ship.ps1, Publish-Update.ps1, the Deploy scripts) | Nothing more. The merge is the change. |
 

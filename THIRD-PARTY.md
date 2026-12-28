@@ -108,7 +108,7 @@ compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
 everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
 `launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
-an animated WebP made from `site/public/banner.mp4`), `app.ico`,
+as a still and as an animated WebP), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
@@ -117,10 +117,10 @@ build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
 (`launcher\app\InstallWindow.cs`, #4824) is the launcher's own, with its
-emblem. Djinn made the emblems, the icons, the header strip and
-its video for Thornswood, and the rest of Thornswood's art too (the site's
-pictures, the main menu backdrop's picture, the start screen's scrolls and
-the Discord pictures), under the contributor terms in `LICENSE` (Patrick,
+emblem. Thornswood's Lead Content Creator drew the logo and the
+three banners (`launcher\art`, #10483), and `scripts\dev\Build-Logo.py` makes
+the emblems, the icons, the backdrops and the Discord pictures from them.
+Djinn made the rest of Thornswood's art, under the contributor terms in `LICENSE` (Patrick,
 15 Oct 2026, #2177). `records\asset-provenance.json` has each file.
 
 ## .NET, Avalonia, SkiaSharp and Velopack, inside the launcher
