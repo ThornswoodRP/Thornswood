@@ -137,8 +137,9 @@ launcher\tests\test-498-msbuild.ps1`.
 
 A harness prints a PASS or FAIL line per check and exits 1 when anything
 failed. Every harness ends on its count: the last line it prints to its
-output is `N passed, M failed`, from the start of the line, and may say more
-after it (`, 1 skipped`). One that stops at its first failure, with node's
+output is `N passed, M failed`, which its name may lead
+(`test-512-trading-company: 26 passed, 0 failed`) and more may follow
+(`, 1 skipped`). One that stops at its first failure, with node's
 `assert` say, still prints its count once its checks are through. The gate and
 the nightly fail a harness that exits 0 with any other last line, or whose
 count says something failed (#10531): exit 0 says only that nothing threw,

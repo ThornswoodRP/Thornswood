@@ -534,6 +534,7 @@ try {
     Put (Join-Path $e 'tests\test-3-says-failed.js') "console.log('FAIL  one');`nconsole.log('0 passed, 1 failed');`nprocess.exitCode = 0;`n"
     Put (Join-Path $e 'tests\test-4-whole.js') "console.log('PASS  one');`nconsole.log('PASS  two');`nconsole.log('');`nconsole.log('2 passed, 0 failed, 1 skipped');`nconsole.error('(node:1) a warning after the end');`nprocess.exitCode = 0;`n"
     Put (Join-Path $e 'tests\test-5-silent.js') "process.exitCode = 0;`n"
+    Put (Join-Path $e 'tests\test-6-named.js') "console.log('PASS  one');`nconsole.log('PASS  test-6-named: 1 passed, 0 failed');`n"
     $endReport = Join-Path $work 'ends.xml'
     $r = Run $e @('-Report', $endReport)
     Yes "a share where harnesses exit 0 short of their count is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
@@ -541,6 +542,7 @@ try {
     Yes '  and so is a pwsh one' ($r.Said -match '::error file=[^\r\n]*?test-2-short\.ps1::harness exited 0 before its count line, the last it prints: it ended on "PASS  the first of two"')
     Yes '  one whose count says a check failed has not passed though it exited 0' ($r.Said -match '::error file=[^\r\n]*?test-3-says-failed\.js::harness exited 0 though its count says 1 failed')
     Yes '  one that prints nothing is short of its count too' ($r.Said -match '::error file=[^\r\n]*?test-5-silent\.js::harness exited 0 before its count line, the last it prints: it ended on nothing')
+    Yes '  a count its name leads is a count' ($r.Said -notmatch 'test-6-named\.js::harness')
     Yes '  one that ends on its count passes, whatever it wrote to its errors after' ($r.Said -notmatch 'test-4-whole\.js::harness' -and $r.Said -match '\(node:1\) a warning after the end')
     Yes '  the summary names the four, as short of their count' ($r.Said -match '(?m)^4 harness\(es\) failed: test-1-short\.js \(exit 0 short of its count\), test-2-short\.ps1 \(exit 0 short of its count\), test-3-says-failed\.js \(exit 0 short of its count\), test-5-silent\.js \(exit 0 short of its count\)\s*$')
     $xml = $(if (Test-Path -LiteralPath $endReport) { [IO.File]::ReadAllText($endReport) } else { '' })

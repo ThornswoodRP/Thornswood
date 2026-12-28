@@ -277,8 +277,8 @@ if (-not $Title) { $Title = $(if ($Only.Trim()) { 'Harnesses' } else { 'Harnesse
 
 $PER_HARNESS = 300
 # The line a harness ends on once it has run all its checks (#10531,
-# tests\README.md): its count, from the start of the line.
-$COUNT_LINE = '^(\d+) passed, (\d+) failed\b'
+# tests\README.md): its count, which its name may lead.
+$COUNT_LINE = '(?<![\d.])(\d+) passed, (\d+) failed\b'
 $MAX_CLOCK = 600
 function Head-Of($path) {
     $head = [IO.File]::ReadAllText($path)
