@@ -129,10 +129,12 @@ if has:
                                 plugins, win, canon, blocked))
 
 # 3
-doc = json.load(open(os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), encoding='utf-8'))
+with open(os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), encoding='utf-8') as fh:
+    doc = json.load(fh)
 hidden = (doc.get('recipesHidden') or {})
 rows = {(r.get('recipe'), r.get('edid')) for r in hidden.get('recipes', [])}
-dropped = {d['name'].lower() for d in json.load(open(os.path.join(ROOT, 'records', 'collection-dropped.json'), encoding='utf-8'))['dropped']}
+with open(os.path.join(ROOT, 'records', 'collection-dropped.json'), encoding='utf-8') as fh:
+    dropped = {d['name'].lower() for d in json.load(fh)['dropped']}
 gone = sorted(r for r, _ in rows if (r or '').split(':', 1)[-1].lower() in dropped)
 yes('3 the policy hides no recipe of a plugin the collection takes out, and gives its reason' +
     (' (' + ', '.join(gone) + ')' if gone else ''), not gone and bool(hidden.get('why')))
