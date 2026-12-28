@@ -135,12 +135,17 @@ pwsh -NoProfile -File tests\test-ship-rules.ps1
 and one beside its product by its path, `pwsh -NoProfile -File
 launcher\tests\test-498-msbuild.ps1`.
 
-Many harnesses print a PASS or FAIL line per check and end on `N passed, M failed`,
-and exit 1 when anything failed. Others, including many JavaScript checks, use
-node's `assert`, stop at the first failure and print neither, exiting 0 on success
-or throwing on an assertion failure. A harness that reads something only one
-machine has, such as the game folder, says SKIP for that part and checks the
-rest.
+A harness prints a PASS or FAIL line per check and exits 1 when anything
+failed. Every harness ends on its count: the last line it prints to its
+output is `N passed, M failed`, from the start of the line, and may say more
+after it (`, 1 skipped`). One that stops at its first failure, with node's
+`assert` say, still prints its count once its checks are through. The gate and
+the nightly fail a harness that exits 0 with any other last line, or whose
+count says something failed (#10531): exit 0 says only that nothing threw,
+and on 28 Dec 2026 a harness that stopped after 4 of its 33 checks passed
+that way. What it writes to its errors is no part of this. A harness that
+reads something only one machine has, such as the game folder, says SKIP
+for that part and checks the rest.
 
 Those lines are what the gate's report is made of (#5295). Every line that
 starts PASS, FAIL, SKIP or NOT RUN, after any spaces, is one check, named

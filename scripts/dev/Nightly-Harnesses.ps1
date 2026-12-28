@@ -52,6 +52,16 @@
   the summary is always printed. The cure for that line is another share in
   nightly.yml, not a longer budget.
 
+  TO ITS OWN END (#10531). A harness that stops part way with exit 0 used
+  to count as passed: on 28 Dec 2026 tests\test-10428-relay-launcher.ps1
+  ran 4 of its 33 checks, printed no count, and the Windows gate was green
+  (run 52216404313). Exit 0 says only that nothing threw, so every harness
+  ends what it prints to its output on its count, `N passed, M failed`
+  (tests\README.md), which only its last line can print. One that exits 0
+  with any other last line, or whose count says something failed, has not
+  passed: it fails here, says the line it ended on, and is a failing check
+  in the report.
+
   WHAT WAS RUNNING (#8485). A harness's output is printed when it ends, so
   each one also says when it starts: "started <name>, on a <n> s clock". A
   step that is stopped part way then still names, in what it printed, every
@@ -266,6 +276,9 @@ if ($Summary) { $Summary = [IO.Path]::GetFullPath($Summary) }
 if (-not $Title) { $Title = $(if ($Only.Trim()) { 'Harnesses' } else { 'Harnesses, share {0} of {1}' -f $Shard, $Of }) }
 
 $PER_HARNESS = 300
+# The line a harness ends on once it has run all its checks (#10531,
+# tests\README.md): its count, from the start of the line.
+$COUNT_LINE = '^(\d+) passed, (\d+) failed\b'
 $MAX_CLOCK = 600
 function Head-Of($path) {
     $head = [IO.File]::ReadAllText($path)
@@ -586,6 +599,16 @@ function Finish-One($r, [bool]$timedOut) {
             }
         }
     }
+    # Its count, the last line of its own output (#10531). What it wrote to
+    # its errors is no part of it: node's warnings land there after the end.
+    $endedOn = ''
+    if (Test-Path $r.Out) { $endedOn = [string](@(Get-Content $r.Out | Where-Object { $_.Trim() }) | Select-Object -Last 1) }
+    $short = ''
+    if (-not $timedOut -and $code -eq 0) {
+        $c = [regex]::Match($endedOn, $COUNT_LINE)
+        if (-not $c.Success) { $short = 'exited 0 before its count line, the last it prints: it ended on ' + $(if ($endedOn) { '"' + $endedOn.Trim() + '"' } else { 'nothing' }) }
+        elseif ([int]$c.Groups[2].Value -gt 0) { $short = 'exited 0 though its count says ' + $c.Groups[2].Value + ' failed' }
+    }
     Write-StartLog ([ordered]@{ name = $t.Name; end = [DateTime]::UtcNow.ToString('o'); code = $code; secs = $secs; skipped = $skipped; skips = @($skips); passes = $passes })
     $path = $t.File.FullName
     if ($code -ne 0 -and $notJudged -contains $t.Name) {
@@ -593,8 +616,9 @@ function Finish-One($r, [bool]$timedOut) {
     }
     elseif ($timedOut) { Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $path, $t.Clock) }
     elseif ($code -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1}){2}" -f $path, $code, (Get-FailSaid $printed)) }
+    elseif ($short) { Write-Host ("::error file={0}::harness {1}" -f $path, $short) }
     if ($left.Count) { Write-Host ("::error file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
-    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left) }
+    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left); Short = $short }
 }
 
 # -Report (#5295): the checks a harness printed, one for each line starting
@@ -614,6 +638,11 @@ function Checks-Of($res) {
         $how = $(if ($res.TimedOut) { 'timed out after ' + $res.Clock + ' s and was killed' } else { 'ended with exit ' + $res.Code + ' and no FAIL line' })
         $tail = @($res.Said -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 20) -join "`n"
         $checks.Add([pscustomobject]@{ What = 'the harness ' + $how; Is = 'FAIL'; Tail = $tail })
+    }
+    # Exit 0 short of its own end (#10531).
+    if ($res.PSObject.Properties['Short'] -and $res.Short) {
+        $tail = @($res.Said -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 20) -join "`n"
+        $checks.Add([pscustomobject]@{ What = 'the harness ' + $res.Short; Is = 'FAIL'; Tail = $tail })
     }
     # What it left running fails it whatever it printed (#6056).
     if ($res.PSObject.Properties['Left'] -and @($res.Left).Count) {
@@ -766,8 +795,9 @@ while ($next -lt $order.Count -or $running.Count) {
 $cpuAll = Busy-Between $cpuFirst (Read-Cpu)
 $cpuPeak = [Math]::Max($cpuPeak, $cpuAll)
 
-$failed = @($results | Where-Object { ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) -or ($_.PSObject.Properties['Left'] -and @($_.Left).Count) } | ForEach-Object {
+$failed = @($results | Where-Object { ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) -or $_.Short -or ($_.PSObject.Properties['Left'] -and @($_.Left).Count) } | ForEach-Object {
     if ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } }
+    elseif ($_.Short) { $_.Name + ' (exit 0 short of its count)' }
     else { $_.Name + ' (left ' + (@($_.Left) -join ', ') + ' running)' } })
 $failedUnjudged = @($results | Where-Object { $_.Code -ne 0 -and $notJudged -contains $_.Name } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
 Write-Host ''
