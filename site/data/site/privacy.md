@@ -70,7 +70,7 @@ marks that say a step was already done.
 
 We keep the items, spells and shouts you mark as favourites, your emote
 wheel, the buildings you can enter, your pet, the quests you finished,
-your titles and renown.
+the world event whose work you took, your titles and renown.
 
 Your purse records your last 30 changes in gold, including the amount,
 balance, time, reason and who else was involved when known. For each of
