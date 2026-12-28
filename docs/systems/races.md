@@ -56,7 +56,9 @@ Only the riekling pieces from the riekling plugin fit. A new riekling
 starts in the Riekling Belted Tunic and Riekling Footwraps, and a
 riekling Haberdasher makes those and the fur cloak.
 The riekling smith makes the fur and chief armour. Decided by Patrick on
-12 October 2026.
+12 October 2026. The fur set is novice work and the chief set master work,
+each as strong as the best a smith makes of its kind at that rank (Patrick,
+28 December 2026; [Crafting balance](crafting-balance.md)).
 
 ## Riekling skirmishing
 
