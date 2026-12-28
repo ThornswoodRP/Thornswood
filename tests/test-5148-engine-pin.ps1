@@ -435,16 +435,16 @@ Yes 'the release note is the fork pull requests'' own lines, and one with no lin
 $script:body81 = "Refs Thornswood #1649.`n`nRelease note: none"
 $n = Get-EnginePinNotes $P $H $fake
 Yes '  a fork pull request that says none adds nothing and is not named' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up." -and @($n.NoNote).Count -eq 0)
-$script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake."
+$script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake.`n`nNews area: Combat"
 $n = Get-EnginePinNotes $P $H $fake
 # #8338: the pin is one pull request with one note, in the shape every note
 # has: one title and "- " lines. A second note's headline is a title, never
 # one of the lines (#8158 at bcd68cd had two titles as "- " lines).
-Yes '  #8338: two notes make one, the first headline over every note''s own lines, no second title' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: two notes make one of every note''s own lines, titled by their area and with no headline among them; one about something else names it' ($n.ReleaseNote -eq "Changes to combat`n- The screen stays dark until the picture is up.`n- [Combat] A worn piece is never drunk by mistake." -and $n.NewsArea -eq 'Other')
 Yes '  #8338: and the pin''s note passes the rules every pull request''s note is held to' (@([Thornswood.ReleaseNotes.PrNote]::Problems("Release note: " + $n.ReleaseNote)).Count -eq 0 -and [Thornswood.ReleaseNotes.PrNote]::Read("Release note: " + $n.ReleaseNote).Text -eq $n.ReleaseNote)
 $script:body81 = "Release note: The screen stays dark`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake."
 $n = Get-EnginePinNotes $P $H $fake
-Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "Changes to the game`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
 
 # #8338: a test task ends where done-on-merge.yml and bot/pr_tasks.py end it
 # (#8127): at the pull request's own lines, and after a blank line at any line
@@ -634,6 +634,7 @@ if ($parseErrors.Count -eq 0 -and $emit.Count -eq 5) {
         $formatted -match '(?m)^No test task for #6255: nobody would notice this fix\.$' -and $formatted -match '(?m)^More to come on #7100: the server half\.$' -and
         $formatted.IndexOf('Refs #7100') -lt $formatted.IndexOf('No test task for #6255') -and $formatted.IndexOf('More to come on #7100') -lt $formatted.IndexOf('Test task for #3130'))
 }
+Yes '  the pin body names the news area under the note (#10489)' ($pin -match "\`$body\.Add\('News area: ' \+ \`$notes\.NewsArea\)")
 Yes '  the pin body writes the joined note, none, or names the fork pull requests with no line' ($pin -match "'Release note: ' \+ \`$nl\[0\]" -and $pin -match "'Release note: none'" -and $pin -match 'carry no "Release note:" line')
 Yes '  a heading ends the last Test task before the ticked parts, so the Test tasks check does not read them as steps' ($pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -gt $pin.IndexOf('foreach ($t in $notes.TestTasks)') -and $pin.IndexOf('foreach ($t in $notes.TestTasks)') -gt 0 -and $pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -lt $pin.IndexOf("`$body.Add('- [x] The live server build"))
 

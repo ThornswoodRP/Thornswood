@@ -14,8 +14,9 @@
   This reads the recipe's own steps and holds that:
     1  every plugin of another author the recipe copies from has a reading
        of its Nexus page in records\collection-permissions.json
-    2  records\asset-provenance.json's Thornswood-Last.esp entry names every
-       one of them
+    2  the list in the licence of records\asset-provenance.json's
+       Thornswood-Last.esp entry names every one of them, and no plugin the
+       recipe does not copy from (#10524)
     3  that entry does not say a plugin the recipe copies from is left out
        (Immersive Armors' perk recipes are copied, issue 4826)
 
@@ -86,6 +87,38 @@ foreach ($t in $theirs) {
 }
 
 # ---- 2 and 3: the provenance entry
+# The licence is prose with the list in it. A plugin's name there is what
+# stands between a separator and .esp, .esm or .esl. A separator is a colon, a
+# comma, or the "and" after a name. A note in brackets after a name is taken
+# out first, since it can hold commas of its own. Whole names are compared, so
+# Embers XD.esp is not found inside the name of its patch. Until #10524 this
+# looked for each source anywhere in the entry: McmRecorder.esp stayed on the
+# list after it left the collection, and Improved Eyes Skyrim.esp was missing
+# from it unseen, since another field speaks of that plugin.
+function Get-Listed([string]$licence) {
+    $list = [regex]::Replace($licence, '(?<=\.es[pml])\s\([^()]*\)', '', 'IgnoreCase')
+    foreach ($m in [regex]::Matches($list, '(?:^|[:,]\s|(?<=\.es[pml])\sand\s)\s*([^,:]*?\.es[pml])\b', 'IgnoreCase')) { $m.Groups[1].Value }
+}
+function Get-Off([string]$licence, [string[]]$sources) {
+    $listed = @(Get-Listed $licence)
+    [pscustomobject]@{
+        Missing = @($sources | Where-Object { $listed -notcontains $_ })
+        Extra   = @($listed | Where-Object { $sources -notcontains $_ })
+        # A name the reading above passed over would be a name nobody checks.
+        Unread  = [regex]::Matches($licence, '\.es[pml]\b', 'IgnoreCase').Count - $listed.Count
+    }
+}
+$three = @('Embers XD.esp', 'Embers XD - Patch - Gourmet Tables.esp', 'Water for ENB (Shades of Skyrim).esp')
+$said = 'Records (cells, quests) copied from 3 plugins, each with its page in records\x.json: Embers XD.esp, Embers XD - Patch - Gourmet Tables.esp (a note, with a comma) and Water for ENB (Shades of Skyrim).esp. More words.'
+$o = Get-Off $said $three
+Yes '2  a list that names the sources and nothing else has nothing off' ($o.Missing.Count -eq 0 -and $o.Extra.Count -eq 0 -and $o.Unread -eq 0)
+$o = Get-Off $said @($three[1], $three[2])
+Yes '2  a name too many is caught, also when a source''s name begins with the same words' (($o.Extra -join '|') -eq 'Embers XD.esp')
+$o = Get-Off $said @($three + 'Gourmet Tables.esp')
+Yes '2  a source found only inside another plugin''s name is missing' (($o.Missing -join '|') -eq 'Gourmet Tables.esp')
+$o = Get-Off ($said + ' Also Old.esp') $three
+Yes '2  a plugin named outside the list is not passed over' ($o.Unread -eq 1)
+
 $prov = Get-Content -Raw (Join-Path $Repo 'records/asset-provenance.json') | ConvertFrom-Json
 $entry = $null
 foreach ($prop in $prov.PSObject.Properties) {
@@ -96,8 +129,10 @@ foreach ($prop in $prov.PSObject.Properties) {
 Yes 'records\asset-provenance.json has a Thornswood-Last.esp entry' ($null -ne $entry)
 if ($entry) {
     $text = (@($entry.what, $entry.licence, $entry.attribution) -join ' ')
-    $missing = @($theirs | Where-Object { $text.IndexOf($_.Name, [StringComparison]::OrdinalIgnoreCase) -lt 0 } | ForEach-Object { $_.Name })
-    Yes ('2  the entry names every plugin the recipe copies from' + $(if ($missing.Count) { ' (not named: ' + ($missing -join ', ') + ')' } else { '' })) ($missing.Count -eq 0)
+    $off = Get-Off ([string]$entry.licence) @($theirs | ForEach-Object { $_.Name })
+    Yes ('2  the entry names every plugin the recipe copies from' + $(if ($off.Missing.Count) { ' (not named: ' + ($off.Missing -join ', ') + ')' } else { '' })) ($off.Missing.Count -eq 0)
+    Yes ('2  and no plugin it does not copy from' + $(if ($off.Extra.Count) { ' (named: ' + ($off.Extra -join ', ') + ')' } else { '' })) ($off.Extra.Count -eq 0)
+    Yes '2  and every plugin named in its licence is on that list' ($off.Unread -eq 0)
     Yes '3  the entry does not say nothing of Immersive Armors is in it' ($text -notmatch 'no record of Hothtrooper44_ArmorCompilation\.esp' -and $text -notmatch 'nothing of Immersive Armors')
 }
 
