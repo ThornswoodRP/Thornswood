@@ -13,7 +13,7 @@
 
   function wall(d, me, board) {
     return d.wall.length ? d.wall.map(function (n) {
-      return K.sheet(n.title || n.kind, [n.kind + ', ' + n.name + ', ' + K.day(n.at), n.taken ? ', taken by ' + n.taken : ''], [
+      return K.sheet(n.title || n.kind, [n.kind + ', ' + (n.pays ? K.number(n.pays) + ' gold, ' : '') + n.name + ', ' + K.day(n.at), n.taken ? ', taken by ' + n.taken : ''], [
         el('div', 'post', n.text), K.line(K.press('Take it down', function () {
           me.why('Take down \u201c' + (n.title || n.kind) + '\u201d in ' + board.where, 'takedown', {hold: board.hold, n: n.n, at: n.at});
         }, 'bad'), n.pid ? K.theirs(n.name, n.pid)[1] : null)]);

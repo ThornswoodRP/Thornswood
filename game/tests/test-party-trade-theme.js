@@ -161,10 +161,13 @@ function rules(css) {
   }
   return out;
 }
-const journal = load('journal');
-const JR = rules(journal.css);
-function j(sel, prop) { return (JR['#ts-journal' + sel] || {})[prop]; }
-yes('the journal\'s stylesheet is read too', !!JR['#ts-journal'] && !!JR['#ts-journal .panel']);
+/* What a section head, "nothing here" and a button look like in both windows. */
+const LOOK = {
+  ' h3': { 'font-size': 'max(12px,calc(var(--size,15px) - 2px))', 'letter-spacing': '.24em', 'text-transform': 'uppercase', color: 'var(--acc)',
+    'font-weight': 'normal', 'border-bottom': '1px solid var(--line)' },
+  ' .none': { color: 'var(--dim)', 'font-style': 'italic' },
+  ' button': { border: '1px solid var(--btnline)', background: 'var(--btn)', color: 'var(--bright)', 'letter-spacing': undefined, 'text-transform': undefined }
+};
 
 const OLD_COLOURS = [['#1b1f26', 'flat grey panel'], ['#212630', 'grey list rows'],
   ['#d9ab52', 'To Do List page\'s brass'], ['#3a424e', 'grey borders'], ['#2b313a', 'grey hairlines'],
@@ -174,6 +177,7 @@ const OLD_COLOURS = [['#1b1f26', 'flat grey panel'], ['#212630', 'grey list rows
 // ======================================================= the theme, per window
 function theme(name, ID, W, page, drawn) {
   function w(sel, prop) { return (W['#' + ID + sel] || {})[prop]; }
+  function alike(sel) { return Object.keys(LOOK[sel]).every(function (p) { return w(sel, p) === LOOK[sel][p]; }); }
   const said = 'the ' + name + ' window';
   const src = code(SRC[name]);
   const look = page.css + '\n' + drawn;   // its stylesheet and every line of markup it drew
@@ -214,17 +218,11 @@ function theme(name, ID, W, page, drawn) {
       (rounded.length ? ' (' + rounded.join('; ') + ')' : ''), rounded.length === 0);
   yes(said + ': and none in the markup it draws', !/border-radius/.test(drawn));
   yes(said + ': its section heads suit its approved layout',
-      ['font-size', 'letter-spacing', 'text-transform', 'color', 'font-weight', 'border-bottom'].every(function (p) {
-        return !!j(' h3', p) && w(' h3', p) === j(' h3', p);
-      }));
-  yes(said + ': "nothing here" reads as the journal\'s does',
-      w(' .none', 'color') === j(' .none', 'color') && w(' .none', 'font-style') === j(' .none', 'font-style'));
+      alike(' h3'));
+  yes(said + ': "nothing here" is dim and in italics', alike(' .none'));
 
   // buttons and boxes
-  yes(said + ': a button is the same as the journal\'s',
-      ['border', 'background', 'color', 'letter-spacing', 'text-transform'].every(function (p) {
-        return w(' button', p) === j(' button', p);
-      }));
+  yes(said + ': a button is the one every menu has', alike(' button'));
   const moving = Object.keys(W).filter(function (s) { return /:hover/.test(s) || W[s].transition; });
   yes(said + ': no :hover and no transitions' +
       (moving.length ? ' (' + moving.join('; ') + ')' : ''), moving.length === 0);
@@ -465,9 +463,8 @@ function loadTrade(initial) {
   yes('a late party script uses the already received friends instead of waiting',
     /Second/.test(allHtml(p.root)) && !/Waiting for the server/.test(allHtml(p.root)));
   const j = load('journal', { thornswoodSocialView: social });
-  j.win.thornswoodJournal.open();
   yes('a late journal script also consumes the already received owner view',
-    !/Waiting for the server/.test(allHtml(j.root)));
+    j.win.thornswoodJournal.friends()[0].name === 'Second');
   const accepted = { open: true, them: 'Second', pack: [], mine: [], theirs: [],
     myGold: 0, theirGold: 0, iAgreed: false, theyAgreed: false };
   const t = loadTrade({ thornswoodTradeView: accepted });

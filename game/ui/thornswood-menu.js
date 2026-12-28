@@ -197,7 +197,7 @@
     if (!has && S.shown) close('');
   }
   function embeddedApi(source) {
-    var names = {party:'thornswoodParty',ledgers:'thornswoodJournal',
+    var names = {party:'thornswoodParty',
                  help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
@@ -363,7 +363,7 @@
       }
       if (api.attachEsc(S.elBody, t.sub)) {
         currentEmbedded = {api:api,key:t.key};
-        if (t.source === 'party' || t.source === 'ledgers') net('/party refresh');
+        if (t.source === 'party') net('/party refresh');
         if (t.source === 'settings') tell('settings');
         drawFoot(); return;
       }

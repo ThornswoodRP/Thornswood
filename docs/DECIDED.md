@@ -158,6 +158,10 @@ link, and the old line goes.
 - **Only a Guard of a hold pins a wanted poster on its board, in the hold's
   name.** (q-ui-wanted-poster) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A board's posts are read only at that hold's own board. Staff alone read
+  and post on every board from anywhere, on their own page; a job taken off a
+  board is on Quests in the Esc menu.** 28 Dec 2026,
+  [#10715](https://github.com/ThornswoodRP/Thornswood/issues/10715).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
