@@ -11,6 +11,20 @@ Enchanting is not this profession. It is
 Bladebinder and casts a spell the enchanter has unlocked. The spell
 still has to be in this book.
 
+## Contents
+
+- [Who may cast](#who-may-cast)
+- [Learning a spell](#learning-a-spell)
+- [Frost](#frost)
+- [A semester](#a-semester)
+- [The College](#the-college)
+- [Magic outside the College](#magic-outside-the-college)
+- [Two rituals](#two-rituals)
+- [Two spells that work another way here](#two-spells-that-work-another-way-here)
+- [Enemy mages](#enemy-mages)
+- [What you cannot do](#what-you-cannot-do)
+- [Where this is](#where-this-is)
+
 ## Who may cast
 
 A mage casts the spells they know, in the schools they hold, up to
