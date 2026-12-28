@@ -345,6 +345,28 @@
     return 'Your party chose ' + TIER_WORD[tier] + '. Press Enter to join.';
   }
 
+  /*
+    WHO WAS TURNED AWAY, for staff (Patrick's design, 6 Dec 2026): who, at
+    which dungeon and tier, and the words they were told. The newest
+    REFUSED_KEPT since the server came up, for Staff, Content, Dungeons; the
+    server's log has every one. The same person told the same thing again
+    within REFUSED_SAME_MS is one row with a count. A member who waits for
+    their leader was not turned away.
+  */
+  var REFUSED_KEPT = 100, REFUSED_SAME_MS = 5 * 60000;
+  if (!state.refused) state.refused = [];
+  function turnedAway(actorId, ask, tier, why) {
+    var now = Date.now(), who = '', pid = profileOf(actorId);
+    var soc = g.__thornswoodSocial, way = wayInOf(ask.desc || '');
+    try { who = soc && soc.nameOfPerson ? soc.nameOfPerson(actorId) : ''; } catch (e) { who = ''; }
+    var place = way ? String(way.place.name) : nameOf(ask.building);
+    dlog(Number(actorId).toString(16), 'turned away from', place, 'tier', tier + ':', why);
+    var was = state.refused.filter(function (r) { return r.pid === pid && r.place === place && r.tier === tier && r.why === why && now - r.at < REFUSED_SAME_MS; })[0];
+    if (was) state.refused.splice(state.refused.indexOf(was), 1);
+    state.refused.unshift({ at: now, pid: pid, who: who, place: place, tier: tier, why: why, times: was ? was.times + 1 : 1 });
+    state.refused.length = Math.min(state.refused.length, REFUSED_KEPT);
+  }
+
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
     return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
@@ -577,7 +599,10 @@
     if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
-    show(actorId, view(building, actorId, '', doorDesc));
+    var shown = view(building, actorId, '', doorDesc);
+    show(actorId, shown);
+    // A door that offers no Enter turned them away already; a member waits for the leader's.
+    if (!shown.canEnter && shown.canPick) turnedAway(actorId, state.asked[actorId], shown.tier, shown.access || shown.note);
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', nameOf(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
@@ -660,7 +685,7 @@
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
-    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true, left: true };
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
@@ -775,7 +800,7 @@
         group = group.filter(function (id) {
           var shut = quests.doorRefusal(id, way.place.name, pickedTier);
           if (!shut) return true;
-          dlog(Number(id).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ': the work before it is not finished');
+          turnedAway(id, ask, pickedTier, shut);
           if (id === actorId) mineShut = shut; else toProfile(profileOf(id), shut);
           return false;
         });
@@ -789,7 +814,7 @@
       if (need && !member && group.length < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
           (group.length === 1 ? 'you are on your own' : 'only ' + group.length + ' of you are') + '. Gather your party at the door, each ready.';
-        dlog(Number(actorId).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ':', group.length, 'of', need, 'going in');
+        turnedAway(actorId, ask, pickedTier, refused);
         toProfile(profileId, refused);
         show(actorId, view(ask.building, actorId, refused));
         return true;
@@ -798,19 +823,23 @@
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
           var tier=ask.tier||current.tier;
-          if(tier===1 && l && l.canEnterManaged && group.some(id=>!l.canEnterManaged(id,cell,current.runId))){
+          var spent=tier===1 && l && l.canEnterManaged ? group.filter(id=>!l.canEnterManaged(id,cell,current.runId)) : [];
+          if(spent.length){
+            spent.forEach(id=>turnedAway(id,ask,tier,'No tier 1 runs left.'));
             show(actorId,view(ask.building,actorId,'Tier 1 is locked for a member of the party.'));return true;
           }
           var run=director.selectEntryTier(cell,tier);
           if(!run || tier===1 && l && l.reserveManaged && !l.reserveManaged(group,cell,run.id)){
+            turnedAway(actorId,ask,tier,'The selected run could not be reserved.');
             show(actorId,view(ask.building,actorId,'The selected run could not be reserved. Choose again.'));return true;
           }
         }
       }
       var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier } : null;
       group.forEach(function (id) {
-        var done = enter(id);
+        var at = state.asked[id], done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
+        if (done.line && at && !done.left) turnedAway(id, at, pickedTier, done.line);
         show(id, { open: false });
       });
       if (leadAsk) tellParty(rule.party, group, leadAsk, toProfile);
@@ -828,6 +857,7 @@
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    refused: function () { return state.refused.slice(); },
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();

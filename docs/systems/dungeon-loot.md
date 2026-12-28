@@ -99,6 +99,11 @@ cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
 Esc menu under Staff, Content, Dungeons, the built ones too.
 
+Under the list, all staff see who a dungeon's door turned away since the
+server came up, and why: too few in the party, guild work not done, a sealed
+Legend, no tier 1 runs left. It keeps the newest hundred, the search finds one
+by name, and the server's log has every one (Patrick's design, 6 December 2026).
+
 An admin may close or open any of them there, built or not (Patrick,
 27 December 2026). It happens at once, whoever is inside: what fights is gone
 or back, and nobody is moved.

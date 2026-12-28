@@ -422,6 +422,14 @@ if (block) {
   api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
   yes('G4 Enter alone at tier 4 is refused, says why, and the door stays shut',
       W.calls.length === 0 && said.length === 1 && /Tier 4 needs 3 or more people from your party going in together, and you are on your own\./.test(said[0]));
+  yes('G4b staff see who was turned away, from where, and the words', (function () {
+    const r = api.refused()[0];
+    return r && r.pid === 100 && r.tier === 4 && r.place === last().name && r.why === said[0] && r.times === 1;
+  })());
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('G4c the same again soon after is the same row, twice', api.refused()[0].times === 2 &&
+    api.refused().filter(function (r) { return r.tier === 4 && r.pid === 100; }).length === 1);
   yes('G5 somebody at the door who is not in the party is not counted', api.partyHere(ME, 0xd7) === 1);
   W.party = [100, 101, 104];
   W.actors[FRIEND].cell = WORLD; W.actors[FRIEND].pos = [6100, 0, 0];

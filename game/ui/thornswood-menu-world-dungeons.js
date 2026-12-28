@@ -5,7 +5,7 @@
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
   tiers, whether it is open, on its cooldown or waiting its turn, who is inside and how many of
-  its chests are opened. An admin starts a cooldown or opens one at once. The
+  its chests are opened, and who a door turned away and why. An admin starts a cooldown or opens one at once. The
   server sends a page of places at a time (dungeon-rest.ts, staff-world.ts).
   The dungeons staff build themselves are the next tab, Dungeon builder.
 */
@@ -37,6 +37,15 @@
     return [r.name, r.hold, tiers(r), now(r), r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', button];
   }
 
+  /* Who a dungeon's door turned away since the server came up, the newest first, and what they were told. */
+  function away(list) {
+    if (!list || !list.length) return null;
+    return [K.heading('Turned away at the door'), K.table(['When', 'Who', 'Place', 'Tier', 'Why'], list.map(function (r) {
+      return [whole('dim', K.day(r.at)), [r.who || 'No name', el('span', 'dim', ' ' + r.pid)], r.place, String(r.tier),
+        [el('span', 'dim', r.why), r.times > 1 ? whole('faint', ' ' + r.times + ' times') : null]];
+    }))];
+  }
+
   K.worldPage('dungeons', function (d, me) {
     var v = d.dungeons;
     if (!v) { K.show(K.none('The dungeons are not running on this server')); return; }
@@ -51,7 +60,7 @@
       v.off ? el('div', 'bad', 'What the server kept about its dungeons could not be read, so none of them cools down.') : null,
       K.beside({wide: 1.9, parts: [
         v.rows.length ? K.table(['Place', 'Hold', 'Tier', 'Now', 'Inside', 'Chests opened', ''], v.rows.map(function (r) { return row(r, d, me); })) : K.none(v.query ? 'Nothing by that' : 'None found yet'),
-        v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null]},
+        v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null, away(v.refused)]},
       [K.heading('Tiers'),
         K.table(['Tier', {end: true, words: 'Places'}, {end: true, words: 'A chest fills again'}], Object.keys(v.tiers).map(function (t) {
           return [t === '5' ? '5 Legend' : t, K.number(v.tiers[t]), v.chestMinutes && v.chestMinutes[t] ? minutes(v.chestMinutes[t]) : ''];
