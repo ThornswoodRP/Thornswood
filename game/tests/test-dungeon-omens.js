@@ -152,7 +152,7 @@ O().staffSet(keyOf(hall), '', 'Harmugstahl');
 O().staffSet(keyOf(hall), 'dark', 'Harmugstahl');
 w.run(2000);
 const sent = w.row(BOB).thornswoodDungeonDark;
-yes('E1 everybody\'s game is told its rooms', sent.rooms.indexOf(w.idOf(hall)) >= 0 && sent.rooms.length === CHILL.cells.length * 2 && O().isDark(hall) && !O().isDark(room));
+yes('E1 everybody\'s game is told its rooms', sent.rooms.some(function (d) { return d.toLowerCase() === hall.toLowerCase(); }) && sent.rooms.every(function (d) { return /^[0-9a-f]+:[A-Z]/.test(d); }) && sent.rooms.length === CHILL.cells.length * 2 && O().isDark(hall) && !O().isDark(room));
 const code = w.propertyDefinition('thornswoodDungeonDark').updateOwner;
 const lamp = function (id, base) { return { id: id, base: base, off: false, getFormID: function () { return id; }, isDisabled: function () { return this.off; },
   getBaseObject: function () { return { getWorldModelPath: function () { return base; } }; }, disableNoWait: function () { this.off = true; }, enableNoWait: function () { this.off = false; } }; };
@@ -161,7 +161,7 @@ for (let n = 0; n < 30; n++) { world[31].push(lamp(100 + n, '')); }
 world[31][3].off = true;
 const things = world[31].concat(world[36]);
 let at = w.idOf(hall);
-const sp = { storage: {}, Game: { getPlayer: function () { return { getParentCell: function () { return { getFormID: function () { return at; },
+const sp = { storage: {}, Game: { getModByName: function (f) { return w.idOf('1:' + f) >>> 24; }, getLightModByName: function () { return 0xffff; },  getPlayer: function () { return { getParentCell: function () { return { getFormID: function () { return at; },
   getNumRefs: function (k) { return world[k].length; }, getNthRef: function (i, k) { return world[k][i]; } }; } }; }, getFormEx: function (id) { return things.find(function (x) { return x.id === id; }); } },
   ObjectReference: { from: function (x) { return x; } } };
 const ctx = { value: sent, sp: sp, state: {} };

@@ -55329,12 +55329,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   // ------------------------------------------------------- who is in there --
   function catalogue() { return typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA || g.NPC_POPULATION_DATA || {}; }
-  /* A room's own form, from its key: the engine takes a plugin's name letter for letter, and a key is in lower case. */
-  function roomId(cell) {
+  /* A room by its plugin (#6245), from its key, which is in lower case: with the plugin's name as the load order has it. */
+  function roomDesc(cell) {
     var cut = cell.indexOf(':'), file = cell.slice(cut + 1);
     var name = (catalogue().plugins || []).filter(function (p) { return lower(p) === file; })[0];
     if (!name) throw new Error('no plugin of the load order is called ' + file);
-    return mp.getIdFromDesc(cell.slice(0, cut + 1) + name);
+    return cell.slice(0, cut + 1) + name;
   }
   /* Everything that fights, by room, as the catalogue keeps it. */
   var byRoom = null;
@@ -55528,7 +55528,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       '  if (!v || !v.rooms || !st) { return; }',
       '  var pc = sp.Game.getPlayer(), cell = pc && pc.getParentCell();',
       '  if (!cell) { return; }',
-      '  var id = cell.getFormID(), dark = v.rooms.indexOf(id) >= 0, at = st.thornswoodDark;',
+      '  var id = cell.getFormID(), told = v.rooms.join(), known = st.thornswoodDarkRooms;',
+      '  if (!known || known.told !== told) {',
+      '    var idOfDesc = ' + clientIdOfDesc() + ';',
+      '    known = st.thornswoodDarkRooms = { told: told, ids: v.rooms.map(function (d) { return idOfDesc(sp, d); }) };',
+      '  }',
+      '  var dark = known.ids.indexOf(id) >= 0, at = st.thornswoodDark;',
       '  if (!at || at.cell !== id) { at = st.thornswoodDark = { cell: id, kind: 0, i: 0 }; }',
       '  var kept = sp.storage.thornswoodDark, all = kept && typeof kept === "object" ? kept : {}, was = all[id] || [], n, ref;',
       '  if (!dark) {',
@@ -55563,7 +55568,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       Object.keys(omens).forEach(function (key) {
         if (omens[key].what === 'dark') partsOf(rest().placeFor(key)).forEach(function (rooms) { rooms.forEach(function (c) { darkRooms[c] = true; }); });
       });
-      darkNow = { rooms: Object.keys(darkRooms).sort().map(roomId) };
+      darkNow = { rooms: Object.keys(darkRooms).sort().map(roomDesc) };
       told = {};
     }
     var here = {};

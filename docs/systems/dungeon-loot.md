@@ -22,6 +22,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Three tier 1 runs](#three-tier-1-runs)
 - [By the roads](#by-the-roads)
 - [How many go in](#how-many-go-in)
+- [Places made for one person](#places-made-for-one-person)
 - [Places made for stealth](#places-made-for-stealth)
 - [How a place is found](#how-a-place-is-found)
 - [Omens](#omens)
