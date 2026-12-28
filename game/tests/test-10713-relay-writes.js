@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const game = fs.readFileSync(path.join(__dirname, '..', 'gamemode.js'), 'utf8').replace(/\r/g, '');
 function lift(signature, indent = '  ') {
   const start = game.indexOf('\n' + indent + 'function ' + signature + ' {');
@@ -17,7 +18,6 @@ function lift(signature, indent = '  ') {
 const code = [lift('markRun(id)'), lift('poll()'), lift('post(path, payload)'),
   lift('toProfile(profileId, text, channel)'), lift('say(actorId, text)', '')].join('\n');
 const pid = 71;
-const port = 7902;
 const text = 'You claim Whiterun Stables. The deed is in your pack.';
 function run(stale, busy, silent) {
   const writes = [], delivered = [], problems = [];
@@ -31,7 +31,7 @@ function run(stale, busy, silent) {
         destroy() { req.destroyed = true; },
         end(body) {
           assert.equal(options.host, '127.0.0.1');
-          assert.equal(options.port, port);
+          assert.equal(options.port, 0);
           if (options.method === 'GET') {
             assert.equal(options.path, '/commands?ack=1');
             const res = {};
@@ -48,7 +48,13 @@ function run(stale, busy, silent) {
       return req;
     }
   };
-  const ctx = { Buffer, VOICE_PORT:port, voicePort:()=>port, mp:{get:()=>pid},
+  // No socket is opened. The loopback request goes to the in-memory relay.
+  const ctx = { Buffer, VOICE_PORT: 0, voicePort:()=>0,
+    mp: standInEngine({get: (actor, key) => {
+      assert.equal(actor, 0x14);
+      assert.equal(key, 'profileId');
+      return pid;
+    }}),
     require(name) { assert.equal(name, 'http'); return relay; },
     commandsRun:{seen:Object.create(null), order:[]}, COMMANDS_RUN_KEEP:2000,
     pollSaid(){}, relayBoot(){}, log(...args){ problems.push(args.join(' ')); },
