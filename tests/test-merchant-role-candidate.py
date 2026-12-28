@@ -134,7 +134,7 @@ class CandidateTrustTests(unittest.TestCase):
         """A laid build with one tracked input (cut.json) that HEAD may change."""
         root = Path(folder)
         laid = {'cut.json': json.dumps(laid_cut).encode(), 'other.json': b'{"kept":true}',
-                candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                candidate.CATALOGUE: json.dumps({'records': {'r': 1}, 'loadOrder': [{'name': 'A.esm'}]}).encode()}
         for rel, data in laid.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_bytes(data)
@@ -155,7 +155,8 @@ class CandidateTrustTests(unittest.TestCase):
             root, manifest, git = self.pr_world(folder, {'cut': ['gold']}, {'cut': []})
             seen = []
 
-            def derive(cut, other, records):
+            def derive(cut, other, records, *, order):
+                self.assertEqual(order, [{'name': 'A.esm'}])
                 seen.append((cut, other, records))
                 if 'gold' in cut['cut']:
                     raise ValueError('An excluded item enters a public source: gold')
@@ -189,6 +190,32 @@ class CandidateTrustTests(unittest.TestCase):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
             roles.derive.assert_not_called()
 
+    def test_retired_cut_is_checked_against_the_laid_order(self):
+        # HEAD can already have removed a plugin still present in the Dev
+        # build. Never use HEAD's shorter order to excuse a missing record.
+        roles = candidate.module_at(ROOT / candidate.BUILDER, 'candidate_roles_10822')
+        data = candidate.module_at(ROOT / 'tests/test-merchant-role-data.py', 'candidate_data_10822')
+        *inputs, records = data.retired_fixture()
+        history = inputs.pop()
+        for names in (['Skyrim.esm'], ['Skyrim.esm', 'ZIA_Complete Pack.esp']):
+            with self.subTest(names=names), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                laid = dict(zip(roles.INPUTS, inputs))
+                laid[candidate.CATALOGUE] = {'records': records, 'loadOrder': [{'name': name} for name in names]}
+                manifest = {'files': {}}
+                for rel, doc in laid.items():
+                    raw = json.dumps(doc).encode()
+                    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (root / rel).write_bytes(raw)
+                    manifest['files'][rel] = hashlib.sha256(raw).hexdigest()
+                with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=[
+                        roles.RETIRED.encode(), json.dumps(history).encode()]):
+                    if len(names) == 1:
+                        self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), [roles.RETIRED])
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'Unresolved item record: 37664'):
+                            candidate.pr_sources(roles, manifest, 'a' * 40)
+
     def test_pr_sources_count_a_seam_the_laid_build_measured(self):
         # #4862: with the ore table an input, the cut list that cuts the Gold
         # Ore breakdowns derives, and only while the laid build's seams give it.
@@ -202,13 +229,13 @@ class CandidateTrustTests(unittest.TestCase):
         for seam in (True, False):
             with self.subTest(seam=seam), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
-                recipes, harvests, hunts, items, cuts, ores, records = data.fixture()
+                recipes, harvests, hunts, items, cuts, ores, history, records = data.fixture()
                 recipes['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
                 if seam:
                     ores['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [1, 2]]}}
                 laid = {rel: json.dumps(value).encode() for rel, value in
-                        zip(roles.INPUTS, (recipes, harvests, hunts, items, cuts, ores))}
-                laid[candidate.CATALOGUE] = json.dumps({'records': records}).encode()
+                        zip(roles.INPUTS, (recipes, harvests, hunts, items, cuts, ores, history))}
+                laid[candidate.CATALOGUE] = json.dumps({'records': records, 'loadOrder': [{'name': 'Skyrim.esm'}]}).encode()
                 for rel, raw in laid.items():
                     (root / rel).parent.mkdir(parents=True, exist_ok=True)
                     (root / rel).write_bytes(raw)
@@ -242,7 +269,7 @@ class CandidateTrustTests(unittest.TestCase):
             root = Path(folder)
             laid = {'game/data/cut-items.json': json.dumps(laid_cut).encode(),
                     'game/data/recipes.json': json.dumps(laid_recipes).encode(),
-                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}, 'loadOrder': [{'name': 'X.esp'}]}).encode()}
             for rel, data in laid.items():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
@@ -256,7 +283,7 @@ class CandidateTrustTests(unittest.TestCase):
                 raise AssertionError('unexpected git call ' + repr(args))
             seen = []
             roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut-items.json'),
-                                    derive=lambda recipes, cuts, records: seen.append(recipes))
+                                    derive=lambda recipes, cuts, records, *, order: seen.append(recipes))
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 candidate.pr_sources(roles, manifest, 'a' * 40)
         self.assertEqual(seen, [{'recipes': {'a:X.esp': {'owner': 'Smith', 'book': 'cut'},

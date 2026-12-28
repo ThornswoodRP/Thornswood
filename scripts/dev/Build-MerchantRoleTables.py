@@ -14,8 +14,9 @@ import struct
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
 ORES = 'game/data/ores.json'
+RETIRED = 'game/data/merchant-retired-recipes.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
-          'game/data/items.json', 'game/data/cut-items.json', ORES)
+          'game/data/items.json', 'game/data/cut-items.json', ORES, RETIRED)
 ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'SLGM', 'WEAP')
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
@@ -53,12 +54,12 @@ def pinned(stored, inputs, hashes):
 
     A catalogue built before the ore table was an input (#4862) names no hash
     for it, and was derived as if nothing were mined. It is checked that way,
-    every other input held to its hash as before. The next content build pins
-    the ore table like the rest.
+    every other input held to its hash as before. Likewise an older catalogue
+    without the recipe history (#10822) must resolve every non-recipe cut.
     """
-    if ORES in stored:
-        return inputs, hashes
-    return [*inputs[:-1], None], {name: digest for name, digest in hashes.items() if name != ORES}
+    older = {path for path in (ORES, RETIRED) if path not in stored}
+    return ([None if path in older else value for path, value in zip(INPUTS, inputs)],
+            {path: sha for path, sha in hashes.items() if path not in older})
 
 
 def source_hashes_match(stored, current):
@@ -104,11 +105,16 @@ def mined(ores):
             if any(pair[1] > 0 for pair in row.get('yield', []))}
 
 
-def record_of(records, desc, expected=None):
+def source_plugin(desc):
     match = re.fullmatch(r'([0-9a-f]{1,6}):([^:/\\]+\.(?:esm|esp|esl))', desc, re.I) if isinstance(desc, str) else None
     if (not match or not int(match[1], 16) or match[1] != format(int(match[1], 16), 'x') or
             int(match[1], 16) == 15 and match[2].lower() == 'skyrim.esm'):
         raise ValueError('Invalid static item identity or currency: ' + str(desc))
+    return match[2]
+
+
+def record_of(records, desc, expected=None):
+    source_plugin(desc)
     row = records.get(desc)
     if not isinstance(row, dict) or row.get('type') not in ITEM_TYPES:
         raise ValueError('Unresolved item record: ' + desc)
@@ -122,7 +128,33 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None):
+def retired_recipes(history, order):
+    """Write-CutItems retains decisions even after their recipe plugins leave.
+
+    collection-dropped.json covers a single revision. Use the recorded recipe
+    IDs from the removal, but only while their plugin is absent from this
+    build's measured order. A retained Dev catalogue may still load it.
+    """
+    if history is None:
+        return set()
+    if (not isinstance(history, dict) or history.get('version') != 1 or
+            not isinstance(history.get('recipes'), dict) or not history['recipes']):
+        raise ValueError('Invalid retired recipe history')
+    active = {plugin['name'].lower() for plugin in order}
+    if not active:
+        raise ValueError('Missing merchant plugin order')
+    retired = set()
+    for name, ids in history['recipes'].items():
+        if not isinstance(ids, list) or not ids or not all(isinstance(local, str) for local in ids):
+            raise ValueError('Invalid retired recipe list for ' + name)
+        for local in ids:
+            reference = local + ':' + name
+            if source_plugin(reference).lower() not in active:
+                retired.add(reference)
+    return retired
+
+
+def derive(recipes, harvests, hunts, items, cuts, ores, history, records, rewards=None, *, order=()):
     owned = recipes['recipes']
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
@@ -138,12 +170,18 @@ def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None):
     # A cut breakdown does not take away an ore a seam still gives (#4862).
     public_outputs.update(mined(ores))
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **owned}
+    retired = retired_recipes(history, order)
     excluded = set()
     for cut in cuts['items']:
         reference = cut['id']
         producer = reference in recipe_index
         if producer:
             item = recipe_index[reference]['out']
+        elif (reference in retired and reference not in records and cut['disposition'] == 'cut'
+              and cut.get('plugin') == source_plugin(reference) and type(cut.get('fires')) is bool):
+            # An archived COBJ is not a direct item. A public use of this ID
+            # would still have to resolve as a real item in add() below.
+            continue
         else:
             record_of(records, reference)
             item = reference
@@ -297,7 +335,7 @@ def generate(inputs, data, input_hashes):
                                         None if own.is_file() else source['sha256'])
         proof.append({'name': name, 'sha256': actual, 'repository': own.is_file()})
         records.update(parsed)
-    recipes, harvests, hunts, items, cuts, _ = inputs
+    recipes, harvests, hunts, items, cuts, _, _ = inputs
     needed = {item for item, _ in resources(harvests, hunts, items)}
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **recipes['recipes']}
     needed.update(row['id'] for row in cuts['items'] if row['id'] not in recipe_index)
@@ -309,7 +347,7 @@ def generate(inputs, data, input_hashes):
                   row['type'] == 'SLGM' and row['edid'].lower() in SOUL_GEMS)
     needed.update(GUILD_REWARDS)
     selected = {item: records[item] for item in sorted(needed) if item in records}
-    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS))
+    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS), order=proof)
     return {'version': 1, 'active': False, 'builtBy': 'scripts/dev/Build-MerchantRoleTables.py',
             'sources': input_hashes, 'loadOrder': proof, 'guildRewards': rewards_of(GUILD_REWARDS),
             'records': selected, 'tables': tables, 'evidence': evidence,
@@ -378,7 +416,7 @@ def main():
         if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], hashes):
             raise ValueError('Role-table source evidence is stale')
         validate_provenance(payload)
-        tables, evidence = derive(*data, payload['records'], built_rewards(payload))
+        tables, evidence = derive(*data, payload['records'], built_rewards(payload), order=payload['loadOrder'])
         if tables != payload['tables'] or evidence != payload['evidence']:
             raise ValueError('Role tables differ from their measured sources')
         if payload['counts'] != {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}:
