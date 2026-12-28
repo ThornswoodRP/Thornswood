@@ -15,10 +15,9 @@
   the same artifact for the tree it lands: its own traces joined to the map
   it started from (scripts\dev\Affected-Harnesses.js, compose). This reads
   the newest finished runs of both, newest first by when each started, and
-  from the first that is main's own (below) and still holds a gate-map
-  artifact, writes those files into <dir>, the shape scripts\dev\Run-Gate.ps1
-  and Check-Change.ps1 read. Exit 0 with a map in <dir>, 1 without, saying
-  why.
+  from the first that is main's own (below) and still holds all four files
+  together, writes them into <dir>, the shape scripts\dev\Run-Gate.ps1 and
+  Check-Change.ps1 read. Exit 0 with a map in <dir>, 1 without, saying why.
 
   WHY THE NEWEST. A pull request's change is measured from the traced tree
   to its own, so every merge between the two counts as its own change. Until
@@ -148,11 +147,21 @@ foreach ($entry in $runs) {
         $m = [IO.File]::ReadAllText((Join-Path $into 'latest.json')) | ConvertFrom-Json
         $key = [string]$m.key; $commit = [string]$m.commit
         if ($commit -notmatch '^[0-9a-f]{40}$' -or $key -notmatch ('^' + $run.id + '-\d+$')) { throw ('its latest.json names ' + $key + ' of ' + $commit + ', not this run') }
-        foreach ($f in ($key + '.map.json'), ($key + '.tree.gz')) {
-            if (-not (Test-Path -LiteralPath (Join-Path $into $f))) { throw ('it holds no ' + $f) }
+        # Before #10805 a trace could retain its final name even when the
+        # platform comparison never finished. Try the next whole map.
+        $files = @('latest.json', ($key + '.map.json'), ($key + '.tree.gz'), ($key + '.platforms.json'))
+        foreach ($f in $files) {
+            $path = Join-Path $into $f
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) { throw ('it holds no ' + $f) }
         }
-        $map = [IO.File]::ReadAllText((Join-Path $into ($key + '.map.json'))) | ConvertFrom-Json
+        $map = [IO.File]::ReadAllText((Join-Path $into ($key + '.map.json'))) | ConvertFrom-Json -AsHashtable
         if ([string]$map.commit -ne $commit) { throw ('its map is of ' + $map.commit + ', not ' + $commit) }
+        if ($map.format -ne 1 -or $map.harnesses -isnot [Collections.IDictionary] -or !$map.harnesses.Count) { throw 'its map has no traces' }
+        $platforms = [IO.File]::ReadAllText((Join-Path $into ($key + '.platforms.json'))) | ConvertFrom-Json -AsHashtable
+        if ([string]$platforms.commit -ne $commit) { throw ('its platforms file is of ' + $platforms.commit + ', not ' + $commit) }
+        if ($platforms.format -ne 1 -or $platforms.harnesses -isnot [Collections.IDictionary] -or !$platforms.harnesses.Count) {
+            throw 'its platforms file has no usable verdicts'
+        }
     } catch {
         Say ('Passed over ' + $what + ': ' + $_.Exception.Message + '.')
         Remove-Item -LiteralPath $zip, $into -Recurse -Force -ErrorAction SilentlyContinue
@@ -160,12 +169,7 @@ foreach ($entry in $runs) {
     }
     if (Test-Path -LiteralPath $Fetch) { Remove-Item -LiteralPath $Fetch -Recurse -Force }
     $null = New-Item -ItemType Directory -Force -Path $Fetch
-    foreach ($f in 'latest.json', ($key + '.map.json'), ($key + '.tree.gz')) { Copy-Item -LiteralPath (Join-Path $into $f) -Destination (Join-Path $Fetch $f) }
-    # Which harnesses Linux runs as fully as Windows (#5293), when that
-    # night's Linux run finished; without it every harness runs on Windows.
-    $pf = $key + '.platforms.json'
-    if (Test-Path -LiteralPath (Join-Path $into $pf)) { Copy-Item -LiteralPath (Join-Path $into $pf) -Destination (Join-Path $Fetch $pf) }
-    else { Say ('It holds no ' + $pf + ', so every harness runs on Windows.') }
+    foreach ($f in $files) { Copy-Item -LiteralPath (Join-Path $into $f) -Destination (Join-Path $Fetch $f) }
     Remove-Item -LiteralPath $zip, $into -Recurse -Force -ErrorAction SilentlyContinue
     Say ('The map of ' + $what + ': the gate traced on ' + $commit.Substring(0, 8) + ', read ' + $m.read + '.')
     exit 0
