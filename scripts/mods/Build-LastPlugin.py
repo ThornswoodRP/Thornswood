@@ -144,7 +144,9 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut living
+     itself, the way it holds the three chopping blocks (#495). Only a kind
+     of reference the server makes can be held that way (#10580): one it
+     never makes, a static body model for one, stops the build by name. A cut living
      actor in such a place is held off the same way (refs.heldByServer).
      A body placed dead has no server actor, so it uses the checked copy of
      the place from below, like a kept actor (#8886, #10119).
@@ -369,6 +371,21 @@ WHAT IT PUTS IN THE PLUGIN
       CreatureDialogueDragon quest) is copied with only its quest changed,
       to one that never runs (SILENT_QUEST), so the quest's roars stay. A
       topic there with both kinds of line stops the build, to be decided.
+
+  15. Frost slows by a third (#10536; Patrick, 27 Dec 2026). Odin slows
+      whoever its frost spells strike by half, through one script whose
+      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50), and a
+      frost weapon and a vampire's ice storm slow by half through Skyrim's
+      own value effect, whose number is in every enchantment and spell that
+      has it. Every winning effect with that script is copied with its
+      number changed and nothing else, and those two value effects
+      (VALUE_FROST_SLOWS) become that same script effect, with its
+      conditions after any of their own (Dawnguard's leaves dragons alone),
+      so one number holds for every frost slow. Each also ends
+      an earlier one as it lands (Dispel Effects, by their keyword
+      MagicSlow), so two blows in a row slow no more than one. The server
+      runs the script (skymp, #9919) and holds the slow on whoever was
+      struck.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -640,8 +657,10 @@ RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
 # A magic effect's DATA (#9538): its associated item (a summon's creature)
 # and its archetype, by their offsets, and the two archetypes this reads.
 MGEF_DATA_SIZE = 152
+MGEF_FLAGS = 0x00
 MGEF_ASSOCIATED = 0x08
 MGEF_ARCHETYPE = 0x40
+MGEF_ACTOR_VALUE = 0x44
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
@@ -676,6 +695,21 @@ FORM_VERSION = 44
 # than no gold, and a Story Manager event with no subject fails it as well.
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
+
+# Frost's slow (#10536), in points of a person's speed, 100 whole. The
+# script and its number on an effect (VMAD: the name's length, the name, a
+# float's type and state), the effect whose script and conditions the two
+# value effects take, and those two, as read on 27 Dec 2026.
+FROST_SLOW = -33.0
+SLOW_SCRIPT = b'ODN_Slow_Script'
+SLOW_PROPERTY = struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04'
+FROST_SLOW_MODEL = ('skyrim.esm', 0x0B729F)
+VALUE_FROST_SLOWS = {('skyrim.esm', 0x0B72A0): b'FrostSlowFFContact',
+                     ('dawnguard.esm', 0x014CC7): b'DLC1FrostSlowFFAimed'}
+VALUE_ARCHETYPES = (0, 34)
+DISPEL_EFFECTS = 0x100
+MAGIC_SLOW = ('skyrim.esm', 0x0B729E)
+SPEED_MULT = 30
 
 # A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
 # nothing (#9995).
@@ -1560,6 +1594,35 @@ def actors_held_by_server(actors, in_blocked_place):
     # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
     # step 6 checks the cell or world from below, as for kept actors.
     return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
+# What the server makes of a placed reference (WorldState::AttachEspmRecord
+# in the engine fork, #10580): furniture, an activator, a door, a container,
+# an item, and a flora or tree that gives something. Statics, movable
+# statics and the rest are left to each person's own game, so one of those
+# on the server's hold list is never made, never held off and stays in view.
+SERVER_MADE = {b'FURN', b'ACTI', b'DOOR', b'CONT', b'AMMO', b'ARMO', b'BOOK', b'INGR', b'ALCH',
+               b'SCRL', b'SLGM', b'WEAP', b'MISC', b'KEYM', b'LIGH'}
+SERVER_MADE_IF_IT_GIVES = {b'FLOR', b'TREE'}
+
+
+def server_makes(plugins, win, e):
+    """Whether the server makes the placed reference e, from its base's
+    winning record. win has to hold every type in SERVER_MADE and
+    SERVER_MADE_IF_IT_GIVES."""
+    src = plugins[e.pi]
+    name = dict(subrecords(src.data(e))).get(b'NAME')
+    if name is None or len(name) < 4:
+        return False
+    base = src.gid(struct.unpack_from('<I', name, 0)[0])
+    if any((tag, base) in win for tag in SERVER_MADE):
+        return True
+    for tag in SERVER_MADE_IF_IT_GIVES:
+        b = win.get((tag, base))
+        if b is not None:
+            gives = dict(subrecords(plugins[b.pi].data(b))).get(b'PFIG', b'')
+            return len(gives) >= 4 and struct.unpack_from('<I', gives, 0)[0] != 0
+    return False
 
 
 def kept_off(pairs):
@@ -2925,6 +2988,87 @@ def summon_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
 
 
+def slows_by_script(pairs):
+    return SLOW_SCRIPT in dict(pairs).get(b'VMAD', b'')
+
+
+def frost_slow_effects(plugins, win):
+    """Every winning magic effect that slows as frost does (#10536), sorted by
+    its id: [entry]. Those are the ones with Odin's slow script, and Skyrim's
+    and Dawnguard's own value effects."""
+    out, seen = [], set()
+    for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if tag != b'MGEF' or e.flags & DELETED:
+            continue
+        if g in VALUE_FROST_SLOWS or slows_by_script(subrecords(plugins[e.pi].data(e))):
+            out.append(e)
+            seen.add(g)
+    missing = sorted(({FROST_SLOW_MODEL} | set(VALUE_FROST_SLOWS)) - seen)
+    if missing:
+        raise SystemExit('STOP. The frost slow %x:%s is gone. Nothing was written.' % (missing[0][1], missing[0][0]))
+    return out
+
+
+def frost_slow_override(plugins, win, entry, rn, strings):
+    """The effect's winning record slowing by FROST_SLOW: its script's number
+    changed, or, for a value effect, the script given to it, with the script's
+    conditions after its own: all of them must hold (#10620: Dawnguard's own
+    leaves dragons alone). It ends an earlier slow as it lands, by their
+    keyword."""
+    src = plugins[entry.pi]
+    what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    pairs = list(subrecords(src.data(entry)))
+    if MAGIC_SLOW not in [src.gid(v) for t, b in pairs if t == b'KWDA' for v, in struct.iter_unpack('<I', b)]:
+        raise SystemExit('STOP. %s has no MagicSlow keyword to end an earlier slow by. Nothing was written.' % what)
+    lent = []
+    if not slows_by_script(pairs):
+        d = dict(pairs)
+        data = d.get(b'DATA', b'')
+        differs = []
+        name = d.get(b'EDID', b'').rstrip(b'\0')
+        if name != VALUE_FROST_SLOWS.get(src.gid(entry.fid)):
+            differs.append('its editor id is %s' % name.decode('latin-1'))
+        if b'VMAD' in d:
+            differs.append('it has a script')
+        if len(data) != MGEF_DATA_SIZE:
+            differs.append('its DATA is %d bytes' % len(data))
+        else:
+            archetype = struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0]
+            value = struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0]
+            if archetype not in VALUE_ARCHETYPES:
+                differs.append('its archetype is %d' % archetype)
+            if value != SPEED_MULT:
+                differs.append('it changes actor value %d' % value)
+        own = [b for t, b in pairs if t == b'CTDA']
+        if own and own[-1][0] & CTDA_OR:
+            differs.append('its last condition is joined to the next by OR')
+        if differs:
+            raise SystemExit('STOP. %s is not the frost slow that was read: %s. Nothing was written.'
+                             % (what, ', '.join(differs)))
+        data = bytearray(data)
+        struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
+        pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
+        model = win[(b'MGEF', FROST_SLOW_MODEL)]
+        lent = [(t, b) for t, b in copy_record(plugins[model.pi], model, rn, strings, what)
+                if t in (b'VMAD', b'CTDA', b'CIS1', b'CIS2')]
+    pairs = copy_record(src, entry, rn, strings, what, pairs)
+    if lent:
+        after = [t for t, _ in pairs].index(b'EDID') + 1
+        pairs = pairs[:after] + [p for p in lent if p[0] == b'VMAD'] + pairs[after:] + \
+            [p for p in lent if p[0] != b'VMAD']
+    out = []
+    for t, b in pairs:
+        if t == b'DATA':
+            b = struct.pack('<I', struct.unpack_from('<I', b, MGEF_FLAGS)[0] | DISPEL_EFFECTS) + b[4:]
+        if t == b'VMAD':
+            at = b.find(SLOW_PROPERTY) + len(SLOW_PROPERTY) + 1
+            if b.count(SLOW_PROPERTY) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
+                raise SystemExit('STOP. %s does not say once by how much it slows. Nothing was written.' % what)
+            b = b[:at] + struct.pack('<f', FROST_SLOW) + b[at + 4:]
+        out.append((t, b))
+    return rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(out), entry
+
+
 def riekling_ability_override(plugins, wins, rn, strings):
     entry = wins.get((b'SPEL', RIEKLING_ABILITY))
     if entry is None or entry.flags & DELETED:
@@ -3448,7 +3592,7 @@ def build(data_dir, tables_dir=None):
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF',
                             b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
-                  {b'NPC_'})
+                  {b'NPC_'} | SERVER_MADE | SERVER_MADE_IF_IT_GIVES)
     elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
@@ -3471,6 +3615,8 @@ def build(data_dir, tables_dir=None):
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
+    # 15. Frost's slows (#10536).
+    frost_slows = frost_slow_effects(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -3745,10 +3891,18 @@ def build(data_dir, tables_dir=None):
                 return True
         return False
 
+    def held_by_server(g, e, kind, server):
+        # Only one the server makes can be held off by it (#10580).
+        if not server_makes(plugins, win, e):
+            raise SystemExit('STOP. %s %s %s stands where this plugin cannot switch it off, and the '
+                             'server never makes its kind of reference, so it cannot hold it off either. '
+                             'Nothing was written.' % (plugins[e.pi].name, kind, desc_of(g, canon)))
+        server.append((g, kind))
+
     def sort_off(g, e, kind, off, rows, server):
         """Where one placed reference to switch off goes: off (switched off
         here, from the record that is copied), rows (deleted or already off,
-        left alone) or server (held off by the server)."""
+        left alone) or server (held off by the server, only one it makes)."""
         src = plugins[e.pi]
         tags = [t for t, _ in subrecords(src.data(e))]
         if e.flags & DELETED:
@@ -3763,14 +3917,14 @@ def build(data_dir, tables_dir=None):
             # switching it off here would copy that plugin's record of the
             # place, or undo its edit with the one below. The server holds
             # it off instead.
-            server.append((g, kind))
+            held_by_server(g, e, kind, server)
         elif src.name.lower() in blocked and not carries(b'REFR', g):
             if under(e, b'REFR', g) is not None:
                 off.append((g, under(e, b'REFR', g), kind))
             elif canon[g[0]].lower() in blocked:
                 # Its own, placed by it: nothing below to switch off, and its
                 # record is not copied. The server holds it off.
-                server.append((g, kind))
+                held_by_server(g, e, kind, server)
             else:
                 raise SystemExit('STOP. %s wins %s %s and no plugin below it has it. Nothing was '
                                  'written.' % (src.name, kind, desc_of(g, canon)))
@@ -4238,7 +4392,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
+                  [e for e, _, _ in hold_locs] + summons + frost_slows + [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -4268,7 +4422,8 @@ def build(data_dir, tables_dir=None):
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
-               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
+               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
+                       [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
                'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
@@ -4836,6 +4991,12 @@ def build(data_dir, tables_dir=None):
                     for e in summons],
     }
     manifest['counts']['summonsMadeScript'] = len(summons)
+    manifest['frostSlows'] = {
+        'issue': 10536, 'speed': FROST_SLOW,
+        'effects': [{'effect': desc_of(plugins[e.pi].gid(e.fid), canon), 'editorId': edid_of(plugins, e),
+                     'wonBy': plugins[e.pi].name} for e in frost_slows],
+    }
+    manifest['counts']['frostSlows'] = len(frost_slows)
     return plugin, manifest, recipe
 
 
@@ -5651,6 +5812,14 @@ def verify(data_dir, plugin_bytes, manifest):
     if left:
         fails.append('%d effects still summon a creature in the caster\'s own game: %s'
                      % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
+    # 15. Every frost slow is the one this made (#10536).
+    for entry in frost_slow_effects(source_plugins, effects):
+        fid, flags, data, _ = frost_slow_override(
+            source_plugins, effects, entry, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'MGEF'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the frost slow %s must slow by %d points'
+                         % (desc_of(source_plugins[entry.pi].gid(entry.fid), canon), -FROST_SLOW))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))

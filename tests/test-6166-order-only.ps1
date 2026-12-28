@@ -1,15 +1,18 @@
 <#
   test-6166-order-only.ps1
 
-  The box deploy agent puts a Release's gamemode and tables on dev, then has
-  the gate move dev's load order to what that Release's commit records. The
+  The box deploy agent puts a Release's gamemode and tables on dev, and until
+  #9605 then had the gate move dev's load order to what that Release's commit
+  records. The
   gate runs main as it is, and until #6166 the step ran the whole dev deploy
   there: it put main's gamemode and the committed tables over the Release's
   (build-1.3.69, 15 Nov 2026) and refused once main named a newer server
-  build than dev had just started (build-1.3.68). The step is now
+  build than dev had just started (build-1.3.68). The step became
   Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -At <the Release's
   commit>: the order and the plugins, nothing of the gamemode, and only when
-  main's records of the order are that commit's.
+  main's records of the order are that commit's. Since #9605 the agent puts
+  both in with the Release and asks the gate for neither; the line is a
+  person's to run until the verb is retired.
 
   HOW. The -At block is taken out of Deploy-DevGamemode.ps1 between its
   markers and run by a child pwsh in a scratch clone made the way the gate
@@ -18,9 +21,9 @@
   files.
 
   It proves:
-    - the files the order is made from are the same list in the script and
-      in the agent's LoadOrderPaths, and are what the box's content build
-      reads its order from, which -FromRecord writes (#6209)
+    - the script names the four files the order is made from, and they are
+      what the box's content build reads its order from, which -FromRecord
+      writes (#6209)
     - the -At block leaves the script's own folder, $Here, as it was
     - -At at the checkout's own commit, and at an older commit whose order
       files are the same as main's, goes on
@@ -34,8 +37,6 @@
       and stops nothing when the order is already in
     - with -OrderOnly it sends no plugin of ours and makes no Last plugin:
       those are the Release's, which the agent puts in (#6175)
-    - the agent sends that line with the Deployment's commit and reads the
-      answer
 #>
 $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -47,14 +48,12 @@ function Yes([string]$what, [bool]$ok) {
 $devPath = Join-Path $Repo 'scripts/deploy/Deploy-DevGamemode.ps1'
 # A Windows checkout ends lines with CRLF; the checks below read LF.
 $dev = [IO.File]::ReadAllText($devPath).Replace("`r`n", "`n")
-$agentCs = [IO.File]::ReadAllText((Join-Path $Repo 'tools/DeployAgent/Agent.cs')).Replace("`r`n", "`n")
 
-# ---- the same files in the script and the agent ---------------------------
+# ---- the files the order is made from --------------------------------------
 $block = [regex]::Match($dev, '(?s)# ==== thornswood dev order at ====(.*?)# ==== end thornswood dev order at ====').Groups[1].Value
 Yes 'Deploy-DevGamemode.ps1 has the -At block between its markers' ($block -ne '')
 $inScript = @([regex]::Match($block, '(?s)\$ThornswoodOrderInputs = @\((.*?)\)').Groups[1].Value -split "`n" | ForEach-Object { if ($_ -match "'([^']+)'") { $Matches[1] } })
-$inAgent = @([regex]::Match($agentCs, '(?s)LoadOrderPaths =\s*\[(.*?)\];').Groups[1].Value -split "`n" | ForEach-Object { if ($_ -match '"([^"]+)"') { $Matches[1] } })
-Yes ("the script's order files are the agent's LoadOrderPaths ({0})" -f ($inAgent -join ', ')) ($inAgent.Count -eq 4 -and (($inScript | Sort-Object) -join '|') -eq (($inAgent | Sort-Object) -join '|'))
+Yes ("the script names the four files the order is made from ({0})" -f ($inScript -join ', ')) ((($inScript | Sort-Object) -join '|') -eq 'records/collection-dropped.json|records/collection-plugins.json|records/collection.json|records/load-order.json')
 # #6209: they are what the box's content build reads its order from, so the
 # order the step writes is the one a Release's tables were built against.
 $contentPaths = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/ContentPaths.ps1')).Replace("`r`n", "`n")
@@ -74,7 +73,7 @@ try {
   $origin = Join-Path $scratch 'origin.git'
   & git init -q --bare -b main $origin
   & git init -q -b main $work
-  foreach ($rel in $inAgent) { Put $work $rel "first $rel" }
+  foreach ($rel in $inScript) { Put $work $rel "first $rel" }
   Put $work 'game/gamemode.js' '// one'
   G $work add -A | Out-Null; G $work commit -q -m one | Out-Null
   $one = G $work rev-parse HEAD
@@ -159,12 +158,6 @@ Yes '  and sends no plugin of ours and makes no Last: they are the Release''s, w
   $dev -match '(?s)foreach \(\$n in \$pluginNames\) \{\s*(#[^\n]*\n\s*)*if \(\$OrderOnly -and \(Test-ThornswoodRepoPlugin \$n\)\) \{\s*if \(-not \$thereSize\.ContainsKey\(\$n\)\) \{ throw [^\n]*\}\s*continue\s*\}\s*if \(\$lastWant -and \$n -ieq \$lastName\) \{' -and
   ([IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/RepoPlugins.ps1'))).Contains("`$ThornswoodRepoPlugins = @('Thornswood-Content.esp', 'Thornswood-Last.esp')"))
 Yes '  so the order files are the order''s alone, not our plugin or its recipe' (-not ($inScript -contains 'game/content/Thornswood-Content.esp') -and -not ($inScript -contains 'game/data/last-plugin.recipe'))
-
-# ---- the agent --------------------------------------------------------------
-$lo = [regex]::Match($agentCs, 'LoadOrderLine = "([^"]+)"').Groups[1].Value
-Yes "the agent's line is the order only: $lo" ($lo -eq 'Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows')
-Yes '  sent with the Deployment''s commit' ($agentCs.Contains('LoadOrderLine + " -At " + commit') -and $agentCs.Contains('var line = LoadOrderLineAt(commit);') -and $agentCs.Contains('Gate!.Run(line, '))
-Yes "  and it reads NOT THIS COMMIT'S ORDER as the words the script prints" ($agentCs.Contains('NotThisOrder = "NOT THIS COMMIT''S ORDER"') -and $dev.Contains("NOT THIS COMMIT'S ORDER: main has moved the order past"))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:passes, $script:fails)

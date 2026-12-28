@@ -113,25 +113,23 @@
       (edge ? ';clip-path:polygon(' + edge + ')' : '') + (inset ? ';box-shadow:' + inset : '') + '}';
   }
   var RULES = [
-    ['.panel', 'height:786px;flex-direction:row;gap:16px;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible'],
-    ['.wood', 'flex:1;display:flex;flex-direction:column;padding:14px;border-radius:3px;background:#302216 url(thornswood-board-wood.webp) center/cover;' +
+    ['.panel', 'flex-direction:row;gap:16px;overflow:visible'],
+    ['.wood', 'flex:1;display:flex;flex-direction:column;padding:14px;border-radius:calc(var(--round) + 4px) 3px 3px calc(var(--round) + 4px);background:#302216 url(thornswood-board-wood.webp) center/cover;' +
       'box-shadow:0 24px 60px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6)'],
     ['.ph', 'min-height:0;padding:2px 4px 12px;border-bottom:2px solid rgba(0,0,0,.45)'],
     ['h2', 'font-variant:small-caps;letter-spacing:.1em;text-shadow:0 1px 0 #000'],
     ['.ph .in', 'width:200px;background-color:rgba(0,0,0,.5)'],
     ['.planks', 'flex:1;min-height:0;overflow:auto;padding:22px 16px 26px;background:rgba(20,12,6,.3)'],
-    ['.papers', 'column-width:195px;column-gap:20px'],
-    ['.none', 'color:var(--bright);font:italic 15px/1.5 var(--head)'],
-    ['.rail', 'width:210px;flex:none;display:flex;flex-direction:column;gap:7px;overflow:auto'],
+    // As many notes across, and each as large, as fill the wood: spread() says how many.
+    ['.papers', 'columns:195px;column-gap:20px;--note:1'],
+    ['.none', 'color:var(--bright);font:italic var(--size)/1.5 var(--head)'],
+    ['.rail', 'width:226px;flex:none;display:flex;flex-direction:column;gap:7px;padding:26px 24px 24px 0;overflow:auto'],
     ['.rail>*', 'flex:none'],
-    ['.rail .btn', 'justify-content:flex-start;min-height:36px;background:rgba(18,15,11,.94);border-color:rgba(150,115,70,.45);white-space:normal;text-align:left'],
-    ['.rail .btn:hover', 'background:rgba(48,39,26,.96)'],
-    ['.rail .btn.main', 'background:var(--main);border-color:var(--mainline)'],
-    ['.rail .btn.on', 'border-color:var(--acc);color:var(--acc)'],
-    ['.rail .lbl', 'color:#cfbf9b;margin-top:8px;text-shadow:0 1px 2px #000'],
+    ['.rail .btn', 'justify-content:flex-start;min-height:36px;white-space:normal;text-align:left'],
+    ['.rail .lbl', 'margin-top:8px'],
     ['.rail em', 'font-style:normal;margin-left:auto;background:#7a2c1e;color:#f1e3c8;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700'],
-    ['.paper', 'position:relative;display:inline-block;width:100%;margin:0 0 20px;padding:22px 15px 14px;break-inside:avoid;isolation:isolate;cursor:pointer;' +
-      'color:#2e251a;font:14px/1.42 Georgia,"Palatino Linotype",serif;overflow-wrap:anywhere;transform:rotate(-.8deg);' +
+    ['.paper', 'position:relative;display:inline-block;box-sizing:border-box;width:100%;max-width:calc(400px*var(--note));margin:0 0 20px;padding:calc(22px*var(--note)) calc(15px*var(--note)) calc(14px*var(--note));break-inside:avoid;isolation:isolate;cursor:pointer;' +
+      'color:#2e251a;font:calc(max(12px,var(--size) - 1px)*var(--note))/1.42 Georgia,"Palatino Linotype",serif;overflow-wrap:anywhere;transform:rotate(-.8deg);' +
       'filter:drop-shadow(2px 4px 3px rgba(16,10,6,.66)) drop-shadow(2px 7px 7px rgba(20,11,7,.33))'],
     ['.paper:nth-child(3n)', 'transform:rotate(1deg)'],
     ['.paper:nth-child(3n+1)', 'transform:rotate(-1.2deg)'],
@@ -142,32 +140,32 @@
     ['.paper::before', 'content:"";position:absolute;top:7px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;' +
       'background:radial-gradient(circle at 32% 25%,#8d8878 5%,#524b40 38%,#302921 80%);box-shadow:1px 2px 2px rgba(54,45,27,.6);border:1px solid #42372a'],
     ['.paper .surface', 'position:absolute;inset:0;z-index:-1;pointer-events:none;background-size:100% 100%'],
-    ['.paper h4', 'margin:0 0 6px;font:bold 16px/1.25 Georgia,"Palatino Linotype",serif;color:#2a2118'],
+    ['.paper h4', 'margin:0 0 6px;font:bold calc((var(--size) + 1px)*var(--note))/1.25 Georgia,"Palatino Linotype",serif;color:#2a2118'],
     ['.paper .copy', 'margin:0;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden'],
     ['.paper .pay', 'margin-top:7px;font-weight:bold;color:#483317'],
-    ['.paper .by', 'margin-top:8px;font-style:italic;font-size:12.5px;color:#574531'],
-    ['.paper .age', 'margin-top:4px;font:12px/1.4 var(--font);color:#57472f'],
-    ['.paper .stamp', 'display:table;margin:4px 0 0 auto;transform:rotate(-7deg);color:#78382e;border:1px solid rgba(120,56,46,.6);padding:1px 5px;font:bold 12px Georgia,serif;letter-spacing:.14em'],
+    ['.paper .by', 'margin-top:8px;font-style:italic;font-size:max(12px,calc((var(--size) - 2.5px)*var(--note)));color:#574531'],
+    ['.paper .age', 'margin-top:4px;font:max(12px,calc((var(--size) - 3px)*var(--note)))/1.4 var(--font);color:#57472f'],
+    ['.paper .stamp', 'display:table;margin:4px 0 0 auto;transform:rotate(-7deg);color:#78382e;border:1px solid rgba(120,56,46,.6);padding:1px 5px;font:bold max(12px,calc((var(--size) - 3px)*var(--note))) Georgia,serif;letter-spacing:.14em'],
     ['.paper.wanted', 'text-align:center'],
-    ['.paper.wanted h4', 'font-size:23px;letter-spacing:.14em;color:#472b1f'],
-    ['.paper.wanted svg', 'display:block;width:84px;height:84px;margin:2px auto 4px'],
+    ['.paper.wanted h4', 'font-size:calc((var(--size) + 8px)*var(--note));letter-spacing:.14em;color:#472b1f'],
+    ['.paper.wanted svg', 'display:block;width:calc(84px*var(--note));height:calc(84px*var(--note));margin:2px auto 4px'],
     ['.paper.wanted .who', 'font-style:italic'],
     ['.paper.law .seal', 'display:block;width:27px;height:27px;margin:10px auto 0;border-radius:45% 52% 46% 49%;border:1px solid #59251b;' +
       'background:radial-gradient(circle at 37% 28%,#a44b38,#833c2b 60%,#512419);box-shadow:1px 2px 3px rgba(85,49,24,.53),inset 0 0 0 3px #974735'],
-    ['.paper table', 'font-size:13px'],
-    ['.paper th', 'color:#57472f;border-color:rgba(156,137,103,.5);padding:0 0 3px;letter-spacing:0;text-transform:none'],
+    ['.paper table', 'font-size:max(12px,calc((var(--size) - 2px)*var(--note)))'],
+    ['.paper th', 'white-space:nowrap;color:#57472f;border-color:rgba(156,137,103,.5);padding:0 0 3px;letter-spacing:0;text-transform:none'],
     ['.paper td', 'padding:2px 0;border:0'],
     ['.paper .r', 'padding-left:8px'],
-    // The veil goes past the box, whose own back is the board and not a panel.
-    ['.over', 'inset:-600px'],
+    // The veil goes past the box, whose own back is the board and not a panel, to every edge of the widest screen.
+    ['.over', 'inset:-100vmax'],
     ['.sheet', 'width:620px'],
     ['.sheet th', 'white-space:nowrap'],
     ['.sheet td .row', 'flex-wrap:nowrap'],
     // The paper being read: the same sheet of paper, larger and straight.
-    ['.sheet .paper', 'cursor:default;margin:0;transform:none;font-size:15px;line-height:1.55;padding:26px 22px 18px'],
+    ['.sheet .paper', 'cursor:default;max-width:none;margin:0;transform:none;--note:1;font-size:var(--size);line-height:1.55;padding:26px 22px 18px'],
     ['.sheet .paper:hover', 'filter:none'],
     ['.sheet .paper .copy', 'display:block;overflow:visible'],
-    ['.sheet .paper h4', 'font-size:19px'],
+    ['.sheet .paper h4', 'font-size:calc(var(--size) + 4px)'],
     ['.sheet textarea.in', 'min-height:150px;resize:none'],
     ['.sheet .in.full', 'width:100%'],
     ['.dial', 'width:90px;height:90px;border-radius:50%;border:2px solid var(--accline);position:relative;flex:none'],
@@ -202,6 +200,7 @@
       '<div class="rail foot" id="' + ID + '-rail"></div><div id="' + ID + '-over"></div>' +
       '<div class="said status action-status" id="' + ID + '-action-status" role="status" aria-live="polite" hidden></div></div>';
     document.body.appendChild(root);
+    if (window.ResizeObserver) { new window.ResizeObserver(spread).observe(part('wall')); }
     part('find').oninput = function () { query = String(this.value || ''); filterPapers(); };
     root.addEventListener('input', resetTakedown);
     function editBoardField(ev) { if (boardFieldError && (!boardFieldError.field || ev.target === boardFieldError.field)) clearBoardFieldError(); }
@@ -748,11 +747,28 @@
     wire();
   }
 
+  /*
+    The notes fill the wood: each as large as leaves them all in sight, up to
+    half as large again, and never more columns than there are notes.
+  */
+  var LARGEST_NOTE = 1.5, NOTE_ACROSS = 195;
+  function spread() {
+    var wall = part('wall'), papers = wall && wall.querySelector('.papers');
+    if (!papers || !wall.clientHeight) { return; }
+    var notes = papers.querySelectorAll('.paper:not([hidden])').length || 1;
+    for (var n = LARGEST_NOTE; n >= 1; n = Math.round((n - 0.1) * 10) / 10) {
+      papers.style.setProperty('--note', n);
+      papers.style.columns = Math.round(NOTE_ACROSS * n) + 'px ' + notes;
+      if (wall.scrollHeight <= wall.clientHeight) { return; }
+    }
+  }
+
   function filterPapers() {
     var want = query.toLowerCase().trim();
     Array.prototype.forEach.call(root.querySelectorAll('[data-search-paper]'), function (el) {
       el.hidden = el.getAttribute('data-search-paper').toLowerCase().indexOf(want) < 0;
     });
+    spread();
   }
 
   function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }

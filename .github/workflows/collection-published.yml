@@ -1,4 +1,4 @@
-# A publish's published collection reaches records by itself (#9937).
+# The records that follow a publish reach a pull request by themselves (#9937).
 #
 # WHY. Publish-CollectionRecord.ps1 (collection-record.yml) keeps what the
 # records follow from only in its run's collection-record artifact, and
@@ -9,17 +9,25 @@
 # record at all: revision 18's only source, artifact 17465285749 of run
 # 50861101738, goes at 10:55 AM Mountain on 4 Jan 2027. The Bots cannot carry
 # it: their brokers read an artifact only as matched lines, never into a
-# tree.
+# tree. Until 28 Dec 2026 this job made that one file alone. The records name
+# one revision between them, so after the next publish its pull request could
+# not pass until a person had moved the other nine files by hand.
 #
 # WHAT IT DOES. After each Collection record run on main that ended green,
 # and by hand for a past run ("run", its id), the job checks that run is
 # collection-record.yml's on main and green, downloads its collection-record
-# artifact with this run's own token, makes records/collection-published.json
-# from it with scripts/release/New-CollectionPublished.ps1 (the same code the
-# publish runs on its own -Out), commits that one file on main's head, and
-# opens its pull request. A run that published nothing kept no artifact, and
-# a file main already has is no pull request; both end green with nothing
-# opened. The pull request merges like any other.
+# artifact with this run's own token, moves the records to that revision with
+# scripts/release/New-PublishedRecords.ps1 (which says each file and what it
+# is made from), commits them on main's head, and opens their pull request. A
+# run that published nothing kept no artifact, and records main already has
+# are no pull request; both end green with nothing opened.
+#
+# WHO MERGES IT. Not this job, and not auto-merge: records/collection.json is
+# a file a gate verb reads, so scripts/ops/Auto-Merge.js leaves the robot's
+# change to it for Patrick's Main card. That matters here, because a push to
+# main that changes that file starts collection-record.yml, which publishes
+# any change main holds past this revision. The pull request says when there
+# is one.
 #
 # TRUST. GitHub runs a workflow_run workflow, and a dispatch on main, from
 # main's copy of this file, so no pull request edits what runs here. The
@@ -27,7 +35,7 @@
 # run. The run's own token reads only (contents and actions). The push and
 # the pull request are the pin robot's (#5256), whose key is in the
 # engine-pin environment (main only), minted in the step before the push
-# once the commit is made and held to that one file: its push and pull
+# once the commit is made and held to the records named there: its push and pull
 # request start the pull request checks, which the run's own token does not.
 # Nothing from npm or any other registry runs in this job, so it needs no
 # read-only job of its own as engine-pin.yml's make does.
@@ -55,7 +63,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   record:
-    name: Keep the published collection and open its pull request
+    name: Move the records to the published revision and open their pull request
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -95,6 +103,7 @@ jobs:
             exit 1
           }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "run=$run"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "ended=$(([DateTime]$r.updated_at).ToUniversalTime().ToString('o'))"
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'kept=yes'
 
       - name: Download what the records follow from
@@ -106,18 +115,31 @@ jobs:
           run-id: ${{ steps.run.outputs.run }}
           github-token: ${{ github.token }}
 
-      - name: Make records/collection-published.json and commit it
+      - name: Move the records to that revision and commit them
         id: make
         if: steps.run.outputs.kept == 'yes'
         shell: pwsh
         env:
           RUN: ${{ steps.run.outputs.run }}
+          ENDED: ${{ steps.run.outputs.ended }}
           FROM: ${{ runner.temp }}/collection-record
         run: |
-          ./scripts/release/New-CollectionPublished.ps1 -From $env:FROM -Out records/collection-published.json
-          if ($LASTEXITCODE -ne 0) { Write-Host '::error::New-CollectionPublished.ps1 made no record from the artifact; it says why above'; exit 1 }
-          if (-not @(git status --porcelain -- records/collection-published.json).Count) {
-            Write-Host "main already has the published collection of run $env:RUN"
+          $records = @(
+            'THIRD-PARTY.md'
+            'docs/COLLECTION-REVISIONS.md'
+            'records/collection-dropped.json'
+            'records/collection-modlist.wabbajack'
+            'records/collection-page.json'
+            'records/collection-permissions.json'
+            'records/collection-plugins.json'
+            'records/collection-published.json'
+            'records/collection.json'
+            'records/load-order.json'
+          )
+          ./scripts/release/New-PublishedRecords.ps1 -From $env:FROM -Run $env:RUN -Published $env:ENDED
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::New-PublishedRecords.ps1 could not move the records to the artifact''s revision; it says why above'; exit 1 }
+          if (-not @(git status --porcelain).Count) {
+            Write-Host "main already has the records of run $env:RUN"
             Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'changed=no'
             exit 0
           }
@@ -126,13 +148,12 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "collection-published/run-$env:RUN"
-          git add -- records/collection-published.json
-          git commit -q -m "Keep the published collection of revision $revision" -m "Made by scripts/release/New-CollectionPublished.ps1 from the collection-record artifact of run $env:RUN (collection-published.yml, #9937)."
-          if ($LASTEXITCODE -ne 0) { Write-Host '::error::the record could not be committed'; exit 1 }
-          $files = @(git diff --name-only HEAD~1 HEAD)
-          if (($files -join ',') -ne 'records/collection-published.json') { Write-Host "::error::the commit changes $($files -join ', '), not records/collection-published.json alone"; exit 1 }
+          git add --all
+          git commit -q -m "The records follow collection revision $revision" -m "Made by scripts/release/New-PublishedRecords.ps1 from the collection-record artifact of run $env:RUN (collection-published.yml, #9937)."
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::the records could not be committed'; exit 1 }
+          $other = @(git diff --name-only HEAD~1 HEAD | Where-Object { $records -cnotcontains $_ })
+          if ($LASTEXITCODE -ne 0 -or $other.Count) { Write-Host "::error::the commit changes $($other -join ', '), which is not one of the records that follow a publish"; exit 1 }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'changed=yes'
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "revision=$revision"
 
       - name: The pin robot's token
         id: app
@@ -151,16 +172,20 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           RUN: ${{ steps.run.outputs.run }}
           REVISION: ${{ steps.make.outputs.revision }}
+          WAITING: ${{ steps.make.outputs.waiting }}
         run: |
           $branch = "collection-published/run-$env:RUN"
           $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push origin "HEAD:refs/heads/$branch"
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::$branch could not be pushed; if it is there already, its pull request is the one for this run"; exit 1 }
           $body = Join-Path $env:RUNNER_TEMP 'collection-published-body.md'
+          $merge = if ($env:WAITING -eq 'yes') { "Merging this publishes on Nexus: records/collection.json already holds a change past revision $env:REVISION, and the merge starts its publish." } else { 'Merging this publishes nothing on Nexus.' }
           [IO.File]::WriteAllText($body, ((@(
-            "records/collection-published.json for revision $env:REVISION, the collection as Nexus published it, made by scripts/release/New-CollectionPublished.ps1 from the collection-record artifact of run $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN with no person carrying it (.github/workflows/collection-published.yml, #9937).",
+            "The records that follow a publish, moved to revision $env:REVISION by scripts/release/New-PublishedRecords.ps1 from the collection-record artifact of run $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN (.github/workflows/collection-published.yml, #9937).",
+            '',
+            $merge,
             '',
             'Release note: none'
           ) -join "`n") + "`n"))
-          gh pr create --repo $env:GITHUB_REPOSITORY --base main --head $branch --title "Keep the published collection of revision $env:REVISION" --body-file $body
+          gh pr create --repo $env:GITHUB_REPOSITORY --base main --head $branch --title "The records follow collection revision $env:REVISION" --body-file $body
           if ($LASTEXITCODE -ne 0) { Write-Host '::error::the pull request could not be opened'; exit 1 }

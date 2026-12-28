@@ -158,7 +158,7 @@ Yes 'every reason is plain ASCII, never says player, and leaves the full stop to
 # ---- the whole watcher, on a fake clock ---------------------------------------
 # Every probe and action test-watch-alerts.ps1 stands in for, so nothing here
 # asks the machine's own ports or ends a real task (#5898).
-$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'PostWebhook', 'DiskNow')
+$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'OldDumpProblem', 'PostWebhook', 'DiskNow')
 $alertsAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'test-watch-alerts.ps1'), [ref]$null, [ref]$null)
 $alertsFake = $alertsAst.Find({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$fake' }, $true)
 $notFaked = @(if ($alertsFake) { $alertsFake.Right.Expression.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value } | Where-Object { $fake -notcontains $_ } })
@@ -227,6 +227,7 @@ function BackupProblem($task, $folder, $hours) { return '' }
 function OffBoxProblem($file, $hours) { return '' }
 # Caddy's own certificate (#2995), which test-watch-alerts.ps1 holds; here it is fine.
 function CertProblem($url, $days) { return '' }
+function OldDumpProblem($folder, $days) { return '' }
 function DiskNow() { return @{ Free = 40GB; Size = 80GB } }
 function PostWebhook($url, $text) {
     if ($url -ne $script:goodHook) { return 'HTTP 404' }

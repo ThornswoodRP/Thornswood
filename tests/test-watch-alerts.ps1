@@ -79,7 +79,7 @@ Yes 'the watch.ps1 it writes is plain ASCII' (-not ($text -match '[^\x00-\x7F]')
 
 $fns = @{}
 foreach ($f in $inner.FindAll({ param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $fns[$f.Name] = $f }
-foreach ($n in @('Observe', 'Tell', 'Deliver', 'PostWebhook', 'WebhookUrl', 'HealthProblem', 'HowItEnded', 'BackupProblem', 'OffBoxProblem', 'ServiceProblem', 'ReadOutages', 'SaveOutages', 'TrimAlerts')) {
+foreach ($n in @('Observe', 'Tell', 'Deliver', 'PostWebhook', 'WebhookUrl', 'HealthProblem', 'HowItEnded', 'BackupProblem', 'OffBoxProblem', 'ServiceProblem', 'OldDumpProblem', 'ReadOutages', 'SaveOutages', 'TrimAlerts')) {
     Yes "$n is in the watcher" ($fns.ContainsKey($n))
 }
 if ($script:fail) { Done }
@@ -149,7 +149,7 @@ Yes '  and with link previews suppressed (flags 4)' ($hookGot -and $hookGot.flag
 
 # The watcher as it runs, without the probes that touch the world. The fakes
 # below stand in for those, and $root is a scratch folder.
-$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'PostWebhook', 'DiskNow')
+$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'OldDumpProblem', 'PostWebhook', 'DiskNow')
 $body = @()
 foreach ($s in $inner.EndBlock.Statements) {
     if ($s -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fake -contains $s.Name) { continue }
@@ -184,6 +184,7 @@ function Box([string]$name, [switch]$NoHook, [string]$Hook) {
     $script:backupWhy = ''
     $script:offboxWhy = ''
     $script:certWhy = ''
+    $script:dumpWhy = ''
     $script:runnerWhy = ''
     $script:diskPct = 50.0
     $script:hookAnswer = ''
@@ -243,6 +244,9 @@ function ServiceProblem($name) { return $script:runnerWhy }
 function BackupProblem($task, $folder, $hours) { return $script:backupWhy }
 function OffBoxProblem($file, $hours) { $script:offboxFile = $file; return $script:offboxWhy }
 function CertProblem($url, $days) { $script:certAsked = $url; return $script:certWhy }
+# Never the box's own C:\Thornswood-Dumps when this runs there: only what it was
+# asked to keep to is written down. The real one runs on a scratch folder below.
+function OldDumpProblem($folder, $days) { $script:dumpAsked = '' + $folder + ' ' + $days; return $script:dumpWhy }
 function DiskNow() { return @{ Free = 80GB * $script:diskPct / 100.0; Size = 80GB } }
 function PostWebhook($url, $text) {
     $script:hookTries++
@@ -428,6 +432,38 @@ try {
     Yes 'a task that is not there has nothing to say' ((HowItEnded 'Thornswood Dev Server') -eq '')
     Remove-Item Function:\Get-ScheduledTaskInfo
     . ([scriptblock]::Create('function HowItEnded($task) { if ($tasks.ContainsKey($task)) { return $script:world[$tasks[$task]].Ended }; return '''' }'))
+
+    # -- old crash dumps go (#4352): the real OldDumpProblem on a scratch folder --
+    $fakeDumps = ${function:OldDumpProblem}
+    $noteWas = ${function:Note}
+    . ([scriptblock]::Create($fns['OldDumpProblem'].Extent.Text))
+    $script:noted = @()
+    function Note($line) { $script:noted += $line }
+    Get-ChildItem -LiteralPath $dumps -File | Remove-Item -Force
+    $now = $script:clock
+    foreach ($d in @(@('node.exe.1.dmp', -31), @('node.exe.2.dmp', -29), @('other.exe.3.dmp', -40), @('node.exe.notes.txt', -40))) {
+        $f = Join-Path $dumps $d[0]; Set-Content -LiteralPath $f -Value 'x'; (Get-Item -LiteralPath $f).LastWriteTime = $now.AddDays($d[1])
+    }
+    Yes 'a crash dump older than 30 days is deleted, and nothing is wrong' (((OldDumpProblem $dumps 30) -eq '') -and -not (Test-Path -LiteralPath (Join-Path $dumps 'node.exe.1.dmp')))
+    Yes '  and the log says which' ($script:noted.Count -eq 1 -and $script:noted[0] -eq 'deleted the crash dump node.exe.1.dmp, older than 30 days')
+    Yes '  a younger one, and a file Windows did not write, stay' (@(Get-ChildItem -LiteralPath $dumps -File).Count -eq 3)
+    (Get-Item -LiteralPath (Join-Path $dumps 'node.exe.2.dmp')).LastWriteTime = $now.AddDays(-31)
+    function Remove-Item { [CmdletBinding()] param($LiteralPath, [switch]$Force) throw 'it is in use' }
+    $why = OldDumpProblem $dumps 30
+    Microsoft.PowerShell.Management\Remove-Item -LiteralPath Function:\Remove-Item
+    Yes '  one that will not go is said, with why' ($why -eq ('1 crash dump(s) in ' + $dumps + ' older than 30 days would not delete: node.exe.2.dmp (it is in use)'))
+    Set-Item -LiteralPath Function:\OldDumpProblem -Value $fakeDumps
+    if ($noteWas) { Set-Item -LiteralPath Function:\Note -Value $noteWas } else { Remove-Item -LiteralPath Function:\Note }
+
+    Box 'dumps'
+    Step 1
+    Yes 'every run keeps the game servers'' dumps to the 30 days the privacy page says' ($script:dumpAsked -eq 'C:\Thornswood-Dumps 30')
+    $script:dumpWhy = '1 crash dump(s) would not delete'
+    Step 3
+    Yes '  staff hear once when that fails, and nothing is restarted for it' ((Said 'Deleting old crash dumps on the VPS is failing') -eq 1 -and $script:said.Count -eq 1 -and $script:runs.Count -eq 0)
+    $script:dumpWhy = ''
+    Step 2
+    Yes '  and once when it works again' ((Said 'Deleting old crash dumps on the VPS works again') -eq 1 -and $script:said.Count -eq 2)
 
     # -- a service that flaps --------------------------------------------------
     Box 'flap'

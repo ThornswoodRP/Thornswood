@@ -2357,10 +2357,19 @@
     save took along is dropped at the next start.
   */
   function omenBody(reference) { return reference.indexOf(OMEN_BODY) === 0; }
-  function bodyKey(actorId) {
+  // What a world event says of its member's body, or null: its key and its tier.
+  function eventMember(actorId) {
+    var events = g.__thornswoodWorldEvents;
+    return events && events.bodyOf ? events.bodyOf(actorId) : null;
+  }
+
+  function bodyKey(actorId, member) {
     var omens = g.__thornswoodDungeonOmens;
     if (omens && omens.isExtra(actorId)) return OMEN_BODY + (Number(actorId) >>> 0).toString(16);
     var reference = '';
+    if (member === undefined) member = eventMember(actorId);
+    // A world event's member has no place in a plugin: its slot names it (#10494).
+    if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -2374,13 +2383,14 @@
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var dungeonTier = tierOf(deathCell);
+    var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
     if (dungeonTier) aged(rolled, dungeonTier, Math.random);
@@ -2395,7 +2405,7 @@
     }
     ledger.entries[reference] = body;
     var killer = killerId ? killerProfile(killerId) : 0;
-    if (killer) killedBy.set(reference, killer);
+    if (killer) killedBy.set(reference, { by: killer, body: actorId });
   }
 
   function onStand(actorId) {
@@ -2494,10 +2504,11 @@
     var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
     Array.from(killedBy.entries()).forEach(function (row) {
       var reference = row[0], prior = ledger.entries[reference];
-      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
-      var refrId = 0, state = null, at = null;
+      if (ours.indexOf(row[1].by) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      // The body itself, since not every key is a place in a plugin: an omen's and an event's are not.
+      var refrId = row[1].body, state = null, at = null;
       try {
-        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        if (bodyKey(refrId) !== reference) return;
         state = mp.getNpcAIState(refrId);
         at = mp.get(refrId, 'locationalData');
       } catch (e) { return; } // a body the world no longer has

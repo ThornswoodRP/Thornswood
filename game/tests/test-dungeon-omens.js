@@ -127,6 +127,7 @@ left.forEach(function (id) { w.die(id, BOB, null); });
 yes('C3 a second one\'s body lies as long as the first one\'s (' + minutes + ' minutes)', w.row(body).spawnDelay === minutes * 60);
 w.moveTo(BOB, w.row(body).worldOrCellDesc, w.row(body).pos);
 yes('C4 and holds something', L().onBody(BOB, body) === '');
+yes('C4 Gonar\'s Greed empties it for whoever killed it', /^Greed draws/.test(L().greed(BOB)) && L().onBody(BOB, body) === null);
 yes('C5 none stands now', O().standing(part) === false);
 w.moveTo(BOB, OUTSIDE, [5040, 5000, 0]);
 w.run(MIN);

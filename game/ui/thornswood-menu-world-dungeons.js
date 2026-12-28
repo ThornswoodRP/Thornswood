@@ -5,8 +5,8 @@
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
   tiers, whether it is open, on its cooldown or waiting its turn, who is inside and how many of
-  its chests are opened, its omen, and who a door turned away and why. An admin starts a cooldown, opens one at once
-  or puts an omen on it. The
+  its chests are opened, its omen, and who a door turned away and why. An
+  admin starts a cooldown, opens one at once or puts an omen on it. The
   server sends a page of places at a time (dungeon-rest.ts, staff-world.ts).
   The dungeons staff build themselves are the next tab, Dungeon builder.
 */
@@ -42,7 +42,15 @@
       ? K.pickList('Omen over ' + r.name, [['', 'None']].concat(r.omens.map(function (k) { return [k, names[k] + (omen === k && r.omen.week ? ', this week' : '')]; })), omen,
         function (k) { if (k !== omen) me.send('omen', [r.key, k]); })
       : names[omen] || '';
-    return [r.name, r.hold, tiers(r), now(r), over, r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', button];
+    // It stands under how the place is: a column of its own leaves the buttons no room.
+    var stands = now(r);
+    if (over) {
+      var omens = el('div', '');
+      omens.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px';
+      omens.append(el('span', 'dim', 'Omen'), over);
+      stands = [stands, omens];
+    }
+    return [r.name, r.hold, tiers(r), stands, r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', button];
   }
 
   /* Who a dungeon's door turned away since the server came up, the newest first, and what they were told. */
@@ -66,12 +74,12 @@
     K.show(
       K.line(el('span', 'dim', K.number(v.places) + (v.places === 1 ? ' place' : ' places') + ' with a tier' + (v.finding ? ', still looking for more' : '')), null, box),
       v.off ? el('div', 'bad', 'What the server kept about its dungeons could not be read, so none of them cools down.') : null,
-      v.rows.length ? K.table(['Place', 'Hold', 'Tier', 'Now', 'Omen', 'Inside', 'Chests opened', ''], v.rows.map(function (r) { return row(r, d, me); })) : K.none(v.query ? 'Nothing by that' : 'None found yet'),
-      v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null,
-      away(v.refused),
-      K.heading('Tiers'),
-      K.beside(K.table(['Tier', {end: true, words: 'Places'}], Object.keys(v.tiers).map(function (t) { return [t === '5' ? '5 Legend' : t, K.number(v.tiers[t])]; })),
+      K.beside({wide: 2.8, parts: [
+        v.rows.length ? K.table(['Place', 'Hold', 'Tier', 'Now', 'Inside', 'Chests opened', ''], v.rows.map(function (r) { return row(r, d, me); })) : K.none(v.query ? 'Nothing by that' : 'None found yet'),
+        v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null].concat(away(v.refused) || [])},
+      [K.heading('Tiers'),
+        K.table(['Tier', {end: true, words: 'Places'}], Object.keys(v.tiers).map(function (t) { return [t === '5' ? '5 Legend' : t, K.number(v.tiers[t])]; })),
         K.pairs([['Active now', K.number(v.active) + ' of ' + K.number(v.of) + ', Legends aside'], ['Tier 1 runs', K.number(v.runs) + ' for each character'], ['Open until', 'cleared and its end chest looted'],
-          ['With nobody inside', 'open for ' + minutes(v.activeMinutes)], ['Left uncleared', 'cools down after ' + minutes(v.leftMinutes)], ['Cooldown', minutes(v.restMinutes) + ', then its turn']])));
+          ['With nobody inside', 'open for ' + minutes(v.activeMinutes)], ['Left uncleared', 'cools down after ' + minutes(v.leftMinutes)], ['Cooldown', minutes(v.restMinutes) + ', then its turn']])]));
   });
 })();

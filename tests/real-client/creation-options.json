@@ -1,5 +1,5 @@
 {
-  "about": "Every option of character creation, in the real game (#9531, #10405, #10406, #10411). A new character, Menu Check, goes through every race, both sexes, every tab and every row of the creation menu; each row must change the character. The finished face is then read again after creation and after logging in again, with pictures of the character as other people see it, two war paints are put on at once, and Menu Check is forgotten. The slot named Adventurer is never touched. The results lines option, tab, race and look hold it all.",
+  "about": "Every option of character creation, in the real game (#9531, #10405, #10406, #10411), and the numbers over other people's heads (#10240). A new character, Menu Check, goes through every race, both sexes, every tab and every row of the creation menu; each row must change the character. The finished face is then read again after creation and after logging in again, with pictures of the character as other people see it, two war paints are put on at once, and Menu Check is forgotten. The slot named Adventurer is never touched. The results lines option, tab, race and look hold it all.",
   "minutes": 60,
   "steps": [
     {
@@ -303,6 +303,14 @@
       "label": "after rejoining",
       "task": 10405,
       "why": "nothing chosen is lost by logging in again"
+    },
+    {
+      "do": "look",
+      "what": "people",
+      "timeout": 120000,
+      "task": 10240,
+      "name": "ids",
+      "why": "the number over other people's heads, which somebody reports a stranger by: a stranger and a friend, put in front of the character as the server puts them there, each with their number under their name"
     },
     {
       "do": "look",

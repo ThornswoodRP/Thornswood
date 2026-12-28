@@ -71,8 +71,12 @@ yes('the other events stay off', rows().filter(r => r.id !== MARKARTH).every(r =
 const state = w.readPrivate('world-events.json');
 const firstKey = Object.keys(state.slots).find(k => k.indexOf(MARKARTH + '/') === 0);
 const member = parseInt(state.slots[firstKey], 16) >>> 0;
+const loot = () => w.box().__thornswoodDungeonLoot;
 // The engine asks onRespawn when the actor's time down is up (w.die runs it).
 w.die(member, 0);
+w.moveTo(ADMIN, w.row(member).worldOrCellDesc, w.row(member).pos);
+yes('its body has something on it', loot().onBody(ADMIN, member) === '' && /^You take /.test(loot().take(ADMIN, 'all', '').line));
+yes('once', loot().onBody(ADMIN, member) === null);
 w.run(5000);
 yes('a member killed is not stood up again while the event is on', row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 
@@ -81,6 +85,11 @@ yes('the server restarts', w.restart().loaded);
 w.run(30000);
 yes('the switch and the fallen member are kept over a restart',
   events().isOn(MARKARTH) && row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
+
+const second = parseInt(state.slots[Object.keys(state.slots).filter(k => k.indexOf(MARKARTH + '/') === 0)[1]], 16) >>> 0;
+w.die(second, ADMIN, null);
+w.moveTo(ADMIN, w.row(second).worldOrCellDesc, w.row(second).pos);
+yes('Gonar\'s Greed empties a member\'s body for whoever killed it', /^Greed draws/.test(loot().greed(ADMIN)) && loot().onBody(ADMIN, second) === null);
 
 yes('an admin switches Markarth off', /The event is off/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, false]))));
 w.run(5000);

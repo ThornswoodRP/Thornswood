@@ -112,8 +112,8 @@
   function view() {
     var have = Number(S.character.points) || 0;
     K.show(K.beside(
-      [K.heading('Class'), classCard(), K.heading('Profession'), professionCard()],
-      [secondaries(), changes(), have ? K.line(K.dot('gold', points(have) + ' to spend')) : null]));
+      { least: 31, parts: [K.heading('Class'), classCard(), K.heading('Profession'), professionCard()] },
+      { least: 31, parts: [secondaries(), changes(), have ? K.line(K.dot('gold', points(have) + ' to spend')) : null] }));
   }
 
   K.css('#ts-menu .choices{display:flex;flex-direction:column;gap:10px}#ts-menu .choices .chips{flex-wrap:wrap}');
