@@ -174,7 +174,8 @@ if (L && shutFn) {
   locked = true;
   yes('C: a Legend with its own door is left to its door\'s lock', baseShut('Volkihar Ruins', 0x300) === false);
   yes('C: Enter asks it for each person the party takes in, and the panel shows it',
-      /if \(baseShut\(sealedName\(ask\), actorId\)\) return \{ line: baseShutLine\(sealedName\(ask\)\), close: true \};/.test(ENTRY) &&
+      /function legendShut\(ask, actorId\) \{\n\s+var name = sealedName\(ask\)[\s\S]{0,700}?return baseShut\(name, actorId\) \? baseShutLine\(name\) : '';/.test(ENTRY) &&
+      /var shut = tier === TOP_TIER && !at\.engine \? legendShut\(ask, actorId\) : '';/.test(ENTRY) &&
       /if \(baseShut\(legendHere, actorId\)\) \{/.test(ENTRY));
 }
 
