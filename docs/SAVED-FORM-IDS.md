@@ -123,6 +123,7 @@ load order.
 | `thornswoodOwnCells` | property.ts | descriptors (the interior cells of the buildings a character may pass), since #9062 | order |
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
+| `thornswoodStorageEmptied` | property.ts | no form id (the owed row a chest was emptied for) | state |
 | `thornswoodBoxView` | property.ts | no form id | view |
 | `thornswoodOfficeView` | office.ts | no form id | view |
 | `thornswoodLogos` | office.ts | no form id | view |

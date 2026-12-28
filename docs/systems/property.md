@@ -12,12 +12,13 @@ court's, and the server does not pick a side.
 
 - [A claim](#a-claim)
 - [What nobody may hold](#what-nobody-may-hold)
-- [City entrances](#city-entrances)
+- [City entrances, palaces and jails](#city-entrances-palaces-and-jails)
 - [A jail's guards](#a-jails-guards)
 - [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [When a city falls](#when-a-city-falls)
 - [Storage](#storage)
+  - [Storage in a house](#storage-in-a-house)
 - [The deed](#the-deed)
 - [Locks and keys](#locks-and-keys)
 - [The master key](#the-master-key)
@@ -54,10 +55,9 @@ and the line says which one you hold and that the hold's steward can
 grant you this one instead. More than one comes from a steward, at the
 door (see Stewards and rent). A building a steward granted you is not
 the one you claimed, so it does not stop you claiming one of your own,
-and your own one does not stop a steward granting more. A jail building
-counts like any other, and its cells stay the hold's guards'. A deed carried through the
-door is not a claim either: whoever presents it holds the place, and
-the place counts as their own. Buildings somebody held before the rule
+and your own one does not stop a steward granting more. A deed carried
+through the door is not a claim either: whoever presents it holds the
+place, and the place counts as their own. Buildings somebody held before the rule
 stay theirs until the claim lapses or a steward evicts.
 
 The claim lapses 14 real days after the last time the holder opened one
@@ -87,15 +87,31 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
+The storage inside a building, and on its porch, is its holder's with it
+(see [Storage in a house](#storage-in-a-house)).
+
 ## What nobody may hold
 
 Nobody claims the cellar where new characters are made, or a chest in it
 (Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
-either, or a gate standing inside one. This includes the gates and storage
-in the shared Tribune at the end of Labyrinthian. Those doors offer no Claim, a
-claim sent anyway is refused, and a steward or staff cannot grant them.
+either, a gate standing in one, or storage in either (Patrick, 23 December
+2026). Those doors offer no Claim, a claim sent anyway is refused, and a
+steward or staff cannot grant them.
 
-## City entrances
+A place is a dungeon when the game marks its location as a dungeon, a sewer
+or an animal's or a dragon's lair, whether the loot table gives it a tier or
+not: the forts bandits hold, the sewers under the cities, the Midden, all of
+Labyrinthian with the Tribune at its end, Blackreach, the Soul Cairn and the
+Forgotten Vale. Outdoors, a chest on a dungeon's own ground is the dungeon's
+too. These are not dungeons, and are claimed like any building:
+
+- a working mine, such as Steamscorch Mine or Left Hand Mine;
+- a room people live or trade in, such as the miner's house at Soljund's
+  Sinkhole;
+- Pinewatch, whose claim is the cabin, and a faction's Legend once it is
+  cleared (see [A faction's base](#a-factions-base)).
+
+## City entrances, palaces and jails
 
 Only the steward of the city's hold can claim an unheld gate or door that
 takes you directly into the city. A steward can claim more than one entrance.
@@ -113,6 +129,14 @@ Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
 Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
 every room in it and every room you reach only from inside it. Raven Rock
 has none in the game's data.
+
+A hold's jail is the third (Patrick, 23 December 2026): the Dragonsreach
+Dungeon, the Castle Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna
+Mine, Falkreath Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark
+Jail. Only the steward of its hold claims it, it does not count against
+their own claim, and its cells stay the hold's guards' to lock. Somebody who
+held a jail before the rule keeps it until the claim lapses or a steward
+evicts.
 
 ## A jail's guards
 
@@ -173,9 +197,10 @@ the ground its event holds ([World events](world-events.md#what-people-had-there
 however it was got: claimed, granted by a Steward, or a faction's.
 
 - The claims end at once, so each of you is free to claim somewhere else.
-- What was in the chests of a building and in claimed storage is taken and
-  written down, item by item. A group's coffer stays the group's, behind its
-  own lock. Furniture you set down stays in the building.
+- What was in the chests of a building, its cellar's and its porch's with
+  them, and in claimed storage is taken and written down, item by item. A
+  group's coffer stays the group's, behind its own lock. Furniture you set
+  down stays in the building.
 - A notice waits in your Inbox, in the world or not. It says what you lost,
   lists every item that was in your storage there, and says to speak with
   staff to get it back.
@@ -208,9 +233,12 @@ with what is in it left in it. It is on the property page of the Esc menu with t
 days it has left, and Give it up.
 
 A character claims one storage of their own, the way they claim one
-property. These are never storage:
+property. Storage in a palace or a jail is claimed only by the steward of
+its hold, as many as they like, and none of it counts as their one
+(Patrick, 23 December 2026). These are never storage:
 
-- a chest in a building somebody holds, which is the holder's already;
+- a chest in or on the porch of a building somebody holds, which is the
+  holder's already (see [Storage in a house](#storage-in-a-house));
 - a chest in any room of a dungeon, a cave or a sewer, which is open to
   whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
   room the loot table gives a tier and every interior whose location the
@@ -218,6 +246,26 @@ property. These are never storage:
   nobody in it or not (#8614, Patrick, 10 December 2026);
 - a trade ship's or a cart stop's crate, which opens its panel;
 - a chest set down as furniture, which is the building's.
+
+### Storage in a house
+
+Whoever holds a building holds the storage that goes with it, with nothing
+more to claim (Patrick, 23 December 2026). It opens for the holder and for
+whoever has the building's key, its deed or its master key, and for nobody
+else. That is every container the world has
+
+- inside the building;
+- in a room you reach only from inside it, a cellar or an upstairs, unless
+  somebody holds that room by itself. A jail behind a barracks is the
+  steward's all the same;
+- on its porch: outdoors, within about seven metres of one of its street
+  doors, on the same level, with no other building's door nearer.
+
+If somebody had claimed one of those chests before the building was claimed,
+their claim ends then. What was in the chest goes back to them, into their
+pack, the next time they are in the world, and they are told why. A chest
+the building's new holder had claimed stays as it is, no longer locked, and
+no longer counts as their one storage.
 
 ## The deed
 
@@ -500,10 +548,11 @@ its deed or the master key cut for them, and for nobody else, whether the
 doors are locked or not: a guest let in, or anybody who walks into a house
 left unlocked, is told the chest is in a building somebody holds (#9507,
 playtest 13). A guard's way through a jail's doors does not open its
-chests. A chest somebody claimed as their own storage before the building
-was claimed stays theirs (see [Storage](#storage)), and the holder's
-bench does not draw from it. The server already owns containers. When a claim ends, the
-containers stay as they are for the next holder.
+chests. A chest somebody had claimed as their own storage goes with the building
+(see [Storage in a house](#storage-in-a-house)). What the holder takes from
+any of them is their own, and whoever else takes from one steals it (#9080).
+The server already owns containers. When a claim ends, the containers stay as
+they are for the next holder.
 
 A crafting bench in a building you hold draws from its chests (#3159,
 Patrick, 22 Oct). Every chest and barrel in the building counts,
@@ -834,6 +883,12 @@ section: `storage` in the register, keyed by the container's form by
 plugin, with `storageLine`, `storageClaim`, `storageLock` (the holder's
 lock key, #9062), `storageOpened` (the holder opening it keeps it, asked
 by `onActivate`), `giveUpCmd` and
-`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
+`unclaimFor`, which the staff block's `/unclaim` calls. `storageHouse` says
+which held building a container goes with, `houseTakesStorage` ends the
+claims on a building's storage when it is claimed or granted, and
+`storageBack` gives a chest back: the register owes what was in it
+(`owing`) and marks the chest under `emptied`, the chest gets the same mark
+as it is emptied, and `emptiedAtStart` empties one the engine never kept
+empty. `game/tests/test-10371-claim-rules.js` drives these. A farm given up is
 `giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
 it.

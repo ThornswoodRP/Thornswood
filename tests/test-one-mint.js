@@ -370,6 +370,7 @@ const WRITERS = {
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
   'rituals/spendGem': [1, 'a mage gives one filled soul gem to a ritual (#10548): writes back the pack it has just read with that one stack a gem lower, or without it; no base is added and no count grows (test-10548-rituals.js)'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
+  'property/emptyChest': [1, 'empties a chest whose things are owed back to whoever claimed it (#10371). It writes no entry'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
@@ -750,7 +751,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -772,7 +773,7 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + lift('  function oweRow(pid, entries, line) {', '\n  }\n');
   const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');

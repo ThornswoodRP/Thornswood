@@ -17,6 +17,8 @@
     F  a chest filled again after the city is free is left alone
     G  a register that cannot be written takes nothing
     H  a chest that cannot be read is left alone, and its owner is told
+    I  an inn's cellar and porch go with the inn, a chest across the street
+       does not, and one given back before a stop is not taken as well
 
   Read only, apart from its temp folders, which it removes.
 
@@ -25,7 +27,7 @@
 const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks(), yes = t.yes;
 
-const TAMRIEL = '3c:Skyrim.esm', TOWN = [-7 * 4096 + 500, -22 * 4096 + 500, 0], ROAD = [40000, 40000, 0];
+const TAMRIEL = '3c:Skyrim.esm', TOWN = [-7 * 4096 + 500, -22 * 4096 + 500, 0], ROAD = [60000, 60000, 0];
 const HOUSE = '13a73:Skyrim.esm', SHOP = '3a183:Skyrim.esm', AWAY = '115c21:WindhelmSSE.esp';
 const FELL = 'held-falkreath', IRON = 0x5ace4, SWORD = 0x12eb7, GOLD = 0xf;
 const CHEST_BASE = '1a6f3:Skyrim.esm', DOOR_BASE = '1a6f4:Skyrim.esm';
@@ -175,4 +177,35 @@ h.flip(true);
 const left = h.lost().rows.find(r => r.kind === 'property');
 yes('H1 the chest that could not be read keeps its things, the other is taken', h.items(h.far) === 7 && h.items(h.home) === 0 && left.unread === true && left.chests.length === 1);
 yes('H2 and Brenna is told to ask staff about it', /Not every chest in Lod.s House, Falkreath could be read/.test((h.notices(h.BRENNA)[0] || {}).text));
-t.done(h.w);
+h.w.done();
+
+// ---------------- I. what goes with a house: its cellar and its porch --
+// Winterhold's inn: a cellar behind it, whose only door goes up into the inn, and a street door.
+const HEARTH = '13814:Skyrim.esm', CELLAR = '5d01d:Skyrim.esm', STREET = [150000, 0, 0];
+const i = world('10494-cellar'), iw = i.w, INN_FELL = 'held-winterhold';
+iw.ref(iw.idOf('177fb:Skyrim.esm'), { base: DOOR_BASE, cell: TAMRIEL, pos: STREET });
+iw.ref(iw.idOf('1759e:Skyrim.esm'), { base: DOOR_BASE, cell: HEARTH, pos: [0, 0, 0] });
+iw.ref(iw.idOf('5d58a:Skyrim.esm'), { base: DOOR_BASE, cell: HEARTH, pos: [500, 0, 0] });
+iw.ref(iw.idOf('5d044:Skyrim.esm'), { base: DOOR_BASE, cell: CELLAR, pos: [6000, 0, 0] });
+const put = (id, cell, pos, count) => iw.ref(iw.idOf(id + ':Skyrim.esm'), { base: CHEST_BASE, cell: cell, pos: pos, inventory: { entries: [{ baseId: IRON, count: count }] } });
+const inn = { room: put('d0011', HEARTH, [100, 0, 0], 2), cellar: put('d0012', CELLAR, [6100, 0, 0], 3), back: put('d0013', HEARTH, [900, 0, 0], 4),
+  porch: put('d0014', TAMRIEL, [150200, 100, 20], 5), across: put('d0015', TAMRIEL, [150000, 2000, 0], 6) };
+const reg = iw.readPrivate('property.json');
+reg.claims = { [HEARTH]: { by: 1000, name: 'Brenna', at: Date.now(), touched: Date.now() } }; reg.storage = {};
+iw.writePrivate('property.json', reg);
+i.boot();
+const standing = iw.readPrivate('property.json'), innChests = Object.values(inn), wasIn = innChests.map(id => JSON.stringify(iw.row(id)));
+const fall = () => { iw.say(i.ADMIN, '/staffworld worldevents switch ' + encodeURIComponent(JSON.stringify([i.events().view().revision, INN_FELL, true]))); iw.run(5000); };
+fall();
+const counts = () => i.lost().rows.reduce((out, r) => out.concat(r.chests.map(x => x.entries.reduce((n, y) => n + y.count, 0))), []).sort().join(' ');
+yes('I1 the inn\'s own chests, the cellar\'s and the porch\'s are taken and written down (' + counts() + ')',
+  counts() === '2 3 4 5' && [inn.room, inn.cellar, inn.back, inn.porch].every(id => i.items(id) === 0));
+yes('I2 the chest across the street is left', i.items(inn.across) === 6);
+yes('I3 every room could be looked through', i.lost().rows.length === 1 && i.lost().rows[0].unread === false);
+// The same fall, stopped before it was written, with the inn's back chest given back to somebody just before and not kept empty.
+standing.emptied = { 'd0013:Skyrim.esm': 'given-back' };
+iw.writePrivate('property.json', standing);
+innChests.forEach((id, n) => { const row = iw.row(id); Object.keys(row).forEach(k => delete row[k]); Object.assign(row, JSON.parse(wasIn[n])); });
+yes('I4 the next start takes, and not what was given back already (' + (i.boot() && counts()) + ')', counts() === '2 3 5' && i.items(inn.back) === 0);
+yes('I5 no handler threw in any of it', iw.faults.length === 0);
+t.done(iw);
