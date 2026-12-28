@@ -5,6 +5,11 @@
   server and writes a server load order that actually lines up with the
   client's.
 
+  By default this builds the parts in game\gamemode in their listed order
+  and takes the tables in game\gamemode-tables. A local game\gamemode.js
+  is left alone. Pass -Gamemode <file> to take that file and the tables
+  beside it. -OrderOnly checks the program but writes only the order.
+
   The load order is the whole game here, so it is worth stating plainly.
 
   SkyMP turns a form id into a plugin plus a local id with plain arithmetic,
@@ -240,9 +245,8 @@ if ($Vortex) {
 # turns every one of these into a broken command the first time it does.
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-if (-not $Gamemode) { $Gamemode = Join-Path $Here '..\..\game\gamemode.js' }
-
-if (-not (Test-Path -LiteralPath $Gamemode)) { throw "not found: $Gamemode" }
+$fromParts = -not $Gamemode
+if (-not $fromParts -and -not (Test-Path -LiteralPath $Gamemode -PathType Leaf)) { throw "not found: $Gamemode" }
 
 # "server dist not found" read as a bug on any machine but the one that has
 # the fork built, which is every machine but Patrick's. It is not a bug: this
@@ -325,22 +329,57 @@ $maxOnline = Get-MostOnline
 # Deploy-DevGamemode.ps1 and Deploy-Server.ps1 (#1857): a check skipped where
 # node is missing checks nothing.
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'node is not on this machine, so gamemode.js cannot be checked before it goes live. Nothing was written.' }
-& node --check $Gamemode
-if ($LASTEXITCODE -ne 0) { throw 'gamemode.js does not parse. Nothing was written.' }
-Write-Host '  gamemode.js parses'
+$repoRoot = Split-Path -Parent (Split-Path -Parent $Here)
+try {
+    if ($fromParts) {
+        # --built joins the parts without rewriting a bundle, a part or any
+        # gamemode.js a developer may have left in the checkout (#5348).
+        $gameDir = Join-Path $repoRoot 'game'
+        $Gamemode = Join-Path ([IO.Path]::GetTempPath()) ('gamemode-' + [Guid]::NewGuid().ToString('N') + '.js')
+        & node (Join-Path $Here '..\dev\Build-Gamemode.js') --source (Join-Path $gameDir 'gamemode') --built $Gamemode
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Gamemode -PathType Leaf)) {
+            throw 'Cannot build gamemode.js from game\gamemode. Nothing was written into the build.'
+        }
+    } else {
+        $gameDir = Split-Path -Parent (Resolve-Path -LiteralPath $Gamemode).ProviderPath
+    }
+    & node --check $Gamemode
+    if ($LASTEXITCODE -ne 0) { throw 'gamemode.js does not parse. Nothing was written.' }
+    Write-Host '  gamemode.js parses'
+
+    if (-not $OrderOnly) {
+        $tablesFrom = Join-Path $gameDir 'gamemode-tables'
+        if (-not (Test-Path -LiteralPath $tablesFrom -PathType Container)) { throw "not found: $tablesFrom, the gamemode's tables. They are the box's content build and never committed (#5191): pwsh scripts\release\Get-ContentBuild.ps1 -Take lays this commit's over the checkout." }
+        # The program now comes from a temporary file. A mistaken -Dist
+        # pointing at game would overwrite the local file and then remove
+        # its own source tables when the build's tables are replaced.
+        $tablesTo = Join-Path $Dist 'gamemode-tables'
+        if ((Test-Path -LiteralPath $tablesTo) -and
+            (Resolve-Path -LiteralPath $tablesTo).ProviderPath -eq (Resolve-Path -LiteralPath $tablesFrom).ProviderPath) {
+            throw "Choose a different -Dist. $tablesTo is the source of the gamemode tables. Nothing was written."
+        }
+        Copy-Item -LiteralPath $Gamemode -Destination (Join-Path $Dist 'gamemode.js') -Force
+        $kb = [math]::Round((Get-Item (Join-Path $Dist 'gamemode.js')).Length / 1KB)
+        Write-Host "gamemode.js -> $Dist  ($kb KB)" -ForegroundColor Cyan
+
+        # Stamp the same program straight after copying, even if work below
+        # stops. For a local build the commit comparison is against its parts.
+        . (Join-Path $Here '..\release\BuildStamp.ps1')
+        $buildStamp = Save-ThornswoodBuildStamp -Gamemode $Gamemode -Channel main -RepoDir $repoRoot `
+                        -Path (Join-Path $Dist 'thornswood-build.json') -FromGamemodeParts:$fromParts
+        Write-Host ("thornswood-build.json  {0}" -f (Format-ThornswoodBuildStamp $buildStamp)) -ForegroundColor DarkGray
+    }
+} finally {
+    if ($fromParts -and $Gamemode -and (Test-Path -LiteralPath $Gamemode -PathType Leaf)) {
+        Remove-Item -LiteralPath $Gamemode -Force
+    }
+}
 
 if (-not $OrderOnly) {
-    Copy-Item -LiteralPath $Gamemode -Destination (Join-Path $Dist 'gamemode.js') -Force
-    $kb = [math]::Round((Get-Item (Join-Path $Dist 'gamemode.js')).Length / 1KB)
-    Write-Host "gamemode.js -> $Dist  ($kb KB)" -ForegroundColor Cyan
-
     # Its tables (#5191), the gamemode-tables folder beside it: the gamemode
     # reads them from the server's folder as it loads, and a load without them
     # stops. The folder in the build is made the source's whole, so a table
     # the source no longer has does not stay behind in it.
-    $tablesFrom = Join-Path (Split-Path -Parent $Gamemode) 'gamemode-tables'
-    if (-not (Test-Path -LiteralPath $tablesFrom -PathType Container)) { throw "not found: $tablesFrom, the gamemode's tables. They are the box's content build and never committed (#5191): pwsh scripts\release\Get-ContentBuild.ps1 -Take lays this commit's over the checkout." }
-    $tablesTo = Join-Path $Dist 'gamemode-tables'
     if (Test-Path -LiteralPath $tablesTo) { Remove-Item -LiteralPath $tablesTo -Recurse -Force }
     New-Item -ItemType Directory -Path $tablesTo -Force | Out-Null
     $tableCount = 0
@@ -349,16 +388,6 @@ if (-not $OrderOnly) {
         $tableCount++
     }
     Write-Host "gamemode-tables -> $Dist  ($tableCount tables)" -ForegroundColor Cyan
-
-    # What this gamemode is, written beside it, so the server can say which build it
-    # runs instead of a person hashing files to find out. Deploy-Server.ps1 carries
-    # it up with gamemode.js. Written straight after the copy and from the same
-    # source, so the two always agree even if something below stops this run. The
-    # fields and the reasons are in BuildStamp.ps1.
-    . (Join-Path $Here '..\release\BuildStamp.ps1')
-    $buildStamp = Save-ThornswoodBuildStamp -Gamemode $Gamemode -Channel main -RepoDir (Split-Path -Parent (Split-Path -Parent $Here)) `
-                    -Path (Join-Path $Dist 'thornswood-build.json')
-    Write-Host ("thornswood-build.json  {0}" -f (Format-ThornswoodBuildStamp $buildStamp)) -ForegroundColor DarkGray
 }
 
 function Read-PluginHeader([string]$path) {

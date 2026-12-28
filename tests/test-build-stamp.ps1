@@ -196,6 +196,16 @@ try {
     Put (Join-Path $devFeed 'version.json') '{ "launcherVersion": "1.2.3.4" }'
     New-Item -ItemType Directory -Force -Path $noGit | Out-Null
     Put (Join-Path $noGit 'gamemode.js') "console.log('elsewhere');`n"
+    # #5348: the local default is built from these parts. A compiler edit
+    # can leave the same output and still must not be marked clean.
+    Put (Join-Path $repo '.gitignore') "ignored.js`n"
+    Put (Join-Path $repo '.gitattributes') "game/gamemode/** text eol=lf`n"
+    Put (Join-Path $repo 'game\gamemode\order.json') '{"parts":["first.ts"]}'
+    Put (Join-Path $repo 'game\gamemode\first.ts') "const answer: number = 42;`n"
+    New-Item -ItemType Directory -Path (Join-Path $repo 'scripts\dev') | Out-Null
+    foreach ($file in 'Build-Gamemode.js', 'gamemode-source.js') {
+        Copy-Item -LiteralPath (Join-Path $RepoPath "scripts\dev\$file") -Destination (Join-Path $repo 'scripts\dev')
+    }
 
     Run-Git -C $repo init -q
     Run-Git -C $repo add -A
@@ -260,6 +270,40 @@ try {
     $o = New-ThornswoodBuildStamp -Gamemode (Join-Path $noGit 'gamemode.js') -Channel main -RepoDir $repo
     Yes 'outside the repo: the commit is still read' ($o.commit -eq $head)
     Yes 'outside the repo: whether it is at that commit is unknown, not true' ($null -eq $o.gamemodeMatchesCommit)
+    foreach ($file in 'ignored.js', 'untracked.js') {
+        $loose = Join-Path $repo $file
+        Put $loose '// explicit'
+        $stamp = New-ThornswoodBuildStamp -Gamemode $loose -Channel main -RepoDir $repo
+        Yes "$file has no committed copy to compare" ($stamp.commit -eq $head -and $null -eq $stamp.gamemodeMatchesCommit)
+    }
+
+    # Generated files are compared with the commit's own parts, regardless
+    # of the old file edited above or where the local program is written.
+    $built = Join-Path $tmp 'dist\gamemode.js'
+    $compiler = Join-Path $repo 'scripts\dev\Build-Gamemode.js'
+    & node $compiler --built $built
+    $fresh = Save-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -Path $out -FromGamemodeParts
+    Yes 'a local build from clean parts matches the committed build' ($fresh.commit -eq $head -and
+        $fresh.gamemodeMatchesCommit -eq $true -and $fresh.gamemodeSha256 -eq (Sha $built))
+    $original = [IO.File]::ReadAllText($built)
+    Put $built ($original.Replace('42', '24'))
+    $wrong = New-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -FromGamemodeParts
+    Yes 'clean sources cannot vouch for different bytes of the same size' ($wrong.gamemodeMatchesCommit -eq $false)
+    Put $built $original
+    foreach ($file in 'scripts\dev\Build-Gamemode.js', 'scripts\dev\gamemode-source.js', 'game\gamemode\first.ts') {
+        $path = Join-Path $repo $file
+        $text = [IO.File]::ReadAllText($path)
+        Put $path ($text + "// local edit`n")
+        $dirty = New-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -FromGamemodeParts
+        Yes "an edit to $file is not a clean commit even if the output still matches" ($dirty.gamemodeMatchesCommit -eq $false)
+        Put $path $text
+    }
+    Put (Join-Path $repo 'game\gamemode\extra.ts') "// not tracked`n"
+    $dirty = New-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -FromGamemodeParts
+    Yes 'an untracked part is not a clean commit' ($dirty.gamemodeMatchesCommit -eq $false)
+    Run-Git -C $repo add -- game/gamemode/extra.ts
+    $staged = New-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -FromGamemodeParts
+    Yes 'a staged part is not a clean commit either' ($staged.gamemodeMatchesCommit -eq $false)
 
     # ---- no git at all, under Stop as the deploy scripts run -----------------
     $n = $null; $threw = $false
