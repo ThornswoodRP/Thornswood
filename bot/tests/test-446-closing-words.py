@@ -19,6 +19,10 @@ It holds:
     never reaches gh when refused; a clean one, a GET of the same path and
     any other gh command go straight through; {owner}/{repo} is read from
     GH_REPO; the session setup puts the folder first on PATH once.
+  - the gh stand-in turns auto-merge on only once a run its last push
+    started is on the head commit (#10632): refused with that reason when
+    none is, or when the pull request cannot be read; sent when one is;
+    turning it off goes straight through.
 
 Offline: a stand-in gh answers from fixtures. The shell half needs bash and
 is skipped on Windows, where no cloud session runs.
@@ -110,6 +114,9 @@ if args[:1] == ['api']:
     if path.endswith('/merge'):
         print('{"merged": true}')
         sys.exit(0)
+    if path.endswith('/ccr/auto_merge'):
+        print('{"enabled": true}')
+        sys.exit(0)
     sys.stderr.write('gh: Not Found (HTTP 404)\n')
     sys.exit(1)
 print('other gh command')
@@ -136,6 +143,11 @@ for n, c in CASES.items():
     answers['repos/o/r/pulls/%d/commits?per_page=100' % n] = c['commits']
 answers['repos/o/r/issues/4'] = {'number': 4}
 answers['repos/o/r/issues/5'] = {'number': 5, 'pull_request': {}}
+# Auto-merge (#10632): 7's head has a run its push started, 8's has none yet.
+answers['repos/o/r/pulls/7'] = {'number': 7, 'head': {'sha': 'a' * 40}}
+answers['repos/o/r/pulls/8'] = {'number': 8, 'head': {'sha': 'b' * 40}}
+answers['repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('a' * 40)] = {'total_count': 3}
+answers['repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('b' * 40)] = {'total_count': 0}
 with open(fixtures, 'w') as f:
     json.dump(answers, f)
 env = dict(os.environ, FAKE_GH_LOG=log, FAKE_GH_FIXTURES=fixtures)
@@ -196,6 +208,22 @@ else:
         code, out = run(['gh', 'api', '-X', 'PUT', 'repos/{owner}/{repo}/pulls/2/merge'], env=shenv)
         yes('a merge call with no repository to read is not sent', code == 1 and 'no repository could be read' in out
             and calls() == [])
+
+        put = ['gh', 'api', '--method=PUT', 'repos/o/r/pulls/8/ccr/auto_merge', '-fmerge_method=squash']
+        code, out = run(put, env=shenv)
+        yes('auto-merge on a head commit no push check has started on is refused with that reason, and never reaches gh (#10632)',
+            code == 1 and 'no check its last push starts has begun on bbbbbbbbbbbb' in out
+            and not any(a.endswith('/ccr/auto_merge') for c in calls() for a in c))
+        put[3] = 'repos/o/r/pulls/7/ccr/auto_merge'
+        code, out = run(put, env=shenv)
+        yes('auto-merge on a head commit whose push checks have begun is sent',
+            code == 0 and put[1:] in calls()
+            and ['api', 'repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('a' * 40)] in calls())
+        code, out = run(['gh', 'api', '--method=DELETE', 'repos/o/r/pulls/8/ccr/auto_merge'], env=shenv)
+        yes('turning auto-merge off goes straight through', code == 0 and len(calls()) == 1)
+        code, out = run(['gh', 'api', '-X', 'PUT', 'repos/o/r/pulls/9/ccr/auto_merge'], env=shenv)
+        yes('auto-merge is not turned on when the pull request cannot be read', code == 1 and 'could not be read' in out
+            and not any(a.endswith('/ccr/auto_merge') for c in calls() for a in c))
 
         envfile = os.path.join(tmp, 'session.env')
         setup = os.path.join(ROOT, 'scripts', 'dev', 'Setup-CloudSession.sh')
