@@ -174,7 +174,7 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
 
 // ===================================================================== B. where it is asked
 const EV = read('game/gamemode/event-handlers.ts');
-const bodyAt = EV.indexOf('bodyLoot.onDeath(actorId)'), legendAt = EV.indexOf('legends.onDeath(actorId)');
+const bodyAt = EV.indexOf('bodyLoot.onDeath(actorId, killerId)'), legendAt = EV.indexOf('legends.onDeath(actorId)');
 yes('B: an NPC death asks the legends block, after the body roll', bodyAt > 0 && legendAt > bodyAt &&
   EV.lastIndexOf('if (npcDeath) {', legendAt) > EV.lastIndexOf('}', bodyAt - 200));
 yes('B: the legends block loads after the dungeon loot block it reads',

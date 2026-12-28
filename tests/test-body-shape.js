@@ -109,6 +109,8 @@ function server(settings, stored) {
     auditPerson: function (id) { return 'person ' + id; },
     setInterval: function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
     clearInterval: function () { },
+    // Alter Body's disguise (#10549) hears every face; test-10549-odd-spells.js has it.
+    __thornswoodDisguise: { chosen: function () { } },
     isFinite: isFinite, Number: Number, String: String, Object: Object, Array: Array, Set: Set,
   };
   ctx.globalThis = ctx;
