@@ -566,10 +566,17 @@ if ($Pick -gt 0) {
     $l = Split-For $toLinux (Get-MostShares $toLinux $LinuxShares 'Linux') 'Linux'
     Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } elseif ($left -eq 'map') { 'what the change from the map reaches' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
     $plan = [ordered]@{ of = $w.Of; whole = $whole; gate = $gate.Count; shares = $w.Parts; linux = [ordered]@{ of = $l.Of; shares = $l.Parts } }
-    # Only when a changed test helper leaves some to hold (#10734).
-    $held = [ordered]@{}
-    foreach ($n in $toLinux) { if ($script:LinuxSkips.ContainsKey($n)) { $held[$n] = @($script:LinuxSkips[$n]) } }
-    if ($held.Count) { $plan.linux.skips = $held }
+    # Only when a changed test helper leaves some to hold (#10734): for each
+    # Linux share a 1 or a 0 a harness, in its order, and the lines of those
+    # that have any. Not every name again: the plan is one environment
+    # variable, which Linux keeps to 131,072 characters, and 2,162 names
+    # took 77,797 of them on 28 Dec 2026.
+    if (@($toLinux | Where-Object { $script:LinuxSkips.ContainsKey($_) }).Count) {
+        $plan.linux.held = @(foreach ($part in $l.Parts) { -join @(foreach ($n in $part) { [int]$script:LinuxSkips.ContainsKey($n) }) })
+        $lines = [ordered]@{}
+        foreach ($n in $toLinux) { if (@($script:LinuxSkips[$n]).Where({ $_ }).Count) { $lines[$n] = @($script:LinuxSkips[$n]) } }
+        $plan.linux.skips = $lines
+    }
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
@@ -617,9 +624,15 @@ if ($Of -gt 1 -or $planText) {
         # What a Linux share holds a harness to when a test helper it can
         # load changed (#10734): its part of the plan's, in a file, for the
         # lines are too long for a command line.
-        if ($mine.PSObject.Properties['skips']) {
+        if ($mine.PSObject.Properties['held']) {
+            $marks = [string]@($mine.held)[$Shard - 1]
+            if ($marks.Length -ne $run.Count) { Write-Host ('::error::the pick''s plan marks ' + $marks.Length + ' harnesses of this share, and it has ' + $run.Count); exit 1 }
             $held = [ordered]@{}
-            foreach ($n in $run) { $p = $mine.skips.PSObject.Properties[$n]; if ($p) { $held[$n] = @($p.Value) } }
+            for ($i = 0; $i -lt $run.Count; $i++) {
+                if ($marks[$i] -ne '1') { continue }
+                $p = $mine.skips.PSObject.Properties[$run[$i]]
+                $held[$run[$i]] = @(if ($p) { $p.Value })
+            }
             if ($held.Count) {
                 $measuredFile = Join-Path $env:RUNNER_TEMP 'gate-measured-skips.json'
                 [IO.File]::WriteAllText($measuredFile, ($held | ConvertTo-Json -Compress))

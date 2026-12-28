@@ -408,6 +408,14 @@ exit 0
     $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); console.log('SKIP  no game here');"
     Yes 'a SKIP that a changed helper adds on Linux is not counted as a pass (#10734)' ($h.Share -and $h.Share.Code -eq 1 -and $h.Share.Text -match '(?m)^1 harness\(es\) failed: test-a\.js')
     Yes '  and the share names the line its measured run did not say' ($h.Share -and $h.Share.Text -match 'test-a\.js::harness said on Linux what its measured run did not: SKIP  the driver needs Windows')
+    Yes ('  the plan marks the one that loads the helper, and says only the lines it has (' + $h.Pick.Plan + ')') ($h.Pick.Plan -match '"held":\["10"\],"skips":\{"test-a\.js":\["SKIP  no game here"\]\}')
+    # One that said no SKIP when measured has no lines in the plan, and is
+    # held all the same.
+    $quietPlan = $h.Pick.Plan.Replace('"test-a.js":["SKIP  no game here"]', '')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $quietPlan
+    Yes '  one whose measured run said no SKIP is held to none' ($r.Code -eq 1 -and $r.Text -match 'measured run did not: SKIP  the driver needs Windows; SKIP  no game here')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $h.Pick.Plan.Replace('"held":["10"]', '"held":["1"]')
+    Yes '  and a plan whose marks do not fit the share stops it' ($r.Code -eq 1 -and $r.Text -match 'marks 1 harnesses of this share, and it has 2' -and $r.Text -notmatch '(?m)^--- test-')
     $h = Invoke-HelperChange "console.log('PASS  the driver ran, another way'); console.log('SKIP  no game here');"
     Yes '  a helper change that adds none passes on Linux, with the SKIP the map measured' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Text -match '(?m)^--- test-a\.js ' -and $h.Share.Text -match 'every harness passed')
     # A platforms file from before the lines were kept has nothing to hold it to.
