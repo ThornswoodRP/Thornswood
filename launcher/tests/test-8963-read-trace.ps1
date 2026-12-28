@@ -196,6 +196,9 @@ static class TraceDriver
 
     static int Main(string[] a)
     {
+        // Keep the loopback servers local even on a runner with a system
+        // proxy. The proxy case sets its own listener before the first read.
+        HttpClient.DefaultProxy = new WebProxy();
         string mode = a[0];
         if (mode == "trace")
         {
