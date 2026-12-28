@@ -118959,15 +118959,19 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       '})();'
     ].join('\n');
   }
-  function makeView(name, script) {
-    try {
-      mp.makeProperty(name, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: script, updateNeighbor: '' });
-    } catch (e) {
-      hlog('the property ' + name + " was made already, so its script is the last load's until a restart: " + e);
-    }
+  function madeAlready(name, e) {
+    hlog('the property ' + name + " was made already, so its script is the last load's until a restart: " + e);
   }
-  makeView(VIEW_PROPERTY, ownerScript());
-  makeView(WARD_PROPERTY, wardScript());
+  try {
+    mp.makeProperty(VIEW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(VIEW_PROPERTY, e); }
+  try {
+    mp.makeProperty(WARD_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: wardScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(WARD_PROPERTY, e); }
 
   g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, tick: tick,
     ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
