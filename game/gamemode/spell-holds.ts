@@ -11,14 +11,16 @@
 
   Patrick's answers, 27 Dec 2026:
   - PEOPLE HELD STILL: 3 seconds, then nobody can hold them still again for
-    30. A spell of an enemy's holds a person 2 seconds.
-  - PEOPLE AND THE MIND: calm, fear and frenzy change nothing a person does.
+    30. A spell of an enemy's holds a person 2 seconds. Rooted counts the
+    same (#10588): their feet are held, and they strike and cast as they like.
+  - PEOPLE AND THE MIND: calm, fear and frenzy change nothing a person does,
+    nor do being blinded or commanded (Dazzling Flash, Subjugate).
     They read how it feels, for as long as the spell lasts, and how they act
     on it is theirs. Turn Undead does nothing to a person, whatever they are
     (docs/systems/professions/mage/restoration.md).
   - BOSSES, and giants, mammoths and dragons: held still for a second, which
-    stops their swing. Calm, fear and frenzy fail on them, and whoever cast it
-    is told.
+    stops their swing. Calm, fear, frenzy, blindness and command fail on them,
+    and whoever cast it is told.
   - Every other enemy: whatever the spell says.
 
   - WARDS stop spells until they break, which is the engine's to do
@@ -46,12 +48,16 @@
   var VIEW_PROPERTY = 'thornswoodSpellFeel';
   var WARD_PROPERTY = 'thornswoodWardBroke';
   var TICK_MS = 1000;
-  var MOODS = ['calm', 'fear', 'frenzy'];
+  var MOODS = ['calm', 'fear', 'frenzy', 'command', 'blind'];
+  var STILL = ['frozen', 'rooted'];
   var FEELS = {
     frozen: "You can't move.",
     calm: "A calm you can't explain settles over you.",
     fear: "A terror you can't explain takes hold of you.",
-    frenzy: "A rage you can't explain takes hold of you."
+    frenzy: "A rage you can't explain takes hold of you.",
+    rooted: "Your feet won't move.",
+    blind: "A light blinds you. You can't see a thing.",
+    command: "Somebody else's will takes hold of yours."
   };
   var USUAL = { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 };
   var TOO_BIG = /(dragon(black)?race|giantrace|^c00giant|mammoth)/i;
@@ -61,7 +67,7 @@
 
   // Kept through a gamemode reload: an actor -> when what holds it is over at
   // the latest, a person -> until when nobody may hold them still again, and
-  // whose screen shows how they feel -> which of the four.
+  // whose screen shows how they feel -> which of FEELS.
   var state = g.__thornswoodSpellHoldState ||
     (g.__thornswoodSpellHoldState = { held: new Map(), safeUntil: new Map(), shown: new Map() });
   // Who a spell or a potion hides, until they have read that it is over.
@@ -126,17 +132,17 @@
 
   /** How long this may hold them, and what whoever cast it reads when it can't. */
   function allowed(targetId, causerId, kind, seconds, sourceId, now) {
-    var mood = MOODS.indexOf(kind) >= 0;
+    var mood = MOODS.indexOf(kind) >= 0, still = STILL.indexOf(kind) >= 0;
     if (isPerson(targetId)) {
       if (kind === 'fear' && turnsUndead(sourceId)) { return { seconds: 0, why: "It doesn't work on a person." }; }
-      if (kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+      if (!still) { return { seconds: seconds, why: '' }; }
       if (now < (state.safeUntil.get(targetId) || 0)) {
         return { seconds: 0, why: "They were held still a moment ago, and can't be again yet." };
       }
       var most = causerId === targetId || isPerson(causerId) ? setting('freezePerson') : setting('freezeByEnemy');
       return { seconds: Math.min(seconds, most), why: '' };
     }
-    if (!mood && kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+    if (!mood && !still) { return { seconds: seconds, why: '' }; }
     if (!isBoss(targetId) && !TOO_BIG.test(raceEdidOf(targetId))) { return { seconds: seconds, why: '' }; }
     return mood ? { seconds: 0, why: 'Its will is too strong for that spell.' }
       : { seconds: Math.min(seconds, setting('freezeBoss')), why: '' };
@@ -163,7 +169,7 @@
     state.held.set(targetId, Math.max(over, state.held.get(targetId) || 0));
     if (kind === 'invisible' && isPerson(targetId)) { state.unseen.add(targetId); }
     if (!isPerson(targetId) || !FEELS[kind]) { return; }
-    if (kind === 'frozen') { state.safeUntil.set(targetId, over + setting('freezeSafe') * 1000); }
+    if (STILL.indexOf(kind) >= 0) { state.safeUntil.set(targetId, over + setting('freezeSafe') * 1000); }
     show(targetId, kind, answer.seconds, now);
     say(targetId, FEELS[kind]);
     hlog(hex(targetId) + ' is held by ' + kind + ' for ' + answer.seconds + ' s, from ' + hex(causerId));
@@ -203,6 +209,16 @@
   }
   function heldBy(id) { var s = holdOf(id); return s ? s.spellHold : ''; }
   function heldFrom(id) { var s = holdOf(id); return s ? Number(s.spellHoldFrom) || 0 : 0; }
+
+  /*
+    What the NPC runtime does about it. Somebody blinded runs without seeing
+    where, which is what an enemy in fear does. Rooted, an enemy fights on from
+    where it stands: the engine keeps it there.
+  */
+  function npcHeldBy(id) {
+    var kind = heldBy(id);
+    return kind === 'blind' ? 'fear' : kind === 'rooted' ? '' : kind;
+  }
 
   /* A blow ends a calm early, and one mood takes another's place, so what a
      screen shows follows what the engine says. */
@@ -284,7 +300,7 @@
   g.__thornswoodNpcMagic = {
     rangeOf: function () { return 0; },
     act: function () { return 0; },
-    heldBy: heldBy,
+    heldBy: npcHeldBy,
     heldFrom: heldFrom,
     unseen: function (id) { return mp.isActorInvisible(id); }
   };
@@ -292,9 +308,9 @@
 
 /*
   A spell is about to hold somebody (SpellHoldEvent.h in the fork): whom, who
-  cast it, which of frozen, calm, fear, frenzy, rally and invisible, for how many
-  seconds, and the spell. The seconds are the target's spellHoldSeconds while
-  this runs.
+  cast it, which of frozen, rooted, calm, fear, frenzy, command, blind, rally
+  and invisible, for how many seconds, and the spell. The seconds are the
+  target's spellHoldSeconds while this runs.
 */
 mp.onSpellHold = guard('onSpellHold', function (targetId, causerId, kind, seconds, sourceId) {
   globalThis.__thornswoodSpellHolds.onHold(targetId, causerId, kind, seconds, sourceId);

@@ -133,6 +133,19 @@ function world(magic) {
   yes('  and whoever cast one is told', w.said.length === 3 && w.said.every(s => s[0] === MAGE), w.said);
 });
 {
+  // Rooted, blinded and commanded (#10588).
+  const w = world();
+  yes('a person\'s feet are held as long as Paralyze holds them, and then not for 30 seconds',
+    w.cast(OTHER, MAGE, 'rooted', 15) === 3 && w.shows(OTHER) === "Your feet won't move." && w.cast(OTHER, MAGE, 'frozen', 10, PARALYZE) === 0);
+  yes('blinded or commanded, a person reads how it feels', world().cast(OTHER, MAGE, 'blind', 10) === 10 &&
+    ['blind', 'command'].every(k => { const o = world(); o.cast(OTHER, MAGE, k, 10); return o.shows(OTHER) !== ''; }));
+  yes('neither works on a boss, whose feet are held for a second',
+    ['blind', 'command'].every(k => w.cast(BOSS, MAGE, k, 10) === 0) && w.cast(BOSS, MAGE, 'rooted', 15) === 1);
+  const heard = kind => { const o = world(); o.cast(WOLF, MAGE, kind, 10); return o.npc.heldBy(WOLF); };
+  yes('a blinded enemy runs, a commanded one is commanded and a rooted one fights on',
+    heard('blind') === 'fear' && heard('command') === 'command' && heard('rooted') === '');
+}
+{
   // The races as the load order names them.
   const names = Object.values(JSON.parse(read('game', 'gamemode-tables', 'RACES.json')).items).map(r => String(r.e || ''));
   const big = new RegExp(/var TOO_BIG = \/(.+)\/i;/.exec(source)[1], 'i');
