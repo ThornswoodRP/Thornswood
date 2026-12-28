@@ -165,7 +165,7 @@ function step(f, look, port = 'free') {
     'function Get-NetUDPEndpoint {',
     '  [CmdletBinding()] param([int]$LocalPort)',
     '  if ($env:SWAP_PORT -eq "unknown") { throw "cannot list ports" }',
-    '  [pscustomobject]@{ LocalPort = 7777 }',
+    '  if (!$LocalPort -or $LocalPort -eq 7777) { [pscustomobject]@{ LocalPort = 7777 } }',
     '  if ($env:SWAP_PORT -eq "busy") { [pscustomobject]@{ LocalPort = 7787 } }',
     '}',
     '& $env:SWAP_STEP -Server dev -Swap $env:SWAP_PAIR -Root $env:SWAP_ROOT' + (look ? ' -Look' : ''),
