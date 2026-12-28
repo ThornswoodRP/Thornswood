@@ -19534,6 +19534,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     if (piece) return false;
   }
 
+  /*
+    PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
+    whose own Skyrim script presses the next piece arrives here as the
+    presser. Everything below asks who the presser is, what they hold and
+    whether they stand close enough, which is about a person, so the press
+    is the engine's alone, as it always ended up. The engine's lock was
+    asked before this event, and a puzzle's piece is the block above.
+  */
+  let presser = '';
+  try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
+  if (presser === 'MpObjectReference') return retrievalBase ? false : undefined;
+
   // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
   const angling = globalThis.__thornswoodFishing;
   if (angling && angling.pressed(casterRefrId, refrId, baseDesc)) return false;
