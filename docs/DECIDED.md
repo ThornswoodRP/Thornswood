@@ -1281,6 +1281,12 @@ issue where the card did.
   Test-ShipLocked). Somebody new gets them after signing in, which they need
   to play anyway. 15 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **The 122 women's outfit files that only the old site feed's record holds
+  stay on thornswood.net behind sign-in, and each release reads a signed
+  list of them from its own channel, with no base part on a GitHub
+  Release.** This replaces Patrick's answer of 23 Dec 2026 on the same
+  issue. (dec_nyqgcS9DSrnrCYOg_uZ4Sg) 28 Dec 2026,
+  [#7876](https://github.com/ThornswoodRP/Thornswood/issues/7876#issuecomment-8142690157).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
