@@ -336,7 +336,7 @@ class RoleDataTests(unittest.TestCase):
         payload = roles.load(roles.OUT)
         self.assertIs(payload['active'], False)
         roles.validate_provenance(payload)
-        tables, evidence = roles.derive(*[roles.load(ROOT / name) for name in roles.INPUTS], payload['records'],
+        tables, evidence = roles.derive(*[roles.load(roles.built_from(name)) for name in roles.INPUTS], payload['records'],
                                         roles.built_rewards(payload))
         self.assertEqual(payload['tables'], tables)
         self.assertEqual(payload['evidence'], evidence)
@@ -365,6 +365,27 @@ class RoleDataTests(unittest.TestCase):
                 with self.subTest(change=change), mock.patch.object(roles, 'OUT', path), \
                         mock.patch('sys.argv', ['Build-MerchantRoleTables.py', '--check']), self.assertRaises(ValueError):
                     roles.main()
+
+    def test_a_check_reads_the_decisions_the_laid_build_was_made_from(self):
+        # #10368: a build of other inputs leaves this checkout's cut list alone
+        # (#9974), so a change to the list read as stale evidence.
+        cuts = 'game/data/cut-items.json'
+        with tempfile.TemporaryDirectory(prefix='role-data-decided-', dir=ROOT.resolve()) as folder:
+            root = pathlib.Path(folder).resolve()
+            for name in roles.INPUTS:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text('{"of":"this change"}', encoding='utf-8')
+            aside = root / 'temp/content-decided' / cuts
+            aside.parent.mkdir(parents=True)
+            aside.write_text('{"of":"the build"}', encoding='utf-8')
+            at = roles.INPUTS.index(cuts)
+            with mock.patch.object(roles, 'ROOT', root):
+                checked, hashes = roles.input_bundle(roles.built_from)
+                built, _ = roles.input_bundle()
+            self.assertEqual([row['of'] for row in checked],
+                             ['the build' if i == at else 'this change' for i in range(len(roles.INPUTS))])
+            self.assertEqual(hashes[cuts], hashlib.sha256(b'{"of":"the build"}').hexdigest())
+            self.assertEqual({row['of'] for row in built}, {'this change'}, 'a build reads its own commit')
 
     def test_source_changes_during_generation_leave_no_output(self):
         scratch = ROOT.resolve()

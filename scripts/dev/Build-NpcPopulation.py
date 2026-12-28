@@ -12,6 +12,7 @@ import argparse
 import collections
 import copy
 import csv
+import functools
 import hashlib
 import importlib.util
 import json
@@ -39,7 +40,7 @@ CITY_ANIMALS = {'chicken', 'dog', 'goat'}
 PREDATORS = {'wolf', 'bear', 'sabre-cat'}
 ENEMY_FACTIONS = re.compile(r'bandit|forsworn|warlock|necromancer|vampire|draugr|skeleton|'
                             r'falmer|hagraven|werewolf|dwarven|dragon|giant|riekling|'
-                            r'hostile|daedra|thalmor', re.I)
+                            r'hostile|daedra|dremora|thalmor', re.I)
 # The game's test worldspaces and interiors, and the interiors it keeps actors
 # in until a script moves them (CWTestHold, WerewolfPreload, DLC2HoldingCellBard;
 # #2067). Only worldspaces and interiors: Tamriel, Blackreach, the Soul Cairn and
@@ -79,7 +80,8 @@ TRADER_RETURN_MINUTES = 360
 # takes the same step again ("Use a similar scaling"): 49, 5 to 7 a chamber. A
 # Skyrim room holds several chambers, so the cap is the place's (each copy's
 # its own) and assign_caps shares it over the rooms by how many enemies Skyrim
-# put in each. The cap only cuts: a place keeps no more than Skyrim placed.
+# put in each. The cap only cuts: what a small place lacks is placed by the
+# content build (game/data/dungeon-added.json, #10368) and counts here too.
 TIERS = {1: {'cap': 14, 'returnMinutes': 30}, 2: {'cap': 28, 'returnMinutes': 45},
          3: {'cap': 35, 'returnMinutes': 60}, 4: {'cap': 42, 'returnMinutes': 90},
          5: {'cap': 49, 'returnMinutes': 120}}
@@ -98,11 +100,6 @@ EARLY_ENCOUNTER = {
     ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
     ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
 }
-# Redbelly's entrance, descent and lower chamber each keep one ordinary
-# frostbite spider. The two large spiders and the extra in the lower chamber
-# crowded the route used by novice miners (#8588).
-REDBELLY_MINE = '1382e:Skyrim.esm'
-REDBELLY_REMOVED = {'d53ff:Skyrim.esm', 'd5400:Skyrim.esm', 'd5402:Skyrim.esm'}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -110,14 +107,14 @@ Bear|Betty Netch|Blackblood Marauder|Blood Horker|Bloodstarved Fledgling|Boneman
 Bristleback|Bull Netch|Burnt Spriggan|Cave Bear|Cave Troll|Chaurus|Chaurus Hunter Fledgling|
 Chaurus Reaper|Chicken|Corrupted Shade|Corsair|Cow|Cultist|Dark Brotherhood Assassin|
 Death Hound|Deer|Dog|Dragon|Dragon Cultist|Dragon Priest|Draugr|Draugr Overlord|
-Draugr Thrall|Draugr Wight|Dwarven Centurion|Dwarven Centurion Master|Dwarven Sphere|
+Draugr Thrall|Draugr Wight|Dwarven Ballista|Dwarven Centurion|Dwarven Centurion Master|Dwarven Sphere|
 Dwarven Sphere Guardian|Dwarven Spider|Dwarven Spider Worker|Elk|Falmer|Falmer Skulker|
 Falmer Warmonger|Feral Vampire|Flame Atronach|Flame Cloaked Spider|Forsworn|
 Forsworn Briarheart|Forsworn Shaman|Fox|Frost Cloaked Spider|Frost Giant|Frost Troll|
 Frostbite Spider|Gargoyle|Ghost|Giant|Giant Frostbite Spider|Goat|Hagraven|Horker|
 Horse|Husky|Ice Wolf|Ice Wraith|Jumping Flame Spider|Jumping Frost Spider|
 Jumping Poisonous Spider|Jumping Shock Spider|Kamal Snow Demon|Keeper|Lurker|Mammoth|
-Master Vampire|Mistman|Mounted Riekling|Mudcrab|Netch Calf|Orc Hunter|Pirate|
+Master Vampire|Mistman|Morag Tong Assassin|Mounted Riekling|Mudcrab|Netch Calf|Oil Spider|Orc Hunter|Pirate|
 Pirate Captain|Pirate Mage|Pit Wolf|Poacher|Poisonous Cloaked Spider|Rabbit|Reaver|
 Reaver Lord|Reaver Outlaw|Reaver Plunderer|Restless Draugr|Riekling|Riekling Hunter|
 Riekling Rider|Sabre Cat|Seeker|Shock Cloaked Spider|Skeever|Skeleton|Slaughterfish|
@@ -125,11 +122,19 @@ Smuggler|Snow Bear|Snow Fox|Snowy Sabre Cat|Soul|Spectral Warhound|Spellsword|
 Spriggan|Spriggan Earth Mother|Spriggan Matron|Storm Thrall|Stray Dog|Thief|Troll|Vaermina Devotee|Vale Deer|Vale Sabre Cat|
 Vampire Fledgling|Vampire's Thrall|Volkihar Countess|Volkihar Exile|Werewolf|
 Whispering Spirit|Wisp|Wispmother|Witch|Wolf|Wrathman'''.replace('\n', '').split('|'))
+# The people the content build makes for the dungeons (#9578) are kinds, never a person.
+DUNGEON_PEOPLE = HERE.parent.parent / 'game' / 'data' / 'dungeon-people.json'
+
+
+@functools.cache
+def own_people():
+    """{editor id: its row} of DUNGEON_PEOPLE."""
+    return json.loads(DUNGEON_PEOPLE.read_text(encoding='utf-8'))['people']
 
 
 def generic_name(context, base):
     name = context.name_of(base)
-    if name in GENERIC_NAMES:
+    if name in GENERIC_NAMES or name in {row['name'] for row in own_people().values()}:
         return True
     if re.fullmatch(r'(Novice|Apprentice|Adept|Expert|Master) (Conjurer|Necromancer|Fire Mage|Ice Mage|Storm Mage)', name):
         return True
@@ -187,9 +192,10 @@ def theme_of_location(context, location):
 
 def dungeon_themes(context, rows, rooms):
     """{lower-case cell: theme} for every room with a dungeon tier: the
-       tier table's rooms, a worldspace among them by the location its enemies
-       stand in, and every interior holding a kept enemy with a tier.
-       'general' is left out."""
+       tier table's rooms and every interior holding a kept enemy with a
+       tier. A room that is a worldspace of its own (Bloated Man's Grotto,
+       #9579) takes the theme of the location its cells name. 'general' is
+       left out."""
     enemies = collections.defaultdict(collections.Counter)
     worlds = {}
     for r in rows:
@@ -210,10 +216,22 @@ def dungeon_themes(context, rows, rooms):
             theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
         if theme:
             out[cell.lower()] = theme
+    named = {key.lower(): key for key in context.t[b'WRLD']}
+    of_world = collections.defaultdict(set)
+    for cell in context.cells.values():
+        if cell.get('location') and (cell.get('world') or '').lower() in rooms:
+            of_world[cell['world']].add(cell['location'])
+    for world in sorted(named[room] for room in rooms if room in named):
+        theme = next((t for t in (theme_of_location(context, l) for l in sorted(of_world[world])) if t), '')
+        if theme:
+            out[world.lower()] = theme
     return out
 
 
 HABITAT_POLICY = HERE.parent.parent / 'records' / 'npc-habitats.json'
+# A giant camp the dungeon designer's hold lists call abandoned: no enemy lives
+# there. Its animals stay as they are (#9582).
+ABANDONED = 'abandoned'
 
 
 def read_habitat_annotations(path, context):
@@ -241,7 +259,7 @@ def read_habitat_annotations(path, context):
     records = {kind: {canonical(form): form for form in context.t[kind.encode()]}
                for kind in ('CELL', 'LCTN')}
     result, seen = {}, set()
-    habitats = {'city', 'farm', 'bandit-camp', 'giant-camp', 'cave', 'dungeon', 'sewer', 'interior', 'wilderness'}
+    habitats = {'city', 'farm', 'bandit-camp', 'giant-camp', 'cave', 'dungeon', 'sewer', 'interior', 'wilderness', ABANDONED}
     for row in document['places']:
         required = {'form', 'recordType', 'habitat', 'reason'}
         if not isinstance(row, dict) or not required <= set(row) or set(row) - required - {'location'} or \
@@ -355,7 +373,16 @@ def transport_title(edid, factions):
     return 'Ferry Operator' if ferry else 'Coach Driver'
 
 
-def classify(context, ref, actor):
+def classify(context, ref, actor, head=None):
+    """What stands at one placed actor, and whether it is kept. head: the base
+    the plugins place, where actor's is a creature its leveled list draws
+    (pick_draw). The draw gives the spot its looks and its fighting. One of our
+    own people stays ours whoever it draws, and in a room of a tier, where the
+    tier table says who stands, its side stays the head's too, as
+    Thornswood-Last.esp builds it (#10508: every Thalmor Justiciar of ours was
+    cut, because the soldier it draws is one of Skyrim's own, and the Temple of
+    Miraak's cultists, because only the head is in a faction that fights
+    people)."""
     base = actor.get('base')
     habitat, location = habitat_at(context, actor)
     trait = context.npc.get(context.through(base, C.USE_TRAITS), {})
@@ -395,7 +422,10 @@ def classify(context, ref, actor):
         return decide('cut', False, 'No valid NPC base')
     facts = context.factions_of(base)
     members = {context.fact_edid.get(f, f): f for f, rank in facts.items() if rank >= 0}
-    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in members)
+    sides = set(members)
+    if head and {str(actor.get(k) or '').lower() for k in ('cell', 'world')} & getattr(context, 'tier_rooms', frozenset()):
+        sides |= {context.fact_edid.get(f, f) for f, rank in context.factions_of(head).items() if rank >= 0}
+    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides)
     role, because = context.role(base)
     # Arena spectators and generic hunting encounters are not guild shops.
     vendors = [e for e in because if e not in {'LSDspectateurs', 'WEServicesHunterFaction',
@@ -412,11 +442,14 @@ def classify(context, ref, actor):
                       'Authored exterior carriage or ferry stop; city ancestry is not a wall')
     if role == 'guards':
         return decide('cut', False, 'Bethesda town guard; law belongs to people')
-    if context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
+    # Skyrim's own patrols, not the Justiciars the designer's lists stand in a
+    # dungeon, which are people of our own (Dawnstar Sanctuary, #9584).
+    own = base_edid in own_people() or (context.npc.get(head) or {}).get('edid') in own_people()
+    if not own and context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
         return decide('cut', False, 'Old Thalmor actor; remnant patrols are not placed here')
     if race == 'ManakinRace' or not race:
         return decide('cut', False, 'Display actor or unresolved race')
-    if context.unique(base) or not generic_name(context, base):
+    if not own and (context.unique(base) or not generic_name(context, base)):
         return decide('cut', False, 'Specially named animal or enemy is cut')
     animal = species in DOMESTIC | PREDATORS | {'deer', 'rabbit', 'fox', 'horker', 'mammoth',
                 'slaughterfish', 'mudcrab', 'skeever', 'netch', 'spider', 'troll', 'chaurus'}
@@ -430,8 +463,12 @@ def classify(context, ref, actor):
             return decide('animal', species in DOMESTIC, 'Farm livestock; predators belong outside the farm')
         if habitat == 'interior' and species not in {'dog', 'skeever', 'spider'}:
             return decide('animal', False, 'Wildlife does not belong inside an ordinary building')
+        if habitat == ABANDONED:
+            result['habitat'] = 'giant-camp'
         return decide('animal', True, 'Existing species in its authored natural habitat')
     enemy = not context.is_person(base) or hostile_identity
+    if enemy and habitat == ABANDONED:
+        return decide('enemy', False, 'The designer leaves this camp abandoned')
     if enemy:
         return decide('enemy', habitat not in {'city', 'farm', 'interior'},
                       'Hostile encounter habitat' if habitat not in {'city', 'farm', 'interior'}
@@ -466,6 +503,16 @@ def tier_room(row, rooms):
     return next((room for room in ((row.get(key) or '').lower() for key in ('world', 'cell')) if room in rooms), None)
 
 
+def dungeon_room_places(path=DUNGEON_TIERS):
+    """{room, lower case: (its place's name, its place's own location)}, the
+    copies' rooms and the worldspaces a tier has to itself too."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    return {cell.lower(): (place['name'], place['location']) for place in table['places'] for cell in
+            place['cells'] + [c for copy_ in (place.get('copies') or {}).values()
+                              for c in list(copy_['cells'].values()) + list(copy_.get('shared') or {})]}
+
+
 def dungeon_ways_in(path=DUNGEON_TIERS):
     """[(door from outside, the copy's room it enters)], lower case, for every
     way into every tier copy (#8100). No door in the game's files leads into a
@@ -483,8 +530,8 @@ def dungeon_ways_in(path=DUNGEON_TIERS):
 
 
 def dungeon_boss_kinds(path=DUNGEON_TIERS):
-    """{room, lower case: species} for every room of a tier whose boss row in
-    the dungeon tier table names a species (#8854).
+    """{room, lower case: (species, the row's bases)} for every room of a tier
+    whose boss row in the dungeon tier table names a species (#8854).
 
     WHY. A boss row names its stand-in by a base the door panel names in words
     ("a draugr lord"), and that base can be a leveled list that draws other
@@ -512,7 +559,7 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
                     raise ValueError('%s gives tier %s a boss but has no copy at that tier' % (place['name'], tier))
                 cells = list(copy_['cells'].values()) + list(copy_.get('shared') or {})
             for cell in cells:
-                kinds[cell.lower()] = species
+                kinds[cell.lower()] = species, {row['base'], row.get('ambush')}
     return kinds
 
 
@@ -520,14 +567,18 @@ def tier_boss_target(context, ref, actor, boss_kinds):
     """(role, species) a tier's standing boss has to draw, or None for any
     other placed actor.
 
+    Whoever else stands there on the boss's own list is held to it too
+    (#10508): the draugr lord before Forelhost's last door is on that list,
+    and drew a dragon priest in a tier whose door names none.
+
     Only a boss that stands is held to its row (#10060). Skyrim marks two
     actors as the boss of Folgunthur's and Geirmund's last rooms: the named
     one, and a stand-in that is off while he is there, by its enable parent
     in the first and its own flag in the second. Nothing may be drawn for an
     actor that is off, so asking the stand-in for a draugr stopped every
     content build."""
-    species = boss_kinds.get(tier_room(actor, boss_kinds))
-    if not species or not actor.get('boss') or actor.get('deleted') or context.off(ref):
+    species, bases = boss_kinds.get(tier_room(actor, boss_kinds), (None, ()))
+    if not species or not (actor.get('boss') or actor.get('base') in bases) or actor.get('deleted') or context.off(ref):
         return None
     return 'enemy', species
 
@@ -548,16 +599,23 @@ def copy_habitat_annotations(context, copies):
                                       location=there if row['location'] == row['form'] else row['location'])
 
 
-def tier_rooms_are_dungeons(context, rooms):
-    """A room the dungeon tier table names is part of a dungeon, also where
-    nothing in Skyrim's own location says so (#8100). Fort Dunstad's location
-    is a military fort and no dungeon, so its rooms read as ordinary
-    buildings, where no enemy stays, and all four of its tiers stood empty.
-    An authored habitat, or one the location gives, stands as it is."""
+def tier_rooms_are_dungeons(context, rooms, locations=None):
+    """A room the dungeon tier table names is part of a dungeon, whatever
+    Skyrim's own location says of it (#8100). Fort Dunstad's location is a
+    military fort, so its rooms read as ordinary buildings, where no enemy
+    stays, and all four of its tiers stood empty. Dawnstar Sanctuary's is a
+    town, with the same end; Ustengrav's is a bandit camp, which holds 7 at any
+    tier; and the open ground of Ancestor Glade is the wilds, 4 to a square
+    (#10368). Only another underground habitat stands: a cave stays a cave.
+
+    locations is {room: its place's location} out of the table."""
+    context.tier_rooms = frozenset(rooms)
     for cell, row in context.cells.items():
-        if cell.lower() in rooms and row.get('interior') and habitat_at(context, {'cell': cell})[0] == 'interior':
+        room = (cell if row.get('interior') else row.get('world') or '').lower()
+        if room in rooms and habitat_at(context, {'cell': cell, 'world': row.get('world')})[0] not in DUNGEON_HABITATS:
             context.habitat_annotations[cell] = {
-                'form': cell, 'recordType': 'CELL', 'habitat': 'dungeon', 'location': row.get('location') or cell,
+                'form': cell, 'recordType': 'CELL', 'habitat': 'dungeon',
+                'location': (locations or {}).get(room) or row.get('location') or cell,
                 'reason': 'A room of a dungeon game/data/dungeon-tiers.json names'}
 
 
@@ -656,7 +714,7 @@ def pick_draw(context, ref, actor, target_kind=None, what='Published quest targe
     head['listBase'] = actor.get('base')
     fitting, reasons = [], set()
     for creature in draws:
-        policy = classify(context, ref, dict(actor, base=creature))
+        policy = classify(context, ref, dict(actor, base=creature), head=actor.get('base'))
         if policy['keep'] and (target_kind is None or (policy['role'], policy['species']) == target_kind):
             fitting.append((creature, policy))
         reasons.add(policy['reason'])
@@ -689,10 +747,11 @@ def cap_bucket(row):
     """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
     habitat, role, species = row['habitat'], row['role'], row.get('species')
     place = row.get('location') or row.get('cell')
-    # A tier copy keeps its place's location, so its rows count against a
-    # cap of the copy's own (#8100).
+    # Each tier of a place has a cap of its own (#8100), by the place and never
+    # by its location: Labyrinthian and Lost Valkygg stand at one location of
+    # Skyrim's, and took each other's enemies (#10368).
     if row.get('dungeonTier'):
-        place = (place, 'tier', row['dungeonTier'])
+        place = (row['dungeonPlace'], 'tier', row['dungeonTier'])
     def tile():
         pos = row['pos']
         return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
@@ -706,6 +765,7 @@ def cap_bucket(row):
         return (place, 'bandits'), 7
     # Wildlife out in the open at a dungeon's door is the wild's, not the
     # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
+    # A worldspace the tier table names as a room is the dungeon itself (#9579).
     if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world') and not row.get('dungeonTier'):
         return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
     if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
@@ -730,10 +790,6 @@ def assign_caps(rows, quest_targets=()):
         return row['ref'] in quest_targets
     def early(row):
         return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
-    for row in rows:
-        place = row.get('location') or row.get('cell')
-        if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
-            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
     # Published quest actors count against the cap first. Give each room
     # without one a place if there is room, then share the remaining places
     # in proportion to each room's unallocated actors (largest remainder).
@@ -888,14 +944,15 @@ def reachable_places(context, rows, ways_in=()):
     switch one on. The far door's record says which place it opens into, and
     ways_in the tier copies the server opens it into as well: a copy has no
     door of its own from outside, and without them every enemy of every tier
-    copy was cut.
+    copy was cut. A copy's room is an interior or a worldspace of its own
+    (Bloated Man's Grotto): it is the place itself either way.
     """
     refs = context.t[b'REFR']
-    cells = {cell.lower(): cell for cell in context.cells}
+    rooms = {form.lower(): form for form in [*context.cells, *context.t[b'WRLD']]}
     copies = collections.defaultdict(list)
     for way, room in ways_in:
-        if room in cells:
-            copies[way].append(cells[room])
+        if room in rooms:
+            copies[way].append(rooms[room])
     leads = collections.defaultdict(set)
     for ref, door in refs.items():
         far = door.get('teleport')
@@ -906,7 +963,7 @@ def reachable_places(context, rows, ways_in=()):
             continue
         here = place_of(context, door.get('cell'), door.get('world'))
         leads[here].add(place_of(context, there.get('cell'), there.get('world')))
-        leads[here].update(place_of(context, room, None) for room in copies.get(ref.lower(), ()))
+        leads[here].update(copies.get(ref.lower(), ()))
     places = {world for world, row in context.t[b'WRLD'].items() if row.get('edid') in ROOT_WORLDS}
     places |= {row['world'] or row['cell'] for row in rows if row['keep'] and row['role'] == 'transport'}
     waiting = list(places)
@@ -983,11 +1040,15 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)
     boss_kinds = dungeon_boss_kinds(dungeon_tiers)
     copy_habitat_annotations(context, copies)
-    tier_rooms_are_dungeons(context, rooms)
+    places = dungeon_room_places(dungeon_tiers)
+    tier_rooms_are_dungeons(context, rooms, {room: location for room, (_, location) in places.items()})
     rows = []
     targets = published_target_kinds()
-    village = {}
+    village, givers = {}, {}
     if 'Thornswood-Content.esp' in order:
+        givers = {row['ref']: row for row in json.loads((QUEST_DATA / 'quest-givers.json').read_text(encoding='utf8'))['givers'].values()}
+        if not set(givers).issubset(tables[b'ACHR']):
+            raise ValueError('Quest givers missing from authored content; rebuild content first')
         village = {row['ref']: row for row in json.loads((QUEST_DATA / 'village-drivers.json').read_text(encoding='utf8'))['drivers']}
         if not set(village).issubset(tables[b'ACHR']):
             raise ValueError('Village drivers missing from authored content; rebuild content first')
@@ -1003,6 +1064,14 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                 raise ValueError('Village road marker changed: ' + v['marker'])
             policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
                           displayName='Village Coach Driver', reason='Authored standing village coach driver')
+        elif ref in givers:
+            g = givers[ref]
+            if (actor.get('base') != g['base'] or actor.get('cell') != g['cell'] or actor.get('world') != g['world'] or
+                    actor.get('deleted') or context.off(ref) or actor.get('pos') is None or
+                    any(abs(a-b) > 0.01 for a,b in zip(actor['pos'], g['pos']))):
+                raise ValueError('Quest giver differs from the approved placement: ' + ref)
+            policy = dict(classify(context, ref, actor), role='giver', keep=True, habitat='city',
+                          reason='Gives the quest ' + g['place'] + ' has')
         elif ref not in targets and tier_boss_target(context, ref, actor, boss_kinds):
             # The boss of a tier the table names draws only its own kind.
             policy, actor = pick_draw(context, ref, actor, tier_boss_target(context, ref, actor, boss_kinds),
@@ -1026,6 +1095,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
             row['hold'] = {'whiterun':'Whiterun','solitude':'Haafingar','windhelm':'Eastmarch','riften':'the Rift',
                            'markarth':'the Reach','morthal':'Hjaalmarch','dawnstar':'the Pale','falkreath':'Falkreath'}[village[ref]['hold']]
             row['holdFrom'] = 'Authored carriage stop'
+        elif ref in givers:
+            row['hold'], row['holdFrom'] = givers[ref]['hold'], 'Authored quest giver'
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -1041,6 +1112,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         room = tier_room(r, rooms)
         if room:
             r['tier'] = r['dungeonTier'] = rooms[room]
+            r['dungeonPlace'] = places[room][0]
         if r['role'] == 'trader':
             minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':

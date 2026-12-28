@@ -2,7 +2,7 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 2823,
+    "cut": 2822,
     "embassy": 19,
     "thalmor": 10,
     "kept": 1147
@@ -9257,18 +9257,6 @@
       "owner": "Smith",
       "family": "Shields",
       "rank": "advanced",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
-    },
-    {
-      "id": "dc9f4:Skyrim.esm",
-      "name": "Studded Armor",
-      "plugin": "Skyrim.esm",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Body armour",
-      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."

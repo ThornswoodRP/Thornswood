@@ -30,10 +30,89 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-people.json":{
+  "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
+  "outfits": {
+    "ThornswoodOutfitNordicCarved": ["1cd97:Dragonborn.esm", "1cd96:Dragonborn.esm", "1cd98:Dragonborn.esm"]
+  },
+  "people": {
+    "ThornswoodDeserterStuddedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["12eb7:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13982:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13980:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["2c66f:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["1cb64:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["302ca:Skyrim.esm", 1], ["34182:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeader": {"name": "Deserter Leader", "as": "3df16:Skyrim.esm", "outfit": "57a24:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLieutenant": {"name": "Deserter Lieutenant", "as": "3df16:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["236a5:Skyrim.esm", 1]], "loot": ["deserters' ledger"]},
+    "ThornswoodArmyLieutenant": {"name": "Army Lieutenant", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodAlphaWolf": {"name": "Alpha Wolf", "as": "23abe:Skyrim.esm", "dressedAs": "91b7b5:Thornswood-Content.esp"},
+    "ThornswoodHuntingWerewolf": {"name": "Hunting Werewolf", "as": "a1981:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodFeralWerewolf": {"name": "Feral Werewolf", "as": "1e791:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodImperialRenegadeMelee1H": {"name": "Imperial Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMelee2H": {"name": "Imperial Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMissile": {"name": "Imperial Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee1H": {"name": "Renegade Mercenary", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee2H": {"name": "Renegade Mercenary", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMissile": {"name": "Renegade Mercenary", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeCaptain": {"name": "Renegade Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee1H": {"name": "Imperial Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee2H": {"name": "Imperial Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMissile": {"name": "Imperial Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee1H": {"name": "Imperial Defector", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee2H": {"name": "Imperial Defector", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMissile": {"name": "Imperial Defector", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterCaptain": {"name": "Deserter Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee1H": {"name": "Imperial Legion Soldier", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee2H": {"name": "Imperial Legion Soldier", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMissile": {"name": "Imperial Legion Soldier", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodLegionOfficer": {"name": "Imperial Legion Officer", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee1H": {"name": "Stormcloak Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee2H": {"name": "Stormcloak Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMissile": {"name": "Stormcloak Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakCommander": {"name": "Stormcloak Commander", "as": "3df16:Skyrim.esm", "outfit": "8cf6b:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee1H": {"name": "Mythic Dawn Cultist", "as": "39cfc:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13988:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee2H": {"name": "Mythic Dawn Cultist", "as": "3dec8:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMissile": {"name": "Mythic Dawn Cultist", "as": "1e770:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMage": {"name": "Mythic Dawn Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMaster": {"name": "Mythic Dawn Master", "as": "e1050:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodDremoraMelee": {"name": "Dremora", "as": "1e7af:Skyrim.esm"},
+    "ThornswoodDremoraMissile": {"name": "Dremora", "as": "25d39:Skyrim.esm"},
+    "ThornswoodDremoraWarlock": {"name": "Dremora", "as": "25d3a:Skyrim.esm"},
+    "ThornswoodDremoraLord": {"name": "Dremora Lord", "as": "16f40:Skyrim.esm"},
+    "ThornswoodMehrunesDagon": {"name": "Mehrunes Dagon", "as": "16ff8:Skyrim.esm", "outfit": "f1abf:Skyrim.esm", "carries": [["240d2:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee1H": {"name": "Boethiah Cultist", "as": "39cfc:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee2H": {"name": "Boethiah Cultist", "as": "3dec8:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMissile": {"name": "Boethiah Cultist", "as": "1e770:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMage": {"name": "Boethiah Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahPriest": {"name": "Priest of Boethiah", "as": "e1050:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["139ae:Skyrim.esm", 1]]},
+    "ThornswoodVaerminaPriest": {"name": "Priest of Vaermina", "as": "e1050:Skyrim.esm", "outfit": "341fd:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee1H": {"name": "Rogue Assassin", "as": "39cfc:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee2H": {"name": "Rogue Assassin", "as": "3dec8:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMissile": {"name": "Rogue Assassin", "as": "1e770:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinLeader": {"name": "Rogue Assassin Leader", "as": "3df16:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["139b1:Skyrim.esm", 1]]},
+    "ThornswoodThalmorJusticiarMelee1H": {"name": "Thalmor Justiciar", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorAgentMelee1H": {"name": "Thalmor Agent", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMissile": {"name": "Thalmor Justiciar", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorAgentMissile": {"name": "Thalmor Agent", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMage": {"name": "Thalmor Justiciar", "as": "2b362:Skyrim.esm"},
+    "ThornswoodThalmorAgentMage": {"name": "Thalmor Agent", "as": "2b362:Skyrim.esm"},
+    "ThornswoodCallerGhost": {"name": "The Caller's Ghost", "as": "d93a7:Skyrim.esm"}
+  }
+},
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -102,9 +181,31 @@ const STAFF_DATA = {
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all. A base with no plugin after it is one of the server's own people, by its editor id in dungeon-people.json (#9578). with, on a boss row, names the bosses that stand beside the first; the end chest waits for them all.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer|Hare)$|^DA05|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$|^MS08|^Orthorn$|^MG03Caller$|^MQ103|^dunKorvanjund|^Anska$|^DBInitiate|^DBTortureVictim|Mannequin|^Enc(Goat|Chicken|Dog)|^VerenDuleri|^Thorek|^DBContractMaluril$|^AmaundMotierre$|^Rexus$|^dunVolunruudGenealogist$|^IsabelleRolaine$|^DA02Champion$|^dunHalldirsDeadBandit|^(Swanhvir|Jesper|TeebaEi|GesturRockbreaker)$|^dunSouthfringe(SelveniNethri|PetFox)$|^dunMossMotherHunter|^dunRannLvlWarlockAssistant$|^dunFellglowJailor$|^DLC1LvlDawnguard|^Enc(Elk|Deer)(Female|Male)$",
     "kinds": {
+      "imperial-renegade": "^ThornswoodImperialRenegade",
+      "mercenary": "^ThornswoodRenegadeMercenary",
+      "imperial-deserter": "^ThornswoodImperialDeserter",
+      "imperial-defector": "^ThornswoodImperialDefector",
+      "legion": "^ThornswoodLegion",
+      "stormcloak": "^ThornswoodStormcloak",
+      "mythic-dawn": "^ThornswoodMythicDawn",
+      "boethian": "^ThornswoodBoethiah",
+      "assassin": "^ThornswoodRogueAssassin",
+      "thalmor": "^ThornswoodThalmorJusticiar",
+      "thalmor-agent": "^ThornswoodThalmorAgent",
+      "dremora": "^ThornswoodDremora",
+      "named-dremora": "dremora",
+      "sanctuary-guardian": "BrotherhoodSentry",
+      "halldir": "^dunHalldirsBoss",
+      "volunruud-boss": "^DunVolunruudBoss",
+      "southfringe-warlock": "^dunSouthfringe(Boss|Spellsword)$",
+      "vaermina": "VaerminaDevotee",
+      "dwarven": "dwarven",
+      "mudcrab": "mudcrab",
+      "horker": "horker",
+      "atronach": "atronach|familiar",
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
       "bandit": "bandit|^dunFrostmereCryptBridgeGuard$",
@@ -125,7 +226,18 @@ const STAFF_DATA = {
       "sabrecat": "sabrecat|AnimalMountainSnowPredator",
       "wisp": "wisp",
       "icewraith": "icewraith",
-      "dragon": "^dunLabyrinthianUndeadDragon$"
+      "dragon": "^dunLabyrinthianUndeadDragon$",
+      "deserter-studded": "^ThornswoodDeserterStudded",
+      "deserter-scaled": "^ThornswoodDeserterScaled",
+      "deserter-steel": "^ThornswoodDeserterSteel",
+      "deserter-leather": "^ThornswoodDeserterLeather",
+      "deserter-carved": "^ThornswoodDeserterCarved",
+      "timber-wolf": "^EncWolf_Indoor$",
+      "spriggan": "spriggan",
+      "feral-werewolf": "^ThornswoodFeralWerewolf$",
+      "frost-troll": "trollfrost",
+      "brown-bear": "^EncBear$",
+      "cave-bear": "bearcave"
     },
     "roles": {
       "missile": "missile|archer",
@@ -302,6 +414,221 @@ const STAFF_DATA = {
         "melee2h": "9192c:Skyrim.esm",
         "missile": "9192c:Skyrim.esm",
         "magic": "9192c:Skyrim.esm"
+      },
+      "deserter-studded": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterStuddedMelee1H",
+        "melee2h": "ThornswoodDeserterStuddedMelee2H",
+        "missile": "ThornswoodDeserterStuddedMissile",
+        "magic": "ThornswoodDeserterStuddedMelee1H"
+      },
+      "deserter-scaled": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterScaledMelee1H",
+        "melee2h": "ThornswoodDeserterScaledMelee2H",
+        "missile": "ThornswoodDeserterScaledMissile",
+        "magic": "ThornswoodDeserterScaledMelee1H"
+      },
+      "deserter-steel": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterSteelMelee1H",
+        "melee2h": "ThornswoodDeserterSteelMelee2H",
+        "missile": "ThornswoodDeserterSteelMissile",
+        "magic": "ThornswoodDeserterSteelMelee1H"
+      },
+      "deserter-leather": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterLeatherMelee1H",
+        "melee2h": "ThornswoodDeserterLeatherMelee2H",
+        "missile": "ThornswoodDeserterLeatherMissile",
+        "magic": "ThornswoodDeserterLeatherMelee1H"
+      },
+      "deserter-carved": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterCarvedMelee1H",
+        "melee2h": "ThornswoodDeserterCarvedMelee2H",
+        "missile": "ThornswoodDeserterCarvedMissile",
+        "magic": "ThornswoodDeserterCarvedMelee1H"
+      },
+      "timber-wolf": {
+        "word": "wolves",
+        "melee1h": "10f2a2:Skyrim.esm",
+        "melee2h": "10f2a2:Skyrim.esm",
+        "missile": "10f2a2:Skyrim.esm",
+        "magic": "10f2a2:Skyrim.esm"
+      },
+      "spriggan": {
+        "word": "spriggans",
+        "melee1h": "23ab9:Skyrim.esm",
+        "melee2h": "23ab9:Skyrim.esm",
+        "missile": "23ab9:Skyrim.esm",
+        "magic": "23ab9:Skyrim.esm"
+      },
+      "feral-werewolf": {
+        "word": "feral werewolves",
+        "melee1h": "ThornswoodFeralWerewolf",
+        "melee2h": "ThornswoodFeralWerewolf",
+        "missile": "ThornswoodFeralWerewolf",
+        "magic": "ThornswoodFeralWerewolf"
+      },
+      "imperial-renegade": {
+        "word": "Imperial renegades",
+        "melee1h": "ThornswoodImperialRenegadeMelee1H",
+        "melee2h": "ThornswoodImperialRenegadeMelee2H",
+        "missile": "ThornswoodImperialRenegadeMissile",
+        "magic": "ThornswoodImperialRenegadeMelee1H"
+      },
+      "mercenary": {
+        "word": "mercenaries",
+        "melee1h": "ThornswoodRenegadeMercenaryMelee1H",
+        "melee2h": "ThornswoodRenegadeMercenaryMelee2H",
+        "missile": "ThornswoodRenegadeMercenaryMissile",
+        "magic": "ThornswoodRenegadeMercenaryMelee1H"
+      },
+      "imperial-deserter": {
+        "word": "Imperial deserters",
+        "melee1h": "ThornswoodImperialDeserterMelee1H",
+        "melee2h": "ThornswoodImperialDeserterMelee2H",
+        "missile": "ThornswoodImperialDeserterMissile",
+        "magic": "ThornswoodImperialDeserterMelee1H"
+      },
+      "imperial-defector": {
+        "word": "Imperial defectors",
+        "melee1h": "ThornswoodImperialDefectorMelee1H",
+        "melee2h": "ThornswoodImperialDefectorMelee2H",
+        "missile": "ThornswoodImperialDefectorMissile",
+        "magic": "ThornswoodImperialDefectorMelee1H"
+      },
+      "legion": {
+        "word": "Imperial Legion soldiers",
+        "melee1h": "ThornswoodLegionSoldierMelee1H",
+        "melee2h": "ThornswoodLegionSoldierMelee2H",
+        "missile": "ThornswoodLegionSoldierMissile",
+        "magic": "ThornswoodLegionSoldierMelee1H"
+      },
+      "stormcloak": {
+        "word": "Stormcloak renegades",
+        "melee1h": "ThornswoodStormcloakRenegadeMelee1H",
+        "melee2h": "ThornswoodStormcloakRenegadeMelee2H",
+        "missile": "ThornswoodStormcloakRenegadeMissile",
+        "magic": "ThornswoodStormcloakRenegadeMelee1H"
+      },
+      "mythic-dawn": {
+        "word": "Mythic Dawn cultists",
+        "melee1h": "ThornswoodMythicDawnMelee1H",
+        "melee2h": "ThornswoodMythicDawnMelee2H",
+        "missile": "ThornswoodMythicDawnMissile",
+        "magic": "ThornswoodMythicDawnMage"
+      },
+      "boethian": {
+        "word": "Boethiah cultists",
+        "melee1h": "ThornswoodBoethiahCultistMelee1H",
+        "melee2h": "ThornswoodBoethiahCultistMelee2H",
+        "missile": "ThornswoodBoethiahCultistMissile",
+        "magic": "ThornswoodBoethiahCultistMage"
+      },
+      "assassin": {
+        "word": "rogue assassins",
+        "melee1h": "ThornswoodRogueAssassinMelee1H",
+        "melee2h": "ThornswoodRogueAssassinMelee2H",
+        "missile": "ThornswoodRogueAssassinMissile",
+        "magic": "ThornswoodRogueAssassinMelee1H"
+      },
+      "thalmor": {
+        "word": "Thalmor Justiciars",
+        "melee1h": "ThornswoodThalmorJusticiarMelee1H",
+        "melee2h": "ThornswoodThalmorJusticiarMelee1H",
+        "missile": "ThornswoodThalmorJusticiarMissile",
+        "magic": "ThornswoodThalmorJusticiarMage"
+      },
+      "thalmor-agent": {
+        "word": "Thalmor agents",
+        "melee1h": "ThornswoodThalmorAgentMelee1H",
+        "melee2h": "ThornswoodThalmorAgentMelee1H",
+        "missile": "ThornswoodThalmorAgentMissile",
+        "magic": "ThornswoodThalmorAgentMage"
+      },
+      "dremora": {
+        "word": "Dremora",
+        "melee1h": "ThornswoodDremoraMelee",
+        "melee2h": "ThornswoodDremoraMelee",
+        "missile": "ThornswoodDremoraMissile",
+        "magic": "ThornswoodDremoraWarlock"
+      },
+      "vaermina": {
+        "word": "Vaermina cultists",
+        "melee1h": "9ddcd:Skyrim.esm",
+        "melee2h": "9ddcd:Skyrim.esm",
+        "missile": "9ddcd:Skyrim.esm",
+        "magic": "9ddcd:Skyrim.esm",
+        "ambush": {
+          "melee1h": "9ddd2:Skyrim.esm",
+          "melee2h": "9ddd2:Skyrim.esm",
+          "missile": "9ddd2:Skyrim.esm",
+          "magic": "9ddd2:Skyrim.esm"
+        }
+      },
+      "dwarven": {
+        "word": "Dwarven automatons",
+        "melee1h": "10ec92:Skyrim.esm",
+        "melee2h": "10ec92:Skyrim.esm",
+        "missile": "10ec91:Skyrim.esm",
+        "magic": "10ec91:Skyrim.esm",
+        "ambush": {
+          "melee1h": "10ee51:Skyrim.esm",
+          "melee2h": "10ee51:Skyrim.esm",
+          "missile": "10ee4d:Skyrim.esm",
+          "magic": "10ee4d:Skyrim.esm"
+        }
+      },
+      "chaurus": {
+        "word": "chaurus",
+        "melee1h": "1fa28:Skyrim.esm",
+        "melee2h": "1fa28:Skyrim.esm",
+        "missile": "1fa28:Skyrim.esm",
+        "magic": "1fa28:Skyrim.esm"
+      },
+      "mudcrab": {
+        "word": "mudcrabs",
+        "melee1h": "8cacc:Skyrim.esm",
+        "melee2h": "8cacc:Skyrim.esm",
+        "missile": "8cacc:Skyrim.esm",
+        "magic": "8cacc:Skyrim.esm"
+      },
+      "horker": {
+        "word": "horkers",
+        "melee1h": "23ab1:Skyrim.esm",
+        "melee2h": "23ab1:Skyrim.esm",
+        "missile": "23ab1:Skyrim.esm",
+        "magic": "23ab1:Skyrim.esm"
+      },
+      "atronach": {
+        "word": "flame atronachs",
+        "melee1h": "23aa6:Skyrim.esm",
+        "melee2h": "23aa6:Skyrim.esm",
+        "missile": "23aa6:Skyrim.esm",
+        "magic": "23aa6:Skyrim.esm"
+      },
+      "frost-troll": {
+        "word": "frost trolls",
+        "melee1h": "23abb:Skyrim.esm",
+        "melee2h": "23abb:Skyrim.esm",
+        "missile": "23abb:Skyrim.esm",
+        "magic": "23abb:Skyrim.esm"
+      },
+      "brown-bear": {
+        "word": "bears",
+        "melee1h": "23a8a:Skyrim.esm",
+        "melee2h": "23a8a:Skyrim.esm",
+        "missile": "23a8a:Skyrim.esm",
+        "magic": "23a8a:Skyrim.esm"
+      },
+      "cave-bear": {
+        "word": "cave bears",
+        "melee1h": "23a8b:Skyrim.esm",
+        "melee2h": "23a8b:Skyrim.esm",
+        "missile": "23a8b:Skyrim.esm",
+        "magic": "23a8b:Skyrim.esm"
       }
     },
     "endChestLock": {
@@ -356,6 +683,12 @@ const STAFF_DATA = {
           "spider",
           "skeever"
         ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a giant frostbite spider",
+          "base": "23aab:Skyrim.esm"
+        }
       }
     },
     {
@@ -1129,6 +1462,9 @@ const STAFF_DATA = {
           "ambush": "b7989:Skyrim.esm",
           "species": "draugr"
         }
+      },
+      "joins": {
+        "5": ["draugr", "spider"]
       }
     },
     {
@@ -1142,7 +1478,10 @@ const STAFF_DATA = {
         "15208:Skyrim.esm",
         "25e24:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Raldbthar",
@@ -1155,13 +1494,20 @@ const STAFF_DATA = {
         "15257:Skyrim.esm",
         "78124:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Mzinchaleft",
       "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
       "location": "19280:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1169,7 +1515,104 @@ const STAFF_DATA = {
         "be46a:Skyrim.esm",
         "58663:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e51:Skyrim.esm": {
+          "room": "1523d:Skyrim.esm",
+          "pos": [
+            261.5511779785156,
+            -1025.77783203125,
+            0.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "58e24:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from Blackreach, which comes up beside the end chest; inside, it leads down to Blackreach"
+        },
+        "bfef6:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from the hillside, which comes down beside the end chest; inside, it leads up and out"
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "374000",
+          "cells": {
+            "1523d:Skyrim.esm": "374000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "374001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "374002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "378000",
+          "cells": {
+            "1523d:Skyrim.esm": "378000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "378001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "378002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "37c000",
+          "cells": {
+            "1523d:Skyrim.esm": "37c000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "37c001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "37c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "warlock",
+          "skeleton",
+          "ghost"
+        ],
+        "4": [
+          "falmer",
+          "dwarven",
+          "chaurus"
+        ],
+        "5": [
+          "falmer",
+          "bandit",
+          "dwarven",
+          "chaurus"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a Dwarven centurion",
+          "base": "10fce6:Skyrim.esm",
+          "ambush": "10fce7:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "172b4:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A chest near the front of the ruin. The end chest is the one beside the centurion, in the last room."
+        },
+        "bfd61:Skyrim.esm": {
+          "base": "20659:Skyrim.esm",
+          "why": "The Falmer's chest halfway down. The end chest is the one beside the centurion, in the last room."
+        }
+      }
     },
     {
       "name": "Dead Men's Respite",
@@ -1400,14 +1843,82 @@ const STAFF_DATA = {
     {
       "name": "Nightcaller Temple",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "192b9:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
         "9aa4a:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "17081:Skyrim.esm": {
+          "room": "9aa4a:Skyrim.esm",
+          "pos": [
+            4701.27685546875,
+            -157.0880126953125,
+            -649.0882568359375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.785398006439209
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3bc000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3bc000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3c0000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3c4000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "vaermina"
+        ],
+        "3": [
+          "vaermina"
+        ],
+        "4": [
+          "vaermina"
+        ],
+        "5": [
+          "orc",
+          "vaermina",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "3": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "4": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        }
+      }
     },
     {
       "name": "Volkihar Ruins",
@@ -1423,7 +1934,10 @@ const STAFF_DATA = {
         "Volkihar Clan",
         "Dawnguard"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["skeleton", "vampire"]
+      }
     },
     {
       "name": "Dustman's Cairn",
@@ -1525,25 +2039,89 @@ const STAFF_DATA = {
       "cells": [
         "15239:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock"]
+      }
     },
     {
       "name": "Hob's Fall Cave",
       "hold": "Winterhold",
+      "design": "The designer's hold list, #9584",
       "location": "19198:Skyrim.esm",
       "tiers": [
+        2,
+        3,
         5
       ],
       "cells": [
         "1525f:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e09:Skyrim.esm": {
+          "room": "1525f:Skyrim.esm",
+          "pos": [
+            2481.666259765625,
+            899.5316772460938,
+            7646.185546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4207881689071655
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3c8000",
+          "cells": {
+            "1525f:Skyrim.esm": "3c8000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3cc000",
+          "cells": {
+            "1525f:Skyrim.esm": "3cc000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "icewraith"
+        ],
+        "3": [
+          "skeleton",
+          "icewraith",
+          "warlock"
+        ],
+        "5": [
+          "warlock",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
     },
     {
       "name": "Korvanjund",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "19261:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1551,7 +2129,94 @@ const STAFF_DATA = {
         "2954c:Skyrim.esm",
         "2954d:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15d85:Skyrim.esm": {
+          "room": "152a1:Skyrim.esm",
+          "pos": [
+            -255.9997100830078,
+            -5952.0,
+            608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "380000",
+          "cells": {
+            "152a1:Skyrim.esm": "380000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "380001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "380002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "384000",
+          "cells": {
+            "152a1:Skyrim.esm": "384000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "384001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "384002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "388000",
+          "cells": {
+            "152a1:Skyrim.esm": "388000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "388001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "388002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "38c000",
+          "cells": {
+            "152a1:Skyrim.esm": "38c000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "38c001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "38c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr"
+        ],
+        "4": [
+          "stormcloak"
+        ],
+        "5": [
+          "draugr"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a Stormcloak commander",
+          "base": "ThornswoodStormcloakCommander"
+        }
+      }
     },
     {
       "name": "Graywinter Watch",
@@ -2080,10 +2745,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ],
         "4": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ]
       },
       "bosses": {
@@ -2161,10 +2828,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "deserter-studded"
         ],
         "4": [
           "bandit",
+          "deserter-scaled",
           "wolf"
         ]
       },
@@ -3092,17 +3761,17 @@ const STAFF_DATA = {
       },
       "enemies": {
         "1": [
-          "bandit"
+          "deserter-studded"
         ],
         "2": [
-          "bandit"
+          "deserter-scaled",
+          "stormcloak"
         ]
       },
       "bosses": {
         "2": {
-          "word": "a bandit chief",
-          "base": "3df17:Skyrim.esm",
-          "ambush": "f31e2:Skyrim.esm"
+          "word": "a deserter leader",
+          "base": "ThornswoodDeserterLeader"
         }
       }
     },
@@ -3127,14 +3796,2217 @@ const STAFF_DATA = {
     {
       "name": "White River Watch",
       "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
       "location": "192c5:Skyrim.esm",
       "tiers": [
-        1
+        1,
+        2,
+        3
       ],
       "cells": [
         "151f9:Skyrim.esm"
       ],
-      "copies": {}
+      "holds": {
+        "1": [
+          5,
+          7
+        ],
+        "2": [
+          8,
+          12
+        ],
+        "3": [
+          10,
+          14
+        ]
+      },
+      "waysIn": {
+        "15ed2:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "pos": [
+            2700.36328125,
+            -1967.7919921875,
+            -225.94552612304688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.10000002384185791
+          ]
+        }
+      },
+      "waysOut": {
+        "1c3df:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "why": "the door on the overlook opens beside the upper chamber, where the leaders and the end chest are; inside, it leads out to the overlook"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "32c000",
+          "cells": {
+            "151f9:Skyrim.esm": "32c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "330000",
+          "cells": {
+            "151f9:Skyrim.esm": "330000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "86a88:Skyrim.esm": "the bandits' caged wolf, no deserter",
+        "1c401:Skyrim.esm": "Ulfr the Blind, one of Skyrim's named people, whom the NPC catalogue takes out of every tier by his name",
+        "e166a:Skyrim.esm": "a bandit who lies dead in the watch"
+      },
+      "enemies": {
+        "1": [
+          "deserter-studded"
+        ],
+        "2": [
+          "deserter-scaled"
+        ],
+        "3": [
+          "deserter-scaled",
+          "deserter-carved",
+          "deserter-leather",
+          "deserter-steel",
+          "deserter-studded"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a pair of deserter leaders",
+          "base": "ThornswoodDeserterLeader",
+          "with": [
+            {
+              "base": "ThornswoodDeserterLeader"
+            }
+          ]
+        },
+        "3": {
+          "word": "a deserter lieutenant and a sergeant",
+          "base": "ThornswoodDeserterLieutenant",
+          "with": [
+            {
+              "base": "ThornswoodDeserterSergeant"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "1": {"urn": [1, 3], "chest": [3, 7], "end": [6, 10], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace"], ["studded armor"]], "body": {"things": 2, "gold": [1, 5], "of": ["skull", "iron dagger", "studded armor", "lockpick"]}},
+        "2": {"urn": [3, 6], "chest": [6, 10], "end": [11, 20], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]], "body": {"things": 4, "gold": [4, 9], "of": ["skull", "iron dagger", "lockpick", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]}},
+        "3": {"urn": [5, 9], "chest": [6, 12], "end": [15, 35], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]], "body": {"things": 5, "gold": [6, 10], "of": ["skull", "iron dagger", "lockpick", "Ancient Nord Sword", "Ancient Nord Arrow", "studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]}}
+      },
+      "endChestLock": {
+        "1": 1
+      }
+    },
+    {
+      "name": "Bloated Man's Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "18eef:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1fae2:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          6,
+          6
+        ],
+        "3": [
+          6,
+          6
+        ],
+        "4": [
+          3,
+          5
+        ]
+      },
+      "waysIn": {
+        "1bb3a:Skyrim.esm": {
+          "room": "1fae2:Skyrim.esm",
+          "pos": [
+            1912.2391357421875,
+            -2625.857666015625,
+            1774.46044921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7999942302703857
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "334000",
+          "cells": {
+            "1fae2:Skyrim.esm": "334000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "338000",
+          "cells": {
+            "1fae2:Skyrim.esm": "338000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "85535:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85536:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85538:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85539:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552d:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552f:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85529:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a4e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a52:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a53:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a55:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on"
+      },
+      "plainChests": {
+        "f99cc:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "a second boss chest of Skyrim's; the designer's list has one final chest, which is 9530b:Skyrim.esm"
+        }
+      },
+      "enemies": {
+        "2": [
+          "timber-wolf"
+        ],
+        "3": [
+          "timber-wolf",
+          "timber-wolf",
+          "spriggan",
+          "timber-wolf",
+          "timber-wolf"
+        ],
+        "4": [
+          "feral-werewolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an alpha wolf",
+          "base": "ThornswoodAlphaWolf"
+        },
+        "3": {
+          "word": "a hunting werewolf",
+          "base": "ThornswoodHuntingWerewolf"
+        },
+        "4": {
+          "word": "a feral werewolf and a spriggan",
+          "base": "ThornswoodFeralWerewolf",
+          "with": [
+            {
+              "base": "23ab9:Skyrim.esm"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "2": {"urn": [2, 4], "chest": [5, 10], "end": [11, 25], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel sword", "steel war axe", "steel dagger"]], "common": ["wolf pelt", "leather", "leather strip", "iron arrow", "iron ore", "iron ingot"], "chances": [[0.05, ["silver sword", "silver greatsword"]]]},
+        "3": {"urn": [4, 6], "chest": [5, 10], "end": [25, 50], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "silver sword", "silver greatsword"]], "common": ["wolf pelt", "werewolf pelt", "leather", "leather strip", "iron arrow", "steel arrow", "lockpick"], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}},
+        "4": {"urn": [10, 25], "chest": [30, 60], "end": [70, 150], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel armor", "steel helmet"], ["silver sword", "silver greatsword"]], "common": ["silver ingot", "wolf pelt", "werewolf pelt", "leather", "leather strip", "steel arrow", "lockpick"], "chances": [[0.33, ["spell tome", "silver ingot", "greater soul gem"]]], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}}
+      }
+    },
+    {
+      "name": "Halted Stream Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19193:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "43fab:Skyrim.esm"
+      ],
+      "copies": {},
+      "enemies": {
+        "2": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Silent Moons Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "192a9:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15211:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15ea0:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            -704.0,
+            -160.0,
+            479.3550109863281
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        },
+        "53f99:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            1386.569580078125,
+            -1471.331298828125,
+            74.19436645507812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "33c000",
+          "cells": {
+            "15211:Skyrim.esm": "33c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-renegade"
+        ],
+        "3": [
+          "imperial-renegade",
+          "mercenary"
+        ]
+      },
+      "bossChest": {
+        "ref": "5403c:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      },
+      "bosses": {
+        "2": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        },
+        "3": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        }
+      }
+    },
+    {
+      "name": "Swindler's Den",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "18ee2:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "41777:Skyrim.esm"
+      ],
+      "waysIn": {
+        "42477:Skyrim.esm": {
+          "room": "41777:Skyrim.esm",
+          "pos": [
+            1444.3255615234375,
+            -1664.4248046875,
+            1958.389892578125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "340000",
+          "cells": {
+            "41777:Skyrim.esm": "340000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-deserter"
+        ],
+        "3": [
+          "imperial-deserter",
+          "imperial-defector"
+        ]
+      },
+      "bossRef": "42469:Skyrim.esm",
+      "bosses": {
+        "2": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        },
+        "3": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        }
+      }
+    },
+    {
+      "name": "Rannveig's Fast",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19290:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15229:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e71:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "pos": [
+            -1984.4560546875,
+            1600.232421875,
+            64.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "104191:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "why": "the back door from the lowest hall, beside the warlock; inside, it leads out to the hillside"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "344000",
+          "cells": {
+            "15229:Skyrim.esm": "344000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "348000",
+          "cells": {
+            "15229:Skyrim.esm": "348000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "34c000",
+          "cells": {
+            "15229:Skyrim.esm": "34c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "ghost",
+          "warlock"
+        ],
+        "4": [
+          "draugr",
+          "spider",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Moldering Ruins",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "3cfd:Dawnguard.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "285d:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2801:Dawnguard.esm": {
+          "room": "285d:Dawnguard.esm",
+          "pos": [
+            3548.962646484375,
+            5989.5947265625,
+            7445.41064453125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "350000",
+          "cells": {
+            "285d:Dawnguard.esm": "350000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Fellglow Keep",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19177:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15283:Skyrim.esm",
+        "3ff10:Skyrim.esm"
+      ],
+      "waysIn": {
+        "71aa3:Skyrim.esm": {
+          "room": "15283:Skyrim.esm",
+          "pos": [
+            -1146.9998779296875,
+            -230.9998779296875,
+            369.7230529785156
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "waysOut": {
+        "71ae6:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the keep's front door, which opens into the middle floor past the cellars; inside, it leads out to the courtyard"
+        },
+        "71c05:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the same front door once a quest of Skyrim's locks it"
+        },
+        "c9e20:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the way down from the ring chamber, which nobody reaches: both doors up to it start switched off, and rubble stands in the hall"
+        },
+        "c9e21:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the other way down from the ring chamber"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "354000",
+          "cells": {
+            "15283:Skyrim.esm": "354000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "358000",
+          "cells": {
+            "15283:Skyrim.esm": "358000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "35c000",
+          "cells": {
+            "15283:Skyrim.esm": "35c000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "ghost",
+          "skeever"
+        ],
+        "2": [
+          "ghost",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "warlock",
+          "atronach"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a ghost of the Caller",
+          "base": "ThornswoodCallerGhost"
+        }
+      }
+    },
+    {
+      "name": "Darkshade",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "1915e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15296:Skyrim.esm"
+      ],
+      "waysIn": {
+        "b6048:Skyrim.esm": {
+          "room": "15296:Skyrim.esm",
+          "pos": [
+            -2023.90283203125,
+            3572.53125,
+            -1652.1455078125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0799930095672607
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "360000",
+          "cells": {
+            "15296:Skyrim.esm": "360000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "364000",
+          "cells": {
+            "15296:Skyrim.esm": "364000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Ustengrav",
+      "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
+      "location": "192bf:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "270ab:Skyrim.esm",
+        "152aa:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d7b:Skyrim.esm": {
+          "room": "270ab:Skyrim.esm",
+          "pos": [
+            -4358.294921875,
+            2150.989990234375,
+            505.8401184082031
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "368000",
+          "cells": {
+            "270ab:Skyrim.esm": "368000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "368001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "36c000",
+          "cells": {
+            "270ab:Skyrim.esm": "36c000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "36c001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "370000",
+          "cells": {
+            "270ab:Skyrim.esm": "370000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "370001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "bandit"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Shrine of Mehrunes Dagon",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "240e6:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "2529e:Skyrim.esm"
+      ],
+      "waysIn": {
+        "240ec:Skyrim.esm": {
+          "room": "2529e:Skyrim.esm",
+          "pos": [
+            -128.0,
+            -154.09228515625,
+            63.999996185302734
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "390000",
+          "cells": {
+            "2529e:Skyrim.esm": "390000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "394000",
+          "cells": {
+            "2529e:Skyrim.esm": "394000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "398000",
+          "cells": {
+            "2529e:Skyrim.esm": "398000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "mythic-dawn"
+        ],
+        "3": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "4": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "5": [
+          "dremora",
+          "mythic-dawn"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a Mythic Dawn master",
+          "base": "ThornswoodMythicDawnMaster"
+        },
+        "3": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "4": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "5": {
+          "word": "Mehrunes Dagon",
+          "base": "ThornswoodMehrunesDagon"
+        }
+      },
+      "opened": {
+        "240ec:Skyrim.esm": "The shrine's only door, which Skyrim keeps locked with a key only its own quest gives, so nobody could get in (#9584)."
+      }
+    },
+    {
+      "name": "Wreck of the Brinehammer",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a0:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "94322:Skyrim.esm"
+      ],
+      "waysIn": {
+        "56c25:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            2893.450439453125,
+            964.257080078125,
+            10514.337890625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.4831936359405518
+          ]
+        },
+        "94483:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1500.612548828125,
+            2519.28369140625,
+            10611.5751953125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499977350234985
+          ]
+        },
+        "94bd0:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1326.194580078125,
+            2366.227783203125,
+            10511.23046875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499982714653015
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "39c000",
+          "cells": {
+            "94322:Skyrim.esm": "39c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3a0000",
+          "cells": {
+            "94322:Skyrim.esm": "3a0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "mudcrab"
+        ],
+        "2": [
+          "mudcrab",
+          "skeever"
+        ],
+        "3": [
+          "mudcrab",
+          "skeever",
+          "horker"
+        ]
+      },
+      "bossChest": {
+        "ref": "95648:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      }
+    },
+    {
+      "name": "High Gate Ruins",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19195:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15262:Skyrim.esm",
+        "2f83e:Skyrim.esm",
+        "2f83d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e03:Skyrim.esm": {
+          "room": "15262:Skyrim.esm",
+          "pos": [
+            252.36541748046875,
+            -560.2540893554688,
+            0.00018310546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            5.960465188081798e-08
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3a4000",
+          "cells": {
+            "15262:Skyrim.esm": "3a4000:Thornswood-Content.esp",
+            "2f83e:Skyrim.esm": "3a4001:Thornswood-Content.esp",
+            "2f83d:Skyrim.esm": "3a4002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Dawnstar Sanctuary",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19429:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "193ee:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1951a:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "pos": [
+            1938.9210205078125,
+            2220.873046875,
+            6272.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.3207966089248657
+          ]
+        }
+      },
+      "waysOut": {
+        "84b2d:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "why": "the hole in the roof that a quest of Skyrim's opens; inside, it leads out to the hill"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3a8000",
+          "cells": {
+            "193ee:Skyrim.esm": "3a8000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3ac000",
+          "cells": {
+            "193ee:Skyrim.esm": "3ac000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3b0000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3b4000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "assassin"
+        ],
+        "3": [
+          "assassin",
+          "legion"
+        ],
+        "4": [
+          "assassin",
+          "legion",
+          "thalmor"
+        ],
+        "5": [
+          "assassin",
+          "legion",
+          "thalmor",
+          "deserter-scaled"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "3": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "4": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        },
+        "5": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        }
+      },
+      "plainChests": {
+        "e8a68:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest off the main hall. The end chest is the one Skyrim marks."
+        }
+      },
+      "opened": {
+        "1951a:Skyrim.esm": "The Black Door, the sanctuary's way in from the shore, which Skyrim keeps switched off until its own quest opens it (#9584)."
+      },
+      "takenOut": {
+        "19517:Skyrim.esm": "The talking Black Door that stands in the same place until Skyrim's quest swaps it for the door that opens (#9584)."
+      }
+    },
+    {
+      "name": "Yngvild",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192ca:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "151f4:Skyrim.esm",
+        "227b9:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15edc:Skyrim.esm": {
+          "room": "151f4:Skyrim.esm",
+          "pos": [
+            -9174.9697265625,
+            5314.74267578125,
+            3526.3828125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415908336639404
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3b8000",
+          "cells": {
+            "151f4:Skyrim.esm": "3b8000:Thornswood-Content.esp",
+            "227b9:Skyrim.esm": "3b8001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "skeever",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Duskglow Crevice",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19172:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "15290:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          28,
+          28
+        ]
+      },
+      "copies": {},
+      "enemies": {
+        "2": [
+          "skeever"
+        ]
+      }
+    },
+    {
+      "name": "Irkngthand",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "1919d:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "52cb5:Skyrim.esm",
+        "7614c:Skyrim.esm",
+        "527f2:Skyrim.esm"
+      ],
+      "waysIn": {
+        "60777:Skyrim.esm": {
+          "room": "52cb5:Skyrim.esm",
+          "pos": [
+            -12977.3203125,
+            -9235.623046875,
+            -8608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707964897155762
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3d0000",
+          "cells": {
+            "52cb5:Skyrim.esm": "3d0000:Thornswood-Content.esp",
+            "7614c:Skyrim.esm": "3d0001:Thornswood-Content.esp",
+            "527f2:Skyrim.esm": "3d0002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit",
+          "skeever"
+        ],
+        "3": [
+          "dwarven",
+          "falmer",
+          "spider"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a Falmer warlord",
+          "base": "3e082:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "bb1c6:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "The bandits' chest near the way in. The end chest is the one in the last hall."
+        },
+        "c745a:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A side chest of the last hall, which holds the end chest too."
+        }
+      },
+      "opened": {
+        "60777:Skyrim.esm": "The ruin's front door, which Skyrim keeps locked with no key until a quest of the Thieves Guild (#9584)."
+      }
+    },
+    {
+      "name": "Shrouded Grove",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a6:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15215:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e9a:Skyrim.esm": {
+          "room": "15215:Skyrim.esm",
+          "pos": [
+            -305.9479675292969,
+            -154.39089965820312,
+            -215.06069946289062
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3d4000",
+          "cells": {
+            "15215:Skyrim.esm": "3d4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3d8000",
+          "cells": {
+            "15215:Skyrim.esm": "3d8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "timber-wolf",
+          "cave-bear"
+        ],
+        "3": [
+          "spriggan",
+          "cave-bear",
+          "timber-wolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a spriggan",
+          "base": "23ab9:Skyrim.esm"
+        },
+        "3": {
+          "word": "a spriggan matron",
+          "base": "f3905:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Volunruud",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192c3:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "151fb:Skyrim.esm",
+        "2031a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e05:Skyrim.esm": {
+          "room": "151fb:Skyrim.esm",
+          "pos": [
+            718.6843872070312,
+            -4099.095703125,
+            330.98468017578125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.30840253829956055
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3dc000",
+          "cells": {
+            "151fb:Skyrim.esm": "3dc000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3dc001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3e0000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e0000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e0001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3e4000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e4000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e4001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Rockwallow Mine",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "2e770:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "2e760:Skyrim.esm"
+      ],
+      "waysIn": {
+        "2e762:Skyrim.esm": {
+          "room": "2e760:Skyrim.esm",
+          "pos": [
+            -672.6660766601562,
+            843.6467895507812,
+            44.95587158203125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            2.356194496154785
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3e8000",
+          "cells": {
+            "2e760:Skyrim.esm": "3e8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "orc"
+        ],
+        "2": [
+          "orc"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an orc chief",
+          "base": "e8b1f:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Lost Valkygg",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1cdd3:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1d437:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "pos": [
+            -7570.88916015625,
+            45654.32421875,
+            4091.264404296875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            9.5367431640625e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "1d43b:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "why": "the lower door, below the last hall; inside, it leads out"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3ec000",
+          "cells": {
+            "1cdd3:Skyrim.esm": "3ec000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Southfringe Sanctum",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1914c:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "20bfe:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d6b:Skyrim.esm": {
+          "room": "20bfe:Skyrim.esm",
+          "pos": [
+            144791.0625,
+            -68095.3828125,
+            9521.9970703125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4499984979629517
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3f0000",
+          "cells": {
+            "20bfe:Skyrim.esm": "3f0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "North Skybound Watch",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "4b679:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "47817:Skyrim.esm"
+      ],
+      "waysIn": {
+        "485a6:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            -3008.153564453125,
+            -12130.2978515625,
+            -641.8363647460938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.541595220565796
+          ]
+        },
+        "49056:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            0.0,
+            1504.0,
+            256.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            3.092390775680542
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3f4000",
+          "cells": {
+            "47817:Skyrim.esm": "3f4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3f8000",
+          "cells": {
+            "47817:Skyrim.esm": "3f8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit",
+          "warlock"
+        ],
+        "3": [
+          "bandit",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Greywater Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1918c:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "1526b:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15df1:Skyrim.esm": {
+          "room": "1526b:Skyrim.esm",
+          "pos": [
+            -1311.1575927734375,
+            1177.9730224609375,
+            -223.85482788085938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.851593017578125
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3fc000",
+          "cells": {
+            "1526b:Skyrim.esm": "3fc000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "400000",
+          "cells": {
+            "1526b:Skyrim.esm": "400000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ]
+      }
+    },
+    {
+      "name": "Bloodlet Throne",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "16f85:Skyrim.esm",
+      "tiers": [
+        3,
+        4
+      ],
+      "cells": [
+        "16ea1:Skyrim.esm"
+      ],
+      "waysIn": {
+        "16eb1:Skyrim.esm": {
+          "room": "16ea1:Skyrim.esm",
+          "pos": [
+            1023.8604736328125,
+            -1890.3897705078125,
+            1032.9853515625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.04159554839134216
+          ]
+        }
+      },
+      "copies": {
+        "4": {
+          "first": "404000",
+          "cells": {
+            "16ea1:Skyrim.esm": "404000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "3": [
+          "vampire",
+          "warlock"
+        ],
+        "4": [
+          "vampire",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Bonechill Passage",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "fda46:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "3538d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "5fc0e:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            31.817317962646484,
+            513.9214477539062,
+            -98.98882293701172
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "5fc1f:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            -5094.33544921875,
+            1056.43212890625,
+            1356.826416015625
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.1373989582061768
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "408000",
+          "cells": {
+            "3538d:Skyrim.esm": "408000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "40c000",
+          "cells": {
+            "3538d:Skyrim.esm": "40c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ],
+        "4": [
+          "icewraith",
+          "bear",
+          "sabrecat",
+          "frost-troll"
+        ]
+      }
+    },
+    {
+      "name": "Halldir's Cairn",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "19192:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15265:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dfd:Skyrim.esm": {
+          "room": "15265:Skyrim.esm",
+          "pos": [
+            -736.0,
+            1935.8232421875,
+            -513.4904174804688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0999960899353027
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "410000",
+          "cells": {
+            "15265:Skyrim.esm": "410000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "414000",
+          "cells": {
+            "15265:Skyrim.esm": "414000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "418000",
+          "cells": {
+            "15265:Skyrim.esm": "418000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "4": {
+          "word": "a wispmother and Halldir's ghost",
+          "base": "64b1c:Skyrim.esm",
+          "with": [
+            {
+              "base": "23abd:Skyrim.esm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Knifepoint Ridge",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "8e1b7:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "79f9f:Skyrim.esm"
+      ],
+      "waysIn": {
+        "7a1b4:Skyrim.esm": {
+          "room": "79f9f:Skyrim.esm",
+          "pos": [
+            808.6287841796875,
+            4646.8486328125,
+            7386.4453125
+          ],
+          "rot": [
+            -1.4993993602274713e-08,
+            -9.03258410289709e-07,
+            1.5873947143554688
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "41c000",
+          "cells": {
+            "79f9f:Skyrim.esm": "41c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "420000",
+          "cells": {
+            "79f9f:Skyrim.esm": "420000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "424000",
+          "cells": {
+            "79f9f:Skyrim.esm": "424000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "boethian"
+        ],
+        "2": [
+          "boethian"
+        ],
+        "3": [
+          "boethian"
+        ],
+        "4": [
+          "boethian"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "3": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "4": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        }
+      },
+      "plainChests": {
+        "a162e:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest on the way in. The end chest is the one Skyrim marks, beside the boss."
+        }
+      }
+    },
+    {
+      "name": "Moss Mother Cavern",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1927e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1e49d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e4d:Skyrim.esm": {
+          "room": "1e49d:Skyrim.esm",
+          "pos": [
+            -55545.29296875,
+            -51327.0234375,
+            2419.02294921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.9840517640113831
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "428000",
+          "cells": {
+            "1e49d:Skyrim.esm": "428000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "42c000",
+          "cells": {
+            "1e49d:Skyrim.esm": "42c000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "430000",
+          "cells": {
+            "1e49d:Skyrim.esm": "430000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "brown-bear"
+        ],
+        "3": [
+          "brown-bear",
+          "cave-bear"
+        ],
+        "4": [
+          "cave-bear",
+          "brown-bear"
+        ]
+      }
+    },
+    {
+      "name": "Ancestor Glade",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "3583:Dawnguard.esm",
+      "tiers": [
+        4,
+        5
+      ],
+      "cells": [
+        "48c7:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "48d7:Dawnguard.esm": {
+          "room": "48c7:Dawnguard.esm",
+          "pos": [
+            1069.55126953125,
+            -5623.06396484375,
+            1346.62109375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.029204130172729492
+          ]
+        }
+      },
+      "copies": {
+        "5": {
+          "first": "434000",
+          "cells": {
+            "48c7:Dawnguard.esm": "434000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "4": [
+          "spriggan"
+        ],
+        "5": [
+          "spriggan"
+        ]
+      },
+      "bosses": {
+        "4": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        },
+        "5": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        }
+      }
     }
   ]
 },
@@ -4715,6 +7587,16 @@ const STAFF_DATA = {
  "maxPending": 20,
  "keepDays": 14,
  "everySeconds": 30
+},
+"quest-givers.json":{
+  "about": "People who stand somewhere to give a quest and trade nothing (#9578, docs/systems/quests.md, The Army's lieutenant). Quest givers are the Merchant's Guild's traders, except the ones the designer wrote into a dungeon of their own, who stand where the designer put them and can't be killed (Patrick, 27 Dec 2026, docs/DECIDED.md). A row's key is its editor id, which its form id is worked out from (scripts/mods/content_ids.py), so a key is never changed once it is on main. person is one of dungeon-people.json's, pos is on the ground of its cell and angle the way it faces, in degrees from north. scripts/mods/Add-ContentRecords.py places them, scripts/dev/Build-NpcPopulation.py keeps them, and game/merchant-trading.js opens their work.",
+  "givers": {
+    "ThornswoodGiverWhiteRiver": {
+      "ref": "9b6a02:Thornswood-Content.esp", "person": "ThornswoodArmyLieutenant", "base": "ace4a6:Thornswood-Content.esp",
+      "name": "Army Lieutenant", "role": "Army", "place": "White River Watch", "hold": "Whiterun",
+      "cell": "9616:Skyrim.esm", "world": "3c:Skyrim.esm", "pos": [38848, -11840, -3986], "angle": 262
+    }
+  }
 },
 "thalmor-patrols.json":{
   "version": 1,
@@ -19244,6 +22126,12 @@ function milk(actorId, refrId, baseDesc) {
            worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
+// An animal of our own (#9579, dressedAs in game/data/dungeon-people.json) is
+// dressed as the animal its record is made after. The table is read from the
+// game's plugins, before our own records are written.
+Object.values(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'] ? STAFF_DATA['dungeon-people.json'].people : {}).forEach(function (row) {
+  if (row.dressedAs && HUNTS_BY_BASE[row.as]) HUNTS_BY_BASE[row.dressedAs] = Object.assign({}, HUNTS_BY_BASE[row.as], { name: row.name });
+});
 
 /*
   HOW LONG A BODY LIES THERE. THE RULEBOOK DOES NOT SET IT, AND IT IS THE
@@ -29691,8 +32579,7 @@ log('gamemode loaded:',
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
-                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
       conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
@@ -30197,12 +33084,13 @@ log('gamemode loaded:',
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted and
-        Alteration have no value the game sets, so they are not here and take
-        no point yet (waits, in TREE). Backstab and Conjuration take points
-        but are not here either: Backstab's is a hit mod (hitMods below), and
+        the game, where the client sets them. Dual wield and Mounted have no
+        value the game sets, so they are not here and take no point yet
+        (waits, in TREE). Backstab, Conjuration and Alteration take points but
+        are not here either: Backstab's is a hit mod (hitMods below),
         Conjuration's is how long a summon lasts, which the server sets
-        because it makes every summon (summonLength below, summons.ts).
+        because it makes every summon (summonLength below, summons.ts), and
+        Alteration's is how long its spells hold (spellLength below).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -30377,6 +33265,18 @@ log('gamemode loaded:',
       the same summon for the same time. summonLengthOf below.
     */
     summonLengthPerPoint: 0.05,
+
+    /*
+      HOW LONG AN ALTERATION SPELL HOLDS (#9823). The drawing's "+5%
+      alteration length": a point in Alteration is a twentieth more of the
+      time an Alteration spell that holds (one cast and let go, with an
+      effect that lasts a time) gives its effects. A spell's effects run on
+      the machine that runs the actor they land on, so the front plugin gives
+      your own machine the number (setCastDurationSchool in the engine fork)
+      and the server answers every cast with it for everybody else's
+      (lengthOf in the skill perks block). spellLengthOf below.
+    */
+    spellLengthPerPoint: 0.05,
 
     hitMods: {
       backstabPerPoint: 0.1,
@@ -32237,6 +35137,16 @@ log('gamemode loaded:',
     return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
   }
 
+  /**
+    How many times its usual time this character's Alteration spells that
+    hold, hold (#9823): 1 and a twentieth a point in Alteration, 1 for none.
+  */
+  function spellLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'alteration') && Number(s.tree.alteration)) || 0;
+    return n > 0 ? 1 + TUNING.spellLengthPerPoint * n : 1;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -32286,7 +35196,7 @@ log('gamemode loaded:',
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -37625,7 +40535,7 @@ module.exports = {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
-        owing: owing, storage: storage, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook };
+        owing: owing, storage: storage, emptied: emptied, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -37657,6 +40567,8 @@ module.exports = {
   var owing = loadOwing();
   // And the storage people claimed (#7471), for the same reason.
   var storage = loadStorage();
+  // And the chests emptied back to whoever claimed them. See WHOSE STORAGE A HOUSE'S IS.
+  var emptied = loadPlain('emptied', function (v) { return typeof v === 'string' && v.length > 0; });
   // And every court's gold and the taxes owed to it, for the same reason. See A COURT'S GOLD.
   var courtBook = loadCourtBook();
 
@@ -38760,8 +41672,29 @@ module.exports = {
     // A FACTION'S BASE below), so it is not an ordinary dungeon open to all.
     var legends = g.__thornswoodLegends;
     if (legends && typeof legends.factionPlace === 'function' && legends.factionPlace(building)) { return false; }
+    if (isDungeonPlace(building)) { return true; }
     var loot = g.__thornswoodDungeonLoot;
     return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(building));
+  }
+
+  /*
+    WHICH PLACES ARE DUNGEONS, TIER OR NO TIER. Patrick, 23 December 2026:
+    "the dungeons that are perment dungeons and not claimable afterwards
+    people should not be able to claim the property or any sotrage inside".
+    The tier table names the rooms a dungeon is offered at, so 150 rooms of
+    dungeons with no tier of their own, and the gates in Blackreach and the
+    Tribune, could be claimed like a house (measured 24 December).
+    scripts\dev\Build-DungeonPlaces.py reads the answer out of the plugins:
+    each room, gate and world whose location the game marks as a dungeon, and
+    each square of ground outdoors one stands on ("3c:Skyrim.esm 12,-5"). A
+    working mine, and a room people live in, is not one.
+  */
+  var DUNGEON_PLACE = table('DUNGEON_PLACE');
+  function isDungeonPlace(place) {
+    return Object.prototype.hasOwnProperty.call(DUNGEON_PLACE, String(place || ''));
+  }
+  function isDungeonGround(world, pos) {
+    return !!pos && isDungeonPlace(world + ' ' + Math.floor(Number(pos[0]) / 4096) + ',' + Math.floor(Number(pos[1]) / 4096));
   }
 
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
@@ -38779,9 +41712,10 @@ module.exports = {
         named in last-plugin-policy.json, and it stayed on the old hall when
         creation moved to the cellar (#9614);
       - a public dungeon, and a gate standing inside one. A room of a dungeon
-        is known by its own id. A gate in a dungeon that is a world of its
-        own (Labyrinthian and its tier copies) is a site named after the
-        door, so it is asked about the world it stands in.
+        is known by its own id, and so is a gate of the game's own
+        (isDungeonPlace). A gate in a tier copy of a dungeon that is a world
+        of its own (Labyrinthian's) is a site named after the door, so it is
+        asked about the world it stands in.
 
     Answers what a person who tries is told, or '' for a place like any other.
   */
@@ -38880,14 +41814,22 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
   }
 
-  // A building only its hold's Steward claims: a city entrance or a palace.
+  /*
+    A building only its hold's Steward claims: a city entrance, a palace, or
+    a jail. Patrick, 23 December 2026: "the jails, dungeons, and jail cells
+    need to be only claimable by a stweard just like the gates and
+    palacles", and of the dungeons, "I was refering to the ones under a
+    holds keep". Those are the hold's jails, the Dragonsreach Dungeon and the
+    Castle Dour Dungeon among them, which JAIL_BUILDING lists. Their cells
+    stay the guards' to lock (lockCell).
+  */
   function isStewardsClaim(building) {
-    return isCityEntrance(building) || isPalace(building);
+    return isCityEntrance(building) || isPalace(building) || !!jailOfBuilding(building);
   }
 
   // What a Steward's claim is, for what people are told about one.
   function stewardsClaimIs(building) {
-    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+    return isCityEntrance(building) ? 'a city entrance' : isPalace(building) ? 'a palace' : 'a jail';
   }
 
   function canClaimStewardsClaim(profileId, building) {
@@ -39463,8 +42405,8 @@ module.exports = {
       toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances and its palace are claimed through the office,
-    // separately from a home (#5969).
+    // A city's entrances, its palace and its jail are claimed through the
+    // office, separately from a home (#5969).
     var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
@@ -39510,6 +42452,7 @@ module.exports = {
     // A new claim is not locked, so nothing anybody sees changes yet. The push
     // is here anyway because the claim is the moment the building stops being
     // nobody's, and a view that is right from the first second costs one write.
+    houseTakesStorage(building);
     pushAll();
     var handed = giveDeed(actorId, building);
     // The master key comes with the deed (#2254). See MASTER KEYS.
@@ -39517,6 +42460,7 @@ module.exports = {
     plog(who, 'claimed', nameOf(building), handed ? 'and took the deed' : 'and got no deed',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
+              (isCityEntrance(building) ? '' : 'The storage inside it and on its porch is yours with it. ') +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
                       : 'The deed could not be handed over, so tell staff with /helpme. ') +
@@ -39558,14 +42502,12 @@ module.exports = {
     claim is refused while the character holds a building it did not get by
     a steward's grant. A farm is no property claim: plots are farming's, and
     a field on a held property answers to the house (claimCovering), so
-    its holder works every plot on it. A jail building is an ordinary
-    property since #7071 and counts like any other: no office holds it
-    (#4836), and its cells stay the hold's guards'. A deed carried through
+    its holder works every plot on it. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    A city entrance or a palace is the Steward's office's, not their own
-    property (#5969). Claims made before the rule stay until they lapse or
-    are evicted.
+    A city entrance, a palace or a jail is the Steward's office's, not their
+    own property (#5969). Claims made before the rule stay until they lapse
+    or are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
@@ -39648,6 +42590,7 @@ module.exports = {
       toProfile(profileId, 'The register could not save the grant. Ask staff to check it.');
       return true;
     }
+    houseTakesStorage(building);
     pushAll();
     var handed = giveDeed(them, building);
     var master = handed ? issueMaster(them, building, claims[building]) : 0;
@@ -40292,7 +43235,13 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(claims, h) || nobodysPlace(h)) { continue; }
       var held = holderOf(h);
       // A faction's base is its people's too (#8110). See A FACTION'S BASE.
-      if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
+      if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) {
+        // The rooms entered only from inside it are its holder's too. See WHOSE STORAGE A HOUSE'S IS.
+        own.push(String(h));
+        roomsBehind(h).forEach(function (room) {
+          if (idOf(room) && own.indexOf(room) < 0) { own.push(room); }
+        });
+      }
     }
     return own;
   }
@@ -45563,10 +48512,14 @@ module.exports = {
     if (!(pid > 0) || !(count > 0) || !propertyBase(entry.baseId)) { return false; }
     var row = JSON.parse(JSON.stringify(entry));
     row.count = count;
-    var key = String(pid);
-    if (!Object.prototype.hasOwnProperty.call(owing, key)) { owing[key] = []; }
-    owing[key].push({ id: newId(), entries: [row], line: String(line || '') });
+    oweRow(pid, [row], line);
     return true;
+  }
+  function oweRow(pid, entries, line) {
+    var key = String(pid), row = { id: newId(), entries: entries, line: String(line || '') };
+    if (!Object.prototype.hasOwnProperty.call(owing, key)) { owing[key] = []; }
+    owing[key].push(row);
+    return row;
   }
 
   /* Rebuilt field by field, the same discipline as the rest of the register. */
@@ -48328,12 +51281,16 @@ module.exports = {
       - outside a dungeon, a cave or a sewer, whose chests fill again from
         the place's tier for whoever comes next (the dungeon loot block);
       - not in the room new characters are made in (isCreationRoom);
+      - in a palace or a jail, only by that hold's Steward, and it is not
+        the one storage they claim of their own (stewardsStorage). Patrick,
+        23 December 2026: "the storage inside of the palces, and dungeons and
+        jail cells should also only be claimable by a steward";
       - not a trade ship's or a cart stop's crate, which opens its panel;
-      - not in a building somebody holds: what is inside a held building
+      - not in a building somebody holds, nor on its porch: what is there
         is its holder's already (#6883), and the holder's own chests need
         no claim of their own: they open for the holder and whoever has
         the building's key, and nobody else (#9507, WHAT STANDS IN A HELD
-        BUILDING).
+        BUILDING, and WHOSE STORAGE A HOUSE'S IS).
 
     A character claims one storage of their own, the way they claim one
     property (#6894), and it lapses on the same clock: 14 real days after
@@ -48417,7 +51374,13 @@ module.exports = {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // A dungeon that is a world of its own, the Tribune (#10189) and Blackreach, is a dungeon place.
+    return isDungeonPlace(cell) || isDungeonRoom(cell);
+  }
+  /* This container stands in a dungeon, or on the ground of one outdoors. */
+  function inDungeon(id, cell) {
+    if (isPublicDungeonSpace(cell)) { return true; }
+    try { return isDungeonGround(cell, mp.get(id, 'pos')); } catch (e) { return false; }
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -48467,9 +51430,245 @@ module.exports = {
   }
 
   /*
+    WHOSE STORAGE A HOUSE'S IS. Patrick, 23 December 2026: "SOmeone who has a
+    claim over a property should automically gain the claim of all the
+    storage inside of said property or like if it's on the proch of a
+    builing or something". So a container is a held building's when it stands
+
+      - in the building's own room;
+      - in a room that is entered only from inside it (a cellar, an upstairs),
+        unless somebody holds that room by itself, or it is a jail;
+      - on its porch: outdoors, within PORCH_REACH of one of its street doors,
+        and no other building's door is nearer. A container the server set
+        down outdoors is nobody's porch: the drop box stands on a board and a
+        camp is its owner's.
+
+    houseOf answers which building that is, held or not, and storageHouse the
+    one that is held. Doors never move, so where they stand is read once.
+  */
+  var PORCH_REACH = 512;    // about 7 metres from the door
+  var PORCH_HEIGHT = 192;   // and on its floor, not the balcony over it or the street under it
+  var houseDoors = null;
+  function doorsStand() {
+    if (houseDoors) { return houseDoors; }
+    var at = { from: Object.create(null), porch: Object.create(null), behind: Object.create(null) }, read = 0;
+    for (var d in BUILDING_BY_DOOR) {
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, d)) { continue; }
+      var b = BUILDING_BY_DOOR[d], id = idOf(d), cell = '', pos = null;
+      // A gate has no inside, so nothing is in it or on its porch; and a way out leads into nothing.
+      if (!id || isGateSite(b) || wayOut(d)) { continue; }
+      try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); pos = mp.get(id, 'pos'); } catch (e) { continue; }
+      if (!cell) { continue; }
+      read++;
+      if (cell === b) { continue; }
+      if (!at.from[b]) { at.from[b] = []; }
+      if (at.from[b].indexOf(cell) < 0) { at.from[b].push(cell); }
+      if (!isRoom(cell) && pos) {
+        if (!at.porch[cell]) { at.porch[cell] = []; }
+        at.porch[cell].push({ b: b, pos: pos });
+      }
+    }
+    Object.keys(at.from).forEach(function (room) {
+      var outer = outerOf(at.from[room], room);
+      if (!outer) { return; }
+      if (!at.behind[outer]) { at.behind[outer] = []; }
+      at.behind[outer].push(room);
+    });
+    // A server whose doors are not up yet is asked again.
+    if (read) { houseDoors = at; }
+    return at;
+  }
+  function isGateSite(building) { return isCityEntrance(building) || buildingOf(building) === building; }
+  function isRoom(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
+
+  /*
+    The building a room is entered from, when every door into it stands in
+    that one building; or ''. A jail behind a barracks (Falkreath's,
+    Dawnstar's and Morthal's) is its Steward's all the same, never the
+    barracks holder's.
+  */
+  function outerOf(from, room) {
+    if (!from || from.length !== 1 || !isRoom(from[0])) { return ''; }
+    return isStewardsClaim(room) && !isStewardsClaim(from[0]) ? '' : from[0];
+  }
+  function outerRoom(room) { return outerOf(doorsStand().from[room], room); }
+  /* A room's holder, or the holder of the building it is entered from: the building held, or ''. */
+  function heldAround(room) {
+    var seen = [];
+    while (room && seen.indexOf(room) < 0 && !nobodysPlace(room)) {
+      if (holderOf(room)) { return room; }
+      seen.push(room);
+      room = outerRoom(room);
+    }
+    return '';
+  }
+  /* Every room behind a held building that nobody holds by itself. */
+  function roomsBehind(building) {
+    var out = [], next = [building], behind = doorsStand().behind;
+    while (next.length) {
+      (behind[next.pop()] || []).forEach(function (room) {
+        if (out.indexOf(room) >= 0 || room === building || nobodysPlace(room) || holderOf(room)) { return; }
+        out.push(room);
+        next.push(room);
+      });
+    }
+    return out;
+  }
+  /* The building whose porch this spot outdoors is on: the nearest street door's in reach, or ''. */
+  function porchOf(world, pos) {
+    var doors = (pos && doorsStand().porch[world]) || [], best = '', near = PORCH_REACH * PORCH_REACH;
+    for (var i = 0; i < doors.length; i++) {
+      var p = doors[i].pos, dx = p[0] - pos[0], dy = p[1] - pos[1], dz = Math.abs(p[2] - pos[2]);
+      if (dz > PORCH_HEIGHT || dx * dx + dy * dy > near) { continue; }
+      near = dx * dx + dy * dy;
+      best = doors[i].b;
+    }
+    return best;
+  }
+  /* The held building this container belongs to, or ''. */
+  function storageHouse(id) {
+    var cell = '', pos = null;
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); pos = mp.get(id, 'pos'); } catch (e) { return ''; }
+    if (!cell) { return ''; }
+    if (isRoom(cell) || holderOf(cell)) { return heldAround(cell); }
+    if ((Number(id) >>> 0) >= 0xff000000 || isPublicDungeonSpace(cell)) { return ''; }
+    var house = porchOf(cell, pos);
+    return house && holderOf(house) ? house : '';
+  }
+
+  /* A room whose storage only its hold's Steward claims: a palace's or a jail's. */
+  function stewardsStorage(cell) { return isPalace(cell) || !!jailOfBuilding(cell); }
+  /* The storage somebody claimed of their own, which leaves out what they claimed as Steward. */
+  function ownStorageOf(profileId) {
+    return storageHeldBy(profileId).filter(function (d) { return !stewardsStorage(storage[d].cell); });
+  }
+
+  /*
+    A BUILDING THAT IS CLAIMED TAKES ITS STORAGE WITH IT. Somebody may have
+    claimed a chest in it, or on its porch, while nobody held the building.
+    That claim ends, and what is in the chest goes back to whoever claimed it,
+    into their pack when they are next in the world, so nobody loses a thing
+    because somebody else claimed the house. A chest the new holder claimed
+    themselves is simply the house's now, with everything left in it.
+  */
+  function houseTakesStorage(building) {
+    var held = holderOf(building);
+    if (!held) { return; }
+    Object.keys(storage).forEach(function (desc) {
+      var id = idOf(desc), c = storageHolder(desc);
+      if (!c || !id || storageHouse(id) !== building) { return; }
+      if (c.by !== held.by) {
+        storageBack(desc, held.name + ' holds ' + placeOf(building) + ' now, so ' + c.label + ' is no longer yours. What was in it is in your pack.');
+        return;
+      }
+      delete storage[desc];
+      if (!save()) { storage[desc] = c; return; }
+      turnLock(desc, false);
+      plog(c.label, '(' + desc + ') goes with', nameOf(building) + ', which', held.name, 'holds');
+    });
+  }
+
+  /*
+    A CHEST EMPTIED BACK TO WHOEVER CLAIMED IT. Two stores change: the
+    register, which owes them what was in it (OWED INTO A PACK, #4258), and
+    the chest, which the engine saves on its own clock. A server that stopped
+    between the two would come back with the things in both. So the register
+    is written first, with a mark in emptied[chest], and the chest is given
+    the same mark in the turn it is emptied, so the engine saves both or
+    neither. At the next start a chest without its mark was never saved empty,
+    and is emptied then (emptiedAtStart).
+  */
+  var EMPTIED = 'thornswoodStorageEmptied';
+  try {
+    mp.makeProperty(EMPTIED, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { plog('could not make', EMPTIED + ':', e); }
+
+  function storageBack(desc, line) {
+    var c = storage[desc], id = idOf(desc), things = [];
+    try { things = ((mp.get(id, 'inventory') || {}).entries || []).filter(function (e) { return e && e.count > 0; }); }
+    catch (e) { plog('could not read', c.label, '(' + desc + ') to give it back, so it stays claimed:', e); return false; }
+    things = JSON.parse(JSON.stringify(things));
+    if (!things.every(function (e) { return propertyBase(e.baseId) && Number.isInteger(e.count); })) {
+      plog(c.label, '(' + desc + ') holds a thing the register cannot keep, so it stays claimed');
+      return false;
+    }
+    var key = String(c.by), had = emptied[desc], owed = null;
+    if (things.length) { owed = oweRow(c.by, things, line); emptied[desc] = owed.id; }
+    delete storage[desc];
+    if (!save(true)) {
+      storage[desc] = c;
+      if (owed) {
+        owing[key].splice(owing[key].indexOf(owed), 1);
+        if (!owing[key].length) { delete owing[key]; }
+        if (had) { emptied[desc] = had; } else { delete emptied[desc]; }
+      }
+      return false;
+    }
+    if (owed) { emptyChest(desc); } else if (onlineActorOf(c.by)) { tellPerson(c.by, line.replace(/ What was in it.*$/, '')); }
+    turnLock(desc, false);
+    plog(c.label, '(' + desc + '), claimed by', c.name + ', ended:', things.length, 'thing(s) owed back to them');
+    return true;
+  }
+  function emptyChest(desc) {
+    var id = idOf(desc);
+    mp.set(id, EMPTIED, emptied[desc]);
+    mp.set(id, 'inventory', { entries: [] });
+  }
+  function emptiedAtStart() {
+    var done = 0;
+    Object.keys(emptied).forEach(function (desc) {
+      var id = idOf(desc);
+      if (!id) { return; }
+      if (mp.get(id, EMPTIED) === emptied[desc]) { delete emptied[desc]; done++; } else { emptyChest(desc); }
+    });
+    if (done) { save(); }
+  }
+
+  /*
+    THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
+    them (steps.claimRules), and gone from the next release:
+      - a claim on a place nobody may hold ends, its doors unlock, and rent
+        owed on it stays owed;
+      - a chest claimed in a dungeon ends. One that was somebody's until now
+        is given back what is in it; one the dungeon rule already opened to
+        everybody holds the dungeon's own loot, which stays;
+      - a chest in or on the porch of a building somebody holds goes with the
+        building, and what is in it goes back (houseTakesStorage).
+    A jail somebody holds without being its Steward stays theirs until it
+    lapses or is evicted, as a palace's claim did (#5969).
+  */
+  function claimRulesOnce() {
+    if (steps.claimRules) { return; }
+    var ended = [];
+    Object.keys(claims).forEach(function (b) {
+      if (!nobodysPlace(b)) { return; }
+      keepOwed(b, claims[b], Date.now());
+      plog('the claim of', claims[b].name, 'on', nameOf(b), 'ends: nobody may hold it');
+      delete claims[b];
+      ended.push(b);
+    });
+    var loot = g.__thornswoodDungeonLoot;
+    Object.keys(storage).forEach(function (desc) {
+      var c = storageHolder(desc);
+      if (!c || !idOf(desc) || !inDungeon(idOf(desc), c.cell)) { return; }
+      if (!loot.tierOf(c.cell) && !isDungeonRoom(c.cell)) {
+        storageBack(desc, c.label + ' is in a dungeon, which nobody claims now. What was in it is in your pack.');
+        return;
+      }
+      delete storage[desc];
+      turnLock(desc, false);
+    });
+    Object.keys(claims).forEach(houseTakesStorage);
+    steps.claimRules = Date.now();
+    if (!save(true)) { delete steps.claimRules; return; }
+    ended.forEach(claimEnded);
+    pushAll();
+  }
+
+  /*
     The container this press or look is about, and whether it may be
-    claimed: { desc, cell, pos, why }, why '' when it may, or null when it is
-    not a container at all.
+    claimed: { desc, cell, pos, why, house }, why '' when it may, house the
+    held building it belongs to, or null when it is not a container at all.
   */
   function storageAt(refrId, profileId) {
     var id = Number(refrId) >>> 0;
@@ -48483,17 +51682,13 @@ module.exports = {
       cell = String(mp.get(id, 'worldOrCellDesc') || '');
       pos = mp.get(id, 'pos');
     } catch (e) { return null; }
-    var out = { desc: desc, cell: cell, pos: pos, why: '' };
+    var out = { desc: desc, cell: cell, pos: pos, why: '', house: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
     if (isCreationRoom(cell)) {
       out.why = CREATION_ROOM_CLAIM;
-      return out;
-    }
-    if (isPublicDungeonSpace(cell)) {
-      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
     if (cofferOf(desc)) {
@@ -48509,11 +51704,15 @@ module.exports = {
         return out;
       }
     }
-    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) ? holderOf(cell) : null;
-    if (house) {
-      out.why = house.by === profileId
-        ? 'This is in ' + nameOf(cell) + ', which you hold, so what is in it is yours already.'
-        : 'This is in ' + nameOf(cell) + ', which somebody holds, so it is theirs.';
+    out.house = storageHouse(id);
+    if (out.house) {
+      out.why = holderOf(out.house).by === profileId
+        ? 'This belongs to ' + nameOf(out.house) + ', which you hold, so it is yours already.'
+        : 'This belongs to ' + nameOf(out.house) + ', which somebody holds, so it is theirs.';
+    } else if (inDungeon(id, cell)) {
+      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
+    } else if (stewardsStorage(cell) && !canClaimStewardsClaim(profileId, cell)) {
+      out.why = 'Only the steward of this hold claims storage in ' + stewardsClaimIs(cell) + '.';
     }
     return out;
   }
@@ -48566,7 +51765,7 @@ module.exports = {
       } else if (held) {
         line.t = lockedNow(at.desc) ? 'Claimed storage, locked.' : 'Claimed storage.';
       } else if (profileId) {
-        var mine = storageHeldBy(profileId);
+        var mine = stewardsStorage(at.cell) ? [] : ownStorageOf(profileId);
         if (mine.length >= STORAGE_PER_CHARACTER) {
           line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
         } else {
@@ -48627,7 +51826,7 @@ module.exports = {
                                                  : 'Somebody has claimed this already.');
       return true;
     }
-    var mine = storageHeldBy(profileId);
+    var mine = stewardsStorage(at.cell) ? [] : ownStorageOf(profileId);
     if (mine.length >= STORAGE_PER_CHARACTER) {
       toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +
                 'of their own. Give it up on the property page of K first.');
@@ -48706,7 +51905,8 @@ module.exports = {
     var desc = containerDesc(refrId);
     // A coffer's own lock is what keeps people out of it, in a held building too.
     if (desc && cofferOf(desc)) { return ''; }
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
+    // A held building's storage is its holder's, whoever claimed the chest before.
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc) || storageHouse(refrId)) { return heldBuildingStorage(actorId, refrId); }
     var c = storageHolder(desc);
     if (!c) { return ''; }
     var pid = 0;
@@ -48729,19 +51929,19 @@ module.exports = {
     nobody else: the holder, and whoever holds its key, its deed or the
     master key cut for them, which is how a holder gives somebody the house.
     A guard's way through a jail's doors is no way into its chests, and a
-    house left unlocked lets people in, not into its storage. The cell the
-    container stands in now decides, so a chest the holder set down is
-    covered as well as the world's own.
+    house left unlocked lets people in, not into its storage. Where the
+    container stands now decides (storageHouse), so a chest the holder set
+    down inside is covered as well as the world's own.
   */
   function heldBuildingStorage(actorId, refrId) {
-    var cell = String(mp.get(refrId, 'worldOrCellDesc') || '');
-    var held = cell ? holderOf(cell) : null;
+    var house = storageHouse(refrId);
+    var held = house ? holderOf(house) : null;
     if (!held) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (pid && held.by === pid) { return ''; }
-    if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
-    return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
+    if (holdsKey(actorId, house) || holdsDeed(actorId, house) || holdsMasterKey(actorId, house)) { return ''; }
+    return 'This belongs to ' + nameOf(house) + ', which somebody holds, and only they and whoever has its key open it.';
   }
 
   /*
@@ -48823,7 +52023,7 @@ module.exports = {
   function chestFor(actorId, ownerId) {
     var at = chestNear(actorId, ownerId);
     if (!at) { return { why: NO_CHEST }; }
-    var claimed = storageHolder(at.desc), house = holderOf(at.cell);
+    var claimed = storageHolder(at.desc), house = at.house ? holderOf(at.house) : null;
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
     if (!ours || isPublicDungeonSpace(at.cell)) {
@@ -48852,7 +52052,7 @@ module.exports = {
     var id = idOf(desc), cell = '';
     try { cell = id ? String(mp.get(id, 'worldOrCellDesc') || '') : ''; } catch (e) { cell = ''; }
     var kept = false;
-    if (cell && owner.pid && !holderOf(cell) && !storageHeldBy(owner.pid).length) {
+    if (cell && owner.pid && !storageHouse(id) && !stewardsStorage(cell) && !ownStorageOf(owner.pid).length) {
       var now = Date.now();
       storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell, containerPos(desc)) };
       kept = save();
@@ -48872,8 +52072,9 @@ module.exports = {
     plugins know nothing of claims, so a held house's own chests were its
     old NPC owner's, and taking from them stole from somebody who is not
     there. This says who it is: the holder of storage claimed at the chest,
-    else the holder of the building the reference is in, as the character
-    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    else the holder of the building the reference is in, or of the one its
+    room is entered from, or whose porch a chest stands on (WHOSE STORAGE A
+    HOUSE'S IS), as the character who holds it (mp.getActorsByProfileId). null is no claim here, and the
     plugins' owner stands. A press on a container or an item asks it, and
     onActivate writes the answer on the reference before anything is taken
     (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
@@ -48898,7 +52099,8 @@ module.exports = {
     if (!held) {
       var cell = '';
       try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-      held = cell ? holderOf(cell) : null;
+      var at = storageAt(refrId, 0), house = heldAround(cell) || (at && at.house);
+      held = house ? holderOf(house) : null;
     }
     return held ? characterOf(held.by) : null;
   }
@@ -49280,7 +52482,9 @@ module.exports = {
     var c = storageHolder(desc), them = onlineActorOf(pid);
     if (!c) { return { ok: false, said: 'Nobody holds that now.' }; }
     if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
-    if (storageHeldBy(pid).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: personName(them) + ' has storage already.' }; }
+    if (stewardsStorage(c.cell)) {
+      if (!canClaimStewardsClaim(pid, c.cell)) { return { ok: false, said: 'Only the steward of the hold holds storage in ' + stewardsClaimIs(c.cell) + '.' }; }
+    } else if (ownStorageOf(pid).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: personName(them) + ' has storage already.' }; }
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
@@ -49437,7 +52641,7 @@ module.exports = {
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':jailOfBuilding(id)?'jail':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -49857,7 +53061,8 @@ module.exports = {
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
-    storage: function () { return storage; },
+    storage: function () { return storage; }, storageHouse: storageHouse,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
@@ -51931,11 +55136,44 @@ module.exports = {
     KINDS.forEach(function (k) { out[k] = { gold: PILES[t][k].gold.slice(), items: PILES[t][k].items.slice() }; });
     return out;
   }
+  /*
+    A PLACE WITH PILES OF ITS OWN (#9578). The designer's hold lists give each
+    place its own numbers. A place of dungeon-tiers.json with loot says, by
+    tier, the gold its urns, chests and end chest hold (urn, chest, end), the
+    lists its end chest gives one piece from each of (gear), and what a person
+    who stood there carries (body: how many things, gold first and one of
+    them, and the list the rest come from, each once). Names are those of
+    GOODS, EXCLUSIVE and PLACE_GOODS. What it does not say is the tier's own
+    pile. Such an end chest holds what its list says and no tome or burial
+    piece beside it, unless its chances say so: each a chance and the things
+    one of which it gives then, 'spell tome' among them. common is what half of
+    the things in its chests are, and bodies what each kind of body there
+    carries, one of its list (#9579).
+  */
+  function dataDocs() {
+    var fs = require('fs'), path = require('path');
+    return {
+      tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+      people: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-people.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-people.json'), 'utf8').replace(/^\uFEFF/, ''))
+    };
+  }
+  var DOCS = dataDocs(), TIER_DOC = DOCS.tiers, PEOPLE_DOC = DOCS.people;
   function topGold() {
     var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
     Object.keys(PILES).forEach(function (t) {
       KINDS.forEach(function (k) { chest = Math.max(chest, PILES[t][k].gold[1]); });
       body = Math.max(body, PILES[t].urn.gold[1]);
+    });
+    (TIER_DOC.places || []).forEach(function (place) {
+      Object.keys(place.loot || {}).forEach(function (t) {
+        var own = place.loot[t];
+        KINDS.forEach(function (k) { if (own[k]) chest = Math.max(chest, own[k][1]); });
+        if (own.body) body = Math.max(body, own.body.gold[1]);
+      });
     });
     return { chest: chest, body: body };
   }
@@ -52144,16 +55382,6 @@ module.exports = {
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
-  /*
-    AN END CHEST WITHOUT THE WORD. Volkihar Ruins has no chest Skyrim marks
-    as a boss's (read in Dawnguard.esm, 28 Dec 2026). Its vampires' own
-    treasure chest (ad2e, TreasVampireChest), the only one of its kind there,
-    is its end chest.
-  */
-  var END_CHESTS = { 'ad2e:dawnguard.esm': true };
-  function isEndChest(reference, baseName) {
-    return Object.prototype.hasOwnProperty.call(END_CHESTS, String(reference).toLowerCase()) || BOSS_WORD.test(baseName);
-  }
   var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
   /*
     A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
@@ -52363,25 +55591,29 @@ module.exports = {
     things. On a server the file is not beside the gamemode; STAFF_DATA
     carries it (#2873).
   */
-  var TIER_DOC = (function () {
-    var fs = require('fs'), path = require('path');
-    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
-      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
-  })();
   var TIER_PLACES = TIER_DOC.places || [];
   // The containers by the roads and the cities (onRoadside below).
   var ROADSIDE = TIER_DOC.roadside && TIER_DOC.roadside.containers || {};
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
-  var TIER_ROOMS = {};
+  var TIER_ROOMS = {}, ROOM_LOOT = {};
   TIER_PLACES.forEach(function (place) {
-    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    var loot = place.loot || {};
+    place.cells.forEach(function (c) {
+      TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]);
+      ROOM_LOOT[String(c).toLowerCase()] = loot[place.tiers[0]];
+    });
     Object.keys(place.copies || {}).forEach(function (t) {
       var cells = place.copies[t].cells;
-      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
-      Object.keys(place.copies[t].shared || {}).forEach(function (w) { TIER_ROOMS[w.toLowerCase()] = Number(t); });
+      Object.keys(cells).forEach(function (c) {
+        TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
+        ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
+      Object.keys(place.copies[t].shared || {}).forEach(function (w) {
+        TIER_ROOMS[w.toLowerCase()] = Number(t);
+        ROOM_LOOT[w.toLowerCase()] = loot[t];
+      });
     });
   });
 
@@ -53072,6 +56304,48 @@ module.exports = {
     return { tier: tier, gold: between(reward.gold, rng),
       items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
   }
+  // What only a place's own list gives (A PLACE WITH PILES OF ITS OWN).
+  var PLACE_GOODS = [
+    { desc: 'af5fd:Skyrim.esm', name: 'skull', plural: 'skulls' },
+    { desc: '1b3a2:Skyrim.esm', name: 'studded armor', plural: 'studded armor' },
+    { desc: '1b3a3:Skyrim.esm', name: 'scaled armor', plural: 'scaled armor' },
+    { desc: '1b39f:Skyrim.esm', name: 'scaled boots', plural: 'scaled boots' },
+    { desc: '1b3a0:Skyrim.esm', name: 'scaled bracers', plural: 'scaled bracers' },
+    { desc: '1b3a1:Skyrim.esm', name: 'scaled helmet', plural: 'scaled helmets' },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor' },
+    { desc: '1cd96:Dragonborn.esm', name: 'nordic carved boots', plural: 'nordic carved boots' },
+    { desc: '1cd98:Dragonborn.esm', name: 'nordic carved gauntlets', plural: 'nordic carved gauntlets' },
+    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' },
+    { desc: '10aa19:Skyrim.esm', name: 'silver sword', plural: 'silver swords' },
+    { desc: '10c6fb:Skyrim.esm', name: 'silver greatsword', plural: 'silver greatswords' },
+    { desc: '3ad74:Skyrim.esm', name: 'wolf pelt', plural: 'wolf pelts' },
+    { desc: 'db5d2:Skyrim.esm', name: 'leather', plural: 'leather' },
+    // off names the body a part comes from, which is who gathers it (Build-ItemSources.js).
+    { desc: 'fe6a9:Skyrim.esm', name: 'werewolf pelt', plural: 'werewolf pelts', off: 'a werewolf' },
+    { desc: '63b5f:Skyrim.esm', name: 'spriggan sap', plural: 'spriggan sap', off: 'a spriggan' }
+  ];
+  function goodNamed(name) {
+    var lists = [GOODS, PLACE_GOODS, EXCLUSIVE];
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        var row = lists[l][i];
+        if (row.name === name) return { desc: row.desc, name: row.name, plural: row.plural || row.name, count: row.count || 1, exclusive: lists[l] === EXCLUSIVE };
+      }
+    }
+    throw new Error('the dungeon loot table names ' + name + ', which is no dungeon good');
+  }
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.loot || {}).forEach(function (t) {
+      var own = place.loot[t];
+      if (own.gear) own.gear = own.gear.map(function (list) { return list.map(goodNamed); });
+      if (own.body) own.body.of = own.body.of.map(goodNamed);
+      if (own.common) own.common = own.common.map(goodNamed);
+      if (own.chances) own.chances = own.chances.map(function (row) {
+        return { chance: row[0], of: row[1].map(function (name) { return name === 'spell tome' ? { tome: true } : goodNamed(name); }) };
+      });
+      Object.keys(own.bodies || {}).forEach(function (kind) { own.bodies[kind] = own.bodies[kind].map(goodNamed); });
+    });
+  });
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -53088,20 +56362,28 @@ module.exports = {
     return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
   }
   function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
-  function rollPile(tier, kind, rng, theme) {
+  function oneOf(list, rng) { return copyOf(list[Math.floor(rng() * list.length)]); }
+  function rollPile(tier, kind, rng, theme, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var table = PILES[tier] && PILES[tier][kind];
     if (!table) return null;
-    var gold = between(table.gold, rng);
+    var gold = between(own && own[kind] || table.gold, rng);
     var items = [];
     var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
     var n = between(table.items, rng);
     for (var k = 0; k < n; k++) {
-      var good = pickWeighted(pool, rng);
+      var good = kind !== 'urn' && own && own.common && rng() < 0.5 ? oneOf(own.common, rng) : pickWeighted(pool, rng);
       if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    if (table.gear) {
+    if (kind === 'end' && own && own.gear) {
+      own.gear.forEach(function (list) { items.push(oneOf(list, rng)); });
+      (own.chances || []).forEach(function (row) {
+        if (rng() >= row.chance) return;
+        var rare = oneOf(row.of, rng);
+        if (rare.tome) addTome(items, tier, rng); else items.push(rare);
+      });
+    } else if (table.gear) {
       var gear = END_GEAR[table.gear];
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
@@ -53109,7 +56391,7 @@ module.exports = {
     // The end chest alone rolls for a tome and a burial piece (#8613), and
     // holds one of them for certain (#510). An urn and an ordinary chest hold
     // only what their pile above gives.
-    if (kind === 'end') {
+    if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
@@ -53751,6 +57033,60 @@ module.exports = {
   }
 
   /*
+    WHAT A CONTAINER IS TO THIS PERSON NOW, read and nothing changed: null when
+    it is no dungeon chest that pays here, else its tier, its word and a state.
+    A press (onChest) and the glow (showGlow, #10368) both ask this, so a chest
+    glows exactly when a press would show its list.
+      spent    their tier 1 runs are used
+      empty    what it rolled was taken (refills: when it fills again)
+      left     what is left of its roll is theirs to take, or its place's one-of-a-kind item is
+      shut     an end chest whose boss stands
+      roll     it would roll now: once each time its place opens (opened below)
+  */
+  function chestFor(actorId, reference, baseName, cell) {
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
+    if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
+    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
+    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
+    if (cabinReward) {
+      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
+      var banditId = idOf(PINEWATCH_BANDIT);
+      if (!banditId) return null;
+      var bandit = mp.getNpcAIState(banditId);
+      if (!bandit || bandit.isDead !== true) return null;
+    } else if (!isLootContainer(baseName)) return null;
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    var prior = ledger.entries[reference];
+    // A cleared Legend's chests do not fill again (#8112, legends.ts).
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var runPlace = tier === 1 ? placeKey(cell) : '';
+    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
+    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
+    // The end chest holds its place's one-of-a-kind item while that is nowhere in the world (#8114).
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
+    var notYet = !!unique && !uniqueReady(cell);
+    if (notYet) unique = null;
+    var out = { cell: cell, tier: tier, managed: managed && managed.runId || '', cabin: cabinReward, bronze: bronze, boss: boss,
+      standing: boss && tier >= 2 && bossStanding(cell), prior: prior, unique: unique, notYet: notYet,
+      // Between two clears of a Legend its chests fill with the place (#9577).
+      refills: !clearedAt ? 'opens' : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? 'legend' : '', state: '' };
+    if (run && run.kind === 'spent') out.state = 'spent';
+    else if (prior) out.state = !unique && isEmpty(leftOf(prior)) ? 'empty' : 'left';
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    else out.state = out.standing ? 'shut' : 'roll';
+    return out;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -53771,67 +57107,35 @@ module.exports = {
     if (Object.prototype.hasOwnProperty.call(ROADSIDE, reference.toLowerCase())) return onRoadside(actorId, refrId, reference.toLowerCase());
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
-    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
-    if(managed && managed.status==='cooldown')return null;
-    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
-    if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
-    var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
-    var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
-    if (cabinReward) {
-      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
-      var banditId = idOf(PINEWATCH_BANDIT);
-      if (!banditId) return null;
-      var bandit = mp.getNpcAIState(banditId);
-      if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    var baseName = edidOf(baseId), now = Date.now();
+    var chest = chestFor(actorId, reference, baseName, cell);
+    if (!chest) return null;
+    cell = chest.cell;
+    var tier = chest.tier, cabinReward = chest.cabin, bronze = chest.bronze, boss = chest.boss, prior = chest.prior;
     /*
       Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
       whose boss is down is what that work asks for, whether or not the chest
       pays this press.
     */
-    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || isEndChest(reference, baseName);
-    if (boss && !(tier >= 2 && bossStanding(cell))) {
+    if (boss && !chest.standing) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
       } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
     }
-    var now = Date.now();
-    var prior = ledger.entries[reference];
-    // A cleared Legend's chests do not fill again (#8112, legends.ts).
-    var legends = g.__thornswoodLegends;
-    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
     var word = cabinReward ? 'cupboard' : 'chest';
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
-    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
+    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: chest.managed,
       title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
       from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
-    var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
-    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
-    if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
-      return null;
-    }
-    // The end chest holds its place's one-of-a-kind item while that is nowhere in the world (#8114).
-    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
-    var notYet = !!unique && !uniqueReady(cell);
-    if (notYet) unique = null;
-    // It rolls once each time its place opens (opened below).
-    if (prior) {
+    var unique = chest.unique, notYet = chest.notYet;
+    if (chest.state === 'left') {
       if (unique) {
         var laid = JSON.parse(JSON.stringify(ledger)), into = laid.entries[reference];
         var had = leftOf(into);
@@ -53843,31 +57147,24 @@ module.exports = {
       }
       var left = leftOf(prior);
       if (notYet) say(actorId, NOT_YET);
-      if (isEmpty(left)) {
-        if (notYet) return null;
-        // An empty chest says so, so that it is never taken for one that
-        // pays nothing (#8606): what it held was taken.
-        try {
-          // Between two clears of a Legend it fills with the place (#9577).
-          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
-            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
-            : ', and it will not fill again: this Legend was cleared.'));
-        } catch (eEmpty) { /* nothing was shown either way */ }
-        return null;
-      }
       look.at = prior.at;
       showList(actorId, look, left);
       return { tier: prior.tier, gold: left.gold, items: left.items };
     }
-    // From tier 2 up the end chest waits for its room's boss (#8105).
-    if (boss && tier >= 2 && bossStanding(cell)) {
-      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+    if (chest.state !== 'roll') {
+      // An empty chest says so, so that it is never taken for one that
+      // pays nothing (#8606): what it held was taken.
+      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'shut' ? END_CHEST_SHUT : notYet ? NOT_YET
+        : 'This ' + word + ' is empty' + (chest.refills === 'opens' ? '. It fills again the next time this dungeon opens.'
+          : chest.refills === 'legend' ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.');
+      try { say(actorId, line); } catch (eSay) { /* nothing was shown either way */ }
       return null;
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
-      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell), ROOM_LOOT[cell.toLowerCase()]);
     // The end chest of a place with an omen pays a little more (dungeon-omens.ts).
     var omens = boss && !bronze ? g.__thornswoodDungeonOmens : null;
     if (omens && omens.over(cell)) sweeten(rolled, omens.SETTINGS, Math.random, themeOf(cell));
@@ -53883,7 +57180,8 @@ module.exports = {
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
-    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
+    var resting = g.__thornswoodDungeonRest;
+    if (boss && !chest.managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     if (notYet) say(actorId, NOT_YET);
@@ -54125,12 +57423,20 @@ module.exports = {
     out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
     return out;
   }
-  function rollDrop(kind, tier, rng) {
+  function rollDrop(kind, tier, rng, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var gold = 0;
     var items = [];
-    if (kind === 'skeleton') {
+    if (own && own.body && (!kind || kind === 'bandit')) {
+      gold = between(own.body.gold, rng);
+      var of = own.body.of.slice();
+      while (items.length < own.body.things - 1 && of.length) items.push(copyOf(of.splice(Math.floor(rng() * of.length), 1)[0]));
+      return { gold: gold, items: items, camp: false };
+    }
+    if (own && own.bodies && own.bodies[kind]) {
+      pushPick(items, oneOf(own.bodies[kind], rng));
+    } else if (kind === 'skeleton') {
       pushPick(items, draugrPile(1)[0]);
     } else if (kind === 'draugr') {
       pushPick(items, pickWeighted(draugrPile(tier), rng));
@@ -54147,6 +57453,16 @@ module.exports = {
       }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  // What one of the server's own people always has on them (dungeon-people.json).
+  var PEOPLE_LOOT = {};
+  Object.keys(PEOPLE_DOC.people).forEach(function (edid) {
+    if (PEOPLE_DOC.people[edid].loot) PEOPLE_LOOT[edid] = PEOPLE_DOC.people[edid].loot.map(goodNamed);
+  });
+  function carriedBy(baseDesc) {
+    var edid = '';
+    try { edid = edidOf(idOf(baseDesc)); } catch (e) { edid = ''; }
+    return copyOf(PEOPLE_LOOT[edid] || []);
   }
   function kindOf(actorId, baseDesc) {
     var race = '';
@@ -54214,7 +57530,8 @@ module.exports = {
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
-    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    rolled.items = rolled.items.concat(carriedBy(baseDesc));
     if (dungeonTier) aged(rolled, dungeonTier, Math.random);
     var body = {
       kind: 'body', at: Date.now(), taken: false,
@@ -54367,6 +57684,106 @@ module.exports = {
       out.push(by[it.desc]);
     });
     return out;
+  }
+
+  /*
+    A CHEST THAT WOULD PAY YOU GLOWS (#10368). Patrick, 24 Dec 2026, on
+    Redbelly Mine: "the chest wasn't highlighted". Most of a dungeon's
+    containers are scenery (#3078), and nothing told the ones that pay apart.
+    Each person inside a tiered room is sent the containers around them that a
+    press would open for them now (chestFor: left or roll), on an owner-only
+    property, and their own game plays a gold effect of Skyrim's own on each:
+    the shader its College quest lights a wall of Saarthal with. It goes out
+    when the chest has nothing for them: emptied, their tier 1 runs used, or
+    an end chest whose boss still stands, which lights when the boss falls.
+
+    What stands in a room does not move, so its containers are read once for
+    each square of the engine's grid somebody stands in, and only what they
+    would pay is asked again. The list is sent when it changes.
+  */
+  var GLOW_PROPERTY = 'thornswoodChestGlow';
+  var GLOW_SHADER = 0x10272e; // Skyrim.esm MG02WallShader
+  var GLOW_SQUARE = 4096;
+  try {
+    mp.makeProperty(GLOW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  var st = ctx.state, now = Date.now();',
+        '  if (!st || now < (st.thornswoodGlowNext || 0)) { return; }',
+        '  st.thornswoodGlowNext = now + 500;',
+        '  try {',
+        '    var want = ctx.value && Array.isArray(ctx.value.refs) ? ctx.value.refs : [];',
+        '    var lit = st.thornswoodGlowLit || (st.thornswoodGlowLit = {});',
+        '    var ids = Object.keys(lit);',
+        '    if (!want.length && !ids.length) { return; }',
+        '    var shader = ctx.sp.EffectShader.from(ctx.sp.Game.getFormEx(' + GLOW_SHADER + '));',
+        '    if (!shader) { return; }',
+        '    var formOf = ' + clientFormOfDesc() + ';',
+        '    for (var i = 0; i < ids.length; i++) {',
+        '      if (want.indexOf(ids[i]) >= 0) { continue; }',
+        '      var dark = ctx.sp.ObjectReference.from(formOf(ctx.sp, ids[i]));',
+        '      if (dark && lit[ids[i]]) { shader.stop(dark); }',
+        '      delete lit[ids[i]];',
+        '    }',
+        '    for (var j = 0; j < want.length; j++) {',
+        '      var chest = ctx.sp.ObjectReference.from(formOf(ctx.sp, want[j]));',
+        // The game drops the effect with the model, so a chest that comes back into sight is lit again.
+        '      var there = !!chest && chest.is3DLoaded();',
+        '      if (there && !lit[want[j]]) { shader.play(chest, -1); }',
+        '      lit[want[j]] = there;',
+        '    }',
+        '  } catch (e) {',
+        '    if (!st.thornswoodGlowError) {',
+        '      st.thornswoodGlowError = true;',
+        '      ctx.sp.printConsole("[Thornswood] the chest glow failed: " + String(e));',
+        '    }',
+        '  }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (eGlow) { /* made by the load before this one */ }
+
+  /* The containers around a spot that may pay: [{reference, name}], read once a grid square. */
+  var chestsAround = {};
+  function chestsNear(cell, pos) {
+    var key = cell + ' ' + Math.floor(pos[0] / GLOW_SQUARE) + ' ' + Math.floor(pos[1] / GLOW_SQUARE);
+    if (chestsAround[key]) return chestsAround[key];
+    var out = [], near = mp.getNeighborsByPosition(cell, pos) || [];
+    near.forEach(function (id) {
+      if (id >= 0xff000000) return;
+      try {
+        var name = edidOf(idOf(String(mp.get(id, 'baseDesc') || ''))), reference = mp.getDescFromId(id);
+        if (isLootContainer(name) || String(reference).toLowerCase() === PINEWATCH_CUPBOARD) out.push({ reference: reference, name: name });
+      } catch (e) { /* not a placed thing with a base: no container */ }
+    });
+    chestsAround[key] = out;
+    return out;
+  }
+  function chestsPaying(person) {
+    return chestsNear(person.cell, person.pos).filter(function (c) {
+      var chest = chestFor(person.id, c.reference, c.name, person.cell);
+      return !!chest && (chest.state === 'left' || chest.state === 'roll');
+    }).map(function (c) { return c.reference; });
+  }
+  var glowShown = new Map();
+  function showGlow(people) {
+    if (!active || !ledger) return;
+    var here = new Set();
+    people.forEach(function (p) {
+      here.add(p.id);
+      var refs = tierOf(p.cell) && Array.isArray(p.pos) ? chestsPaying(p) : [];
+      var said = refs.join(' ');
+      // The first look at somebody after a start: what they were last sent may still be on them.
+      if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
+        glowShown.set(p.id, said);
+        return;
+      }
+      mp.set(p.id, GLOW_PROPERTY, { refs: refs });
+      glowShown.set(p.id, said);
+    });
+    glowShown.forEach(function (_, id) { if (!here.has(id)) glowShown.delete(id); });
   }
 
   /*
@@ -54627,6 +58044,10 @@ module.exports = {
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     checkRunes: checkRunes,
+    showGlow: showGlow,
+    chestsPaying: chestsPaying,
+    roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
+    GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
@@ -54686,9 +58107,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // (npc-population's row 8, read by setNpcDifficultyTier), measured on main
 // b3d8440: 799 of the 800 catalogued NPCs in a tiered cell carry its tier.
 //
-// A door does not ask when it is a way out (WAY_OUT), when it is a way back
-// into one tier's copy (a waysOut entry with a tier, #9541), or when the person
-// pressing it already stands in the same place: a place is every tiered cell
+// A door the tier table names as a way in asks. Any other does not when it is
+// a way out (WAY_OUT) or a way back into one tier's copy (a waysOut entry with
+// a tier, #9541). None asks when the person pressing it already stands in the
+// same place: a place is every tiered cell
 // joined to it by doors, so a door between two rooms of one dungeon never
 // asks and the door out of a dungeon into the next one does. Where a door
 // stands is read from the server (worldOrCellDesc), once per door, only for
@@ -54956,7 +58378,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /*
     What people call the place: the building's name, read out of its cell, or
     where the game gives the cell none, what the roster block calls it, less
-    its hold. A room is asked for in any case: the tier tables keep it in
+    its hold, and for a worldspace, which no door table names, what the tier
+    table calls it. A room is asked for in any case: the tier tables keep it in
     small letters, and the engine finds a plugin only by its name as written,
     so it is asked with the door table's own spelling. Asked with the small
     letters, 107 of 150 dungeons had no name on the staff's page.
@@ -54970,6 +58393,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       Object.keys(doors).forEach(function (d) {
         var b = String(doors[d]), said = g.__thornswoodPlaceName;
         if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+      ((loot() || {}).TIER_PLACES || []).forEach(function (p) {
+        (p.cells || []).forEach(function (c) { if (!namesByRoom[lower(c)]) namesByRoom[lower(c)] = String(p.name || ''); });
       });
     }
     return namesByRoom[lower(room)] || '';
@@ -54994,7 +58420,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var words = [];
     for (var i = 0; i < kinds.length; i++) {
       var base = table.bases && table.bases[kinds[i]];
-      if (base && base.word) words.push(base.word);
+      if (base && base.word && words.indexOf(base.word) < 0) words.push(base.word);
     }
     return words.length ? 'Possible enemies: ' + listed(words) + '.' + (place.quiet ? QUIET_LINE : '') : '';
   }
@@ -55323,12 +58749,16 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (entering && entering.actor === actorId && entering.door === refrId) return '';
     if (!doorDesc || profileOf(actorId) <= 0) return '';
     var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
-    if (!Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
-    var building = String(table[doorDesc]);
+    // The tier table's own word on a way in comes first. A dungeon that is a
+    // worldspace (Bloated Man's Grotto, #9579) is no building to the door
+    // table, which calls the door into it a gate and a way out.
+    var into = wayInOf(doorDesc);
+    if (!into && !Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
+    var building = String(into ? into.way.room : table[doorDesc]);
     var cell = lower(building);
     if (!tierOfCell(cell)) return '';
     var p = prop();
-    if (p && p.wayOut && p.wayOut(doorDesc)) return '';
+    if (!into && p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
@@ -59485,6 +62915,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       try { loot.uniquesTick(players.map(function (p) { return p.id; }), now); }
       catch (e) { dlog('could not look after the one-of-a-kind things:', String(e && e.message || e)); }
     }
+    if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -61174,9 +64605,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
     (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
-    for (var door in doors) {
-      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
-      var id = 0, pos = null, where = '';
+    // Its ways in as the tier table names them, then every door the door table
+    // leads into it: a place that is a worldspace has none there (#9579).
+    var ways = Object.keys(place.waysIn || {}).concat(Object.keys(doors).filter(function (d) { return rooms[lower(doors[d])]; }));
+    for (var w = 0; w < ways.length; w++) {
+      var door = ways[w], id = 0, pos = null, where = '';
       try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
       try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }
@@ -67184,6 +70617,9 @@ return module.exports;
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession'),then:P.changeCost(s,'profession',1)}
       } : undefined,
       perks: P.perks(s),
+      // How long this character's Alteration spells hold (#9823), for the
+      // front plugin to give your own machine (setCastDurationSchool).
+      spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -69371,6 +72807,8 @@ return module.exports;
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // A member casts in their faction's own clothes (#10547).
+    if (g.__thornswoodFactionRobes) { g.__thornswoodFactionRobes.tell(actorId); }
     // Whether they wear a disguise still, before anybody is told their name (#10549).
     if (g.__thornswoodDisguise) { g.__thornswoodDisguise.look(actorId); }
     // The game is taught what the character knows of alchemy (#3134).
@@ -70415,25 +73853,73 @@ return module.exports;
     var id = Number(spellId) || 0;
     if (!by || !id || !personOf(by)) { return 1; }
     if (takesHealth(id)) { castHurts(by, id); return 1; }
-    if (!heldOf(by, now()).overcharge || !holdsLonger(id)) { return 1; }
+    if (!holdsLonger(id)) { return 1; }
+    var school = lengthOf(by, id);
+    if (!heldOf(by, now()).overcharge) { return school; }
     var longer = PERKS.overcharge.longer;
+    /* What the caster's machine gave it is its school's length, times
+       Overcharge's when it counted this the fifth (setCastDurationSchool and
+       setCastDurationEvery multiply). It asked for Overcharge when it gave
+       more than halfway from the one to the other: the two are the only
+       answers it can give, and a float sent over the wire is never exactly
+       the product worked out here. */
+    var askedLonger = Number(asked) > school * (1 + longer) / 2;
     var n = (ST.holding[by] || 0) + 1;
     if (n >= PERKS.overcharge.inEvery) {
-      if (Number(asked) === longer) {
+      if (askedLonger) {
         ST.holding[by] = 0;
         fired(by, 'overcharge', '(' + hex(id) + ' holds ' + longer + ' times as long)');
         tell(by, 'Overcharge: that spell holds twice as long.');
-        return longer;
+        return longer * school;
       }
       ST.holding[by] = n - 1;
-      return 1;
+      return school;
     }
-    if (Number(asked) > 1) {
+    if (askedLonger) {
       plog('Overcharge: the cast of', hex(id), 'by', hex(by), 'asked for', asked, 'times as long at',
            n, 'of', PERKS.overcharge.inEvery + ', so it holds its own time for everybody else');
     }
     ST.holding[by] = n;
-    return 1;
+    return school;
+  }
+
+  /*
+    A SPELL'S SCHOOL (#9823), the way the engine fork's
+    CastDurationsGame::School reads it on the caster's machine: the one skill
+    every effect of the spell is of, MGEF DATA at 0x0C, as its actor value
+    (18 is Alteration). Effects of different skills, or of none, are no
+    school, so both sides give such a spell nothing more.
+  */
+  var schoolCache = {};
+  function schoolOf(id) {
+    if (!id) { return 0; }
+    if (has(schoolCache, id)) { return schoolCache[id]; }
+    var r = lookup(id);
+    var school = 0;
+    var fields = (r && r.record && r.record.fields) || [];
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (!f || String(f.type) !== 'EFID') { continue; }
+      var data = fieldOf(lookup(globalOf(r, u32(f.data, 0))), 'DATA');
+      var skill = u32(data, 0x0c);
+      if (!skill || skill === 0xffffffff || (school && school !== skill)) { school = 0; break; }
+      school = skill;
+    }
+    schoolCache[id] = school;
+    return school;
+  }
+
+  /*
+    How many times its usual time a cast that holds by this character holds
+    for its school (#9823): a point in Alteration is a twentieth more of an
+    Alteration spell's time (progression's spellLengthOf). The front plugin
+    gives the caster's own machine the same number (setCastDurationSchool).
+  */
+  var ALTERATION = 18;
+  function lengthOf(by, id) {
+    if (schoolOf(id) !== ALTERATION || !P.spellLengthOf) { return 1; }
+    var n = Number(P.spellLengthOf(stateOf(by))) || 1;
+    return n > 0 ? n : 1;
   }
 
   /*
@@ -70877,7 +74363,7 @@ return module.exports;
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -75046,6 +78532,8 @@ function thornswoodBooks(env) {
       failure.bookSaveFailed = true;
       throw failure;
     }
+    // Who is in a faction decides what its members cast in (#10547).
+    if (env.saved) { env.saved(); }
     tellDiscord();
   }
   function saveLeft() { writeJson(leftFile(), leftAt); }
@@ -76480,6 +79968,7 @@ function thornswoodBooks(env) {
         return held && members.indexOf(Number(held.by)) >= 0 ? building(cell) : null;
       },
       company: companyWork,
+      saved: function () { if (g.__thornswoodFactionRobes) { g.__thornswoodFactionRobes.tellAll(); } },
       // Who the look prompt could name, by the same list and the same names.
       near: function (actorId) {
         var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};
@@ -76496,6 +79985,123 @@ function thornswoodBooks(env) {
   }
 })();
 
+
+// ==== thornswood faction robes ====
+/*
+  A FACTION'S OWN CLOTHES ARE A ROBE FOR ITS MEMBERS (#10547).
+
+  A spell from the hand needs a worn robe, and the engine reads which body
+  clothes are one off their records (SpellcastingRobes.h in the fork). So the
+  three factions with magic of their own (P.TRADITIONS, #8583) could not cast
+  in what they wear: Volkihar armour and Forsworn furs are no robe by their
+  record, and the cultists' robes were one for everybody.
+
+  Patrick, 27 Dec 2026, page answer A: Volkihar clothing, Forsworn furs and
+  the cultists' clothes count as a robe for that faction's members, and for
+  nobody else.
+
+  CLOTHES below lists them, by tradition. The engine is told all of them at
+  load (mp.setMemberRobes: nobody's robe by default), and per character the
+  ones of the traditions they belong to (mp.setOwnRobes), at arrival and when
+  a faction's book changes who is in it. It checks every cast with that, and
+  tells the character's own game, which starts the cast.
+
+  Each is the body piece of an outfit, named by its editor id. A hood,
+  gloves and boots never made a robe and are not listed.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var CLOTHES = {
+    volkihar: [
+      '19adf:Dawnguard.esm',            // DLC01ClothesVampire
+      '142c7:Dawnguard.esm',            // DLC1ArmorVampireArmorGray
+      '191f2:Dawnguard.esm',            // DLC1ArmorVampireArmorGrayLight
+      '191f3:Dawnguard.esm',            // DLC1ArmorVampireArmorRed
+      'b5db:Dawnguard.esm',             // DLC1ArmorVampireArmorRoyalRed
+      '194c5:Dawnguard.esm',            // DLC1ArmorVampireArmorValerica
+      '15cb9:Dawnguard.esm',            // DLC1EnchClothesVampireRobesDestruction01 to 06
+      '15cba:Dawnguard.esm',
+      '15cbb:Dawnguard.esm',
+      '15cbc:Dawnguard.esm',
+      '15cbd:Dawnguard.esm',
+      '15cbe:Dawnguard.esm',
+      '15cbf:Dawnguard.esm',            // DLC1EnchClothesVampireRobesConjuration01 to 06
+      '15cc0:Dawnguard.esm',
+      '15cc1:Dawnguard.esm',
+      '15cc2:Dawnguard.esm',
+      '15cc3:Dawnguard.esm',
+      '15cc4:Dawnguard.esm',
+      '15cc5:Dawnguard.esm',            // DLC1EnchClothesVampireRobesMagickaRate02 to 05
+      '15cc6:Dawnguard.esm',
+      '15cc7:Dawnguard.esm',
+      '15cc8:Dawnguard.esm',
+      '3:cheddars_mashups.esl',         // ArmorVampireBattlemaster
+      '3a:cheddars_mashups.esl',        // ArmorVampireStalker
+      '15b:cheddars_mashups.esl',       // ArmorVampireBattlelord
+      '833:MoreCraftableEquipment.esp', // MCEArmorVampireArmorRoyalRed
+      'bfe48:Playable Rieklings.esp'    // DLC01ClothesVampire, a Riekling's cut
+    ],
+    forsworn: [
+      'd8d50:Skyrim.esm',               // ForswornCuirass
+      'eafd0:Skyrim.esm',               // MS02ForswornArmor
+      '5:cheddars_mashups.esl',         // ForswornModestCuirass
+      '5f:cheddars_mashups.esl',        // ArmorBonemoldCuirassForsworn
+      '69d1f:Playable Rieklings.esp'    // 1RieklingForswornCuirass
+    ],
+    daedric: [
+      '1cda6:Dragonborn.esm',           // DLC2CultistRobes
+      '37b8a:Dragonborn.esm'            // DLC2ClothesCultistRobes
+    ]
+  };
+
+  function rlog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[faction robes]');
+    console.log(a.join(' '));
+  }
+
+  /*
+    The form ids by tradition, less what the load order lacks, and the whole
+    list for the engine. Read once: neither changes under a running server.
+  */
+  var IDS = {};
+  var everything = [];
+  Object.keys(CLOTHES).forEach(function (key) {
+    IDS[key] = CLOTHES[key].map(function (desc) {
+      try { return Number(mp.getIdFromDesc(desc)) || 0; } catch (e) { return 0; }
+    }).filter(Boolean);
+    var lacks = CLOTHES[key].length - IDS[key].length;
+    if (lacks) { rlog(lacks, 'of the clothes of', key, 'are not in the load order'); }
+    everything = everything.concat(IDS[key]);
+  });
+
+  /** Tell the engine what this character may cast in beside everybody's robes. */
+  function tell(actorId) {
+    var college = g.__thornswoodCollege;
+    var ids = [];
+    ((college && college.traditionsOf(actorId)) || []).forEach(function (key) { ids = ids.concat(IDS[key] || []); });
+    // The engine tells the game only what changed.
+    try { mp.setOwnRobes(actorId, ids); }
+    catch (e) { rlog('could not say what', actorId.toString(16), 'casts in:', e); }
+    return ids;
+  }
+
+  /** Everybody in the world, when a faction's book changed. */
+  function tellAll() {
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    all.forEach(tell);
+  }
+
+  mp.setMemberRobes(everything);
+
+  g.__thornswoodFactionRobes = { CLOTHES: CLOTHES, tell: tell, tellAll: tellAll };
+  tellAll();
+  rlog('ready:', everything.length, 'garments are a robe for their faction alone');
+})();
+// ==== end thornswood faction robes ====
 
 /* OFFICE-START */
 /*
@@ -78020,10 +81626,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
-               // Take the cuffs off (#10365): sent by the look prompt's key
-               // on a cuffed person, never typed, and so deliberately NOT in
-               // PLAYER_WORDS. See takeOff in the cuffs block.
-               '/uncuff',
+               // Cuff and Uncuff (#10365): sent by the look prompt's key on a
+               // person, never typed, and so deliberately NOT in PLAYER_WORDS.
+               // See putOn and takeOff in the cuffs block.
+               '/cuff', '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
@@ -81056,13 +84662,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       return;
     }
 
-    // Take the cuffs off, from the look prompt's key on a cuffed person
-    // (#10365). The work and every check are in the cuffs block.
-    if (word === '/uncuff') {
+    // Cuff and Uncuff, from the look prompt's one key for both (#10365). The
+    // work and every check are in the cuffs block.
+    if (word === '/cuff' || word === '/uncuff') {
       if (!needCharacter()) { return; }
-      var cuffsOff = g.__thornswoodCuffs;
-      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
-      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
+      var cuffsKey = g.__thornswoodCuffs;
+      if (!cuffsKey || !cuffsKey.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      var cuffsOn = parseInt(String(parts[1] || ''), 16) || 0;
+      if (word === '/cuff') { cuffsKey.putOn(actorId, cuffsOn); } else { cuffsKey.takeOff(actorId, cuffsOn); }
       return;
     }
 
@@ -81997,15 +85604,22 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
   guards may put the Prisoner's Cuffs on somebody. All of it in the world:
   a press, an item and Skyrim's own animation, no command.
 
-  THE GESTURE IS THE ITEM, NOT A KEY OR A PRESS. A guard puts the cuffs on
-  the person in front of them by putting the Prisoner's Cuffs on from their
-  own pack (the inventory's Equip), facing that person within arm's reach.
+  ONE KEY, AND IT DOES BOTH (#10365, Patrick, 27 Dec 2026: uncuffing is on
+  whatever cuffing is on, and says Uncuff instead of Cuff). A guard looks at
+  somebody: the look prompt has Cuff when they could cuff them here (cu on
+  the near list, from mayCuff()) and Uncuff when that person is in cuffs (cf,
+  from canFree()), on the same key (LOOK_ACTIONS.Cuffs in the front plugin).
+  The key asks putOn() or takeOff(), whichever the prompt said, so a second
+  press before the prompt has changed never undoes the first.
   Not E on the person: E on a person already hands over a letter the presser
   carries for them (#1595, the front plugin's deliverPress), so one press
-  would have done two things. Not a look prompt key either: those send a
-  chat line (lookVerb), and no slash command is allowed here at all.
+  would have done two things.
 
-  HOW THE SERVER HEARS IT, two engines:
+  THE ITEM DOES THE SAME. Putting the Prisoner's Cuffs on from the pack (the
+  inventory's Equip, or a favourite), facing somebody within arm's reach,
+  cuffs them, and facing somebody in cuffs frees them.
+
+  HOW THE SERVER HEARS THE ITEM, two engines:
     - With the fork's onEquipItemAttempt (skymp#73, Codex's half of #2262,
       riding the #2060 pin bump; on only with the server setting
       equipItemAttemptEnabled): the pair going on the guard is asked about
@@ -82042,15 +85656,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
   #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
-  FREEING. The look prompt on a cuffed person has Take the cuffs off, for a
-  guard only (LOOK_ACTIONS in the front plugin, cf on the near list from
-  canFree()), and its key asks takeOff(): the cuffs come off the prisoner,
-  the idle ends and fighting comes back. It takes no pair, since the pair is
-  a made thing that putting it on uses up (#10365). WHICH guard: any guard
+  FREEING. For a guard only, by the key or the item (above), through
+  takeOff(): the cuffs come off the prisoner, the idle ends and fighting
+  comes back. It takes no pair, since the pair is a made thing that putting
+  it on uses up (#10365), so the key needs none in the pack. WHICH guard: any guard
   of any hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a
   hold, the hold that cuffed them or the one they stand in; being a guard is
   the whole of it, and the prisoner is told so as the cuffs go on. A pair
-  put on facing somebody already in cuffs does nothing and stays in the pack.
+  put on facing somebody already in cuffs frees them and stays in the pack.
 
   WHERE CUFFS COME FROM (#10365, Patrick, 23 Dec 2026: "a crafted item, not
   infinite and used up upon each use, and not given a free pair when you
@@ -82235,22 +85848,56 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     addItem(targetId, CUFFS_DESC, 1);
     write(targetId, true, hold);
     tell(casterId, 'You put the cuffs on them in the name of ' + town(hold) +
-                   ', and the pair is used up. To free them, look at them and use Take the cuffs off.');
+                   ', and the pair is used up. To free them, look at them and use Uncuff.');
     tell(targetId, 'A guard of ' + town(hold) + ' puts you in cuffs. Any guard of any hold can take them off.');
     clog(hex(casterId), '(profile ' + cp + ') cuffed', hex(targetId), '(profile ' + tp + ') for', hold);
     return true;
   }
 
-  /* May actorId take the cuffs off targetId? What the look prompt offers it on. */
-  function canFree(actorId, targetId) {
+  /* Whether targetId is in cuffs, off boundNow: the near list asks it of every pair. */
+  function isCuffed(targetId) {
     if (boundNow[targetId] === undefined) { boundNow[targetId] = !!cuffedBy(targetId); }
-    return boundNow[targetId] && !cuffedBy(actorId) && mayFree(pidOf(actorId));
+    return boundNow[targetId];
+  }
+
+  /* May actorId take the cuffs off targetId? What the look prompt offers Uncuff on. */
+  function canFree(actorId, targetId) {
+    return isCuffed(targetId) && !isCuffed(actorId) && mayFree(pidOf(actorId));
   }
 
   /*
-    Take the cuffs off, on the look prompt: actorId's key on targetId. Every
-    rule is asked again here. The pair is used up: it leaves the prisoner's
-    pack and nobody gets it. Answers whether they were freed.
+    Could actorId put cuffs on somebody where they stand: a guard who can bind
+    here, free, with a pair in the pack? What the look prompt offers Cuff on,
+    asked once a pass for each person with somebody free near them. pid is
+    theirs, which the pass has read already, and the office comes first, so
+    for somebody who is no guard nothing is read out of the engine.
+  */
+  function mayCuff(actorId, pid) {
+    return mayFree(pid) && !isCuffed(actorId) && !!bindingHold(pid, holdOfPlace(actorId)) && carried(actorId) > 0;
+  }
+
+  function withinReach(actorId, targetId) {
+    return distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH;
+  }
+
+  /*
+    Cuff, on the look prompt: actorId's key on targetId. Every rule is asked
+    again here and in bind(). Answers whether they were cuffed.
+  */
+  function putOn(actorId, targetId) {
+    if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
+    if (cuffedBy(targetId)) { tell(actorId, 'They are in cuffs already.'); return false; }
+    if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
+    if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to cuff them.'); return false; }
+    if (carried(actorId) < 1) { tell(actorId, 'You carry no Prisoner\'s Cuffs. A smith makes them.'); return false; }
+    bind(actorId, pidOf(actorId), targetId, pidOf(targetId));
+    return !!cuffedBy(targetId);
+  }
+
+  /*
+    Uncuff, on the look prompt: actorId's key on targetId. Every rule is
+    asked again here. The pair is used up: it leaves the prisoner's pack and
+    nobody gets it. Answers whether they were freed.
   */
   function takeOff(actorId, targetId) {
     if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
@@ -82259,10 +85906,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
     var cp = pidOf(actorId);
     if (!mayFree(cp)) { tell(actorId, notAGuard(on)); return false; }
-    if (!(distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH)) {
-      tell(actorId, 'Stand within arm\'s reach to take the cuffs off.');
-      return false;
-    }
+    if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
     tell(actorId, 'You take the cuffs off.');
@@ -82299,7 +85943,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     var tp = pidOf(targetId);
     var on = cuffedBy(targetId);
     if (!on) { return bind(actorId, cp, targetId, tp); }
-    tell(actorId, mayFree(cp) ? 'They are in cuffs already. To free them, look at them and use Take the cuffs off.' : notAGuard(on));
+    takeOff(actorId, targetId);
     return true;
   }
 
@@ -82548,7 +86192,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     used: used, facing: facing, mayEquip: mayEquip, equipped: equipped, mayFree: mayFree,
     useScript: useScript, USE_PROPERTY: USE_PROPERTY, equipBefore: equipBefore, REACH: REACH,
     mayLetGo: mayLetGo, cameIn: cameIn, wentOut: wentOut, cuffedBy: cuffedBy,
-    canFree: canFree, takeOff: takeOff,
+    canFree: canFree, takeOff: takeOff, isCuffed: isCuffed, mayCuff: mayCuff, putOn: putOn,
     bindingHold: bindingHold, ownerScript: ownerScript, neighborScript: neighborScript,
     CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY
   };
@@ -97197,12 +100841,13 @@ module.exports = {
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
-    // And whether it offers a guard "Take the cuffs off" (#10365).
+    // And whether it offers a guard Cuff or Uncuff (#10365).
     var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
       var dyeing = -1;   // asked once, and only with somebody near
+      var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
       var w = {};
@@ -97248,6 +100893,11 @@ module.exports = {
         if (them.down) { w[them.id.toString(16)].dn = 1; }
         // cf: they are in cuffs, and you are a guard who may take them off (#10365).
         if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
+        // cu: they are not, and you are a guard with a pair who can cuff here.
+        if (cuffs && cuffs.mayCuff && !cuffs.isCuffed(them.id)) {
+          if (cuffing < 0) { cuffing = cuffs.mayCuff(me.id, me.pid) ? 1 : 0; }
+          if (cuffing) { w[them.id.toString(16)].cu = 1; }
+        }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }
@@ -109906,7 +113556,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       kinds:Array.from(kinds.values(),row=>({kind:row.kind,role:row.role,species:row.species,placed:row.placed,
         extra:kindCounts.get(row.kind)||0,tiers:Array.from(row.tiers).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),value:rules.rows[row.kind]||defaults}))
         .sort((a,b)=>a.role.localeCompare(b.role)||a.species.localeCompare(b.species)),
-      protected:Array.from(allowed.values()).filter(rule=>['trader','transport'].includes(rule.row[6])).map(rule=>({
+      protected:Array.from(allowed.values()).filter(rule=>['trader','transport','giver'].includes(rule.row[6])).map(rule=>({
         reference:rule.row[0],base:rule.row[1],cell:rule.row[2],role:rule.row[13]||rule.row[6],protected:true
       }))};
   }
@@ -110173,7 +113823,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
-    if(rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
+    // Somebody who gives work (#9578) stands where they were set, like a village's coach driver.
+    if(rule.row[6]==='giver' || rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
     if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
       const seats=options && typeof options.seats==='function' ? options.seats() : null;
       const seat=seats && seats[rule.row[0]];
@@ -110272,7 +113923,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   },keepsAlive:id=>{
     // Only the active placed cast. Both Northern Maiden ports count as ferry service.
     const row=allowed.get(id)?.row;
-    return row?.[6]==='trader' || row?.[6]==='transport';
+    return row?.[6]==='trader' || row?.[6]==='transport' || row?.[6]==='giver';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
     const entry=configured.get(id);
@@ -110741,7 +114392,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   let stopped=false,running=!options || options.suspended!==true,cursor=kept.cursor,total=kept.total,loaded=kept.loaded,nearCursor=0;
   const ready=[];
-  let humans=new Map(),humansRead=0,near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
+  let humans=new Map(),humansRead=0,near=new Set(),nearOrder=[],moved=0,attacks=0,shots=0,background=0,failed=0,lastReport=now();
   function schedule(fn, delay) {
     if (stopped) return;
     const callback=()=>{
@@ -111018,7 +114669,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const {id,state,saved,bank,near}=h;
     const a={id,cell:state.cellOrWorld,pos:state.pos.slice(),state,node:near.node,
       lift:liftOf(state,near.node,near.pos),bank,approach:near.pos.slice(),
-      path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
+      path:[],dwell:0,shotUntil:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
       mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
     actors.set(id,a);queue(a,now());indexActor(a);
     nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
@@ -111116,7 +114767,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           continue;
         }
         if(policies.get(id)?.stand) {
-          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          // Village coach drivers stay by their authored road stop, and somebody who gives work (#9578)
+          // where they were set; they do not roam or join combat.
           nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
           continue;
         }
@@ -111135,7 +114787,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const policy=policies.get(id);
         if(outsideHome(policy,state.cellOrWorld,state.pos) && settleHome(id,bank,policy,state)) continue;
         const a={id,cell:state.cellOrWorld,pos:state.pos.slice(),state,node,lift:liftOf(state,node,state.pos),bank,
-          path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
+          path:[],dwell:0,shotUntil:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
           mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
         actors.set(id,a);queue(a,now());indexActor(a);
         nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
@@ -111449,6 +115101,42 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
+  /*
+    WHETHER AN ARCHER HAS A CLEAR SHOT (#10192). The server has no walls, only
+    the navmesh, and the navmesh ends at them. So a shot is clear when the
+    straight line to the target runs over triangles joined edge to edge all
+    the way, past no shut gate, and no floor on the way stands higher than the
+    line from the archer's chest to the target's. Without that the archer
+    walks towards its target as any other fighter does, until it has one. It
+    is stricter than the eye: over a gap in the floor, or off a ledge, there
+    is a shot this does not see, and the archer walks round for it. What the
+    arrow then meets on its way is for the game of whoever it is shot at.
+  */
+  const CHEST=64;
+  function clearShot(a,targetNode,to) {
+    const from=a.pos,dx=to[0]-from[0],dy=to[1]-from[1],eye=from[2]+CHEST,rise=to[2]+CHEST-eye;
+    const passed=new Set();
+    let n=a.node,reached=0;
+    while(n!==targetNode) {
+      passed.add(n);
+      const points=n.points;
+      let next=null,at=-1;
+      for(const link of n.links) {
+        if(passed.has(link.node)) continue;
+        const p=points[link.edge],q=points[(link.edge+1)%3],ex=q[0]-p[0],ey=q[1]-p[1],across=dx*ey-dy*ex;
+        if(Math.abs(across)<0.000001) continue;
+        const px=p[0]-from[0],py=p[1]-from[1];
+        // How far along the line, and along the edge, the two cross.
+        const t=(px*ey-py*ex)/across,u=(px*dy-py*dx)/across;
+        if(u<-0.00001 || u>1.00001 || t<reached-0.00001 || t>1.00001 || t<=at) continue;
+        if(p[2]+u*(q[2]-p[2])>eye+t*rise) continue;
+        next=link.node;at=t;
+      }
+      if(!next || !passable(a,next)) return false;
+      n=next;reached=at;
+    }
+    return true;
+  }
   // The way back into the home circle after a fight carried the actor out
   // of it (#8985): the fewest triangles from where it stands to one whose
   // point it would stand on is inside the circle, through the middle of each
@@ -111745,7 +115433,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,why='';
+    let target=0,targetState=null,retaliation=false,engaged=false,why='',facing=null;
     const docile=!!(a.policy && a.policy.docile),quiet=!!(a.policy && a.policy.quiet);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
@@ -111834,8 +115522,29 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       const flee=s.confidence===0;
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=flee || tn && reachable && pathTo(a,tn,destination,room);
-      if(route) {
+      /*
+        AN ARCHER SHOOTS FROM WHERE IT STANDS (#10192). s.shotRange is how
+        far the bow in its hands carries, 0 when it holds none, has no arrows
+        for it, or its race has no draw in the attack timings. Until 23 Dec
+        2026 the server had no shot at all, so an archer ran up to whoever it
+        fought and hit them with its bow. Now it stands, faces them and
+        shoots while it has a clear shot, and the engine says how long each
+        shot keeps it busy. Within reach of a blow it uses the bow as before.
+      */
+      const shooting=!flee && a.mode==='combat' && a.target===target && at<a.shotUntil;
+      const far=distance(a.pos,targetState.pos);
+      const shoots=shooting || !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && tn &&
+        clearShot(a,tn,targetState.pos);
+      const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
+      if(shoots) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        a.mode='combat';a.target=target;a.path=[];
+        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+        if(!shooting) {
+          const busy=nativeCall('serverNpcShoot',a.id,target);
+          if(busy>0) {a.shotUntil=at+busy;shots++;}
+        }
+      } else if(route) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
@@ -111928,7 +115637,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
-    let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
     if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
       rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
@@ -112004,12 +115713,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     if(now()-lastReport>=60000) {
       report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
-        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
+        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
       if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
         ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
-      moved=0;background=0;attacks=0;lastReport=now();
+      moved=0;background=0;attacks=0;shots=0;lastReport=now();
       heightsReport();
     }
   }
@@ -114986,6 +118695,20 @@ function createMerchantTrading(deps) {
   function placeOf(reference) {
     return places[reference] || null;
   }
+  // Somebody who gives work and trades nothing (#9578, game/data/quest-givers.json):
+  // no purse, no shelf and no price list, only the quests that name them.
+  function giverOf(merchantId) {
+    return typeof deps.giver === 'function' && deps.giver(merchantId) || null;
+  }
+  // What stands behind a panel: the trader's purse and shelf as the ledger
+  // has them, or the giver, who has neither.
+  function stateOf(merchantId, how, caller) {
+    var giver = giverOf(merchantId);
+    return giver ? {reference:giver.reference,giver:giver} : ageStock(merchantId,purses[how](merchantId),caller);
+  }
+  function standsAt(state) {
+    return state.giver ? {name:state.giver.name,locationName:state.giver.place,hold:state.giver.hold,bookHold:null} : placeOf(state.reference);
+  }
 
   function fail(text, view) {
     return { text: text, view: view || null };
@@ -115124,8 +118847,9 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
-    var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
+    var giver = state.giver;
+    var catalog = !giver && prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
+    var offers = [], supplyIds = [], availablePurse=giver ? 0 : COMMISSION_STATE.spendable(state);
     var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
@@ -115138,7 +118862,7 @@ function createMerchantTrading(deps) {
         });
       } catch (error) { packReady = false; pack = []; }
     }
-    var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
+    var canTrade = !giver && packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
     for (var i = 0; i < catalog.length; i++) {
       var row = catalog[i];
@@ -115198,13 +118922,15 @@ function createMerchantTrading(deps) {
     }
     var view = {
       open: true,
+      // Only work here: the panel has no trade page and no purse.
+      workOnly: !!giver,
       transfer: settlement.available(),
       canTrade: canTrade,
       trader: place.name || 'Trader',
       place: place.locationName || '',
       hold: place.bookHold,
-      purse: state.purse,
-      reservedPurse:state.purse-availablePurse,
+      purse: giver ? null : state.purse,
+      reservedPurse:giver ? 0 : state.purse-availablePurse,
       gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
       at: at,
       offers: offers,
@@ -115220,14 +118946,14 @@ function createMerchantTrading(deps) {
       // plain piece, so the panel says which pieces a sale leaves (#4721).
       kept: kept,
       supply: supply,
-      tax: taxRate(place),
+      tax: giver ? 0 : taxRate(place),
       quests: questView(actorId,merchantId),
       // What talk in the shop is of today (#8113, dungeon-rumours.ts).
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     // The last sales here, for whoever may read the trade log: undefined for everybody else.
-    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    var sales = typeof deps.sales === 'function' && !giver ? deps.sales(profileId, merchantId) : undefined;
     if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -115348,18 +119074,18 @@ function createMerchantTrading(deps) {
     }
     var state;
     try {
-      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+      state = stateOf(session.merchantId,'read',function(){return ownsSession(session.actorId,profileId,session);});
     } catch(error) {
       var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
       if (!active || sessions.get(profileId)!==session) return;
       closeWith(profileId,session,note,views);
       return;
     }
-    var place = state && placeOf(state.reference);
+    var place = state && standsAt(state);
     // A trader the ledger or the places no longer hold cannot be shown, so its
     // session ends the way opening it would refuse.
     if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
-    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    if (!place || !place.bookHold && !state.giver) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
     var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
     var current = sessionIdentity(world.actor(session.actorId));
     if (!active || sessions.get(profileId) !== session) return;
@@ -115394,7 +119120,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'e') {
       var pressed = parseInt(String(parts[2] || ''), 16);
-      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed))) {
+      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed) && !giverOf(pressed))) {
         return { text: '', view: null };
       }
       if (!active || sessions.get(profileId)!==requestSession) return {text:'',view:null};
@@ -115424,12 +119150,12 @@ function createMerchantTrading(deps) {
       var identity=sessionIdentity(reached.human);
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
       var state;
-      try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
+      try { state = stateOf(merchantId,'prepare',function(){return active && sessions.get(profileId)===prior;}); }
       catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
-      var place = placeOf(state.reference);
-      if (!place || !place.bookHold) {
+      var place = standsAt(state);
+      if (!place || !place.bookHold && !state.giver) {
         return fail('This trader has no hold price list.', closedView(actorId,profileId,prior));
       }
       var repeat = prior && prior.merchantId === merchantId && (now() - prior.at) < 3000;
@@ -115443,7 +119169,7 @@ function createMerchantTrading(deps) {
       sessions.set(profileId,nextSession);
       viewOwners.set(opened,{actorId:actorId,profileId:profileId,session:nextSession});
       return {
-        text: repeat ? '' : (opened.transfer
+        text: repeat || state.giver ? '' : (opened.transfer
           ? ('Trading with ' + opened.trader + ' in ' + opened.place + '. Purse ' + opened.purse + '.')
           : ('The list for ' + opened.trader + ' is open. ' + opened.note)),
         view: opened
@@ -115508,7 +119234,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.'+(result.items&&result.items.length?' You are paid '+result.gold+' gold and given: '+result.items.join(', ')+'.':''):(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -115523,16 +119249,17 @@ function createMerchantTrading(deps) {
       if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
       var questState;
       try {
-        questState = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);});
+        questState = stateOf(merchantId,'prepare',function(){return ownsSession(actorId,profileId,originalSession);});
       } catch(error) {
         if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
         if (typeof deps.log === 'function') deps.log('Merchant shelf refresh failed after quest: ' + error);
         return refuseSession(text + ' The shelf could not be refreshed. Open the trader panel again.');
       }
-      var questPlace=questState && placeOf(questState.reference);
+      var questPlace=questState && standsAt(questState);
       var questResponse=questState && questPlace ? viewFor(merchantId,questState,questPlace,actorId,profileId,text,{session:originalSession,identity:originalSession.identity}) : closedView(actorId,profileId,originalSession);
       return questResponse && isCurrentView(actorId,questResponse) ? fail(text,questResponse) : {text:'',view:null};
     }
+    if (giverOf(merchantId)) return fail('They trade nothing.');
     if (verb === 'buy' || verb === 'sell' || verb === 'supply') {
       return trade(actorId, profileId, merchantId, verb, parts.slice(2), originalSession);
     }
@@ -115723,7 +119450,7 @@ function createMerchantTrading(deps) {
 
   function activate(actorId, merchantId) {
     if (!active) return fail('Trading is unavailable.');
-    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId)) return null;
+    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId) && !giverOf(merchantId)) return null;
     var human = world.actor(actorId);
     var profileId = human && Number(human.profileId) || 0;
     return command({
@@ -115777,10 +119504,14 @@ function createMerchantTrading(deps) {
     },
     questRole: function(merchantId) {
       if (!active) return null;
+      var giver=giverOf(merchantId);
+      if (giver) return giver.role;
       var state=purses.read(merchantId);
       return active && state ? permits.roleOf(state.reference) : null;
     },
     questHold: function(merchantId) {
+      var giver=active && giverOf(merchantId);
+      if (giver) return giver.hold;
       var state=active && purses.read(merchantId),place=state && placeOf(state.reference);
       return place && place.hold || '';
     },
@@ -115842,6 +119573,13 @@ function installMerchantTrading(env) {
       } catch (e) {}
     });
   }
+  // Who gives work and trades nothing (#9578), by the id each has in this load order.
+  var givers = new Map(), giverRows = env.givers && env.givers.givers || {};
+  Object.keys(giverRows).forEach(function (key) {
+    var row = giverRows[key];
+    var found = mp.getIdFromDesc(row.ref);
+    if (found) givers.set(Number(found) >>> 0, {reference:row.ref,name:row.name,role:row.role,place:row.place,hold:row.hold});
+  });
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
   var salesBook = createSalesBook({
     file: env.salesFile, mp: mp, log: log,
@@ -115960,6 +119698,7 @@ function installMerchantTrading(env) {
       return fn(name);
     },
     isTrader: function (id) { return traderIds.has(Number(id) >>> 0); },
+    giver: function (id) { return givers.get(Number(id) >>> 0) || null; },
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);
@@ -117528,7 +121267,7 @@ function questItemBlocked(baseId) {
       }
       row.placed++;
       if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
-      if(r[6]==='trader'||r[6]==='transport')row.protected++;
+      if(r[6]==='trader'||r[6]==='transport'||r[6]==='giver')row.protected++;
     });
     return habitatsKnown=Array.from(groups.values());
   }
@@ -118377,6 +122116,10 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        // Who gives a quest and trades nothing (#9578).
+        givers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['quest-givers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['quest-givers.json']))
+          : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
@@ -119509,7 +123252,29 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       gate:{open:true}, who:'Open to anyone who has finished The teacher in Brittleshin Pass',
       role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Serpent’s Bluff Redoubt, tier 3, alone', gold:90,
       check:'The teacher sold the dead to a hagraven at Serpent’s Bluff Redoubt, for spells no school teaches. Their ghosts walk her halls now. She counts the footsteps at her door and flees from more than one. Go in alone at tier 3, beat the hagraven and open the end chest so the dead can rest. Return to Hulda in Whiterun.',
-      delve:{place:'Serpent\'s Bluff Redoubt', tier:3, room:'151fa:Skyrim.esm', after:'q-stolen-dead-pass'}}
+      delve:{place:'Serpent\'s Bluff Redoubt', tier:3, room:'151fa:Skyrim.esm', after:'q-stolen-dead-pass'}},
+    /*
+      THE BROKEN OATH (#9578). The designer's tier 3 quest for White River
+      Watch, given by the Skyrim Army's lieutenant on the road below it
+      (game/data/quest-givers.json), who is no guild trader: Patrick's answer B,
+      27 Dec 2026, an exception for this quest alone. It pays 40 to 70 gold,
+      one steel or orcish weapon and one mid-tier piece of armor, each drawn
+      when the work is turned in (goldTo, draws), and more for the ledger the
+      deserters' lieutenant carries (bonus), which is handed over with it.
+      gives says what comes with the gold.
+    */
+    {id:'q-white-river-oath', kind:'lesson', name:'The broken oath',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Army', merchantRef:'9b6a02:Thornswood-Content.esp', place:'White River Watch, tier 3', gold:40, goldTo:70,
+      gives:'up to 30 more, a steel or orcish weapon and a piece of armor',
+      check:'“They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to the Army lieutenant on the road below White River Watch.',
+      draws:[
+        [['13989:Skyrim.esm','Steel Sword'],['13983:Skyrim.esm','Steel War Axe'],['13986:Skyrim.esm','Steel Dagger'],['13988:Skyrim.esm','Steel Mace'],['13987:Skyrim.esm','Steel Greatsword'],['13984:Skyrim.esm','Steel Battleaxe'],['1398a:Skyrim.esm','Steel Warhammer'],
+          ['13991:Skyrim.esm','Orcish Sword'],['1398b:Skyrim.esm','Orcish War Axe'],['13990:Skyrim.esm','Orcish Mace'],['1398e:Skyrim.esm','Orcish Dagger']],
+        [['13952:Skyrim.esm','Steel Armor'],['13954:Skyrim.esm','Steel Helmet'],['13955:Skyrim.esm','Steel Shield'],['1b3a3:Skyrim.esm','Scaled Armor'],['1b39f:Skyrim.esm','Scaled Boots'],['1b3a0:Skyrim.esm','Scaled Bracers'],['1b3a1:Skyrim.esm','Scaled Helmet'],
+          ['1cd97:Dragonborn.esm','Nordic Carved Armor'],['1cd96:Dragonborn.esm','Nordic Carved Boots'],['1cd98:Dragonborn.esm','Nordic Carved Gauntlets']]],
+      bonus:{item:'c1aacf:Thornswood-Content.esp', gold:25},
+      delve:{place:'White River Watch', tier:3, room:'151f9:Skyrim.esm'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -120375,13 +124140,18 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
-        const changes=[{item:GOLD_DESC,count:row.gold}];
+        const rand=deps.random || Math.random;
+        const brought=!!row.bonus && deps.countGoods(actor,row.bonus.item)>0;
+        const pay=row.gold+(row.goldTo ? Math.floor(rand()*(row.goldTo-row.gold+1)) : 0)+(brought ? row.bonus.gold : 0);
+        const drawn=(row.draws||[]).map(function(list){return list[Math.floor(rand()*list.length)];});
+        const changes=[{item:GOLD_DESC,count:pay}].concat(drawn.map(function(got){return {item:got[0],count:1};}));
         if(row.claw)changes.push({item:row.claw,count:1});
+        if(brought)changes.push({item:row.bonus.item,count:-1});
         delete b.open[id];
         b.lessons[id]=true;
-        handedIn(b,id,row.gold);
+        handedIn(b,id,pay);
         return keep(actor,b,changes,eligible) ?
-          {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+          {ok:true,gold:pay,items:drawn.map(function(got){return got[1];})} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
       var changes = [], reward=row.gold;
@@ -120669,7 +124439,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
           check:row.check+(delveShut(row) ? shutWords(row.delve.place) : row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
-          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+          once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
           canTake:ready && state==='available',canAbandon:ready && state==='open',
@@ -123978,3 +127748,19 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====
+
+// ==== thornswood property start ====
+/*
+  What the property block does at a server start once every block it asks is
+  there: whether a place is a dungeon is answered by the dungeon loot, the
+  legends and the population tables, which all load after it.
+*/
+(function () {
+  const property = globalThis.__thornswoodProperty;
+  try {
+    property.emptiedAtStart();
+    // The step of this release alone: it goes, with claimRulesOnce, in the next one.
+    property.claimRulesOnce();
+  } catch (e) { log('property: the claims could not be settled at the start:', e); }
+})();
+// ==== end thornswood property start ====

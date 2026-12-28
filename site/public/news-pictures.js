@@ -1,4 +1,4 @@
-/* News screenshots: the same escaped markup on the server and in browsers. */
+/* A note's lines and screenshots: the same escaped markup on the server and in browsers. */
 (function () {
   'use strict';
   function valid(image) {
@@ -28,7 +28,19 @@
     var shown = (Array.isArray(images) ? images : []).map(html).join('');
     return shown ? '<div class="news-pictures">' + shown + '</div>' : '';
   }
-  var api = { parse: parse, valid: valid, html: html, list: list };
+  /* What changed, under a heading for each area when there is more than one
+     (#10489). An entry whose details were written as one line comes as a
+     string, so take a list or a line. */
+  function lines(note) {
+    var details = Array.isArray(note.details) ? note.details : (note.details ? [note.details] : []);
+    var groups = Array.isArray(note.groups) && note.groups.length ? note.groups : [{ area: '', details: details }];
+    return groups.map(function (g) {
+      if (!g.details.length) return '';
+      return (g.area ? '<h3>' + esc(String(g.area)) + '</h3>' : '') +
+        '<ul>' + g.details.map(function (d) { return '<li>' + esc(String(d)) + '</li>'; }).join('') + '</ul>';
+    }).join('');
+  }
+  var api = { parse: parse, valid: valid, html: html, list: list, lines: lines };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.ThornswoodNewsPictures = api;
 }());

@@ -6,7 +6,7 @@ A merge to main that changes what Thornswood ships releases itself. Nobody runs 
 
 1. [merge-release.yml](../../.github/workflows/merge-release.yml) builds and signs one Release of every part, `build-1.3.<n>`. The box starts a copy of the dev server with it, and only when that passes is it published and its Deployment to Dev made.
 2. The box deploy agent ([docs/DEPLOY-AGENT.md](../DEPLOY-AGENT.md)) puts that Release on the dev server, the site and the bot, and dev launchers update from it.
-3. [promote-on-dev.yml](../../.github/workflows/promote-on-dev.yml) then starts the promotion to main, which waits for Patrick's approval on GitHub. Once he approves, the same Release goes to the live server and main's launchers, and `close-shipped.yml` closes the issues it carries.
+3. [promote-on-dev.yml](../../.github/workflows/promote-on-dev.yml) then starts the promotion to main, which waits for Patrick's approval on GitHub. Once he approves, the same Release goes to the live server and main's launchers, `close-shipped.yml` closes the issues it carries, and [main-news.yml](../../.github/workflows/main-news.yml) writes the one note of everything the update brought, for the News and #updates.
 
 When a merge reaches no Dev release, the run of merge-release.yml that stopped says why, and the issue "The Dev release stopped" stays open until a release goes through.
 

@@ -68,11 +68,12 @@
   }
 
   /*
-    Kept plain on purpose. No cursor rules, no transitions, no hover styles:
-    the first three cuts of this page died the moment the mouse moved over
-    them, with the browser still up according to the plugin, and hover is
-    the one thing a mouse move asks of a page. The lit slot is lit by a
-    click or a key and nothing else.
+    Kept plain on purpose: no transitions. The lit slot is lit by a click or a
+    key and nothing else. What the arrow is on lights up as in every menu
+    (thornswood-theme.js, TOUCH). The first three cuts of this page died as the
+    mouse moved over them, and hover styles were blamed without a measurement;
+    the notice board, the wheel and the chat have had them since. If it ever
+    happens again, "alive" below stops and the plugin says so in its log.
   */
   // Change character reuses the page. Keep the choice above the last
   // character's invitations, action bar and map date, but below the load
@@ -206,8 +207,8 @@
       clicking Continue brings up the slots. Guarded keys do the same, see introKey.
       The stage below is 16:9 and covers the window the way the loop does
       (object-fit:cover), so the scroll sits on the same spot of the ledge at
-      any size. Same rules as the rest of this page: no hover, no cursor
-      rules, no transitions; the only motion is the glow below and the
+      any size. Same rule as the rest of this page: no
+      transitions; the only motion is the glow below and the
       keyframes the click starts.
     */
     '#ts-select .intro{position:absolute;inset:0;z-index:1;overflow:hidden}',
@@ -217,8 +218,8 @@
       The glow behind the sealed scroll, Djinn, 25 September: it has to look
       clickable. A soft candle-gold halo centred on the seal breathes brighter
       and dimmer every 2.6 seconds and fades the moment the scroll is opened.
-      The one motion here not started by a click, and still no hover, cursor
-      or transition rules: it is an opacity keyframe on a gradient, which the
+      The one motion here not started by a click, and still no
+      transitions: it is an opacity keyframe on a gradient, which the
       compositor runs without repainting the page.
     */
     '#ts-select .intro .halo{position:absolute;left:29.9%;top:79.8%;width:24%;height:22%;transform:translate(-50%,-50%);border-radius:50%;',
@@ -243,7 +244,7 @@
       as ink on the parchment, not as a page's form. The tick box is a small
       square ruled in the same brown ink with a quill stroke for the tick, and
       Continue is lettered between two ink flourishes instead of sitting in a
-      dark button. Still no hover, cursor or transition rules, as above.
+      dark button. Still no transitions, as above.
     */
     '#ts-select .intro .skip{margin-top:1.05vw;font-size:.88vw;font-style:italic;color:#3a2714;display:flex;align-items:center;gap:.6vw;',
     'text-shadow:0 1px 0 rgba(255,236,190,.35)}',
@@ -351,25 +352,34 @@
   }
 
   /*
-    STILL LOADING UNTIL THE FRONT IS IN (#5140). The engine shows this page
-    as the game starts, about 25 seconds before the plugins run, and it does
-    not hand the page the mouse until the front plugin focuses it: a pick
-    goes to the front first (the seat check below), so nothing on the page
-    can act before then. On 31 Oct the page was focused from the start with
-    no cursor and looked frozen, and a click at the middle picked the
-    character drawn there. So until the front has said anything to this
-    page, the line under the slots says it is still loading, and the cursor
-    comes with the front. LIST.front is set when the front itself wrote the
-    list (a page it reloads or brings back), which it only does once it is in.
+    STILL LOADING UNTIL THE FRONT IS IN (#5140, #10410). The engine shows this
+    page as the game starts, with a cursor and clicks of its own, and the
+    plugins run 7 seconds and more after that. A pick goes to the front first
+    (the seat check below), so one made before the front is in is kept here
+    and goes the moment the front has said anything to this page. The line
+    under the slots says so, another slot can be picked instead until then,
+    and asking to forget somebody or to close the game takes the pick back.
+    LIST.front is set when the front itself wrote the list (a page it reloads
+    or brings back), which it only does once it is in.
   */
   var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
+  var early = 0;         // the character picked before the front was in, or 0
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
-    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
+    var id = early;
+    early = 0;
+    var i = id ? slots().findIndex(function (e) { return e.id === id; }) : -1;
+    if (i < 0) { previewSelection(); return; }
+    at = i;
+    play();
+  }
+  function earlyWords() {
+    var name = nameOf(early);
+    return (name ? 'Joining as ' + name : 'Making a new character') + ' once the game has loaded.';
   }
 
   /*
@@ -512,6 +522,7 @@
   var elQuitBox = root.querySelector('.quitbox');
   function askQuit(on) {
     quitting = !!on;
+    if (on && early) { early = 0; draw(); }
     elQuitBox.className = 'modal quitbox' + (on ? ' on' : '');
     if (!on) { elQuit.blur(); return; }
     elQuitBox.querySelector('.err').textContent = waiting ? 'Your place in line goes.' : '';
@@ -692,6 +703,7 @@
   }
 
   function draw() {
+    if (asking) early = 0;
     var into = document.createElement('div');
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
@@ -758,7 +770,7 @@
       elList.textContent = '';
       while (into.firstChild) elList.appendChild(into.firstChild);
     }
-    if (!sent) status(frontIn ? '' : LOADING_WORDS);
+    if (!sent) { if (early) status(earlyWords(), 'good'); else status(frontIn ? '' : LOADING_WORDS); }
     drawForget();
     previewSelection();
   }
@@ -1068,15 +1080,21 @@
   }
   function play() {
     if (sent) return;
-    // Nothing picks before the front is in (#5140): the line says still loading.
-    if (!frontIn) { tell('a pick before the front was in was not taken'); return; }
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
     // Never a character staff banned by itself (#1010). One killed for good
     // goes to the Soul Cairn (#7475).
     if (e.c && e.c.banned) {
+      early = 0;
       status('Banned by staff. Ask staff in the Discord.', 'bad');
+      return;
+    }
+    // Before the front is in the pick is kept, and frontHere sends it (#10410).
+    if (!frontIn) {
+      early = e.id;
+      status(earlyWords(), 'good');
+      tell('picked before the front was in, kept until it is');
       return;
     }
     sent = true;

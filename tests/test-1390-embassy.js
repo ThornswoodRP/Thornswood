@@ -299,6 +299,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
     // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
     const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       '\nfunction isDungeonPlace() { return false; }\nfunction jailOfBuilding() { return null; }\nfunction houseTakesStorage() { }\n' +
                        slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
                        '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
                        slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +

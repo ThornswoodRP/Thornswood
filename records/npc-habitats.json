@@ -668,6 +668,18 @@
       "habitat": "dungeon",
       "reason": "The White River Watch cave is a Tier 1 encounter (#9578). Its seven bandits have their own room budget apart from the camp outside.",
       "location": "192c5:Skyrim.esm"
+    },
+    {
+      "form": "18eeb:Skyrim.esm",
+      "recordType": "LCTN",
+      "habitat": "abandoned",
+      "reason": "Bleakwind Basin is an abandoned camp in the designer's list (#9582), so its giants are gone. The mammoth stays: the hunters' mammoth work counts on it."
+    },
+    {
+      "form": "1929a:Skyrim.esm",
+      "recordType": "LCTN",
+      "habitat": "abandoned",
+      "reason": "Secunda's Kiss is an abandoned giant's camp in the designer's list (#9582), so its giants are gone."
     }
   ]
 }

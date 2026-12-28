@@ -142,6 +142,8 @@ $Writes = [ordered]@{
     'promote-main.yml/notice'     = @('actions')
     # promote-on-dev.yml, started once a hotfix is decided (#9810).
     'promote-main.yml/next'       = @('actions')
+    # New-MainNews.ps1: a Release with no files for each Main update (contents).
+    'main-news.yml/news'          = @('contents')
     # Promote-Waits.ps1 opens, comments on and closes the "notice: main
     # approval" issue, and makes that label the first time (issues); it
     # comments on, reopens or opens the standing draft pull request with that
