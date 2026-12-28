@@ -26,12 +26,12 @@
   var SHOWS = [['all', 'All', function () { return true; }], ['held', 'Held', function (b) { return !!b.by; }], ['free', 'Held by Nobody', function (b) { return !b.by; }],
     ['stewards', 'Steward Only', function (b) { return b.stewards; }]];
 
-  function kindOf(b) { return KINDS[b.kind] || b.kind; }
+  function kindOf(b) { return K.cap(KINDS[b.kind] || b.kind); }
   function linesOf(b) { return LINES[b.kind] || LINES.building; }
   function owedOn(b) { return (b.owing || []).reduce(function (n, x) { return n + (Number(x.owed) || 0); }, 0); }
   function gold(n) { return K.number(n) + ' gold'; }
   function no(words) { S.status = words; S.statusKind = 'no'; K.drawFoot(); }
-  function nobody() { return el('span', 'faint', 'nobody'); }
+  function nobody() { return el('span', 'faint', 'Nobody'); }
 
   /* How long ago the last door was opened, counting on. */
   function age(d) {
@@ -120,13 +120,13 @@
     var owing = stall ? [] : b.owing || [], holder = owing.filter(function (x) { return x.holds; })[0];
     return K.box('card door', [
       top,
-      K.pairs([['Held by', b.by || nobody()], b.stewards ? ['Who may claim it', 'only the Steward'] : null, ['Rent', b.rent ? gold(b.rent.amount) + ' every ' + b.rent.every + ' days' : el('span', 'faint', 'none')],
-        b.by && b.rent ? ['Next due in', K.left(b.rent.due, 'due now')] : null, ['Owed', el('span', owed ? 'bad' : '', gold(owed))]]),
+      K.pairs([['Held by', b.by || nobody()], b.stewards ? ['Who may claim it', 'Only the Steward'] : null, ['Rent', b.rent ? gold(b.rent.amount) + ' every ' + b.rent.every + ' days' : el('span', 'faint', 'None')],
+        b.by && b.rent ? ['Next due in', K.left(b.rent.due, 'Due now')] : null, ['Owed', el('span', owed ? 'bad' : '', gold(owed))]]),
       K.line(does), b.take && !b.by && !b.near ? K.box('dim', 'Stand at one of its doors to claim it.') : null,
       b.mine ? el('span', 'dim', 'Another officer sets your rent.') : b.by || stall ? K.line(field, el('span', 'unit', 'gold every 7 days'), K.press('Set Rent', set, 'primary'), b.rent ? K.press('No Rent', function () { K.officeSay(lines.rent + b.id + lines.none); }) : '',
         holder && !holder.mine ? K.press('Rent Paid', function () { paid(b, holder); }) : '') : null,
       owing.filter(function (x) { return !x.holds; }).map(function (x) {
-        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'from when they held it'), null, x.mine ? el('span', 'dim', 'Another officer marks yours paid.') : K.press('Rent Paid', function () { paid(b, x); }));
+        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'From when they held it'), null, x.mine ? el('span', 'dim', 'Another officer marks yours paid.') : K.press('Rent Paid', function () { paid(b, x); }));
       })
     ]);
   }
@@ -145,8 +145,8 @@
           rows.length ? K.table(['Place', 'Kind', 'Held by', 'Rent', 'Due in', 'Owed'], rows.map(function (b) {
             var owed = owedOn(b);
             return {on: b === pick, pick: function () { at.id = b.id; at.rent = ''; K.draw(true); }, cells: [
-              [b.name, b.current ? [' ', K.dot('gold', 'last opened')] : ''], kindOf(b), b.by || nobody(), b.rent ? K.number(b.rent.amount) : el('span', 'faint', 'none'),
-              b.by && b.rent ? K.left(b.rent.due, 'due now') : '', el('span', owed ? 'bad' : '', K.number(owed))]};
+              [b.name, b.current ? [' ', K.dot('gold', 'last opened')] : ''], kindOf(b), b.by || nobody(), b.rent ? K.number(b.rent.amount) : el('span', 'faint', 'None'),
+              b.by && b.rent ? K.left(b.rent.due, 'Due now') : '', el('span', owed ? 'bad' : '', K.number(owed))]};
           })) : K.none(all.length ? 'Nothing by that' : 'Nothing in this hold can be claimed')]}));
   }
 

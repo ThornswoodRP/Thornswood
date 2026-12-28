@@ -35,7 +35,7 @@
     }
     return K.sheet('No. ' + c.number + ' with ' + who, '', [K.pairs([
       ['Written by', (c.wrote ? 'You' : who) + ', ' + K.day(c.at)],
-      ['Signed', c.signedAt ? 'both, ' + K.day(c.signedAt) : (c.wrote ? 'you' : who) + ' only'],
+      ['Signed', c.signedAt ? 'Both, ' + K.day(c.signedAt) : (c.wrote ? 'You' : who) + ' only'],
       c.mark ? ['You marked it', c.mark] : null, c.otherMark ? [who + ' marked it', c.otherMark] : null
     ]), page(c.terms), K.line(buttons)]);
   }
@@ -71,7 +71,7 @@
       null, K.search('Find a name or word', typed, function (v) { typed = v; K.draw(true); })),
     K.beside({wide: 1.3, parts: [
       rows.length ? K.table(['With', 'No.', 'Written by', 'When', 'State'], rows.map(function (c) {
-        var state = c.state === 'wait' ? el('span', 'bad', 'to sign') : c.state === 'sent' ? el('span', 'faint', 'waiting for ' + c.to) : [el('span', 'ok', 'signed'), marks(c)];
+        var state = c.state === 'wait' ? el('span', 'bad', 'To sign') : c.state === 'sent' ? el('span', 'faint', 'Waiting for ' + c.to) : [el('span', 'ok', 'Signed'), marks(c)];
         return {on: c === on, pick: function () { picked = c.n; K.draw(true); }, cells: [withWho(c), 'No. ' + c.number, c.wrote ? 'You' : c.from, K.day(c.at), state]};
       })) : K.none('No contracts'),
       write(Number(book.next) || 1)]}, on ? sheet(on) : []));

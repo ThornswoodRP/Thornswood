@@ -2099,7 +2099,7 @@ function world(opts) {
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
     abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
     onBlow what lands (BlowEvent, #10530) and writes health in the same call.
-    opts: { power, sneak, bash, blocked, perfect, spell, stamina, damage, stopped } with damage
+    opts: { power, sneak, bash, blocked, perfect, spell, gallop, stamina, damage, stopped } with damage
     and stopped (what a block kept off) in health points. A source of 0 is a
     fist or a claw.
   */
@@ -2119,7 +2119,7 @@ function world(opts) {
       health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
       stamina: opts.stamina === undefined ? 100 : opts.stamina,
       power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked,
-      perfect: !!opts.perfect, spell: !!opts.spell
+      perfect: !!opts.perfect, spell: !!opts.spell, gallop: !!opts.gallop
     }]);
     const lands = openBlow.damage;
     openBlow = null;

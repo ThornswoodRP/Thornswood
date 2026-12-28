@@ -10,7 +10,7 @@
   var el = K.el;
 
   function state(c) {
-    return [c.signedAt ? el('span', 'ok', 'signed') : el('span', 'faint', 'waiting'),
+    return [c.signedAt ? el('span', 'ok', 'Signed') : el('span', 'faint', 'Waiting'),
       [c.mark, c.otherMark].filter(function (m, i, all) { return m && all.indexOf(m) === i; }).map(function (m) { return K.dot(m === 'kept' ? 'ok' : 'bad', m); })];
   }
   K.staffPage('contracts', function (d, me) {

@@ -61,7 +61,7 @@ const read=p=>p.press(p.doc.querySelector('[data-read="w4"]'));
 {
  const p=rig({wall:[],guard:true});
  const wanted=p.doc.querySelector('[data-section="wanted"]');
- test('a guard is offered Post a bounty',()=>assert(wanted&&/Post a bounty/.test(wanted.textContent)));
+ test('a guard is offered Post a bounty',()=>assert(wanted&&/Post a Bounty/.test(wanted.textContent)));
  p.press(wanted);
  test('and it asks for the reward to write on it',()=>assert(/Reward written on it/.test(p.doc.querySelector('.sheet').textContent)));
  type(p,'title','Hjalti');type(p,'text','Took three horses.');type(p,'reward','');

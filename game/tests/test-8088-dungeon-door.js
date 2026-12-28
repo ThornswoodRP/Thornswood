@@ -589,7 +589,7 @@ if (block) {
   const enter = p.doc.querySelector('[data-do="enter"]');
   const back = p.doc.querySelector('[data-do="back"]');
   yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
-      /Turn back/.test(back.textContent + back._html));
+      /Turn Back/.test(back.textContent + back._html));
   enter.click();
   yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
       enter.disabled && back.disabled && api.isOpen());

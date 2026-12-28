@@ -817,9 +817,9 @@ function up(p) { return rest(p, 'up'); }
   const night = claims([{ name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] }]);
   m.press('Stop');
   yes('Y1 Claims names tonight\'s guest, and Stop sends /sleephere stop with the profile and the building',
-      /May sleep hereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
+      /May Sleep HereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
   const empty = claims([{ name: 'Honeyside', mine: true, b: HOME, sleep: [] }]);
-  yes('Y2 with nobody tonight it says so, with no Stop', /May sleep herenobody else/.test(empty) && !m.button('Stop'));
+  yes('Y2 with nobody tonight it says so, with no Stop', /May Sleep HereNobody else/.test(empty) && !m.button('Stop'));
   const pv = liftFrom(charBlock, 'function propertyView(actorId, profileId) {', '  ');
   yes('Y3 the character block\'s property page is in the gamemode', !!pv);
   if (pv) {

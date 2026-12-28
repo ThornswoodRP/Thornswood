@@ -440,7 +440,7 @@ attempt('the panels', function () {
   const drawBoards = slice(journal, '  function drawBoards(main) {', '\n  }\n');
   yes('U6 J\'s board is read only: drawing it sends nothing and has no button',
       !!drawBoards && drawBoards.indexOf('net(') === -1 && drawBoards.indexOf('<button') === -1 &&
-      drawBoards.indexOf('Your jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
+      drawBoards.indexOf('Your Jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
   const lit = () => m.all('[data-board]').filter(b => /\bsel\b/.test(b.className)).map(b => b.textContent).join();
   const before = lit();
   m.win.thornswoodJournal.setData({ boards: Object.assign({ read: { hold: 'riften', where: 'Riften', wall: [], mine: [] } }, boards) });
