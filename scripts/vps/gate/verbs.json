@@ -551,6 +551,27 @@
         "Server": "^(live|dev)$"
       }
     },
+    "Check-LockedFiles": {
+      "script": "scripts/vps/Check-LockedFiles.ps1",
+      "reads": [
+        "launcher/app/Signature.cs",
+        "launcher/app/Updater.cs",
+        "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/release/Feed-Json.ps1",
+        "scripts/release/Feed-Store.ps1",
+        "scripts/release/Read-JsonFile.ps1",
+        "scripts/release/RecordShape.ps1",
+        "scripts/release/Where.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Release": "^build-1\\.3\\.[0-9]{1,9}$"
+      }
+    },
     "Read-CheckInFails": {
       "script": "scripts/vps/Read-CheckInFails.ps1",
       "timeoutMinutes": 10,
