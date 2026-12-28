@@ -168,6 +168,10 @@ A season changes the odds of the sky. Winter is not all snow. Winter
 cools a quarter faster under the sky, and a harvest gives a quarter
 more in summer and a quarter less in winter.
 
+[Combat](systems/combat.md). What a hit takes, what each kind of weapon is
+good at, the stamina of a swing, a perfect block, and what knocks you off
+your feet.
+
 [Injury](systems/injury.md). Cuts, breaks, burns, bites, and going down
 before a death. Lasting harm is part of this, not a separate switch.
 
