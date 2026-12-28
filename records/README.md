@@ -308,6 +308,12 @@ folder here is named below, under the heading it belongs to.
   Only a line against being in a collection is `not allowed`; one against
   uploading or redistributing the files is `not stated` (Patrick, 27 Oct,
   q-3649-no-upload-lines).
+  Nexus added two terms to its list of permissions in late 2026: `AI
+  Modification & Training permission` and `Forks/Parallel versions
+  permission`. A page that shows the list shows both, so a reading of one
+  copies both, and the test fails a reading since 20 Dec 2026 without them
+  (#10518). A page with the author's own instructions in place of the list
+  shows neither.
   What makes a reading `allowed` (#4190): the page grants the mod's own
   files more than a collection asks, in one of three ways the reading
   records. `licence`: an open licence covering all of the mod's own files,
@@ -380,7 +386,9 @@ named. Names only: no secret or token is in any of them.
   (production paths, groups), the crash dump folder it may only write, the
   age limit for files left in its temp folder, and differences agreed as
   intentional. `scripts\vps\Check-RunnerIsolation.ps1` compares the runners
-  against it (issue #2161).
+  against it (issue #2161). It also names the only workflows that may run on
+  `pull_request_target` and the limits each keeps to, which
+  `tests\test-1306-pr-workflow.js` reads too (#5111).
 - `pr-build-runners.json`: which runners take the pull request build's
   fallback, on the box and on One (#4010, #3860).
   `scripts\deploy\Set-BuildRunners.ps1` makes GitHub's runner labels match

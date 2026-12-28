@@ -1628,9 +1628,20 @@
     try {
       if (!withinResourceReach(actorId, look.refrId)) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
     } catch (eReach) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
+    var done = takeOut(actorId, look, which, desc);
+    if (done.left) showList(actorId, look, done.left, done.note);
+    else if (done.close) delete looking[actorId];
+    return { line: done.line, close: done.close };
+  }
+
+  /*
+    The take itself, from the list somebody has open or from a body a spell
+    reaches (greed, below). It shows nobody's own list: it answers what is
+    left to show in it (left, with a note), or that it closes.
+  */
+  function takeOut(actorId, look, which, desc) {
     var entry = ledger.entries[look.key];
     if (!entry || entry.at !== look.at) {
-      delete looking[actorId];
       return { line: 'What was in this ' + look.word + ' has changed. Open it again.', close: true };
     }
     var left = leftOf(entry);
@@ -1646,17 +1657,16 @@
       if (it && String(it.desc) === String(desc)) items = [it];
     }
     if (!gold && !items.length) {
-      showList(actorId, look, left, isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.');
-      return { line: '', close: false };
+      return { line: '', close: false, left: left, note: isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.' };
     }
     var now = Date.now();
     var place = look.tier === 1 ? placeKey(look.cell) : '';
     var run = place ? runFor(actorId, place, now, look.kind === 'chest' ? look.key : '', look.managed) : null;
     // A built dungeon's run is made at its door (reserveManaged): one this
     // character has none of pays them nothing.
-    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) { delete looking[actorId]; return { line: SPENT_LINE, close: true }; }
+    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) return { line: SPENT_LINE, close: true };
     if (run && run.kind === 'had') {
-      if (!tookFrom(entry, actorId)) { delete looking[actorId]; return { line: HAD_LINE, close: true }; }
+      if (!tookFrom(entry, actorId)) return { line: HAD_LINE, close: true };
       run.kind = 'same';
     }
     var next = JSON.parse(JSON.stringify(ledger));
@@ -1692,7 +1702,7 @@
     ledger = next;
     var paid = give(actorId, { gold: gold, items: gone });
     sendLeft(look, actorId);
-    if (!paid) { delete looking[actorId]; return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true }; }
+    if (!paid) return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true };
     var line = 'You take ' + tookLine(gold, gone) + (look.kind === 'body' ? ' off the body.' : ' from the ' + look.from + '.');
     if (look.kind === 'chest' && run && run.kind === 'new') {
       // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
@@ -1706,9 +1716,8 @@
         (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
     } catch (e9) { /* logging is not the pay */ }
     var after = leftOf(ledger.entries[look.key]);
-    if (isEmpty(after)) { delete looking[actorId]; return { line: line, close: true }; }
-    showList(actorId, look, after);
-    return { line: line, close: false };
+    if (isEmpty(after)) return { line: line, close: true, gold: gold, items: gone };
+    return { line: line, close: false, left: after, gold: gold, items: gone };
   }
 
   /* /loot take <row> <form>, /loot all and /loot close, sent by the list's buttons; nobody types them. */
@@ -2184,7 +2193,7 @@
     return reference;
   }
 
-  function onDeath(actorId) {
+  function onDeath(actorId, killerId) {
     if (!active || !ledger || !actorId) return;
     var baseDesc = '';
     try { baseDesc = String(mp.get(actorId, 'baseDesc') || ''); } catch (e) { return; }
@@ -2212,12 +2221,15 @@
       return;
     }
     ledger.entries[reference] = body;
+    var killer = killerId ? killerProfile(killerId) : 0;
+    if (killer) killedBy.set(reference, killer);
   }
 
   function onStand(actorId) {
     if (!active || !ledger || !actorId) return;
     var reference = bodyKey(actorId);
     if (!reference) return;
+    killedBy.delete(reference);
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
     try { storage.saveBody(reference,null); } catch (error) {
@@ -2255,17 +2267,100 @@
     if (isEmpty(left)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
+    var look = bodyLook(actorId, refrId, reference, prior);
+    if (!look) return SPENT_LINE;
+    showList(actorId, look, left);
+    // The list is the answer: nothing is said, and the press goes on to the
+    // engine, which opens nothing on a body.
+    return '';
+  }
+
+  /* What a take from this body is held to, or null when the place has no runs left for them. */
+  function bodyLook(actorId, refrId, reference, prior) {
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
     var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
-    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
-    showList(actorId, { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at }, left);
-    // The list is the answer: nothing is said, and the press goes on to the
-    // engine, which opens nothing on a body.
-    return '';
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return null;
+    return { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at };
+  }
+
+  /*
+    GONAR'S GREED (#10549). Odin's spell empties every body near its caster
+    into their pack, from a script nobody's game runs here. Patrick, 27 Dec
+    2026, page answer A: it takes only from enemies you or your party killed.
+
+    So the server does it, on the cast (greedCast): each body within the
+    spell's 60 feet that the caster, or somebody in their party now, brought
+    down gives what is left of its roll, under the rules a hand's take from
+    a body is held to (bodyLook, takeOut). Whose kill a body is is known from
+    its death until it stands, in this process's memory: one killed before a
+    restart is searched by hand. A summoned creature's kill is its caster's.
+  */
+  var GREED = 'dd9e7:Odin - Skyrim Magic Overhaul.esp';
+  var GREED_REACH = 60 * 64 / 3; // 60 feet: 64 units are 3 feet.
+  var killedBy = g.__thornswoodBodyKillers || new Map();
+  g.__thornswoodBodyKillers = killedBy;
+
+  function killerProfile(killerId) {
+    var summons = g.__thornswoodSummons;
+    var who = (summons && summons.casterOf(killerId)) || killerId;
+    if (!who) return 0;
+    try { return Number(mp.get(who, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+
+  function greed(casterId) {
+    if (!active || !ledger) return 'That is not running on this server.';
+    var mine = Number(mp.get(casterId, 'profileId')) || 0;
+    if (!mine) return '';
+    var social = g.__thornswoodSocial, party = social && social.partyOf(mine);
+    var ours = party ? party.members : [mine];
+    var from = mp.get(casterId, 'locationalData');
+    var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
+    Array.from(killedBy.entries()).forEach(function (row) {
+      var reference = row[0], prior = ledger.entries[reference];
+      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      var refrId = 0, state = null, at = null;
+      try {
+        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        state = mp.getNpcAIState(refrId);
+        at = mp.get(refrId, 'locationalData');
+      } catch (e) { return; } // a body the world no longer has
+      if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
+      if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      var look = bodyLook(casterId, refrId, reference, prior);
+      if (!look) { spent = true; return; }
+      var done = takeOut(casterId, look, 'all', '');
+      if (done.items === undefined) { wrong = done.line; return; }
+      gold += done.gold;
+      items = items.concat(done.items);
+      bodies++;
+      // Their own list of this body, when it is the one they have open.
+      if (looking[casterId] && looking[casterId].key === reference) closeList(casterId);
+    });
+    if (bodies) return 'Greed draws ' + tookLine(gold, stacked(items)) + ' out of ' + (bodies === 1 ? 'one body.' : bodies + ' bodies.') + (wrong ? ' ' + wrong : '');
+    if (wrong) return wrong;
+    return spent ? SPENT_LINE : 'Nothing you or your party killed lies near with anything left on it.';
+  }
+
+  /* Every accepted cast, from mp.onSpellCast (skill-perks.ts). */
+  function greedCast(casterId, spellId) {
+    if (Number(spellId) !== Number(idOf(GREED))) return;
+    var line = greed(casterId), pid = Number(mp.get(casterId, 'profileId')) || 0;
+    if (line && pid && g.__thornswoodToProfile) g.__thornswoodToProfile(pid, line);
+  }
+
+  /* The same item off several bodies, said once with how many. */
+  function stacked(items) {
+    var by = {}, out = [];
+    items.forEach(function (it) {
+      if (by[it.desc]) { by[it.desc].count += it.count; return; }
+      by[it.desc] = Object.assign({}, it);
+      out.push(by[it.desc]);
+    });
+    return out;
   }
 
   /*
@@ -2594,6 +2689,7 @@
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
+    greed: greed, greedCast: greedCast,
     onStand: onStand,
     forgetChests: forgetChests,
     tieredCells: tieredCells,

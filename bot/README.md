@@ -33,6 +33,11 @@ and nobody pastes them. `-Record` writes the plan as the
 record and asks Discord nothing: once, when there is no record and `-Audit`
 says the live server is the plan. It never writes over a record.
 
+`-Pictures` puts up the server's icon, banner and invite background and the
+bot's own picture from this folder, and does nothing else. It prints the
+address of each picture that was up first. `scripts/dev/Build-Logo.py` makes
+the four files.
+
 Until 26 Nov 2026 every run made the live server the whole plan, because
 nothing said what the last one had applied, so a run for one change undid
 every hand edit: that morning's run put 48 channels and categories back in

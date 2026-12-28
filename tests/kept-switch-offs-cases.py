@@ -41,8 +41,13 @@ def source(off_flags=OFF, on_flags=0, on_name='Embers XD.esp', base=BASE, world=
     Embers XD.esp copies it back on, in that load order."""
     vanilla = {BRAZIER: ([(b'NAME', struct.pack('<I', BASE)), pos(-12322.3)], 0),
                NEIGHBOUR: ([(b'NAME', struct.pack('<I', 0x8278c)), pos(-12286.4)], 0)}
+
+    road = {0x68863: ([(b'NAME', struct.pack('<I', 0x1c435)),
+                      (b'DATA', struct.pack('<6f', -66843.8, 103908.6, -8536.4, 0, 0, 1))], 0)}
     skyrim = F.plugin([F.group(b'WRLD', 0, F.record(b'WRLD', world, [(b'EDID', b'Windhelm\0')]) +
-                               cell(SQUARE, vanilla, world))])
+                               cell(SQUARE, vanilla, world) +
+                               F.record(b'WRLD', 0x3c, [(b'EDID', b'Tamriel\0')]) +
+                               cell(0x927b, road, 0x3c))])
     taken = {BRAZIER: ([(b'NAME', struct.pack('<I', BASE)), (b'XESP', struct.pack('<II', 0x14, 1)),
                         pos(-30000.0)], off_flags)}
     windhelm = F.plugin([F.group(b'WRLD', 0, cell(SQUARE, taken, world))], masters=['Skyrim.esm'])
@@ -51,6 +56,11 @@ def source(off_flags=OFF, on_flags=0, on_name='Embers XD.esp', base=BASE, world=
     plugins = [L.read_plugin(skyrim, 'Skyrim.esm', 0), L.read_plugin(windhelm, 'WindhelmSSE.esp', 1)]
     if embers:
         plugins.append(L.read_plugin(later, on_name, 2))
+    shrub = {0x1000fcc: ([(b'NAME', struct.pack('<I', 0xa7312)),
+                         (b'DATA', struct.pack('<6f', -66438.9, 103769.2, -8532.3, 0, 0, 0))], 0)}
+
+    update = F.plugin([F.group(b'WRLD', 0, cell(0x927b, shrub, 0x3c))], masters=['Skyrim.esm'])
+    plugins.append(L.read_plugin(update, 'Update.esm', len(plugins)))
     return plugins, L.winners(plugins, {b'REFR', b'CELL', b'WRLD'})
 
 
@@ -68,9 +78,15 @@ class KeptSwitchOffTests(unittest.TestCase):
 
     def test_the_brazier_embers_put_back_is_switched_off(self):
         chosen = entries()
-        self.assertEqual([(row.fid & 0xffffff, row.pi) for row in chosen], [(BRAZIER, 2)])
+        self.assertEqual([(row.fid & 0xffffff, row.pi) for row in chosen], [(BRAZIER, 2), (0xfcc, 3)])
         self.assertTrue(K.flags(chosen[0]) & OFF)
-        self.assertEqual(K.receipt(POLICY), {'disabled': ['93a93:Skyrim.esm']})
+        self.assertEqual(K.receipt(POLICY), {'disabled': ['93a93:Skyrim.esm', 'fcc:Update.esm']})
+
+    def test_the_road_must_still_be_there(self):
+        plugins, win = source()
+        del win[b'REFR', K.ROAD]
+        with self.assertRaises(SystemExit):
+            K.entries(plugins, win, POLICY, L.subrecords)
 
     def test_a_changed_reference_stops_the_build(self):
         for why, change in {
@@ -80,14 +96,14 @@ class KeptSwitchOffTests(unittest.TestCase):
                 'another winner': {'on_name': 'Another.esp'},
                 'nobody put it back': {'embers': False},
                 'another base': {'base': 0x1234},
-                'another world': {'world': 0x3c}}.items():
+                'another world': {'world': 0x3d}}.items():
             with self.subTest(why), self.assertRaises(SystemExit):
                 entries(**change)
 
     def test_the_plugin_as_written_and_remade_from_its_recipe(self):
         plugins, source_win = source()
         rn = L.Renumber()
-        rn.masters = ['dummy.esm', 'skyrim.esm']
+        rn.masters = ['dummy.esm', 'skyrim.esm', 'update.esm']
         copied = lambda e: L.copy_record(plugins[e.pi], e, rn, None, 'fixture')
         made = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [], 'alch': []}
         chosen = K.entries(plugins, source_win, POLICY, L.subrecords)
@@ -100,7 +116,7 @@ class KeptSwitchOffTests(unittest.TestCase):
             we = source_win[b'WRLD', src.gid(e.ctx[0])]
             ws = plugins[we.pi]
             made['wrld'][ws.gid(we.fid)] = (rn.one(ws, we.fid, 'fixture'), we.flags, ws.data(we), we)
-        final = L.read_plugin(L.write_plugin(made, ['Dummy.esm', 'Skyrim.esm'], plugins, rn),
+        final = L.read_plugin(L.write_plugin(made, ['Dummy.esm', 'Skyrim.esm', 'Update.esm'], plugins, rn),
                               'Thornswood-Last.esp', len(plugins))
         recipe, _ = L.make_recipe(final.buf, made, plugins)
         buffers = {p.name.lower(): p.buf for p in plugins}
@@ -120,6 +136,8 @@ class KeptSwitchOffTests(unittest.TestCase):
         win[key].flags ^= OFF
         self.assertTrue(verify())
         win[key].flags ^= OFF
+        self.assertTrue(win[b'REFR', K.PINE].flags & OFF)
+        self.assertEqual(win[b'REFR', K.ROAD].pi, 0)
         # Nothing else that stands there is touched.
         self.assertEqual(win[b'REFR', ('skyrim.esm', NEIGHBOUR)].pi, 0)
 

@@ -128,6 +128,9 @@ try {
     #    job has to end that process too, or a listener outlives the wait.
     #    A native stand-in records its own process id; it must be gone once
     #    the block has ended. Needs a POSIX shell for the stand-in.
+    #    Stop-Job ends a native program's children before the program, so
+    #    its sleep dies first and the shell can run on for a moment: only a
+    #    sleep that ran its whole time writes 'timed out'.
     if ($OnWindows) {
         Write-Host 'SKIP  a native listener ends with the wait (the stand-in needs a POSIX shell; the Linux share runs it)'
     } else {
@@ -140,7 +143,7 @@ try {
             'case "$1 $2" in',
             '  "pr view") echo https://github.com/o/r/pull/9; exit 0 ;;',
             '  "pr checks") c=$(head -n 1 "$d/checks.txt"); tail -n +2 "$d/checks.txt" > "$d/c.tmp"; mv "$d/c.tmp" "$d/checks.txt"; echo "checks $c"; exit "$c" ;;',
-            '  "event listen") echo attached >> "$d/calls.txt"; echo $$ > "$d/listener.pid"; echo "Listening for events." >&2; sleep 15; echo "timed out" >> "$d/calls.txt"; exit 8 ;;',
+            '  "event listen") echo attached >> "$d/calls.txt"; echo $$ > "$d/listener.pid"; echo "Listening for events." >&2; sleep 15 && echo "timed out" >> "$d/calls.txt"; exit 8 ;;',
             'esac',
             'exit 2'
         ) -join "`n"

@@ -178,8 +178,8 @@ function Get-ThornswoodGateNamedCommit($Request) {
 }
 
 # What a Build-Content line is to the others in the gate's line (#10053):
-#   trial    -Stations, a measurement somebody asks for by hand, which no
-#            release waits for
+#   trial    -Stations, or -Limited alone (#7624), a measurement somebody
+#            asks for by hand, which no release waits for
 #   queued   -Queued, the build a merge group's checks wait for (#9130)
 #   release  any other, main's build or a hotfix's, which a release waits for
 # and '' for a line that is no Build-Content, or is no line at all. It only
@@ -189,6 +189,7 @@ function Get-ThornswoodGateContentPart([string]$Line) {
     if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
     if ($words -ccontains '-Stations') { return 'trial' }
     if ($words -ccontains '-Queued') { return 'queued' }
+    if ($words -ccontains '-Limited') { return 'trial' }
     return 'release'
 }
 

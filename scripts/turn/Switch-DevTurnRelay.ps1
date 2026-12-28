@@ -105,29 +105,37 @@ function ReplaceKey([byte[]]$Bytes){
   Assert-PionSecretAcl $keyPath $voiceSid
  }finally{if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending -Force}}
 }
-function RestoreIssuer([string]$Receipt,[switch]$AlreadyStopped,$ExpectedMain=$null){
- if($null -eq $ExpectedMain){$ExpectedMain=MainSnapshot}
- $full=[IO.Path]::GetFullPath($Receipt);$allowed=(Join-Path $relayRoot 'rollback').TrimEnd('\')+'\'
+# Reads a receipt and refuses anything a rollback could not put back, with
+# nothing changed. Its action comes back on the current launcher (#10466).
+function ReadReceipt([string]$Receipt){
+ $full=[IO.Path]::GetFullPath($Receipt);$allowed=(Join-Path $relayRoot 'rollback')+[IO.Path]::DirectorySeparatorChar
  if(-not $full.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($full) -cnotmatch '^attempt-[a-f0-9]{32}$'){throw 'Rollback receipt is outside the owned relay transaction directory.'}
  $info=Get-Content -LiteralPath (Join-Path $full 'receipt.json') -Raw | ConvertFrom-Json
  if($info.role -cne 'dev' -or $info.voiceSid -cne $voiceSid -or $info.source -cne $ExpectedDevCommit){throw 'Rollback receipt does not identify this Dev issuer.'}
  foreach($file in 'receipt.json','oracle-key.txt','original-action.json'){Assert-PionSecretAcl (Join-Path $full $file)}
  if((Get-FileHash -LiteralPath (Join-Path $full 'oracle-key.txt') -Algorithm SHA256).Hash.ToLowerInvariant() -cne $info.keyHash -or (Get-FileHash -LiteralPath (Join-Path $full 'original-action.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne $info.actionHash){throw 'Protected rollback bytes differ from their retained receipt.'}
+ $action=Get-PionRestoredAction (Get-Content -LiteralPath (Join-Path $full 'original-action.json') -Raw | ConvertFrom-Json) $script:turnOwner.path
+ Assert-PionVoiceAction $action $voiceRoot $voiceSid $script:turnOwner.path (Get-PionCommandInterpreter) (Get-Command node.exe -ErrorAction Stop).Source
+ if(-not $action.Arguments.Contains('set THORNSWOOD_TURN_URL='+$info.oracleUrl+'&& ')){throw 'The rollback receipt names one relay and its saved action another.'}
+ return @{full=$full;info=$info;action=$action}
+}
+function RestoreIssuer([string]$Receipt,[switch]$AlreadyStopped,$ExpectedMain=$null){
+ if($null -eq $ExpectedMain){$ExpectedMain=MainSnapshot}
+ $saved=ReadReceipt $Receipt
  if(-not $AlreadyStopped){
   $listeners=@(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 7789 -State Listen -ErrorAction SilentlyContinue)
   if($listeners.Count){$null=DevClear -ForRollback;StopDev -ForRollback}
   else{if((Get-ScheduledTask -TaskName $taskName).State -eq 'Running'){throw 'Unhealthy Dev task is still running without a listener; inspect and stop that owned task before rollback.'};Disable-ScheduledTask -TaskName $taskName | Out-Null}
  }
  WaitDevStopped $script:turnStopPid
- $bytes=[IO.File]::ReadAllBytes((Join-Path $full 'oracle-key.txt'))
+ $bytes=[IO.File]::ReadAllBytes((Join-Path $saved.full 'oracle-key.txt'))
  try{ReplaceKey $bytes}finally{[Array]::Clear($bytes,0,$bytes.Length)}
- $a=Get-Content -LiteralPath (Join-Path $full 'original-action.json') -Raw | ConvertFrom-Json
  $null=DevTask
- $action=New-ScheduledTaskAction -Execute $a.execute -Argument $a.arguments -WorkingDirectory $a.workingDirectory
+ $action=New-ScheduledTaskAction -Execute $saved.action.Execute -Argument $saved.action.Arguments -WorkingDirectory $saved.action.WorkingDirectory
  Set-ScheduledTask -TaskName $taskName -Action $action | Out-Null
  Enable-ScheduledTask -TaskName $taskName | Out-Null
  Start-ScheduledTask -TaskName $taskName
- WaitIssuer $info.oracleUrl
+ WaitIssuer $saved.info.oracleUrl
  $script:turnIssuerHealthy=$true
  AssertMain $ExpectedMain
  Write-Output 'Protected Oracle issuer rollback verified; the separate Windows relay/key were retained for controlled cleanup.'
@@ -162,6 +170,8 @@ if($Step -eq 'Inspect'){
 }
 if($Step -eq 'Rollback'){
  if(-not $ReceiptDirectory){throw 'Rollback requires the exact retained transaction receipt directory.'}
+ # Before the hold: a refused receipt leaves neither voice nor a hold changed.
+ $null=ReadReceipt $ReceiptDirectory
  AcquireTurnHold
  try{RestoreIssuer $ReceiptDirectory}finally{ReleaseTurnHoldIfHealthy}
  exit

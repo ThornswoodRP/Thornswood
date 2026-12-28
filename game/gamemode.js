@@ -13627,15 +13627,29 @@ function nearestCapital(pos) {
   return best;
 }
 
+/*
+  A HELD TOWN (#9722, #10494). While a world event holds a town its occupiers
+  stand in its streets and halls, so nobody new starts there and nobody wakes
+  there. The world events block answers which event holds a town (heldBy).
+  Answers the event's name, or null when the town is free. townKey is a
+  destination's key, the same word the events file names the town by.
+*/
+function heldTown(townKey) {
+  const events = globalThis.__thornswoodWorldEvents;
+  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
+}
+
 /**
  * Nearest single consecrated entrance, weighing every temple and every Hall of
- * the Dead separately rather than picking a city first. Solstheim is excluded:
- * its coordinates are not in Tamriel's frame, so a distance to it is noise.
+ * the Dead separately rather than picking a city first. A held town's are left
+ * out (heldTown). Solstheim is excluded: its coordinates are not in Tamriel's
+ * frame, so a distance to it is noise.
  */
 function nearestEntrance(pos) {
   let best = null;
   let bestD = Infinity;
   for (const key in DATA.destinations) {
+    if (heldTown(key)) continue;
     const d = DATA.destinations[key];
     for (const slot in d) {
       const s = d[slot];
@@ -13733,10 +13747,10 @@ function resolveArrival(site) {
       const here = String(site.desc).toLowerCase();
       const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
       const from = (byDoor ? came.hold : came && came.lastHold) || null;
-      if (!from) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      if (!from) return fallbackWake(null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
       const via = byDoor ? 'came-in-by' : 'last-hold';
       return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
-        arrive(FALLBACK_DESTINATION, from, 'fallback', null, via);
+        fallbackWake(from, via);
     }
     return {
       destination: best.destination || '',
@@ -13788,27 +13802,39 @@ function resolveArrival(site) {
     if (a) return a;
   }
 
-  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
+  return fallbackWake(hold, via);
 }
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
  * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
- * genuinely in Tamriel's frame. Null when neither answers.
+ * genuinely in Tamriel's frame. A hold whose town is held (heldTown) borrows
+ * the same way, and the death log says held. Null when neither answers.
  */
 function holdWake(hold, from, reason, via) {
   const dest = DATA.holdToDestination[hold];
-  if (dest) {
+  const held = !!dest && heldTown(dest);
+  if (dest && !held) {
     const a = arrive(dest, hold, reason, null, via);
     if (a) return a;
   }
   const near = nearestEntrance(from);
   if (near) {
-    const a = arrive(near.destination, hold, 'borrowed', near.slot, via);
+    const a = arrive(near.destination, hold, held ? 'held' : 'borrowed', near.slot, via);
     if (a) return a;
   }
   return null;
+}
+
+/** Where somebody wakes when no hold is known: Whiterun's temple, or, while
+ *  Whiterun is held, the nearest door to it in a town that is not. */
+function fallbackWake(hold, via) {
+  if (heldTown(FALLBACK_DESTINATION)) {
+    const near = nearestEntrance(capitalPos('WhiterunHoldLocation'));
+    if (near) return arrive(near.destination, hold, 'held', near.slot, via);
+  }
+  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
 }
 
 /*
@@ -17450,14 +17476,9 @@ const TOWN_BY_KEY = (function () {
 /*
   A HELD CITY IS NOT A START (#9722). Patrick, 21 Dec, on q-uprising-starts:
   while a world event holds a city, its door in the creation cellar is shut
-  and says the city is held, and freeing the city opens it. The world events
-  block answers which event holds a town's city (heldBy), or null. Answers
-  the event's name, or null when the town is free to start in.
+  and says the city is held, and freeing the city opens it. heldTown
+  (respawn-resolution.ts) answers which event holds a town.
 */
-function heldTown(townKey) {
-  const events = globalThis.__thornswoodWorldEvents;
-  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
-}
 
 /** The town list as the panel shows it: key and name, in the table's order. */
 function townsForPanel() {
@@ -19607,7 +19628,7 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       // Nothing is found on a body a spell made (#9889): it can be cast again.
       var spellMade = globalThis.__thornswoodSummons;
-      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId);
+      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId, killerId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
     try {
       var dungeonRest = globalThis.__thornswoodDungeonRest;
@@ -29482,6 +29503,15 @@ log('gamemode loaded:',
       return !roles.length && doc.revision===0 && legacy(pid,tier);
     }catch(e){log('permission lookup failed',String(e));return false;}
   }
+  // Everything allows(pid, ...) answers from, as one string: the same string
+  // is the same rights (#10369).
+  function mark(pid) {
+    var facts=fresh(pid), roles=catalog(), legacyTiers=['playtester','staff','admin'];
+    var trusted=typeof g.__thornswoodPassTrusts!=='function'||!!g.__thornswoodPassTrusts(pid);
+    return JSON.stringify([trusted,error,doc.revision,roles.length>0,
+      facts&&roles.filter(r=>facts.roles.indexOf(r.name)!==-1).map(r=>[r.name,r.tier,!!r.council]),
+      legacyTiers.map(t=>[emergency(pid,t),legacy(pid,t)])]);
+  }
   function canStaff(pid) {
     return fields.some(f=>allows(pid,f[0],'staff'))||council(pid);
   }
@@ -29585,7 +29615,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
+  g.__thornswoodStaffPermissions={allows,mark,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -36063,8 +36093,22 @@ log('gamemode loaded:',
   a move by whoever confirmed it, and clears it. dropWorldStageProposal(by) clears it without a move. A direct
   setWorldStage clears it too, because it no longer says where the world
   goes from here. pendingWorldStage() reads it. Staff propose, confirm and
-  drop on the Office tab of the Esc menu: THE STAFF CARD, below. Nothing proposes by
-  itself yet.
+  drop on the Office tab of the Esc menu: THE STAFF CARD, below.
+
+  THE SERVER'S OWN PROPOSAL (#9737). Patrick, 27 Dec 2026: "The server only
+  suggests the next stage, and staff confirm it." suggestAfter(beat) is
+  called when people end a story beat, and puts the stage after the one the
+  world is at, in the list's order, on the staff card as a proposal by the
+  server. It goes through proposeWorldStage like a staff member's, so it is
+  checked the same way, and it moves nothing: staff confirm or drop it on
+  the card as they do any other. The staff log has the line, saying what
+  ended, and every staff member's card is drawn again. It proposes nothing
+  when a proposal is already waiting, because staff's own word is never
+  replaced by the server's; when the world is at the last stage in the
+  list; and when war.json cannot be read. Today a story beat is a world
+  event people cleared: world-events.ts calls this when the last member of
+  an event's run falls (#9721). A beat is what people did, never a time, so
+  nothing here waits or counts.
 
   proclaim(holds, office, title, body) puts one notice on the board of each
   hold named, in the name of an office (the Crown, the Jarl of Haafingar),
@@ -36385,6 +36429,39 @@ log('gamemode loaded:',
     return { ok: true, proposedBy: byWas };
   }
 
+  var SERVER = 'the server';
+
+  /** The server's own proposal after a story beat (#9737): see THE SERVER'S OWN PROPOSAL above. */
+  function suggestAfter(beat) {
+    var what = cleanWho(beat).slice(0, 120);
+    if (!what) { return { ok: false, why: 'Say what ended.' }; }
+    if (state.unreadable || state.lost) {
+      return { ok: false, why: 'The world stage cannot be read, so the server proposes nothing.' };
+    }
+    if (state.pending) { return { ok: false, why: 'A proposal is already waiting, so the server proposes nothing.' }; }
+    var list = stageList(), from = currentId(), at = -1;
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === from) { at = i; } }
+    var next = at >= 0 ? list[at + 1] : null;
+    if (!next) {
+      return { ok: false, why: 'No stage comes after ' + String((stageOf(from) && stageOf(from).name) || from) + ', so the server proposes nothing.' };
+    }
+    var r = proposeWorldStage(next.id, SERVER);
+    if (!r.ok) { return r; }
+    var force = typeof next.force === 'string' ? next.force : '';
+    var log = g['__thornswoodStaff'];
+    if (log && typeof log.record === 'function') {
+      try {
+        log.record('worldpropose', 0, SERVER, 0, String(next.name || next.id),
+                   'from ' + from + ' to ' + next.id + ' after ' + what + (force ? ', force: ' + force : ''),
+                   0, { stage: next.id, from: from, force: force, after: what });
+      } catch (e) { wlog('the staff log would not take the server\'s proposal:', (e && e.message) || e); }
+    } else {
+      wlog('the staff log is not loaded, so the server\'s proposal to move to', next.id, 'is only on the card');
+    }
+    redrawStaff();
+    return r;
+  }
+
   /*
     A notice in an office's name on the boards named, and a line to everybody
     standing at one of them. Answers { ok: true, holds, told } or
@@ -36629,6 +36706,7 @@ log('gamemode loaded:',
     confirmWorldStage: confirmWorldStage,
     dropWorldStageProposal: dropWorldStageProposal,
     pendingWorldStage: pendingWorldStage,
+    suggestAfter: suggestAfter,
     proclaim: proclaim,
     // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
@@ -36707,6 +36785,9 @@ log('gamemode loaded:',
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
+    contracts offers they wrote or were written, their contract numbers,
+              and them off every signed contract the other signer keeps
+              (the contracts block, #10504)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -36825,7 +36906,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -52449,7 +52530,7 @@ module.exports = {
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
-    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed, nobodysPlace: nobodysPlace,
     // A faction's base (#8110). See A FACTION'S BASE.
     grantFaction: grantFaction, factionMember: factionMember, isCopyBase: isCopyBase,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
@@ -56111,9 +56192,20 @@ module.exports = {
     try {
       if (!withinResourceReach(actorId, look.refrId)) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
     } catch (eReach) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
+    var done = takeOut(actorId, look, which, desc);
+    if (done.left) showList(actorId, look, done.left, done.note);
+    else if (done.close) delete looking[actorId];
+    return { line: done.line, close: done.close };
+  }
+
+  /*
+    The take itself, from the list somebody has open or from a body a spell
+    reaches (greed, below). It shows nobody's own list: it answers what is
+    left to show in it (left, with a note), or that it closes.
+  */
+  function takeOut(actorId, look, which, desc) {
     var entry = ledger.entries[look.key];
     if (!entry || entry.at !== look.at) {
-      delete looking[actorId];
       return { line: 'What was in this ' + look.word + ' has changed. Open it again.', close: true };
     }
     var left = leftOf(entry);
@@ -56129,17 +56221,16 @@ module.exports = {
       if (it && String(it.desc) === String(desc)) items = [it];
     }
     if (!gold && !items.length) {
-      showList(actorId, look, left, isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.');
-      return { line: '', close: false };
+      return { line: '', close: false, left: left, note: isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.' };
     }
     var now = Date.now();
     var place = look.tier === 1 ? placeKey(look.cell) : '';
     var run = place ? runFor(actorId, place, now, look.kind === 'chest' ? look.key : '', look.managed) : null;
     // A built dungeon's run is made at its door (reserveManaged): one this
     // character has none of pays them nothing.
-    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) { delete looking[actorId]; return { line: SPENT_LINE, close: true }; }
+    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) return { line: SPENT_LINE, close: true };
     if (run && run.kind === 'had') {
-      if (!tookFrom(entry, actorId)) { delete looking[actorId]; return { line: HAD_LINE, close: true }; }
+      if (!tookFrom(entry, actorId)) return { line: HAD_LINE, close: true };
       run.kind = 'same';
     }
     var next = JSON.parse(JSON.stringify(ledger));
@@ -56175,7 +56266,7 @@ module.exports = {
     ledger = next;
     var paid = give(actorId, { gold: gold, items: gone });
     sendLeft(look, actorId);
-    if (!paid) { delete looking[actorId]; return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true }; }
+    if (!paid) return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true };
     var line = 'You take ' + tookLine(gold, gone) + (look.kind === 'body' ? ' off the body.' : ' from the ' + look.from + '.');
     if (look.kind === 'chest' && run && run.kind === 'new') {
       // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
@@ -56189,9 +56280,8 @@ module.exports = {
         (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
     } catch (e9) { /* logging is not the pay */ }
     var after = leftOf(ledger.entries[look.key]);
-    if (isEmpty(after)) { delete looking[actorId]; return { line: line, close: true }; }
-    showList(actorId, look, after);
-    return { line: line, close: false };
+    if (isEmpty(after)) return { line: line, close: true, gold: gold, items: gone };
+    return { line: line, close: false, left: after, gold: gold, items: gone };
   }
 
   /* /loot take <row> <form>, /loot all and /loot close, sent by the list's buttons; nobody types them. */
@@ -56667,7 +56757,7 @@ module.exports = {
     return reference;
   }
 
-  function onDeath(actorId) {
+  function onDeath(actorId, killerId) {
     if (!active || !ledger || !actorId) return;
     var baseDesc = '';
     try { baseDesc = String(mp.get(actorId, 'baseDesc') || ''); } catch (e) { return; }
@@ -56695,12 +56785,15 @@ module.exports = {
       return;
     }
     ledger.entries[reference] = body;
+    var killer = killerId ? killerProfile(killerId) : 0;
+    if (killer) killedBy.set(reference, killer);
   }
 
   function onStand(actorId) {
     if (!active || !ledger || !actorId) return;
     var reference = bodyKey(actorId);
     if (!reference) return;
+    killedBy.delete(reference);
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
     try { storage.saveBody(reference,null); } catch (error) {
@@ -56738,17 +56831,100 @@ module.exports = {
     if (isEmpty(left)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
+    var look = bodyLook(actorId, refrId, reference, prior);
+    if (!look) return SPENT_LINE;
+    showList(actorId, look, left);
+    // The list is the answer: nothing is said, and the press goes on to the
+    // engine, which opens nothing on a body.
+    return '';
+  }
+
+  /* What a take from this body is held to, or null when the place has no runs left for them. */
+  function bodyLook(actorId, refrId, reference, prior) {
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
     var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
-    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
-    showList(actorId, { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at }, left);
-    // The list is the answer: nothing is said, and the press goes on to the
-    // engine, which opens nothing on a body.
-    return '';
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return null;
+    return { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at };
+  }
+
+  /*
+    GONAR'S GREED (#10549). Odin's spell empties every body near its caster
+    into their pack, from a script nobody's game runs here. Patrick, 27 Dec
+    2026, page answer A: it takes only from enemies you or your party killed.
+
+    So the server does it, on the cast (greedCast): each body within the
+    spell's 60 feet that the caster, or somebody in their party now, brought
+    down gives what is left of its roll, under the rules a hand's take from
+    a body is held to (bodyLook, takeOut). Whose kill a body is is known from
+    its death until it stands, in this process's memory: one killed before a
+    restart is searched by hand. A summoned creature's kill is its caster's.
+  */
+  var GREED = 'dd9e7:Odin - Skyrim Magic Overhaul.esp';
+  var GREED_REACH = 60 * 64 / 3; // 60 feet: 64 units are 3 feet.
+  var killedBy = g.__thornswoodBodyKillers || new Map();
+  g.__thornswoodBodyKillers = killedBy;
+
+  function killerProfile(killerId) {
+    var summons = g.__thornswoodSummons;
+    var who = (summons && summons.casterOf(killerId)) || killerId;
+    if (!who) return 0;
+    try { return Number(mp.get(who, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+
+  function greed(casterId) {
+    if (!active || !ledger) return 'That is not running on this server.';
+    var mine = Number(mp.get(casterId, 'profileId')) || 0;
+    if (!mine) return '';
+    var social = g.__thornswoodSocial, party = social && social.partyOf(mine);
+    var ours = party ? party.members : [mine];
+    var from = mp.get(casterId, 'locationalData');
+    var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
+    Array.from(killedBy.entries()).forEach(function (row) {
+      var reference = row[0], prior = ledger.entries[reference];
+      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      var refrId = 0, state = null, at = null;
+      try {
+        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        state = mp.getNpcAIState(refrId);
+        at = mp.get(refrId, 'locationalData');
+      } catch (e) { return; } // a body the world no longer has
+      if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
+      if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      var look = bodyLook(casterId, refrId, reference, prior);
+      if (!look) { spent = true; return; }
+      var done = takeOut(casterId, look, 'all', '');
+      if (done.items === undefined) { wrong = done.line; return; }
+      gold += done.gold;
+      items = items.concat(done.items);
+      bodies++;
+      // Their own list of this body, when it is the one they have open.
+      if (looking[casterId] && looking[casterId].key === reference) closeList(casterId);
+    });
+    if (bodies) return 'Greed draws ' + tookLine(gold, stacked(items)) + ' out of ' + (bodies === 1 ? 'one body.' : bodies + ' bodies.') + (wrong ? ' ' + wrong : '');
+    if (wrong) return wrong;
+    return spent ? SPENT_LINE : 'Nothing you or your party killed lies near with anything left on it.';
+  }
+
+  /* Every accepted cast, from mp.onSpellCast (skill-perks.ts). */
+  function greedCast(casterId, spellId) {
+    if (Number(spellId) !== Number(idOf(GREED))) return;
+    var line = greed(casterId), pid = Number(mp.get(casterId, 'profileId')) || 0;
+    if (line && pid && g.__thornswoodToProfile) g.__thornswoodToProfile(pid, line);
+  }
+
+  /* The same item off several bodies, said once with how many. */
+  function stacked(items) {
+    var by = {}, out = [];
+    items.forEach(function (it) {
+      if (by[it.desc]) { by[it.desc].count += it.count; return; }
+      by[it.desc] = Object.assign({}, it);
+      out.push(by[it.desc]);
+    });
+    return out;
   }
 
   /*
@@ -57077,6 +57253,7 @@ module.exports = {
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
+    greed: greed, greedCast: greedCast,
     onStand: onStand,
     forgetChests: forgetChests,
     tieredCells: tieredCells,
@@ -61795,41 +61972,38 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   // ------------------------------------------------------------ the clear --
   /*
-    The catalogue's fighters in the legend places, by their ids, worked out
-    once at load: room -> [id], and id -> place. A death that is not one of
-    them is answered from this alone, so the dozens of deaths a minute
-    anywhere else cost the engine nothing (the tick cost holds a death to its
-    reads and sets). A fighter whose reference the server cannot place is
-    left out, and the log says how many.
+    The catalogue's fighters in the legend places, by their ids: room -> [id],
+    and id -> place. Worked out once, at the first death: the catalogue is
+    made further down the file than this block (npc-population-data.ts), so
+    at load there is none yet to read. A death that is not one of them is
+    answered from this alone, so the dozens of deaths a minute anywhere else
+    cost the engine nothing (the tick cost holds a death to its reads and
+    sets). A fighter whose reference the server cannot place is left out, and
+    the log says how many.
   */
-  var FIGHTERS = {};
-  var FIGHTER_PLACE = {};
-  (function () {
-    var data = null;
-    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
-    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
-    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
-    var unplaced = 0, firstWhy = '';
-    for (var i = 0; i < keep.length; i++) {
-      var row = keep[i];
-      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+  var fighters = null;
+  function catalogue() {
+    if (fighters) { return fighters; }
+    var out = { inRoom: {}, place: {} }, unplaced = 0, firstWhy = '';
+    NPC_POPULATION_DATA.keep.forEach(function (row) {
       var room = String(row[2] || '').toLowerCase();
-      if (!ROOM_PLACE[room]) { continue; }
+      if (!FIGHTS[row[6]] || !ROOM_PLACE[room]) { return; }
       var id = 0;
       try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
-      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
-      if (!id) { unplaced++; continue; }
-      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
-      FIGHTER_PLACE[id] = ROOM_PLACE[room];
-    }
+      catch (e2) { firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; return; }
+      (out.inRoom[room] = out.inRoom[room] || []).push(id);
+      out.place[id] = ROOM_PLACE[room];
+    });
     if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
-  })();
+    return fighters = out;
+  }
 
   /* True while anything that fights is on its feet in the place's rooms. */
   function anyStanding(place, downNow) {
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
-      var ids = FIGHTERS[room] || [];
+      var ids = catalogue().inRoom[room] || [];
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i], state = null;
         if (id === downNow) { continue; }
@@ -61940,7 +62114,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
-    var place = FIGHTER_PLACE[actorId];
+    var place = catalogue().place[actorId];
     // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
     if (!place || !isOpen(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
@@ -68660,6 +68834,10 @@ return module.exports;
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
+      // The Rituals page of a mage's Spells and recipes (#10548).
+      var rituals = g.__thornswoodRituals;
+      var ritualPage = rituals ? rituals.view(actorId, s) : null;
+      if (ritualPage) { view.rituals = ritualPage; }
       // First steps (#3166): a new character's guide, until the errand is done.
       var FS = g.__thornswoodFirstSteps;
       var firstSteps = null;
@@ -70328,6 +70506,8 @@ return module.exports;
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // Whether they wear a disguise still, before anybody is told their name (#10549).
+    if (g.__thornswoodDisguise) { g.__thornswoodDisguise.look(actorId); }
     // The game is taught what the character knows of alchemy (#3134).
     var alchemy = g.__thornswoodAlchemy;
     if (alchemy && alchemy.arrival) {
@@ -71853,6 +72033,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   // A summoning cast makes its creature on the server (summons.ts, #9538).
   var sm = globalThis.__thornswoodSummons;
   if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
+  // Alter Body and Gonar's Greed are the server's (#10549).
+  try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
+  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -73968,8 +74151,19 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var srcId = (source && source.desc) ? idOfDesc(source.desc) : 0;
     if (!srcId || !reanimates(srcId)) { return false; }
     var target = Number(targetId) || 0;
-    if (!target || !personOf(target)) { return false; }
+    if (!target) { return false; }
     var caster = (aggressor && aggressor.desc) ? idOfDesc(aggressor.desc) : 0;
+    if (!personOf(target)) {
+      // Nor does a body rise in a warded building (#10548, rituals.ts), which
+      // lays down one raised before the Warding was held there.
+      var rituals = g.__thornswoodRituals;
+      if (!rituals) { return false; }
+      rituals.noteRaised(target);
+      if (!rituals.wardedAt(target)) { return false; }
+      try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e2) { clog('could not lay down', hex(target) + ':', e2); }
+      if (caster && personOf(caster)) { tell(caster, 'The Warding holds over this building, and the body stays down.'); }
+      return true;
+    }
     var book = P.spellByDesc(source.desc);
     var name = book ? book.name : 'That spell';
     try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e) { clog('could not lay down', hex(target) + ':', e); }
@@ -78800,9 +78994,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
                '/where',
-               // The help is a panel, on its own key and on Help on the K, P
-               // and J panels (#1633). Typed out of habit, these two answer
-               // where it is (helpLine), and nothing tells anybody to type them.
+               // Every command the person can type, from the one list in
+               // command-tools.ts (#10369). The help itself is a page of the
+               // Esc menu (#1633).
                '/help', '/commands',
                // Asking staff for help and reporting somebody; see the asking
                // staff block at the end of this file.
@@ -78972,13 +79166,16 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                '/furniture',
                // Built dungeons (the Server Mechanics package, 14 Dec 2026):
                // /dungeons alone opens the dungeon panel, and its buttons
-               // send the rest. Not in PLAYER_WORDS until Patrick says where
-               // the panel's own button goes. See the dungeons block.
+               // send the rest. In PLAYER_WORDS because typing it is the only
+               // way in for most people (#10369). See the dungeons block.
                '/dungeons',
                // Hair dye (#2675): the Hair dye page of K and Dye hair under
                // Near you on P send it, never typed, and so NOT in
                // PLAYER_WORDS. See the hair dye block.
                '/hairdye',
+               // The Rituals page of Spells and recipes sends it, never typed
+               // (#10548), and so NOT in PLAYER_WORDS. See the rituals block.
+               '/ritual',
                // The client's weather report and its "I am on fire". Never typed; see
                // the branches.
                '/place', '/burn',
@@ -79064,14 +79261,16 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
   invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
-  /stuck and the lines that reach staff, /helpme and /report (Patrick,
-  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y and
-  /ooc, with /roll (#1639), and /needs, the needs bars as a line of text
+  /help, every command they can type (Patrick, 23 December, #10369), /stuck
+  and the lines that reach staff, /helpme and /report (Patrick,
+  4 October, #1682), and the ways of saying a line, /me, /do, /w, /s, /y,
+  /ooc, /p, /f and /b, with /roll (#1639), and /needs, the needs bars as a line of text
   for somebody who hid them (Patrick, 11 October, #2267). Everything else
   anybody does is a key, a prompt or a panel, and the help panel names
   those. /me, /do, /w, /s, /y and /ooc are said by the voice service and
   never reach this server (#4238), so they are named here and are not in WORDS. /need is
-  /needs and is not named twice. docs/systems/commands.md has the same list.
+  /needs and is not named twice. docs/systems/commands.md has the same list,
+  and command-tools.ts says what each one does.
 */
 // Not /plot, /plant or /claim: a farm is worked and claimed at the plot, and
 // a building at its door, with the line under the crosshair (#1636, #1637).
@@ -79084,12 +79283,11 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
 // lines (#1630). Not /friend, /mute, /hidename, /trade, /yes and /no: Y, H and
 // L on the look prompt, the P panel, the trade window and the prompt's Accept
 // and Refuse send them (#1628). Not /merchant: E on a trader opens its panel.
-// Not /help: the help is a panel (#1633). Not /where: a dev's and a tester's
-// tool, answered for them alone (#1633).
+// Not /where: a dev's and a tester's tool, answered for them alone (#1633).
 // /stuck, /helpme and /report are the one thing a person in trouble must be
 // able to find (#414).
-const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
-                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
+const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
+                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/f', '/b', '/roll', '/needs', '/dungeons'];
 
 // ---------------------------------------------------------------------------
 // A teleport that actually teleports.
@@ -80382,24 +80580,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     return 'journal: new, title, page, share, unshare, drop, list.';
   }
 
-  /*
-    WHERE THE HELP IS, and the commands people still type (#1633). The answer
-    to /help and /commands, and the end of the answer to a word nobody has.
-
-    The help is the Help tab of the Esc menu. The commands are PLAYER_WORDS, the one list,
-    and nothing else. A tester or dev is told their own as well, and nobody
-    else is: naming /tp to somebody it then refuses was the first thing a new
-    person learned about this server.
-  */
-  function helpLine(profileId) {
-    return 'Help is in the Esc menu: press Escape, then Help. Typed in the chat: ' + PLAYER_WORDS.join(', ') + '.' +
-           (isPlaytester(profileId)
-             ? ' You are ' + roleOf(profileId) + ': /tp <place> moves you and /tp on ' +
-               'its own lists the places, /give and /spawn make things, and /where ' +
-               'says where you stand.'
-             : '');
-  }
-
   function handle(cmd) {
     var profileId = Number(cmd.profileId) || 0;
     if (!profileId) { return; }
@@ -81043,6 +81223,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           var dyed = hdYes.accept(actorId, themActor, o);
           toProfile(profileId, dyed.them);
           if (dyed.dyer) { say(themActor, dyed.dyer); }
+        } else if (o.kind === 'ritual') {
+          // A mage asks this one into a ritual (#10548): rituals.ts checks it all again.
+          var ritualSaid = globalThis.__thornswoodRituals.accept(actorId, themActor, o.about);
+          if (ritualSaid) { toProfile(profileId, ritualSaid); }
         } else if (o.kind === 'apprentice') {
           /* A Master offered to take this person on (#1388). The character
              block holds the record, so it checks again and writes both. */
@@ -81330,7 +81514,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       // As you know them: Stranger until they are your friend (#7476).
       var theirName = soc.nameSeenBy(actorId, them);
 
-      if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
+      // Not a friend in a disguise (#10549): they are asked like any stranger,
+      // or the ask would take them off the list and give them away.
+      if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
         soc.dropFriend(actorId, theirPid);
         toProfile(profileId, theirName + ' is no longer on your list.');
         soc.push(actorId);
@@ -81986,6 +82172,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
+    // The Rituals page's Begin (#10548). The work is in the rituals block.
+    if (word === '/ritual') {
+      if (!needCharacter()) { return; }
+      toProfile(profileId, g.__thornswoodRituals.command(parts, actorId));
+      return;
+    }
+
     // Tending wounds (#1383), from the inventory key, the look prompt's key
     // and the treatment panel's buttons. The work is in the injury and
     // disease block; this only hands it the character and the words.
@@ -82079,25 +82272,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
 
     /*
-      ------------------------------------------------------------- /help
-
-      THE HELP IS A PANEL (#1633). Patrick, 4 October: no chat commands for
-      anything people do. It was a menu and six topics typed into the chat,
-      each written as commands; it is the help panel now,
-      game/ui/thornswood-help.js, the Help tab of the Esc menu,
-      which opens without the chat and names every key
-      as that machine has it bound. Nothing tells anybody to type /help.
-
-      Somebody who types it anyway, out of habit, is told where the panel is
-      and the commands that are still typed, the same line a word nobody has
-      ends with (helpLine), so the two cannot drift apart.
+      EVERY COMMAND THIS PERSON CAN TYPE (Patrick, 23 December, #10369), from
+      the one list in command-tools.ts, and /help <command> for one of them.
+      How the world works is not here: that is Help in the Esc menu (#1633).
     */
     if (word === '/help' || word === '/commands') {
-      toProfile(profileId, helpLine(profileId));
-      if (commandTools && actorId && isPlaytester(profileId)) {
-        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
-        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
-      }
+      commandTools.answer(profileId, parts[1]).forEach(function (line) { toProfile(profileId, line); });
       return;
     }
 
@@ -82120,12 +82300,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
       This used to end "and /tp <place> for a playtester" to everybody,
       including everybody who is not one, so the first thing a new person
-      learned about this server was a command that answers "no". /help two
-      lines up has always filtered correctly; this simply forgot to. Since
-      #1633 both are helpLine: where the help panel is, and the commands
-      people still type, with a tester's own named to a tester alone.
+      learned about this server was a command that answers "no". It names no
+      command but /help now, which lists that person's own.
     */
-    toProfile(profileId, 'No command called ' + word + '. ' + helpLine(profileId));
+    toProfile(profileId, 'No command called ' + word + '. /help lists yours.');
   }
 
   /*
@@ -84171,6 +84349,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     const st = chargenOf(actorId);
     if (st && st.stage === 'appearance') {
       beginChoosing(actorId, st, 'the face arrived');
+    } else {
+      // The face a finished character's menu closed on: Alter Body's (#10549).
+      globalThis.__thornswoodDisguise.chosen(actorId, mp.get(actorId, 'appearance'));
     }
   }
   return true;
@@ -94684,6 +94865,9 @@ module.exports = {
     var stored = null;
     try { stored = mp.get(target, 'appearance'); } catch (e) { stored = null; }
     if (!stored || typeof stored !== 'object') { return { ok: false, why: 'There is no stored look to dye yet.' }; }
+    // A disguise's hair is put away with it, and the dye would go too (#10549).
+    var disguise = g.__thornswoodDisguise;
+    if (disguise && disguise.worn(mp.get(target, 'profileId'))) { return { ok: false, why: 'That hair will not take a dye right now.' }; }
     var old = stored.hairColor;
     var made = madeOf(target);
     var first = made === null;
@@ -95886,6 +96070,29 @@ module.exports = {
     if (did.indexOf('set') !== -1) { return 'The spell sets the splinted bone. It heals in 3 days.'; }
     if (did.indexOf('closed') !== -1) { return 'The spell closes the wound.'; }
     return 'The spell stops the bleeding. The wound is still open.';
+  }
+
+  /*
+    THE CIRCLE OF MENDING (#10548, rituals.ts) on one person inside it: every
+    disease is gone, every cut and bite is closed and nothing bleeds, and
+    somebody down is back on their feet. A break and a burn heal in their own
+    time, as they do after a healing spell. Answers a line, or ''.
+  */
+  function mend(actorId) {
+    var rec = read(actorId);
+    var did = [];
+    if (rec.ills.length) { rec.ills = []; did.push('cures your sickness'); }
+    var closed = false;
+    rec.wounds.forEach(function (w) {
+      if ((w.k === 'cut' || w.k === 'bite') && !w.closed) { w.closed = true; closed = true; }
+      if (w.bleed) { w.bleed = false; closed = true; }
+    });
+    if (closed) { did.push('closes your wounds'); }
+    if (did.length) { write(actorId, rec); redraw(actorId); }
+    if (standUp(actorId, 'the Circle of Mending')) { did.push('puts you back on your feet'); }
+    if (!did.length) { return ''; }
+    hlog(actorId.toString(16), 'was in the Circle of Mending:', did.join(', '));
+    return 'The Circle of Mending ' + (did.length > 1 ? did.slice(0, -1).join(', ') + ' and ' : '') + did[did.length - 1] + '.';
   }
 
   function spellRank(source) {
@@ -97660,7 +97867,7 @@ module.exports = {
     stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
-    healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
+    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
     DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
@@ -97938,7 +98145,16 @@ module.exports = {
     if (viewerActor === otherActor) { return true; }
     var pid = profileOf(otherActor);
     var s = read(viewerActor);
-    return !!(pid && s && s.friends[pid]);
+    return !!(pid && s && sees(s, pid));
+  }
+
+  /*
+    Whether this record's person knows who they are looking at: a friend, and
+    not one in a disguise (#10549, disguise.ts), who is a stranger to them too.
+  */
+  function sees(s, pid) {
+    var disguise = g.__thornswoodDisguise;
+    return !!s.friends[pid] && !(disguise && disguise.worn(pid));
   }
 
   function nameSeenBy(viewerActor, otherActor) {
@@ -98090,6 +98306,8 @@ module.exports = {
       */
       var fame = '';
       try { fame = (g.__thornswoodLegends && g.__thornswoodLegends.fameOf) ? g.__thornswoodLegends.fameOf(id) : ''; } catch (eFame) { fame = ''; }
+      var disguise = g.__thornswoodDisguise;
+      if (disguise && disguise.worn(profileOf(id))) { scar = ''; fame = ''; }
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, why: why, invisible: invisible, fame: fame });
     }
 
@@ -98130,11 +98348,13 @@ module.exports = {
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
-        // n: their name if they are your friend, Stranger if not (#7476).
+        // n: their name if they are your friend, Stranger if not (#7476),
+        // or in a disguise, which shows no scar and no fame either (#10549).
+        var knows = sees(s, them.pid);
         w[them.id.toString(16)] = {
-          n: s.friends[them.pid] ? them.name : STRANGER,
+          n: knows ? them.name : STRANGER,
           p: them.pid,
-          f: s.friends[them.pid] ? 1 : 0,
+          f: knows ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
           h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
@@ -98276,7 +98496,7 @@ module.exports = {
           if (!row.w) { row.w = placeOfMember(row); }
           about[pid] = row.w;
           if (pid === mine) { continue; }     // your own arrow is not a marker
-          list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
+          list.push({ a: row.a, id: pid, n: sees(viewer, pid) ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
@@ -98729,7 +98949,7 @@ module.exports = {
       for (var j = 0; j < all.length; j++) {
         if (all[j] === listener) { continue; }
         var pid = profileOf(all[j]);
-        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+        if (pid && sees(s, pid)) { ids.push(all[j]); pids.push(pid); }
       }
       ids.sort(function (a, b) { return a - b; });
       pids.sort(function (a, b) { return a - b; });
@@ -99370,6 +99590,7 @@ module.exports = {
     the same two of theirs.
   */
   var JOURNAL_PROPERTY = 'thornswoodSocialJournals';
+  var COMMANDS_PROPERTY = 'thornswoodSocialCommands';
 
   /** The profiles this person shares a journal or a page with, once a pass. */
   function sharesOf(actorId) {
@@ -99461,7 +99682,7 @@ module.exports = {
     var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
     var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
       var pid = profileOf(id);
-      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
+      return { p: pid, name: pid === mine || sees(s, pid) ? (here[pid] || nameOfPerson(id)) : STRANGER,
         me: pid === mine, shift: shiftOf(pid), nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
@@ -99493,6 +99714,7 @@ module.exports = {
           if(started&&started.stage==='done'&&Number(started.at)>0&&Date.now()>=Number(started.at)&&Date.now()-Number(started.at)<7*86400000)tags.push('New');
           if(idleRow&&idle&&Date.now()-Number(idleRow.last)>=Number(idle.askMinutes)*60000)tags.push('AFK');
           var silenced=staffApi&&staffApi.silencedFor?staffApi.silencedFor(pid):0;
+          if(g.__thornswoodDisguise&&g.__thornswoodDisguise.worn(pid))tags.push('Disguised');
           if(silenced)tags.push('Muted');
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
@@ -99530,7 +99752,7 @@ module.exports = {
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -99562,7 +99784,7 @@ module.exports = {
       if (!np) { continue; }
       near.push({
         id: hex, p: np, name: String(nr.n || 'somebody'),
-        friend: !!s.friends[np],
+        friend: !!nr.f,
         party: !!(p && p.members.indexOf(np) !== -1),
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
@@ -99724,9 +99946,37 @@ module.exports = {
   var panelAt = {};
   var journalsWas = {};
   var journalsAt = {};
+  var commandsWas = {};
+  var commandsAt = {};
+
+  /*
+    What the chat box suggests while somebody types (#10369): the commands
+    they can run, from command-tools.ts. Sent when their rights move, as a
+    join pass or a staff role arriving moves them, and with every resend.
+  */
+  function commandsScript() {
+    return [
+      '(function(){',
+      '  var v = ctx.value, st = ctx.state;',
+      '  if (!v || !Array.isArray(v.rows) || !st || st.thornswoodCommandsAt === v.at) { return; }',
+      '  st.thornswoodCommandsAt = v.at;',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodCommands=" + JSON.stringify(v.rows) + ";");',
+      '})();'
+    ].join('\n');
+  }
+  function pushCommands(actorId, force) {
+    var tools = g.__thornswoodCommandTools, pid = profileOf(actorId);
+    var mark = pid + '|' + tools.mark(pid);
+    if (!force && commandsWas[actorId] === mark) { return; }
+    var at = Math.max(Date.now(), (commandsAt[actorId] || 0) + 1);
+    mp.set(actorId, COMMANDS_PROPERTY, { at: at, rows: tools.list(pid) });
+    commandsWas[actorId] = mark;
+    commandsAt[actorId] = at;
+  }
 
   /** Push changes, or resend after a panel opens or mounts (#1275). */
   function push(actorId, force) {
+    try { pushCommands(actorId, force); } catch (e) { slog('commands:', e); }
     var v;
     try { v = view(actorId); } catch (e) { return; }
     var sig = JSON.stringify(v);
@@ -99756,11 +100006,11 @@ module.exports = {
 
   /*
     WHAT A GAME WAS SENT ENDS WITH ITS CONNECTION (#8157). nearWas, partyWas,
-    panelWas and journalsWas say what each person's game was last sent, so a
-    pass writes only what changed. The engine forgets the four session
+    panelWas, journalsWas and commandsWas say what each person's game was last sent, so a
+    pass writes only what changed. The engine forgets the five session
     properties when that game's connection ends, so a person on a new
     connection, back after a logoff or a quick relog that no pass saw, has
-    been sent nothing: their four marks go and the pass sends everything.
+    been sent nothing: their five marks go and the pass sends everything.
     A connection is the user and the network's id for it (join-pass.ts reads
     it the same way); one that cannot be read is left as it was.
   */
@@ -99785,6 +100035,7 @@ module.exports = {
       delete partyWas[all[i]];
       delete panelWas[all[i]];
       delete journalsWas[all[i]];
+      delete commandsWas[all[i]];
     }
   }
 
@@ -99818,6 +100069,7 @@ module.exports = {
         delete sentOn[sentActor];
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
+        delete commandsWas[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -99849,9 +100101,9 @@ module.exports = {
   // ----------------------------------------------------------- properties --
 
   /*
-    THE FOUR VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
-    list, the party list, the P panel and the journals are built from what is
-    live, the last of them carrying the pages other people share with this
+    THE FIVE VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
+    list, the party list, the P panel, the commands and the journals are built
+    from what is live, the last of them carrying the pages other people share with this
     person right now. As ordinary properties the engine saved each with the
     character, so after a logoff the saved view kept a friend's page through
     an unshare, an unfriend or the friend's deletion request, until the next
@@ -99889,6 +100141,13 @@ module.exports = {
       updateOwner: panelScript(), updateNeighbor: ''
     });
   } catch (e) { }
+
+  try {
+    mp.makeProperty(COMMANDS_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      updateOwner: commandsScript(), updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
 
   try {
     mp.makeProperty(JOURNAL_PROPERTY, {
@@ -99990,6 +100249,183 @@ module.exports = {
 })();
 // ==== end thornswood social ====
 
+// ==== thornswood disguise ====
+/*
+  ALTER BODY IS A DISGUISE FOR 30 MINUTES (#10549).
+
+  Odin's Alter Body opens the game's own menu for changing a face
+  (ODN_AlterAppearance_Script, Game.ShowLimitedRaceMenu; the server runs a
+  spell's script since #9672). The engine takes whatever face that menu
+  closes on for the character's own, for good, and friends went on reading
+  the name over it. So the spell was a free new face, and no disguise.
+
+  Patrick, 27 Dec 2026, page answer A: Alter Body is a disguise for 30
+  minutes and friends see a stranger. Staff can still see who it is.
+
+  THE CAST (cast below, from mp.onSpellCast, before the menu opens) notes that
+  the next face this character's menu closes on is a disguise. THE FACE
+  (chosen, from mp.onUpdateAppearanceAttempt) then goes on them, and the one
+  they had is kept on the character, with the time it comes back. The menu the
+  spell opens changes no race, sex or name, so those three are held to their
+  own whatever a client sends. A face closed on unchanged is no disguise.
+
+  CAST AGAIN while one is worn, and the next face starts another 30 minutes;
+  the face kept is still their own.
+
+  IT ENDS when the 30 minutes are up, on the real clock: a relog or a server
+  restart inside them keeps it, and one after them gives the own face back at
+  arrival. Only the look is put back: a name staff changed meanwhile stays.
+
+  FRIENDS SEE A STRANGER: social.ts asks worn() wherever a friend's name would
+  be told, and the engine's set of known names leaves them out, so the name
+  over the head, the look prompt, the party and the chat all say Stranger.
+  The friends list still says they are on. STAFF read the saved name, which a
+  disguise never changes, and the staff list marks them Disguised.
+
+  The kept face names its race, head parts and head texture by plugin, as the
+  engine keeps an appearance (StableIds.cpp in the fork): their numbers move
+  when the load order does, and a restart may bring a new one.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var SPELL = '163d41:Odin - Skyrim Magic Overhaul.esp';
+  var LASTS_MS = 30 * 60 * 1000;
+  var PROPERTY = 'thornswoodDisguise';
+
+  try {
+    mp.makeProperty(PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
+
+  // Who cast it and has not closed the menu yet: actor id -> true.
+  var choosing = g.__thornswoodDisguiseChoosing || new Map();
+  g.__thornswoodDisguiseChoosing = choosing;
+  // Who wears one here now: actor id -> { pid, until }. Read off the character
+  // the first time it is seen online, and who has been read is in read.
+  var wearing = new Map(), read = new Set();
+
+  function dlog() {
+    console.log('[disguise] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function hex(n) { return (Number(n) >>> 0).toString(16); }
+  function say(pid, line) { if (g.__thornswoodToProfile) { g.__thornswoodToProfile(pid, line); } }
+  function profileOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
+
+  function byPlugin(id) { return id ? String(mp.getDescFromId(id)) : ''; }
+  function byNumber(desc) { return desc ? Number(mp.getIdFromDesc(desc)) || 0 : 0; }
+
+  /** A look as it is kept, and back. The name is not part of it. */
+  function kept(look) {
+    var out = Object.assign({}, look, {
+      raceId: byPlugin(look.raceId), headTextureSetId: byPlugin(look.headTextureSetId),
+      headpartIds: (look.headpartIds || []).map(byPlugin)
+    });
+    delete out.name;
+    return out;
+  }
+  function given(look) {
+    return Object.assign({}, look, {
+      raceId: byNumber(look.raceId), headTextureSetId: byNumber(look.headTextureSetId),
+      // A head part whose plugin left the load order is gone from every face.
+      headpartIds: look.headpartIds.map(function (d) {
+        try { return byNumber(d); } catch (e) { dlog('the head part', d, 'is in no loaded plugin:', e && e.message); return 0; }
+      }).filter(Boolean)
+    });
+  }
+
+  function sameLook(a, b) {
+    return JSON.stringify(Object.assign({}, a, { name: '' })) === JSON.stringify(Object.assign({}, b, { name: '' }));
+  }
+
+  /** Every accepted cast, from mp.onSpellCast, before the spell's script runs. */
+  function cast(casterId, spellId) {
+    if (Number(spellId) !== Number(idOf(SPELL))) { return; }
+    var look = mp.get(casterId, 'appearance');
+    if (!look) { return; }
+    choosing.set(casterId, look);
+  }
+
+  /** A menu closed on this face and the engine stored it: a disguise, when the spell opened it. */
+  function chosen(actorId, face) {
+    var before = choosing.get(actorId);
+    if (!before) { return; }
+    choosing.delete(actorId);
+    if (sameLook(before, face)) { return; }
+    var pid = profileOf(actorId);
+    var held = mp.get(actorId, PROPERTY);
+    var until = Date.now() + LASTS_MS;
+    // Kept before the disguise is all there is to read.
+    mp.set(actorId, PROPERTY, { own: held ? held.own : kept(before), until: until });
+    mp.set(actorId, 'appearance', Object.assign({}, face, {
+      raceId: before.raceId, isFemale: before.isFemale, name: before.name
+    }));
+    wearing.set(actorId, { pid: pid, until: until });
+    tellNames();
+    dlog(auditPerson(actorId), 'put on a disguise until', new Date(until).toISOString());
+    say(pid, 'You wear another face for 30 minutes. Your friends see a stranger.');
+  }
+
+  function end(actorId, held) {
+    var now = mp.get(actorId, 'appearance') || {};
+    var own = Object.assign(given(held.own), { name: now.name });
+    mp.set(actorId, 'appearance', own);
+    mp.set(actorId, PROPERTY, null);
+    // Cast again and still in the menu: the next face goes over their own.
+    if (choosing.has(actorId)) { choosing.set(actorId, own); }
+    wearing.delete(actorId);
+    tellNames();
+    dlog(auditPerson(actorId), 'has their own face back');
+    say(profileOf(actorId), 'The disguise fades and your own face is back.');
+  }
+
+  function tellNames() {
+    var social = g.__thornswoodSocial;
+    if (social && social.knownPass) { social.knownPass(); }
+  }
+
+  /** Reads one character's disguise as it comes online, and ends one that ran out. */
+  function look(actorId) {
+    read.add(actorId);
+    var held = mp.get(actorId, PROPERTY);
+    if (!held) { return; }
+    if (Date.now() >= held.until) { end(actorId, held); return; }
+    wearing.set(actorId, { pid: profileOf(actorId), until: held.until });
+  }
+
+  /** Whether the character this profile plays now wears a disguise. */
+  function worn(pid) {
+    var found = false;
+    wearing.forEach(function (w) { if (w.pid === Number(pid)) { found = true; } });
+    return found;
+  }
+
+  /** Once a second: who came online is read, whose time is up gets their face back. */
+  function sweep() {
+    var online = mp.get(0, 'onlinePlayers') || [];
+    Array.from(read).forEach(function (id) {
+      if (online.indexOf(id) < 0) { read.delete(id); wearing.delete(id); choosing.delete(id); }
+    });
+    online.forEach(function (id) {
+      var w = wearing.get(id);
+      if (read.has(id) && !(w && Date.now() >= w.until)) { return; }
+      try { look(id); }
+      catch (e) {
+        // Said once: it is read again when they next come online.
+        wearing.delete(id);
+        dlog('the disguise of', hex(id), 'could not be read or ended:', e && e.message ? e.message : e);
+      }
+    });
+  }
+
+  if (g.__thornswoodDisguiseSweep) { clearInterval(g.__thornswoodDisguiseSweep); }
+  g.__thornswoodDisguiseSweep = setInterval(guard('disguise sweep', sweep), 1000);
+
+  g.__thornswoodDisguise = { SPELL: SPELL, LASTS_MS: LASTS_MS, PROPERTY: PROPERTY,
+    cast: cast, chosen: chosen, look: look, worn: worn, sweep: sweep };
+})();
+// ==== end thornswood disguise ====
 // ==== thornswood contracts ====
 /*
   CONTRACTS BETWEEN PEOPLE (#4561). docs/systems/contracts.md.
@@ -100113,8 +100549,9 @@ module.exports = {
     };
   })();
 
-  function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
+  function save(doc) {
+    doc = doc || book;
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: doc.next, numbers:doc.numbers, offers: doc.offers, signed: doc.signed }, null, 1),
                contractsRead);
   }
 
@@ -100132,6 +100569,68 @@ module.exports = {
     var n=Number(book.numbers[pid])||0;
 
     book.numbers[pid]=n+1;return n+1;
+  }
+
+  /*
+    A DELETED CHARACTER'S CONTRACTS GO (#10504). The ledger names each
+    signer by profile, so this block asks for its part of the release
+    (release-of-deleted-characters.ts) once the ledger is read, before
+    anybody's K reads it:
+      - an offer they wrote, or one written to them, goes, the way a refusal
+        or a taking back takes one away: nobody can sign it now, and the
+        writer's five are not held by it;
+      - a signed contract they were in stays for the other signer and staff,
+        with them off it, as the drop box's record keeps its lines: their
+        profile 0, their name 'somebody' and their kept or broken mark gone.
+        One whose other signer is gone too goes, since nobody reads it;
+      - their own contract numbers go.
+    The next ledger is written whole first, and the block takes it only once
+    the write took: a write that did not take leaves the part for the next
+    turn, where it finds the same.
+  */
+  function releaseDeleted(who) {
+    var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+    var nobody = function (pid) { return !(Number(pid) > 0) || gone(pid); };
+    var counts = { offers: 0, signed: 0, ended: 0, numbers: 0 };
+    var told = {};
+    var offers = book.offers.filter(function (c) {
+      if (!gone(c.from) && !gone(c.to)) { return true; }
+      counts.offers++;
+      told[gone(c.from) ? c.to : c.from] = true;
+      return false;
+    });
+    var signed = [];
+    book.signed.forEach(function (c) {
+      var f = gone(c.from), t = gone(c.to);
+      if (!f && !t) { signed.push(c); return; }
+      if (nobody(c.from) && nobody(c.to)) { counts.ended++; return; }
+      var k = JSON.parse(JSON.stringify(c));
+      var pid = f ? Number(c.from) : Number(c.to);
+      if (f) { k.from = 0; k.fromName = 'somebody'; } else { k.to = 0; k.toName = 'somebody'; }
+      if (k.marks) { delete k.marks[pid]; }
+      told[f ? c.to : c.from] = true;
+      counts.signed++;
+      signed.push(k);
+    });
+    var numbers = {};
+    for (var n in book.numbers) {
+      if (!own(book.numbers, n)) { continue; }
+      if (gone(n)) { counts.numbers++; } else { numbers[n] = book.numbers[n]; }
+    }
+    if (!counts.offers && !counts.signed && !counts.ended && !counts.numbers) { return { saved: true, counts: counts }; }
+    var next = { next: book.next, numbers: numbers, offers: offers, signed: signed };
+    try { save(next); }
+    catch (e) { clog('the ledger could not be written while letting go of deleted characters:', (e && e.code) || e); return { saved: false }; }
+    book.numbers = numbers; book.offers = offers; book.signed = signed;
+    // Somebody still here who had one with them sees it go from K.
+    var soc = social();
+    for (var p in told) {
+      if (!own(told, p) || !(Number(p) > 0) || gone(p)) { continue; }
+      var actor = 0;
+      try { actor = soc && soc.actorForProfile ? Number(soc.actorForProfile(Number(p))) || 0 : 0; } catch (e2) { actor = 0; }
+      if (actor) { redraw(actor); }
+    }
+    return { saved: true, counts: counts };
   }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
@@ -100342,6 +100841,8 @@ module.exports = {
     return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
       .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
   }
+
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('contracts', releaseDeleted); }
 
   g.__thornswoodContracts = {
     command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
@@ -102572,6 +103073,8 @@ module.exports = {
       they went in; failing that, the capital of the hold the cell is in
       (holdOfCell and DATA.capitals, the same answer the death respawn
       reads); failing that, Whiterun's, the death respawn's own fallback.
+  A town a world event holds is left out (heldTown, #10494), so nobody is put
+  among its occupiers.
 
   Nothing here is kept on disk. A restart forgets the trail and the 5 minutes,
   which only ever lets somebody use it sooner, once.
@@ -102861,16 +103364,20 @@ module.exports = {
 
   function nearestTemple(spot) {
     var best = null, bestD = Infinity;
+    // No spot, or none on its map: the fallback, or the nearest to it while
+    // its town is held.
+    var home = templeByKey(FALLBACK);
+    if (!spot && heldTown(FALLBACK)) { spot = { frame: home.frame, x: home.door[0], y: home.door[1] }; }
     if (spot) {
       for (var i = 0; i < TEMPLES.length; i++) {
         var t = TEMPLES[i];
-        if (t.frame !== spot.frame) { continue; }
+        if (t.frame !== spot.frame || heldTown(t.key)) { continue; }
         var dx = t.door[0] - spot.x, dy = t.door[1] - spot.y;
         var d = dx * dx + dy * dy;
         if (d < bestD) { bestD = d; best = t; }
       }
     }
-    return best || templeByKey(FALLBACK);
+    return best || home;
   }
 
   // ------------------------------------------------------------- record --
@@ -103107,12 +103614,14 @@ module.exports = {
 })();
 // ==== end thornswood stuck ====
 
-// Registered playtest/admin tools and their role-specific help (#6731).
+// Every command a person can type, in one list: /help, the chat box's
+// suggestions and the staff lists all read it (#6731, #10369).
 // Only modules loaded by the server can register an implemented command.
 (function () {
   'use strict';
   var g = globalThis;
   var levels = { playtester: 1, staff: 2, admin: 3 };
+  var refresh = 0;
   var modules = Object.create(null), routes = Object.create(null), entries = [];
 
   function register(id, definition) {
@@ -103130,7 +103639,7 @@ module.exports = {
         throw new Error('Command help needs a unique command, a known role, syntax and a description.');
       }
       own[entry.word + '|' + entry.role] = true;
-      return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text };
+      return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text, page: entry.page === true };
     });
     modules[id] = definition.command;
     added.forEach(function (entry) {
@@ -103140,6 +103649,7 @@ module.exports = {
       entries.push(entry);
       if (WORDS.indexOf(entry.word) === -1) { WORDS.push(entry.word); }
     });
+    refresh++;
   }
 
   function command(cmd, word, parts, pid, actorId) {
@@ -103153,53 +103663,139 @@ module.exports = {
     return true;
   }
 
-  function help(role) {
-    var level = levels[role] || 0;
-    return entries.filter(function (entry) { return levels[entry.role] <= level; })
-      .map(function (entry) { return { word: entry.word, role: entry.role, syntax: entry.syntax, text: entry.text }; });
-  }
-  g.__thornswoodCommandTools = { register: register, command: command, help: help };
+  /*
+    WHAT ANYBODY CAN TYPE is PLAYER_WORDS (chat-commands.ts), in its order;
+    this says what each one does. more is the other spellings the server
+    answers.
+  */
+  var about = {
+    '/help': { more: ['/commands'], syntax: '/help [command]', text: 'Your commands, or how to use one.' },
+    '/stuck': { syntax: '/stuck', text: 'Get out of a wedged spot.' },
+    '/helpme': { more: ['/help-me'], syntax: '/helpme <what>', text: 'Ask staff for help.' },
+    '/report': { syntax: '/report <person> <what>', text: 'Report somebody to staff.' },
+    '/me': { syntax: '/me <what you do>', text: 'Do something.' },
+    '/do': { syntax: '/do <what is there>', text: 'Describe the scene.' },
+    '/w': { more: ['/whisper'], syntax: '/w <words>', text: 'Whisper.' },
+    '/s': { more: ['/shout'], syntax: '/s <words>', text: 'Shout.' },
+    '/y': { more: ['/yell'], syntax: '/y <words>', text: 'Shout.' },
+    '/ooc': { more: ['/o'], syntax: '/ooc <words>', text: 'Talk out of character.' },
+    '/p': { syntax: '/p <words>', text: 'Talk to your party.' },
+    '/f': { syntax: '/f <words>', text: 'Talk to your faction or court.' },
+    '/b': { syntax: '/b <words>', text: 'Talk to your business.' },
+    '/roll': { more: ['/r'], syntax: '/roll [dice]', text: 'Roll dice: 20, 6x3 or 3d6.' },
+    '/needs': { more: ['/need'], syntax: '/needs', text: 'Your hunger, thirst, rest and warmth.' },
+    '/dungeons': { syntax: '/dungeons', text: 'Build a dungeon.' }
+  };
+  var anybody = PLAYER_WORDS.map(function (word) { return Object.assign({ word: word }, about[word]); });
 
-  // These predate the module catalog and are implemented by the existing
-  // router/staff blocks. Their canonical detailed reference is the guide.
-  var legacy = [
-    { role: 'playtester', syntax: '/give <item> [count]', text: 'Give yourself an item; for example /give iron ore 5.' },
-    { role: 'playtester', syntax: '/spawn <creature> [count] [keep]', text: 'Spawn nearby; for example /spawn troll 2.' },
-    { role: 'playtester', syntax: '/tp <place>, /goto <place>', text: 'Move yourself; for example /tp whiterun.' },
-    { role: 'playtester', syntax: '/where', text: 'Read your current location and facing.' },
-    { role: 'staff', syntax: '/silence <person> [length] [why], /unsilence <person>', text: 'Silence or restore speech.' },
-    { role: 'staff', syntax: '/freeze <person> [why], /unfreeze <person>', text: 'Hold someone in place or release them.' },
-    { role: 'staff', syntax: '/to <place or person>, /to <person> <place, person or here>', text: 'Move yourself or someone else. Use their name or #number, for example /to #123456789 Whiterun.' },
-    { role: 'staff', syntax: '/testroom, /testroom back', text: 'On Dev, visit the test room or return to the spot you left.' },
-    { role: 'staff', syntax: '/goto <person>, /bring <person>, /tp <person> <place or person>', text: 'Move yourself to someone, bring them to you, or send them somewhere.' },
-    { role: 'staff', syntax: '/give <person> <item> [count], /spawnat <person> <creature> [count]', text: 'Give items or spawn nearby.' },
-    { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
-    { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
-    { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
-    { role: 'staff', syntax: '/banish <person> <realm> <length> <why>, /unbanish <person>', text: 'Hold one character in the Misty Grove or Pelagius\' Mind for a set time, or end it.' },
-    { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
-    { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
-    { role: 'admin', syntax: '/watchtrade <person>', text: 'Watch the trade they are in. Each watch is on the staff record.' },
-    { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
-    { role: 'admin', syntax: '/embassy, /remnant', text: 'Read and manage the corresponding rolls.' }
+  // Implemented by the router and the staff blocks rather than registered.
+  // A row a form. key is the staff right it asks for where its word has none
+  // of its own in staff-permissions.ts, and on the one server that answers it.
+  var routed = [
+    { word: '/give', role: 'playtester', syntax: '/give <item> [count]', text: 'Give yourself an item: /give iron ore 5.' },
+    { word: '/spawn', role: 'playtester', syntax: '/spawn <creature> [count] [keep]', text: 'Spawn nearby: /spawn troll 2.' },
+    { word: '/tp', role: 'playtester', syntax: '/tp <place>', text: 'Move yourself: /tp whiterun. /tp lists places.' },
+    { word: '/goto', role: 'playtester', syntax: '/goto <place>', text: 'The same as /tp.' },
+    { word: '/where', role: 'playtester', syntax: '/where', text: 'Your location and facing.' },
+    { word: '/silence', role: 'staff', syntax: '/silence <person> [length] [why]', text: 'Stop their speech, 30 minutes if you give no length.' },
+    { word: '/unsilence', role: 'staff', syntax: '/unsilence <person>', text: 'Give their speech back.' },
+    { word: '/freeze', role: 'staff', syntax: '/freeze <person> [why]', text: 'Hold them in place.' },
+    { word: '/unfreeze', role: 'staff', syntax: '/unfreeze <person>', text: 'Release them.' },
+    { word: '/to', role: 'staff', syntax: '/to <place or person>', text: 'Move yourself.' },
+    { word: '/to', role: 'staff', syntax: '/to <person> <place, person or here>', text: 'Move them: /to #123456789 Whiterun.' },
+    { word: '/goto', role: 'staff', syntax: '/goto <person>', text: 'Move yourself to them.' },
+    { word: '/bring', role: 'staff', syntax: '/bring <person>', text: 'Move them to you.' },
+    { word: '/tp', role: 'staff', syntax: '/tp <person> <place or person>', text: 'Move them.' },
+    { word: '/testroom', role: 'staff', on: 'dev', syntax: '/testroom [back]', text: 'Go to the test room, or back.' },
+    { word: '/give', role: 'staff', syntax: '/give <person> <item> [count]', text: 'Give them an item.' },
+    { word: '/spawn', role: 'staff', syntax: '/spawn <creature> [count] on <person> [keep]', text: 'Spawn beside them.' },
+    { word: '/spawnat', role: 'staff', syntax: '/spawnat <person> <creature> [count] [keep]', text: 'Spawn beside them.' },
+    { word: '/despawn', role: 'staff', syntax: '/despawn', text: 'Remove the nearest spawned creature.' },
+    { word: '/warn', role: 'staff', syntax: '/warn <person> <why>', text: 'Warn them.' },
+    { word: '/kick', role: 'staff', syntax: '/kick <person> [why]', text: 'End their session.' },
+    { word: '/ban', role: 'staff', syntax: '/ban <person> <length> <why>', text: 'Ban this character: 30m, 2h, 3d, 1w or forever.' },
+    { word: '/unban', role: 'staff', syntax: '/unban <person>', text: 'Lift the ban on this character.' },
+    { word: '/banaccount', role: 'staff', syntax: '/banaccount <person> <length> <why>', text: 'Ban their whole account.' },
+    { word: '/unbanaccount', role: 'staff', syntax: '/unbanaccount <person>', text: 'Lift the ban on their account.' },
+    { word: '/banish', role: 'staff', syntax: '/banish <person> <realm> <length> <why>', text: 'Hold them in the Misty Grove or Pelagius\' Mind.' },
+    { word: '/unbanish', role: 'staff', syntax: '/unbanish <person>', text: 'End it.' },
+    { word: '/pk', role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; they play on only in the Soul Cairn.' },
+    { word: '/note', role: 'staff', syntax: '/note <person> <text>', text: 'Keep a staff note on them.' },
+    { word: '/hurt', role: 'staff', syntax: '/hurt <person> [what]', text: 'Their wounds, or give them one.' },
+    { word: '/unclaim', role: 'staff', syntax: '/unclaim <person> [property, farm, storage or all]', text: 'What they hold, or end that claim.' },
+    { word: '/book', role: 'staff', key: '', syntax: '/book reward <good> [gold or start]', text: 'What a good pays in guild work.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot add <name>', text: 'Put a fishing spot where you stand.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot remove <name>', text: 'Take one away.' },
+    { word: '/fishingspot', role: 'staff', key: 'world', syntax: '/fishingspot list', text: 'List them.' },
+    { word: '/watchtrade', role: 'admin', syntax: '/watchtrade <person>', text: 'Watch the trade they are in. It is logged.' },
+    { word: '/unpk', role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy', text: 'The embassy roll.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy add <name> [armed]', text: 'Put them on it.' },
+    { word: '/embassy', role: 'admin', key: 'world', syntax: '/embassy arm, disarm or remove <name>', text: 'Change or end their place.' },
+    { word: '/remnant', role: 'admin', key: 'world', syntax: '/remnant', text: 'The Thalmor remnant roll.' },
+    { word: '/remnant', role: 'admin', key: 'world', syntax: '/remnant add or remove <name>', text: 'Put them on it, or take them off.' }
   ];
+
+  // A row whose line a page of the Esc menu sends (page) is nobody's to type.
+  function typed() { return routed.concat(entries.filter(function (row) { return !row.page; })); }
+
+  // Asked the way authorizeTool asks it, so a command is named to exactly the
+  // people it then answers.
+  function may(pid, row) {
+    var policy = g.__thornswoodStaffPermissions, roles = g.__thornswoodCommandRoles;
+    if (row.on && row.on !== policy.realm()) { return false; }
+    var key = row.key === undefined ? policy.forCommand(row.word, [row.word]) : row.key;
+    return key ? policy.allows(pid, key, row.role) : !!roles[row.role](pid);
+  }
+  function rowsFor(pid) {
+    return anybody.concat(typed().filter(function (row) { return may(pid, row); }));
+  }
+
+  /** What the chat box suggests from: word, how it is used, what it does. */
+  function list(pid) {
+    return rowsFor(pid).map(function (row) { return { word: row.word, syntax: row.syntax, text: row.text }; });
+  }
+  /** Moves when list(pid) can: their rights, or a command registered since. */
+  function mark(pid) { return refresh + '|' + g.__thornswoodStaffPermissions.mark(pid); }
+
+  /*
+    THE ANSWER TO /help (#10369): every command this person can type, by who
+    it is for, each word once and in the lowest group that has it. /help
+    <command> is how that one is used.
+  */
+  function answer(pid, asked) {
+    var rows = rowsFor(pid);
+    if (asked) {
+      var word = '/' + String(asked).toLowerCase().replace(/^\/+/, '');
+      var of = rows.filter(function (row) { return row.word === word || (row.more && row.more.indexOf(word) !== -1); });
+      return of.length ? of.map(line) : ['You have no ' + word.slice(0, 30) + ' command. /help lists yours.'];
+    }
+    var seen = Object.create(null);
+    return [['', 'Yours'], ['playtester', 'Testing'], ['staff', 'Staff'], ['admin', 'Admin']].map(function (group) {
+      var words = rows.filter(function (row) { return (row.role || '') === group[0] && !seen[row.word] && (seen[row.word] = true); })
+        .map(function (row) { return row.word; });
+      return words.length ? group[1] + ': ' + words.join(' ') : '';
+    }).filter(Boolean).concat('/help <command> says how to use one. The rest is in Esc, Help.');
+  }
+  function line(row) { return row.syntax + ': ' + row.text; }
+
+  g.__thornswoodCommandTools = { register: register, command: command, answer: answer, list: list, mark: mark };
 
   function showHelp(cmd, word, parts, pid, actorId) {
     var role = word === '/adminhelp' ? 'admin' : word === '/staffhelp' ? 'staff' : 'playtester';
     var staff = g.__thornswoodStaff;
     if (parts.length !== 1) { staff.tell(pid, 'Usage: ' + word); return true; }
-    var title = role === 'admin' ? 'Admin commands' : role === 'staff' ? 'Staff commands' : 'Playtest commands';
-    staff.tell(pid, title + ': self-only playtest tools work on both Dev and Main.');
-    legacy.filter(function (entry) { return levels[entry.role] <= levels[role]; })
-      .concat(help(role)).forEach(function (entry) { staff.tell(pid, entry.syntax + ': ' + entry.text); });
+    staff.tell(pid, role === 'admin' ? 'Admin commands' : role === 'staff' ? 'Staff commands' : 'Playtest commands');
+    typed().filter(function (row) { return levels[row.role] <= levels[role] && may(pid, row); })
+      .forEach(function (row) { staff.tell(pid, line(row)); });
     return true;
   }
   register('help', {
     command: showHelp,
     help: [
-      { word: '/testhelp', role: 'playtester', syntax: '/testhelp', text: 'Show your self-only test commands.' },
-      { word: '/staffhelp', role: 'staff', syntax: '/staffhelp', text: 'Show the staff moderation commands.' },
-      { word: '/adminhelp', role: 'admin', syntax: '/adminhelp', text: 'Show the admin commands and the lower tiers.' }
+      { word: '/testhelp', role: 'playtester', syntax: '/testhelp', text: 'How each testing command is used.' },
+      { word: '/staffhelp', role: 'staff', syntax: '/staffhelp', text: 'How each staff command is used.' },
+      { word: '/adminhelp', role: 'admin', syntax: '/adminhelp', text: 'How every command is used.' }
     ]
   });
 })();
@@ -103288,7 +103884,7 @@ module.exports = {
       command: command,
       help: [{ word: '/rename', role: 'admin',
         syntax: '/rename self <newname> | /rename <person> <newname>',
-        text: 'Renames the same saved character. Names use 1 to 60 characters: letters, numbers, spaces, apostrophes, hyphens or periods.' }]
+        text: 'Rename a character.' }]
     });
   }
 })();
@@ -105955,9 +106551,9 @@ module.exports = {
   g.__thornswoodCommandTools.register('repair', {
     command: command,
     help: [{ word: '/repairgear', role: 'playtester', syntax: '/repairgear',
-      text: 'Repair your carried equipment below 100% for testing, preserving stronger pieces and every item extra.' },
+      text: 'Repair what you carry.' },
       { word: '/repairgear', role: 'admin', syntax: '/repairgear for <person>',
-        text: 'Repair another character\'s carried equipment for testing.' }]
+        text: 'Repair what they carry.' }]
   });
 })();
 // ==== end thornswood equipment testing repair ====
@@ -106235,18 +106831,18 @@ module.exports = {
   var tools = g.__thornswoodCommandTools;
   if (tools && tools.register) {
     tools.register('progression', { command: command, help: [{ word: '/rankup', role: 'playtester',
-      syntax: '/rankup class|profession [school]', text: 'Advance your current class or profession by one rank.' },
+      syntax: '/rankup class|profession [school]', text: 'Go up one rank.' },
       { word: '/rankup', role: 'admin', syntax: '/rankup class|profession [school] for <person>',
-        text: 'Advance another character\'s current class or profession by one rank.' },
-      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your gathering class at Novice.' },
+        text: 'Take them up one rank.' },
+      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your class, at Novice.' },
       { word: '/setclass', role: 'admin', syntax: '/setclass <class> for <person>',
-        text: 'Change another character\'s gathering class at Novice.' },
+        text: 'Change theirs.' },
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
-        text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
+        text: 'Change your profession, at Novice.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+        text: 'Change theirs.' },
       {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
-        text:'Restore a free class or profession change, or return spent tree points.'}] });
+        text:'Give back a free change, or tree points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====
@@ -106790,8 +107386,8 @@ module.exports = {
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [
-      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina, stand you up if you are down, and clear your wounds and diseases, for testing.' },
-      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal another character: their vitals, the down, their wounds and diseases, without undoing death or an agreed loss.' }
+      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Heal yourself, wounds and diseases too.' },
+      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal them. Agreed losses stay.' }
     ]
   });
 })();
@@ -109267,9 +109863,9 @@ module.exports = {
   g.__thornswoodCommandTools.register('setneeds', {
     command: command,
     help: [{ word: '/setneeds', role: 'playtester', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100>',
-      text: 'Set one of your needs for testing. Food, drink and rest are full at 100; temperature is comfortable at 50.' },
+      text: 'Set a need. 100 is full; 50 is a comfortable temperature.' },
       { word: '/setneeds', role: 'admin', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100> for <person>',
-        text: 'Set one need on another character for testing.' }]
+        text: 'Set theirs.' }]
   });
 })();
 // ==== end thornswood needs testing tools ====
@@ -109476,9 +110072,9 @@ catch(error) { log('Shared resource stock could not start: '+error); }
   g.__thornswoodCommandTools.register('inspect', {
     command: command,
     help: [{ word: '/inspect', role: 'playtester', syntax: '/inspect',
-      text: 'Read your own recorded gameplay state without changing it.' },
+      text: 'Read your own record.' },
       { word: '/inspect', role: 'admin', syntax: '/inspect for <person>',
-        text: 'Read another character\'s recorded gameplay state without changing it.' }]
+        text: 'Read theirs.' }]
   });
 })();
 // ==== end thornswood gameplay inspection ====
@@ -110111,7 +110707,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   g.__thornswoodPersonTeleport={command:command};
   g.__thornswoodCommandTools.register('person-teleport',{command:command,
-    help:[{word:'/tpto',role:'playtester',syntax:'/tpto <person>',text:'Teleport yourself to an online person; restraints still apply.'}]});
+    help:[{word:'/tpto',role:'playtester',syntax:'/tpto <person>',text:'Move yourself to somebody.'}]});
 })();
 // NPC POPULATION POLICY BEGIN
 /*
@@ -111620,7 +112216,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let everybody=true;
     try {
       for(const id of nativeCall('get',0,'onlinePlayers') || []) {
-        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) next.set(id,s); }
+        try {
+          const s=factionData(nativeCall('getNpcAIState',id));
+          if(validState(s) && !s.isDead && !s.isDisabled) {s.isDown=downOf(id);next.set(id,s);}
+        }
         catch(e) { everybody=false;report('NPC observer state unavailable for '+id.toString(16)); }
       }
     } catch(e) { everybody=false;report('NPC observer list unavailable: '+e); }
@@ -111752,9 +112351,24 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell;
   }
+  /*
+    DOWN IS OUT OF THE FIGHT (#10522). A person whose health would reach
+    nothing goes down instead of dying (injury-and-disease.ts, goDown), and
+    the engine keeps them alive at the share that module gives it, so the
+    engine's isDead never names them. The down is the thornswoodDown property
+    that module keeps; warrior maneuvers read it for the same reason (#7705).
+    Until 28 Dec 2026 nothing here did: on Main on 24 Dec two NPCs that put a
+    person down went on swinging at them, 36 blows in 20 seconds, each at the
+    1% a down holds. Nobody has the property until their first down.
+  */
+  function downOf(id) {
+    const d=nativeCall('get',id,'thornswoodDown');
+    return !!(d && d.down);
+  }
   // live: the state just read from the engine, where a person must be connected.
   function lostTarget(a,t,room,live) {
     if(t.isDead) return 'the target died';
+    if(t.isHuman && t.isDown) return 'the target is down';
     if(t.isDisabled) return 'the target is disabled';
     if(live && t.isHuman && !t.isConnected) return 'the target left the game';
     if(t.cellOrWorld!==a.cell) return 'the target left the cell';
@@ -112082,7 +112696,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && hostile(s,h,d)) {target=id;targetState=h;best=d;}
+        if(d<best && !h.isDown && hostile(s,h,d)) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -112118,6 +112732,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
+        if(validState(live) && live.isHuman) live.isDown=downOf(target);
         why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
         if(why) {target=0;targetState=null;}
         else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
@@ -116881,12 +117496,12 @@ function questItemBlocked(baseId) {
   g.__thornswoodCommandTools.register('scene-tools',{
     command:function(cmd,word,parts,pid,actor){return command(cmd,word,parts.slice(1),pid,actor);},
     help:[
-      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Toggle collision-free flight for yourself; restraints still apply.'},
-      {word:'/phase',role:'playtester',syntax:'/phase',text:'Move a short distance forward within this cell; restraints still apply.'},
-      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Toggle god mode or its optional movement speed boost.'},
-      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show your character.'},
-      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Clear your alcohol and drug effects without removing injuries or disease.'},
-      {word:'/killall',role:'admin',syntax:'/killall',text:'End up to 40 nearby ordinary hostile NPCs; people and protected actors are excluded.'}
+      {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Fly through anything.'},
+      {word:'/phase',role:'playtester',syntax:'/phase',text:'Step forward through a wall.'},
+      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Take no harm, or move faster too.'},
+      {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show yourself.'},
+      {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Sober up.'},
+      {word:'/killall',role:'admin',syntax:'/killall',text:'Kill up to 40 hostile NPCs near you.'}
     ]
   });
 })();
@@ -116985,7 +117600,7 @@ function questItemBlocked(baseId) {
   g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,detachedReady:detachedReady,active:isActive};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
-    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch an online character. Close the staff menu to end observation.'}]
+    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch somebody. Close the menu to stop.'}]
   });
   g.__thornswoodObservationTimer=setInterval(guard('staff observation lease',tick),1000);
 })();
@@ -118184,7 +118799,7 @@ function questItemBlocked(baseId) {
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+");if(window.thornswoodLoadscreen)window.thornswoodLoadscreen.staff("+JSON.stringify(d.text)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons|worldevents> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',page:true,role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons|worldevents> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
@@ -119052,11 +119667,22 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     }
   }
 
+  /*
+    THE WARDING (#10548, rituals.ts) keeps summons out of one building for a
+    day: a cast in there makes none, and one that stands or is led there goes.
+  */
+  var WARDED = 'The Warding holds over this building. Nothing summoned can stay here.';
+  function warded(actorId) {
+    var rituals = g.__thornswoodRituals;
+    return !!rituals && rituals.wardedAt(actorId) > 0;
+  }
+
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
     if (!isOnline(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
+    if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
     dismiss(casterId, 'its caster summoned again');
     var seconds = summon.seconds * lengthOf(casterId);
     var made = place(casterId, summon.creature, Math.round(seconds * 1000));
@@ -119079,6 +119705,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     }
     placed.set(ref, { id: ref, caster: casterId, owned: owned, until: Date.now() + lasts * 1000 });
     slog('the script of', hex(effectId), 'cast by', hex(casterId), 'on', hex(targetId), 'placed', hex(ref), 'for', lasts, 's');
+    // The next sweep sends it away.
+    if (owned && warded(ref)) { say(casterId, WARDED); }
   }
 
   function letGo(s, why) {
@@ -119114,6 +119742,13 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     return found;
   }
 
+  /** Whose summon this is, or 0 for anybody and anything else. */
+  function casterOf(actorId) {
+    var s = placed.get(actorId), owner = s && s.owned ? s.caster : 0;
+    byCaster.forEach(function (held, casterId) { if (held.id === actorId) { owner = casterId; } });
+    return owner;
+  }
+
   function casterGone(casterId) {
     if (!isOnline(casterId)) { return true; }
     try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
@@ -119126,7 +119761,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       catch (e) { placed.delete(s.id); slog(hex(s.id), 'of', hex(s.caster), 'is gone:', e); return; }
       if (deleted) { letGo(s, 'its effect ended'); return; }
       if (Date.now() >= s.until) { letGo(s, 'its time is up'); return; }
-      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
+      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); return; }
+      if (warded(s.id)) { letGo(s, 'a Warding holds there'); }
     });
   }
 
@@ -119146,6 +119782,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
+      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); dismiss(casterId, 'a Warding holds there'); return; }
       var far = at.cell !== mine.cell ||
         Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
       if (!far) { return; }
@@ -119163,7 +119800,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
   g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
-    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
+    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon,
+    casterOf: casterOf };
 })();
 
 /*
@@ -119184,6 +119822,397 @@ mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterI
 mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   globalThis.__thornswoodSummons.banish(actorId, casterId);
 });
+// ==== thornswood rituals ====
+/*
+  TWO RITUALS THAT TAKE THREE MAGES (#10548). docs/systems/magic.md, "Two
+  rituals", is the page.
+
+  Patrick, 27 Dec 2026, page answer A: three mages stand in a circle and spend
+  filled soul gems for two minutes. The Circle of Mending cures disease and
+  closes wounds for everybody inside. The Warding keeps summons and raised dead
+  out of one building for a day. Each works once a day, and fails when a mage
+  leaves the circle.
+
+  BEGUN BY A BUTTON. The Rituals page of Spells and recipes in the Esc menu
+  sends /ritual begin <which>, never typed. Every mage near who could take part
+  is asked with the prompt a party invite uses, and the first two who accept
+  make three. The circle is the ground around the middle of where the three
+  then stand. Each gives one filled soul gem as it begins, the smallest they
+  carry; a ritual that breaks gives none back.
+
+  FOR TWO MINUTES each of the three stays inside it, on their feet. One who
+  steps out, falls or goes offline breaks it for all of them. Speaking and
+  casting do not. Only a finished ritual counts for the day: 24 hours from
+  its end, for each mage and each ritual by itself.
+
+  THE CIRCLE OF MENDING reaches everybody inside when it closes, mages too:
+  injury-and-disease.ts mend().
+
+  THE WARDING is held in one building, a room the door table names, never a
+  public dungeon or the room new characters are made in (nobodysPlace in
+  property.ts). For the day after, in there: a summoning cast brings nothing,
+  a summon that stands or is led there goes (summons.ts asks warded), and a
+  body a spell raises is laid back down (college.ts). Kept in
+  private/rituals.json, so a restart keeps it.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var MAGES = 3;
+  var LASTS_MS = 2 * 60 * 1000;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  // The circle: about 7 metres to each side, 64 units to 91 centimetres.
+  var RADIUS = 512;
+  // How near a mage stands to be asked, and to be there when it begins.
+  var ASK_REACH = 1024;
+  // Who is told in words that a ritual goes on.
+  var SEEN_REACH = 3000;
+  var FILE = 'rituals.json';
+  var DAY_PROPERTY = 'thornswoodRituals';
+
+  var RITUALS = {
+    mending: { name: 'the Circle of Mending', does: 'Cures disease and closes wounds for everybody inside.' },
+    warding: { name: 'the Warding', does: 'Keeps summons and raised dead out of one building for a day.' }
+  };
+  var ORDER = ['mending', 'warding'];
+
+  try {
+    // When this character last finished each: { mending: ms, warding: ms }.
+    mp.makeProperty(DAY_PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
+
+  // Circles being gathered or held: { kind, leader, mages, at, ends, cell, centre, building }.
+  // Kept through a gamemode reload; a restart sends everybody home and ends them.
+  var circles = g.__thornswoodRitualCircles || [];
+  g.__thornswoodRitualCircles = circles;
+
+  function rlog() { console.log('[rituals] ' + Array.prototype.slice.call(arguments).join(' ')); }
+  function hex(n) { return (Number(n) >>> 0).toString(16); }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function tell(actorId, line) { say(actorId, line); }
+  function capital(words) { return words.charAt(0).toUpperCase() + words.slice(1); }
+
+  // ------------------------------------------------------------ the wards --
+  function wardFile() {
+    var set = mp.getServerSettings();
+    return String(set && set.privDir || 'private').replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  // building -> until (ms). A file that cannot be read stops new wards, so what
+  // it holds is never written over.
+  var wards = {}, readable = true;
+  (function load() {
+    var raw = null;
+    try { raw = require('fs').readFileSync(wardFile(), 'utf8'); }
+    catch (e) {
+      if (!e || e.code !== 'ENOENT') { readable = false; rlog('could not read', wardFile() + ', so no Warding can be raised until it is fixed:', e); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(raw);
+      if (doc.version !== 1 || !doc.wards || !Object.keys(doc.wards).every(function (b) { return Number.isSafeInteger(doc.wards[b]); })) {
+        throw new Error('not a version 1 list of wards');
+      }
+      wards = doc.wards;
+    } catch (e2) { readable = false; rlog(wardFile(), 'is refused, so no Warding can be raised until it is fixed:', e2 && e2.message); }
+  })();
+  function raise(building, until) {
+    var next = {}, now = Date.now();
+    Object.keys(wards).forEach(function (b) { if (wards[b] > now) { next[b] = wards[b]; } });
+    next[building] = until;
+    require('fs').mkdirSync(wardFile().replace(/\/[^\/]*$/, ''), { recursive: true });
+    mp.writeFileWhole(wardFile(), JSON.stringify({ version: 1, wards: next }));
+    wards = next;
+  }
+  /** When the Warding over this place ends, or 0 when none holds. */
+  function warded(cell) {
+    var until = own(wards, String(cell)) ? wards[cell] : 0;
+    return until > Date.now() ? until : 0;
+  }
+  function wardedAt(actorId) {
+    return warded(mp.get(actorId, 'worldOrCellDesc'));
+  }
+
+  /*
+    THE RAISED DEAD. A spell raises a body in the games that see it and the
+    server goes on holding it dead, so a body raised before the Warding was
+    held is remembered (college.ts tells of each) and laid down when one is.
+  */
+  var raised = g.__thornswoodRitualRaised || new Set();
+  g.__thornswoodRitualRaised = raised;
+  function noteRaised(bodyId) { raised.add(bodyId); }
+  function layRaisedDown() {
+    raised.forEach(function (id) {
+      var dead = false;
+      try { dead = mp.get(id, 'isDead') === true; } catch (e) { dead = false; /* the world no longer has it */ }
+      if (!dead) { raised.delete(id); return; }
+      if (!wardedAt(id)) { return; }
+      raised.delete(id);
+      mp.set(id, g.__thornswoodCollege.LAYDOWN_PROPERTY, { at: Date.now() });
+      rlog('laid down', hex(id), 'in a warded building');
+    });
+  }
+
+  // ------------------------------------------------------------- the mages --
+  function place(actorId) {
+    var at = mp.get(actorId, 'locationalData');
+    return { cell: String(at.cellOrWorldDesc), pos: at.pos };
+  }
+  function apart(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+  function online() { return mp.get(0, 'onlinePlayers') || []; }
+  function near(cell, pos, reach) {
+    return online().filter(function (id) {
+      var at = place(id);
+      return at.cell === cell && apart(at.pos, pos) <= reach;
+    });
+  }
+  function isMage(actorId) { return g.__thornswoodCharacter.stateOf(actorId).prof === 'mage'; }
+  function onTheirFeet(actorId) {
+    return mp.get(actorId, 'isDead') !== true && !g.__thornswoodHurt.read(actorId).down;
+  }
+  function circleOf(actorId) {
+    return circles.find(function (c) { return c.mages.indexOf(actorId) >= 0; }) || null;
+  }
+  /** When this mage may take part in it again, or 0 for now. */
+  function readyAt(actorId, kind) {
+    var last = mp.get(actorId, DAY_PROPERTY) || {};
+    var at = (Number(last[kind]) || 0) + DAY_MS;
+    return at > Date.now() ? at : 0;
+  }
+
+  /*
+    A filled soul gem: one the engine keeps a soul in (soul on its entry), or
+    whose own record is the filled one. Azura's Star and the Black Star are
+    used again and again, so neither is ever given up here. Answers where the
+    smallest one is in the pack, or -1.
+  */
+  function gemAt(entries) {
+    var R = g.__thornswoodTomes.record, best = -1, least = 99;
+    entries.forEach(function (e, i) {
+      if (!(e.count > 0)) { return; }
+      var res = R.lookup(e.baseId);
+      if (!res || !res.record || String(res.record.type) !== 'SLGM' || /star/i.test(String(res.record.editorId || ''))) { return; }
+      var held = R.field(res, 'SOUL');
+      var soul = Number(e.soul) || (held && held.length ? held[0] : 0);
+      if (soul > 0 && soul < least) { least = soul; best = i; }
+    });
+    return best;
+  }
+  function packOf(actorId) { return (mp.get(actorId, 'inventory') || {}).entries || []; }
+  function spendGem(actorId) {
+    var entries = packOf(actorId).map(function (e) { return Object.assign({}, e); });
+    var i = gemAt(entries);
+    entries[i].count -= 1;
+    if (!entries[i].count) { entries.splice(i, 1); }
+    mp.set(actorId, 'inventory', { entries: entries });
+  }
+
+  /** Why this character cannot take part, or ''. */
+  function unfit(actorId, kind) {
+    if (!isMage(actorId)) { return 'Only a mage can take part in a ritual.'; }
+    if (!onTheirFeet(actorId)) { return 'You have to be on your feet.'; }
+    if (circleOf(actorId)) { return 'You are already in a ritual.'; }
+    var ready = readyAt(actorId, kind);
+    if (ready) { return 'You can take part in ' + RITUALS[kind].name + ' again in ' + howLong(ready - Date.now()) + '.'; }
+    if (gemAt(packOf(actorId)) < 0) { return 'You need a filled soul gem.'; }
+    return '';
+  }
+  function howLong(ms) {
+    var minutes = Math.max(1, Math.ceil(ms / 60000)), hours = Math.ceil(minutes / 60);
+    if (minutes < 60) { return minutes + (minutes === 1 ? ' minute' : ' minutes'); }
+    return hours + (hours === 1 ? ' hour' : ' hours');
+  }
+
+  /** Why the Warding cannot be held in this place, or ''. */
+  function unwardable(cell) {
+    if (!readable) { return 'The Warding is not running on this server. Tell staff with /helpme.'; }
+    if (!own(BUILDING_NAME, cell)) { return 'The Warding is held inside a building.'; }
+    if (g.__thornswoodProperty.nobodysPlace(cell)) { return 'The Warding does not hold in a place like this.'; }
+    var until = warded(cell);
+    return until ? 'This building is warded for another ' + howLong(until - Date.now()) + '.' : '';
+  }
+
+  // ------------------------------------------------------------ the circle --
+  function redraw(actorId) {
+    var C = g.__thornswoodCharacter;
+    C.writeState(actorId, C.stateOf(actorId));
+  }
+  function drop(circle) {
+    var at = circles.indexOf(circle);
+    if (at >= 0) { circles.splice(at, 1); }
+    circle.mages.filter(function (id) { return online().indexOf(id) >= 0; }).forEach(redraw);
+  }
+
+  function begin(actorId, kind) {
+    var ritual = RITUALS[kind];
+    var no = unfit(actorId, kind);
+    if (no) { return no; }
+    var at = place(actorId);
+    if (kind === 'warding') {
+      no = unwardable(at.cell);
+      if (no) { return no; }
+      if (circles.some(function (c) { return c.kind === kind && c.cell === at.cell; })) { return 'Others are holding it here already.'; }
+    }
+    var social = g.__thornswoodSocial;
+    var able = near(at.cell, at.pos, ASK_REACH).filter(function (id) { return id !== actorId && !unfit(id, kind); });
+    if (able.length < MAGES - 1) {
+      return capital(ritual.name) + ' takes three mages. Two more have to stand near you, each with a filled soul gem and not in one of these today.';
+    }
+    var circle = { kind: kind, leader: actorId, mages: [actorId], at: Date.now(), ends: 0, cell: at.cell, centre: null };
+    circles.push(circle);
+    var asked = 0;
+    able.forEach(function (id) {
+      if (social.offer('ritual', actorId, id, ritual.name)) { return; }
+      asked++;
+      say(id, social.nameInLine(id, actorId, true) + ' asks you to join ' + ritual.name + '. Accept or refuse on the prompt.');
+      social.push(id);
+    });
+    if (asked < MAGES - 1) { drop(circle); return 'Not enough of the mages near you can be asked right now.'; }
+    redraw(actorId);
+    return 'You begin ' + ritual.name + '. It needs two of the mages near you to accept in ' + Math.round(social.SOCIAL.offerFor / 1000) + ' seconds.';
+  }
+
+  /** The prompt's Accept (teleport.ts). Answers the line for whoever pressed it. */
+  function accept(actorId, leaderId, about) {
+    var circle = circles.find(function (c) { return c.leader === leaderId && !c.ends && RITUALS[c.kind].name === about; });
+    if (!circle) { return 'That ritual has already begun or ended.'; }
+    var no = unfit(actorId, circle.kind);
+    if (no) { return no; }
+    circle.mages.push(actorId);
+    if (circle.mages.length < MAGES) {
+      tell(leaderId, 'One mage has joined you. One more to go.');
+      circle.mages.forEach(redraw);
+      return 'You join. One more mage to go.';
+    }
+    close(circle);
+    return '';
+  }
+
+  /** Three have joined: each is asked everything again, and it begins. */
+  function close(circle) {
+    var ritual = RITUALS[circle.kind];
+    var spots = circle.mages.map(place);
+    var centre = [0, 1, 2].map(function (i) { return spots.reduce(function (sum, s) { return sum + s.pos[i]; }, 0) / spots.length; });
+    var no = '';
+    if (!spots.every(function (s) { return s.cell === circle.cell && apart(s.pos, centre) <= RADIUS; })) {
+      no = 'The three of you have to stand closer together.';
+    } else if (!circle.mages.every(onTheirFeet)) {
+      no = 'One of you is not on their feet.';
+    } else if (!circle.mages.every(function (id) { return gemAt(packOf(id)) >= 0; })) {
+      no = 'One of you no longer has a filled soul gem.';
+    }
+    if (no) {
+      circle.mages.forEach(function (id) { tell(id, capital(ritual.name) + ' does not begin. ' + no); });
+      drop(circle);
+      return;
+    }
+    circle.mages.forEach(spendGem);
+    circle.centre = centre;
+    circle.ends = Date.now() + LASTS_MS;
+    circle.mages.forEach(function (id) {
+      tell(id, capital(ritual.name) + ' begins and takes one soul gem from each of you. Stay inside the circle for two minutes.');
+      redraw(id);
+    });
+    near(circle.cell, centre, SEEN_REACH).forEach(function (id) {
+      if (circle.mages.indexOf(id) < 0) { tell(id, 'Three mages stand in a circle and begin ' + ritual.name + '.'); }
+    });
+    rlog(ritual.name, 'begins in', circle.cell, 'by', circle.mages.map(auditPerson).join(', '));
+  }
+
+  function broken(circle, who, how) {
+    var social = g.__thornswoodSocial;
+    circle.mages.forEach(function (id) {
+      if (online().indexOf(id) < 0) { return; }
+      var name = id === who ? 'You' : social.nameInLine(id, who, true);
+      tell(id, name + ' ' + how + '. ' + capital(RITUALS[circle.kind].name) + ' fails and the soul gems are spent.');
+    });
+    rlog(RITUALS[circle.kind].name, 'fails in', circle.cell + ':', hex(who), how);
+    drop(circle);
+  }
+
+  function finish(circle) {
+    var ritual = RITUALS[circle.kind], now = Date.now();
+    if (circle.kind === 'warding') { raise(circle.cell, now + DAY_MS); }
+    circle.mages.forEach(function (id) {
+      var last = Object.assign({}, mp.get(id, DAY_PROPERTY));
+      last[circle.kind] = now;
+      mp.set(id, DAY_PROPERTY, last);
+    });
+    if (circle.kind === 'mending') {
+      near(circle.cell, circle.centre, RADIUS).filter(function (id) { return mp.get(id, 'isDead') !== true; }).forEach(function (id) {
+        tell(id, g.__thornswoodHurt.mend(id) || 'The Circle of Mending closes around you. You had nothing for it to heal.');
+      });
+    } else {
+      near(circle.cell, circle.centre, SEEN_REACH).forEach(function (id) {
+        tell(id, 'The Warding holds over this building for a day. Nothing summoned or raised from the dead can stay here.');
+      });
+      layRaisedDown();
+    }
+    rlog(ritual.name, 'is done in', circle.cell);
+    drop(circle);
+  }
+
+  /** Why this mage breaks the circle now, or ''. */
+  function leaves(circle, id) {
+    if (online().indexOf(id) < 0) { return 'left the world'; }
+    if (!onTheirFeet(id)) { return 'fell'; }
+    var at = place(id);
+    return at.cell === circle.cell && apart(at.pos, circle.centre) <= RADIUS ? '' : 'left the circle';
+  }
+
+  /** Once a second. */
+  function tick() {
+    var now = Date.now();
+    circles.slice().forEach(function (circle) {
+      if (!circle.ends) {
+        if (now - circle.at <= g.__thornswoodSocial.SOCIAL.offerFor) { return; }
+        circle.mages.forEach(function (id) {
+          if (online().indexOf(id) >= 0) { tell(id, 'Too few mages answered, so ' + RITUALS[circle.kind].name + ' does not begin.'); }
+        });
+        drop(circle);
+        return;
+      }
+      for (var i = 0; i < circle.mages.length; i++) {
+        var how = leaves(circle, circle.mages[i]);
+        if (how) { broken(circle, circle.mages[i], how); return; }
+      }
+      if (now >= circle.ends) { finish(circle); }
+    });
+    layRaisedDown();
+  }
+
+  // -------------------------------------------------------------- the page --
+  /** The Rituals page of Spells and recipes, for a mage; null for anybody else. */
+  function view(actorId, s) {
+    if (!s || s.prof !== 'mage') { return null; }
+    var circle = circleOf(actorId);
+    var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+    return {
+      rows: ORDER.map(function (kind) {
+        return { id: kind, name: capital(RITUALS[kind].name), does: RITUALS[kind].does, ready: readyAt(actorId, kind) };
+      }),
+      circle: circle ? { name: capital(RITUALS[circle.kind].name), mages: circle.mages.length, ends: circle.ends } : null,
+      ward: warded(cell)
+    };
+  }
+
+  /* /ritual begin <which>, sent by that page's buttons; nobody types it. */
+  function command(parts, actorId) {
+    var kind = String(parts[2] || '');
+    if (parts[1] !== 'begin' || !own(RITUALS, kind)) { return 'Rituals are under Spells and recipes in the Esc menu.'; }
+    return begin(actorId, kind);
+  }
+
+  if (g.__thornswoodRitualTick) { clearInterval(g.__thornswoodRitualTick); }
+  g.__thornswoodRitualTick = setInterval(guard('rituals tick', tick), 1000);
+
+  g.__thornswoodRituals = { RITUALS: RITUALS, RADIUS: RADIUS, LASTS_MS: LASTS_MS, DAY_MS: DAY_MS,
+    begin: begin, accept: accept, command: command, view: view, tick: tick,
+    warded: warded, wardedAt: wardedAt, noteRaised: noteRaised, circleOf: circleOf };
+})();
+// ==== end thornswood rituals ====
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on
@@ -120993,7 +122022,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
         },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
-          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
+          text:'Set the wait after leaving guild work, or what a kill job pays.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});
@@ -122195,7 +123224,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     return true;
   }
   g.__thornswoodCommandTools.register('staff-guild', { command: command,
-    help: [{ word: '/staffguild', role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
+    help: [{ word: '/staffguild', page: true, role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
   g.__thornswoodStaffGuild = { command: command, describe: describe, page: page };
 })();
 // ==== end thornswood staff guild page ====
@@ -122494,7 +123523,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     }
   };
   g.__thornswoodCommandTools.register('staff-quests', { command: command,
-    help: [{ word: '/staffquests', role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
+    help: [{ word: '/staffquests', page: true, role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
 })();
 // ==== end thornswood staff quests page ====
 // ==== thornswood thalmor patrols ====
@@ -123468,6 +124497,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
+  A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
+  run falls, so every slot of the event is on the dead list, the world
+  stage block is asked to put the next war stage on the staff card
+  (suggestAfter in world-stage.ts). That is a proposal only: staff confirm
+  or drop it there, and nothing here moves the world. Switching an event
+  off is staff's own act, not a beat, so it proposes nothing.
+
   A RUN. Switching an event on starts a run with an id of its own. Each slot
   of each group gets a member, marked {event, group, slot, run} before the
   NPC population admits it (eventRule in the policy gives it its point, the
@@ -123782,11 +124818,26 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
       var next = JSON.parse(JSON.stringify(state));
       delete next.slots[key];
-      if (next.dead.indexOf(key) < 0) next.dead.push(key);
-      commit(next);
+      var wasDead = next.dead.indexOf(key) >= 0;
+      if (!wasDead) next.dead.push(key);
+      if (commit(next) && !wasDead) cleared(mark.event);
     }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     return true;
+  }
+
+  // Every slot of the event fell in this run: people cleared it (#9737).
+  function cleared(id) {
+    var ev = eventOf(id);
+    if (!ev || !state) return;
+    var slots = 0;
+    ev.groups.forEach(function (gr) { slots += gr.points.length; });
+    var fallen = state.dead.filter(function (k) { return parseKey(k).event === id; }).length;
+    if (!slots || fallen < slots) return;
+    var S = g.__thornswoodWorldStage;
+    if (!S || typeof S.suggestAfter !== 'function') { wlog(id + ': cleared, and the world stage is not loaded, so nothing is proposed'); return; }
+    var r = S.suggestAfter(ev.name + ' cleared');
+    wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
   }
 
   // The event that keeps a building from being claimed, or null.
