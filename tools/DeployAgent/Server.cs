@@ -337,7 +337,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             var h = doc.RootElement;
             if (h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
                 h.TryGetProperty("until", out var until) && until.GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-                return "the gate may still be swapping items in the saves, so Main stays stopped under its watchdog hold";
+                return "the gate may still be swapping items in the saves, so the server stays as it is under its watchdog hold";
             return "";
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
@@ -345,7 +345,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             // The watchdog renames a candidate before rechecking its expiry.
             // It can restore a fresh hold between the failed open and this check.
             return File.Exists(file + ".checking") || File.Exists(file)
-                ? "the watchdog hold is being checked, so Main stays stopped"
+                ? "the watchdog hold is being checked, so the server stays as it is"
                 : "";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
@@ -631,6 +631,15 @@ public sealed class Server(EnvConfig env, HttpClient http)
         {
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
+        }
+        // Hold-Server can renew a save hold during the countdown, even on
+        // a retry that no longer requests a conversion. Leave that hold intact.
+        held = MainSaveHold();
+        if (held != "")
+        {
+            TryDelete(stage);
+            CancelAnnouncement(Path.Combine(DataDir(), "restart.json"), noticeId, downAt, about, log);
+            return new Outcome("error", held);
         }
         // SavesBegin renews the hold after the new files are in. Main must
         // already be held when it stops or the watchdog can start it between
