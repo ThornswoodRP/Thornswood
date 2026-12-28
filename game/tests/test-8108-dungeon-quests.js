@@ -149,7 +149,7 @@ function box(jobs) {
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
-    ask > 0 && ask < ENTRY.indexOf('var need = ask ? needOf(') && ask < ENTRY.indexOf('done = enter(id);'));
+    ask > 0 && ask < ENTRY.indexOf('var need = ask && !shutOut ? needOf(') && ask < ENTRY.indexOf('done = enter(id);'));
   yes('B: the block loads after the custom quests block it reads',
     gm.indexOf('// ==== thornswood dungeon quests ====') > gm.indexOf('// ==== end thornswood custom quests ===='));
 }

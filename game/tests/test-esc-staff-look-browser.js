@@ -203,7 +203,7 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
 
   // The dungeons people walk into (#9570)
   go('staff-dungeons');
-  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until clearedTwice as many34/.test(text()), text().slice(0, 300));
+  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until clearedOmenTwice as many34/.test(text()), text().slice(0, 300));
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
   yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2waits its turn/.test(text()) && /Active now\s*30 of 30/.test(text()), text().slice(-600));
   yes('who a door turned away is under them, with why', /Turned away at the door/.test(text()) && /Imani Saadia 1204Bleak Falls Barrow4Tier 4 needs 3 or more.* 2 times/.test(text()), text().slice(-900));
