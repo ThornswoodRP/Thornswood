@@ -22,7 +22,11 @@ It does two jobs with the same code:
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
   waiting behind it (#5190). The update check waits until no environment is
-  part way through one, so a restart never cuts an apply short.
+  part way through one, so a restart never cuts an apply short. A stop of
+  the service before a swap has touched anything ends that Deployment there,
+  and the next start says error on it. From then on the stop waits until the
+  new files run or the old ones are back, and the Deployment has its answer
+  (#10700).
 
 ## Contents
 
@@ -200,7 +204,8 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and dev needs `Deploy-DevGamemode.ps1 -PutBack`.
+   **error**, and the agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
@@ -301,8 +306,9 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and dev
-   needs `Publish-Server -PutBack`.
+   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
+   agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
@@ -315,6 +321,36 @@ When several Deployments are waiting, only the newest is applied, and the
 older ones are marked inactive. The newest is the state dev should be in, and
 putting in the ones before it first would only put in what is about to be
 replaced.
+
+### A swap that did not end
+
+Before a reload or a server build swap moves its first file on dev, the agent
+writes `.agent-swap.json` in the server's folder: each file and folder it is
+about to replace, whether it was there before, and which `.prev-<stamp>`
+holds the old one. It removes that note once the server answers on one whole
+set of files, the new one or the old one. A note still there means a put-back
+that failed or an agent that ended part way (#9605).
+
+The agent finishes from it as it starts, and before the next Release is
+tried or goes in: the server stopped, every old file back in its place, and
+the old server started and asked the same way. The folder itself says how far
+the swap got, so this can be cut short and run again. While it cannot be
+finished, the next Deployment says **error** and why, and nothing goes in. A
+`.prev-` or `.undone-` folder with a later stamp means somebody put files in
+by hand since, and then the note is dropped and those files stay.
+
+The one-time swap of items in the saves (step 5) is the gate's run and goes
+on when the agent ends, so the note also says that it was asked for, until
+the gate has answered. With no answer, nothing is put back and the server
+stays stopped, the watchdog held back for up to two hours, until the gate's
+own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
+never began. When the record does not say, the next Deployment says so.
+If it never will, because the gate itself ended during the run, a put-back by
+hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
+way out: the agent then drops the note and leaves those files as they are.
+
+The live server gets no note: finishing restarts the server, and there that
+is Patrick's to say.
 
 ## The bot pass before each dev Deployment
 
@@ -347,9 +383,14 @@ a copy of dev that nobody plays on:
 3. It starts the task **Thornswood Bot Pass**, which runs
    [Bot-Pass.js](../scripts/bot/Bot-Pass.js) from the same Release. The
    task runs as LOCAL SERVICE, Limited, with a SID of its own and rights in
-   `C:\Thornswood-BotPass` only, at below normal priority, the way the game
-   servers run (ServiceAccount.ps1). The agent never runs node or loads the
-   engine itself; it reads the result the task writes.
+   `C:\Thornswood-BotPass` only, the way the game servers run
+   (ServiceAccount.ps1). It is registered at priority 4, so its disk and
+   memory priority are normal, and Bot-Pass.js lowers its own processor
+   priority to below normal, which the copy and its voice service take on.
+   Until #10762 it was at 7, where Windows holds the disk back too, and a
+   content build beside it could keep the copy's saves past their deadline.
+   The agent never runs node or loads the engine itself; it reads the result
+   the task writes.
 4. Bot-Pass.js starts a copy of the voice service in `run\voice` on the
    copy's voice port (the Release's own `voice-server.js` and
    `headlines.js`, which the bot part carries), with a site of its own on
@@ -632,6 +673,13 @@ one drops it from the queue.
   names the first merge, and the agent holds it to the key alone (#9629).
   The merge release ignores the success of a queued ask, and never reads
   this draft.
+- Before putting up the build, the agent checks again that a branch under
+  `gh-readonly-queue/main/` points to the exact merge the queue asked for.
+  The draft targets that merge even when the build came from an earlier one.
+  If the queue let go of the merge, the Deployment ends `inactive` and the
+  box keeps the build. A 403 creating the draft stays in the log. It ends
+  the Deployment in error unless a fresh check confirms the merge left
+  the queue. No other upload error gets that exception (#10693).
 - Once the merge is on main, its release takes that build when the key is the
   same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
   build as ever, and `Build-Content -Server dev`, finding none kept for main,

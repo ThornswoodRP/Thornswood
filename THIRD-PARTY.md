@@ -456,10 +456,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `a0de59ef` (in full, `a0de59efbcc3e29104ef276945785b5ef4d027dc`). That
+commit `e041be5a` (in full, `e041be5a1341afc1b7d16fdc88d8e0a817119acb`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...e041be5a.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -738,7 +738,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,681,151 bytes, from commit
-`a0de59ef`, the commit the client record names.
+`e041be5a`, the commit the client record names.
 Its build.js is 2,449,706
 bytes, sha256
 `4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
@@ -1628,15 +1628,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `a0de59efbcc3e29104ef276945785b5ef4d027dc` on the public fork. The
+  name `e041be5a1341afc1b7d16fdc88d8e0a817119acb` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...e041be5a. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `f11247e010ff86568ee5d2ad4fd76ce4b3c8b8df72976a2d6c3e853ec50ce6ec`, built
-  2026-12-28T13:13:32Z. This is the recorded next release, not a deployment
+  is `596da7caa4d1139c6a9f8d5c91bf46fbb038fa6ffe76e058b93c8e4f19bc9289`, built
+  2026-12-28T17:17:17Z. This is the recorded next release, not a deployment
   claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1714,7 +1714,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/a0de59efbcc3e29104ef276945785b5ef4d027dc
+https://github.com/ThornswoodRP/skymp/tree/e041be5a1341afc1b7d16fdc88d8e0a817119acb
 
 For the engine Main runs until then:
 

@@ -265,8 +265,15 @@ function Read-MapOnce([string]$maps) {
         if (Test-Path -LiteralPath $pf) {
             $plat = [IO.File]::ReadAllText($pf) | ConvertFrom-Json
             if ([string]$plat.commit -eq [string]$m.commit) {
-                foreach ($h in $plat.harnesses.PSObject.Properties) { if ($h.Value.linux -eq $true) { $null = $script:OnLinux.Add($h.Name) } }
-                Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
+                # Each verdict is about the harness's file as it was measured,
+                # so one whose file this checkout has otherwise runs on
+                # Windows (#10718).
+                $lf = Join-Path $env:RUNNER_TEMP 'gate-linux.txt'
+                & node $Affected linux $pf (Join-Path $maps ([string]$m.key + '.tree.gz')) ([string]$m.commit) $lf 2>&1 | ForEach-Object { Say ([string]$_) }
+                if ($LASTEXITCODE -eq 0) {
+                    foreach ($n in [IO.File]::ReadAllLines($lf)) { if ($n.Trim()) { $null = $script:OnLinux.Add($n.Trim()) } }
+                    Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
+                } else { Say ('Its platforms file could not be held to this checkout (exit ' + $LASTEXITCODE + ', the lines above say why), so every harness runs on Windows.') }
             } else { Say ('Its platforms file is of ' + [string]$plat.commit + ', not the map''s commit, so every harness runs on Windows.') }
         } else { Say 'It says nothing of Linux (no platforms file), so every harness runs on Windows.' }
         return [pscustomobject]@{ Commit = [string]$m.commit; Traces = $traces; Tree = (Join-Path $maps ([string]$m.key + '.tree.gz')) }
@@ -347,7 +354,9 @@ function Get-ContentList([switch]$Stale) {
         # Not every input: the shares build some tables again themselves, and
         # a source only those read leaves nothing stale (ContentPaths.ps1).
         [IO.File]::WriteAllLines($inputsFile, (Get-ThornswoodStaleInputs $Repo 'scripts/mods/Add-ContentRecords.py' $built))
-        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
+        $oldFile = Join-Path $tmp 'content-stale-writes.txt'
+        [IO.File]::WriteAllLines($oldFile, (Get-ThornswoodStaleWrites $Repo 'scripts/mods/Add-ContentRecords.py' $built))
+        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out $oldFile 2>&1 | ForEach-Object { Say ([string]$_) }
     } else {
         & node $Affected checks $mapFile '-' $commit $gateFile $writesFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
     }

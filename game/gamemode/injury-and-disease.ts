@@ -2504,7 +2504,9 @@
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -2515,6 +2517,7 @@
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',
@@ -2859,6 +2862,29 @@
     var written = g.__thornswoodWrittenQuests;
     if (written) {
       try { written.used(actorId, mp.getDescFromId(Number(baseId) || 0)); } catch (e) { hlog('the quest step threw:', e); }
+    }
+  });
+
+  /*
+    A POISON PUT ON A WEAPON (#10529). The engine takes the bottle, puts the
+    poison on the weapon in the hand and says so here, and the next hit with it
+    lands the poison. Nobody drinks it, so nothing of a drink runs. Two things
+    count it all the same: thirst, because Patrick said on 23 September that
+    potions and poisons count towards it (NEEDS.potion), and a quest's "use an
+    item" step.
+  */
+  mp.onWeaponPoisoned = guard('onWeaponPoisoned', function (actorId, poisonId) {
+    var bottle = Number(poisonId) || 0;
+    var needsApi = g.__thornswoodNeeds;
+    if (needsApi && needsApi.eaten) {
+      try {
+        var line = needsApi.eaten(actorId, bottle);
+        if (line) { say(actorId, line); }
+      } catch (e) { hlog('the poison threw in the needs block:', e); }
+    }
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(bottle)); } catch (e) { hlog('the quest step threw:', e); }
     }
   });
 

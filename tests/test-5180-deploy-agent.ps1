@@ -33,7 +33,7 @@
       environment and publish from a draft (releases are immutable).
     - runner-isolation.json keeps runner accounts out of the agent's folder.
     - The bot pass (#5196): the install script registers its task as LOCAL
-      SERVICE with a SID of its own, never SYSTEM, below normal priority, on
+      SERVICE with a SID of its own, never SYSTEM, at priority 4 (#10762), on
       demand, after the fail-safe, and names its folder in agent.json only
       then; -NoBotPass leaves it off; New-SignedManifest.ps1 -BotFiles adds
       the bot part merge-release.yml puts in every Release, with
@@ -177,7 +177,7 @@ try {
                 $t.Contains('Register-ScheduledTask -TaskName $passTask -Action $action -Settings $settings -Principal (New-ThornswoodServicePrincipal) |') -and
                 -not ($t -match 'TaskName \$passTask[^\r\n]*-AsSystem') -and $t.Contains('function New-ThornswoodServicePrincipal') -and
                 $t.Contains('Set-ThornswoodTaskOwner -TaskName $passTask'))
-            Yes '  at below normal priority, on demand, with a time limit' ($t.Contains('-Priority 7') -and $t.Contains('-ExecutionTimeLimit (New-TimeSpan -Minutes 40)') -and -not ($t -match 'TaskName \$passTask[^\r\n]*-Trigger'))
+            Yes '  at priority 4, on demand, with a time limit' ($t.Contains('-Priority 4') -and $t.Contains('-ExecutionTimeLimit (New-TimeSpan -Minutes 40)') -and -not ($t -match 'TaskName \$passTask[^\r\n]*-Trigger'))
             $safe = $t.IndexOf('Test-ThornswoodServiceCannotReach (Get-ThornswoodServiceNeverReach -Own $passRoot')
             Yes '  and the fail-safe on what no service may read comes first' ($safe -gt 0 -and $safe -lt $t.IndexOf('Register-ScheduledTask -TaskName $passTask'))
             $st = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status')

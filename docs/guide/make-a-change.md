@@ -137,7 +137,7 @@ node tests\test-site-local.js
 .\scripts\dev\Check-Words.ps1
 ```
 
-Use the file whose name matches the area you touched. A product's own checks are beside it, in `game\tests\`, `launcher\tests\`, `site\tests\`, `voice\tests\` and `bot\tests\`; the ones that read more than one product are in `tests\`. Pages, docs, and the launcher's window that a person will read go through `Check-Words.ps1`.
+Use the file whose name matches the area you touched. A product's own checks are beside it, in `game\tests\`, `launcher\tests\`, `site\tests\`, `voice\tests\` and `bot\tests\`; the ones that read more than one product are in `tests\`. A program a test starts with `Start-Process` is hidden (`-WindowStyle Hidden` on Windows), because without it a terminal window opens in front of whoever is at that machine (#10248). Pages, docs, and the launcher's window that a person will read go through `Check-Words.ps1`.
 
 #### When the pull request will not open
 

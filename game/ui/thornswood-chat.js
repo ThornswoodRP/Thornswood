@@ -53,25 +53,43 @@
   */
   var SPENT = '';
 
+  // Elapsed time on the page, independent of system clock adjustments
+  // (#6494). Older hosts without the Performance API have only Date.
+  var heartbeatNow = typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? function () { return performance.now(); } : Date.now;
+
   // One bounded close report. The service's existing peer number correlates
   // it with the other end; never include a token, endpoint or message body.
+  var missedConsoleReports = 0, missedSessionReports = 0;
   function heartbeatSummary(socket, reason, ev) {
     var s = socket && socket.heartbeat;
     if (!s || s.reported) return;
     s.reported = true;
-    try { console.log('[chat] heartbeat ' + JSON.stringify({ event:'voice_socket_closed', reason:reason,
-      peer:s.peer, ageMs:Date.now()-s.started, rxAgeMs:Date.now()-s.heard,
-      pingTx:s.pingTx, pongRx:s.pongRx, rxMessages:s.rxMessages,
-      txMessages:s.txMessages, txAgeMs:Date.now()-s.written,
-      bufferedBytes:Number(socket.bufferedAmount)||0, closeCode:Number(ev && ev.code)||0,
-      clean:!!(ev && ev.wasClean) })); } catch (e) {
-      // A failed diagnostic sink must not stop socket cleanup or recovery.
+    var line;
+    try {
+      var now = heartbeatNow();
+      line = '[chat] heartbeat ' + JSON.stringify({ event:'voice_socket_closed', reason:reason,
+        peer:s.peer, ageMs:Math.round(now-s.started), rxAgeMs:Math.round(now-s.heard),
+        pingTx:s.pingTx, pongRx:s.pongRx, rxMessages:s.rxMessages,
+        txMessages:s.txMessages, txAgeMs:Math.round(now-s.written),
+        bufferedBytes:Number(socket.bufferedAmount)||0, closeCode:Number(ev && ev.code)||0,
+        clean:!!(ev && ev.wasClean) });
+    } catch (e) {
+      // A disposed socket may no longer expose its counters.
+      missedConsoleReports++;
+      missedSessionReports++;
+      return;
     }
+    // The front log travels with the session. Either sink may already
+    // have closed when the socket ends. Neither may prevent a reconnect.
+    try { console.log(line); } catch (e) { missedConsoleReports++; }
+    try { window.skyrimPlatform.sendMessage('thornswood-front', line); }
+    catch (e) { missedSessionReports++; }
   }
   function sendFrame(socket, obj) {
     socket.send(JSON.stringify(obj));
     socket.heartbeat.txMessages++;
-    socket.heartbeat.written = Date.now();
+    socket.heartbeat.written = heartbeatNow();
   }
 
   // The colours of the approved chat drawing, one for each way of saying a line.
@@ -456,7 +474,8 @@
     var socket;
     try {
       socket = new WebSocket(url(), ['thornswood', token]);
-      socket.heartbeat = { started:Date.now(), heard:Date.now(), written:Date.now(), peer:0,
+      var started = heartbeatNow();
+      socket.heartbeat = { started:started, opened:started, heard:started, written:started, peer:0,
         pingTx:0, pongRx:0, rxMessages:0, txMessages:0, reported:false };
       ws = socket;
     } catch (e) {
@@ -471,7 +490,7 @@
       // every second for as long as the token was refused (issue #409). The
       // welcome is what says we are in.
       joined = false;
-      heard = Date.now();
+      socket.heartbeat.opened = heartbeatNow();
       // Carrying no voice, from the first roster on: the launcher holds
       // the voice (#7002), so no launcher builds a connection to this
       // socket that nothing here would ever answer (#1925).
@@ -483,8 +502,7 @@
 
     socket.onmessage = function (ev) {
       if (ws !== socket) return;
-      heard = Date.now();
-      socket.heartbeat.heard = heard;
+      socket.heartbeat.heard = heartbeatNow();
       socket.heartbeat.rxMessages++;
       var msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
@@ -492,9 +510,11 @@
       if (msg.t === 'pong') { socket.heartbeat.pongRx++; return; }
 
       if (msg.t === 'welcome') {
+        // A connection joins once. Both clients use a positive Int32 peer.
+        if (joined || !Number.isInteger(msg.peer) || msg.peer <= 0 || msg.peer > 2147483647) return;
         tries = 0;
         joined = true;
-        peerId = Number(msg.peer) || 0;
+        peerId = msg.peer;
         socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
@@ -665,18 +685,21 @@
     retried like any other.
   */
   var PING_EVERY = 25000, SILENT_AFTER = 70000;
-  var heard = 0;
   setInterval(function () {
-    if (!ws || ws.readyState !== 1 || !joined) return;
-    if (Date.now() - heard > SILENT_AFTER) {
+    if (!ws || ws.readyState !== 1) return;
+    // Only a welcome admits this socket. Until then a stray message
+    // cannot extend the join deadline, and no ping is sent (#6494).
+    var since = joined ? ws.heartbeat.heard : ws.heartbeat.opened;
+    if (heartbeatNow() - since > SILENT_AFTER) {
       var dead = ws;
-      heartbeatSummary(dead, 'silent');
+      heartbeatSummary(dead, joined ? 'silent' : 'no_welcome');
       ws = null;
       dead.onopen = dead.onclose = dead.onerror = dead.onmessage = null;
       try { dead.close(); } catch (e) { }
       lost();
       return;
     }
+    if (!joined) return;
     try { sendFrame(ws, { t: 'ping' }); ws.heartbeat.pingTx++; } catch (e) { }
   }, PING_EVERY);
 
@@ -874,7 +897,8 @@
 
     state: function () {
       return { host: HOST, port: PORT, joined: joined,
-               ready: ws ? ws.readyState : -1, queued: queue.length };
+               ready: ws ? ws.readyState : -1, queued: queue.length,
+               missedConsoleReports: missedConsoleReports, missedSessionReports: missedSessionReports };
     },
 
     /* P's Voice as words switches, from the P view (#7845). */

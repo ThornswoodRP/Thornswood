@@ -43,6 +43,12 @@
 //   something that does not ask refuseMove: the log says where it stood, once,
 //   and nothing moves it, so the cause is found and fixed there.
 //
+// WHAT THEY LEAVE (#10494, Patrick, 27 Dec 2026): what they carried stays
+// where they fell and their home is free at once. The property block does it
+// and keeps the book (WHAT A CHARACTER DEAD FOR GOOD LEAVES); the tick asks it
+// before it takes anybody to the Soul Cairn, for the dead who are not in the
+// world as well, and again for one an admin has brought back.
+//
 // AND BACK. A character with FROM_PROPERTY that is no longer dead (an admin's
 // /unpk) is put back where it was taken from, once, with a line, and the
 // property is cleared: at once when it is online, else when it next joins.
@@ -64,7 +70,8 @@
 
   var ARRIVED = 'Your character has died for good, and the dead are bound to the Soul Cairn. ' +
                 'You can play this character here and nowhere else. ' +
-                'A new character can be made in the slot it freed, from the menu.';
+                'A new character can be made in the slot it freed, from the menu. ' +
+                'What this one carried lies where it fell, and what it held is anybody\'s to claim.';
   var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
   var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
   var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
@@ -110,6 +117,24 @@
     return { destination: 'soul cairn', slot: 'arrival', cell: ARRIVAL.desc, desc: ARRIVAL.desc,
              pos: ARRIVAL.pos.slice(), rot: ARRIVAL.rot.slice(), hold: null, crimeFaction: null,
              reason: 'dead-for-good', via: 'soul-cairn' };
+  }
+
+  /* Where a character fell: where it stands, or where it was taken from. */
+  function fellAt(actorId) {
+    var here = actorId ? placeOf(actorId) : null;
+    return here && inIt(here.desc) ? fromOf(actorId) || here : here;
+  }
+  /* The dead and the undone, in the world or not, against the property block's book. Only from a list that has been read. */
+  function book() {
+    var staff = g.__thornswoodStaff, property = g.__thornswoodProperty;
+    if (!staff || !staff.pkRead || !property || !property.deathTakes) { return; }
+    var dead = staff.pkNow(Date.now()), read = staff.pkRead();
+    if (!read || !property.deadBefore(Object.keys(dead))) { return; }
+    Object.keys(dead).forEach(function (pid) {
+      if (!property.deadSettled(pid)) { property.deathTakes(pid, fellAt((mp.getActorsByProfileId(Number(pid)) || [])[0])); }
+    });
+    // Undone: off a list written after they went on the book.
+    property.deadOnBook().forEach(function (row) { if (!dead[row.pid] && read > row.at) { property.deathReturns(row.pid); } });
   }
 
   function tell(pid, text) {
@@ -188,6 +213,7 @@
   function tick() {
     var all;
     try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    book();
     var here = {};
     var cc = g.__thornswoodChargen;
     function creating(a) {
