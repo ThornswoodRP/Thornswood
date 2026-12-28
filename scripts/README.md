@@ -128,6 +128,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Measure-Reclaim.ps1](dev/Measure-Reclaim.ps1) | How much disk deleting a folder would ACTUALLY free. |
 | [dev/Measure-SshProxySpeed.ps1](dev/Measure-SshProxySpeed.ps1) | Times copies by Windows' own scp straight to a throwaway sshd, through a bare ProxyCommand pipe, and through the box bridge's connect.js and bridge.js, all on loopback, to say where a slow copy to the box loses its speed (#2932). |
 | [dev/Merge-HarnessReports.ps1](dev/Merge-HarnessReports.ps1) | Merges the JUnit reports of a run's harness shares into one report, and writes the failing checks, by name, to the run's summary (#5295). |
+| [dev/New-RealClientInstall.ps1](dev/New-RealClientInstall.ps1) | Lays out the separate Dev install Run-RealClient.ps1 needs, up to its first start (#9863). |
 | [dev/New-ScriptIndex.ps1](dev/New-ScriptIndex.ps1) | Writes scripts\README.md, the list of every PowerShell script under scripts\ and the one line that says what each one is for. |
 | [dev/New-WindowlessAction.ps1](dev/New-WindowlessAction.ps1) | The action of a scheduled task that runs PowerShell on somebody's own desktop and shows nothing there. |
 | [dev/Nightly-Harnesses.ps1](dev/Nightly-Harnesses.ps1) | Runs one share of the test harnesses for the nightly checks, or the ones it is named, one at a time or a few side by side, each on a clock, and always ends by naming every harness that failed and the ten slowest, inside the time it is given. |
@@ -135,7 +136,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Nightly-PlainIssues.ps1](dev/Nightly-PlainIssues.ps1) | Names every issue and issue comment made in the last day that is not written plain. |
 | [dev/Nightly-Stray.ps1](dev/Nightly-Stray.ps1) | Names every pull request open more than two days and every branch with no open pull request, in this repository and in the engine fork, reading every page GitHub has. |
 | [dev/OwnPlugins.ps1](dev/OwnPlugins.ps1) | Where a builder reads a plugin of the load order from (#2923). |
-| [dev/RealClientInstall.ps1](dev/RealClientInstall.ps1) | Read-only checks for the separate Dev install used by Run-RealClient.ps1. |
+| [dev/RealClientInstall.ps1](dev/RealClientInstall.ps1) | The separate Dev install used by Run-RealClient.ps1: its checks, and the making of it. |
 | [dev/Report-Clone.ps1](dev/Report-Clone.ps1) | Says what One's clone holds that only One can see: every worktree, with its branch, whether it has changes nobody committed and when it last changed; every stash; every local branch, with whether GitHub still has it and how far behind main it is; the folders in temp\ and worktrees\ that no worktree owns. |
 | [dev/Restore-HarnessPackages.ps1](dev/Restore-HarnessPackages.ps1) | Puts every NuGet package the harnesses' .NET builds use into NuGet's package folder before any harness runs, once, for the gate's shares and the nightly's (#9014). scripts\dev\Install-HarnessTools.ps1 runs it. |
 | [dev/Run-BotHarnesses.ps1](dev/Run-BotHarnesses.ps1) | Runs the complete bot harness suite for pull requests and nightly checks. |
@@ -199,6 +200,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [ops/Set-Ref.ps1](ops/Set-Ref.ps1) | Makes a release tag, or deletes a branch or a tag, on GitHub for a session whose git cannot write refs: a cloud Claude thread (#3107, #3314). |
 | [ops/Set-Server.ps1](ops/Set-Server.ps1) | Sets the server everyone connects to, in the two places that decide it, and sends the feed to the VPS (#907). |
 | [ops/Stage-MainGameplayPolicies.ps1](ops/Stage-MainGameplayPolicies.ps1) | Stages Main's audited Dev gameplay policies without restarting a process. |
+| [ops/Swap-ForgottenForms.ps1](ops/Swap-ForgottenForms.ps1) | The one-time swap of an item from a plugin the collection takes out for a kept one, in a server's saved world and its gamemode registers (#9569). |
 | [ops/Wipe-Saves.ps1](ops/Wipe-Saves.ps1) | Starts the world over. Everybody begins again, nothing is claimed, nothing has been looted, and every container in the province is holding what Bethesda put in it. |
 | [ops/WorkflowRun.ps1](ops/WorkflowRun.ps1) | Starts a workflow on main and reads the answer its runner left, for a script whose session cannot make the change itself: Set-Ref.ps1 (a ref write, which a cloud session's proxy refuses), Set-BuildRunners.ps1 (a runner label, which needs the box's GitHub App) and Set-RepoAbout.ps1 (the repository About box). |
 | [ops/World-Server.ps1](ops/World-Server.ps1) | Whether the game server whose change forms a folder holds is running (#4243). |

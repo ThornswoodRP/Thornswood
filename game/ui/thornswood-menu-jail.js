@@ -31,10 +31,10 @@
       K.officeHead(j.hold, j.where, 'The ledger', K.stat(locked + ' of ' + j.cells.length + ' locked'), j.canLock ? K.stat('From here within ' + REACH + ' m') : ''),
       j.cells.length ? K.table(['Cell', 'State', 'In it', 'Locked for', 'Locked by', 'You are', {end: true, words: ''}], j.cells.map(function (c) {
         var far = c.metres < 0 || c.metres > REACH;
-        return [c.name, el('span', c.locked ? 'bad' : 'ok', c.locked ? 'locked' : 'open'),
-          c.in.length ? c.in.join(', ') : el('span', 'faint', 'empty'), since(c.locked ? c.lockedAt : 0), c.by,
-          el('span', far ? 'faint' : '', c.metres < 0 ? 'elsewhere' : c.metres + ' m'),
-          !j.canLock ? '' : !c.canLock ? el('span', 'faint', 'too far') : K.press(c.locked ? 'Unlock' : 'Lock', function () {
+        return [c.name, el('span', c.locked ? 'bad' : 'ok', c.locked ? 'Locked' : 'Open'),
+          c.in.length ? c.in.join(', ') : el('span', 'faint', 'Empty'), since(c.locked ? c.lockedAt : 0), c.by,
+          el('span', far ? 'faint' : '', c.metres < 0 ? 'Elsewhere' : c.metres + ' m'),
+          !j.canLock ? '' : !c.canLock ? el('span', 'faint', 'Too far') : K.press(c.locked ? 'Unlock' : 'Lock', function () {
             K.net('/jailoffice ' + (c.locked ? 'unlock' : 'lock') + ' ' + c.id);
           }, c.locked ? '' : 'primary')];
       })) : K.none('This jail has no cells')

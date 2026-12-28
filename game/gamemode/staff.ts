@@ -1577,7 +1577,8 @@
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
           tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
-                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
+                    'where it is taken now if it is in the world; their account can make a new one. ' +
+                    'What it carried stays where it fell, and its home is free for anybody to claim. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
           // The Soul Cairn block's next tick takes them there (#7475).
         });
@@ -1650,7 +1651,7 @@
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
       tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
-                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
+                'back where it was before the Soul Cairn, with what is left of its pack and every claim nobody has made since. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -2032,7 +2033,7 @@
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
-    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
+    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow, pkRead: function () { return bansRead.written || 0; },
     state: state, REFUSED: REFUSED, WORDS: WORDS_STAFF
   };
   log('staff commands ready: ' + WORDS_STAFF.join(', ') + ', and ' + AIMED.join(', ') +

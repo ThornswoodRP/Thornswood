@@ -149,7 +149,7 @@ function pluginsOf(form, table) {
   const entries = form.inv && Array.isArray(form.inv.entries) ? form.inv.entries : [];
   for (const e of entries) {
     note(e.baseId); note(e.enchantmentId); note(e.poisonId);
-    for (const o of [e.made, e.madeEnchantment]) { if (o && Array.isArray(o.effects)) { for (const f of o.effects) { note(f.effectId); } } }
+    for (const o of [e.made, e.madeEnchantment, e.madePoison]) { if (o && Array.isArray(o.effects)) { for (const f of o.effects) { note(f.effectId); } } }
   }
   return out;
 }
@@ -260,11 +260,12 @@ function numbered(entry, table) {
   const effects = (o) => { if (o && Array.isArray(o.effects)) { for (const e of o.effects) { e.effectId = id(e.effectId); } } };
   effects(n.made);
   effects(n.madeEnchantment);
+  effects(n.madePoison);
   n.baseId = n.baseId === 'made' ? madeId(canonicalMade(n.made)) : id(n.baseId);
   if (n.enchantmentId !== undefined) {
     n.enchantmentId = n.enchantmentId === 'made' ? madeId(canonicalEnchantment(n.madeEnchantment)) : id(n.enchantmentId);
   }
-  if (n.poisonId !== undefined) { n.poisonId = id(n.poisonId); }
+  if (n.poisonId !== undefined) { n.poisonId = n.poisonId === 'made' ? madeId(canonicalMade(n.madePoison)) : id(n.poisonId); }
   return n;
 }
 

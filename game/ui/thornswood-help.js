@@ -99,15 +99,15 @@
       '{mold} cuts a key from the mold you carry, at a forge.',
       '**/dungeons** builds a dungeon where you stand.'
     ] },
-    { id: 'help', title: 'Getting help', text: [
-      'Ask in **/ooc**, or use **Report a problem**.',
+    { id: 'help', title: 'Getting Help', text: [
+      'Ask in **/ooc**, or use **Report a Problem**.',
       '**Esc** twice opens Skyrim\'s own menu, to change its settings or quit.',
       '**/helpme** calls staff \u00b7 **/report** tells staff about somebody \u00b7 **/stuck** frees you when you are wedged in the world',
       // The AGPL's offer, where the server is used (#421).
       'Thornswood runs on SkyMP, which is free software. Its source, with our changes: **thornswood.net/credits#source**'
     ] },
-    { id: 'guides', title: 'Profession guides' },
-    { id: 'report', title: 'Report a problem' }
+    { id: 'guides', title: 'Profession Guides' },
+    { id: 'report', title: 'Report a Problem' }
   ];
 
   function tell(what) {
@@ -122,7 +122,7 @@
 
   var CSS = window.thornswoodTheme.css(R) + '\n' + [
     '{display:none}',
-    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.6)}',
+    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483100;background:var(--veil)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
     ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:18px 24px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.shrine .panel{position:relative;width:min(560px,calc(var(--sw,100vw) - 48px));height:auto;max-height:calc(var(--sh,100vh) - 48px)}',
@@ -168,7 +168,7 @@
     };
     var nav = root.querySelector('#' + ID + '-nav');
     nav.innerHTML = TOPICS.map(function (t) {
-      return '<button type="button" id="' + ID + '-' + t.id + '-topic" data-topic="' + t.id + '">' + esc(t.title) + '</button>';
+      return '<button type="button" class="pictured" id="' + ID + '-' + t.id + '-topic" data-topic="' + t.id + '">' + window.thornswoodIcons.html('help-' + t.id) + esc(t.title) + '</button>';
     }).join('');
     Array.prototype.forEach.call(nav.querySelectorAll('button[data-topic]'), function (b) {
       b.onclick = function () { goTo(b.getAttribute('data-topic')); };
@@ -228,7 +228,7 @@
     }
     Array.prototype.forEach.call(nav.querySelectorAll('button[data-topic]'), function (b) {
       var current = b.getAttribute('data-topic') === topic;
-      b.className = current ? 'on' : '';
+      b.className = 'pictured' + (current ? ' on' : '');
       if (current) { b.setAttribute('aria-current', 'page'); } else { b.removeAttribute('aria-current'); }
     });
     foot.textContent = '';
@@ -283,7 +283,7 @@
   function count(family) { return family.slice(1).reduce(function (sum, n) { return sum + n; }, 0); }
 
   // -- Report a problem (#3155)
-  var KINDS = [['bug', 'Bug', 'problem '], ['person', 'A person', 'report '], ['stuck', 'Stuck', 'staff ']];
+  var KINDS = [['bug', 'Bug', 'problem '], ['person', 'A Person', 'report '], ['stuck', 'Stuck', 'staff ']];
   function drawReport(body) {
     body.innerHTML = '<div class="ask">' +
       (report.kind === 'person' ? '<input id="' + ID + '-pwho" aria-label="Their number or full name" placeholder="Their number or full name" maxlength="60" value="' + esc(report.who) + '">' : '') +
@@ -377,8 +377,8 @@
     }
     if (!writingPrayer && prayerView.choice !== 'prayer') {
       body.innerHTML = '<div class="ask"><div class="bar">' +
-        '<button class="tsbtn primary" id="' + ID + '-blessing">Take blessing</button>' +
-        '<button class="tsbtn primary" id="' + ID + '-write-prayer">Write a prayer</button></div>' +
+        '<button class="tsbtn primary" id="' + ID + '-blessing">Take Blessing</button>' +
+        '<button class="tsbtn primary" id="' + ID + '-write-prayer">Write a Prayer</button></div>' +
         '<span role="status"></span></div>';
       foot.textContent = 'Choose one for this visit.';
       var take = body.querySelector('#' + ID + '-blessing');
@@ -407,7 +407,7 @@
     body.innerHTML = '<div class="ask"><p>Your prayer goes privately to the Aetherials.</p>' +
       '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
       '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
-      '<div class="bar"><button class="tsbtn primary" id="' + ID + '-pray">Send prayer</button>' +
+      '<div class="bar"><button class="tsbtn primary" id="' + ID + '-pray">Send Prayer</button>' +
       '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
     if (!prayerView.choice && !prayerPending) {
       var back = document.createElement('button');

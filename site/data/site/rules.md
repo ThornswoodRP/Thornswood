@@ -118,8 +118,9 @@ temple. That happened. Move on.
 
 **Staff can end a character for good.** They do it for serious rule breaking,
 or in an event its owner agreed to. That character goes to the Soul Cairn, the
-realm of the dead, and can be played there and nowhere else. You can make a new
-one in the slot it freed. Nobody else is told.
+realm of the dead, and can be played there and nowhere else. What it carried
+stays where it fell, and its home is free for anybody to claim. You can make a
+new one in the slot it freed. Nobody else is told.
 
 ## 3. Fights start freely. What they cost does not
 
