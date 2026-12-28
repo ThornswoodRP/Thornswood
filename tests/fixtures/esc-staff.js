@@ -89,7 +89,8 @@ module.exports = function (now) {
       economy: [{hold: 'whiterun', activity: [{kind: 'sold', items: [{name: 'Bread', count: 42}, {name: 'Iron ingot', count: 118}]}]}, {hold: 'riften', activity: [{kind: 'taxed', items: [{name: 'Gold', count: 412}]}]}],
       dungeons: {rows: [place('Bleak Falls Barrow', 'Falkreath', [1, 2, 3, 4], 0, 3, 4), place('Blackreach', '', [5], 0, 5, 11), place('Halted Stream Camp', 'Whiterun', [2], now + 95000, 0, 0),
         place('Ironbind Barrow', 'The Pale', [1, 2, 3], 0, 0, 0), place('Kilkreath Ruins', 'Haafingar', [1, 2, 3], now + 26 * 60000, 0, 0), place('Old hall', 'Eastmarch', [2], 0, 0, 0, true),
-        place('Redoran\u2019s Retreat', 'Whiterun', [1, 2, 3, 4], now + 22 * 60000 + 14000, 2, 0)], finding: false, off: false, activeMinutes: 60, restMinutes: 30, leftMinutes: 5, runs: 3,
+        Object.assign(place('Pinewatch', 'Falkreath', [1, 2], now - 60000, 0, 0), {waiting: true}),
+        place('Redoran\u2019s Retreat', 'Whiterun', [1, 2, 3, 4], now + 22 * 60000 + 14000, 2, 0)], finding: false, off: false, activeMinutes: 60, restMinutes: 30, leftMinutes: 5, active: 30, of: 30, runs: 3,
         chestMinutes: {1: 30, 2: 45, 3: 60, 4: 90, 5: 120}, query: '', offset: 0, total: 131, places: 131, size: 20, tiers: {1: 44, 2: 71, 3: 48, 4: 39, 5: 21}}
     },
     builder: {embedded: true, open: true, staff: true, admin: true, at: 2, total: 2, search: '', max: {own: 5}, kinds: [{key: 'cave', name: 'Cave'}, {key: 'dwarven_ruin', name: 'Dwarven ruin'}], contentRevision: 1,

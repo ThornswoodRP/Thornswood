@@ -782,7 +782,7 @@ async function handle(req, res) {
       const blurb = BLURB[route];
       let pageTitle = null;
       if (blurb) {
-        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' · Thornswood';
+        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' Â· Thornswood';
         html = html.replace(
           /(<meta property="og:title" id="ogTitle" content=")[^"]*(")/,
           '$1' + escAttr(pageTitle) + '$2');
@@ -3595,10 +3595,8 @@ async function handle(req, res) {
       if (st.front) {
         for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
       }
-      // retired: the characters this server's list forgot, and slots: how
-      // many characters the account may have, which the game reads for the
-      // starting purse, paid to as many of the account's characters as it has
-      // slots, forgotten ones counted (#4670, #8982).
+      // Keep retired profiles and the character limit in the door list for
+      // older servers. The starting purse no longer depends on either (#10370).
       out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
         roleCheckedAt: Number.isSafeInteger(st.roleCheckedAt) && st.roleCheckedAt > 0 ? st.roleCheckedAt : 0,
         roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],

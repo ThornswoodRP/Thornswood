@@ -482,6 +482,10 @@ foreach ($p in $verbs.verbs.PSObject.Properties) {
     $takes = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
     $isSwitch = @{}
     foreach ($pp in @($ast.ParamBlock.Parameters)) { $isSwitch[$pp.Name.VariablePath.UserPath] = ($pp.StaticType -eq [switch]) }
+    # -WhatIf is not in the param block: [CmdletBinding(SupportsShouldProcess = $true)]
+    # gives the script it as a switch, so a verb may pass it (#5575, Harden-VPS).
+    $should = @($ast.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' } | ForEach-Object { $_.NamedArguments } | Where-Object { $_.ArgumentName -eq 'SupportsShouldProcess' -and ($_.ExpressionOmitted -or $_.Argument.Extent.Text -eq '$true') })
+    if ($should.Count -gt 0) { $takes += 'WhatIf'; $isSwitch['WhatIf'] = $true }
     foreach ($q in @($v.params.PSObject.Properties)) {
         Yes "$($p.Name) -$($q.Name): the script takes it" ($takes -contains $q.Name)
         if ($takes -contains $q.Name) { Yes "$($p.Name) -$($q.Name): a switch in the script is a switch at the gate, and a value a value" ($isSwitch[$q.Name] -eq ($q.Value -eq 'switch')) }
