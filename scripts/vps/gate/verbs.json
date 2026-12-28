@@ -577,6 +577,7 @@
       "reads": [
         "launcher/app/Signature.cs",
         "launcher/app/Updater.cs",
+        "scripts/deploy/ServiceAccount.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
         "scripts/release/Feed-Json.ps1",
         "scripts/release/Feed-Store.ps1",

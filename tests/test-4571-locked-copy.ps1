@@ -12,7 +12,8 @@
     3. no file leaves any folder, and no feed or record changes;
     4. a second run finds nothing to do;
     5. a file with no right copy, a copy that arrives wrong and a list that is
-       not trusted each end 1.
+       not trusted each end 1;
+    6. so does a file or folder there that the site's own account cannot read.
   The signed list itself is tests/test-4571-locked-folder.ps1's to check.
 #>
 $ErrorActionPreference = 'Stop'
@@ -39,6 +40,14 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('test-4571-copy-' + [Guid]::NewGuid
 $site = Join-Path $tmp 'site'
 . (Join-Path $repo 'scripts/vps/Copy-LockedFiles.ps1') -Release 'build-1.3.301' -SiteDir $site
 Yes 'the check it is built on does not reset its parameters' ($Release -ceq 'build-1.3.301' -and $SiteDir -ceq $site)
+. (Join-Path $PSScriptRoot 'Windows.ps1')   # $OnWindows
+# The rules on a file are stood in for but in part 6, which only Windows has.
+$realRules = ${function:Get-LockedRules}
+$siteSid = Get-ThornswoodTaskSidFromName 'Thornswood Docs'
+function Rule([string]$sid, [string]$type, [long]$rights, [int]$flags = 0) { return [pscustomobject]@{ IdentityReference = [pscustomobject]@{ Value = $sid }; AccessControlType = $type; FileSystemRights = [int]$rights; PropagationFlags = $flags } }
+$modify = 0x1301BF; $noWrite = 0x10156
+$script:rules = { @((Rule $siteSid 'Allow' $modify), (Rule $siteSid 'Deny' $noWrite)) }
+function Get-LockedRules([string]$Path) { return @(& $script:rules $Path) }
 $folders = 'feed/locked', 'feed-dev/locked', 'feed/assets', 'feed-dev/assets'
 $tag = 'build-1.3.300'
 $bytes = @{}; $shaOf = @{}
@@ -134,6 +143,53 @@ try {
     $why = ''
     try { [void](Copy-FeedStoreLocked 'main' @($shaOf['one'], '../published.json') -SiteDir $site) } catch { $why = $_.Exception.Message }
     Yes 'the store takes sha256 names only, and copies nothing when one is not' ($why.Contains('is not a sha256') -and (Snapshot) -ceq $was)
+
+    # ---- 6. whether the site can read them ------------------------------------------------
+    $asBefore = $script:rules
+    $r = Run
+    Yes 'with the rules a site deploy sets, the site can read all of it' ($r.Code -eq 0 -and $r.Said.Contains('The site can read all of what is there.'))
+    $script:rules = { param($p) if ($p.EndsWith($shaOf['one']) -and $p.Replace('\', '/').Contains('feed-dev/')) { Rule 'S-1-5-32-544' 'Allow' 0x1F01FF } else { & $asBefore } }
+    $r = Run
+    Yes 'a file only administrators may read is named, and ends 1' ($r.Code -eq 1 -and $r.Said.Contains('cannot read 1 of') -and $r.Said.Contains('feed-dev/locked/' + $shaOf['one'] + ': no rule lets the site read it'))
+    $script:rules = { @(& $asBefore) + @(Rule 'S-1-5-19' 'Deny' 0x100000) }
+    Yes 'a deny of what node asks for beside the data counts' ((Get-LockedReadRefusal 'x') -eq 'a rule denies the site reading it')
+    $script:rules = { Rule $siteSid 'Allow' $modify 2 }
+    Yes 'a rule only for what is made inside does not count for the folder' ((Get-LockedReadRefusal 'x') -eq 'no rule lets the site read it')
+    $script:rules = { throw 'access denied' }
+    Yes 'rules that cannot be read are not taken as fine' ((Get-LockedReadRefusal 'x').StartsWith('its rules could not be read'))
+    $script:rules = $asBefore
+    if (-not $OnWindows) { Write-Host 'SKIP  real rules on real files, which only Windows has' }
+    else {
+        ${function:Get-LockedRules} = $realRules
+        Reset-Site
+        Put 'feed/assets' 'one'
+        Remove-Item -LiteralPath (Join-Path $site 'feed/locked') -Recurse -Force
+        $sid = New-Object Security.Principal.SecurityIdentifier($siteSid)
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $tree = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+        $none = [Security.AccessControl.PropagationFlags]::None
+        # As Deploy-Docs.ps1 leaves the site's folder, and feed and feed-dev in it.
+        $acl = New-Object Security.AccessControl.DirectorySecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', $tree, $none, 'Allow')))
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, 'Modify', $tree, $none, 'Allow')))
+        Set-ThornswoodServiceAcl $site $acl
+        foreach ($c in 'feed', 'feed-dev') {
+            $a = Get-Acl -LiteralPath (Join-Path $site $c)
+            $a.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, [Security.AccessControl.FileSystemRights]$noWrite, $tree, $none, 'Deny')))
+            Set-ThornswoodServiceAcl (Join-Path $site $c) $a
+        }
+        $r = Run
+        if ($r.Code -ne 0) { Write-Host $r.Said }
+        Yes 'a folder and files this step makes take the site''s rules, and the site can read them' ($r.Code -eq 0 -and (Has 'feed/locked' 'one') -and $r.Said.Contains('The site can read all of what is there.'))
+        $file = Join-Path $site ('feed/locked/' + $shaOf['one'])
+        $a = New-Object Security.AccessControl.FileSecurity
+        $a.SetAccessRuleProtection($true, $false)
+        $a.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
+        Set-ThornswoodServiceAcl $file $a
+        $r = Run
+        Yes '  and one whose rules were changed by hand is named' ($r.Code -eq 1 -and $r.Said.Contains('feed/locked/' + $shaOf['one'] + ': no rule lets the site read it'))
+    }
 } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
 
 Write-Host ''

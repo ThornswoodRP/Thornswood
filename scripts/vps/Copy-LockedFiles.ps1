@@ -19,7 +19,8 @@
   other is copied from the first of the site's four folders that has the right
   bytes, to <sha256>.part, hashed there, and renamed into place only when it
   is the file its name says. A copy with other bytes is replaced the same way.
-  Last, every file is read again from both locked folders.
+  Last, every file is read again from both locked folders, and the rules on
+  each say whether the site's own account can read it too.
 
   WHAT IT NEVER DOES. It takes no file out of any folder, open or locked, and
   changes no feed, baseline or record. A second run finds nothing to do.
@@ -27,8 +28,8 @@
   PowerShell 7, on the box through the gate. tests/test-4571-locked-copy.ps1
   runs it on a stand-in site folder.
 
-  Exits 0 when both locked folders hold every file with the right bytes, and 1
-  when one does not or the list could not be trusted.
+  Exits 0 when both locked folders hold every file with the right bytes and
+  the site can read them all, and 1 when not or the list could not be trusted.
 #>
 #Requires -Version 7
 [CmdletBinding()]
@@ -44,6 +45,33 @@ Set-StrictMode -Version Latest
 # The signed list, Get-LockedState, and Feed-Store.ps1 with them. Its own
 # parameters have the same names, so they are handed over, not reset.
 . (Join-Path $PSScriptRoot 'Check-LockedFiles.ps1') -Release $Release -SiteDir $SiteDir
+# Get-ThornswoodTaskSidFromName: the account the site's task runs under.
+. (Join-Path $PSScriptRoot '..\deploy\ServiceAccount.ps1')
+
+# The access rules on a file or folder, by SID.
+function Get-LockedRules([string]$Path) {
+    return @((Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+}
+
+# '' when the site can open $Path to read it, else why not. The site runs as
+# the task Thornswood Docs under LOCAL SERVICE (Deploy-Docs.ps1), and node
+# asks for SYNCHRONIZE as well as the data. Any deny of either counts, which
+# is stricter than Windows where a rule of the file's own would win.
+function Get-LockedReadRefusal([string]$Path) {
+    $who = @((Get-ThornswoodTaskSidFromName 'Thornswood Docs'), 'S-1-5-19', 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545')
+    $need = [long]0x100001; $generic = [long]0x90000000
+    try { $rules = @(Get-LockedRules $Path) } catch { return ('its rules could not be read: ' + $_.Exception.Message) }
+    $may = [long]0
+    foreach ($r in $rules) {
+        if ($who -notcontains $r.IdentityReference.Value -or ([int]$r.PropagationFlags -band 2)) { continue }
+        $rights = [long][int]$r.FileSystemRights
+        if ($rights -band $generic) { $rights = $rights -bor $need }
+        if ([string]$r.AccessControlType -eq 'Allow') { $may = $may -bor $rights }
+        elseif ($rights -band $need) { return 'a rule denies the site reading it' }
+    }
+    if (($may -band $need) -ne $need) { return 'no rule lets the site read it' }
+    return ''
+}
 
 # The whole step. Returns the exit code.
 function Invoke-LockedFilesCopy([string]$Tag, [string]$Site) {
@@ -83,7 +111,21 @@ function Invoke-LockedFilesCopy([string]$Tag, [string]$Site) {
         Write-Host ('  {0}  {1}' -f $s.Sha, $s.Path)
         Write-Host ('    ' + (@($s.Has.Keys | ForEach-Object { $_ + ': ' + $s.Has[$_] }) -join '; '))
     }
+    # This ran as the gate's account, and the site reads them as its own.
+    $shut = @(foreach ($channel in 'main', 'dev') {
+        $prefix = Get-FeedStorePrefix $channel
+        $dir = Join-Path (Join-Path $Site $prefix) 'locked'
+        foreach ($name in @('') + $names) {
+            $path = if ($name) { Join-Path $dir $name } else { $dir }
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            $why = Get-LockedReadRefusal $path
+            if ($why) { '  ' + $prefix + '/locked' + $(if ($name) { '/' + $name }) + ': ' + $why }
+        }
+    })
+    if ($shut.Count) { Write-Host ('The site cannot read {0} of what is there:' -f $shut.Count); foreach ($s in $shut) { Write-Host $s } }
+    else { Write-Host 'The site can read all of what is there.' }
     if ($short.Count -or $stopped.Count) { Write-Host ''; Write-Host 'ENDED 1: the locked folders do not both hold every file.'; return 1 }
+    if ($shut.Count) { Write-Host ''; Write-Host 'ENDED 1: the files are there, and the site cannot hand all of them out.'; return 1 }
     return 0
 }
 
