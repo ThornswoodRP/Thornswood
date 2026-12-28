@@ -10809,6 +10809,7 @@ const STAFF_DATA = {
    "about": "The Forsworn took Markarth after the uprising and hold its streets and Understone Keep. Its own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [
@@ -11083,6 +11084,7 @@ const STAFF_DATA = {
    "about": "The Black-Briar group holds Riften with hired muscle in its streets, Mistveil Keep and the Bee and Barb. Its own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [
@@ -11394,6 +11396,7 @@ const STAFF_DATA = {
    "about": "The undead and the Black Worm cult hold Falkreath, the city of graves. Its own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [],
@@ -11559,6 +11562,7 @@ const STAFF_DATA = {
    "about": "Necromancers and warlocks hold Winterhold and its College. Their own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [],
@@ -11774,6 +11778,7 @@ const STAFF_DATA = {
    "about": "Something corrupts the court of Whiterun. The undead walk its streets and necromancers keep Dragonsreach. Its own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [
@@ -12132,6 +12137,7 @@ const STAFF_DATA = {
    "about": "Kroseth's undead wiped out Morthal and still hold it. Its own people are dead.",
    "leash": 768,
    "tier": 2,
+   "takes": true,
    "bodyMinutes": 5,
    "town": {
     "worlds": [],
