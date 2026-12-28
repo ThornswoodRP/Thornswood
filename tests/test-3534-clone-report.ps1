@@ -249,6 +249,9 @@ try {
     G $clone fetch -q --prune origin | Out-Null
     $brokenGit = Join-Path $clone 'worktrees/claude-broken/.git'
     $wasGit = [IO.File]::ReadAllText($brokenGit)
+    # Git for Windows hides a .git, and Windows refuses to write a hidden
+    # file afresh: a new one takes its place.
+    [IO.File]::Delete($brokenGit)
     [IO.File]::WriteAllText($brokenGit, 'gitdir: ../nowhere')
     $threw = $null
     try { $res = Remove-FinishedWork $clone @{ 'claude/broken' = $true; 'claude/late' = $true } (Get-LiveHeads $clone) (Get-Date).AddDays(4) } catch { $threw = $_.Exception.Message }
