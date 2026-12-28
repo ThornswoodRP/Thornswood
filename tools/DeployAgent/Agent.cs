@@ -827,6 +827,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{turn} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(turn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), turn, Records.UtcNow())));
         try
         {
@@ -844,9 +845,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // On dev's page of deploy logs: the live server's folder is not
             // written to by a try.
             var url = PublishLog(DevEnv, d.Id.ToString(), lines);
-            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
+            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, CancellationToken.None);
+            answered = true;
         }
-        finally { File.Delete(StatePath(turn)); }
+        // As in Apply: a try stopped part way is answered at the next start.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(turn)); }
     }
 
     /// <summary>The Release an environment runs, by its newest Deployment that
@@ -953,6 +956,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{env} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(env), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), env, Records.UtcNow())));
         try
         {
@@ -1008,8 +1012,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // What became of each step after the deploy, for after-deploy.yml,
             // which files the in-game checks and says a failed step on its issue.
             if (steps.Count > 0 && servers.TryGetValue(env, out var stepsSrv)) Records.PublishSteps(stepsSrv, d.Id.ToString(), d.Sha, steps);
-            await gh.SetStatus(d.Id, outc.State, summary, url, ct);
-            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, ct);
+            await gh.SetStatus(d.Id, outc.State, summary, url, CancellationToken.None);
+            answered = true;
+            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, CancellationToken.None);
             // The parity check reads the box as it is now, so it runs once the
             // Deployment is in and said; what it finds never changes how the
             // Deployment went, and its lines join the same log.
@@ -1019,7 +1024,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 PublishLog(env, d.Id.ToString(), lines);
             }
         }
-        finally { File.Delete(StatePath(env)); }
+        // Stopped before it was answered, the note stays, and the next start
+        // answers it (Start). Until #10700 it went, and GitHub said in
+        // progress for good.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(env)); }
     }
 
     // ---- after a dev Deployment ------------------------------------------------

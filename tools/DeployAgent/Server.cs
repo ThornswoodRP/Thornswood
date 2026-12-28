@@ -205,7 +205,9 @@ public sealed class Server(EnvConfig env, HttpClient http)
         }
         if (why == "")
         {
-            var sick = await Unhealthy(ct);
+            // The new files are in, so a stop of the agent no longer ends this
+            // (#10700): cancelled, the question read as a server that is sick.
+            var sick = await Unhealthy(CancellationToken.None);
             if (sick != "") why = "the health check failed after the load: " + sick;
             else log($"health: {env.Health} answers 200");
         }
@@ -419,17 +421,14 @@ public sealed class Server(EnvConfig env, HttpClient http)
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
         }
-        Outcome swapped;
-        try { swapped = await SwapUnderHold(); }
-        catch (OperationCanceledException)
-        {
-            RestartNotice.Write(env.Store, Which, noticeId, RestartNotice.Down, downAt, about, log);
-            throw;
-        }
+        // Once the server is stopped, a stop of the agent waits for this
+        // (#10700): it ends on the new build, or on the old one put back.
+        // Cancelled part way, it left the new files in unchecked.
+        var swapped = await SwapUnderHold(CancellationToken.None);
         RestartNotice.Write(env.Store, Which, noticeId, swapped.State == "error" ? RestartNotice.Down : RestartNotice.Back, downAt, about, log);
         return swapped;
 
-        async Task<Outcome> SwapUnderHold()
+        async Task<Outcome> SwapUnderHold(CancellationToken ct)
         {
         Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
         try
