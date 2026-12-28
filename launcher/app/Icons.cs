@@ -249,9 +249,18 @@ namespace Thornswood
         /// <summary>See <see cref="Ensure()"/>.</summary>
         public static int Ensure(bool force)
         {
+            return Ensure(force, Places(), LauncherExe, true);
+        }
+
+        /// <summary>
+        /// Ensure's work, in places, for the launcher at exe. Apart from it so
+        /// a test can hand it folders of its own and leave Explorer alone
+        /// (#10708).
+        /// </summary>
+        static int Ensure(bool force, List<Place> places, string exe, bool tellExplorer)
+        {
             iconWritten = false;
             string icon = IconFile();
-            string exe = LauncherExe;
             string want = (icon == null ? exe : icon) + ",0";
 
             // A launcher that changed since the last pass (an update, a
@@ -266,7 +275,7 @@ namespace Thornswood
             {
                 OnSta(delegate
                 {
-                    foreach (Place spot in Places())
+                    foreach (Place spot in places)
                     {
                         string place = spot.Dir;
                         if (string.IsNullOrEmpty(place) || !Directory.Exists(place)) continue;
@@ -274,6 +283,7 @@ namespace Thornswood
                         try { links = Directory.GetFiles(place, "*.lnk"); }
                         catch (Exception ex) { Swallow.Note("Icons.Ensure, listing " + place, ex); continue; }
                         bool found = false;
+                        string name = NameIn(place, exe);
 
                         foreach (string lnk in links)
                         {
@@ -295,12 +305,12 @@ namespace Thornswood
                                     // that appears on hover are the file name, not
                                     // anything inside the program.
                                     found = true;
-                                    if (spot.MayRename &&
-                                        !string.Equals(Path.GetFileName(lnk), Name,
+                                    if (spot.MayRename && name != null &&
+                                        !string.Equals(Path.GetFileName(lnk), name,
                                                        StringComparison.OrdinalIgnoreCase))
                                     {
-                                        string dest = Path.Combine(place, Name);
-                                        if (File.Exists(dest))
+                                        string dest = Path.Combine(place, name);
+                                        if (RunsOwn(dest, exe))
                                         {
                                             // The right one is already sitting beside
                                             // it, so this is the leftover.
@@ -346,9 +356,9 @@ namespace Thornswood
                         // A desktop that has lost its shortcut gets it back, and
                         // the Start menu gets one it never had. Only the places
                         // the build wants one in; never the taskbar pins.
-                        if (!found && spot.MakeIfMissing && File.Exists(exe))
+                        if (!found && name != null && spot.MakeIfMissing && File.Exists(exe))
                         {
-                            string made = Path.Combine(place, Name);
+                            string made = Path.Combine(place, name);
                             if (Make(made, exe, want))
                             {
                                 touchedLinks.Add(made);
@@ -365,7 +375,7 @@ namespace Thornswood
 
             if (icon != null) Sweep(icon);
 
-            if (changed > 0 || force)
+            if (tellExplorer && (changed > 0 || force))
             {
                 // The icon file first, since Windows keeps the picture against
                 // its path, then one .lnk at a time: ASSOCCHANGED alone leaves
@@ -392,8 +402,13 @@ namespace Thornswood
         /// </summary>
         public static List<string> OutOfDate()
         {
+            return OutOfDate(Places(), LauncherExe);
+        }
+
+        /// <summary>OutOfDate's work, in places, for the launcher at exe (#10708).</summary>
+        static List<string> OutOfDate(List<Place> places, string exe)
+        {
             var l = new List<string>();
-            string exe = LauncherExe;
             string icon = null;
             try
             {
@@ -413,7 +428,7 @@ namespace Thornswood
             {
                 OnSta(delegate
                 {
-                    foreach (Place spot in Places())
+                    foreach (Place spot in places)
                     {
                         string place = spot.Dir;
                         if (string.IsNullOrEmpty(place) || !Directory.Exists(place)) continue;
@@ -421,6 +436,7 @@ namespace Thornswood
                         try { links = Directory.GetFiles(place, "*.lnk"); }
                         catch (Exception ex) { Swallow.Note("Icons.OutOfDate, listing " + place, ex); continue; }
                         bool found = false;
+                        string name = NameIn(place, exe);
                         foreach (string lnk in links)
                         {
                             try
@@ -430,7 +446,7 @@ namespace Thornswood
                                     string target = sc.Target;
                                     if (string.IsNullOrEmpty(target) || !string.Equals(Full(target), Full(exe), StringComparison.OrdinalIgnoreCase)) continue;
                                     found = true;
-                                    if (spot.MayRename && !string.Equals(Path.GetFileName(lnk), Name, StringComparison.OrdinalIgnoreCase))
+                                    if (spot.MayRename && name != null && !string.Equals(Path.GetFileName(lnk), name, StringComparison.OrdinalIgnoreCase))
                                     {
                                         l.Add(lnk + " has an old name");
                                         continue;
@@ -443,7 +459,7 @@ namespace Thornswood
                             }
                             catch (Exception ex) { Swallow.Note("Icons.OutOfDate, shortcut", ex); }
                         }
-                        if (!found && spot.MakeIfMissing && File.Exists(exe)) l.Add(Path.Combine(place, Name) + " is missing");
+                        if (!found && name != null && spot.MakeIfMissing && File.Exists(exe)) l.Add(Path.Combine(place, name) + " is missing");
                     }
                 });
             }
@@ -518,6 +534,110 @@ namespace Thornswood
         static string Label { get { return BuildName == "Thornswood" ? "ThornsWood" : BuildName; } }
 
         /// <summary>
+        /// The file name of this launcher's shortcut in place: Name, or, when
+        /// that one runs another install, the first of "Thornswood Dev (2).lnk"
+        /// and on that does not. Two launchers of one channel both want Name,
+        /// and until #10708 the last one started wrote its own shortcut over
+        /// the other's.
+        ///
+        /// Null when a file of such a name cannot be read, held open or
+        /// refused: whose it is is not known, so none is made or renamed there
+        /// until a start that can read it.
+        /// </summary>
+        static string NameIn(string place, string exe)
+        {
+            try
+            {
+                string name = Name;
+                for (int n = 2; RunsAnother(Path.Combine(place, name), exe); n++) name = BuildName + " (" + n + ").lnk";
+                return name;
+            }
+            catch (Exception ex) { Swallow.Note("Icons.NameIn, " + place, ex); return null; }
+        }
+
+        /// <summary>
+        /// True when the shortcut lnk is there and is somebody else's: what it
+        /// runs is outside this install. Not when what it ran is gone, which is
+        /// what a moved install leaves, nor when the file is no shortcut:
+        /// those are nobody's, and are written over as before.
+        /// </summary>
+        static bool RunsAnother(string lnk, string exe)
+        {
+            string target;
+            return TargetOf(lnk, out target) && !Own(target, exe) && !LeftBehind(target);
+        }
+
+        /// <summary>True when the shortcut lnk is there and runs something of this install.</summary>
+        static bool RunsOwn(string lnk, string exe)
+        {
+            string target;
+            return TargetOf(lnk, out target) && Own(target, exe);
+        }
+
+        // How every shortcut begins: the size of its header, 76, and the
+        // shell link's class id.
+        static readonly byte[] LinkHead = { 0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
+
+        /// <summary>
+        /// What the shortcut lnk runs. False when there is none, or the file is
+        /// no shortcut: Windows opens an empty one as a shortcut that runs
+        /// nothing. Throws when the file cannot be read, so that is never taken
+        /// for either.
+        /// </summary>
+        static bool TargetOf(string lnk, out string target)
+        {
+            target = "";
+            if (!File.Exists(lnk)) return false;
+            using (var f = new FileStream(lnk, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (f.Length < LinkHead[0]) return false;
+                foreach (byte b in LinkHead) if (f.ReadByte() != b) return false;
+            }
+            // Read just now, so what the shell will not open is a broken file.
+            try
+            {
+                using (Link sc = Link.Open(lnk)) target = sc.Target;
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("Icons.TargetOf, " + lnk, ex); return false; }
+        }
+
+        /// <summary>
+        /// True when target is in this install: the folder Velopack keeps the
+        /// launcher at exe in (the one above current\), or the install folder.
+        /// </summary>
+        static bool Own(string target, string exe)
+        {
+            string dir = Path.GetDirectoryName(Full(exe));
+            if (string.Equals(Path.GetFileName(dir), "current", StringComparison.OrdinalIgnoreCase)) dir = Path.GetDirectoryName(dir);
+            return Under(target, dir) || Under(target, Paths.Root);
+        }
+
+        static bool Under(string path, string folder)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(folder)) return false;
+            string f = Full(folder).TrimEnd('\\', '/');
+            // A whole drive is no install's own folder.
+            if (f.Length < 3) return false;
+            return Full(path).StartsWith(f + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// True when target is gone from a drive that is there. One on a drive
+        /// that is out, or that Windows will not show, may still be an install.
+        /// </summary>
+        static bool LeftBehind(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return false;
+            try { File.GetAttributes(target); return false; }
+            catch (Exception ex)
+            {
+                Swallow.Note("Icons.LeftBehind, " + target, ex);
+                return (ex is FileNotFoundException || ex is DirectoryNotFoundException) && Directory.Exists(Path.GetPathRoot(target));
+            }
+        }
+
+        /// <summary>
         /// Every shortcut that runs this exe, whatever it is called: the
         /// desktop (the person's and the shared one), the install folder, the
         /// Start menu and the pinned taskbar copy. What an uninstall or a dev
@@ -535,12 +655,22 @@ namespace Thornswood
         /// </summary>
         public static List<string> ShortcutsTo(string exe)
         {
-            var l = new List<string>();
-            if (string.IsNullOrEmpty(exe)) return l;
+            return ShortcutsTo(exe, Everywhere());
+        }
+
+        static List<string> Everywhere()
+        {
             var dirs = new List<string>();
             foreach (Place spot in Places()) dirs.Add(spot.Dir);
             try { dirs.Add(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)); } catch (Exception ex) { Swallow.Note("Icons.ShortcutsTo, shared desktop", ex); }
+            return dirs;
+        }
 
+        /// <summary>ShortcutsTo's work, in dirs, so a test can hand it folders of its own (#10708).</summary>
+        static List<string> ShortcutsTo(string exe, List<string> dirs)
+        {
+            var l = new List<string>();
+            if (string.IsNullOrEmpty(exe)) return l;
             try
             {
                 OnSta(delegate
@@ -579,8 +709,13 @@ namespace Thornswood
         /// </summary>
         public static int Drop(string exe)
         {
+            return Drop(exe, Everywhere());
+        }
+
+        static int Drop(string exe, List<string> dirs)
+        {
             int gone = 0;
-            foreach (string lnk in ShortcutsTo(exe))
+            foreach (string lnk in ShortcutsTo(exe, dirs))
             {
                 try { File.Delete(lnk); gone++; }
                 catch (Exception ex) { Swallow.Note("Icons.Drop, delete", ex); continue; }

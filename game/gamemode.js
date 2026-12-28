@@ -112,7 +112,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -1083,7 +1083,8 @@ const STAFF_DATA = {
       ],
       "cells": [
         "4624f:Skyrim.esm",
-        "27d1c:Skyrim.esm"
+        "27d1c:Skyrim.esm",
+        "15255:Skyrim.esm"
       ],
       "waysIn": {
         "465a1:Skyrim.esm": {
@@ -1098,6 +1099,32 @@ const STAFF_DATA = {
             0.0,
             0.0
           ]
+        },
+        "26cfa:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            9984.0,
+            -4768.0,
+            -642.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -1.1920928955078125e-07
+          ]
+        },
+        "27eef:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            -1664.037353515625,
+            6977.9765625,
+            768.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
         }
       },
       "copies": {
@@ -1105,16 +1132,33 @@ const STAFF_DATA = {
           "first": "224000",
           "cells": {
             "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "224002:Thornswood-Content.esp"
           }
         },
         "3": {
           "first": "228000",
           "cells": {
             "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "228002:Thornswood-Content.esp"
           }
         }
+      },
+      "endChest": {
+        "ref": "f8b48:Skyrim.esm",
+        "room": "27d1c:Skyrim.esm",
+        "pos": [
+          13190.0,
+          2330.0,
+          896.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          3.1415927410125732
+        ],
+        "why": "Skyrim stands Kilkreath's end chest outdoors, by the Ruins door, where no copy can hold it; each copy keeps its own in its Catacombs, on the floor beside Malkoran's pedestal, facing the hall (#8635)."
       },
       "enemies": {
         "1": [
@@ -2796,7 +2840,7 @@ const STAFF_DATA = {
     {
       "name": "Bronze Water Cave",
       "hold": "the Pale",
-      "location": "1919d:Skyrim.esm",
+      "location": "46bac:Skyrim.esm",
       "tiers": [
         1,
         2
@@ -13478,12 +13522,14 @@ function say(actorId, text) {
   try { http = require('http'); } catch (e) { return; }
   var body = JSON.stringify({ profileId: pid, text: text });
   var req = http.request({
-    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', timeout: 2000,
+    // Like a command reply, this line is sent once, even after a long
+    // server turn. Keep it off the positions connection (#10713).
+    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', agent: false,
     headers: { 'content-type': 'application/json',
                'content-length': Buffer.byteLength(body) }
   }, function () { });
-  req.on('error', function () { });
-  req.on('timeout', function () { req.destroy(); });
+  req.on('error', function (e) { log('relay write failed', '/say', e.code || 'error'); });
+  req.setTimeout(2000, function () { req.destroy(); });
   req.end(body);
 }
 
@@ -15762,9 +15808,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
@@ -20277,9 +20323,6 @@ function isGame(baseDesc) {
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
-  '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
-  '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
   '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   'aed89:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' },
@@ -20288,15 +20331,14 @@ var RACKS_BY_HAND = {
 
 /*
   The owners a rack can have, and what each one's gate, ladder, waits and
-  yields are. The hunter's are the hanging game's (GAME_TUNING) and the fisher's
-  are the water's (FISH_TUNING), so a catch on a rack waits and pays what the
-  same rank of water does. The gatherer's spigot (#9760) is a rank above the
+  yields are. The hunter's are the hanging game's (GAME_TUNING). The fisher's
+  racks were WindhelmSSE.esp's landed catch, which left the collection with it
+  in revision 7 (#9569), so no rack is a fisher's. The gatherer's spigot (#9760) is a rank above the
   plants, so it takes the ranked waits of the hanging game rather than a
   plant's flat ten minutes.
 */
 var RACK_OWNERS = {
   hunter: { verb: 'loot', ladder: 'hunter', word: 'Hunter', tuning: function () { return GAME_TUNING; } },
-  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } },
   gatherer: { verb: 'harvest', ladder: 'gatherer', word: 'Gatherer', tuning: function () { return GAME_TUNING; } }
 };
 
@@ -20563,7 +20605,6 @@ var NOT_A_HARVEST = 'A coin purse is not a harvest. Nothing comes away.';
 
 var WORLD_PRODUCE_NOBODY = {
   'f39b:HearthFires.esm': 'The mead barrel is sealed. Nobody draws from it here.',
-  '4d078:OarsRest.esp': 'There is nothing in this clam to take.',
   'd790c:Skyrim.esm': NOT_A_HARVEST,
   'd8e7f:Skyrim.esm': NOT_A_HARVEST,
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
@@ -20878,16 +20919,11 @@ var CROP_RULES = {
   'bb952:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'bcf47:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'be3e6:Skyrim.esm': { rank: 'novice', growMinutes: 25 },
-  '2493e:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20 },
-  '2493d:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20,
-                            produce: '64b40:Skyrim.esm', name: 'Carrot' },
   '1503ff:JK\'s Whiterun\'s Outskirts.esp': { rank: 'novice', growMinutes: 20,
                             produce: '64b40:Skyrim.esm', name: 'Carrot' },
   'bb953:Skyrim.esm': { rank: 'advanced', growMinutes: 45 },
   '206e8:Dragonborn.esm': { rank: 'advanced', growMinutes: 25 },
   '18d5d7:JK\'s Whiterun\'s Outskirts.esp': { rank: 'advanced', growMinutes: 25 },
-  '2c91:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
-  '3274:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
   '141081:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
                             produce: '64b2e:Skyrim.esm', name: 'Red Apple' },
   '141088:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
@@ -21620,8 +21656,8 @@ function fish(actorId, refrId, baseDesc) {
  * unknown rank treated as the strictest rather than the loosest, then the
  * record's own wait, then the count for the hunter's rank.
  *
- * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker for the
- * hunter and the fish laid out in Windhelm for the fisher, each through its owner's gate,
+ * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker and a
+ * spider sac for the hunter and a sap spigot for the gatherer, each through its owner's gate,
  * ladder, waits and yields (RACK_OWNERS).
  */
 function game(actorId, refrId, baseDesc) {
@@ -21915,8 +21951,7 @@ const MILK_COWS = {
   'c39f1:Skyrim.esm': 'Cow',
   '9da4b:Skyrim.esm': 'Cow',
   '23a90:Skyrim.esm': 'Cow',
-  'f9a9:Dawnguard.esm': 'Cow',
-  'ea867:ZIA_Complete Pack.esp': 'Cow'
+  'f9a9:Dawnguard.esm': 'Cow'
 };
 
 /** True when this base is a cow a farmer can milk. Never a bare lookup. */
@@ -22439,6 +22474,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
     if (piece) return false;
   }
+
+  /*
+    PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
+    whose own Skyrim script presses the next piece arrives here as the
+    presser. Everything below asks who the presser is, what they hold and
+    whether they stand close enough, which is about a person, so the press
+    is the engine's alone, as it always ended up. The engine's lock was
+    asked before this event, and a puzzle's piece is the block above.
+  */
+  let presser = '';
+  try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
+  if (presser === 'MpObjectReference') return retrievalBase ? false : undefined;
 
   // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
   const angling = globalThis.__thornswoodFishing;
@@ -30856,7 +30903,8 @@ log('gamemode loaded:',
   pass picked up at the menu, off a disk, or over the wire is good for a
   minute and a half, not for the ten minutes it lives; after that it only
   keeps the session it already proved trusted (proven, for roles). The
-  launcher renews every minute, so a reconnect has a new pass within one.
+  launcher fetches one for every character picked and every connection the
+  game makes by itself (#10720), and renews it every minute.
   Kept on globalThis, so a hot reload keeps every binding; a restart loses
   them, and then a pass can be shown again only within ISSUED_MS of its
   issue. Measured on 5 Oct: the pass never travels on the game's own port.
@@ -31117,6 +31165,13 @@ log('gamemode loaded:',
     return true;
   }
 
+  /* The session pid was in has ended: the next one needs a pass of its own. */
+  function over(pid) {
+    delete seen.online[pid];
+    delete seen.passes[pid];
+    delete seen.behind[pid];
+  }
+
   /* A new session for pid on conn, from now. */
   function begin(pid, conn, now) {
     var e = seen.online[pid] = { joined: now, judged: false, actorId: 0, sid: ++seen.serial, conn: conn };
@@ -31163,6 +31218,9 @@ log('gamemode loaded:',
     if (rec && rec.actorId) {
       var connNow = connOf(rec.actorId);
       if (moved(profileId, connNow)) { begin(profileId, connNow, now).actorId = rec.actorId; }
+      // Or the connection it was on has gone and the sweep has not seen that
+      // yet, so this pass is for the session about to start (#10720).
+      else if (rec.conn && !connNow) { over(profileId); }
     }
     if (r.ok && r.keep && !keeps(profileId, now)) {
       seen.behind[profileId] = now;
@@ -31281,11 +31339,7 @@ log('gamemode loaded:',
     }
     // Gone: the next session under that number needs a pass of its own.
     for (var k in seen.online) {
-      if (Object.prototype.hasOwnProperty.call(seen.online, k) && !here[k]) {
-        delete seen.online[k];
-        delete seen.passes[k];
-        delete seen.behind[k];
-      }
+      if (Object.prototype.hasOwnProperty.call(seen.online, k) && !here[k]) { over(k); }
     }
     for (var h in seen.behind) {
       if (Object.prototype.hasOwnProperty.call(seen.behind, h) && !here[h] &&
@@ -32491,18 +32545,16 @@ log('gamemode loaded:',
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
       onehanded:   { name: 'One-handed',   perk: 'riposte' },
-      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
-      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
-      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
-                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave' },
+      archery:     { name: 'Archery',      perk: 'deadeye' },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    unlock: 'dual' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
       block:       { name: 'Block',        perk: 'shieldwall' },
-      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot' },
       heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
-      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
-      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
-                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
+      mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
@@ -32511,7 +32563,7 @@ log('gamemode loaded:',
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
-      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
@@ -32613,28 +32665,28 @@ log('gamemode loaded:',
       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
-      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
+      novice: ['Healing', 'Lesser Ward'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Hallowed Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
       novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Enfeeble', 'Force Bolt'],
       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
-      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
     }
   };
 
@@ -32684,49 +32736,54 @@ log('gamemode loaded:',
     and Apply-Discord's faction_roles): the faction book on J that role owns
     is the membership list.
   */
+  /*
+    Apocalypse and Triumvirate left the collection on 20 December 2026
+    (#9569), and 22 of the 29 spells above went with them. Patrick, 23
+    December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
+    spells move out of the College book into the three lists, picked by name
+    and theme, and are taught only here: their tomes leave the writing desk
+    (game/data/mod-tomes.json) and the dungeon pile with them.
+  */
   var TRADITIONS = {
     volkihar: {
       name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
       tomes: {
-        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
-        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
-        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
         'Black Hand': 'a2725:Skyrim.esm',
-        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
-        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
         'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Boneman': '45b0:Dawnguard.esm',
         'Conjure Mistman': '45b1:Dawnguard.esm',
-        'Conjure Wrathman': '45b2:Dawnguard.esm'
+        'Conjure Wrathman': '45b2:Dawnguard.esm',
+        'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
+        'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     forsworn: {
       name: 'the Forsworn', leader: 'Forsworn Leader',
       tomes: {
-        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
         'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
-        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
-        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
-        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
-        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
-        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
-        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
-        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
-        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
-        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+        'Spider Touch': '2611ef:Odin - Skyrim Magic Overhaul.esp',
+        'Web': '27568f:Odin - Skyrim Magic Overhaul.esp',
+        'Exhume Wolf': '1bf053:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Ursine Familiar': '1afd1e:Odin - Skyrim Magic Overhaul.esp',
+        'Troll\'s Blood': '2611f9:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Strikes': '261202:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Nova': '261211:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     daedric: {
       name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
       tomes: {
-        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
+        'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Shroud': '1afd20:Odin - Skyrim Magic Overhaul.esp'
       }
     }
   };
@@ -32902,6 +32959,14 @@ log('gamemode loaded:',
     study: { perSpell: 5, perRank: 10 },
 
     /*
+      WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
+      Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
+      still, how long nobody can hold them again, how long an enemy's spell
+      holds a person, and how long any spell holds a boss.
+    */
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+
+    /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
       package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
       multiplier is 1 until staff set one on the XP tab of the Esc menu,
@@ -33011,10 +33076,8 @@ log('gamemode loaded:',
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield and Mounted have no
-        value the game sets, so they are not here and take no point yet
-        (waits, in TREE). Backstab, Conjuration and Alteration take points but
-        are not here either: Backstab's is a hit mod (hitMods below),
+        the game, where the client sets them. Backstab, Dual wield and
+        Mounted are in the hits the server works out (hitMods, below).
         Conjuration's is how long a summon lasts, which the server sets
         because it makes every summon (summonLength below, summons.ts), and
         Alteration's is how long its spells hold (spellLength below).
@@ -33184,6 +33247,16 @@ log('gamemode loaded:',
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
         lethalaim          an arrow or a bolt ignores half the armour it hits
+        mountedPerPoint    a point in Mounted is a twentieth more on every
+                           weapon blow from the saddle
+        dualwieldPerPoint  a point in Dual wield is swings a twentieth faster
+                           with a weapon in each hand: the server's pace here,
+                           the swings themselves in thornswood-front.js
+        cleave             a power attack with a two-handed weapon that lands
+                           hits everybody within its reach and a quarter turn
+                           to either side
+        deadeye            a shot from a fully drawn bow, or a crossbow, deals
+                           25% more
       everybody is no perk. Each kind of weapon is good at one thing in
       anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
       critically 20 times in a hundred more often, a mace and a warhammer
@@ -33215,6 +33288,10 @@ log('gamemode loaded:',
       everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
       lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
+      mountedPerPoint: 0.05,
+      dualwieldPerPoint: 0.05,
+      cleave:     { powerSweepAngle: 90 },
+      deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
@@ -35044,14 +35121,17 @@ log('gamemode loaded:',
   }
 
   /**
-    The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods, over what everybody has.
+    The engine's hitMods for this character (#9823): the points in Backstab,
+    Mounted and Dual wield, and the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
     var out = Object.assign({}, TUNING.hitMods.everybody);
-    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    var into = function (skill) { return (s.tree && own(s.tree, skill) && Number(s.tree[skill])) || 0; };
+    var stab = into('backstab'), ride = into('mounted'), both = into('dualwield');
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    if (ride > 0) { out.mountedMult = 1 + TUNING.hitMods.mountedPerPoint * ride; }
+    if (both > 0) { out.dualWieldSpeedMult = 1 + TUNING.hitMods.dualwieldPerPoint * both; }
     var held = perks(s);
     for (var i = 0; i < held.length; i++) {
       var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
@@ -35160,7 +35240,12 @@ log('gamemode loaded:',
   docs/systems/temperature.md and docs/systems/classes/farmer.md.
   Four seasons, 7 real days each, one for the whole province. The first
   time this server counts one, that moment is spring. The count is kept
-  in private/season.json so a restart does not start spring over.
+  in private/season.json so a restart does not start spring over. When
+  staff pick a season on Time and weather, the new count runs from that
+  moment on, and the time before it keeps the season it had: the count
+  in force until then is kept with the moment it stopped (earlier), so a
+  crop's growth and a chest's winter days are never read again against
+  the new count (#10646).
 
   A season shifts an outdoor target. Indoors ignores it. Spring 0,
   summer 4 warmer, autumn 2 colder, winter 6 colder. That shift is
@@ -35340,7 +35425,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
+    return { epoch: now, earlier: [], rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
   }
 
   /* How many degrees winter takes off outdoors. Staff set it on Time and weather. */
@@ -35368,7 +35453,11 @@ log('gamemode loaded:',
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
+    var earlier = (Array.isArray(raw.earlier) ? raw.earlier : []).filter(function (e) {
+      return e && Number.isSafeInteger(e.until) && e.until > 0 && Number.isSafeInteger(e.epoch) && e.epoch > 0;
+    }).map(function (e) { return { until: e.until, epoch: e.epoch }; })
+      .sort(function (a, b) { return a.until - b.until; });
+    return { epoch: epoch, earlier: earlier, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
       winterCold: validCold(raw.winterCold) ? raw.winterCold : -SHIFT.winter };
   }
 
@@ -35381,7 +35470,7 @@ log('gamemode loaded:',
         var row = state.rolls[k];
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, earlier: state.earlier, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -35390,19 +35479,36 @@ log('gamemode loaded:',
   var state = g.__thornswoodSeasonState;
   // A state carried over a reload from before staff could set it.
   if (!validCold(state.winterCold)) { state.winterCold = -SHIFT.winter; }
+  if (!Array.isArray(state.earlier)) { state.earlier = []; }
   // A new server writes its year at once. One whose file did not read keeps
   // it as it is until something rolls (#4529): storeWrite sets it aside then.
   if (!require('fs').existsSync(seasonPath())) { saveState(); }
 
 
+  /* The count in force at t: an earlier one until the moment staff changed
+     it, then the one after (#10646). */
+  function epochAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].epoch; }
+    }
+    return state.epoch;
+  }
+  /* When the count in force at t stops, or Infinity for the one now. */
+  function countEndsAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].until; }
+    }
+    return Infinity;
+  }
+
   function seasonIndex(t) {
-    var elapsed = t - state.epoch;
+    var elapsed = t - epochAt(t);
     if (elapsed < 0) { return 0; }
     return Math.floor(elapsed / WEEK);
   }
 
   function seasonName(t) {
-    if (t < state.epoch) { return 'spring'; }
+    if (t < epochAt(t)) { return 'spring'; }
     return SEASONS[seasonIndex(t) % 4];
   }
 
@@ -35422,15 +35528,16 @@ log('gamemode loaded:',
     var guard = 0;
     while (t < to && guard < 80) {
       guard++;
-      var name, next;
-      if (t < state.epoch) {
+      var name, next, epoch = epochAt(t), stops = countEndsAt(t);
+      if (t < epoch) {
         name = 'spring';
-        next = state.epoch;
+        next = epoch;
       } else {
-        var idx = Math.floor((t - state.epoch) / WEEK);
+        var idx = Math.floor((t - epoch) / WEEK);
         name = SEASONS[idx % 4];
-        next = state.epoch + (idx + 1) * WEEK;
+        next = epoch + (idx + 1) * WEEK;
       }
+      if (stops < next) { next = stops; }
       var end = next < to ? next : to;
       if (end <= t) { t += 1; continue; }
       if (allows(rank, name)) { total += end - t; }
@@ -35668,53 +35775,65 @@ log('gamemode loaded:',
     return hold || 'open';
   }
 
-  function skyScript() {
-    return [
-      '(function(){',
-      '  try {',
-      '    var v = ctx.value;',
-      '    if (!v || typeof v !== "object") { return; }',
-      '    var id = String(v.desc || "");',
-      '    var st = ctx.state;',
-      '    if (!st) { return; }',
-      // The owner state survives a native load in the same client. A freshly
-      // decoded property must apply again even when its sky hasn't changed.
-      '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
-      // A new value with the sky already applied is a new climate under the
-      // same sky (#8984): nothing to force, the sky on screen is that one.
-      // Only the same value decoded afresh, which a native load does, forces
-      // it again.
-      '    var was = st.thornswoodSkyPayload;',
-      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
-      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
-      // Cache the payload only after the native operation completes. Loading
-      // can temporarily make the native weather form unavailable.
-      '    if (!id) {',
-      '      if (!ctx.sp.Weather.releaseOverride) { return; }',
-      '      ctx.sp.Weather.releaseOverride();',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '      return;',
-      '    }',
-      '    var formOf = ' + clientFormOfDesc() + ';',
-      '    var form = formOf(ctx.sp, id);',
-      '    if (!form) { return; }',
-      '    var weather = ctx.sp.Weather.from(form);',
-      '    if (weather && weather.forceActive) {',
-      '      weather.forceActive(true);',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '    }',
-      '  } catch (e) { }',
-      '})();'
-    ].join('\n');
+  // Runs on the owner's client. The world continues while the map is up
+  // (#9497). Keep the latest regional weather for /place, but give the
+  // camera the collection's World Map Weather until that menu closes.
+  function applySky(ctx, idOfDesc) {
+    try {
+      var v = ctx.value, st = ctx.state, sp = ctx.sp;
+      if (!v || typeof v !== 'object' || !st) { return; }
+      var id = String(v.desc || '');
+      var map = globalThis.thornswoodOpenMap;
+      if (map && id) {
+        if (map.desc !== id) {
+          map.skyId = idOfDesc(sp, id);
+          map.desc = map.skyId ? id : '';
+        }
+        if (map.applied) { return; }
+        var defaults = sp.DefaultObjectManager.from(sp.Game.getFormEx(0x31));
+        var form = defaults && defaults.getForm('WMWE');
+        var atlas = form && sp.Weather.from(form);
+        if (!atlas) { return; }
+        atlas.forceActive(true);
+        map.applied = true;
+        // The sky on screen is no longer the cached regional sky. Apply the
+        // newest payload on close even if it is identical to the old one.
+        st.thornswoodSkyId = null;
+        return;
+      }
+
+      // A new climate under the same sky needs no force (#8984). The same
+      // value decoded afresh after a native load does (#6790).
+      var was = st.thornswoodSkyPayload;
+      if (st.thornswoodSkyId === id) {
+        if (was === v) { return; }
+        if (was && (was.climate !== v.climate || was.at !== v.at)) {
+          st.thornswoodSkyPayload = v;
+          return;
+        }
+      }
+      if (!id) {
+        // A worldspace with its own weather also owns its native map.
+        sp.Weather.releaseOverride();
+        if (map) { map.applied = false; map.skyId = 0; map.desc = ''; }
+      } else {
+        var local = idOfDesc(sp, id);
+        var regional = local && sp.Game.getFormEx(local);
+        var weather = regional && sp.Weather.from(regional);
+        if (!weather) { return; }
+        weather.forceActive(true);
+      }
+      // Native forms may be unavailable during a load. Cache success only.
+      st.thornswoodSkyId = id;
+      st.thornswoodSkyPayload = v;
+    } catch (e) { }
   }
 
   try {
     mp.makeProperty(SKY_PROPERTY, {
       isVisibleByOwner: true,
       isVisibleByNeighbors: false,
-      updateOwner: skyScript(),
+      updateOwner: '(' + applySky.toString() + ')(ctx, ' + clientIdOfDesc() + ');',
       updateNeighbor: ''
     });
   } catch (e) { }
@@ -35905,9 +36024,20 @@ log('gamemode loaded:',
     high: HIGH,
     skyAdjust: skyAdjust,
     loading: loading,
+    // The count for all time, as a new server's first start sets it: a
+    // harness sets a year with it. Staff turn the season with turnTo.
     setEpoch: function (ms) {
-      var before=state.epoch;state.epoch=Number(ms)||Date.now();
-      if(!saveState()){state.epoch=before;return false;}return true;
+      var before=state.epoch,earlier=state.earlier;state.epoch=Number(ms)||Date.now();state.earlier=[];
+      if(!saveState()){state.epoch=before;state.earlier=earlier;return false;}return true;
+    },
+    // Staff pick a season on Time and weather: ms is the new count, from
+    // now on. The count until now is kept with the moment it stopped, so
+    // the time before keeps the season it had (#10646).
+    turnTo: function (ms) {
+      var before=state.epoch,now=Date.now(),next=Number(ms)||now;
+      if(next===before)return true;
+      state.earlier.push({until:now,epoch:before});state.epoch=next;
+      if(!saveState()){state.earlier.pop();state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
     staffWeather:staffWeather,
@@ -35917,8 +36047,8 @@ log('gamemode loaded:',
     // When the season at t gives way to the next one. Time before the first
     // count is spring, and that spring runs a whole week from the count.
     turnsAt: function (t) {
-      var idx = t < state.epoch ? 0 : seasonIndex(t);
-      return state.epoch + (idx + 1) * WEEK;
+      var epoch = epochAt(t), idx = t < epoch ? 0 : seasonIndex(t), next = epoch + (idx + 1) * WEEK, stops = countEndsAt(t);
+      return stops < next ? stops : next;
     }
   };
   /*
@@ -39293,6 +39423,18 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return { had: true, saved: true };
   }
 
+  /* A farm given back as it was (#10494), for the property block: '' or the line that says why not. */
+  function restore(profileId, name, was) {
+    var key = String(Number(profileId) || ''), ground = { cell: was.cell, pos: [was.x, was.y, 0] };
+    if (P.has(claims, key) && !lapsed(key)) { return name + ' holds a farm already.'; }
+    var held = claimCovering(ground) || claimTooClose(ground, Number(profileId));
+    if (held) { return held.name + ' holds that ground now.'; }
+    claims[key] = { by: Number(profileId), name: name, at: Date.now(), cell: was.cell, x: was.x, y: was.y };
+    if (saveClaims()) { return ''; }
+    delete claims[key];
+    return 'The farm claims could not be written, so nothing changed.';
+  }
+
   /*
     THE FARMS, FOR STAFF (Staff, People, Claims). staff-people.ts checks who
     asks and writes the log; what is here only reads and changes the farms.
@@ -39404,7 +39546,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp, restore: restore,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
@@ -47991,7 +48133,7 @@ module.exports = {
       roomStations.roomCabbage = roomStation('bcf48:Skyrim.esm', 'cabbage', 448, 2304);
       roomStations.roomPotato = roomStation('bcf47:Skyrim.esm', 'potato', 448, 1792);
       roomStations.roomGourd = roomStation('be3e6:Skyrim.esm', 'gourd', 832, 1792);
-      roomStations.roomCarrot = roomStation('2493d:JKs Skyrim.esp', 'carrot', 832, 2352);
+      roomStations.roomCarrot = roomStation("1503ff:JK's Whiterun's Outskirts.esp", 'carrot', 832, 2352);
       roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
       roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
       roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);
@@ -52325,6 +52467,10 @@ module.exports = {
     the claim it was, so its deed and keys fit again, once the city is free
     and nobody else holds it.
 
+    A CHARACTER DEAD FOR GOOD leaves what they had by the same book (see WHAT
+    A CHARACTER DEAD FOR GOOD LEAVES), with their rows under the event 'death'
+    and lostBook.dead saying whose has been seen to.
+
     A group's coffer is the group's, not its owner's, so it stays where it is
     behind its own lock. Furniture somebody set down stays in the building,
     as it does when any claim ends, and is theirs again with the building.
@@ -52334,14 +52480,17 @@ module.exports = {
   catch (e) { /* made by an earlier load. harmless. */ }
 
   function loadLost() {
-    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, rows: [] };
+    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, dead: {}, rows: [] };
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) { return out; }
     out.seq = Number.isSafeInteger(raw.seq) && raw.seq > 0 ? raw.seq : 0;
     Object.keys(raw.falls || {}).forEach(function (k) {
       if (/^[a-z0-9-]{1,32}$/.test(k) && /^[0-9a-f]{16}$/.test(String(raw.falls[k]))) { out.falls[k] = String(raw.falls[k]); }
     });
+    Object.keys(raw.dead || {}).forEach(function (k) {
+      if (/^[1-9][0-9]{0,15}$/.test(k) && raw.dead[k] && Number(raw.dead[k].at) > 0) { out.dead[k] = raw.dead[k]; }
+    });
     raw.rows.forEach(function (r) {
-      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
+      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm', 'pack'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
         plog('a row of what a fallen city took would not read and is left out:', r && r.n);
         return;
       }
@@ -52504,7 +52653,7 @@ module.exports = {
         var f = farming && farming.farmOf ? farming.farmOf(r.by) : null, here = f && f.cell === r.claim.cell && f.pos[0] === r.claim.x && f.pos[1] === r.claim.y;
         if (farming && (!here || farming.giveUp(r.by).saved)) { r.ended = true; changed = true; }
       }
-      if (!r.told) { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
+      if (!r.told && r.kind !== 'pack') { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
     });
     Object.keys(tell).forEach(function (key) {
       var rows = tell[key], notice = lostNotice(rows);
@@ -52525,11 +52674,151 @@ module.exports = {
         rows.filter(function (r) { return r.unread; }).map(function (r) { return '\n\nNot every chest in ' + r.label + ' could be read, and one that could not was left as it was. Tell staff, who can look.'; }).join('') };
   }
 
-  /* For staff: everything a fallen city took, newest first. */
+  /*
+    WHAT A CHARACTER DEAD FOR GOOD LEAVES (#10494). Patrick, 27 Dec 2026, C on
+    q-10494-falk-8-belongings: "The pack stays where they fell, and the house
+    is free at once, with everything in it for whoever comes first." Every
+    character dead for good, wherever and however.
+
+    The Soul Cairn block (soul-cairn.ts) calls these from its tick, before it
+    takes anybody there: deathTakes for each dead profile, deathReturns for
+    one an admin brought back. lostBook.dead[profile] is { at, n, ref, cell,
+    pos, packed } once their claims have ended: ref is the knapsack their pack
+    goes into, and packed is said when it is in it.
+
+    Their buildings, storage and farm end in the write that puts them on the
+    book, chests and all left as they are. A faction's base is the faction's
+    and stays, and passes to its next Leader. The pack goes into a knapsack
+    standing where they fell, open to anybody: the engine sets both packs in
+    one call and saves them together, and DEAD_MARK goes on the character in
+    the same turn, so a start after a stop knows from the character itself
+    whether the pack has left it.
+
+    Brought back, they get what is still in the knapsack, and each claim that
+    nobody else has made since.
+  */
+  var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
+  try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by an earlier load. harmless. */ }
+
+  function characterOf(pid) {
+    try { return (mp.getActorsByProfileId(pid) || [])[0] || 0; }
+    catch (e) { plog('could not find the character of profile', pid + ':', e); return 0; }
+  }
+  /*
+    The rule began on a server that had dead characters already: whoever was
+    dead before it keeps what they have. Once, and only from a list that has
+    been read.
+  */
+  function deadBefore(pids) {
+    if (steps.deadLeave) { return true; }
+    steps.deadLeave = Date.now();
+    pids.forEach(function (pid) { lostBook.dead[pid] = { at: steps.deadLeave, packed: true, before: true }; });
+    if (save(true)) { return true; }
+    delete steps.deadLeave;
+    lostBook.dead = {};
+    return false;
+  }
+  function deathTakes(pid, where) {
+    pid = Number(pid);
+    if (!lostBook.dead[pid] && !deathClaims(pid, where)) { return false; }
+    return lostBook.dead[pid].packed === true || deathPack(pid);
+  }
+  function deathClaims(pid, where) {
+    var actor = characterOf(pid), now = Date.now(), before = { claims: claims, storage: storage, arrears: arrears, lostBook: lostBook };
+    if (!actor || !where) { return false; }
+    var who = personName(actor), rows = [];
+    var held = heldInside(function () { return true; }).filter(function (h) { return Number(h.claim.by) === pid && !h.claim.faction; });
+    var draft = JSON.parse(JSON.stringify(before));
+    held.forEach(function (h) {
+      rows.push({ n: ++draft.lostBook.seq, event: 'death', name: '', at: now, by: pid, who: who, kind: h.kind, id: h.id, label: h.label,
+                  claim: JSON.parse(JSON.stringify(h.claim)), chests: [], told: true });
+    });
+    draft.lostBook.rows = draft.lostBook.rows.concat(rows);
+    draft.lostBook.dead[pid] = { at: now, n: ++draft.lostBook.seq, cell: where.desc, pos: where.pos.slice(), ref: 0, packed: false };
+    claims = draft.claims; storage = draft.storage; arrears = draft.arrears; lostBook = draft.lostBook;
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { keepOwed(r.id, claims[r.id], now); delete claims[r.id]; }
+      if (r.kind === 'storage') { delete storage[r.id]; }
+    });
+    if (!save(true)) {
+      claims = before.claims; storage = before.storage; arrears = before.arrears; lostBook = before.lostBook;
+      return false;
+    }
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { claimEnded(r.id); }
+      if (r.kind === 'storage') { turnLock(r.id, false); }
+    });
+    plog(who, 'is dead for good:', rows.length, 'claim(s) are free');
+    finishTaking();
+    pushAll();
+    return true;
+  }
+  function deathPack(pid) {
+    var d = lostBook.dead[pid], actor = characterOf(pid), entries, base, before;
+    if (!actor) { return false; }
+    try {
+      if (Number(mp.get(actor, DEAD_MARK) || 0) >= d.n) { return packLeft(pid, d); }
+      entries = lyingIn(actor);
+      if (!entries) { return false; }
+      if (!entries.length) { return packLeft(pid, d); }
+      if (!refStands(d.ref, KNAPSACK, d.cell)) {
+        base = placedBase(KNAPSACK);
+        if (!base) { plog('the knapsack for what the dead carry is not in the load order'); return false; }
+        before = d.ref;
+        d.ref = mp.place(base) >>> 0;
+        mp.set(d.ref, 'locationalData', { cellOrWorldDesc: d.cell, pos: d.pos.slice(), rot: [0, 0, 0] });
+        // The knapsack is on the book before anything is in it.
+        if (!save(true)) { refCall('Delete', d.ref, []); d.ref = before; return false; }
+      }
+      entries.forEach(function (e) { delete e.worn; delete e.wornLeft; });
+      if (mp.setInventoriesTogether(actor, { entries: [] }, d.ref, { entries: entries }) !== true) { return false; }
+      mp.set(actor, DEAD_MARK, d.n);
+    } catch (e) { plog('what profile', pid, 'carried could not be left where they fell:', e); return false; }
+    lostBook.rows.push({ n: d.n, event: 'death', name: '', at: d.at, by: pid, who: personName(actor), kind: 'pack', id: String(pid), label: 'What they carried',
+      claim: { cell: d.cell }, told: true, chests: [{ desc: '', name: 'Knapsack', done: true, items: entries.map(function (e) { return { name: itemName(e), count: Number(e.count) }; }) }] });
+    plog('what profile', pid, 'carried lies where they fell, in', d.ref.toString(16));
+    return packLeft(pid, d);
+  }
+  function packLeft(pid, d) {
+    d.packed = true;
+    if (save(true)) { return true; }
+    d.packed = false;
+    lostBook.rows = lostBook.rows.filter(function (r) { return r.n !== d.n; });
+    return false;
+  }
+  function deathReturns(pid) {
+    pid = Number(pid);
+    var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
+    if (!d) { return true; }
+    if (!actor) { return false; }
+    if (!d.before && refStands(d.ref, KNAPSACK, d.cell)) {
+      try {
+        left = lyingIn(d.ref); mine = lyingIn(actor);
+        if (!left || !mine) { return false; }
+        if (left.length && mp.setInventoriesTogether(d.ref, { entries: [] }, actor, { entries: mine.concat(left) }) !== true) { return false; }
+        refCall('Delete', d.ref, []);
+      } catch (e) { plog('what profile', pid, 'left could not be given back:', e); return false; }
+    }
+    var back = [], gone = [];
+    delete lostBook.dead[pid];
+    if (!save(true)) { lostBook.dead[pid] = d; return false; }
+    lostBook.rows.forEach(function (r) {
+      if (r.event !== 'death' || r.by !== pid || r.returned || r.kind === 'pack' || r.at < d.at) { return; }
+      (staffReturnLost(String(r.n), me).ok ? back : gone).push(r.label);
+    });
+    plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
+    if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
+    return true;
+  }
+  function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
+  function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
+
+  /* For staff: everything a fallen city took or the dead left, newest first. */
   function staffLost() {
     return lostBook.rows.map(function (r) {
       var things = r.chests.reduce(function (n, c) { return n + c.items.reduce(function (m, i) { return m + i.count; }, 0); }, 0);
-      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
+      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, died: r.event === 'death', hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
                at: r.at, things: things, unread: r.unread === true, given: r.given || null, returned: r.returned || null };
     }).reverse();
   }
@@ -52539,6 +52828,7 @@ module.exports = {
   function staffGiveLost(id, me) {
     var r = lostRow(id), key = r && String(r.by), had = r && owing[key] ? owing[key].slice() : null;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
+    if (r.event === 'death') { return { ok: false, said: 'It lies where they fell, for whoever finds it.' }; }
     if (r.given) { return { ok: false, said: 'Those were given back already, by ' + r.given.name + '.' }; }
     var all = r.chests.reduce(function (out, c) { return out.concat(c.entries || []); }, []);
     if (!all.length) { return { ok: false, said: 'Nothing was in it.' }; }
@@ -52559,21 +52849,30 @@ module.exports = {
     }
     return { ok: true, said: 'It goes into ' + r.who + '\'s pack' + (onlineActorOf(r.by) ? ' now.' : ' when they are next in the world.'), who: r.by, whoName: r.who, note: 'what was in ' + r.label };
   }
+  function farmBack(r, me, now) {
+    var farm = g.__thornswoodFarming, why = farm && farm.restore ? farm.restore(r.by, r.who, r.claim) : 'Farming is not running on this server.';
+    if (why) { return { ok: false, said: why }; }
+    r.returned = { at: now, by: me.pid, name: me.name };
+    if (!save(true)) { delete r.returned; plog('the farm of profile', r.by, 'went back, and the register could not say so'); }
+    tellPid(r.by, 'Your farm is yours again.');
+    return { ok: true, said: 'The farm is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: 'the farm' };
+  }
   /* The place goes back as the claim it was: its deed and keys fit again. */
   function staffReturnLost(id, me) {
     var r = lostRow(id), now = Date.now(), c, taken;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
     if (r.returned) { return { ok: false, said: 'It was given back already, by ' + r.returned.name + '.' }; }
-    if (r.kind === 'farm') { return { ok: false, said: 'They can claim the farm again at one of its crops.' }; }
-    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : null);
+    if (r.kind === 'pack' || lostBook.dead[r.by]) { return { ok: false, said: 'Their character is dead for good. An admin undoes that, and what nobody has claimed since goes back with it.' }; }
+    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : r.kind === 'farm' ? [r.claim.x, r.claim.y, 0] : null);
     if (shut) { return { ok: false, said: shut }; }
+    if (r.kind === 'farm') { return farmBack(r, me, now); }
     taken = r.kind === 'property' ? holderOf(r.id) : storageHolder(r.id) || holderOf(r.claim.cell);
     if (taken) { return { ok: false, said: taken.name + ' holds it now.' }; }
     if (r.kind === 'storage' && storageHeldBy(r.by).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: r.who + ' has storage already.' }; }
     c = Object.assign({}, JSON.parse(JSON.stringify(r.claim)), { touched: now });
     if (r.kind === 'property') {
-      // Staff gave it, so it is not the one property they claim themselves.
-      c.granted = { by: me.pid, name: me.name, at: now };
+      // Staff gave it, so it is not the one property they claim themselves. An undone death leaves it as it was.
+      if (me.pid) { c.granted = { by: me.pid, name: me.name, at: now }; }
       c.upkeep = { until: now + UPKEEP_WEEK_MS };
       if (c.rent) { c.rent.owed = 0; c.rent.since = now; }
       claims[r.id] = c;
@@ -52586,7 +52885,7 @@ module.exports = {
     }
     if (r.kind === 'property') { hallMoved(r.id); } else { turnLock(r.id, true); }
     pushAll();
-    tellPid(r.by, 'Staff gave you back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
+    tellPid(r.by, 'You have back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
     return { ok: true, said: r.label + ' is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: r.label };
   }
 
@@ -53246,6 +53545,7 @@ module.exports = {
     // What they had in a city that fell (#10494) has nobody to go back to.
     var lostLeft = lostBook.rows.filter(function (r) { return !mine(r.by); });
     if (lostLeft.length !== lostBook.rows.length) { c.lost = lostBook.rows.length - lostLeft.length; lostBook.rows = lostLeft; reg = true; }
+    Object.keys(lostBook.dead).forEach(function (pid) { if (mine(pid)) { delete lostBook.dead[pid]; reg = true; } });
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
       if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
@@ -53358,6 +53658,8 @@ module.exports = {
     storage: function () { return storage; }, storageHouse: storageHouse,
     emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
+    // And what the dead for good leave, for the Soul Cairn block.
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
     eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
@@ -53405,9 +53707,12 @@ module.exports = {
   THE BUILDING. The embassy roll names a warehouse in Solitude
   ("The Empire wanted the province and got a warehouse. This is that
   warehouse") and names none. EMBASSY_BUILDING is the answer suggested on
-  #1390, the Abandoned Warehouse: the one warehouse in Solitude that is
-  neither a shop nor a Free Skyrim Trading Company warehouse.
-  If Patrick names another building, that one line changes. The property block uses ordinary saved ownership there (#7071); the embassy
+  #1390, the Abandoned Warehouse, came from The Great City of Solitude,
+  which left the collection on 20 December 2026 (#9569), and Skyrim's own
+  Solitude has no free warehouse. Patrick, 23 December 2026, on his page
+  (q-9569-embassy-building, A): Proudspire Manor, the one house inside
+  Solitude's walls nobody lives in, claimed like any other house. The
+  property block uses ordinary saved ownership there (#7071); the embassy
   identity does not manufacture a claim after a reset. It is not a hold:
   nothing here makes a box, a board, a ledger or a mint, and Solitude's box
   and board stay Haafingar's.
@@ -53459,8 +53764,8 @@ module.exports = {
   var ROLL_MOST = 20;     // embassy.md: 20 persons in service, no more
   var ARMED_MOST = 6;     // embassy.md: of those, 6 may be marked armed
 
-  // The Abandoned Warehouse in Solitude, the answer suggested on #1390.
-  var EMBASSY_BUILDING = 'e48e:The Great City of Solitude.esp';
+  // Proudspire Manor in Solitude, Patrick's page answer of 23 December 2026.
+  var EMBASSY_BUILDING = '16a06:Skyrim.esm';
 
   var ROLL_NAME = { embassy: 'the embassy roll', remnant: 'the Thalmor remnant roll' };
 
@@ -55649,19 +55954,6 @@ module.exports = {
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
-  var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  /*
-    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
-    to, which is the room of the person who opens it, save where Skyrim
-    stands a place's chest out in a worldspace: Kilkreath's end chest
-    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
-    through Kilkreath Temple's second door (27eee to 27eef), so it took
-    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
-    chest names its room here, and pays that room's tier and its rest like
-    any chest inside it; another chest of the same base out in the world
-    still pays nothing.
-  */
-  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -55795,19 +56087,15 @@ module.exports = {
     '4401b:skyrim.esm': 2,
     '4624f:skyrim.esm': 3,
     '4b8fb:skyrim.esm': 1,
-    '4bbac:skyrimsewers.esp': 1,
     '52feb:skyrim.esm': 2,
     '54226:skyrim.esm': 1,
     '55215:skyrim.esm': 2,
     '58b4d:skyrim.esm': 2,
-    '5900:arena - markarth side.esp': 2,
     '59398:skyrim.esm': 2,
     '597d4:skyrim.esm': 2,
     '5a01a:skyrim.esm': 1,
     '5b88b:skyrim.esm': 1,
-    '5e1f9:skyrimsewers.esp': 1,
     '5eab:dawnguard.esm': 1,
-    '5f496:skyrimsewers.esp': 1,
     '5f536:skyrim.esm': 1,
     '6429:dawnguard.esm': 2,
     '67f2a:skyrim.esm': 2,
@@ -55859,6 +56147,22 @@ module.exports = {
     carries it (#2873).
   */
   var TIER_PLACES = TIER_DOC.places || [];
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's end chest out in a worldspace: Kilkreath's (f8b48, a
+    TreasDraugrChestBoss) is in Tamriel, 1,374 units from the Ruins door
+    (465a1) the Catacombs are reached through, so it took Tamriel's tier,
+    which is none, and paid nothing (Dev, 9 Dec). The tier table names each
+    such chest and its room (endChest), and it pays that room's tier and its
+    rest like any chest inside it; another chest of the same base out in the
+    world still pays nothing. Kilkreath's room is the Catacombs, where its
+    boss stands (#8635). Each tier copy holds an end chest of its own.
+  */
+  var CHEST_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    if (place.endChest) CHEST_ROOMS[String(place.endChest.ref).toLowerCase()] = String(place.endChest.room).toLowerCase();
+  });
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
@@ -56070,7 +56374,6 @@ module.exports = {
       { desc: '9e2ac:Skyrim.esm', name: 'Spell Tome: Fury' },
       { desc: '9e2a7:Skyrim.esm', name: 'Spell Tome: Candlelight' },
       { desc: 'ff7d1:Skyrim.esm', name: 'Spell Tome: Clairvoyance' },
-      { desc: '2611ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Spider Touch' },
       { desc: '3c518:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Feet of Notorgo' },
       { desc: '199c43:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Mace' },
       { desc: '199c44:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound War Axe' },
@@ -56096,7 +56399,6 @@ module.exports = {
       { desc: '3db25:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Grasp' },
       { desc: '26b445:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Taldam\'s Scorcher' },
       { desc: '2611ff:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Daybreak' },
-      { desc: '2611f9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Troll\'s Blood' },
       { desc: '27568b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Alter Body' },
       { desc: '298e2b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ease Burden' },
       { desc: 'dd9e9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Gonar\'s Greed' },
@@ -56107,7 +56409,6 @@ module.exports = {
       { desc: '199c45:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Greatsword' },
       { desc: '199c46:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Warhammer' },
       { desc: '1afd16:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Life' },
-      { desc: '1bf053:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Exhume Wolf' },
       { desc: '2c16a3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hush' },
       { desc: '21a2f7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Simulacrum' },
       { desc: '2cb8c4:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Tevral\'s Sensor' }
@@ -56143,9 +56444,7 @@ module.exports = {
       { desc: '3e090:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ice Shards' },
       { desc: '26b449:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shocking Strikes' },
       { desc: '2a3055:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Stormhand' },
-      { desc: '3eb82:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Destroy Living' },
       { desc: '261203:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hallowed Strikes' },
-      { desc: '261202:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Strikes' },
       { desc: '261206:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rilm\'s Cure' },
       { desc: '1cc707:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Solar Rune' },
       { desc: '1cc6ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sunhand' },
@@ -56161,12 +56460,9 @@ module.exports = {
       { desc: '298e2c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Orc Strength' },
       { desc: '27f8ce:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Resist Elements' },
       { desc: '275692:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Vulnerability' },
-      { desc: '27568f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Web' },
       { desc: '1afd1d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Feline Familiar' },
-      { desc: 'd4351:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Gloom Wraith' },
       { desc: '1afd21:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Sanctified Wraith' },
       { desc: '1afd17:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Armor' },
-      { desc: '1afd1f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Harvest' },
       { desc: '233856:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Calming Rune' },
       { desc: '23897e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Discordant Wail' },
       { desc: '2c67b9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Weakness' },
@@ -56199,11 +56495,9 @@ module.exports = {
       { desc: '26b44f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wildfire' },
       { desc: '26120e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Accelerated Decay' },
       { desc: '3eb90:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Circle of Ash' },
-      { desc: '261204:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Energy Leech' },
       { desc: '1cc6eb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiant Beam' },
       { desc: '261215:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiate Energies' },
       { desc: '261207:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Sanctuary' },
-      { desc: '261205:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Strength Leech' },
       { desc: '261216:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sun Storm' },
       { desc: '1b82c3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daynar\'s Relief' },
       { desc: '275696:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dazzling Flash' },
@@ -56213,18 +56507,13 @@ module.exports = {
       { desc: '1b82bf:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Greater Haste' },
       { desc: '3c51c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ocato\'s Spell Trigger' },
       { desc: '3c51d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Selyn\'s Mist Slippers' },
-      { desc: '1afd22:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Dread Shade' },
-      { desc: '1afd1b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Houndmaster' },
-      { desc: '1afd1e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Ursine Familiar' },
       { desc: '1afd18:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Power' },
-      { desc: '1afd20:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Shroud' },
       { desc: '17b5d9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bravery' },
       { desc: '22452f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Cloak Other' },
       { desc: '23897f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dirge' },
       { desc: '2cb8ca:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Spirit' },
       { desc: '27569e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purge Magic' },
       { desc: '17b5d7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rage' },
-      { desc: '21a2f8:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Legion' },
       { desc: '21f416:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wizard Rend' }
     ],
     master: [
@@ -56246,14 +56535,11 @@ module.exports = {
       { desc: '26b452:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Black Winter' },
       { desc: '26b451:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Flame Tempest' },
       { desc: '26b453:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Fury' },
-      { desc: '261211:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Nova' },
       { desc: '261217:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purifying Dawn' },
       { desc: '261214:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Splendor' },
       { desc: '89704:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mass Haste' },
-      { desc: '1afd1c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daedric Thrall' },
       { desc: '238980:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Death Howl' },
-      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' },
-      { desc: '3e615:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Weave' }
+      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' }
     ]
   };
 
@@ -57095,7 +57381,6 @@ module.exports = {
     var resting=g.__thornswoodDungeonRest;
     if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
       var banditId = idOf(PINEWATCH_BANDIT);
@@ -58323,6 +58608,37 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return waysBack[lower(doorDesc)] || 0;
   }
 
+  /* A door that is a way out of a tiered place only, from the same table. */
+  function onlyOut(doorDesc) {
+    return ((loot() || {}).TIER_PLACES || []).some(function (p) {
+      return Object.keys(p.waysOut || {}).some(function (d) { return lower(d) === lower(doorDesc); });
+    });
+  }
+
+  /*
+    Where staff who go to a dungeon stand: outside, in front of its door, at
+    the spot the game puts whoever walks out of it (teleport.ts, doorAt).
+    rooms is every room of it. Of several ways in, one in Skyrim or on
+    Solstheim comes first, then one in another open world, then one in the
+    building before it, and in each of those a door that asks for a tier.
+    null when no door of it can be stood at.
+  */
+  function frontOf(rooms) {
+    var look = g.__thornswoodLookups, p = prop(), best = null;
+    if (!look || !look.doorAt) return null;
+    Object.keys(rooms).sort().forEach(function (room) {
+      doorsIntoCell(room).forEach(function (door) {
+        if (p && p.wayOut && p.wayOut(door) || onlyOut(door)) return;
+        var at = look.doorAt(door);
+        if (!at || at.none || rooms[lower(at.desc)]) return;
+        var far = !WORLDSPACES.has(at.desc) ? 4 : ownWorldOf(at.desc) && lower(at.desc) !== '800:dragonborn.esm' ? 2 : 0;
+        var turn = far + (wayInOf(door) ? 0 : 1);
+        if (!best || turn < best.turn) best = { turn: turn, spot: { desc: at.desc, pos: at.pos, rot: at.rot } };
+      });
+    });
+    return best && best.spot;
+  }
+
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
@@ -58944,7 +59260,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
@@ -69967,6 +70283,9 @@ return module.exports;
       // How long this character's Alteration spells hold (#9823), for the
       // front plugin to give your own machine (setCastDurationSchool).
       spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
+      // How many times faster a weapon in each hand swings (Dual wield's points,
+      // #9823), for the front plugin to play and the server to allow.
+      swingSpeed: P.hitModsOf(s).dualWieldSpeedMult || 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -70593,9 +70912,9 @@ return module.exports;
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
-      // And what the tree's perks do to a hit (#9823): Backstab's points,
-      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
-      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // And what the tree's perks do to a hit (#9823), with the points in
+      // Backstab, Mounted and Dual wield, which the engine works into the
+      // hits it works out (hitMods, skymp #445). In memory only,
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
@@ -74678,9 +74997,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return true;
   }
 
+  /* A blow with bare hands. A werewolf's claws and a vampire lord's are not. */
+  function fist(by, source) { return source === FISTS && lineOf(by).pieces < RULES.big; }
+
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
-  function balance(target, by, kind, info, kills) {
+  function balance(target, by, source, kind, info, kills) {
     if (info.spell) { return; }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
@@ -74692,7 +75014,11 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       if (beast === 'giant' || beast === 'mammoth') { throwDown(target, by); return; }
       if (beast === 'bear' || (beast === 'troll' && info.power)) { stagger(target, by, '(' + beast + ')'); return; }
     }
+    var perks = g.__thornswoodPerks;
+    // Charge and Iron Fist, the tree's (#9823).
+    if (info.gallop && perks.holds(by, 'charge')) { throwDown(target, by); return; }
     if (info.bash) { stagger(target, by, '(a bash)'); }
+    else if (info.power && fist(by, source) && perks.holds(by, 'ironfist')) { stagger(target, by, '(Iron Fist)'); }
     else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
   }
 
@@ -74751,9 +75077,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var kills = lands >= info.health;
 
     if (onPerson && lands > 0) {
-      // A werewolf's claws and a vampire lord's are not fists.
-      var fists = byPerson && source === FISTS && !info.bash && lineOf(by).pieces < RULES.big;
-      ST.last[target] = { by: by, fists: fists, at: now() };
+      ST.last[target] = { by: by, fists: byPerson && !info.bash && fist(by, source), at: now() };
     }
     if (onPerson && byPerson) {
       ST.fights[target] = { with: by, at: now() };
@@ -74766,7 +75090,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     }
     if (onPerson && !byPerson && info.blocked) { noteHelp(by, target); }
 
-    balance(target, by, kind, info, kills);
+    balance(target, by, source, kind, info, kills);
     return add;
   }
 
@@ -81262,12 +81586,15 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     try { http = require('http'); } catch (e) { return; }
     var body = JSON.stringify(payload);
     var req = http.request({
-      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', timeout: 2000,
+      // A command can hold this turn past the relay's idle limit. Node
+      // can still offer a closed positions socket until the turn ends
+      // (#10713). Start the timeout on connect and never replay a POST.
+      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', agent: false,
       headers: { 'content-type': 'application/json',
                  'content-length': Buffer.byteLength(body) }
     }, function () { });
-    req.on('error', function () { });
-    req.on('timeout', function () { req.destroy(); });
+    req.on('error', function (e) { log('relay write failed', path, e.code || 'error'); });
+    req.setTimeout(2000, function () { req.destroy(); });
     req.end(body);
   }
 
@@ -81622,12 +81949,10 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     // Staff travel only (#9175). REALMS is also the list of places a
     // sentence can send someone to. These destinations have no such rule.
     // The two player markers are DLC2BlackBook01PlayerStartMarker and
-    // DLC1VQ08PlayerQuickStartMarkerRef. The arena lobby door points back
-    // at 23e6 on the fighting floor. Read their winning DATA and XTEL.
+    // DLC1VQ08PlayerQuickStartMarkerRef. Read their winning DATA.
     var visits = [
       { key: 'apocrypha', name: 'Apocrypha', desc: '1c0b2:Dragonborn.esm', marker: '16e2e:Dragonborn.esm' },
-      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' },
-      { key: 'solitude arena floor', name: 'Solitude Arena floor', desc: '1a654:Solitude Arena.esp', door: '16f0:Solitude Arena.esp' }
+      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' }
     ];
     // The realms only a quest carries somebody into (#9767).
     var destinations = REALMS.concat(visits);
@@ -85822,10 +86147,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   who caused it, which of the five, seconds, the spell,
                   enchantment or weapon). A handler changes the seconds by
                   writing the target's spellHoldSeconds; what it answers is
-                  not read. Nothing here hears it.
+                  not read. mp.onSpellHold is in the spell holds block.
     onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
                   #10535): (holder, caster, spell, how much was stopped, how
-                  much is left). It cannot refuse; nothing here hears it.
+                  much is left). It cannot refuse; mp.onWardHit is in the
+                  spell holds block.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -90879,7 +91205,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
     drink of clean water did nothing because the meters were paused there
     since #7954). Dev keeps them paused by default; either server's
-    thornswoodPauseSurvival setting overrides the default.
+    thornswoodPauseSurvival setting overrides the default, and what staff
+    chose on Staff, Rules, Needs overrides both (setPaused, from the server
+    menu's own settings file, #10731).
   */
   var SURVIVAL_PAUSED = false;
   try {
@@ -91215,11 +91543,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       /*
         THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
         nightUntil on the game's hour, the same cut the front plugin used on
-        GameHour (#841). The engine's TimeService paints every sky from UTC
-        plus the client setting hoursOffset, which the launcher writes as 0
-        (AutoJoin.cs), so the hour of the sky everybody sees is the UTC hour,
-        and the server reads it off its own clock (nightNow) rather than
-        taking the night bit of a /place line, which anybody can type as 0.
+        GameHour (#841). The engine's TimeService paints every sky from the
+        realm clock the server sends as the game connects, plus the client
+        setting hoursOffset, which the launcher writes as 0 (AutoJoin.cs).
+        That clock is UTC until staff set the hour or the rate on Time and
+        weather (#9741), so the server reads the game's own time off it
+        (gameNowMs, mp.getRealmClock) rather than off the UTC hour (#10645),
+        and rather than taking the night bit of a /place line, which anybody
+        can type as 0.
       */
       nightFrom: 20,
       nightUntil: 6,
@@ -91232,8 +91563,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         in docs/DECIDED.md as "A blizzard or heavy storm makes travel 15%
         slower and adds cold or wet; the right gear protects."
 
-        SpeedMult is 100 on everybody, so 15 off it is 15 per cent of a
-        walk. A storm is the s mark Build-WeatherTable.js puts on a rainy or
+        A storm takes 15 off a walking speed of 100. A horse gets the
+        storm's share alone through mountStorm (#8843). A storm is the
+        s mark Build-WeatherTable.js puts on a rainy or
         snowy weather that its record names a storm. It stops at a roof, the
         same as every other line here. The cold and the wet are what the snow,
         rain and wind lines above already cost, and clothing is what pulls
@@ -91931,6 +92263,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // number is no weather: it says nothing without the load order it was
       // read under, and the next /place or tick names the sky again.
       sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
+      // Compare the last value sent to the rider even on a same-clock settle.
+      mountStorm: typeof v.mountStorm === 'number' ? v.mountStorm : null,
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -91994,6 +92328,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    n.mountStorm = mountStorm(actorId, n);
     heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); }
     catch (e) {
@@ -92230,7 +92565,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
     // Saved before anything leans on it (#5999): a write the engine refuses
     // goes up from here, with the time still unbanked and nothing said.
-    if (projected.changed) { write(actorId, projected.needs); }
+    // Older records lack the horse's share. An exemption can also end
+    // before any time has passed on the meters (#8843).
+    if (projected.changed || n.mountStorm !== mountStorm(actorId, n)) {
+      write(actorId, projected.needs);
+    }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -93607,6 +93946,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return !!(row && row.s);
   }
 
+  // Only the weather slows the horse. The owner's other speed changes
+  // stay on the person, and the needs record stays private (#8843).
+  function mountStorm(actorId, n) {
+    return stormy(n) && !ignoresNeeds(actorId) && !inCreation(actorId) ? NEEDS.weather.storm : 0;
+  }
+
   function weathered(actorId, n) {
     var off = exposure(n, shelterOf(actorId));
     if (!(off < 0) || !wovenWorn(actorId)) { return off; }
@@ -94326,8 +94671,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     of the water's 8, and a night bit of 0 took the night's cold off. Each is
     a fact the server holds:
 
-    - the night is the hour of the sky, which the engine paints from UTC
-      (NEEDS.weather.nightFrom says how), and the server has the same clock;
+    - the night is the hour of the sky, which the engine paints from the
+      realm clock (NEEDS.weather.nightFrom says how), and the server holds
+      that clock (gameNowMs);
     - the snow underfoot is the land's texture where somebody stands, which
       is in the LAND records of the load order, the same material the
       client asks the game for (GROUND.snow, Build-GroundTable.js);
@@ -94344,6 +94690,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
+  /* The game's time now, on the realm clock the sky is painted from. An
+     engine without getRealmClock paints the sky from UTC. */
+  function gameNowMs() {
+    if (typeof mp !== 'undefined' && mp && typeof mp.getRealmClock === 'function') {
+      return Number(mp.getRealmClock().gameMs);
+    }
+    return Date.now();
+  }
   function nightNow(now) {
     var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
     var hour = ms / HOUR_MS;
@@ -94507,7 +94861,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var inside = indoorsHere(at);
     var high = heightHere(at);
     var kind = placeHere(at, n.place);
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
@@ -94542,7 +94896,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // The client's id is this load order's; what is kept is the weather's
     // plugin and its number in it (#9874).
     var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
     kind = placeHere(at, kind);
@@ -95264,6 +95618,28 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     } catch (e) { }
   }
 
+  /*
+    THE PAUSE, SWITCHED WHILE THE SERVER RUNS (#10731). The server menu settles
+    everybody in the world first, so the time up to now is banked under the old
+    answer, then calls setPaused, then pauseSaid for each of them: their record
+    says which it is, so the clocks start from now and the bar draws it. A
+    record written while paused and read after counts from its next settle, the
+    same as over a restart (projectNeeds).
+  */
+  function setPaused(on) {
+    if (SURVIVAL_PAUSED === !!on) { return; }
+    SURVIVAL_PAUSED = !!on;
+    nlog('hunger, thirst and rest', SURVIVAL_PAUSED ? 'are paused' : 'count again');
+  }
+  function pauseSaid(actorId) {
+    var n = read(actorId);
+    if (!n || n.survivalPaused === SURVIVAL_PAUSED) { return; }
+    n.survivalPaused = SURVIVAL_PAUSED;
+    // read() drops this one, and without it the bars come up during creation.
+    if (inCreation(actorId)) { n.creating = true; }
+    write(actorId, n);
+  }
+
   function crossed(actorId, was, n) {
     var say = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
@@ -95660,6 +96036,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '      try { ctx.sp.browser.executeJavaScript("(function(){try{var d=document.getElementById(\'ts-hud\');if(d&&d.parentNode){d.parentNode.removeChild(d);}}catch(e){}})();"); } catch (e) { }',
       '      return;',
       '    }',
+      /*
+        WHICH PAGE THE BARS ARE ON (#10721), from the front plugin: 0 while no
+        page is up for the world, and a new number for each one that is. It is
+        in the signature, so what was drawn on a page that has gone is not
+        taken for drawn on this one. See thornswoodHudPage in
+        thornswood-front.js.
+      */
+      '    var page = globalThis.thornswoodHudPage;',
+      '    if (page === 0) { return; }',
       // Rounded, because the raw numbers move every frame and the screen does
       // not. This is the whole of what stops a per-frame redraw.
       '    var food = Math.round(Number(v.food));',
@@ -95725,7 +96110,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = page + "|" + (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -96277,6 +96662,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
+    paused: function () { return SURVIVAL_PAUSED; }, setPaused: setPaused, pauseSaid: pauseSaid,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
@@ -99516,11 +99902,12 @@ module.exports = {
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -99530,7 +99917,9 @@ module.exports = {
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -99541,6 +99930,7 @@ module.exports = {
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',
@@ -104204,7 +104594,8 @@ module.exports = {
     Written out of Audit-ModMenus.js on 28 September against the shipping
     load order: 31 + 40 + 98 + 6 + 1 = 176. Atlas Map Markers' 98 came out
     with it (#3649): 31 + 40 + 6 + 1 = 78. Apocalypse's 31 left with that
-    mod on 20 December (#9569): 40 + 6 + 1 = 47.
+    mod on 20 December (#9569): 40 + 6 + 1 = 47. Skyrim Unbound's 6 left
+    the same day: 40 + 1 = 41.
   */
   var MOD_GLOBALS = {
     'AHZmoreHUD.esp': {
@@ -104225,10 +104616,6 @@ module.exports = {
       AHZShowInventoryCountWithZero: 0x25831, AHZShowTargetWeight: 0x155dd, AHZShowVW: 0x19112,
       AHZShowWeightClass: 0x11aa2, AHZSideWidgetScale: 0x1b15c, AHZSideWidgetXPercent: 0xdf61,
       AHZSideWidgetYPercent: 0xdf60, AHZToggleState: 0x14b17
-    },
-    'Skyrim Unbound.esp': {
-      DelayDragonLevel1: 0x1209c, DelayDragonLevel2: 0x1209d, DelayDragonMax: 0xfae4,
-      DelayDragonMin: 0xfae3, UnlockShouts: 0x1209b, WhiterunThanePrerequisite: 0xb8eb5e
     },
     'chfshVariousActions.esp': {
       chfshVAMenuHotkey: 0x539c
@@ -107525,7 +107912,8 @@ module.exports = {
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
           tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
-                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
+                    'where it is taken now if it is in the world; their account can make a new one. ' +
+                    'What it carried stays where it fell, and its home is free for anybody to claim. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
           // The Soul Cairn block's next tick takes them there (#7475).
         });
@@ -107598,7 +107986,7 @@ module.exports = {
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
       tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
-                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
+                'back where it was before the Soul Cairn, with what is left of its pack and every claim nobody has made since. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -107980,7 +108368,7 @@ module.exports = {
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
-    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
+    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow, pkRead: function () { return bansRead.written || 0; },
     state: state, REFUSED: REFUSED, WORDS: WORDS_STAFF
   };
   log('staff commands ready: ' + WORDS_STAFF.join(', ') + ', and ' + AIMED.join(', ') +
@@ -108033,6 +108421,12 @@ module.exports = {
 //   something that does not ask refuseMove: the log says where it stood, once,
 //   and nothing moves it, so the cause is found and fixed there.
 //
+// WHAT THEY LEAVE (#10494, Patrick, 27 Dec 2026): what they carried stays
+// where they fell and their home is free at once. The property block does it
+// and keeps the book (WHAT A CHARACTER DEAD FOR GOOD LEAVES); the tick asks it
+// before it takes anybody to the Soul Cairn, for the dead who are not in the
+// world as well, and again for one an admin has brought back.
+//
 // AND BACK. A character with FROM_PROPERTY that is no longer dead (an admin's
 // /unpk) is put back where it was taken from, once, with a line, and the
 // property is cleared: at once when it is online, else when it next joins.
@@ -108054,7 +108448,8 @@ module.exports = {
 
   var ARRIVED = 'Your character has died for good, and the dead are bound to the Soul Cairn. ' +
                 'You can play this character here and nowhere else. ' +
-                'A new character can be made in the slot it freed, from the menu.';
+                'A new character can be made in the slot it freed, from the menu. ' +
+                'What this one carried lies where it fell, and what it held is anybody\'s to claim.';
   var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
   var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
   var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
@@ -108100,6 +108495,24 @@ module.exports = {
     return { destination: 'soul cairn', slot: 'arrival', cell: ARRIVAL.desc, desc: ARRIVAL.desc,
              pos: ARRIVAL.pos.slice(), rot: ARRIVAL.rot.slice(), hold: null, crimeFaction: null,
              reason: 'dead-for-good', via: 'soul-cairn' };
+  }
+
+  /* Where a character fell: where it stands, or where it was taken from. */
+  function fellAt(actorId) {
+    var here = actorId ? placeOf(actorId) : null;
+    return here && inIt(here.desc) ? fromOf(actorId) || here : here;
+  }
+  /* The dead and the undone, in the world or not, against the property block's book. Only from a list that has been read. */
+  function book() {
+    var staff = g.__thornswoodStaff, property = g.__thornswoodProperty;
+    if (!staff || !staff.pkRead || !property || !property.deathTakes) { return; }
+    var dead = staff.pkNow(Date.now()), read = staff.pkRead();
+    if (!read || !property.deadBefore(Object.keys(dead))) { return; }
+    Object.keys(dead).forEach(function (pid) {
+      if (!property.deadSettled(pid)) { property.deathTakes(pid, fellAt((mp.getActorsByProfileId(Number(pid)) || [])[0])); }
+    });
+    // Undone: off a list written after they went on the book.
+    property.deadOnBook().forEach(function (row) { if (!dead[row.pid] && read > row.at) { property.deathReturns(row.pid); } });
   }
 
   function tell(pid, text) {
@@ -108178,6 +108591,7 @@ module.exports = {
   function tick() {
     var all;
     try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    book();
     var here = {};
     var cc = g.__thornswoodChargen;
     function creating(a) {
@@ -110463,6 +110877,14 @@ module.exports = {
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
     }
+    [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
+     ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
+      if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
+      out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',
+                 min: 0, max: row[2], step: 0.5, integer: false, def: T.magic[row[0]],
+                 set: function (v) { T.magic[row[0]] = v; } });
+    });
     return out;
   }
 
@@ -110473,6 +110895,18 @@ module.exports = {
     var NE = N.NEEDS;
     if (!NE.workBy || typeof NE.workBy !== 'object') { NE.workBy = {}; }
     var out = [];
+    /*
+      Whether hunger, thirst and rest stand still on this server (#10731). The
+      page draws it as a button over the numbers. Reset to defaults puts the
+      numbers back and leaves it as it is (apart), and says is its line in the
+      staff log.
+    */
+    if (N.setPaused) {
+      out.push({ key: 'needs.paused', label: 'Hunger, thirst and rest paused', group: 'The clock', unit: '0/1',
+                 min: 0, max: 1, step: 1, integer: true, def: N.paused() ? 1 : 0, apart: true,
+                 says: function (v) { return 'Hunger, thirst and rest ' + (v ? 'are paused' : 'count again'); },
+                 set: function (v) { N.setPaused(v === 1); } });
+    }
     if (NE.drain && typeof NE.drain.rest === 'number') {
       out.push({ key: 'rest.drain', label: 'Rest lost each real hour, awake', group: 'The clock', unit: 'points an hour',
                  min: 0, max: 100, step: 0.1, integer: false, def: NE.drain.rest,
@@ -110579,7 +111013,9 @@ module.exports = {
     if(hurt){
       var injury=hurt.HURT;
       if(injury){
-        list(injury.bleed,'injury.bleed','Injury · bleeding','damage',0,100,.1);
+        ['open','cloth'].forEach(function(k){numeric(injury.bleed,k,'injury.bleed.'+k,'Injury · bleeding','health a second',0,100,.1);});
+        numeric(injury.bleed,'slowAfter','injury.bleed.slowAfter','Injury · bleeding','seconds',1,3600,1);
+        numeric(injury.bleed,'deep','injury.bleed.deep','Injury · bleeding','fraction',0,1,.01);
         numeric(injury,'feverAfter','injury.feverAfter','Injury','minutes',1,1440,1);
         list(injury.fever,'injury.fever','Injury · fever','chance',0,1,.01);
         list(injury.bite,'injury.bite','Injury · bite','chance',0,1,.01);
@@ -110688,12 +111124,14 @@ module.exports = {
     }
     // The tree's own words say what a point gives. A skill that gives two things has a word for each here.
     var EACH={poisonResist:'poison resistance',diseaseResist:'disease resistance'};
+    // And a skill whose words have the number in the middle of them.
+    var GIVES={lockpicking:'% fewer picks broken'};
     (P.treeBranches?P.treeBranches():[]).forEach(function(branch){
       branch.groups.forEach(function(group){
         group.skills.forEach(function(skill){
           var effects=tuning.perPoint[skill.key]||{};
           Object.keys(effects).forEach(function(key){
-            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
+            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||GIVES[skill.key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
             field('effect.'+skill.key+'.'+key,skill.name+', '+gives,'Skills','a point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;},
               {tree:branch.name,branch:group.name,name:skill.name,gives:gives,perk:skill.perk.name,needs:skill.needs&&skill.needs.name||''});
           });
@@ -110705,8 +111143,8 @@ module.exports = {
       field('unlock.'+id+'.cost',unlock.name+' cost','Unlocks','points',unlock.cost,1,100,1,v=>{unlock.cost=v;});
       field('unlock.'+id+'.enabled',unlock.name+' purchases','Unlocks','0/1',unlock.staffDisabled?0:1,0,1,1,v=>{unlock.staffDisabled=!v;});
     });
-    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20],['treeFreeProfessionChanges','Free profession changes',0,20],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
-      field(f[0],f[1],'Points and changes','points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
+    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20,'changes'],['treeFreeProfessionChanges','Free profession changes',0,20,'changes'],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
+      field(f[0],f[1],'Points and changes',f[4]||'points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
     });
     var limits=P.TABLE.limits;
     field('skillCap','Maximum points per skill','Points and changes','points',limits.skillCap,1,15,1,v=>{limits.skillCap=v;});
@@ -110862,6 +111300,7 @@ module.exports = {
     applyAll();
     if(scope==='exhaustion') {
       var n=needs();
+      if(n&&n.pauseSaid) online().forEach(function(actor){try{n.pauseSaid(actor);}catch(e){mlog('could not say whether needs are paused:',e);}});
       if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
     }
     if(scope==='treeRules') {
@@ -111078,7 +111517,7 @@ module.exports = {
     var value = {};
     if(verb==='reset'){
       if(words.length!==4){fail('A reset names only the current tab and revision.');return true;}
-      (FIELDS[scope]||[]).forEach(function(f){value[f.key]=f.def;});
+      (FIELDS[scope]||[]).forEach(function(f){if(!f.apart)value[f.key]=f.def;});
     }
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
@@ -111089,12 +111528,14 @@ module.exports = {
     if (why) { fail(why); return true; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};
-    var changes = [];
+    var changes = [], said = '';
     var before = pageValues(scope);
     (FIELDS[scope] || []).forEach(function (f) {
       var v = own(value, f.key) ? value[f.key] : before[f.key];
       if (v !== f.def) { keep[f.key] = v; }
-      if (v !== before[f.key]) { changes.push(f.key + ' ' + before[f.key] + ' to ' + v); }
+      if (v === before[f.key]) { return; }
+      if (f.says) { said = f.says(v); }
+      changes.push(f.says ? said : f.key + ' ' + before[f.key] + ' to ' + v);
     });
     if (!changes.length) { show(actorId, pid, 'Those are the settings already. Nothing changed.', true); return true; }
     var done = save(scope, keep, me, pid);
@@ -111105,7 +111546,8 @@ module.exports = {
       catch (e) { mlog('could not write the staff log:', e); }
     }
     mlog(me, '(profile ' + pid + ') saved', scope, 'revision', state.revision + ':', changes.join(', '));
-    show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
+    if (said && changes.length === 1) { show(actorId, pid, said + '. It is in the staff log.', true); }
+    else show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
          ', from the next piece of work and the next minute of rest. It is in the staff log.', true);
     showStaff(actorId);
     return true;
@@ -120636,6 +121078,16 @@ function questItemBlocked(baseId) {
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* Whether a fault stopped every run of a dungeon staff built, so it lets nobody in (dungeons.ts). */
+  function faulted(r){
+    var dungeons=g.__thornswoodDungeons,place=g.__thornswoodDungeonRest.placeFor(r.key),states=[];
+    if(!place)return dungeons.staffPopulationRows().some(d=>d.id===r.key&&d.status==='faulted');
+    Object.keys(place.rooms).forEach(function(room){
+      var s=dungeons.entryState(room);
+      if(s&&s.offered.length)states=states.concat(s.copies?s.offered.map(t=>(s.runs[t]||{}).status):[s.status]);
+    });
+    return states.length>0&&states.every(s=>s==='faulted');
+  }
   /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
   function dungeonRows(query){
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
@@ -120645,8 +121097,23 @@ function questItemBlocked(baseId) {
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
-    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+    var shown=matches.slice(offset,offset+size).map(r=>r.built?Object.assign({},r,{fault:faulted(r)}):r);
+    return Object.assign({},all,{rows:shown,people:all.rows.reduce((n,r)=>n+r.inside,0),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
   }
+  /*
+    Where the Teleport button beside a dungeon puts staff: outside, in front of
+    its door (dungeon-entry.ts), or in it where the staff built one in rooms
+    that are no dungeon of their own (dungeons.ts). null for no such spot.
+  */
+  var fronts=Object.create(null);
+  function frontOf(key){
+    if(key in fronts)return fronts[key];
+    var rest=g.__thornswoodDungeonRest,entry=g.__thornswoodDungeonEntry,place=rest&&rest.placeFor?rest.placeFor(key):null;
+    if(!place&&g.__thornswoodDungeons)return g.__thornswoodDungeons.staffPopulationDestination(key);
+    if(!place||place.key!==key||place.plain||!entry||!entry.frontOf)return null;
+    return fronts[key]=entry.frontOf(place.rooms);
+  }
+  function maySend(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'movement','staff'):true;}
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -120660,8 +121127,11 @@ function questItemBlocked(baseId) {
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
-    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
-    if(tab==='dungeons')r.dungeons=dungeonRows(select);
+    if(tab==='spawns'){r.spawns=spawnRows(select);r.canGo=maySend(pid);}
+    if(tab==='dungeons'){
+      r.dungeons=dungeonRows(select);
+      if(r.dungeons&&maySend(pid))r.dungeons.rows.forEach(function(row){row.go=!!frontOf(row.key);});
+    }
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
@@ -120787,7 +121257,7 @@ function questItemBlocked(baseId) {
     var season=g.__thornswoodSeason,staff=g.__thornswoodStaff,not=[],did=0,index=['spring','summer','autumn','winter'].indexOf(ask.season);
     function part(words,ok,what,why){if(ok){did++;staff.record(what,pid,name(actor),0,'',why,0,{from:'game',realm:realm()});}else not.push(words);}
     if(ask.rate!==undefined)part('the clock',Number.isInteger(ask.rate)&&setClock(ask.clock,'rate',ask.rate),'gameclock','rate '+ask.rate);
-    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.setEpoch(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
+    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.turnTo(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
     if(ask.winterCold!==undefined)part('the winter cold',!!season&&season.setWinterCold(ask.winterCold),'season','winter '+ask.winterCold+' degrees colder');
     var weather=season?season.staffWeatherView():null,revision=ask.weather;
     if(ask.sky!==undefined&&(!Array.isArray(ask.sky)||ask.sky.length>10||!ask.sky.every(Array.isArray)))return {no:'That weather could not be read.'};
@@ -120870,11 +121340,20 @@ function questItemBlocked(baseId) {
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
-      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
-        var place=sent(3),rests=g.__thornswoodDungeonRest;
-        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
-        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
-        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='goto'){
+        var door=sent(3),front=typeof door==='string'?frontOf(door):null,known=front&&g.__thornswoodDungeonRest.staffRows().rows.filter(r=>r.key===door)[0];
+        if(!known)said={no:'That dungeon has no door to stand at.'};
+        else if(!staff.goToSpot||!staff.goToSpot(cmd,pid,actor,front,known.name||'the dungeon'))said={no:'You cannot go there now.'};
+        else said='You are '+(g.__thornswoodDungeonRest.placeFor(door)?'outside ':'in ')+(known.name||'the dungeon')+'.';
+      }else if(tab==='dungeons'&&['open','cooldown','shut','openall','closeall','shutall','reopenall'].includes(action)){
+        var place=sent(3),rests=g.__thornswoodDungeonRest,every=action.endsWith('all');
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open or close a dungeon.'};
+        else if(typeof place!=='string'||!rests)said={no:'That dungeon cannot be changed.'};
+        else{try{
+          var turned=action==='shutall'||action==='reopenall'?rests.staffShutAll(action==='shutall'):every?rests.staffAll(action==='openall'):action==='shut'?rests.staffShut(place):rests.staffTurn(place,action==='open');
+          staff.record('dungeonrest',pid,name(actor),0,'',action+' '+(every?'':turned+' '+place),0,{from:'game',realm:realm()});
+          said=every?turned:turned+(action==='open'?' is open.':action==='shut'?' is shut down.':' is on its cooldown.');
+        }catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{
@@ -121954,6 +122433,297 @@ mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterI
 mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   globalThis.__thornswoodSummons.banish(actorId, casterId);
 });
+/*
+  WHAT CALM, FEAR, FRENZY AND PARALYZE DO, AND FOR HOW LONG (#10534), AND
+  WHAT A BROKEN WARD DOES TO WHOEVER HELD IT (#10535).
+
+  The engine lands these spells and keeps what holds somebody
+  (skymp5-server/cpp/server_guest_lib/SpellHolds.h in the fork). Before one
+  takes hold it asks here (mp.onSpellHold), and this block answers how long
+  it lasts, 0 for not at all. The numbers are TUNING.magic in the progression
+  block, and staff change them on the XP tab of the server menu.
+
+  Patrick's answers, 27 Dec 2026:
+  - PEOPLE HELD STILL: 3 seconds, then nobody can hold them still again for
+    30. A spell of an enemy's holds a person 2 seconds.
+  - PEOPLE AND THE MIND: calm, fear and frenzy change nothing a person does.
+    They read how it feels, for as long as the spell lasts, and how they act
+    on it is theirs. Turn Undead does nothing to a person, whatever they are
+    (docs/systems/professions/mage/restoration.md).
+  - BOSSES, and giants, mammoths and dragons: held still for a second, which
+    stops their swing. Calm, fear and frenzy fail on them, and whoever cast it
+    is told.
+  - Every other enemy: whatever the spell says.
+
+  - WARDS stop spells until they break, which is the engine's to do
+    (SpellWards.h in the fork). The spell that breaks one staggers its holder.
+
+  A BOSS is what the dungeons say is one: an actor the catalogue marks as the
+  boss of its room, the boss of a built dungeon's run, the second boss an omen
+  brings, and any dragon priest.
+
+  WHAT AN ENEMY DOES ABOUT IT is the NPC runtime's: it asks
+  __thornswoodNpcMagic at every step who is held, by what and by whom. rangeOf
+  and act are for enemies that cast (#10536) and unseen is for somebody
+  invisible (#10550). Until those are built nobody casts and nobody is unseen.
+*/
+// ==== thornswood spell holds ====
+(function () {
+  'use strict';
+  var g = globalThis;
+  var VIEW_PROPERTY = 'thornswoodSpellFeel';
+  var WARD_PROPERTY = 'thornswoodWardBroke';
+  var TICK_MS = 1000;
+  var MOODS = ['calm', 'fear', 'frenzy'];
+  var FEELS = {
+    frozen: "You can't move.",
+    calm: "A calm you can't explain settles over you.",
+    fear: "A terror you can't explain takes hold of you.",
+    frenzy: "A rage you can't explain takes hold of you."
+  };
+  var USUAL = { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 };
+  var TOO_BIG = /(dragon(black)?race|giantrace|^c00giant|mammoth)/i;
+  var PRIEST = /dragonpriest/i;
+  var TURN_UNDEAD = 24;  // the effect archetype
+  var turns = new Map(); // a spell -> whether it turns the undead
+
+  // Kept through a gamemode reload: an actor -> when what holds it is over at
+  // the latest, a person -> until when nobody may hold them still again, and
+  // whose screen shows how they feel -> which of the four.
+  var state = g.__thornswoodSpellHoldState ||
+    (g.__thornswoodSpellHoldState = { held: new Map(), safeUntil: new Map(), shown: new Map() });
+
+  function hlog(text) { log('spell holds: ' + text); }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  /** The number staff set, or the one agreed on. */
+  function setting(key) {
+    var P = g.__thornswoodProgression, magic = P && P.TUNING && P.TUNING.magic;
+    var n = magic ? Number(magic[key]) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : USUAL[key];
+  }
+
+  function profileOf(id) {
+    try { return Math.max(0, Number(mp.get(id, 'profileId')) || 0); }
+    catch (e) { return 0; }
+  }
+  function isPerson(id) { return profileOf(id) > 0; }
+
+  function cellBoss(id) {
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.bossesIn) { return false; }
+    var here = String(mp.getDescFromId(id)).toLowerCase();
+    return loot.bossesIn(mp.get(id, 'worldOrCellDesc')).some(function (desc) { return String(desc).toLowerCase() === here; });
+  }
+  function runBoss(id) {
+    var D = g.__thornswoodDungeons, mark = D && D.ACTOR_MARK ? mp.get(id, D.ACTOR_MARK) : null, boss = false;
+    if (!mark || !D.engine) { return false; }
+    D.engine.runs.forEach(function (run) {
+      if (run.id !== mark.runId) { return; }
+      boss = run.definition.slots.some(function (s) { return s.id === mark.slotId && s.role === 'boss'; });
+    });
+    return boss;
+  }
+  function omenBoss(id) {
+    var O = g.__thornswoodDungeonOmens;
+    return !!(O && O.bossOf && O.bossOf(id));
+  }
+  function isBoss(id) {
+    return cellBoss(id) || runBoss(id) || omenBoss(id) || PRIEST.test(raceEdidOf(id));
+  }
+
+  function u32(b, at) {
+    return b && b.length >= at + 4 ? (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000 : null;
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  /** Whether a spell, a staff or a scroll turns the undead, by its effects. */
+  function turnsUndead(sourceId) {
+    if (turns.has(sourceId)) { return turns.get(sourceId); }
+    var res = sourceId ? mp.lookupEspmRecordById(sourceId) : null;
+    var found = fieldsOf(res).some(function (f) {
+      if (String(f.type) !== 'EFID') { return false; }
+      return fieldsOf(mp.lookupEspmRecordById(res.toGlobalRecordId(u32(f.data, 0)))).some(function (e) {
+        return String(e.type) === 'DATA' && u32(e.data, 0x40) === TURN_UNDEAD;
+      });
+    });
+    turns.set(sourceId, found);
+    return found;
+  }
+
+  /** How long this may hold them, and what whoever cast it reads when it can't. */
+  function allowed(targetId, causerId, kind, seconds, sourceId, now) {
+    var mood = MOODS.indexOf(kind) >= 0;
+    if (isPerson(targetId)) {
+      if (kind === 'fear' && turnsUndead(sourceId)) { return { seconds: 0, why: "It doesn't work on a person." }; }
+      if (kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+      if (now < (state.safeUntil.get(targetId) || 0)) {
+        return { seconds: 0, why: "They were held still a moment ago, and can't be again yet." };
+      }
+      var most = causerId === targetId || isPerson(causerId) ? setting('freezePerson') : setting('freezeByEnemy');
+      return { seconds: Math.min(seconds, most), why: '' };
+    }
+    if (!mood && kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+    if (!isBoss(targetId) && !TOO_BIG.test(raceEdidOf(targetId))) { return { seconds: seconds, why: '' }; }
+    return mood ? { seconds: 0, why: 'Its will is too strong for that spell.' }
+      : { seconds: Math.min(seconds, setting('freezeBoss')), why: '' };
+  }
+
+  function show(id, kind, seconds, now) {
+    state.shown.set(id, kind);
+    mp.set(id, VIEW_PROPERTY, { text: FEELS[kind], seconds: seconds, at: now });
+  }
+  function hide(id) {
+    state.shown.delete(id);
+    mp.set(id, VIEW_PROPERTY, { text: '', seconds: 0, at: Date.now() });
+  }
+
+  /** Before a spell takes hold of somebody, from mp.onSpellHold. */
+  function onHold(targetId, causerId, kind, seconds, sourceId) {
+    var now = Date.now(), answer = allowed(targetId, causerId, kind, seconds, sourceId, now);
+    if (answer.seconds !== seconds) { mp.set(targetId, 'spellHoldSeconds', answer.seconds); }
+    if (!(answer.seconds > 0)) {
+      if (answer.why && causerId !== targetId && isPerson(causerId)) { say(causerId, answer.why); }
+      return;
+    }
+    var over = now + answer.seconds * 1000;
+    state.held.set(targetId, Math.max(over, state.held.get(targetId) || 0));
+    if (!isPerson(targetId) || !FEELS[kind]) { return; }
+    if (kind === 'frozen') { state.safeUntil.set(targetId, over + setting('freezeSafe') * 1000); }
+    show(targetId, kind, answer.seconds, now);
+    say(targetId, FEELS[kind]);
+    hlog(hex(targetId) + ' is held by ' + kind + ' for ' + answer.seconds + ' s, from ' + hex(causerId));
+  }
+
+  /*
+    A spell came at a ward (#10535). The engine has stopped what the ward could
+    and let the rest through. The spell that breaks it staggers whoever held it
+    and ends the cast: the hand would go on pouring magicka into a light that
+    stops nothing, and their own game doesn't know the ward broke.
+  */
+  function onWard(holderId, casterId, left) {
+    if (left > 0) { return; }
+    if (isPerson(holderId)) {
+      mp.set(holderId, WARD_PROPERTY, { at: Date.now() });
+      say(holderId, 'Your ward breaks.');
+    }
+    g.__thornswoodBlows.stagger(holderId, casterId, '(ward broken)');
+    hlog('the ward of ' + hex(holderId) + ' broke under a spell of ' + hex(casterId));
+  }
+
+  /** What the engine says holds this actor now, or null. */
+  function holdOf(id) {
+    var until = state.held.get(id);
+    if (until === undefined) { return null; }
+    // A second over: the engine's own clock ends it, not this one.
+    if (Date.now() > until + 1000) { state.held.delete(id); return null; }
+    var s = mp.getNpcAIState(id);
+    return s && s.spellHold ? s : null;
+  }
+  function heldBy(id) { var s = holdOf(id); return s ? s.spellHold : ''; }
+  function heldFrom(id) { var s = holdOf(id); return s ? Number(s.spellHoldFrom) || 0 : 0; }
+
+  /* A blow ends a calm early, and one mood takes another's place, so what a
+     screen shows follows what the engine says. */
+  function tick() {
+    var now = Date.now();
+    state.shown.forEach(function (kind, id) {
+      try { if (heldBy(id) !== kind) { hide(id); } }
+      catch (e) { state.shown.delete(id); hlog(hex(id) + ' has left while a spell held them: ' + e); }
+    });
+    state.held.forEach(function (until, id) { if (now > until + TICK_MS) { state.held.delete(id); } });
+    state.safeUntil.forEach(function (until, id) { if (now > until) { state.safeUntil.delete(id); } });
+  }
+  if (g.__thornswoodSpellHoldTimer) { clearInterval(g.__thornswoodSpellHoldTimer); }
+  g.__thornswoodSpellHoldTimer = setInterval(guard('spell holds', tick), TICK_MS);
+
+  /*
+    How it feels, on their own screen under the middle of it, in the look of
+    the party's line. The seconds are counted in the game that shows them, so
+    its clock need not be the server's.
+  */
+  function ownerScript() {
+    var css = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:50%;top:calc(500 * var(--p));' +
+      'transform:translateX(-50%);z-index:2147482900;pointer-events:none;' +
+      'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-style:italic;' +
+      'font-size:max(12px,calc(18 * var(--p)));color:#f6e9c8;text-shadow:0 2px 4px rgba(0,0,0,.95);white-space:nowrap';
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value, st = ctx.state;',
+      '    if (!v || typeof v !== "object" || !st) { return; }',
+      '    var now = Date.now();',
+      '    if (st.thornswoodFeelAt !== v.at) {',
+      '      st.thornswoodFeelAt = v.at;',
+      '      st.thornswoodFeelUntil = v.text ? now + Number(v.seconds) * 1000 : 0;',
+      '    }',
+      '    var text = now < st.thornswoodFeelUntil ? String(v.text) : "";',
+      '    if ((st.thornswoodFeelShown || "") === text) { return; }',
+      '    st.thornswoodFeelShown = text;',
+      '    ctx.sp.browser.executeJavaScript("(function(){var d=document.getElementById(\'ts-feel\');" +',
+      '      "if(!d){d=document.createElement(\'div\');d.id=\'ts-feel\';d.style.cssText=" + ' + JSON.stringify(JSON.stringify(css)) + ' +',
+      '      ";document.body.appendChild(d);}d.textContent=" + JSON.stringify(text) + ";})();");',
+      '  } catch (e) { ctx.sp.printConsole("thornswood spell feel: " + e); }',
+      '})();'
+    ].join('\n');
+  }
+  /** Ends the cast in the hands of whoever's ward broke, once for each. */
+  function wardScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value, st = ctx.state;',
+      '    if (!v || !st || st.thornswoodWardAt === v.at) { return; }',
+      '    st.thornswoodWardAt = v.at;',
+      '    ctx.sp.Game.getPlayer().interruptCast();',
+      '  } catch (e) { ctx.sp.printConsole("thornswood ward: " + e); }',
+      '})();'
+    ].join('\n');
+  }
+  function madeAlready(name, e) {
+    hlog('the property ' + name + " was made already, so its script is the last load's until a restart: " + e);
+  }
+  try {
+    mp.makeProperty(VIEW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(VIEW_PROPERTY, e); }
+  try {
+    mp.makeProperty(WARD_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: wardScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(WARD_PROPERTY, e); }
+
+  g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, tick: tick,
+    ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
+  // The NPC runtime asks all five (npc-server-runtime.ts).
+  g.__thornswoodNpcMagic = {
+    rangeOf: function () { return 0; },
+    act: function () { return 0; },
+    heldBy: heldBy,
+    heldFrom: heldFrom,
+    unseen: function () { return false; }
+  };
+})();
+
+/*
+  A spell is about to hold somebody (SpellHoldEvent.h in the fork): whom, who
+  cast it, which of frozen, calm, fear, frenzy and rally, for how many
+  seconds, and the spell. The seconds are the target's spellHoldSeconds while
+  this runs.
+*/
+mp.onSpellHold = guard('onSpellHold', function (targetId, causerId, kind, seconds, sourceId) {
+  globalThis.__thornswoodSpellHolds.onHold(targetId, causerId, kind, seconds, sourceId);
+});
+
+/*
+  A spell came at somebody who holds a ward (WardHitEvent.h in the fork): who
+  holds it, who cast the spell, the spell, how much of it the ward stopped and
+  how much the ward can still stop. 0 left: it broke.
+*/
+mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped, left) {
+  globalThis.__thornswoodSpellHolds.onWard(holderId, casterId, left);
+});
+// ==== end thornswood spell holds ====
 // ==== thornswood rituals ====
 /*
   TWO RITUALS THAT TAKE THREE MAGES (#10548). docs/systems/magic.md, "Two

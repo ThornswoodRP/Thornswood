@@ -95,7 +95,7 @@
     });
   }
   function points(n) { return n + ' skill point' + (n === 1 ? '' : 's'); }
-  function cost(n) { return n ? points(n) : el('span', 'ok', 'free'); }
+  function cost(n) { return n ? points(n) : el('span', 'ok', 'Free'); }
   /* Both changes, with what each costs: here, and under the skill tree's unlocks. */
   function changes() {
     var c = S.character, info = c.changeChoices || {}, have = Number(c.points) || 0;

@@ -191,7 +191,7 @@
              ' up and not on the wall.</div>';
     }
     var jobs = (bv && bv.jobs) || [];
-    out += '<h3 style="margin-top:20px">Your jobs</h3>';
+    out += '<h3 style="margin-top:20px">Your Jobs</h3>';
     if (!jobs.length) { out += '<div class="none">You have taken none.</div>'; }
     for (var j = 0; j < jobs.length; j++) {
       var job = jobs[j];

@@ -20,13 +20,8 @@ L = load('fixture_last', 'scripts/mods/Build-LastPlugin.py')
 F = load('rift_fixture', 'tests/riftweald-unlock-cases.py')
 K = L.kept_switch_offs
 POLICY = {'keptSwitchOffs': {'enabled': True}}
-WINDHELM, SQUARE = 0x1691d, 0x1a2d0
-BRAZIER, BASE, NEIGHBOUR = 0x93a93, 0x93a89, 0x3dfa0
 OFF = 0x800
-
-
-def pos(z):
-    return (b'DATA', struct.pack('<6f', 134958.0, 36207.1, z, 0, 0, 0))
+TAMRIEL, ROADCELL = 0x3c, 0x927b
 
 
 def cell(fid, members, world):
@@ -36,31 +31,20 @@ def cell(fid, members, world):
                    F.record(b'CELL', fid, [(b'DATA', b'\0\0')]) + F.group(label, 6, F.group(label, 8, body)))
 
 
-def source(off_flags=OFF, on_flags=0, on_name='Embers XD.esp', base=BASE, world=WINDHELM, embers=True):
-    """Skyrim.esm places the brazier, WindhelmSSE.esp switches it off and
-    Embers XD.esp copies it back on, in that load order."""
-    vanilla = {BRAZIER: ([(b'NAME', struct.pack('<I', BASE)), pos(-12322.3)], 0),
-               NEIGHBOUR: ([(b'NAME', struct.pack('<I', 0x8278c)), pos(-12286.4)], 0)}
-
+def source(shrub_flags=0, shrub_base=0xa7312, shrub_z=-8532.3, world=TAMRIEL):
+    """Skyrim.esm places the road outside Solitude and Update.esm the pine
+    through it, in that load order."""
     road = {0x68863: ([(b'NAME', struct.pack('<I', 0x1c435)),
-                      (b'DATA', struct.pack('<6f', -66843.8, 103908.6, -8536.4, 0, 0, 1))], 0)}
-    skyrim = F.plugin([F.group(b'WRLD', 0, F.record(b'WRLD', world, [(b'EDID', b'Windhelm\0')]) +
-                               cell(SQUARE, vanilla, world) +
-                               F.record(b'WRLD', 0x3c, [(b'EDID', b'Tamriel\0')]) +
-                               cell(0x927b, road, 0x3c))])
-    taken = {BRAZIER: ([(b'NAME', struct.pack('<I', BASE)), (b'XESP', struct.pack('<II', 0x14, 1)),
-                        pos(-30000.0)], off_flags)}
-    windhelm = F.plugin([F.group(b'WRLD', 0, cell(SQUARE, taken, world))], masters=['Skyrim.esm'])
-    back = {BRAZIER: ([(b'NAME', struct.pack('<I', base)), pos(-12322.3)], on_flags)}
-    later = F.plugin([F.group(b'WRLD', 0, cell(SQUARE, back, world))], masters=['Skyrim.esm'])
-    plugins = [L.read_plugin(skyrim, 'Skyrim.esm', 0), L.read_plugin(windhelm, 'WindhelmSSE.esp', 1)]
-    if embers:
-        plugins.append(L.read_plugin(later, on_name, 2))
-    shrub = {0x1000fcc: ([(b'NAME', struct.pack('<I', 0xa7312)),
-                         (b'DATA', struct.pack('<6f', -66438.9, 103769.2, -8532.3, 0, 0, 0))], 0)}
-
-    update = F.plugin([F.group(b'WRLD', 0, cell(0x927b, shrub, 0x3c))], masters=['Skyrim.esm'])
-    plugins.append(L.read_plugin(update, 'Update.esm', len(plugins)))
+                      (b'DATA', struct.pack('<6f', -66843.8, 103908.6, -8536.4, 0, 0, 1))], 0),
+            0x68864: ([(b'NAME', struct.pack('<I', 0x1c435)),
+                      (b'DATA', struct.pack('<6f', -66000.0, 103000.0, -8536.4, 0, 0, 1))], 0)}
+    skyrim = F.plugin([F.group(b'WRLD', 0, F.record(b'WRLD', TAMRIEL, [(b'EDID', b'Tamriel\0')]) +
+                               F.record(b'WRLD', 0x3d, [(b'EDID', b'Other\0')]) +
+                               cell(ROADCELL, road, TAMRIEL))])
+    shrub = {0x1000fcc: ([(b'NAME', struct.pack('<I', shrub_base)),
+                         (b'DATA', struct.pack('<6f', -66438.9, 103769.2, shrub_z, 0, 0, 0))], shrub_flags)}
+    update = F.plugin([F.group(b'WRLD', 0, cell(ROADCELL, shrub, world))], masters=['Skyrim.esm'])
+    plugins = [L.read_plugin(skyrim, 'Skyrim.esm', 0), L.read_plugin(update, 'Update.esm', 1)]
     return plugins, L.winners(plugins, {b'REFR', b'CELL', b'WRLD'})
 
 
@@ -76,11 +60,15 @@ class KeptSwitchOffTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             K.enabled({'keptSwitchOffs': {'enabled': False}})
 
-    def test_the_brazier_embers_put_back_is_switched_off(self):
+    def test_the_pine_in_the_road_is_switched_off(self):
         chosen = entries()
-        self.assertEqual([(row.fid & 0xffffff, row.pi) for row in chosen], [(BRAZIER, 2), (0xfcc, 3)])
+        self.assertEqual([(row.fid & 0xffffff, row.pi) for row in chosen], [(0xfcc, 1)])
         self.assertTrue(K.flags(chosen[0]) & OFF)
-        self.assertEqual(K.receipt(POLICY), {'disabled': ['93a93:Skyrim.esm', 'fcc:Update.esm']})
+        self.assertEqual(K.receipt(POLICY), {'disabled': ['fcc:Update.esm']})
+
+    def test_the_windhelm_brazier_is_left_alone(self):
+        # WindhelmSSE.esp left in revision 7 (#9569): nothing keeps 93a93 off.
+        self.assertNotIn('93a93:Skyrim.esm', K.receipt(POLICY)['disabled'])
 
     def test_the_road_must_still_be_there(self):
         plugins, win = source()
@@ -90,12 +78,10 @@ class KeptSwitchOffTests(unittest.TestCase):
 
     def test_a_changed_reference_stops_the_build(self):
         for why, change in {
-                'Capital Windhelm keeps it on': {'off_flags': 0},
-                'already off': {'on_flags': OFF},
-                'deleted': {'on_flags': 0x20},
-                'another winner': {'on_name': 'Another.esp'},
-                'nobody put it back': {'embers': False},
-                'another base': {'base': 0x1234},
+                'already off': {'shrub_flags': OFF},
+                'deleted': {'shrub_flags': 0x20},
+                'another base': {'shrub_base': 0x1234},
+                'moved': {'shrub_z': -8000.0},
                 'another world': {'world': 0x3d}}.items():
             with self.subTest(why), self.assertRaises(SystemExit):
                 entries(**change)
@@ -129,17 +115,16 @@ class KeptSwitchOffTests(unittest.TestCase):
             return K.verify(plugins + [final], source_win, rows, final, doc, POLICY, L.subrecords, copied)
         self.assertEqual(verify(), [])
         self.assertTrue(verify(doc={}))
-        key = (b'REFR', ('skyrim.esm', BRAZIER))
+        key = (b'REFR', K.PINE)
         self.assertEqual(win[key].pi, final.index)
         self.assertTrue(win[key].flags & OFF)
         self.assertTrue(verify({k: row for k, row in win.items() if k != key}))
         win[key].flags ^= OFF
         self.assertTrue(verify())
         win[key].flags ^= OFF
-        self.assertTrue(win[b'REFR', K.PINE].flags & OFF)
         self.assertEqual(win[b'REFR', K.ROAD].pi, 0)
         # Nothing else that stands there is touched.
-        self.assertEqual(win[b'REFR', ('skyrim.esm', NEIGHBOUR)].pi, 0)
+        self.assertEqual(win[b'REFR', ('skyrim.esm', 0x68864)].pi, 0)
 
 
 if __name__ == '__main__':

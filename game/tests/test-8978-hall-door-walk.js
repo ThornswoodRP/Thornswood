@@ -281,18 +281,18 @@ yes('A1 the face is made: choosing, the panel opened by itself, and the doors ar
 
 // Profession and class for later, the points placed, and Go to the doors.
 const panel = me.m.creation();
-panel.content.press(/^Choose later/);
+panel.content.press(/^Choose Later/);
 srv.run(2);
 panel.go('Class');
-panel.content.press(/^Choose later/);
+panel.content.press(/^Choose Later/);
 srv.run(2);
-panel.go('Skill tree');
+panel.go('Skill Tree');
 for (let i = 0; i < 5; i++) {
   panel.content.all('button').filter(function (b) { return b.textContent === '+' && !b.disabled; })[0].click();
   srv.run(2);
 }
 panel.go('Review');
-yes('A2 with the points placed, Review offers Go to the doors (' + panel.foot.text() + ')', panel.foot.press('Go to the doors'));
+yes('A2 with the points placed, Review offers Go to the doors (' + panel.foot.text() + ')', panel.foot.press('Go to the Doors'));
 srv.run(2);
 yes('A2 Go to the doors puts the panel down', !me.page.up && me.page.mine.hallDoors.walking === true);
 srv.runFor(3 * K.CHOOSE_REMIND_MS + 4 * TICK);
@@ -328,7 +328,7 @@ standBy('whiterun', 100);
 yes('A5 the Whiterun door, from inside the cellar, is answered by the server, never the engine',
   srv.chargen.activateInHall(doorRef, ME, door.base) === true && srv.chargen.doorTownOf(ME) === 'whiterun');
 srv.run(4);
-const asks = function () { const q = panel.all('.over')[0]; return q ? q.textContent : ''; };
+const asks = function () { const q = panel.all('.menu-leave')[0]; return q ? q.textContent : ''; };
 yes('A5 it brings the panel back once, on Review, asking whether they are ready for Whiterun (' + asks() + ')',
   me.page.up && me.page.opened === 2 && panel.at() === 'Review' && /^Confirm and leave the hall\?.*Whiterun/.test(asks()));
 yes('A5 and moves nobody: still choosing, in the cellar',
@@ -339,7 +339,7 @@ yes('A6 a town other than the door\'s is refused', srv.stage(ME) === 'choosing')
 srv.runFor(3 * K.CHOOSE_REMIND_MS + 4 * TICK);
 yes('A6 the panel is not opened again while it waits on the question (#8978)', me.page.opened === 2);
 const saidBefore = me.m.told.length;
-panel.all('.over')[0].querySelectorAll('button').pop().click();
+panel.all('.menu-leave')[0].querySelectorAll('button').pop().click();
 const sent = me.m.told.slice(saidBefore).filter(function (x) { return /pick town/.test(x); });
 srv.run(4);
 const start = PASSAGES[TOWN_BY_KEY.whiterun].start;

@@ -392,11 +392,11 @@ attempt('the page', function () {
   h = p.sheet();
   // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
   yes('P3 a paper opens to its words, with when on a 12-hour clock, and Take the job', h.indexOf('Silver, lost by the well.') > 0 &&
-      /\d{1,2}:00 (AM|PM)/.test(h) && h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Take the job<') > 0);
+      /\d{1,2}:00 (AM|PM)/.test(h) && h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Take the Job<') > 0);
   p.click('[data-do="take"]');
   yes('P3 and it sends the line that takes it', p.sent[p.sent.length - 1] === '/take ' + jn);
 
-  yes('P4 Pin a note is beside the wall, not on it', p.find('[data-do="compose"]').length === 1 && p.wall().indexOf('Pin a note') < 0);
+  yes('P4 Pin a note is beside the wall, not on it', p.find('[data-do="compose"]').length === 1 && p.wall().indexOf('Pin a Note') < 0);
   p.click('[data-do="compose"]');
   const title = p.byId('ts-board-title');
   const text = p.byId('ts-board-text');
@@ -442,7 +442,7 @@ attempt('the page', function () {
   p.board.setData({ board: panel(BOB) });
   p.click('[data-read="w' + list().length + '"]');
   const paid = p.find('[data-do="paid"]')[0];
-  yes('P13 Bob\'s taken job offers Say it is done', !!paid && paid.getAttribute('data-n') === String(list().length) && paid.textContent === 'Say it is done');
+  yes('P13 Bob\'s taken job offers Say it is done', !!paid && paid.getAttribute('data-n') === String(list().length) && paid.textContent === 'Say It Is Done');
   paid.click();
   yes('P13 and it sends the line that pays it', p.sent[p.sent.length - 1] === '/job done ' + list().length);
 });

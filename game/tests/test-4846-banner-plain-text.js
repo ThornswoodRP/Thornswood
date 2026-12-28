@@ -103,7 +103,7 @@ function show(text, tone, ms) {
   yes('L one box in #ts-alert, on the page', !!r.host && r.host.parent === r.p.body && r.host.children.length === 1);
   yes('L the box keeps its style, with the warning colour for a restart',
       !!box && /display:inline-block/.test(box.style.cssText || '') && /#e0645a/.test(box.style.cssText || '') &&
-      /font-size:28px/.test(box.style.cssText || ''));
+      /font-size:calc\(28 \* var\(--hud,1px\)\)/.test(box.style.cssText || ''));
   yes('L the banner is shown and hidden after its time',
       !!r.host && r.host.style.display === '' && r.p.timers.length === 1 && r.p.timers[0].ms === 7000 &&
       (r.p.timers[0].fn(), r.host.style.display === 'none'));

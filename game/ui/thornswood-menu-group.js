@@ -160,13 +160,13 @@
   ]).join('\n'));
 
   function button(text, cls, run, off) {
-    var b = el('button', 'g-btn' + (cls ? ' ' + cls : ''), text);
+    var b = el('button', 'g-btn' + (cls ? ' ' + cls : ''), window.thornswoodTheme.title(text));
     b.disabled = !!off;
     b.onclick = run;
     return b;
   }
   function chip(text, on, run) {
-    var b = el('button', 'g-chip' + (on ? ' on' : ''), text);
+    var b = el('button', 'g-chip' + (on ? ' on' : ''), window.thornswoodTheme.title(text));
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.onclick = run;
     return b;
@@ -201,18 +201,18 @@
   }
   function tile(label, what) {
     var d = el('div', 'g-tile');
-    return add(d, el('b', '', label), what && what.nodeType ? what : el('span', '', what));
+    return add(d, el('b', '', window.thornswoodTheme.title(label)), what && what.nodeType ? what : el('span', '', what));
   }
   function kv(pairs) {
     var d = el('div', 'g-kv');
     pairs.forEach(function (p) {
       var v = el('span');
       (Array.isArray(p[1]) ? p[1] : [p[1]]).forEach(function (c) { v.appendChild(c && c.nodeType ? c : document.createTextNode(String(c))); });
-      add(d, el('b', '', p[0]), v);
+      add(d, el('b', '', window.thornswoodTheme.title(p[0])), v);
     });
     return d;
   }
-  function heading(text) { return el('h4', 'g-h', text); }
+  function heading(text) { return el('h4', 'g-h', window.thornswoodTheme.title(text)); }
   function amount(n) {
     n = Number(n) || 0;
     return el('span', n > 0 ? 'g-ok' : n < 0 ? 'g-bad' : '', (n > 0 ? '+' : '') + n.toLocaleString('en-US'));
@@ -348,8 +348,8 @@
     add(right, heading('Storage'), kv([
       ['Chest', cap(c.place)],
       ['Holds', c.items + (c.items === 1 ? ' item' : ' items') + ', and the coffer\'s gold'],
-      ['Opens it', paid ? paid.opens : 'roles with Storage'],
-      ['Lock', c.locked ? 'locked' : el('span', 'g-bad', 'unlocked')]]));
+      ['Opens it', paid ? paid.opens : 'Roles with Storage'],
+      ['Lock', c.locked ? 'Locked' : el('span', 'g-bad', 'Unlocked')]]));
     S.elBody.appendChild(add(cols, left, right));
   }
 
