@@ -54823,7 +54823,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var out = [];
     if (!readable) { return out; }
     for (var place in record.runs) {
-      if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
       if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
       var next = JSON.parse(JSON.stringify(record));
       next.runs[place].filled = true;
@@ -54867,7 +54867,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         } catch (e) { llog('could not stand up', ids[i].toString(16), 'in', place + ':', e); }
       }
     }
-    if (loot && typeof loot.forgetChests === 'function') { loot.forgetChests(rooms); }
+    if (loot && typeof loot.opened === 'function') { loot.opened(rooms); }
   }
   if (g.__thornswoodLegendsTimer) { clearInterval(g.__thornswoodLegendsTimer); g.__thornswoodLegendsTimer = null; }
   if (LINE.some(function (name) { return PLACES[name].clears > 1; })) {

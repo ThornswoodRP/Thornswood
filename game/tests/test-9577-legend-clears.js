@@ -62,7 +62,7 @@ const KEEP = [['100:x.esp', 'x', CAVE, [1, 2, 3], 0, 120, 'enemy'], ['101:x.esp'
   .concat(NAMES.slice(1).map((_, i) => [(0x200 + i).toString(16) + ':x.esp', 'x', room(i + 1), [0, 0, 0], 0, 120, 'enemy']));
 const A = 0xff000001, B = 0xff000002, C = 0xff000003;
 const priv = fs.mkdtempSync(path.join(os.tmpdir(), 'legend-clears-'));
-let now = Date.UTC(2026, 11, 28, 1), restActive = true;
+let now = Date.UTC(2026, 11, 28, 1), restActive = true, restShut = false;
 const actors = { [A]: { cell: CAVE, profileId: 1 }, [B]: { cell: CAVE, profileId: 2 }, [C]: { cell: ROAD, profileId: 3 } };
 KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], isDead: false, isDisabled: false }; });
 let props = {}, said = [], forgot = [], based = [], timers = 0;
@@ -89,8 +89,8 @@ const mp = standInEngine({
   }
 });
 const g = {
-  __thornswoodDungeonLoot: { TIER_PLACES: PLACES, forgetChests: rooms => forgot.push(Object.keys(rooms)) },
-  __thornswoodDungeonRest: { MARK: 'mark', isActive: () => restActive },
+  __thornswoodDungeonLoot: { TIER_PLACES: PLACES, opened: rooms => forgot.push(Object.keys(rooms)) },
+  __thornswoodDungeonRest: { MARK: 'mark', isActive: () => restActive, isShut: () => restShut },
   __thornswoodFactionsOf: pid => pid === 1 ? ['Companions'] : [],
   __thornswoodProperty: { grantFaction: (rooms, faction, pid) => { based.push([rooms.join(), faction, pid]); return rooms.length; } }
 };
@@ -134,6 +134,9 @@ actors[C].cell = ROAD;
 // The dungeon's own rest switched one off, and one was off by itself before.
 actors[0x100].isDisabled = true; props[0x100] = { mark: { off: false } };
 heard();
+restShut = true;
+yes('A: nor while staff have it shut down', !L.fill(now).length && L.resting(CAMP));
+restShut = false;
 yes('A: it fills once the hours are over with nobody inside', L.fill(now).join() === CAMP && !L.resting(CAMP) && L.standing(CAMP).state === 'open');
 yes('A: its fighters stand where the catalogue puts them', up(0x100) && up(0x101) && !props[0x100].mark &&
   JSON.stringify(actors[0x101].locationalData) === JSON.stringify({ cellOrWorldDesc: CAVE, pos: [4, 5, 6], rot: [0, 0, 0] }));
@@ -189,7 +192,7 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
       },
       callPapyrusFunction(kind, cls, fn, self) { calls.push(self.desc); }
     }),
-    __thornswoodDungeonLoot: { tierOf: d => d === CAVE ? 5 : 0, TIER_PLACES: [], GOLD_SPAN: { 5: [1, 2] }, RETURN_MIN: { 5: 120 } },
+    __thornswoodDungeonLoot: { tierOf: d => d === CAVE ? 5 : 0, TIER_PLACES: [], GOLD_SPAN: { 5: [1, 2] } },
     __thornswoodLegends: { placeOfRoom: () => CAMP, standing: () => legend, mayFight: () => true, eitherFaction: n => n.join(' or ') }
   };
   box.globalThis = box;
