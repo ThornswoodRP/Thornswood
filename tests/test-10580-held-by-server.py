@@ -101,7 +101,8 @@ for tag in (b'STAT', b'MSTT'):
         not bl.server_makes(plugins, win, placed(base(tag, [(b'MODL', b'x.nif\x00')]))))
 yes('1  nor a reference whose base is in no plugin', not bl.server_makes(plugins, win, placed(0x7FFF)))
 
-text = open(BUILD, encoding='utf-8').read()
+with open(BUILD, encoding='utf-8') as f:
+    text = f.read()
 read = re.search(r"win = winners\(plugins, \{b'ACHR'.*?\)\n", text, re.S)
 yes('2  the content build reads every base type the check looks at',
     read is not None and 'SERVER_MADE' in read.group(0) and 'SERVER_MADE_IF_IT_GIVES' in read.group(0))
