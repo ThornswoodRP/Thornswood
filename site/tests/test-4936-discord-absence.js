@@ -29,12 +29,16 @@ function preload() {
     if (host === 'discord.com' && route === '/api/oauth2/token') answer = { status: 200, body: { access_token: 'fixture-oauth-token' } };
     if (host === 'discord.com' && route === '/api/users/@me') answer = { status: 200, body: { id: mode.caller, username: 'Fixture' } };
     if (host === 'discord.com' && route === '/api/v10/guilds/fixture/roles') answer = { status: 200, body: [{ id: 'play', name: 'Playtester' }] };
-    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000') {
+    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000&after=0') {
       answer = mode.bulk === 'complete' ? { status: 200, body: [member(mode.caller)] }
         : mode.bulk === 'malformed' ? { status: 200, body: [member(mode.caller), { user: {} }] }
         : mode.bulk === 'duplicate' ? { status: 200, body: [member(mode.caller), member(mode.caller)] }
         : mode.bulk === 'full' ? { status: 200, body: [member(mode.caller), ...Array.from({ length: 999 }, (_, i) => member(String(300000000000000000n + BigInt(i))))] }
         : { status: 403, body: { code: 50001, message: 'Fixture list unavailable' } };
+    }
+    // The page after a full one (#10672): it fails, so the list is never whole.
+    if (host === 'discord.com' && mode.bulk === 'full' && route === '/api/v10/guilds/fixture/members?limit=1000&after=300000000000000998') {
+      answer = { status: 500, body: { message: 'Fixture second page unavailable' } };
     }
     if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members/' + mode.caller) answer = mode.callerError || { status: 200, body: member(mode.caller) };
     if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members/' + mode.owner) answer = mode.ownerError || { status: 200, body: member(mode.owner) };
@@ -141,7 +145,7 @@ const invalid = [
       ['a malformed member page cannot prove departure', { bulk: 'malformed', banError: error(10026) }],
       ['a duplicate row cannot prove a member page complete', { bulk: 'duplicate', banError: error(10026) }],
       ['complete list but unknown ban lookup', { bulk: 'complete', banError: error(10004) }],
-      ['full page is not proof of departure', { bulk: 'full', ownerError: error(10004), banError: error(10026) }]
+      ['a full page whose next page fails is not proof of departure', { bulk: 'full', ownerError: error(10004), banError: error(10026) }]
     ];
     for (const [label, mode] of protectedCases) {
       const f = setup(mode);
