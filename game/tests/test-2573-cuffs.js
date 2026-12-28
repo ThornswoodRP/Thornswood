@@ -3,18 +3,21 @@
 //     node game/tests/test-2573-cuffs.js
 //
 // #2573, Patrick 16 Oct 2026: A and B. A guard of a hold puts the
-// Prisoner's Cuffs on from their own pack, facing a person: that person is
-// bound (cuffs on, hands bound, fighting off, no weapon) until a guard puts
-// a pair on facing them again; only guards put the cuffs on anybody. In the
-// world only: no slash command, and not E on a person, which already hands
-// over a letter (#1595).
+// Prisoner's Cuffs on somebody, with Cuff on the look prompt or by putting a
+// pair on from their own pack, facing them: that person is bound (cuffs on,
+// hands bound, fighting off, no weapon) until a guard does the same again,
+// which frees them (Patrick, 27 Dec 2026: one key for both, and it says
+// Uncuff instead of Cuff); only guards put the cuffs on anybody. In the world only: nothing typed, and not E on a person, which
+// already hands over a letter (#1595).
 //
 // Root cause and design: issue #2573, issuecomment-6226678131.
 //
-// #4573: a guard's pair is issued at the three moments that make somebody a
-// guard in the world (they arrive, their join pass is shown, they take a
-// guard office), not by a timer looking at everybody; the client scripts act
-// once on a change and say on the console when a step throws.
+// #4573: the client scripts act once on a change and say on the console when
+// a step throws.
+//
+// #10365, Patrick, 23 Dec 2026: cuffs are a made thing. Nobody is given a
+// pair, each use takes one from the guard for good, and taking the cuffs off
+// needs none.
 //
 // Runs the REAL cuffs block over a stand-in mp, packs, offices and places;
 // its client scripts over a stand-in Skyrim Platform; the REAL front plugin
@@ -108,10 +111,10 @@ if (C && typeof C.used === 'function') {
   yes('the cuffed record is seen by its owner and by neighbours, with a script for each',
     !!r.made[PROP] && r.made[PROP].isVisibleByOwner && r.made[PROP].isVisibleByNeighbors &&
     !!r.made[PROP].updateOwner && !!r.made[PROP].updateNeighbor);
-  yes('the issue record is the server\'s alone', !!r.made.thornswoodCuffsIssued && !r.made.thornswoodCuffsIssued.isVisibleByOwner);
-  yes('no timer looks at everybody for an issue (#4573): the block starts none', r.timers.length === 0 && !/setInterval|setTimeout/.test(block));
-  yes('...and the issue hooks are there: cameIn, wentOut, passShown, guardOffice',
-    typeof C.cameIn === 'function' && typeof C.wentOut === 'function' && typeof C.passShown === 'function' && typeof C.guardOffice === 'function' && C.tick === undefined);
+  yes('nothing makes or gives a pair (#10365): the one pair added is the prisoner\'s, taken from the guard first',
+    !/thornswoodCuffsIssued|issued/.test(block) && (block.match(/addItem\(/g) || []).length === 1 &&
+    /if \(!takeItemById\(casterId, cuffsId\(\), 1\)\) \{ return true; \}\s*addItem\(targetId, CUFFS_DESC, 1\);/.test(block));
+  yes('no timer in the block (#4573)', r.timers.length === 0 && !/setInterval|setTimeout/.test(block));
 
   const G = r.person(0xff000001, 11, 'whiterunCell:T.esm');   // guard of Whiterun
   const P = r.person(0xff000002, 12, 'whiterunCell:T.esm');   // somebody
@@ -121,13 +124,10 @@ if (C && typeof C.used === 'function') {
   r.people[N] = { pid: 0, place: 'whiterunCell:T.esm', inv: {}, npc: true }; r.props[N] = {};
   r.guards[11] = ['whiterun']; r.guards[14] = ['riften'];
 
-  // Issuing.
-  yes('a guard with no cuffs is issued one pair', C.issue(G) === true && r.count(G, CUFFS) === 1 && /issued a pair/.test(r.last(G)));
-  yes('...and not a second while they carry one', C.issue(G) === false && r.count(G, CUFFS) === 1);
-  yes('somebody who is not a guard is issued nothing', C.issue(X) === false && r.count(X, CUFFS) === 0);
-  yes('a guard of another hold arriving is issued theirs', C.cameIn(R) === true && r.count(R, CUFFS) === 1);
-  yes('...and somebody who is not a guard arriving is issued nothing', C.cameIn(X) === false && r.count(X, CUFFS) === 0);
-  yes('...and the guard arriving again, still carrying it, is issued no second', C.cameIn(R) === false && r.count(R, CUFFS) === 1);
+  // Nobody is given a pair (#10365).
+  C.cameIn(G); C.cameIn(R); C.cameIn(X);
+  yes('a guard arriving with no cuffs is given none, and is told nothing', r.count(G, CUFFS) === 0 && r.count(R, CUFFS) === 0 && r.said.length === 0);
+  r.addItem(G, '10e039:Skyrim.esm', 1); r.addItem(R, '10e039:Skyrim.esm', 1);
 
   const C_ = '10e039:Skyrim.esm';
   // Putting a pair on with nobody in front.
@@ -169,8 +169,6 @@ if (C && typeof C.used === 'function') {
   yes('a bound person cannot drop the cuffs', C.mayLetGo(P, CUFFS, 1) === false && /locked on your wrists/.test(r.last(P)));
   yes('...or anything else of theirs is still theirs to drop', C.mayLetGo(P, 0xf, 5) === true);
   yes('somebody free drops cuffs as they like', C.mayLetGo(X, CUFFS, 1) === true);
-  yes('a bound guard is issued nothing', (r.guards[12] = ['whiterun'], C.issue(P) === false));
-  delete r.guards[12];
   yes('a bound person cannot put a weapon in their hands (onEquipItemAttempt)',
     r.mp.onEquipItemAttempt(P, 0x12eb7) === false && /hands are cuffed/.test(r.last(P)));
   yes('...but the cuffs themselves go on', r.mp.onEquipItemAttempt(P, CUFFS) === true);
@@ -184,11 +182,64 @@ if (C && typeof C.used === 'function') {
   yes('one freeing rule, no switch and no hold: being a guard', !/FREE_BY|binder|freeingHold/.test(block) && typeof C.mayFree === 'function');
   r.addItem(X, C_, 1);
   r.face(X, P);
-  yes('somebody who is not a guard cannot free them, and is told any guard of any hold can',
-    C.used(X) === true && !!C.cuffedBy(P) && /Any guard of any hold can take them off, and you are not a guard/.test(r.last(X)));
+  yes('somebody who is not a guard is not offered it and cannot free them, and is told any guard of any hold can',
+    C.canFree(X, P) === false && C.takeOff(X, P) === false && !!C.cuffedBy(P) && /Any guard of any hold can take them off, and you are not a guard/.test(r.last(X)));
+  yes('...and a pair of theirs put on facing the prisoner says the same', C.used(X) === true && !!C.cuffedBy(P) && /you are not a guard/.test(r.last(X)));
   r.face(R, P);
-  yes('a guard of another hold frees them, here in Whiterun, from Whiterun\'s cuffs', C.used(R) === true && !C.cuffedBy(P));
-  yes('...and the prisoner\'s pair goes into that guard\'s pack', r.count(P, CUFFS) === 0 && r.count(R, CUFFS) === 2);
+  // One gesture and one key for both (Patrick, 27 Dec 2026): what cuffs somebody uncuffs them.
+  yes('a guard putting a pair on facing them frees them, and that pair stays in the guard\'s pack',
+    C.used(R) === true && !C.cuffedBy(P) && r.count(R, CUFFS) === 1 && r.count(P, CUFFS) === 0 && /You take the cuffs off/.test(r.last(R)));
+  yes('...and the key cuffs them again, in Whiterun\'s name, for a Whiterun guard with a pair',
+    (r.addItem(G, '10e039:Skyrim.esm', 1), r.face(G, P), C.mayCuff(G, 11) === true && C.putOn(G, P) === true) &&
+    C.cuffedBy(P).hold === 'whiterun' && r.count(G, CUFFS) === 0 && r.count(P, CUFFS) === 1);
+  yes('...a second press of Cuff before the prompt has changed frees nobody',
+    C.putOn(G, P) === false && !!C.cuffedBy(P) && /in cuffs already/.test(r.last(G)));
+  yes('Cuff is not offered without a pair, to a guard of another hold, to somebody who is no guard, or to somebody in cuffs',
+    C.mayCuff(G, 11) === false && C.mayCuff(R, 14) === false && (r.addItem(X, '10e039:Skyrim.esm', 1), C.mayCuff(X, 13) === false) &&
+    (r.guards[12] = ['whiterun'], C.mayCuff(P, 12) === false));
+  delete r.guards[12]; delete r.people[X].inv[CUFFS];
+  {
+    // The key with each rule broken: nobody is cuffed, and the one who pressed is told why.
+    const r6 = rig(), C6 = r6.C;
+    const g6 = r6.person(0xff000071, 71, 'whiterunCell:T.esm'), p6 = r6.person(0xff000072, 72, 'whiterunCell:T.esm');
+    const n6 = r6.person(0xff000073, 73, 'whiterunCell:T.esm'), f6 = r6.person(0xff000074, 74, 'whiterunCell:T.esm');
+    r6.guards[71] = ['whiterun']; r6.guards[74] = ['riften'];
+    r6.face(g6, p6);
+    yes('Cuff with no pair in the pack is refused, and says who makes them', C6.putOn(g6, p6) === false && /carry no Prisoner's Cuffs/.test(r6.last(g6)));
+    r6.addItem(g6, '10e039:Skyrim.esm', 2); r6.addItem(n6, '10e039:Skyrim.esm', 1); r6.addItem(f6, '10e039:Skyrim.esm', 1);
+    r6.face(g6, p6, [0, 900, 0]);
+    yes('...and out of reach', C6.putOn(g6, p6) === false && /arm's reach/.test(r6.last(g6)));
+    r6.face(n6, p6);
+    yes('...and by somebody who is no guard', C6.putOn(n6, p6) === false && /Only a hold's guards/.test(r6.last(n6)) && r6.count(n6, CUFFS) === 1);
+    r6.face(f6, p6);
+    yes('...and by a guard of another hold', C6.putOn(f6, p6) === false && /Riften/.test(r6.last(f6)) && r6.count(f6, CUFFS) === 1);
+    r6.face(g6, p6); r6.g.__thornswoodPassHeld = function (pid) { return pid === 72; };
+    yes('...and on somebody still waiting on their pass, with nothing said', (r6.said.length = 0, C6.putOn(g6, p6) === false) && r6.said.length === 0);
+    yes('...and nobody cuffs themselves, or nobody at all', C6.putOn(g6, g6) === false && C6.putOn(g6, 0) === false);
+    yes('none of that cuffed anybody', !C6.cuffedBy(p6) && r6.count(p6, CUFFS) === 0 && r6.count(g6, CUFFS) === 2);
+  }
+  yes('the prisoner cannot free themselves, guard or not',
+    (r.guards[12] = ['whiterun'], C.canFree(P, P) === false && C.takeOff(P, P) === false && !!C.cuffedBy(P)));
+  delete r.guards[12];
+  r.face(R, P, [0, 400, 0]);
+  yes('out of reach, they stay cuffed and the guard is told to come closer', C.takeOff(R, P) === false && !!C.cuffedBy(P) && /arm's reach/.test(r.last(R)));
+  r.face(R, P);
+  delete r.people[R].inv[CUFFS]; r.face(R, P);
+  yes('a guard of another hold, with no pair of their own, frees them here in Whiterun from Whiterun\'s cuffs',
+    C.canFree(R, P) === true && C.takeOff(R, P) === true && !C.cuffedBy(P));
+  yes('...and the pair is gone, from the prisoner and to nobody', r.count(P, CUFFS) === 0 && r.count(R, CUFFS) === 0);
+  {
+    const get = r.mp.get; let reads = 0;
+    r.mp.get = function () { reads++; return get.apply(this, arguments); };
+    for (let i = 0; i < 50; i++) { C.canFree(R, P); }
+    r.mp.get = get;
+    yes('...and the near list asking about somebody free, pass after pass, reads nothing from the engine', reads === 0);
+    r.props[X][PROP] = { bound: true, hold: 'whiterun', at: 1, item: C_ };
+    C.canFree(R, X); C.wentOut(X); C.cameIn(X);
+    yes('...while somebody who comes back in cuffs is read afresh', C.canFree(R, X) === true);
+    delete r.props[X][PROP]; C.cameIn(X);
+  }
+  yes('...and somebody not in cuffs is not offered it', C.canFree(R, P) === false && C.takeOff(R, P) === false && /not in cuffs/.test(r.last(R)));
   const freed = r.props[P][PROP];
   yes('...and the record says free, with a new stamp for their game', freed.bound === false && freed.at > rec.at);
   yes('...and they are told a guard freed them', /A guard takes the cuffs off/.test(r.last(P)));
@@ -207,12 +258,12 @@ if (C && typeof C.used === 'function') {
     yes('cuffed in Whiterun', !!C3.cuffedBy(pr) && C3.cuffedBy(pr).hold === 'whiterun');
     r3.people[pr].place = 'nowhere:T.esm'; r3.people[g2].place = 'nowhere:T.esm';
     r3.face(g2, pr);
-    yes('...and in a place with no hold, a guard of Riften frees them', C3.used(g2) === true && !C3.cuffedBy(pr));
+    yes('...and in a place with no hold, a guard of Riften frees them', C3.takeOff(g2, pr) === true && !C3.cuffedBy(pr));
     r3.people[pr].place = 'whiterunCell:T.esm'; r3.people[g1].place = 'whiterunCell:T.esm';
-    r3.face(g1, pr); C3.used(g1);
+    r3.addItem(g1, C_, 1); r3.face(g1, pr); C3.used(g1);
     r3.people[pr].place = 'riftenCell:T.esm'; r3.people[g1].place = 'riftenCell:T.esm';
     r3.face(g1, pr);
-    yes('...and in Riften, the Whiterun guard who cuffed them frees them too', C3.used(g1) === true && !C3.cuffedBy(pr));
+    yes('...and in Riften, the Whiterun guard who cuffed them frees them too', C3.takeOff(g1, pr) === true && !C3.cuffedBy(pr));
   }
 
   // Place rules.
@@ -223,7 +274,7 @@ if (C && typeof C.used === 'function') {
   r.people[P].place = 'nowhere:T.esm'; r.people[G2].place = 'nowhere:T.esm';
   r.face(G2, P);
   yes('where the data gives no hold, a guard of one hold cuffs in its name', C.used(G2) === true && C.cuffedBy(P).hold === 'whiterun');
-  r.face(G2, P); C.used(G2);
+  C.takeOff(G2, P); r.addItem(G2, C_, 1);
   r.guards[15] = ['whiterun', 'riften'];
   r.face(G2, P);
   yes('...but not a guard of two, who would not know whose cuffs these are', C.used(G2) === true && !C.cuffedBy(P));
@@ -360,7 +411,7 @@ if (C && typeof C.used === 'function') {
   }
 
   // Waiting on the join pass (#410): onEquipItemAttempt is not in guard()'s ACTS_AS, so it reaches
-  // the cuffs; they give no answer (a bare return), never a refusal, and cuff, free and issue nobody.
+  // the cuffs; they give no answer (a bare return), never a refusal, and cuff and free nobody.
   yes('onEquipItemAttempt is not held back by guard() for the join pass (so the cuffs must not act or refuse themselves)',
     /const ACTS_AS = \{[^}]*\}/.test(gm) && !/onEquipItemAttempt/.test(gm.match(/const ACTS_AS = \{[^}]*\}/)[0]));
   yes('the cuffs gate returns nothing for somebody waiting', /if \(waiting\(actorId\)\) \{ return; \}/.test(block));
@@ -399,10 +450,9 @@ if (C && typeof C.used === 'function') {
       q.mp.onEquipItemAttempt(wc, 0x12eb7) === undefined && quiet([wc], s0));
     q.face(wg, wp);
     yes('used() itself acts for nobody waiting', Q.used(wg) === false && !Q.cuffedBy(wp));
+    yes('...and takes the cuffs off nobody, and nobody takes them off somebody waiting',
+      Q.takeOff(wg, wc) === false && Q.takeOff(ok, wc) === false && !!Q.cuffedBy(wc));
     q.people[wg].inv = {};
-    yes('a guard waiting is issued nothing, directly, on arriving or by taking the office',
-      Q.issue(wg) === false && Q.cameIn(wg) === false && Q.guardOffice(wg) === false && q.count(wg, CUFFS) === 0);
-    yes('...nor by passShown while the pass is still held', Q.passShown(81) === false && q.count(wg, CUFFS) === 0);
     // The stored-equipment path, waiting then passed: nothing acts, and the first look after the pass is only a baseline.
     q.addItem(wg, C_, 1); q.face(wg, wp);
     const worn = function (on) { return { inv: { entries: [{ baseId: CUFFS, count: 1, worn: on }] } }; };
@@ -417,7 +467,7 @@ if (C && typeof C.used === 'function') {
     const np = 0xff000076; q.people[np] = { pid: 0, place: 'whiterunCell:T.esm', inv: {}, pos: [0, 0, 0], rot: 0 }; q.props[np] = {};
     yes('somebody with no profile on them yet gets no answer', q.mp.onEquipItemAttempt(np, 0x12eb7) === undefined && q.mp.onEquipItemAttempt(np, CUFFS) === undefined);
     q.g.__thornswoodPassHeld = function () { throw new Error('boom'); };
-    yes('a pass check that throws counts as waiting: no answer, nobody freed', (q.face(ok, wp), q.addItem(ok, C_, 1), q.mp.onEquipItemAttempt(ok, CUFFS) === undefined && !!Q.cuffedBy(wp)));
+    yes('a pass check that throws counts as waiting: no answer, nobody freed', (q.face(ok, wp), Q.takeOff(ok, wp) === false && !!Q.cuffedBy(wp)));
   }
   // Waiting, with the stand-in strength gate in both load orders: the cuffs never add a refusal of their own.
   for (const order of ['cuffs then strength', 'strength then cuffs']) {
@@ -440,34 +490,6 @@ if (C && typeof C.used === 'function') {
     yes(order + ', waiting: only the strength gate\'s own refusal stands, once', q.mp.onEquipItemAttempt(wg, WEAK) === false && told.length === 1 && q.said.length === 0);
   }
 
-  // The three issue moments (#4573).
-  {
-    const q = rig(), Q = q.C;
-    const held = {};
-    q.g.__thornswoodPassHeld = function (pid) { return !!held[pid]; };
-    const a = q.person(0xff0000a1, 111, 'whiterunCell:T.esm');   // guard, arrives with the pass in
-    const b = q.person(0xff0000a2, 112, 'whiterunCell:T.esm');   // guard, arrives waiting on the pass
-    const c = q.person(0xff0000a3, 113, 'whiterunCell:T.esm');   // takes the guard office later
-    const d = q.person(0xff0000a4, 114, 'whiterunCell:T.esm');   // somebody else online, not a guard
-    q.guards[111] = ['whiterun']; q.guards[112] = ['riften'];
-    held[112] = true;
-    yes('arriving: a guard whose pass is in is issued a pair', Q.cameIn(a) === true && q.count(a, CUFFS) === 1 && /issued a pair/.test(q.last(a)));
-    yes('arriving waiting on the pass: nothing yet', Q.cameIn(b) === false && q.count(b, CUFFS) === 0);
-    delete held[112];
-    yes('their pass shown: issued then, found by profile among those online', Q.passShown(112) === true && q.count(b, CUFFS) === 1 && /Riften/.test(q.last(b)));
-    yes('...and a pass for a profile nobody online has issues nothing', Q.passShown(999) === false && Q.passShown(0) === false);
-    yes('...and a pass for somebody who is not a guard issues nothing', Q.passShown(114) === false && q.count(d, CUFFS) === 0);
-    yes('no guard office yet: arriving issues nothing', Q.cameIn(c) === false && q.count(c, CUFFS) === 0);
-    q.guards[113] = ['whiterun'];
-    yes('taking the guard office: issued a pair', Q.guardOffice(c) === true && q.count(c, CUFFS) === 1);
-    yes('...and the same day, a pair gone, arriving again issues no other', (q.people[c].inv = {}, Q.cameIn(c) === false && q.count(c, CUFFS) === 0));
-    q.clock.now += Q.ISSUE_EVERY_MS + 1000;
-    yes('...and a day later, arriving issues the next one', Q.cameIn(c) === true && q.count(c, CUFFS) === 1);
-    const was = q.mp.get;
-    q.mp.get = function (id, key) { if (id === 0 && key === 'onlinePlayers') { throw new Error('no list'); } return was.apply(this, arguments); };
-    yes('a pass shown when who is online cannot be read issues nothing, and does not throw', Q.passShown(111) === false);
-    q.mp.get = was;
-  }
   // wentOut() and cameIn() start a person's stored-equipment look afresh.
   {
     const q = rig(), Q = q.C;
@@ -485,14 +507,6 @@ if (C && typeof C.used === 'function') {
     Q.equipped(g, worn(false)); Q.equipped(g, worn(true));
     yes('...and a pair newly worn after that baseline cuffs as usual', !!Q.cuffedBy(p));
   }
-
-  // Issue once a day.
-  const G3 = r.person(0xff000006, 16, 'whiterunCell:T.esm'); r.guards[16] = ['whiterun'];
-  C.issue(G3); r.people[G3].inv = {};
-  yes('a guard whose pair went away is not issued another the same day', C.issue(G3) === false);
-  r.clock.now += C.ISSUE_EVERY_MS + 1000;
-  yes('...and is the next day', C.issue(G3) === true && r.count(G3, CUFFS) === 1);
-  yes('...and is told how to use it, without E or a command', /put the cuffs on from your pack/.test(r.last(G3)) && !/press E/.test(r.last(G3)));
 
   // The client scripts.
   function sp(log) {
@@ -624,29 +638,28 @@ yes('the cuffs answer onEquipItemAttempt and ask any handler already there, neve
 yes('mp.onDropItem refuses the pair on a prisoner\'s wrists', /cuffsDrop && !cuffsDrop\.mayLetGo\(actorId, baseId, count\)\) \{ return false; \}/.test(handler('onDropItem')));
 yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, count\)\) \{ return false; \}/.test(handler('onPutItem')));
 
-// Where a guard's pair is issued (#4573): the three moments, wired.
+// The per-session hooks, and no gift behind any of them (#10365).
 {
   const tickAt = gm.indexOf('function chargenTick() {');
   const tick = tickAt < 0 ? '' : gm.slice(tickAt, gm.indexOf('\n}\n', tickAt));
   const firstSight = tick.indexOf('if (!firstSeen.has(actorId)) {');
   const gone = tick.indexOf('firstSeen.delete(id);');
-  yes('the chargen tick\'s first sight of somebody (the per-session hook) asks the cuffs, cameIn(actorId)',
+  yes('the chargen tick\'s first sight of somebody (the per-session hook) tells the cuffs, cameIn(actorId)',
     firstSight !== -1 && tick.indexOf('cuffsHere.cameIn(actorId)') > firstSight);
   yes('...and its offline pass tells the cuffs somebody left, wentOut(id)',
     gone !== -1 && tick.indexOf('cuffsGone.wentOut(id)') > gone && tick.indexOf('cuffsGone.wentOut(id)') < firstSight);
-  const officeAt = gm.indexOf('function officeHoldHere(');
-  const office = officeAt < 0 ? '' : gm.slice(officeAt, gm.indexOf('\n  }\n', officeAt));
-  yes('taking a guard office on the Office tab of the Esc menu issues the pair, for the guard office only',
-    /if \(office === 'guard' && cuffsOffice && cuffsOffice\.guardOffice\) \{/.test(office) && office.indexOf('cuffsOffice.guardOffice(actorId)') > office.indexOf('holdHere(office, hold, profileId, name)'));
-  const takeAt = gm.indexOf('  function take(profileId, raw, now) {');
-  const take = takeAt < 0 ? '' : gm.slice(takeAt, gm.indexOf('\n  }\n', takeAt));
-  const letAt = gm.indexOf('  function letIn(profileId) {');
-  const letIn = letAt < 0 ? '' : gm.slice(letAt, gm.indexOf('\n  }\n', letAt));
-  yes('the join pass block issues it only on the change from held to shown, once the pass is on record',
-    /var heldBefore = held\(profileId, now\);/.test(take) &&
-    /seen\.passes\[profileId\] = \{[^\n]*\};\s*if \(heldBefore && !held\(profileId, now\)\) \{ letIn\(profileId\); \}\s*return r;/.test(take));
-  yes('...and letIn hands the profile to the cuffs, and says on the console when that throws',
-    /cuffs\.passShown\(profileId\)/.test(letIn) && /catch \(e\) \{ console\.log\(/.test(letIn));
+  yes('taking a guard office and showing the join pass give no cuffs', !/guardOffice|passShown/.test(gm));
+}
+
+// Cuff and Uncuff, from the key to the block (#10365).
+{
+  const words = (gm.match(/const WORDS = \[[\s\S]*?\];/) || [''])[0], told = (gm.match(/const PLAYER_WORDS = \[[\s\S]*?\];/) || [''])[0];
+  yes('/cuff and /uncuff are answered, and are not in the list anybody is told of',
+    words.indexOf("'/cuff'") >= 0 && words.indexOf("'/uncuff'") >= 0 && told !== '' && !/\/(?:un)?cuff/.test(told));
+  yes('...and hand the person looked at to putOn and takeOff', /word === '\/cuff' \|\| word === '\/uncuff'[\s\S]{0,400}?var cuffsOn = parseInt\(String\(parts\[1\] \|\| ''\), 16\) \|\| 0;\s*if \(word === '\/cuff'\) \{ cuffsKey\.putOn\(actorId, cuffsOn\); \} else \{ cuffsKey\.takeOff\(actorId, cuffsOn\); \}/.test(gm));
+  yes('the near list marks a cuffed person for a guard only, by canFree', /cuffs\.canFree\(me\.id, them\.id\)\) \{ w\[them\.id\.toString\(16\)\]\.cf = 1; \}/.test(gm));
+  yes('...and somebody free for a guard who can cuff here, by mayCuff, asked once a pass',
+    /!cuffs\.isCuffed\(them\.id\)\) \{\s*if \(cuffing < 0\) \{ cuffing = cuffs\.mayCuff\(me\.id, me\.pid\) \? 1 : 0; \}\s*if \(cuffing\) \{ w\[them\.id\.toString\(16\)\]\.cu = 1; \}/.test(gm));
 }
 
 // What the server holds off, as the front plugin reads it (#2620). The
@@ -683,6 +696,36 @@ if (controlsBlock && pulseControlsSrc) {
   flags.camera = false;
   yes('...while anything else off is still named as off (' + H.line() + ')', H.line() === ', controls off [camera], held [fighting]');
   yes('...and nothing switched any control on', calls.length === 0);
+}
+{
+  const look = require('../../tests/fixtures/look-actions')(front);
+  const src = frontSlice('  function cuffsPress() {', '\n  }\n');
+  yes('the front plugin has the press', !!src && /if \(lookMatches\('Cuffs',e\) && cuffsPress\(\)\) return true;/.test(look.press));
+  // The prompt itself, drawn from the plugin's own text: one row, Cuff or Uncuff, on the server's marks only.
+  const drawSrc = frontSlice('  function drawPrompt(row) {', '\n  }\n');
+  const drawn = function (row) {
+    let html = '';
+    new Function('T', 'escapeHtml', 'LOOK_CSS', 'row', look.labels + 'let lookingSig = "";' +
+      'function lookActionShown() { return true; } function lookKey(id) { return "[" + id + "]"; }\n' + drawSrc + '\ndrawPrompt(row);')(
+      { js: function (t) { html = t; } }, String, '', row);
+    return Array.from(html.matchAll(/\[Cuffs\]<\/span><span [^>]*>([^<]*)<\/span>/g), function (m) { return m[1]; }).join();
+  };
+  yes('the prompt says Cuff on somebody you can cuff, Uncuff on somebody in cuffs, and neither without the server\'s mark',
+    !!drawSrc && drawn({ n: 'A', cu: 1 }) === 'Cuff' && drawn({ n: 'A', cf: 1 }) === 'Uncuff' && drawn({ n: 'A' }) === '');
+  yes('...and is drawn again when either changes', /'\|' \+ \(row\.cf \|\| 0\) \+ '\|' \+ \(row\.cu \|\| 0\) \+ '\|'/.test(front));
+  const keys = new Function('return ' + /const LOOK_ACTIONS = (\{[^}]*\})/.exec(look.bindings)[1])();
+  const taken = Object.keys(keys).filter(function (k) { return keys[k] === keys.Cuffs; });
+  yes('its key is one key, T, with nothing held, and on nothing else of the prompt (' + keys.Cuffs + ')', keys.Cuffs === 20 && taken.length === 1);
+  if (src) {
+    const sent = [];
+    const press = function (row, menu, chat) {
+      return new Function('lookingAt', 'claims', 'busyMenuOpenNow', 'nearList', 'lookVerb', src + '\nreturn cuffsPress();')(
+        'ff000002', { chat: !!chat }, function () { return !!menu; }, function () { return { ff000002: row }; }, function (v) { sent.push(v); return true; });
+    };
+    yes('the one key asks for what the prompt says', press({ n: 'A', cu: 1 }) === true && press({ n: 'A', cf: 1 }) === true && sent.join() === 'cuff,uncuff');
+    yes('...and nothing without the mark, over a menu or in the chat',
+      press({ n: 'A' }) === false && press({ n: 'A', cf: 1 }, true) === false && press({ n: 'A', cu: 1 }, false, true) === false && sent.length === 2);
+  }
 }
 yes('no rescue is left in the front plugin to hand a cuffed person their weapon back (#2620)',
   front.indexOf('function controlsTick()') < 0 && front.indexOf("guard('stuck'") < 0 &&
@@ -743,7 +786,7 @@ if (block) {
     q.face(tg, tw);
     yes(order + ': after their pass, the guard cuffs them', q.mp.onEquipItemAttempt(tg, CUFFS) === false && !!Q.cuffedBy(tw));
     q.face(tg, tc);
-    yes(order + ': after their pass, the guard frees the cuffed one', q.mp.onEquipItemAttempt(tg, CUFFS) === false && !Q.cuffedBy(tc));
+    yes(order + ': after their pass, the guard frees the cuffed one', Q.takeOff(tg, tc) === true && !Q.cuffedBy(tc));
   }
 }
 

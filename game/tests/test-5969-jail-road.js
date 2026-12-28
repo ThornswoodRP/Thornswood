@@ -15,8 +15,8 @@
 
   The real property block runs over a pretend engine with the real door,
   building and jail tables and game/data/doors.json, all out of the content
-  build. Every jail building and every building on any jail's road is held
-  by somebody else and locked on the server, and there is one guard of each
+  build. Every jail building and every building on any jail's road that may
+  be held (a sewer is a dungeon, #10371) is held by somebody else and locked on the server, and there is one guard of each
   of the ten holds and one person who is no guard. For each of the ten jails
   it walks the door table from open ground, door by door, through the doors
   the server keeps open and the ones that person may unlock, and checks:
@@ -136,7 +136,9 @@ const PEOPLE = GUARDS.concat([NOBODY]);
 // Held by somebody else: every jail and every road building. Locked below,
 // on the server, once the block runs (#9062: a claim keeps no lock of its own).
 const held = {};
-Object.keys(JAIL_BUILDING).concat(Object.keys(JAIL_ROAD)).forEach(function (b) {
+// A sewer or a ruin on the road is a dungeon, which nobody holds or locks (#10371).
+const DUNGEON_PLACE = T.table('DUNGEON_PLACE');
+Object.keys(JAIL_BUILDING).concat(Object.keys(JAIL_ROAD)).filter(function (b) { return !DUNGEON_PLACE[b]; }).forEach(function (b) {
   held[b] = { by: HOLDER, name: 'Somebody', at: clock.t, touched: clock.t };
 });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-5969-road-'));

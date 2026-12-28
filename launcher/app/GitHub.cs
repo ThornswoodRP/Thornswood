@@ -243,6 +243,20 @@ namespace Thornswood
             }
         }
 
+        /// <summary>
+        /// Lets go of a kept list that has no Release <paramref name="tag"/>,
+        /// one known to be out, so the next read asks GitHub (#10247).
+        /// </summary>
+        internal static void ListWith(string tag)
+        {
+            lock (listGate)
+            {
+                if (pages.Count == 0 || Published().Any(r => r.TagName == tag)) return;
+                pages.Clear();
+                listAt = DateTime.MinValue;
+            }
+        }
+
         static List<Release> Published()
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -266,6 +280,14 @@ namespace Thornswood
         /// </summary>
         internal static Release Tag(string tag)
         {
+            Release r = TagIfThere(tag);
+            if (r == null) throw new Exception("GitHub has no Release " + tag + ".");
+            return r;
+        }
+
+        /// <summary>The same, or null when GitHub says there is no such Release.</summary>
+        internal static Release TagIfThere(string tag)
+        {
             if (string.IsNullOrEmpty(tag) || !SafeName.IsMatch(tag)) throw new Exception("\"" + tag + "\" is not a Release tag.");
             lock (listGate)
             {
@@ -275,7 +297,7 @@ namespace Thornswood
             }
             Release got;
             try { got = JsonSerializer.Deserialize(Get(Api + "/releases/tags/" + Uri.EscapeDataString(tag), "application/vnd.github+json"), GitHubJson.Default.Release); }
-            catch (NotThere) { throw new Exception("GitHub has no Release " + tag + "."); }
+            catch (NotThere) { return null; /* null is the answer: there is none */ }
             if (got == null || got.Draft || got.TagName != tag) throw new Exception("GitHub has no published Release " + tag + ".");
             lock (listGate) byTag[tag] = got;
             return got;

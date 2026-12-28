@@ -45,9 +45,8 @@
   WHAT THE TABLE HOLDS
 
   One row per wreckage seam: its own object id in Thornswood-Last.esp
-  (light: 0xE00 to 0xEFF; the new seams have 0x800 to 0xDFF, and 0xF00 to
-  0xFFF hold the plugin's fixed records, Harmugstahl's candle light 0xFF0,
-  the Ivory Claw's source 0xFF1 and 0xFF2, Tedril's satchel 0xFF3), its cell, the
+  (0xE00 to 0xEFF, then 0x200000 up; Build-LastPlugin.py says whose the
+  others are), its cell, the
   scrap reference whose place it takes (from, fromBase, fromAt, where it
   lay when measured), and its own place and heading: the scrap's place, and
   its turn about the vertical alone, so the wreckage stands on the floor. A
@@ -90,8 +89,8 @@ const PER_CELL = 4;
 const WRECK_GAP = 800;
 const THING_GAP = 150;
 const INGOT = 'db8a2:skyrim.esm';
-const FIRST_ID = 0xE00;
-const LAST_ID = 0xEFF;
+const FIRST_ID = 0x200000;   // the first rows keep theirs, 0xE00 to 0xEFF (#10186)
+const LAST_ID = 0x2FFFFF;
 const RUIN_SET = 'locsetdwarvenruin';
 const ROOT = path.resolve(__dirname, '..', '..');
 const TABLE = path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json');
@@ -298,7 +297,7 @@ function measure(plugins, input) {
     r.id = next;
   }
   if (rows.some(r => r.id > LAST_ID)) {
-    throw new Error('more wreckage than its ids hold (' + FIRST_ID + ' to ' + LAST_ID + ')');
+    throw new Error('more wreckage than its ids hold (up to ' + LAST_ID + ')');
   }
   const retired = [...used].filter(id => !rows.some(r => r.id === id)).sort((x, y) => x - y);
   rows.sort((x, y) => x.id - y.id);

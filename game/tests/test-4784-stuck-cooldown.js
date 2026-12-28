@@ -19,6 +19,8 @@ function world() {
   const box = {
     Date: Clock, log() {}, guard: (name, fn) => fn, setInterval: () => 1, clearInterval() {},
     __thornswoodToProfile: (pid, text) => w.said.push({ pid, text }),
+    // The gamemode's own (respawn-resolution.ts, #10494): no event holds a town here.
+    heldTown: () => null,
     require(name) {
       if (name === 'fs') return { mkdirSync() {}, appendFileSync: (file, text) => w.records.push(JSON.parse(text)) };
       if (name === 'path') return path;

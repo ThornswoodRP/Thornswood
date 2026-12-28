@@ -162,7 +162,7 @@ const none = { slots: 2, pk: () => false, revived: () => false };
   let n = 0;
   const taken = { '102': { id: '102', chars: [{ id: 1000, slot: 1 }], spare: 1001, dev: { chars: [{ id: 1002, slot: 1 }], retired: [1003], spare: 1004 } } };
   yes('an id is never minted that either server of any account uses', chars.mintId(taken, () => n++) === 1005);
-  // The forgotten ids, by server, for the starting purse paid once per account (#4670).
+  // The forgotten ids are listed separately for each server.
   const forgot = { retired: [40, 41, 40], dev: { retired: [42] } };
   yes('a server\'s forgotten ids are its own list\'s, once each (#4670)',
       chars.retiredIds(forgot, 'main').join() === '40,41' && chars.retiredIds(forgot, 'dev').join() === '42' &&

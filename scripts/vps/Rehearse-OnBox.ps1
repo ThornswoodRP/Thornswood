@@ -11,6 +11,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live -KeepWorldMove'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live -KeepWorldMove -Insert ccBGSSSE001-Fish.esm'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -Deletion'
 
   With no -ProfileId the bot loads the character with the most in its
   record (#5953): Restore-Server.ps1 lists the restored world's living
@@ -86,6 +87,21 @@
        -Insert names the plugins instead of the record, comma apart in
        Skyrim.ccc's order, so the move is rehearsed on main before the pull
        request that puts them in the records lands (that merge moves dev).
+    7d. With -Deletion instead, that a restore keeps a deleted person
+       deleted (#5014), with a made-up person and nobody real
+       (Rehearse-Person.js). Step 4 opens the backup, puts them into the
+       copy, restores that copy, and runs Delete-Person.ps1 on the restored
+       folder, which writes the request into a record of the rehearsal's own.
+       It restores the same copy again, which brings them back, and runs
+       Delete-Person.ps1 -Reapply before node starts, as Restore-Box.ps1
+       does. Once the bot's check in step 7 passed, the gamemode has to have
+       let go of them: their record holds only the deletion mark, and nothing
+       else saved names them. Then node starts again, the bot checks its
+       character again, and the person has to be gone still.
+       Every folder Delete-Person.ps1 is given is the rehearsal's own, and a
+       world in MongoDB has to be the rehearsal's database. The site, voice
+       and the bot are not started here, so what each takes out of its own
+       files at a start is not checked.
     8. node is stopped with its tree and both folders are deleted, whatever
        happened above: the unpacked backup holds the bot token and the site
        keys. The end of the server's own log is printed first.
@@ -114,6 +130,9 @@ param(
   [switch]$Reorder,
   [switch]$KeepWorldMove,
   [string]$Insert = '',
+  [switch]$Deletion,
+  # With -Deletion: how long the gamemode has to let go of the person.
+  [double]$LetGoMinutes = 5,
   [string]$Out = '',
   [switch]$NoPause
 )
@@ -256,8 +275,9 @@ function Invoke-Check([string]$json) {
 # the plugin Check-Character.js --pick named is taken out of the order the
 # rehearsal server runs, and Get-ThornswoodServerOrder puts it back as a new
 # plugin, on the end of the full plugins, so every full plugin after it
-# loads a slot earlier and the light order is kept. The settings from
-# before stay as server-settings.json.before-reorder, and a second change is
+# loads a slot earlier and the light order is kept. Thornswood-Last.esp is
+# held out and put last again, as every deploy does (#10186). The settings
+# from before stay as server-settings.json.before-reorder, and a second change is
 # refused, so they are never lost. Returns the REORDERED line.
 function Set-RehearsalOrder([string]$Folder, [string]$Name) {
   $file = Join-Path $Folder 'server-settings.json'
@@ -274,12 +294,14 @@ function Set-RehearsalOrder([string]$Folder, [string]$Name) {
     $kinds[$n] = Get-ThornswoodPluginKind $p
   }
   if (-not $byName.ContainsKey($Name.ToLowerInvariant())) { Fail ($Name + ' is not in ' + $file + '''s loadOrder.') }
+  $held = @($names | Where-Object { $_ -eq 'Thornswood-Last.esp' })
+  $names = @($names | Where-Object { $_ -ne 'Thornswood-Last.esp' })
   $o = Get-ThornswoodServerOrder $names @() $kinds @($names | Where-Object { $_ -ne $Name })
   if ((@($o.AddedFull) -join '|') -ne $Name -or $o.Removed.Count -or $o.NewFullMasters.Count -or $o.LightOutOfPlace.Count) {
     Fail ('the rule did not put ' + $Name + ' back on the end alone (added ' + (@($o.AddedFull) -join ', ') + '; removed ' + (@($o.Removed) -join ', ') + '; new masters ' + (@($o.NewFullMasters) -join ', ') + ').')
   }
   [IO.File]::Copy($file, ($file + '.before-reorder'), $false)
-  $s.loadOrder = [string[]]@($o.Order | ForEach-Object { $byName[$_.ToLowerInvariant()] })
+  $s.loadOrder = [string[]]@((@($o.Order) + $held) | ForEach-Object { $byName[$_.ToLowerInvariant()] })
   [IO.File]::WriteAllText($file, ($s | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
   $isLight = { param($x) [bool]$kinds[$x].Light }.GetNewClosure()
   return ('REORDERED {0} from slot 0x{1:x2} to 0x{2:x2}' -f $Name, (Get-ThornswoodFullIndex $names $isLight $Name), (Get-ThornswoodFullIndex $o.Order $isLight $Name))
@@ -352,16 +374,99 @@ function Set-RehearsalMove([string]$Folder) {
   return @(@($placed) + @($o.Moved | ForEach-Object { 'MOVED {0} {1} 0x{2:x2} to 0x{3:x2}' -f $_.Name, $(if ($_.Light) { 'light' } else { 'full' }), $_.From, $_.To }))
 }
 
+# ---- -Deletion (#5014) ----
+# Rehearse-Person.js, its lines said; whether it ended 0. Exit 3 is its no;
+# anything else stops the run.
+function Invoke-Person([string[]]$Words) {
+  $o = @(& $nodeExe $personJs @Words 2>&1 | ForEach-Object { "$_" })
+  $rc = $LASTEXITCODE
+  $o | ForEach-Object { Say ('  ' + $_) }
+  if ($rc -ne 0 -and $rc -ne 3) { Fail ('Rehearse-Person.js ended ' + $rc + '.') }
+  return ($rc -eq 0)
+}
+# The backup's half of -Which with the made-up person in it, as a zip in the
+# work folder. The rest of the unpacked backup goes at once.
+function New-PlantedBackup([string]$From) {
+  $opened = Join-Path $Work 'opened'
+  $o = @(& pwsh -NoProfile -File (Join-Path $Here 'Restore-Backup.ps1') -Backup $From -To $opened -KeyFile $KeyFile -Work $Work -NoPause 2>&1 | ForEach-Object { "$_" })
+  if ($LASTEXITCODE -ne 0) { $o | ForEach-Object { Say ('  ' + $_) }; Fail 'Restore-Backup.ps1 did not open the backup.' }
+  $tag = if ($Which -eq 'dev') { 'game-dev' } else { 'game' }
+  $planted = Join-Path $Work 'planted'
+  New-Item -ItemType Directory -Path $planted | Out-Null
+  Move-Item -LiteralPath (Join-Path $opened $tag) -Destination (Join-Path $planted $tag)
+  Remove-Item -LiteralPath $opened -Recurse -Force
+  if (-not (Invoke-Person @('plant', (Join-Path $planted $tag), (Join-Path $Work 'stores/site'), $personFile))) { Fail 'the made-up person was not put into the backup''s copy.' }
+  $zip = Join-Path $Work 'planted.zip'
+  [IO.Compression.ZipFile]::CreateFromDirectory($planted, $zip)
+  Remove-Item -LiteralPath $planted -Recurse -Force
+  return $zip
+}
+# Delete-Person.ps1 on the restored folder. Every root it takes is named, so
+# none falls back to a real one, and its record is the rehearsal's own. It
+# has to end 0 and say $Expected.
+function Invoke-DeletePerson([hashtable]$Words, [string]$Expected) {
+  . (Join-Path $Repo 'scripts/deploy/World.ps1')
+  $w = Get-ThornswoodWorld $Root
+  if ($w.Stop) { Fail ($w.Stop + '. Nothing was deleted.') }
+  if ($w.Driver -eq 'mongodb' -and $w.Db -ne 'thornswood-rehearsal') { Fail ('the restored folder names ' + $w.Db + ', not the rehearsal''s database. Nothing was deleted.') }
+  $stores = Join-Path $Work 'stores'
+  $roots = @{ BackupTask = ''; RecordRoot = (Join-Path $Work 'deletions'); SiteRoot = (Join-Path $stores 'site'); BotRoot = (Join-Path $stores 'bot')
+    VoiceRoot = (Join-Path $stores 'voice'); DevVoiceRoot = (Join-Path $stores 'voice-dev'); GameRoot = (Join-Path $stores 'game'); DevGameRoot = (Join-Path $stores 'game-dev') }
+  $roots[$(if ($Which -eq 'dev') { 'DevGameRoot' } else { 'GameRoot' })] = $Root
+  New-Item -ItemType Directory -Path $roots.RecordRoot -Force | Out-Null
+  $global:LASTEXITCODE = 0
+  $o = @(& $deletePerson @roots @Words 2>&1 | ForEach-Object { "$_" })
+  $rc = $LASTEXITCODE
+  $o | ForEach-Object { Say ('  | ' + $_) }
+  if ($rc -ne 0 -or -not @($o | Where-Object { $_.StartsWith($Expected) }).Count) { Fail ('Delete-Person.ps1 did not end ' + $Expected + ' (exit ' + $rc + ').') }
+}
+# The person restored, deleted, restored again from the same copy, and the
+# recorded request reapplied before anything starts. $RestoreCopy is step 4's
+# restore of that copy.
+function Invoke-DeletedRestore([scriptblock]$RestoreCopy) {
+  & $RestoreCopy
+  if (-not (Invoke-Person @('there', $Root, $personFile))) { Fail 'the made-up person is not in the restored folder, so deleting them would prove nothing.' }
+  Say '  deleting them, which records the request'
+  $id = (Get-Content -LiteralPath $personFile -Raw | ConvertFrom-Json).discordId
+  Invoke-DeletePerson @{ DiscordId = $id; Delete = $true; By = 'Rehearsal' } 'RECORDED,'
+  Say '  restoring the same backup again, from before that deletion'
+  & $RestoreCopy
+  if (-not (Invoke-Person @('there', $Root, $personFile))) { Fail 'the second restore did not bring the made-up person back, so reapplying the request would prove nothing.' }
+  Say '  reapplying the recorded request, before anything starts'
+  Invoke-DeletePerson @{ Reapply = $true; Delete = $true } 'REAPPLIED:'
+}
+# Waits for the gamemode to let go of the person. It takes its list as it
+# starts and on every turn after, and the engine saves a moment later, so the
+# saved world is read until it says so or the time is up.
+function Wait-PersonGone {
+  $until = (Get-Date).AddMinutes($LetGoMinutes)
+  $lists = @('deleted-characters.json', 'deleted-characters.taking.json', 'deleted-characters.taken.json' | ForEach-Object { Join-Path (Join-Path $Root 'private') $_ })
+  while ($true) {
+    $waiting = @($lists | Where-Object { Test-Path -LiteralPath $_ }).Count
+    if (-not $waiting -and (Invoke-Person @('gone', $Root, $personFile))) { return }
+    if ((Get-Date) -ge $until) { break }
+    Start-Sleep -Seconds 2
+  }
+  $log = Join-Path $Root 'thornswood.log'
+  if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Where-Object { $_ -match 'release: ' } | Select-Object -Last 20 | ForEach-Object { Say ('  | ' + $_) } }
+  Fail ('the made-up person was not let go within ' + $LetGoMinutes + ' minutes' + $(if ($waiting) { ': the gamemode still holds the list' } else { '' }) + '.')
+}
+
 $result = 1
 $moved = ''
+$letGo = $false
 try {
   if ($ServerRoots.Values -contains $Root.TrimEnd('\') -or $ServerRoots.Values -contains $Work.TrimEnd('\')) { Fail ('-Root and -Work are never a server folder.') }
   if ($Reorder -and $KeepWorldMove) { Fail '-Reorder and -KeepWorldMove are two load order changes; rehearse one at a time.' }
   if ($Insert -and -not $KeepWorldMove) { Fail '-Insert names the plugins of a -KeepWorldMove, so it goes with -KeepWorldMove.' }
+  if ($Deletion -and ($Reorder -or $KeepWorldMove)) { Fail '-Deletion is a check of its own; rehearse it without -Reorder and -KeepWorldMove.' }
   $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
   if (-not $nodeExe) { Fail 'node is not on PATH here.' }
   $check = Join-Path $Repo 'scripts\bot\Check-Character.js'
   if (-not (Test-Path -LiteralPath $check)) { Fail ('main has no scripts\bot\Check-Character.js (Thornswood #5213), so nothing can load the character.') }
+  $personJs = Join-Path $Here 'Rehearse-Person.js'
+  $personFile = Join-Path $Work 'person.json'
+  $deletePerson = Join-Path $Here 'Delete-Person.ps1'
 
   Step '1. the folders'
   Clear-Ours $Root
@@ -403,14 +508,20 @@ try {
   # -Expect only with a profile id: an empty argument would not reach the
   # restore as one, and -Work would be read as the id.
   $expect = @(if ($ProfileId) { '-Expect'; $ProfileId })
-  $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $Backup -Root $Root -Which $Which -KeyFile $KeyFile @expect -Work $Work -Rehearse -NoPause 2>&1
-  $rc = $LASTEXITCODE
-  $out4 | ForEach-Object { Say ('  ' + $_) }
-  $said = ($out4 | Out-String)
-  if ($rc -ne 0 -or $said -notmatch 'RESTORE OK' -or $said -notmatch 'REHEARSAL READY') { Fail ('Restore-Server.ps1 did not end RESTORE OK and REHEARSAL READY (exit ' + $rc + ').') }
+  $restoreFrom = if ($Deletion) { New-PlantedBackup $Backup } else { $Backup }
+  $restoreIt = {
+    $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $restoreFrom -Root $Root -Which $Which -KeyFile $KeyFile @expect -Work $Work -Rehearse -NoPause 2>&1
+    $rc = $LASTEXITCODE
+    $out4 | ForEach-Object { Say ('  ' + $_) }
+    $said = ($out4 | Out-String)
+    if ($rc -ne 0 -or $said -notmatch 'RESTORE OK' -or $said -notmatch 'REHEARSAL READY') { Fail ('Restore-Server.ps1 did not end RESTORE OK and REHEARSAL READY (exit ' + $rc + ').') }
+  }
+  if ($Deletion) { Invoke-DeletedRestore $restoreIt } else { & $restoreIt }
   $rh = Get-Content -LiteralPath (Join-Path $Root 'rehearsal.json') -Raw | ConvertFrom-Json
   if (-not $ProfileId) {
-    $ids = @($rh.characters | Where-Object { [string]$_ -match '^[0-9]{1,10}$' })
+    # Never the made-up person of -Deletion, who is gone by then.
+    $madeUp = if ($Deletion) { [string](Get-Content -LiteralPath $personFile -Raw | ConvertFrom-Json).profileId } else { '' }
+    $ids = @($rh.characters | Where-Object { [string]$_ -match '^[0-9]{1,10}$' -and [string]$_ -ne $madeUp })
     if (-not $ids.Count) { Fail 'rehearsal.json names no living character for the bot to load, and no -ProfileId was given.' }
     $ProfileId = [string]$ids[0]
     Say ('  no -ProfileId given, so the bot loads ' + $ProfileId + ', the one of ' + $ids.Count + ' character(s) with the most in its record')
@@ -492,6 +603,17 @@ try {
     $moved = $changed -join ', '
     Say ('  KEEP-THE-WORLD MOVE PASSED: the character loaded the same with ' + $moved)
   }
+  if ($Deletion) {
+    Step '7d. the deleted person is gone, and still gone after another start'
+    Wait-PersonGone
+    Stop-Rehearsal
+    $script:Server = $null
+    Start-Rehearsal -Own
+    Invoke-Check (Join-Path $Work 'character-check-deletion.json')
+    if (-not (Invoke-Person @('gone', $Root, $personFile))) { Fail 'the made-up person came back at the second start.' }
+    $letGo = $true
+    Say '  DELETION CHECK PASSED: the restore brought them back, the reapplied request removed them, and a second start kept them gone'
+  }
   $result = 0
 }
 catch {
@@ -529,6 +651,6 @@ finally {
 }
 
 Say ''
-if ($result -eq 0) { Say ('REHEARSAL PASSED: ' + (Split-Path -Leaf $Backup) + ' restored on the box and character ' + $ProfileId + ' loaded by the bot as the backup holds it' + $(if ($moved) { ', and again after a load order change moved ' + $moved } else { '' }) + ', in ' + [int]((Get-Date) - $started).TotalSeconds + ' s') }
+if ($result -eq 0) { Say ('REHEARSAL PASSED: ' + (Split-Path -Leaf $Backup) + ' restored on the box and character ' + $ProfileId + ' loaded by the bot as the backup holds it' + $(if ($moved) { ', and again after a load order change moved ' + $moved } else { '' }) + $(if ($letGo) { ', and a person deleted after that backup was removed again and stayed gone' } else { '' }) + ', in ' + [int]((Get-Date) - $started).TotalSeconds + ' s') }
 else { Say ('REHEARSAL FAILED: ' + $script:Failed) }
 exit $result

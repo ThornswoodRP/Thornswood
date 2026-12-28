@@ -72,7 +72,7 @@
   and "# ---- end ServiceAccount.ps1"; the test fails when a copy differs:
       scripts\deploy\Install-ThornswoodServer.ps1
       scripts\vps\vps-dev-instance.ps1
-  (every file Publish-Server.ps1 sends is a recorded remote call). Nine run
+  (every file Publish-Server.ps1 sends is a recorded remote call). Ten run
   on this machine and send the functions as text inside the script they run
   on the box (Get-ThornswoodServiceAccountScript):
       scripts\deploy\Deploy-Docs.ps1
@@ -81,6 +81,7 @@
       scripts\deploy\Install-Bridge.ps1
       scripts\deploy\Install-DeployAgent.ps1
       scripts\deploy\Install-Mongo.ps1
+      scripts\deploy\Install-SignalProxy.ps1
       scripts\deploy\Install-Tunnel.ps1
       scripts\deploy\Install-Voice.ps1
       scripts\deploy\Setup-Domain.ps1

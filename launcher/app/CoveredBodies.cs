@@ -70,6 +70,9 @@ namespace Thornswood
         // the whole file.
         public const string Anatomy = "(?i)(vagina|anus|labia|genital|penis|schlong|scrotum|testic)";
 
+        // Where the six are, from the game folder, as CoveredResult.Bad says it.
+        const string BodyRel = "Data\\meshes\\actors\\character\\character assets\\";
+
         static readonly string[][] Bodies = {
             new[] { "femalebody_0.nif", "female" },
             new[] { "femalebody_1.nif", "female" },
@@ -199,6 +202,7 @@ namespace Thornswood
                 {
                     if (!(ex is IOException) && !(ex is UnauthorizedAccessException) && !(ex is InvalidDataException)) throw;
                     r.Unread++;
+                    r.Bad.Add(BodyRel + name);
                     r.Errors.Add(ex);
                     string unread = ex is InvalidDataException
                         ? "is not a mesh this check can read; reinstall the mod that carries it, or take it out of the Thornswood profile"
@@ -214,6 +218,7 @@ namespace Thornswood
                     else if (a.Anatomy.Count > 0)
                     {
                         r.Nude++;
+                        r.Bad.Add(BodyRel + name);
                         line(string.Format(CultureInfo.InvariantCulture, "  NUDE     {0,-24} shapes: {1}; a genital shape on Astrid's burned body", name, list), "Red");
                     }
                     else if (!quiet)
@@ -225,6 +230,7 @@ namespace Thornswood
                 else
                 {
                     r.Nude++;
+                    r.Bad.Add(BodyRel + name);
                     line(string.Format(CultureInfo.InvariantCulture, "  NUDE     {0,-24} shapes: {1}; {2}", name, list, string.Join(", ", v.Missing.ToArray())), "Red");
                 }
             }
@@ -260,6 +266,7 @@ namespace Thornswood
                     else
                     {
                         r.Nude++;
+                        r.Bad.Add("Data\\" + rel);
                         line("  NUDE     " + rel + " shapes: " + string.Join(", ", shapes) + "; " + string.Join(", ", v.Missing.ToArray()), "Red");
                     }
                 }
@@ -299,6 +306,8 @@ namespace Thornswood
     {
         public int Nude, Unread;
         public List<string> Lines = new List<string>();
+        /// <summary>Each nude or unreadable mesh, by its path from the game folder, with backslashes.</summary>
+        public List<string> Bad = new List<string>();
         /// <summary>
         /// The exception behind each UNREAD line, kept whole. The line says
         /// what to do in this file's own words; the stop that follows carries

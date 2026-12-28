@@ -37,15 +37,31 @@
        changes nothing.
     Z  Nothing threw.
 
+  How many are active at once is #10367's, and test-10367-active-dungeons.js
+  checks it. Here the number is set above how many there are, so each place
+  is on its own clock alone.
+
   Read only, apart from its temp folders, which it removes.
 
       node game\tests\test-9570-dungeon-rest.js
 */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'dungeon-rest', settings: { thornswoodAdmins: [1101] } });
+const own = fs.mkdtempSync(path.join(os.tmpdir(), 'dungeon-rest-gm-'));
+process.on('exit', function () { fs.rmSync(own, { recursive: true, force: true }); });
+const NUMBER = /"activeAtOnce": \d+/g;
+const GM = path.resolve(process.env.GM || path.join(__dirname, '..', 'gamemode.js'));
+const whole = fs.readFileSync(GM, 'utf8');
+fs.cpSync(path.join(path.dirname(GM), 'gamemode-tables'), path.join(own, 'gamemode-tables'), { recursive: true });
+yes('0 the number active at once is one setting in the gamemode', (whole.match(NUMBER) || []).length === 1);
+fs.writeFileSync(path.join(own, 'gamemode.js'), whole.replace(NUMBER, '"activeAtOnce": 1000'));
+
+const w = standIn.world({ name: 'dungeon-rest', gm: path.join(own, 'gamemode.js'), settings: { thornswoodAdmins: [1101] } });
 const MIN = 60 * 1000;
 
 function cont(desc, edid) {
@@ -221,8 +237,9 @@ w.moveTo(BOB, ROOM, [40, 0, 0]);
 ask(ADA, '/staffworld dungeons view');
 yes('S1 the page has twenty of the places found, and how many there are (' + (page() && page().places) + ')',
     !!page() && page().rows.length === 20 && page().places === all.length && page().total === all.length && page().restMinutes === 30);
-yes('S2 every place has a tier, and most a name (' + all.filter(function (x) { return x.name; }).length + ' of ' + all.length + ')',
-    all.every(function (x) { return x.tiers.length > 0; }) && all.filter(function (x) { return x.name; }).length > all.length * 0.8);
+const nameless = all.filter(function (x) { return !x.name; });
+yes('S2 every place has a tier and a name (' + all.length + ' places, without a name: ' + (nameless.map(function (x) { return x.key; }).join(', ') || 'none') + ')',
+    all.length > 100 && all.every(function (x) { return x.tiers.length > 0; }) && nameless.length === 0);
 yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);

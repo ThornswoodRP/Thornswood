@@ -130,8 +130,8 @@
   }
   window.addEventListener('thornswoodObservationClosed', ended);
   K.css([
-    '{background:none;place-items:end center;padding:0 0 24px;box-sizing:border-box;pointer-events:none}',
-    '>.panel{display:block!important;width:auto!important;height:auto!important;max-width:88vw;pointer-events:auto}',
+    '{background:none;place-items:end center;place-content:end center;padding:0 0 24px;box-sizing:border-box;pointer-events:none}',
+    '>.panel{display:block!important;width:auto!important;height:auto!important;max-width:calc(var(--sw,100vw)*.88);pointer-events:auto}',
     '>.panel>*{display:none!important}',
     '>.panel>.watch-strip{display:flex!important;gap:24px;align-items:center;padding:12px 0}'
   ].map(function (rule) { return '#' + K.ID + '.observing' + rule; }).join('\n') + '\n#' + K.ID + ' .watch-strip{display:none}');

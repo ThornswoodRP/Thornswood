@@ -50,10 +50,10 @@
   try {
     mp.makeProperty(PLAYER_BASE_PROPERTY, {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Base stats update failed: "+e);}})();',
       updateNeighbor: ''
     });
-  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+  } catch (e) { console.log('[thornswood character] base stats property registration:', e); }
 
   function refreshPlayerBase(actorId) {
     if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
@@ -64,7 +64,7 @@
       if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
       return true;
     } catch (e) {
-      clog('could not send player base to', actorId.toString(16), e);
+      clog('could not send base stats to', actorId.toString(16), e);
       return false;
     }
   }
@@ -511,19 +511,6 @@
         same count /rent makes, so the page and the steward agree.
       */
       if (W.rentDue) { W.rentDue(); }
-      /*
-        AND WHAT YOU STILL OWE ON A PLACE YOU NO LONGER HOLD (#3893): the
-        deed went to somebody else and the debt stayed yours, so it is here,
-        where you would look, and not only on the steward's page.
-      */
-      var before = {};
-      var arrears = W.arrears ? W.arrears() : {};
-      for (var a in arrears) {
-        if (!Object.prototype.hasOwnProperty.call(arrears, a)) { continue; }
-        for (var ai = 0; ai < arrears[a].length; ai++) {
-          if (arrears[a][ai].by === profileId) { before[a] = arrears[a][ai].owed; }
-        }
-      }
       var claims = W.claims();
       for (var b in claims) {
         if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
@@ -534,7 +521,7 @@
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
         rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: lapse ? held.touched + lapse : 0, locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
-                    before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
+                    before: 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
@@ -594,11 +581,30 @@
           break;
         }
       }
+      /*
+        AND WHAT YOU STILL OWE ON A PLACE YOU NO LONGER HOLD (#3893): the
+        deed went to somebody else and the debt stayed yours, so it is here,
+        where you would look, and not only on the steward's page. Read it
+        after holderOf has ended any unused claims above. The first look at
+        the page can itself move the last rent into arrears (#5058).
+      */
+      var before = {};
+      var arrears = W.arrears ? W.arrears() : {};
+      for (var a in arrears) {
+        if (!Object.prototype.hasOwnProperty.call(arrears, a)) { continue; }
+        for (var ai = 0; ai < arrears[a].length; ai++) {
+          if (arrears[a][ai].by === profileId) { before[a] = arrears[a][ai].owed; }
+        }
+      }
       // The places you owe on from before, on the row of a key you carry to one, or a row of their own.
       for (var ob in before) {
         if (!Object.prototype.hasOwnProperty.call(before, ob)) { continue; }
-        var onRow = rows.filter(function (x) { return !x.mine && x.b === ob; })[0];
-        if (onRow) { onRow.owes = before[ob]; continue; }
+        var onRow = rows.find(function (x) { return x.b === ob; });
+        if (onRow) {
+          if (onRow.mine) { onRow.before = before[ob]; }
+          else { onRow.owes = before[ob]; }
+          continue;
+        }
         if (seen[ob] || rows.length >= PROPERTY_PAGE_MAX) { continue; }
         seen[ob] = true;
         var oh = W.holderOf(ob);
@@ -895,6 +901,9 @@
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession'),then:P.changeCost(s,'profession',1)}
       } : undefined,
       perks: P.perks(s),
+      // How long this character's Alteration spells hold (#9823), for the
+      // front plugin to give your own machine (setCastDurationSchool).
+      spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -1409,6 +1418,10 @@
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
+      // The Rituals page of a mage's Spells and recipes (#10548).
+      var rituals = g.__thornswoodRituals;
+      var ritualPage = rituals ? rituals.view(actorId, s) : null;
+      if (ritualPage) { view.rituals = ritualPage; }
       // First steps (#3166): a new character's guide, until the errand is done.
       var FS = g.__thornswoodFirstSteps;
       var firstSteps = null;
@@ -2601,10 +2614,11 @@
         return true;
       }
       if (what === 'notice') {
-        // Read in the Inbox: the notice goes.
-        var noticeId = String(parts[2] || '');
-        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
-          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+        // Read in the Inbox: the notice goes, or with 'all' every one of them.
+        var noticeId = String(parts[2] || ''), kept = noticeId === 'all' ? [] :
+          (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== noticeId; });
+        if (Array.isArray(s.notices) && kept.length < s.notices.length) {
+          s.notices = kept;
           writeState(actorId, s, true);
         }
         return true;
@@ -2710,6 +2724,8 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (chargen.heldBy && chargen.heldBy(town)) {
+          r = { ok: false, why: 'it is held (' + chargen.heldBy(town) + ') until it is freed' };
         } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
           // Where to start is chosen by the cellar door gone through, and
           // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
@@ -3075,6 +3091,10 @@
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // A member casts in their faction's own clothes (#10547).
+    if (g.__thornswoodFactionRobes) { g.__thornswoodFactionRobes.tell(actorId); }
+    // Whether they wear a disguise still, before anybody is told their name (#10549).
+    if (g.__thornswoodDisguise) { g.__thornswoodDisguise.look(actorId); }
     // The game is taught what the character knows of alchemy (#3134).
     var alchemy = g.__thornswoodAlchemy;
     if (alchemy && alchemy.arrival) {

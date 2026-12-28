@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-front-page-of-the-website-with-the-546d9393.webp",
+  "sha256": "546d9393f9df092b57dcf0090a59df5aebd5767218811313f342e69bae08055e",
+  "what": "The front page of the website with the new banners",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

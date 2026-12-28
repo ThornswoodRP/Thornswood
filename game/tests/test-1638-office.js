@@ -85,7 +85,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).
-               'nobodysPlace', 'isCreationRoom', 'isDungeonGate', 'isPublicDungeonSpace', 'isDungeonRoom',
+               'nobodysPlace', 'isCreationRoom', 'isDungeonGate', 'isPublicDungeonSpace', 'isDungeonRoom', 'isDungeonPlace',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
                'isPalace', 'isStewardsClaim',
                // Staff at any door (#2551, Patrick, 17 Oct).
@@ -236,6 +236,8 @@ function server() {
     'var BUILDING_HOLD = { breezehome: "whiterun" };',
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
+    // Nor any dungeon (#10371).
+    'var DUNGEON_PLACE = {};',
     'var boardFees = {}, NOTICE_FEE = 5, JOB_FEE = 5, LETTER_FEE = 2;',
     'function lapseDays() { return 14; }',
     'function save() { reg.saves++; return true; }',

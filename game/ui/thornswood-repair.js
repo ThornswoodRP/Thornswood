@@ -48,8 +48,9 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 860) + '\n' + [
+    '#' + ID + '>.panel{min-width:min(calc(var(--size)*54),calc(var(--sw,100vw) - 72px))}',
     '#' + ID + ' td .meter{width:70px}',
-    '#' + ID + ' .why{color:var(--bad);font-size:12px}'
+    '#' + ID + ' .why{color:var(--bad);font-size:max(12px,calc(var(--size,15px) - 2px))}'
   ].join('\n');
 
   function build() {

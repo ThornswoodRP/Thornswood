@@ -25,9 +25,12 @@
        so does a draft waiting in the collection it goes to, a revision of
        the source that is not published, a mod whose page the permission
        record has not read, and -New with -To or neither;
-    5. nexus-collection.js --copy changes nothing but the page's text, the
-       name and the summary, and collection-page.js holds the "dev" name and
-       summary to their shape;
+    5. nexus-collection.js --copy changes nothing but the name and the
+       summary: the description and install steps stay as the revision was
+       published, so a page that names a mod of the next revision does not
+       stop a copy of an older one (it stopped main's 1.3.287 on 24 Dec
+       2026), while a summary that names a mod the copy lacks does; and
+       collection-page.js holds the "dev" name and summary to their shape;
     6. the verb is in nexus-verbs.json, with no parameter that names a file;
     7. records\collection.json's "dev" { collection, offset } is held to its
        shape and written back as it was; the newest revision is the Dev
@@ -40,7 +43,12 @@
     8. Promote-Collection.ps1 copies every revision the main collection
        lacks from Dev, as the main collection's revision of the same number,
        once, says so for a Release with no Dev collection, and stops before
-       anything is sent on a manifest the records do not agree with.
+       anything is sent on a manifest the records do not agree with;
+    9. a publish and a copy give the collection's own page the summary and
+       description of the revision that goes out, also when the page had
+       text already, and send nothing for a page that says it already
+       (#4234: both filled in an empty page only, so revision 18 went out
+       and main's page still had the text of September).
 
   Needs node and 7-Zip, and says SKIP without 7-Zip. Everything it writes is
   under its own temp folder, which it removes.
@@ -157,11 +165,20 @@ Put (Join-Path $fx 'patches\Thornswood Content\Thornswood-Content.esp.diff') 'BS
 $o1 = Join-Path $T 'copy-collection.json'; $o2 = Join-Path $T 'copy-payload.json'
 & $node.Source $js --copy (Join-Path $fx 'collection.json') $pageRec dev $o1 $o2 | Out-Null
 $c = if (Test-Path -LiteralPath $o1) { Get-Content -Raw -LiteralPath $o1 | ConvertFrom-Json } else { $null }
-Yes '5. --copy to dev gives the Dev name and summary and the page''s text' ($LASTEXITCODE -eq 0 -and $c -and $c.info.name -eq 'Thornswood Dev' -and $c.info.summary -eq 'The dev server''s mod list.' -and $c.info.installInstructions -eq 'Add it in Vortex.')
+Yes '5. --copy to dev gives the Dev name and summary, and keeps the revision''s own text' ($LASTEXITCODE -eq 0 -and $c -and $c.info.name -eq 'Thornswood Dev' -and $c.info.summary -eq 'The dev server''s mod list.' -and $c.info.description -eq 'Old text.' -and $c.info.installInstructions -eq 'Old steps.')
 Yes '5. and leaves every entry and the rest of info as they were' ($c -and ($c.mods | ConvertTo-Json -Depth 8 -Compress) -eq ($fixture.mods | ConvertTo-Json -Depth 8 -Compress) -and $c.info.author -eq 'EvilPatrick06')
 & $node.Source $js --copy $o1 $pageRec main (Join-Path $T 'back.json') (Join-Path $T 'back-payload.json') | Out-Null
 $b = Get-Content -Raw -LiteralPath (Join-Path $T 'back.json') | ConvertFrom-Json
 Yes '5. --copy to main names it Thornswood again, with main''s summary' ($LASTEXITCODE -eq 0 -and $b.info.name -eq 'Thornswood' -and $b.info.summary -eq 'A made-up collection.')
+Put (Join-Path $T 'next-page.json') '{"version":1,"collection":"7essxf","revision":3,"name":"Thornswood","dev":{"name":"Thornswood Dev","summary":"The dev server''s mod list."},"summary":"A made-up collection.","description":"## About\n\nIt adds [[Hunterborn|7900]] next.","installInstructions":"Add it in Vortex.","notSaid":[]}'
+& $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'next-page.json') main (Join-Path $T 'next.json') (Join-Path $T 'next-payload.json') 2>$null | Out-Null
+$n = if (Test-Path -LiteralPath (Join-Path $T 'next.json')) { Get-Content -Raw -LiteralPath (Join-Path $T 'next.json') | ConvertFrom-Json } else { $null }
+Yes '5. a page that names a mod of the next revision still copies an older one, with its own text' ($LASTEXITCODE -eq 0 -and $n -and $n.info.description -eq 'Old text.' -and $n.info.name -eq 'Thornswood')
+Put (Join-Path $T 'summary-page.json') '{"version":1,"collection":"7essxf","revision":3,"name":"Thornswood","dev":{"name":"Thornswood Dev","summary":"The dev server''s mod list."},"summary":"With [[Hunterborn|7900]].","description":"## About\n\nText.","installInstructions":"","notSaid":[]}'
+$said = & $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'summary-page.json') main (Join-Path $T 's.json') (Join-Path $T 's-payload.json') 2>&1
+Yes '5. a main summary that names a mod the copy lacks is refused' ($LASTEXITCODE -eq 1 -and (($said -join ' ') -match 'summary names Hunterborn \(mod 7900\)'))
+$said = & $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'summary-page.json') dev (Join-Path $T 's.json') (Join-Path $T 's-payload.json') 2>&1
+Yes '5. and the same page copies to Dev, whose own summary names no mod' ($LASTEXITCODE -eq 0)
 $p = Get-Content -Raw -LiteralPath $o2 | ConvertFrom-Json
 Yes '5. its payload is the mapping of the copy, named as Dev' ($p.collection_manifest.info.name -eq 'Thornswood Dev' -and @($p.collection_manifest.mods).Count -eq 1)
 Put (Join-Path $T 'bad-page.json') '{"version":1,"collection":"7essxf","revision":2,"name":"Thornswood","dev":{"name":"Thornswood","summary":"x"},"summary":"s","description":"## A\n\nb.","installInstructions":"","notSaid":[]}'
@@ -176,6 +193,18 @@ Yes '5. records/collection-page.json holds, with its name and Dev''s' ($LASTEXIT
 
 # ---- the stand-in -----------------------------------------------------------------
 . (Join-Path $rel 'Nexus.ps1')
+# ---- 9: what a collection's own page takes from a revision -------------------------
+function PageKeys([string]$summary, [string]$description, $info) {
+    if (-not (Get-Command Get-NexusPageChanges -ErrorAction SilentlyContinue)) { return 'no Get-NexusPageChanges' }
+    return (@((Get-NexusPageChanges $summary $description $info).Keys) -join ',')
+}
+$goes = [pscustomobject]@{ summary = 'New summary.'; description = "## About`n`nNew text." }
+Yes '9. a page with other text takes the revision''s summary and description' ((PageKeys 'Old summary.' 'Old text.' $goes) -eq 'summary,description')
+Yes '9. a page with one of the two takes the other' ((PageKeys 'New summary.' 'Old text.' $goes) -eq 'description')
+Yes '9. an empty page takes both' ((PageKeys '' '' $goes) -eq 'summary,description')
+Yes '9. a page that says it already takes nothing, whatever its line ends' ((PageKeys 'New summary.' "## About`r`n`r`nNew text.`r`n" $goes) -eq '')
+Yes '9. a change of capitals alone is a change' ((PageKeys 'new summary.' $goes.description $goes) -eq 'summary')
+Yes '9. a revision with no text of its own leaves the page''s' ((PageKeys 'Old summary.' 'Old text.' ([pscustomobject]@{ summary = ''; description = '' })) -eq '')
 $sz = Find-SevenZip
 if (-not $sz) { Skip '1-4: 7-Zip is not on this machine (pwsh scripts/release/Get-SevenZip.ps1 fetches it)'; Done }
 $archive = Join-Path $T 'collection_7essxf_2_.7z'
@@ -257,7 +286,7 @@ for ($i = 0; $i -lt $reqs.Count; $i++) {
     if ($dev -and $reqs[$i].method -eq 'PATCH' -and $reqs[$i].path -eq ('/v3/collections/' + $dev.id)) { $patchAt = $i }
     if ($reqs[$i].path -eq '/v2/graphql' -and ([string]$reqs[$i].json.query) -match 'publishRevision') { $pubAt = $i }
 }
-Yes '2. it has 7essxf''s category and the copy''s summary and description, given before the publish (Nexus publishes no revision without them)' ($dev -and $dev.category.id -eq 1 -and $dev.summary -eq 'The dev server''s mod list.' -and $dev.description -match 'A made-up collection for the harness' -and $patchAt -ge 0 -and $patchAt -lt $pubAt)
+Yes '2. it has 7essxf''s category, the Dev summary and the description revision 2 was published with, given before the publish (Nexus publishes no revision without them)' ($dev -and $dev.category.id -eq 1 -and $dev.summary -eq 'The dev server''s mod list.' -and $dev.description -eq 'Old text.' -and $patchAt -ge 0 -and $patchAt -lt $pubAt)
 
 # The Dev collection made on 27 Nov had no category, and its revision 1 stayed a
 # draft: New-NexusRevision -Publish -CategoryFrom gives it one and publishes it.
@@ -290,6 +319,11 @@ Control @{ addRevision = @{ slug = 'nosum'; n = 1; id = 857992; status = 'draft'
 $r = RunNew @('-Slug', 'nosum', '-Publish', '1')
 $ns = @((State).others) | Where-Object { $_.slug -eq 'nosum' } | Select-Object -First 1
 YesR '2. a draft of a collection with no summary or description gives it the draft''s and is published' ($r.Code -eq 0 -and $ns.summary -eq 'Old summary.' -and $ns.description -eq 'Old text.' -and $ns.category.id -eq 1 -and $ns.latest -eq 1) $r
+Control @{ addCollection = @{ id = 556836; slug = 'oldtext'; name = 'Thornswood Dev'; summary = 'What the page said before.'; description = 'What it said at length.'; category = @{ id = 1; name = 'Total Overhaul' } } }
+Control @{ addRevision = @{ slug = 'oldtext'; n = 1; id = 857993; status = 'draft'; archive = $archive } }
+$r = RunNew @('-Slug', 'oldtext', '-Publish', '1')
+$ot = @((State).others) | Where-Object { $_.slug -eq 'oldtext' } | Select-Object -First 1
+YesR '9. -Publish gives a page that had other text the draft''s summary and description, and publishes it' ($r.Code -eq 0 -and $ot.summary -eq 'Old summary.' -and $ot.description -eq 'Old text.' -and $ot.latest -eq 1) $r
 $r = RunNew @('-Slug', 'nocat', '-CategoryFrom', '7essxf')
 YesR '2. -CategoryFrom without -Publish is refused' ($r.Code -eq 1 -and $r.Out -match 'goes with -Publish') $r
 
@@ -301,6 +335,7 @@ $r = Run @('-Slug', $dev.slug, '-Revision', '1', '-To', '7essxf', '-Number', '3'
 $st = State
 YesR '3. -To copies Dev''s revision 1 into 7essxf as revision 3 and publishes it' ($r.Code -eq 0 -and $st.collection.latest -eq 3 -and $null -eq $st.collection.draft) $r
 Yes '3. named Thornswood again, with main''s summary' ($st.collection.revisions.'3'.data.collection_manifest.info.name -eq 'Thornswood' -and $st.collection.revisions.'3'.data.collection_manifest.info.summary -eq 'A made-up collection.')
+Yes '9. and 7essxf''s own page, which had text, has the copy''s summary and description now' ($st.collection.summary -eq 'A made-up collection.' -and $dev.description -and $st.collection.description -eq $dev.description)
 $colRec = Join-Path $T 'collection.json'
 Put $colRec ('{"collection":"7essxf","revision":3,"dev":{"collection":"' + $dev.slug + '","offset":2}}')
 $r = Run @('-Slug', '7essxf', '-Revision', '3', '-To', $dev.slug, '-Number', '2', '-CollectionRecord', $colRec)
@@ -335,8 +370,10 @@ $mNew = Join-Path $T 'manifest-new.json'
 Put $mNew ('{"schema":1,"tag":"build-1.3.3","collectionRevision":4,"devCollection":{"slug":"' + $dev.slug + '","revision":2},"parts":{}}')
 $r = Promote $mNew -WhatIf
 YesR '8. -WhatIf names the copy and sends nothing' ($r.Code -eq 0 -and $r.Out -match ('would copy the Dev collection ' + $dev.slug + '''s revision 2 to the main collection 7essxf as revision 4') -and @(Writes).Count -eq $n0) $r
+$pages0 = @(Writes | Where-Object { $_.method -eq 'PATCH' }).Count
 $r = Promote $mNew
 $st = State
+Yes '9. a copy whose text the page has already sends no edit of the page' (@(Writes | Where-Object { $_.method -eq 'PATCH' }).Count -eq $pages0)
 YesR '8. it copies Dev''s revision 2 to 7essxf as revision 4 and publishes it' ($r.Code -eq 0 -and $st.collection.latest -eq 4 -and $null -eq $st.collection.draft -and $r.Out -match ('copied ' + $dev.slug + ' 2 to 7essxf 4')) $r
 Yes '8. named Thornswood, with main''s summary' ($st.collection.revisions.'4'.data.collection_manifest.info.name -eq 'Thornswood' -and $st.collection.revisions.'4'.data.collection_manifest.info.summary -eq 'A made-up collection.')
 $n0 = @(Writes).Count

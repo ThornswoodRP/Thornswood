@@ -137,7 +137,7 @@ const c = claimOnDisk();
 yes('A2 Claim puts the claim in the register on disk, hers, and leaves the door open (' + JSON.stringify(c) + ')',
     !!c && c.by === 1000 && c.name === 'Brenna' && !locked(FRONT) && !locked(INSIDE));
 yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
-yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The deed is in your pack/.test(lastLine(BRENNA)));
+yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The storage inside it and on its porch is yours with it\. The deed is in your pack/.test(lastLine(BRENNA)));
 // #9062. A claim keeps no lock of its own: the register has no lock in it.
 yes('A2 the register keeps no lock of its own', !!c && !Object.hasOwn(c, 'locked'));
 w.activate(FRONT, CORVIN);
@@ -227,10 +227,27 @@ w.say(BRENNA, '/lock');
 // ---------------------------------------------------------- G. ended deed --
 const afterRestart = w.box().__thornswoodProperty;
 const firstDeed = w.row(BRENNA).inventory.entries.find(function (e) { return e.baseId === DEED; });
-afterRestart.claims()[HOUSE].touched = w.now() - 15 * 24 * 60 * 60 * 1000;
+w.say(CORVIN, '/doorlook ' + FRONT.toString(16));
+// Looking at the door records which door it is. Refresh the line without
+// another chat command, since each command advances the clock two seconds.
+const day = 24 * 60 * 60 * 1000;
+const held = afterRestart.claims()[HOUSE];
+held.at = held.touched = w.now() - 14 * day + 1;
+held.rent = { amount: 10, everyDays: 7, owed: 0, since: held.touched };
+afterRestart.doorLine(CORVIN, 1002);
+yes('G1 a millisecond before the two weeks end the house is still held and locked',
+    afterRestart.holderOf(HOUSE)?.by === 1000 && locked(FRONT) && locked(INSIDE) &&
+    (w.prop(CORVIN, 'thornswoodDoorLine') || {}).x !== 'claim');
+w.run(1);
+afterRestart.doorLine(CORVIN, 1002);
+yes('G1 at fourteen days the person outside sees Claim without having to enter',
+    (w.prop(CORVIN, 'thornswoodDoorLine') || {}).x === 'claim' && !claimOnDisk());
 yes('G1 an unused claim lapses while its former holder keeps the old deed',
     !afterRestart.holderOf(HOUSE) && deedIn(BRENNA) === 1);
 yes('G1 and its lock goes with it: the door is open for everybody', !locked(FRONT) && !locked(INSIDE));
+const formerRent = w.readPrivate('property.json')?.arrears?.[HOUSE] || [];
+yes('G1 both weeks of rent remain with Brenna',
+    formerRent.length === 1 && formerRent[0].by === 1000 && formerRent[0].owed === 20);
 w.activate(FRONT, BRENNA);
 yes('G1 opening an unclaimed door with an ended deed leaves it unclaimed', !claimOnDisk());
 

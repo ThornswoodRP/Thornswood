@@ -86,7 +86,9 @@ const TICK = 20000;
 */
 function world(opts) {
   opts = opts || {};
-  const clock = { now: 1790000000000 };
+  // Nine at night on the UTC clock the server keeps its night by (#8318), so
+  // somebody out in the world has the night's cold to feel.
+  const clock = { now: Date.UTC(2026, 8, 21, 21, 0, 0) };
   const props = {};
   const made = {};
   const guarded = {};
@@ -99,6 +101,7 @@ function world(opts) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       const p = props[id] || {};
       if (key === 'worldOrCellDesc') { return p.worldOrCellDesc || 'a5a5:Skyrim.esm'; }
+      if (key === 'pos') { return [1000, 1000, 0]; }
       return p[key] === undefined ? undefined : JSON.parse(JSON.stringify(p[key]));
     },
     set: function (id, key, v) {
@@ -114,17 +117,17 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
-                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'savePicks', 'picksOf',
+                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'savePicks', 'picksOf', 'heldTown',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => false, () => null);
+      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => false, () => null, () => null);
   }
 
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES', 'GROUND',
     NEEDS_BLOCK + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
@@ -133,7 +136,9 @@ function world(opts) {
     function (id, line) { said.push([id, line]); },
     // The load order's worldspaces (#7805): the rig's one world, a5a5,
     // where somebody out in the world stands; the hall is a room.
-    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']));
+    // Its one cell of land, where everybody stands, is all snow (#8318).
+    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']),
+    { snow: { 'a5a5:Skyrim.esm': { '0|0': 1 } }, water: { worlds: {}, cells: {}, rooms: {} }, placed: {} });
 
   return {
     api: api, mp: mp, clock: clock, made: made, said: said, g: g,

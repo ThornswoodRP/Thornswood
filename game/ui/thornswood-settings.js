@@ -63,7 +63,8 @@
   var LOOK_KEYS = [
     ['Trade', 'Trade'], ['Invite', 'Invite to party'], ['Friend', 'Add friend'], ['Mute', 'Mute'], ['Treat', 'Treat'],
     ['Letter', 'Hand over a letter'], ['Rob', 'Rob'], ['Apprentice', 'Take on as apprentice'], ['Hair', 'Offer hair dye'],
-    ['Contract', 'Write a contract'], ['Mold', 'Cut a key from a mold'], ['Sleep', 'Let sleep here']
+    ['Contract', 'Write a contract'], ['Mold', 'Cut a key from a mold'], ['Sleep', 'Let sleep here'],
+    ['Cuffs', 'Cuff or uncuff']
   ];
   var THING_KEYS = [
     ['LockKey', 'Claim, lock or pick up'], ['MoldKey', 'Furniture, master keys and repair'],
@@ -162,7 +163,7 @@
 
   /* What there is to draw before the front has said anything. */
   var state = {
-    fov: { value: 65, min: 60, max: 140, def: 65 }, needsBars: true, ownName: true, textSize: 100, textChoices: [],
+    fov: { value: 65, min: 60, max: 140, def: 65 }, needsBars: true, ownName: true, textSize: 100,
     keys: {}, look: { keys: {}, visible: {} }, menuTabs: {}, menuLook: theme.clean({}), opensAt: '',
     chat: { show: true, fade: 10, times: false, lines: 200, ooc: true, groups: true, staff: true, colours: {} },
     voice: { push: true, starts: 1, marks: true, volume: 80, noise: true, takes: [], microphone: '', microphones: [] },
@@ -261,8 +262,19 @@
   var COLOURS = [['MenuAccent', 'Accent', 'accent', 'acc'], ['MenuBackground', 'Background', 'background', 'bg1'],
                  ['MenuInk', 'Text', 'ink', 'text'], ['MenuGood', 'Good', 'good', 'ok'], ['MenuWarning', 'Warning', 'warning', 'bad']];
   var SWATCHES = [['Gold', 0xd9b25f], ['Blue', 0x8fb2de], ['Violet', 0xc9a6e0], ['Green', 0x94c98a], ['Grey', 0xa99c80], ['Red', 0xe59a77], ['Pale', 0xe4d8bd], ['Dark', 0x1b1712]];
-  var SIZES = [[980, 'Small'], [1080, 'Medium'], [1180, 'Large'], [1400, 'Largest']];
-  function colourOf(c) { return state.menuLook.theme === theme.OWN ? theme.hex(state.menuLook[c[2]]) : theme.THEMES[state.menuLook.theme].values[c[3]]; }
+  // The sizes of every menu, each row on its own: the drawing itself, how wide, how tall, and the words.
+  var SIZES = [
+    ['Scale', 'TextSize', [[85, 'Small'], [100, 'Normal'], [115, 'Large'], [130, 'Larger'], [150, 'Largest']], function () { return state.textSize; }],
+    ['Width', 'MenuWidth', [[980, 'Narrow'], [1180, 'Normal'], [1400, 'Wide'], [1840, 'Full']], function () { return state.menuLook.width; }],
+    ['Height', 'MenuHeight', [[2, 'Short'], [1, 'Three quarters'], [0, 'Full']], function () { return state.menuLook.height; }],
+    ['Font size', 'MenuTextSize', [[13, 'Small'], [15, 'Normal'], [17, 'Large'], [19, 'Largest']], function () { return state.menuLook.text; }]
+  ];
+  /* A number somebody wrote into Thornswood.ini by hand has a button of its own while it is the one in use. */
+  function sizeRow(s) {
+    var at = s[3](), list = s[2].some(function (o) { return o[0] === at; }) ? s[2] : s[2].concat([[at, String(at)]]);
+    return '<tr><td>' + s[0] + '</td><td>' + chips(s[1], list, at) + '</td></tr>';
+  }
+  function colourOf(c) { return state.menuLook.theme === theme.OWN ? theme.hex(state.menuLook[c[2]]) : theme.themeOf(state.menuLook.theme).values[c[3]]; }
   /* One colour: its swatch, and under it while it is open the ready ones and a slider each for red, green and blue. */
   function colourRow(name, label, hex) {
     var out = row(label, '<button type="button" class="swatch" data-do="colour" data-what="' + name + '" aria-expanded="' + (colourOpen === name) +
@@ -277,8 +289,8 @@
   }
   function lookPage() {
     var look = state.menuLook, known = menuTabs(), opens = [['last', 'Last seen']];
-    var cards = theme.THEMES.map(function (t) { return [t.name, t.values.bg1, t.values.acc, t.values.text]; });
-    cards.push(['Your own', theme.hex(look.background), theme.hex(look.accent), theme.hex(look.ink)]);
+    var cards = theme.THEMES.map(function (t) { return [t.name, t.values.bg1, t.values.acc, t.values.text, t.id]; });
+    cards.push(['Your own', theme.hex(look.background), theme.hex(look.accent), theme.hex(look.ink), theme.OWN]);
     ['identity', 'online', 'journal', 'inbox'].forEach(function (k) {
       known.forEach(function (t) { if (t.key === k) opens.push([k, t.label]); });
     });
@@ -286,17 +298,15 @@
     known.some(function (t) { if (t.group === 'Office') opens.push([t.key, 'Office']); return t.group === 'Office'; });
     var at = state.opensAt || 'last', other = !opens.some(function (o) { return o[0] === at; });
     var fonts = theme.FONTS.map(function (f, i) { return [i, f]; });
-    var sizes = SIZES.some(function (s) { return s[0] === look.width; }) ? SIZES : SIZES.concat([[look.width, look.width + ' wide']]);
-    return '<div class="col wide"><h4>Theme</h4><div class="themes">' + cards.map(function (c, i) {
-      return '<button type="button" class="card theme' + (look.theme === i ? ' on' : '') + '" aria-pressed="' + (look.theme === i) + '" data-do="set" data-what="MenuTheme ' + i + '">' +
+    return '<div class="col wide"><h4>Theme</h4><div class="themes">' + cards.map(function (c) {
+      return '<button type="button" class="card theme' + (look.theme === c[4] ? ' on' : '') + '" aria-pressed="' + (look.theme === c[4]) + '" data-do="set" data-what="MenuTheme ' + c[4] + '">' +
         '<span class="sample" style="background:' + c[1] + '"><i style="background:' + c[2] + '"></i><i style="background:' + c[3] + '"></i></span><span>' + c[0] + '</span></button>';
     }).join('') + '</div>' +
-      '<h4>Text and shape</h4><table class="four">' +
+      '<h4>Size</h4><table class="sizes">' + SIZES.map(sizeRow).join('') + '</table>' +
+      '<h4>Font and shape</h4><table class="four">' +
       '<tr><td>Font</td><td>' + pick('MenuFont', 'Font', fonts, look.font) + '</td><td>Headings</td><td>' + pick('MenuHead', 'Headings', fonts, look.head) + '</td></tr>' +
-      '<tr><td>Text size</td><td><input type="number" class="num" data-set="MenuTextSize" aria-label="Text size" min="12" max="20" step="1" value="' + look.text + '"> <span class="faint">default 13</span></td>' +
-      '<td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [8, 'Round']], look.corners) + '</td></tr>' +
-      '<tr><td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 30, (100 - look.opacity) + '%') + '</td>' +
-      '<td>Menu size</td><td>' + pick('MenuWidth', 'Menu size', sizes, look.width) + '</td></tr></table>' +
+      '<tr><td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [7, 'Slight'], [12, 'Round']], look.corners) + '</td>' +
+      '<td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 50, (100 - look.opacity) + '%') + '</td></tr></table>' +
       '<h4>Colours</h4>' + table(COLOURS.map(function (c) { return colourRow(c[0], c[1], colourOf(c)); }), null, 'near') + '</div>' +
       '<div class="col"><h4>Opens at</h4>' + chips('MenuOpens', opens, at).replace(/<\/div>$/, pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>') +
       '<h4>Uses this look</h4>' + table(theme.PANELS.map(function (p, i) {
@@ -356,10 +366,7 @@
     if (typeof state.partyStrip === 'boolean') rows.push(show('Party strip', 'set', 'PartyStrip ' + (state.partyStrip ? 0 : 1), state.partyStrip));
     if (first) rows.push(show('First steps', 'first', first === 'shown' ? 'hide' : 'show', first === 'shown'));
     return '<div class="col"><h4>On the screen</h4>' + table(rows) +
-      '<h4>Size</h4>' + table([
-        row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, f.value)),
-        (state.textChoices.length ? row('Every panel', chips('TextSize', state.textChoices.map(function (s) { return [s, s + '%']; }), state.textSize)) : '')
-      ]) + '</div>' +
+      '<h4>Camera</h4>' + table([row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, f.value))]) + '</div>' +
       '<div class="col"><h4>Look prompt rows</h4>' + table(LOOK_KEYS.map(function (r) {
         var on = state.look.visible[r[0]] !== false;
         return show(r[1], 'set', 'LookShow' + r[0] + ' ' + (on ? 0 : 1), on);
@@ -402,13 +409,13 @@
   var R = '#' + ID;
   var CSS = theme.css(R) + '\n' + [
     '{display:none}',
-    '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
+    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
-    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(760px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:18px 24px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;justify-content:space-between}',
     '.esc-embedded .top{display:none}',
-    ' .top h2{margin:0;color:var(--bright);font:400 22px var(--head)}',
+    ' .top h2{margin:0;color:var(--bright);font:400 calc(var(--size,15px) + 8px) var(--head)}',
     ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
     ' .page{flex:1;min-width:0;display:flex;gap:24px;align-items:flex-start;overflow:auto}',
     ' .col.wide{flex:1.3}',
@@ -416,11 +423,11 @@
     ' td.place{width:30%;white-space:nowrap}',
     ' .key{min-width:96px}', ' .key.none{color:var(--dim)}', ' .fixed{display:inline-block;min-width:96px;text-align:center;color:var(--dim)}',
     ' .num{width:74px}', ' .much{display:inline-block;min-width:34px;margin-left:8px}',
-    ' input[type=range]{width:150px;vertical-align:middle}', ' .near td.end{text-align:left}', ' .chips select{width:96px;min-height:25px;padding:0 24px 0 11px;border-radius:999px;background-color:transparent;background-position:right 13px top 10px,right 9px top 10px;color:var(--dim);font-size:12px}',
+    ' input[type=range]{width:150px;vertical-align:middle}', ' .near td.end{text-align:left}', ' .chips select{width:96px;min-height:25px;padding:0 24px 0 11px;border-radius:999px;background-color:transparent;background-position:right 13px top 10px,right 9px top 10px;color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     ' td:first-child{white-space:nowrap}', ' td.end .chips{justify-content:flex-end}',
     ' .place .key + .tsbtn{margin-left:6px}',
-    ' .four td{white-space:nowrap}', ' .four td:nth-child(3){color:var(--dim)}', ' .four input[type=range]{width:72px}', ' .four select{max-width:112px}',
-    ' .themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}',
+    ' .four td{white-space:nowrap}', ' .four td:nth-child(3){color:var(--dim)}', ' .sizes td:first-child{width:96px}', ' .sizes .chips{flex-wrap:nowrap}', ' .four input[type=range]{width:72px}', ' .four select{max-width:112px}',
+    ' .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}',
     ' .panel .theme{gap:8px;margin:0;padding:10px;color:var(--text);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;cursor:pointer}',
     ' .panel .theme.on{border-color:var(--acc);color:var(--bright)}',
     ' .sample{display:flex;align-items:flex-end;gap:4px;box-sizing:border-box;height:44px;padding:6px;border:1px solid rgba(127,127,127,.3);border-radius:6px}',
@@ -613,7 +620,7 @@
     function second(r) { return r[1]; }
     TABS.forEach(function (t) { add(t[0], [t[1]]); });
     add('keys', KEYS.concat(LOOK_KEYS, THING_KEYS, OTHER_KEYS).map(second));
-    add('look', ['Theme', 'Font', 'Headings', 'Text size', 'Corners', 'Transparency', 'Menu size', 'Colours', 'Opens at', 'Uses this look']);
+    add('look', ['Theme', 'Font', 'Headings', 'Size', 'Scale', 'Width', 'Height', 'Font size', 'Corners', 'Transparency', 'Colours', 'Opens at', 'Uses this look']);
     add('chat', ['Fade after, seconds']);
     add('voice', ['Push to talk', 'Starts in', 'Your voice as words, speech to text', 'Marks over the head of who is talking']);
     add('screen', ['Names over other people', 'Your own name', 'Needs bars', 'First steps', 'Field of view', 'Look prompt rows']);

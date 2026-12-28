@@ -1,0 +1,63 @@
+# Writes the news of each Main update, one note of everything it brought,
+# once the live server runs it (#10489). scripts/release/New-MainNews.ps1 says
+# what the note is and who reads it.
+#
+# WHEN. The box deploy agent marks a Deployment to Main a success once the
+# live server runs the Release (docs/DEPLOY-AGENT.md). That status starts this,
+# as Dev's starts promote-on-dev.yml, when the Deployment's payload names a
+# build Release. So the news is dated the day the update reached Main, and an
+# update that never went in has none.
+#
+# BY HAND, for an update whose run failed: the bot's post, the site and the
+# launcher wait for the note until it is there.
+#   gh workflow run main-news.yml --ref main -f tag=build-1.3.<n>
+#
+# It runs main's own scripts, whatever build the Deployment names, with a token
+# that may write contents: the note is a Release with no files on a tag of its
+# own.
+name: News of a Main update
+run-name: News of Main on ${{ github.event.deployment.payload.release || inputs.tag }}
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The build Release Main runs, build-1.3.<n>'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  news:
+    name: Write the update's note
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+          (github.event.deployment_status.state == 'success' &&
+          github.event.deployment.environment == 'Main' &&
+          github.event.deployment.payload.release != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # On the job, after its if, as promote-on-dev.yml says (#8902).
+    concurrency:
+      group: main-news
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      deployments: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Write the note of everything since the update before
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.deployment.payload.release || inputs.tag }}
+        run: |
+          ./scripts/release/New-MainNews.ps1 -Tag $env:TAG
+          exit $LASTEXITCODE

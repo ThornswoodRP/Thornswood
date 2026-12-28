@@ -28,7 +28,7 @@ scripts that build and ship it:
   checkout lays that build with `scripts\release\Get-ContentBuild.ps1 -Newest`
   (or `-Take` for its own commit's). People get the plugin through the Nexus
   collection.
-- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the light
+- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the
   plugin that loads last (#2468), built with the rest of the content build
   by `scripts\mods\Build-LastPlugin.py` and never committed. The plugin
   switches off every placed actor the NPC catalogue cuts and stops every
@@ -144,10 +144,13 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `thalmor-patrols.json` | by hand |
 | `trading-company.json` | by hand |
 | `war-stages.json` | by hand |
+| `world-events.json` | by hand, from points measured in Skyrim's records (`docs\systems\world-events.md`) |
+| `craft-balance.json` | by hand (why each outlier of the crafting comparison stands, `docs\systems\crafting-balance.md`) |
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `dwemer-wreckage.json` | `scripts\dev\Measure-DwemerWreckage.js --data <Data> --plugins <plugins.txt> --out game\data\dwemer-wreckage.json` |
+| `leveled-spot-ids.json` | The ids the creature copies in Thornswood-Last.esp had on 27 December 2026, which saved worlds name. Never regenerated: a new copy works its id out from its name (`scripts\mods\Build-LastPlugin.py`). |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
