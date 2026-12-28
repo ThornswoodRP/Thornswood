@@ -95,8 +95,10 @@ try {
     Yes 'an older release''s file that only the open folder has goes into the locked one' ($r.Code -eq 0 -and (Has 'feed-dev/locked' 'bodyOld') -and (Has 'feed-dev/locked' 'same'))
 
     # ---- 3. not to be had ----------------------------------------------------------------
+    # The file that changed is where the rollback before #10684 looked, so that
+    # one got to its end, sent the record and said it was done.
     New-Site
-    At 'feed-dev/locked' 'bodyNew'; At 'feed-dev/locked' 'bodyOld'
+    At 'feed-dev/locked' 'bodyNew'; At 'feed-dev/assets' 'bodyOld'
     $was = Snapshot
     $r = Roll
     Yes 'a locked file both releases name and no folder has stops it, with nothing sent' ($r.Code -eq 1 -and $r.Out.Contains('1 locked file(s) of 20261201-120000-dev are in no folder of the site') -and (Snapshot) -ceq $was)
