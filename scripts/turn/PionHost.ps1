@@ -35,6 +35,16 @@ function Get-PionOwnerIdentity {
  }
  return @{path=$path;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()}
 }
+# A rollback receipt's saved voice action, on the current launcher (#10466).
+# A receipt outlives a launcher change, and its action names the launcher of its
+# day. Only a launcher of ours, in the current one's folder, is replaced by the
+# current one; any other program is refused. The caller checks the rest.
+function Get-PionRestoredAction {
+ param($Saved,[string]$OwnerPath)
+ $was=[string]$Saved.execute
+ if(-not $was -or (Split-Path -Parent $was) -ine (Split-Path -Parent $OwnerPath) -or (Split-Path -Leaf $was) -cnotmatch '^thornswood-owner-[a-f0-9]{12}\.exe$'){throw 'The rollback receipt does not start voice through a Thornswood launcher.'}
+ return [pscustomobject]@{Execute=$OwnerPath;Arguments=[string]$Saved.arguments;WorkingDirectory=[string]$Saved.workingDirectory}
+}
 function Assert-PionVoiceAction {
  param($Action,[string]$Root,[string]$TaskSid,[string]$OwnerPath,[string]$Shell,[string]$Node)
  if($Action.Execute -ine $OwnerPath -or $Action.WorkingDirectory -ine $Root -or -not $Action.Arguments.StartsWith($TaskSid+' "',[StringComparison]::Ordinal)){throw 'Voice action is outside the canonical role/owner root.'}
