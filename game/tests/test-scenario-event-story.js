@@ -89,16 +89,25 @@ yes('A4 those who wait for a word do not stand yet', !stands('friends#0') && !st
 yes('A5 a door the game keeps shut is open', w.prop(cell, 'isLocked') === false);
 
 // ------------------------------------------------- B. what they say --
-yes('B1 a press puts their words up and opens nothing', !press(KESH, commander).allowed && view(KESH) && view(KESH).name === 'Army Commander' && view(KESH).ask.words[0] === 'Five of you, no fewer.' && view(KESH).ask.choices.join() === 'We accept.');
+const said = who => { const s = w.spokenTo(who); return s ? s.lines[0] : ''; }, speeches = () => w.toVoice.filter(s => s.path === '/speak').length;
+w.moveTo(ALDIS, w.row(commander).worldOrCellDesc, w.row(commander).pos); w.moveTo(INGA, w.row(commander).worldOrCellDesc, [w.row(commander).pos[0] + 1100, w.row(commander).pos[1], w.row(commander).pos[2]]);
+yes('B1 a press opens nothing, and what they say goes to the chat and over their head, in their name', !press(KESH, commander).allowed && said(KESH) === 'Five of you, no fewer.' && w.spokenTo(KESH).name === 'Army Commander' && w.spokenTo(KESH).actor === commander);
+yes('B1 whoever stands by hears it too, and nobody further off', said(ALDIS) === 'Five of you, no fewer.' && said(INGA) === '');
+yes('B1 the panel holds the answers and no words', view(KESH) && view(KESH).name === 'Army Commander' && view(KESH).ask.words.length === 0 && view(KESH).ask.choices.join() === 'We accept.' && !view(ALDIS));
+const spoke = speeches(); press(KESH, commander);
+yes('B1 pressed again while they speak, they do not start over', speeches() === spoke && !!view(KESH));
+w.run(20000); press(KESH, commander);
+yes('B1 and later they say it again', speeches() === spoke + 1);
+go(ALDIS, papers); go(INGA, papers);
 pick(KESH, 0);
-yes('B2 alone they are told to bring somebody, and nothing is told', view(KESH).ask.words[0] === 'Bring somebody.' && !told('sworn'));
+yes('B2 alone they are told to bring somebody, and nothing is told', said(KESH) === 'Bring somebody.' && !view(KESH) && !told('sworn'));
 w.box().__thornswoodSocial.joinParty(1000, 1001);
 press(KESH, commander); pick(KESH, 3);
 yes('B3 a button that is not there does nothing but shut it', !view(KESH) && !told('sworn'));
 press(KESH, commander); w.moveTo(KESH, TAMRIEL, FIELD); pick(KESH, 0);
 yes('B4 nor does one pressed from far away', !view(KESH) && !told('sworn'));
 press(KESH, commander); pick(KESH, 0);
-yes('B5 with a party the work is given, and answered', told('sworn') && view(KESH).ask.words[0] === 'Good. Go.' && view(KESH).ask.choices.length === 0);
+yes('B5 with a party the work is given, and answered', told('sworn') && said(KESH) === 'Good. Go.' && !view(KESH));
 const journal = who => w.box().__thornswoodEventStory.journal(who);
 yes('B6 it is in the journal of who took it and of their party, and of nobody else', [KESH, ALDIS].every(who => journal(who).length === 1 && journal(who)[0].title === 'The work' && journal(who)[0].progress === '0 / 2') && journal(INGA).length === 0);
 press(KESH, commander);
@@ -108,7 +117,7 @@ let signed = 0;
 press(ALDIS, commander); press(KESH, commander);
 yes('B8 a choice with a rule shows by its rule', view(KESH).ask.choices.length === 3 && view(ALDIS).ask.choices.length === 2);
 pick(KESH, 2);
-yes('B9 and its rule hears the press', signed === KESH && view(KESH).ask.words[0] === 'So you do.');
+yes('B9 and its rule hears the press', signed === KESH && said(KESH) === 'So you do.');
 pick(KESH, 'no');
 yes('B10 and Leave shuts it', !view(KESH));
 

@@ -78,6 +78,14 @@
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
+  /*
+    What somebody of a world event says (#10494): its lines, in the text chat
+    and above the head of the actor, to these people. The voice service's
+    /speak keeps the lines in order, because it gets them all in one.
+  */
+  g.__thornswoodSpeakAs = function (actor, name, lines, profileIds) {
+    post('/speak', { actor: Number(actor), name: name, lines: lines, to: profileIds });
+  };
 
   /*
     The line at the menu (#481): somebody's place, or that it is their turn,

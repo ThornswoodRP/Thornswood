@@ -90670,6 +90670,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
+  /*
+    What somebody of a world event says (#10494): its lines, in the text chat
+    and above the head of the actor, to these people. The voice service's
+    /speak keeps the lines in order, because it gets them all in one.
+  */
+  g.__thornswoodSpeakAs = function (actor, name, lines, profileIds) {
+    post('/speak', { actor: Number(actor), name: name, lines: lines, to: profileIds });
+  };
 
   /*
     The line at the menu (#481): somebody's place, or that it is their turn,
@@ -138255,8 +138263,16 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   WHO IT CONCERNS: whoever did it and their party, and everybody who said yes
   at the event's door (event-for-good.ts).
 
+  HOW THEY SAY IT (Patrick, 28 Dec 2026: "the're dialogue just goes in the
+  text chat", and "above the character's head too"). Everybody close by hears
+  it, the way they hear a person: the whole of it in the chat with the
+  speaker's name, and above the speaker's head a line at a time. Nobody is told
+  the same words again while they are still being said. No box holds them.
+
   THE PANEL is the dungeon door's (game/ui/thornswood-dungeon.js, ask with
-  choices), and /eventsay is its buttons. Nobody is told to type it.
+  choices), and /eventsay is its buttons. Nobody is told to type it. For
+  somebody who speaks it holds the answers alone, and there is none when there
+  is nothing to answer. A thing has nobody to say its words, so its panel does.
 
   STAFF GIVE THE WORK OUT TOO (hand), as whoever they play: it goes in the
   journal of everybody within hearing whose party may take it.
@@ -138267,7 +138283,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
 (function thornswoodEventStory() {
   'use strict';
   var g = globalThis, fs = require('fs'), path = require('path');
-  var WORK = 'thornswoodEventWork', REACH = 400, HEARING = 1400, WORD = /^[a-z0-9-]{1,32}$/, DESC = /^[0-9a-f]{1,8}:[^:\\/]+\.es[mpl]$/i;
+  var WORK = 'thornswoodEventWork', REACH = 400, HEARING = 1400, EARSHOT = 1000, WORD = /^[a-z0-9-]{1,32}$/, DESC = /^[0-9a-f]{1,8}:[^:\\/]+\.es[mpl]$/i;
 
   function slog() { log.apply(null, ['event story:'].concat([].slice.call(arguments))); }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -138351,11 +138367,28 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   }
 
   // ------------------------------------------------------------- the talk --
+  // Who is speaking to what they say, until when, and who heard it.
+  var saying = g.__thornswoodEventSaying || (g.__thornswoodEventSaying = {});
+  function say(at, words) {
+    var now = Date.now(), text = words.join('\n'), last = saying[at.ref];
+    if (!last || last.text !== text || now >= last.until) last = saying[at.ref] = { text: text, until: now + 4000 * Math.ceil(text.length / 80) + 2000, heard: [] };
+    var pids = online().filter(function (who) { return near(who, at.ref, EARSHOT); }).map(profileOf)
+      .filter(function (p) { return p > 0 && last.heard.indexOf(p) < 0; });
+    if (!pids.length) return;
+    last.heard = last.heard.concat(pids);
+    if (g.__thornswoodSpeakAs) g.__thornswoodSpeakAs(at.ref, at.name, words, pids);
+  }
+
   // Person to what is on their panel: { event, run, ref, name, rows, choices }.
   var talking = g.__thornswoodEventTalk || (g.__thornswoodEventTalk = {});
 
   function show(actorId, payload) { var d = g.__thornswoodDungeonEntry; if (d && d.show) d.show(actorId, payload); }
   function draw(actorId, at, words, choices) {
+    if (!at.thing) {
+      say(at, words);
+      if (!choices.length) { if (talking[actorId]) shut(actorId); return; }
+      words = [];
+    }
     talking[actorId] = Object.assign({}, at, { choices: choices });
     show(actorId, { open: true, name: at.name, status: at.status,
       ask: { words: words, no: choices.length ? 'Leave' : 'Close', send: '/eventsay', choices: choices.map(function (c) { return c.text; }) } });
@@ -138393,17 +138426,17 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       }
       var hit = THINGS[w.thingOf && w.thingOf(refrId) || lower(mp.getDescFromId(refrId))];
       if (!hit || !w.isOn(hit.event)) return false;
-      at = { event: hit.event, ref: refrId, name: hit.thing.name, status: '', rows: hit.thing.rows, pass: hit.thing.pass === true };
+      at = { event: hit.event, ref: refrId, name: hit.thing.name, status: '', rows: hit.thing.rows, pass: hit.thing.pass === true, thing: true };
     }
     at.run = w.runOf(at.event);
     if (speak(actorId, at)) return true;
     return !at.pass;
   }
 
-  function near(actorId, ref) {
+  function near(actorId, ref, reach) {
     try {
       var a = mp.get(actorId, 'pos'), b = mp.get(ref, 'pos');
-      return lower(mp.get(actorId, 'worldOrCellDesc')) === lower(mp.get(ref, 'worldOrCellDesc')) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= REACH;
+      return lower(mp.get(actorId, 'worldOrCellDesc')) === lower(mp.get(ref, 'worldOrCellDesc')) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= (reach || REACH);
     } catch (e) { return false; }
   }
 

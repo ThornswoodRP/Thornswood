@@ -67,12 +67,12 @@ yes('A5 every enemy fights at the fifth tier', bad.length === 0);
 const people = DATA.groups.filter(g => g.people && !g.when), pop = w.box().__thornswoodNpcPopulation;
 yes('A6 nobody of the ' + size(people) + ' people can be killed, and every enemy can', people.every(g => g.bases.every((_, i) => pop.keepsAlive(member(g.id + '#' + i)) === true)) && first.every(g => g.bases.every((_, i) => !pop.keepsAlive(member(g.id + '#' + i)))));
 yes('A7 a house the game keeps shut is open', w.prop(house, 'isLocked') === false);
-const mute = people.filter(g => { press(KESH, member(g.id + '#0')); const v = view(KESH); pick(KESH, 'no'); return !v || !v.ask.words.length; });
+const mute = people.filter(g => { const ref = member(g.id + '#0'); press(KESH, ref); const s = w.spokenTo(KESH); pick(KESH, 'no'); return !s || s.actor !== ref || !s.lines.length; });
 yes('A8 everybody has something to say', mute.length === 0);
 
 // ------------------------------------------------- B. outside --
 yes('B1 the commander gives the work', say('army-solitude', 'We will free') && told('sworn') && w.box().__thornswoodEventStory.journal(KESH).length === 1);
-yes('B2 Suartez sends nobody alone', say('suartez', 'We are ready') && !told('band') && /five or more/.test(view(KESH).ask.words[0]));
+yes('B2 Suartez sends nobody alone', say('suartez', 'We are ready') && !told('band') && /five or more/.test(w.spokenTo(KESH).lines[0]));
 FIVE.slice(1).forEach((_, i) => w.box().__thornswoodSocial.joinParty(1000, 1001 + i));
 yes('B3 and gives a party of five the rest', say('suartez', 'We are ready') && told('band'));
 yes('B4 his two go ahead, and wait at the hidden way', say('karth-hands', 'Go ahead') && !stands('karth-hands') && stands('ready'));

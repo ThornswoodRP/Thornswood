@@ -20,8 +20,11 @@
                     A view with ask is a question instead of a dungeon
                     (event-for-good.ts): its words, its two buttons' names,
                     and the command they send, with yes or no. One with
-                    choices is somebody speaking (event-story.ts): a button
-                    for each, which sends the command with its number.
+                    choices has a button for each (event-story.ts), which
+                    sends the command with its number. One without words is
+                    the answers to somebody standing there: what they say is
+                    in the chat and above their head (#10494), so the panel
+                    is small, at the foot of the screen, and hides neither.
 
   The server owns which doors ask and what is inside. This page draws the
   view the dungeon entry block sends (view, in game/gamemode/dungeon-entry.ts)
@@ -97,6 +100,12 @@
     '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
     '#' + ID + ' .says{display:grid;gap:8px;margin-top:14px}',
     '#' + ID + ' .says button{text-align:left;white-space:normal;padding:10px 12px}',
+    '#' + ID + '.answers{background:none;place-content:end center;padding-bottom:24px}',
+    '#' + ID + '.answers .panel{width:560px;max-height:45vh}',
+    '#' + ID + '.answers h2{padding:10px 18px;font-size:calc(var(--size,15px) + 4px)}',
+    '#' + ID + '.answers .body{padding:10px 18px}',
+    '#' + ID + '.answers .says{margin-top:0}',
+    '#' + ID + '.answers .foot{padding:8px 18px}',
     '#' + ID + ' button:disabled{opacity:.45}'
   ].join('\n');
 
@@ -124,6 +133,7 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function named(d) { return d && d.ask && !d.ask.words.length ? 'on answers' : 'on'; }
   function draw() {
     if (!root) { return; }
     var d = data || {};
@@ -133,6 +143,7 @@
     root.querySelector('[data-do="enter"]').style.display = d.ask && d.ask.choices ? 'none' : '';
     root.querySelector('[data-do="enter"]').textContent = d.ask && d.ask.yes ? d.ask.yes : 'Enter';
     root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn Back';
+    root.className = shown ? named(d) : '';
     if (d.ask) {
       put(root.querySelector('.body'), d.ask.words.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('') +
         (d.ask.choices && d.ask.choices.length ? '<div class="says">' + d.ask.choices.map(function (c, n) { return '<button data-choice="' + n + '">' + esc(c) + '</button>'; }).join('') + '</div>' : ''), (d.name || '') + ':' + (d.at || ''));
@@ -201,7 +212,7 @@
     if (shown) { return; }
     shown = true;
     sent = false;
-    root.className = 'on';
+    root.className = named(data);
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
     if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 0) net('/dungeon refresh'); }, 1500);

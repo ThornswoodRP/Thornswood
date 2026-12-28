@@ -1821,6 +1821,11 @@ function world(opts) {
     const pid = store.get(actorId >>> 0).profileId;
     return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
   };
+  /* The last thing somebody of a world event said that they heard (POST /speak): { name, lines, actor }, or null. */
+  w.spokenTo = function (actorId) {
+    const pid = store.get(actorId >>> 0).profileId;
+    return w.toVoice.filter(function (s) { return s.path === '/speak' && s.body.to.indexOf(pid) >= 0; }).map(function (s) { return s.body; }).pop() || null;
+  };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 
   /*

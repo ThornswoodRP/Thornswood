@@ -55,13 +55,14 @@ const slots = () => w.readPrivate('world-events.json').slots, member = (key, id)
 const told = word => E().told(ID).indexOf(word) >= 0;
 const thing = key => w.box().__thornswoodProperty.benchRefs()['event:' + ID + '/' + key];
 const view = who => { const v = w.prop(who, 'thornswoodDungeonView'); return v && v.open ? v : null; };
+const lastSaid = who => { const s = w.spokenTo(who); return s ? s.lines.join(' ') : ''; };
 const press = (who, ref) => { if (view(who)) w.say(who, '/eventsay no'); w.moveTo(who, w.row(ref).worldOrCellDesc, w.row(ref).pos); w.activate(ref, who); return view(who); };
 /* Presses, and takes the choice these words are in. The answer's words, true for none, or null when there is no such choice. */
 const talk = (who, ref, re) => {
   const v = press(who, ref), n = v && v.ask ? v.ask.choices.findIndex(c => re.test(c)) : -1;
   if (n < 0) return null;
   w.say(who, '/eventsay ' + n); w.run(1000);
-  return view(who) ? view(who).ask.words.join(' ') : true;
+  return view(who) && view(who).ask.words.join(' ') || lastSaid(who) || true;
 };
 const speak = (who, key, re) => talk(who, member(key + '#0'), re);
 const offered = (who, ref) => { const v = press(who, ref); return v ? v.ask.choices.join(' / ') : ''; };
@@ -73,7 +74,7 @@ const journal = who => S().journal(who);
 // ---------------------------------------------------- A. the forest --
 flip(ID, true);
 yes('A1 it is on, and its people are read', E().isOn(ID) && DATA.groups.filter(g => g.people && !g.when).every(g => stands(g.id + '#0')));
-yes('A2 the women cannot speak while the dead are on them', /followed us/.test(press(KESH, member('woman#0')).ask.words[0]) && !view(KESH).ask.choices.length);
+yes('A2 the women cannot speak while the dead are on them', !press(KESH, member('woman#0')) && /followed us/.test(lastSaid(KESH)));
 kill('forest-chasers', everyone('forest-chasers'));
 yes('A3 with the four down they can', told('women-safe'));
 yes('A4 one alone, or three with nobody of the right kind, is told who to bring', /three or more/.test(speak(KESH, 'woman', /take Falkreath back/)) && !told('taken'));
@@ -100,7 +101,7 @@ yes('B4 five of the seven is enough', told('survivors-safe'));
 yes('B5 the sick cannot go to the temple while the Vampire Master has it', offered(KESH, member('jail#0')) === '' && offered(KESH, member('goods#0')) === '');
 yes('B6 the altar is only an altar till then', press(KESH, altar) === null);
 E().fightBegan(member('perimeter-east#0'), KESH); w.run(1000);
-yes('B7 seen, more guards come to the jail', told('alarm') && stands('jail-more#0') && /More of them/.test(press(KESH, member('jail#0')).ask.words[0]));
+yes('B7 seen, more guards come to the jail', told('alarm') && stands('jail-more#0') && !press(KESH, member('jail#0')) && /More of them/.test(lastSaid(KESH)));
 kill('jail-more', 2);
 
 // ------------------------------------------------ C. the Vampire Master --
