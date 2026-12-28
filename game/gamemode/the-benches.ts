@@ -797,7 +797,8 @@ function craftAnswer(actorId, row) {
 
 
   /*
-    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672), AND SO IS A SCROLL
+    (#10537). Patrick, 26 October: a
     Mage writes tomes of their own school at the writing desk, up to their rank
     in that school, and nobody else does. A tome row's half is its spell's
     school and its rank the spell's rank in the College's book. canWork alone
@@ -814,8 +815,8 @@ function craftAnswer(actorId, row) {
       return out;
     }
     if ((s.schools || []).indexOf(half) === -1) {
-      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
-                    'schools only. ' + halfName + ' is not one of yours.';
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes only in their own ' +
+                    'schools. ' + halfName + ' is not one of yours.';
       return out;
     }
     if (!P.canWork(s, half, rank)) {
@@ -823,6 +824,13 @@ function craftAnswer(actorId, row) {
       out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
                     (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
                     '. Rank comes from doing the work.';
+      return out;
+    }
+    // A lost spell is written down only by a Mage who knows it (#10544).
+    const writings = globalThis.__thornswoodScrolls;
+    const unknown = P.LOST.length && writings ? P.lostRefusal(s, writings.spellWritten(row)) : '';
+    if (unknown) {
+      out.refusal = unknown;
       return out;
     }
     out.credit = half;
@@ -2214,7 +2222,7 @@ function recipeMetadataRefusal(desc) {
 */
 const CRAFT_WORK_MS = { small: 1000, medium: 5000, large: 15000 };
 const CRAFT_SIZE_BY_FAMILY = {
-  'Arrows and bolts': 'small', 'Ingots': 'small', 'Leather': 'small', 'Ingredients': 'small', 'Books': 'small',
+  'Arrows and bolts': 'small', 'Ingots': 'small', 'Leather': 'small', 'Ingredients': 'small', 'Books': 'small', 'Scrolls': 'small',
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
@@ -2594,15 +2602,17 @@ mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recip
     const answer = asked.apply(this, arguments);
     if (answer === false) { return answer; }
     const e = globalThis.__thornswoodEconomy;
-    if (!e || typeof e.note !== 'function') { return answer; }
+    const work = globalThis.__thornswoodMageWork;
     try {
       let out = null;
       try { out = mp.get(actorId, 'craftOutput'); } catch (err) { out = null; }
       const base = out && out.baseId > 0 ? out.baseId : craftedItemBaseId;
       const made = out && out.count > 0 ? out.count : count;
-      e.note('crafted', actorId, Number(base) || 0, Number(made) || 0);
+      if (e && typeof e.note === 'function') { e.note('crafted', actorId, Number(base) || 0, Number(made) || 0); }
+      // A tome or a scroll may be what a trader asked a mage for (#10545).
+      if (work) { work.wrote(actorId, Number(base) || 0, Number(made) || 0); }
     } catch (err) {
-      log('the hold economy could not count a craft of', String(craftedItemBaseId) + ':', err);
+      log('the hold economy and the mage work could not count a craft of', String(craftedItemBaseId) + ':', err);
     }
     return answer;
   };

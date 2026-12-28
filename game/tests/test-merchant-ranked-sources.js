@@ -21,7 +21,7 @@ const doc=load('merchant-ranked-quests'),source={
  assert.ok(Object.hasOwn(cut.published,row.id),'the job checked is a published one');
  assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
 }
-assert.equal(validateRankedQuests(doc,source).length,232);
+assert.equal(validateRankedQuests(doc,source).length,227);
 {
  const race={function:130,or:true},stage={function:58,or:true};
  assert.equal(needsVanillaQuest([race,race,stage]),false,'race or race or stage has an alternative');
@@ -118,7 +118,7 @@ const all=source.legacy.concat(doc.quests);
  assert.doesNotThrow(()=>validateRankedQuests(parcel,sources),'canonical public traded inputs are admitted by actual Smith buy permission');
 }
 {
- const sources={...copy(source),gates},parcel=copy(doc),row=parcel.quests[5];row.id='q-new-alchemist-master-supply';
+ const sources={...copy(source),gates},parcel=copy(doc),row=parcel.quests.find(quest=>quest.id==='q-whiterun-alchemist-ash-expedition');row.id='q-new-alchemist-master-supply';
  for(const harvest of Object.values(sources.harvests))if(harvest.produce==='59b86:Skyrim.esm')harvest.rank='master';
  const reference='abcdef:Thornswood-Content.esp',recipe={...copy(sources.recipes['154c6:Thornswood-Content.esp']),
   out:'59b86:Skyrim.esm',type:'INGR',inputItems:[{item:'1cd74:Dragonborn.esm',name:'Ash Creep Cluster',type:'INGR',count:1,
@@ -129,8 +129,13 @@ const all=source.legacy.concat(doc.quests);
  parcel.quests=[row];sources.legacy=[];
  assert.doesNotThrow(()=>validateRankedQuests(parcel,sources),'a Master raw supply can accompany one lower-rank recipe batch with Master inputs');
 }
+// The traders' work for mages (#10545) is on the same people's cards.
+const work=require('../../tests/gamemode-tables.js').table('MAGE_WORK');
 for(const merchant of source.roster.filter(row=>row.bookHold==='whiterun'))for(const tier of ['novice','advanced','expert','master'])
- assert.ok(all.some(row=>row.merchant.reference===merchant.reference&&row.tier===tier),merchant.role+'/'+tier);
+ assert.ok(all.some(row=>row.merchant.reference===merchant.reference&&row.tier===tier)||
+  work.some(row=>row.giver===merchant.reference&&row.gate.rank===tier),merchant.role+'/'+tier);
 for(const kind of ['classes','professions'])for(const key of Object.keys(progression.__thornswoodProgression.TABLE[kind]))
- assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2,'Two offers for '+kind+'/'+key);
-console.log('PASS 232 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');
+ assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2||key==='mage','Two offers for '+kind+'/'+key);
+// A Mage's work is their own list, not parcels (#10545, test-10545-mage-work.js).
+assert.ok(all.every(row=>row.kind!=='commission'||row.gate.profession!=='mage'),'no parcel is a Mage\'s');
+console.log('PASS 227 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and every profession but the Mage\'s');

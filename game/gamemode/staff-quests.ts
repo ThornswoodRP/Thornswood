@@ -82,6 +82,9 @@
     (q ? q.catalogue() : []).forEach(function (row) {
       out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: row.kind, who: row.who, gold: row.gold, items: 0, hours: row.hours, state: row.off ? 'off' : 'on' });
     });
+    (w ? w.work : []).forEach(function (row) {
+      out.push({ id: row.id, name: row.name, giver: row.giver, by: row.giverName, kind: 'magic', who: row.who, gold: row.gold, items: 0, hours: row.hours, state: q && q.isJobOff(row.id) ? 'off' : 'on' });
+    });
     DELIVERIES.forEach(function (row) {
       out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: 'bring', who: row.who, gold: deliveryPay(row), items: 0, hours: row.hours,
         state: q && q.isJobOff(row.id) ? 'off' : 'on' });
@@ -99,7 +102,14 @@
       delete full.yes; delete full.liveRev;
       return full;
     }
-    var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
+    var q = jobs(), work = (w ? w.work : []).filter(function (r) { return r.id === id; })[0];
+    // A trader's work for a mage (#10545): its steps are its own kinds, so the page is sent their words.
+    if (work) {
+      return { id: id, own: false, name: work.name, text: work.text, giver: work.giver, giverName: work.giverName, gateKey: keyOf(work.gate), rank: work.gate.rank, gold: work.gold, pay: null,
+        more: parts.givesFor(work), hours: work.hours, on: !(q && q.isJobOff(id)), kind: 'magic', steps: [], does: work.steps.map(function (s, i) { return parts.stepWords(work, i); }),
+        items: [], map: true, compass: true, holders: w.holdersOf(id) };
+    }
+    var row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
     if (!row && !delivery) { return null; }
     var from = row || delivery;
     return { id: id, own: false, name: from.name, text: from.text, giver: from.giver, giverName: guild.label(from.giver), gateKey: keyOf(from.gate), rank: from.gate.rank || '',

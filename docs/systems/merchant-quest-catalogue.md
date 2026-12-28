@@ -1,19 +1,20 @@
 # Merchant quest catalogue
 
-There are **253 authored definitions** in
-`game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering all 240 merchant/rank slots
-for the 60 retained merchants. Eleven kill scenes are explicitly admitted
-by the pinned activation manifest, along with 242 delivery commissions.
+There are **248 authored definitions** in
+`game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering 235 of the 240 merchant/rank slots
+for the 60 retained merchants. The [work for mages](quests.md#work-for-mages) fills three more; the Enchanters of
+Riften and Markarth have no Master work. Eleven kill scenes are explicitly admitted
+by the pinned activation manifest, along with 237 delivery commissions.
 The aggregate authoring file stays `active:false` and
 `complete:false`, so adding a draft does not enable it. Runtime includes the 23
-legacy definitions and ten bound routes plus these 252 offers. Source
+legacy definitions and ten bound routes plus these 248 offers. Source
 activation is not proof of a completed Dev deployment.
 
 Four scenes give Novice and Advanced Warriors and Mages different work. Ten
-Novice commissions request goods for specific trades and holds. Eight more
-commissions add six Master offers, one Expert offer and one Novice Enchanter
+Novice commissions request goods for specific trades and holds. Seven more
+commissions add five Master offers, one Expert offer and one Novice Enchanter
 offer in Whiterun. Thirteen further parcels complete all 24 Whiterun slots.
-A further 69 parcels complete the Rift, Reach and Haafingar. A final 141 parcels complete Hjaalmarch, Falkreath, Eastmarch, the Pale, Winterhold and Solstheim. All ten holds now have all 240 unique merchant/rank slots;
+A further 67 parcels complete the Rift, Reach and Haafingar. A final 139 parcels complete Hjaalmarch, Falkreath, Eastmarch, the Pale, Winterhold and Solstheim. Five Master parcels that asked a Mage for armour and robes went on 28 December 2026 (#10545);
 the five class Novice extras share already covered slots. These are deliveries,
 which can include goods obtained from other craftspeople; they do not assert
 that the person returning them crafted them. Neither kind grants ordinary
@@ -125,21 +126,21 @@ are pinned in `merchant-ranked-quests.json`. No existing published terms change.
 
 These additions also bring each class and each profession to at least two
 distinct authored jobs across the catalogue. Source checks enforce both that
-coverage and all 24 Whiterun merchant/rank slots. The full catalogue now covers all 240 slots, every 14 non-Mage mastered half, all five Master schools and each Master class. Displayed payments use the guild's
+coverage and all 24 Whiterun merchant/rank slots. The full catalogue covers every 14 non-Mage mastered half and each Master class, and the [work for mages](quests.md#work-for-mages) covers all five Master schools. Displayed payments use the guild's
 reward prices, which staff set (#6180); no stock refill, source placement or
 yield is added.
 
 Each new item set differs from every earlier commission, independent of
 quantities or titles. Recipe quantities align with finished goods; a single
 orcish arrow batch makes 24 arrows. Accepted terms, complete-parcel settlement
-and original cooldowns use the same reviewed bundle protocol as the eight
+and original cooldowns use the same reviewed bundle protocol as the seven
 ranked parcels below. The Enchanter's delivery uses only its existing public
 wearable permission and makes no particular enchantment claim.
 
 ### Ranked parcels in Whiterun
 
-These eight additional jobs keep their complete item lists and original quoted
-payments. The six Master offers each belong to a different trade. The source
+These seven additional jobs keep their complete item lists and original quoted
+payments. The five Master offers each belong to a different trade. The source
 file records exact merchant bases, item records, recipe conditions and
 producer ranks. No location or return rate changes.
 
@@ -148,7 +149,6 @@ producer ranks. No location or return rate changes.
 | An ebony seam's account | Smith `1a67c:Skyrim.esm` | Master Miner class | 4 Ebony Ore, 4 Silver Ore, 1 Pickaxe | 48 hours |
 | An outfitter's last reserve | Woodworker `1a681:Skyrim.esm` | Master Woodwright half | 1 Master Fishing Pole, 24 Ebony Arrows | 48 hours |
 | Winter vestments for a caravan | Tailor `1a684:Skyrim.esm` | Master Liverywright half | 3 Ragged Robes, 3 Snowy Sabre Fur Cloaks | 48 hours |
-| A ward tutor's demonstration stock | Enchanter `1a672:Skyrim.esm` | Master Alteration standing and at least one learned, mapped Master Alteration spell | 2 Ebony Shields, 2 Ragged Robes | 48 hours |
 | A mammoth supper for the hall | Cook `1a66e:Skyrim.esm` | Master Hearthcook half | 2 Mammoth Steaks, 2 Mammoth Stews | 48 hours |
 | Remedies for the ash-road expedition | Alchemist `1a66d:Skyrim.esm` | Master Physicker half | 2 Physicker's Remedies, 4 Ash Creep Clusters | 48 hours |
 | A field medic's travelling case | Alchemist `1a66d:Skyrim.esm` | Expert Physicker half | 2 Physicker's Remedies, 4 Nirnroots | 24 hours |
@@ -164,8 +164,7 @@ final ledger settlement succeeds.
 Ebony and ash supplies are Master producer sources; Nirnroot is Expert.
 The pole and arrows are two Master batches. The Tailor order is six
 production batches including three Expert cloaks, rather than an invented
-Master clothing recipe. The shield order includes two Master batches.
-Recipe conditions such as smithing perks, cooking knowledge and loom settings
+Master clothing recipe. Recipe conditions such as smithing perks, cooking knowledge and loom settings
 remain exactly as authored. These are delivery orders, so goods from other
 craftspeople qualify; the quest does not bypass those conditions, promise
 unenchanted blanks, or create resources. Gatherer and Miner source references
@@ -369,7 +368,7 @@ the current protocol does not preserve. Reconnecting does not move an already
 committed cooldown. Pending saves, missing goods and native inventory/stock
 capacity refusals preserve the accepted job and its original payment.
 
-The 242 delivery commissions add no actor, spawn, harvest, purse refill, new currency
+The 237 delivery commissions add no actor, spawn, harvest, purse refill, new currency
 or character inventory grant. Native inventory, pending-record and private
 ledger byte limits remain in force. No alpha reset is required for this slice.
 
@@ -388,7 +387,7 @@ The eleven published scene IDs and their full authored hashes are pinned in
 the NPC population used to place hunt targets. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
 for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
-the 242 delivery commissions have their separate permanent publication contract above.
+the 237 delivery commissions have their separate permanent publication contract above.
 
 At acceptance, the server reserves the original reward in the same character
 property transaction as its objective and copied terms. At completion,

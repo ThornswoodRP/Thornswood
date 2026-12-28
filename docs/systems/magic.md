@@ -11,6 +11,21 @@ Enchanting is not this profession. It is
 Bladebinder and casts a spell the enchanter has unlocked. The spell
 still has to be in this book.
 
+## Contents
+
+- [Who may cast](#who-may-cast)
+- [Learning a spell](#learning-a-spell)
+- [Lost spells](#lost-spells)
+- [What counts as work](#what-counts-as-work)
+- [Scrolls](#scrolls)
+- [A semester](#a-semester)
+- [The College](#the-college)
+- [Magic outside the College](#magic-outside-the-college)
+- [Two rituals](#two-rituals)
+- [Two spells that work another way here](#two-spells-that-work-another-way-here)
+- [What you cannot do](#what-you-cannot-do)
+- [Where this is](#where-this-is)
+
 ## Who may cast
 
 A mage casts the spells they know, in the schools they hold, up to
@@ -55,8 +70,51 @@ spell is learned. Reading the tome is the other door. That book is
 already in hand, so reading it does not ask for a second copy. The
 spell one rank below is still required.
 
+## Lost spells
+
+Ten spells are in no school's list. The spell book in the Esc menu
+marks them as lost, and nobody learns one there, tome in the pack or
+not (Patrick, 27 December 2026, issue 10544):
+
+| School | Lost spells |
+| --- | --- |
+| Destruction | Black Winter, Lightning Fury |
+| Restoration | Splendor, Purifying Dawn |
+| Alteration | Mass Paralysis, Selyn's Mist Slippers |
+| Conjuration | Dead Thrall, Daedric Thrall |
+| Illusion | Death Howl, Shadow Weave |
+
+Each has one tome in the world. It turns up in the end chest of a tier
+4 or 5 place ([Dungeon loot](dungeon-loot.md)). Whoever finds it can
+keep it, sell it or read it. Reading it asks for what any tome asks for: a
+spell point, the rank, and a spell of that school one rank down. A
+mage who has learned a lost spell can write its tome and its scroll,
+where it has one, at the writing desk, and hand it on. A mage who has
+not learned it cannot.
+
+When nobody who knows the spell has been in the world for 60 days, its
+tome is in a chest again. Somebody who knew one of the ten before they
+were lost keeps it.
+
+## What counts as work
+
 A spell learned is 5 work in its school. Casting the spell afterwards
 is not work and is not a rank.
+
+## Scrolls
+
+A scroll does what its spell does, once, and is used up. It asks for no
+robe, no rank and no spell point. A Mage writes them at the writing
+desk ([Mage](professions/mage.md#writing-scrolls)) and anybody may
+carry, sell or give them (Patrick, 27 December 2026, issue 10537).
+
+Anybody can read a Novice or an Advanced scroll. Only a Mage reads an
+Expert or a Master one, of any school, their own or not. For somebody else
+it stays in the pack and a line says why.
+
+A spell with no scroll in the game's files or Odin's has none here:
+the streams, the healing spells you hold, the wards and the bound weapons
+among them.
 
 ## A semester
 

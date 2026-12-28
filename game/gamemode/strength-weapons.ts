@@ -177,6 +177,8 @@
   if (typeof before !== 'function') { before = null; }
   var gate = guard('onEquipItemAttempt', function (actorId, baseId) {
     if (before && before(actorId, baseId) === false) { return false; }
+    // An Expert or Master scroll opens only for a Mage (scrolls.ts, #10537).
+    if (g.__thornswoodScrolls && g.__thornswoodScrolls.mayRead(actorId, baseId) === false) { return false; }
     return allow(actorId, baseId);
   });
   gate[HELD] = before;

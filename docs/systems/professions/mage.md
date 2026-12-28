@@ -1,8 +1,8 @@
 # Mage
 
 No halves. Your schools stand where another profession's halves do,
-and your only recipes are the spell tomes of your own schools, written
-at a writing desk. You pick two schools, then two starting
+and your only recipes are the spell tomes and scrolls of your own
+schools, written at a writing desk. You pick two schools, then two starting
 spells. The spells do not have to be one from each school. Both from
 one school is a deep start. One from each is a wide start. You can
 also spend neither point yet. The two points stay until you do.
@@ -71,6 +71,28 @@ way, from the same paper, ink and soul gems, at the rank of their tome's
 level: Patrick put Odin's spells in the book on 20 December 2026 (issue
 9612).
 
+## Writing scrolls
+
+A mage writes the scrolls of their own schools at the same desk, up to
+their rank in that school. One Roll of Paper, one Inkwell and one soul
+gem make three scrolls of one spell. The gem goes by the spell's rank,
+as in the table above, so a Novice scroll takes a Petty one. A batch is
+one piece of work in its school. Not every spell has a scroll.
+Who can read one is on [the magic page](../magic.md#scrolls) (Patrick,
+27 December 2026, issue 10537).
+
+The tome or the scroll of a [lost spell](../magic.md#lost-spells) is
+written only by a mage who has learned that spell.
+
+## Work from the traders
+
+The Merchant's Guild has 60 jobs only a mage can do, three for each
+school at each rank: warm a forge with Flames, light a mine with
+Magelight, heal hurt people, kill with a spell or with a creature you called,
+or write a tome. None of them asks for armour or clothes. They are on
+[Quests](../quests.md#work-for-mages) (Patrick, 28 December 2026, issue
+10545).
+
 ## The Daedra Heart
 
 A Conjuration mage at master writes a Daedra Heart at the writing desk,
@@ -85,7 +107,7 @@ Casting is not counted. Three things are.
 
 A spell learned is 5 work in its school.
 
-A tome written is one piece of work in its school.
+A tome written, or a batch of scrolls, is one piece of work in its school.
 
 A rank gained anywhere else, including another school or a class, is
 10 work in every school you hold. That 10 does not feed again, so a
@@ -113,7 +135,7 @@ at the College: E at a study desk in one of its halls hands a mage 2
 more points once in 24 hours. The magic page
 says what that semester is.
 
-The tome recipes and the rule of who writes them are in the server
-too. The writing desk is in the content plugin and is not yet placed
+The tome and scroll recipes and the rule of who writes them are in the
+server too. The writing desk is in the content plugin and is not yet placed
 in the world. A Haberdasher makes the paper at the loom and a
 Charburner the ink at the charcoal kiln (issue 8423).

@@ -28,6 +28,23 @@
   worth what its record in the game's files says; that number is only for this
   check and nobody is shown it as a price.
 
+  THE TRADERS' WORK FOR MAGES (#10545) is done here too. Its jobs are written in
+  the game's files (game/data/mage-work.json, the MAGE_WORK table) and never
+  change in the game, so they are no part of the staff's book. They have three
+  kinds of step nobody can put in a staff quest:
+
+    write  tomes or scrolls at a writing desk; the "bring" step after it takes
+           the very ones the person wrote
+    cast   a spell, by its name or by its school and rank, at the place the
+           last "go" step named
+    heal   people who are hurt, each of them counted once a day
+
+  and a kill step with "by": the last blow was a spell of one school, or came
+  from a creature the person called. mage-work.ts says what happened (did
+  below). A job for what somebody wrote pays its own gold and the reward price
+  staff set for each piece (#6180). All of them together pay at most
+  WORK_GOLD in a day.
+
   custom-quests.ts is the one way in for the rest of the server: its describe,
   act, activeView, abandonFromJournal and noteKill ask here too. The staff page
   is staff-quests.ts.
@@ -40,6 +57,7 @@
   var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8, KEPT = 20, KEPT_MS = 30 * 86400000;
   // How close counts: to a place outdoors, and to a body for a party's kill.
   var REACH = 2048, PARTY_NEAR = 4096, KILL_NEAR = 8192;
+  var DAY = 86400000, WORK_GOLD = 150;
 
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -73,7 +91,10 @@
   }
 
   var KINDS = { talk: 'talk', bring: 'bring', go: 'go to', kill: 'kill', send: 'errand', use: 'use', wait: 'wait' };
+  // The steps whose count is said while they are under way.
+  var COUNTED = ['kill', 'write', 'cast', 'heal'];
   function kindOf(quest) {
+    if (quest.work) { return 'magic'; }
     var does = quest.steps.map(function (s) { return s.do; });
     return ['kill', 'bring', 'use', 'send', 'go', 'talk', 'wait'].filter(function (k) { return does.indexOf(k) >= 0; })
       .map(function (k) { return KINDS[k]; })[0];
@@ -94,14 +115,22 @@
     if (!s) { return ''; }
     if (s.do === 'talk') { return 'Talk to ' + s.name; }
     if (s.do === 'send') { return 'Go and see ' + s.name; }
+    if (s.do === 'write') { return 'Write ' + s.count + ' ' + s.name + ' at a writing desk'; }
+    if (s.do === 'cast') { return 'Cast ' + s.name + ' at ' + placeOf(quest, at).name; }
+    if (s.do === 'heal') { return 'Heal ' + s.name; }
     if (s.do === 'bring') { return 'Bring ' + s.count + ' ' + s.name + ' to ' + keeperOf(quest, at).name; }
     if (s.do === 'go') { return 'Go to ' + s.name; }
     if (s.do === 'kill') {
       var there = s.here && placeOf(quest, at);
-      return 'Kill ' + s.count + ' ' + s.name + (there ? ' at ' + there.name : '');
+      return 'Kill ' + s.count + ' ' + s.name + (there ? ' at ' + there.name : '') + (s.by ? ' with ' + s.by.name : '');
     }
     if (s.do === 'use') { return 'Use ' + s.name; }
     return 'Wait';
+  }
+
+  /* What a job pays beside its gold: the price of what was written for it. */
+  function givesFor(q) {
+    return q.work && q.steps.some(function (s) { return s.written; }) ? 'what the ' + q.steps[0].name + (q.steps[0].count > 1 ? ' are' : ' is') + ' worth' : '';
   }
 
   /* Why this is not a quest, or ''. The shape only: who, what and where are looked up when it is saved. */
@@ -272,6 +301,7 @@
       else if (test) { delete tests[actor]; }
       return list;
     }
+    function find(id) { return book.get(id) || deps.work.filter(function (q) { return q.id === id; })[0] || null; }
     function reward(id, open) {
       var now = book.get(id);
       return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
@@ -307,6 +337,7 @@
       }
       if (over) {
         pays = reward(job.id, open);
+        if (open.wrote) { pays = Object.assign({}, pays, { gold: pays.gold + open.wrote.reduce(function (sum, w) { return sum + deps.worth(w.item) * w.count; }, 0) }); }
         if (pays.gold) { changes.push({ item: deps.goldDesc, count: pays.gold }); }
         pays.items.forEach(function (r) { changes.push({ item: r.item, count: r.count }); });
         delete rec.open[job.id];
@@ -322,7 +353,7 @@
     }
     function now(open) {
       var s = open.q.steps[open.step];
-      return stepWords(open.q, open.step) + (s.do === 'kill' && s.count > 1 ? ' (' + open.have + ' of ' + s.count + ')' : '') + '.';
+      return stepWords(open.q, open.step) + (COUNTED.indexOf(s.do) >= 0 && s.count > 1 ? ' (' + open.have + ' of ' + s.count + ')' : '') + '.';
     }
     function stepOf(job) { return job.open.q.steps[job.open.step]; }
 
@@ -330,6 +361,10 @@
     function delivery(actor, job) {
       var s = stepOf(job);
       if (job.test) { return []; }
+      if (s.written) {
+        return job.open.wrote.every(function (w) { return deps.goods(actor, w.item) >= w.count; }) ?
+          job.open.wrote.map(function (w) { return { item: w.item, count: -w.count }; }) : null;
+      }
       return deps.goods(actor, s.item) >= s.count ? [{ item: s.item, count: -s.count }] : null;
     }
 
@@ -359,9 +394,37 @@
       killers.forEach(function (actor) {
         jobs(actor).forEach(function (job) {
           var s = stepOf(job);
-          if (s.do !== 'kill' || !isCreature(s.match, victim.name, victim.family)) { return; }
+          if (s.do !== 'kill' || s.by || !isCreature(s.match, victim.name, victim.family)) { return; }
           if (s.here && !atPlace(placeOf(job.open.q, job.open.step), victim.at, KILL_NEAR)) { return; }
           act(actor, job, function (open) { open.have++; return open.have >= s.count ? 'next' : 'more'; });
+        });
+      });
+    }
+    /*
+      What a mage did, as mage-work.ts saw it, for the steps only their own work
+      has. what is one of
+        { do: 'write', what: 'tome' | 'scroll', item, count, spell, school, rank }
+        { do: 'cast', spell, school, rank }
+        { do: 'heal', who }
+        { do: 'kill', creatures: ['wolf'], school | called }
+    */
+    function did(actor, what) {
+      if (!active) { return; }
+      jobs(actor).forEach(function (job) {
+        var s = stepOf(job), count = 1;
+        if (s.do !== what.do) { return; }
+        if (s.do === 'write' || s.do === 'cast') {
+          if (s.what !== what.what || !(s.spells ? s.spells.indexOf(what.spell) >= 0 : s.school === what.school && s.rank === what.rank)) { return; }
+        }
+        if (s.do === 'cast' && !atPlace(placeOf(job.open.q, job.open.step), deps.at(actor), REACH)) { return; }
+        if (s.do === 'write') { count = Math.min(what.count, s.count - job.open.have); }
+        if (s.do === 'heal' && job.open.healed && job.open.healed[what.who] > deps.now() - DAY) { return; }
+        if (s.do === 'kill' && (!s.by || what.creatures.indexOf(s.creature) < 0 || !(s.by.called ? what.called : s.by.school === what.school))) { return; }
+        act(actor, job, function (open) {
+          if (s.do === 'write') { (open.wrote = open.wrote || []).push({ item: what.item, count: count }); }
+          if (s.do === 'heal') { (open.healed = open.healed || {})[what.who] = deps.now(); }
+          open.have += count;
+          return open.have >= s.count ? 'next' : 'more';
         });
       });
     }
@@ -398,7 +461,18 @@
       var mine = rec.cool[id] || 0, theirs = rest.cool[id] || 0, until = Math.max(mine, theirs);
       return { until: until > deps.now() ? until : 0, left: until > 0 && (mine >= theirs ? rec.left[id] : rest.left[id]) === until };
     }
-    function offered(q) { return !deps.closed() && book.live(q); }
+    function offered(q) { return q.work ? !deps.off(q.id) : !deps.closed() && book.live(q); }
+    /*
+      The gold a day of mage work leaves this account: what its characters hold,
+      and what they finished in the last day. Each job rests a day once it is
+      paid, so a wait that is not from leaving one is a job paid today.
+    */
+    function workLeft(rec, rest) {
+      return deps.work.reduce(function (left, q) {
+        var wait = waitOf(rec, rest, q.id);
+        return own(rec.open, q.id) || own(rest.open, q.id) || wait.until && !wait.left ? left - q.gold : left;
+      }, WORK_GOLD);
+    }
 
     /* The rows for one trader's panel (game/ui/thornswood-merchant.js). */
     function describe(actor, ref) {
@@ -413,10 +487,10 @@
           waitUntil: s.do === 'wait' ? job.open.until : 0, left: false, waitMinutes: 0,
           canTake: false, canReturn: ready && here && !!delivery(actor, job), canAbandon: ready }));
       });
-      book.all().forEach(function (q) {
+      book.all().concat(deps.work).forEach(function (q) {
         if (q.giver !== who || own(rec.open, q.id) || !offered(q)) { return; }
         var wait = waitOf(rec, rest, q.id), gate = deps.eligible(actor, q.gate), elsewhere = own(rest.open, q.id);
-        var state = elsewhere ? 'unavailable' : wait.until ? 'cooldown' : gate.ok ? 'available' : 'locked';
+        var state = elsewhere ? 'unavailable' : wait.until ? 'cooldown' : !gate.ok ? 'locked' : q.work && workLeft(rec, rest) < q.gold ? 'unavailable' : 'available';
         rows.push(Object.assign(face(q.id, q, q), { state: state, step: 0, steps: q.steps.length, now: stepWords(q, 0) + '.',
           waitUntil: wait.until, left: wait.left, waitMinutes: wait.until ? Math.ceil((wait.until - deps.now()) / 60000) : 0,
           canTake: ready && state === 'available', canReturn: false, canAbandon: false }));
@@ -425,16 +499,17 @@
     }
     function face(id, q, pays) {
       return { id: id, name: (id === 'test' ? 'Test: ' : '') + q.name, kind: 'written', does: kindOf(q), who: q.who || 'Anybody', check: q.text, text: q.text,
-        locations: 'The ' + q.giverName, gold: pays.gold, items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), hours: q.hours, token: null };
+        locations: 'The ' + q.giverName, gold: pays.gold, items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), hours: q.hours,
+        gives: givesFor(q), token: null };
     }
 
-    function has(id) { return id === 'test' || /^w-\d+$/.test(String(id)); }
+    function has(id) { return id === 'test' || /^w-\d+$/.test(String(id)) || deps.work.some(function (q) { return q.id === id; }); }
     function jobOf(actor, id) { return jobs(actor).filter(function (j) { return j.id === id; })[0] || null; }
     function perform(actor, verb, id, ref, admission) {
       if (!active || !deps.ready(actor)) { return { ok: false, why: 'unavailable' }; }
       var who = deps.descOf(ref), job = jobOf(actor, id);
       if (verb === 'take') {
-        var q = book.get(id), rec = read(actor), rest = rec && others(actor);
+        var q = find(id), rec = read(actor), rest = rec && others(actor);
         if (!rest) { return { ok: false, why: 'unread' }; }
         if (own(rec.open, id) || own(rest.open, id)) { return { ok: false, why: 'open' }; }
         if (!q || !offered(q)) { return { ok: false, why: 'retired' }; }
@@ -443,8 +518,9 @@
         if (wait.until) { return { ok: false, why: 'cooldown', waitMinutes: Math.ceil((wait.until - deps.now()) / 60000) }; }
         var gate = deps.eligible(actor, q.gate);
         if (!gate.ok) { return gate; }
+        if (q.work && workLeft(rec, rest) < q.gold) { return { ok: false, why: 'allowance' }; }
         var taken = {};
-        ['rev', 'name', 'text', 'giver', 'giverName', 'who', 'steps', 'gold', 'items', 'hours', 'map', 'compass'].forEach(function (k) { taken[k] = q[k]; });
+        ['work', 'rev', 'name', 'text', 'giver', 'giverName', 'who', 'steps', 'gold', 'items', 'hours', 'map', 'compass'].forEach(function (k) { if (q[k] !== undefined) { taken[k] = q[k]; } });
         rec.open[id] = { q: copy(taken), step: 0, have: 0, until: 0 };
         begin(rec.open[id]);
         return write(actor, rec, [], admission);
@@ -473,7 +549,7 @@
       var q = job.open.q, s = stepOf(job);
       if (s.mark === false) { return null; }
       if (s.do === 'go') { return deps.mark(actor, { cell: s.cell, position: s.pos }); }
-      if (s.do === 'kill') { var p = placeOf(q, job.open.step); return p ? deps.mark(actor, { cell: p.cell, position: p.pos }) : null; }
+      if (s.do === 'kill' || s.do === 'cast') { var p = placeOf(q, job.open.step); return p ? deps.mark(actor, { cell: p.cell, position: p.pos }) : null; }
       var ref = s.do === 'talk' || s.do === 'send' ? s.who : s.do === 'bring' ? keeperOf(q, job.open.step).who : '';
       var at = ref ? deps.locationOf(ref) : null;
       return at ? deps.mark(actor, at) : null;
@@ -491,7 +567,7 @@
           noMap: !q.map, noCompass: !q.compass, canLeave: true };
       });
       Object.keys(rec.cool).forEach(function (id) {
-        var q = book.get(id);
+        var q = find(id);
         if (!q || rec.cool[id] <= deps.now() || own(rec.open, id)) { return; }
         rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: false, check: q.text, progress: '', gold: q.gold,
           items: q.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName, waitUntil: rec.cool[id], token: '', canLeave: false });
@@ -514,12 +590,12 @@
       return '';
     }
 
-    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed,
+    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed, did: did, work: deps.work,
       tick: tick, test: test, testing: function (actor) { return jobOf(actor, 'test'); }, shutdown: function () { active = false; } };
   }
 
   g.__thornswoodWrittenQuestsCreate = { quests: createWrittenQuests, book: createBook };
-  g.__thornswoodWrittenQuestsParts = { wrongShape: wrongShape, kindOf: kindOf, stepWords: stepWords, family: family, isCreature: isCreature, COUNCIL_OVER: COUNCIL_OVER };
+  g.__thornswoodWrittenQuestsParts = { WORK_GOLD: WORK_GOLD, wrongShape: wrongShape, kindOf: kindOf, stepWords: stepWords, givesFor: givesFor, family: family, isCreature: isCreature, COUNCIL_OVER: COUNCIL_OVER };
 
   if (typeof mp === 'undefined' || !mp || typeof MERCHANT_TRADING === 'undefined') { return; }
 
@@ -678,6 +754,13 @@
         return eligibility.check(gate, mp.get(actor, character.PROPERTY));
       },
       closed: function () { return !guild() || guild().isOff(''); },
+      work: table('MAGE_WORK'),
+      off: function (id) { return !guild() || guild().isOff(id); },
+      worth: function (item) {
+        var price = g.__thornswoodBooks && g.__thornswoodBooks.rewardPrice(item);
+        if (!price) { log('there is no reward price for', item, 'so mage work pays nothing for it'); }
+        return price ? price.gold : 0;
+      },
       leaveSeconds: function () { return guild() ? guild().leaveSeconds() : 0; },
       descOf: function (id) { try { return mp.getDescFromId(id); } catch (error) { return ''; } },
       isTrader: function (d) { return own(TRADERS, d); },

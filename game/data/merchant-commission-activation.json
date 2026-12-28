@@ -54,10 +54,6 @@
       "sha256": "68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0"
     },
     {
-      "id": "q-whiterun-enchanter-ward-demonstration",
-      "sha256": "8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e"
-    },
-    {
       "id": "q-whiterun-cook-mammoth-supper",
       "sha256": "d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4"
     },
@@ -270,10 +266,6 @@
       "sha256": "55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b"
     },
     {
-      "id": "q-riften-enchanter-master-pack",
-      "sha256": "c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6"
-    },
-    {
       "id": "q-riften-cook-novice-pack",
       "sha256": "d90bb66057950afd79ba77824a6cb9e933ae72b24263fe4a39d786ebf9cb7a80"
     },
@@ -364,10 +356,6 @@
     {
       "id": "q-markarth-enchanter-expert-pack-trade",
       "sha256": "a843431c36fb539d72c4b49fad6b04901dc184d2f3225c4c3d244b4903039926"
-    },
-    {
-      "id": "q-markarth-enchanter-master-pack",
-      "sha256": "db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de"
     },
     {
       "id": "q-markarth-cook-novice-pack",
@@ -742,10 +730,6 @@
       "sha256": "1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4"
     },
     {
-      "id": "q-winterhold-enchanter-master-pack-trade",
-      "sha256": "ebd8cb9eeb224bd74501bd3e08ce056d388dc01f7f237e73ed0f15f28d14efc0"
-    },
-    {
       "id": "q-winterhold-cook-novice-pack",
       "sha256": "4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31"
     },
@@ -928,10 +912,6 @@
     {
       "id": "q-ravenrock-enchanter-expert-pack",
       "sha256": "899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d"
-    },
-    {
-      "id": "q-ravenrock-enchanter-master-pack",
-      "sha256": "81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01"
     },
     {
       "id": "q-ravenrock-cook-novice-pack",

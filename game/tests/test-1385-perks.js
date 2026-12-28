@@ -648,6 +648,7 @@ yes('one that takes health, one held up, a power and one that lasts no time do n
   const onCast = slice(gm, "mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {", '\n});');
   yes('mp.onSpellCast is in the gamemode, after the skill perks block', !!onCast && gm.indexOf(onCast) > gm.indexOf('// ==== end thornswood skill perks ===='));
   if (onCast) {
+    box.__thornswoodScrolls = { castId: id => id };
     vm.runInContext(onCast, box);
     const answered = [];
     const realSet = mpFake.set;

@@ -146,9 +146,6 @@
   "q-ravenrock-enchanter-expert-pack": [
     "1cd88:Dragonborn.esm"
   ],
-  "q-ravenrock-enchanter-master-pack": [
-    "1cd88:Dragonborn.esm"
-  ],
   "q-markarth-tailor-advanced-pack-trade": [
     "8895a:Skyrim.esm"
   ],
@@ -160,8 +157,5 @@
   ],
   "q-morthal-enchanter-novice-pack-trade": [
     "a6d79:Skyrim.esm"
-  ],
-  "q-winterhold-enchanter-master-pack-trade": [
-    "26237:Dragonborn.esm"
   ]
 }

@@ -178,5 +178,6 @@ w.die(bodies[4], summon, null);
 w.dice(null);
 yes('D7 a summoned creature\'s kill is its caster\'s', /out of one body\.$/.test(cast(MAEL, GREED)));
 yes('D8 and there is a greed to call', typeof loot.greed === 'function');
+yes('D9 off a scroll it does the same', /Nothing you/.test(cast(MAEL, w.idOf('298e33:Odin - Skyrim Magic Overhaul.esp'))));
 
 t.done(w);

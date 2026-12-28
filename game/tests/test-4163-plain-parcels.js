@@ -1,6 +1,6 @@
 // test-4163-plain-parcels.js
 //
-// #4163: the 210 generated parcel commissions read "needs 2 Fur Cloak (White)
+// #4163: the generated parcel commissions read "needs 2 Fur Cloak (White)
 // and 2 Green Robes": a count before each good's singular record name, with
 // a variant in brackets. Their lines are pinned inside each published
 // definition, so Patrick's answer (dec_8FzYKRdn6WnvL9dqIZZdpw, 6 Dec 2026)
@@ -12,7 +12,8 @@
 // and their -pack IDs are retired the same way.
 //
 // Checks:
-//   1. There are 210 generated parcels, every one under a -pack ID, and no
+//   1. There are 206 generated parcels (210 until the four a Master Mage had
+//      went, #10545), every one under a -pack ID, and no
 //      ID that ends in -parcel names one of them any more: not in the
 //      definitions, the activation manifest or the published list.
 //   2. Every -pack parcel is pinned: its definition hashes to the pin in
@@ -64,9 +65,9 @@ function goodsOf(row) {
   return line[3].split(new RegExp('(?:, | and )(?=(?:' + counts + ')(?:-[a-z]+)? )'));
 }
 
-check('1. 210 generated parcels, including the replacement trade IDs, and no retired ID names one any more', () => {
-  assert.equal(packs.length, 210);
-  assert.equal(ranked.filter((row) => LINE.test(row.text)).length, 210, 'every generated line is a -pack parcel');
+check('1. 206 generated parcels, including the replacement trade IDs, and no retired ID names one any more', () => {
+  assert.equal(packs.length, 206);
+  assert.equal(ranked.filter((row) => LINE.test(row.text)).length, 206, 'every generated line is a -pack parcel');
   for (const row of packs) {
     const base = row.id.replace(/-(?:pack|goods)(?:-trade)?$/, '');
     const previous = row.id.replace(/-trade$/, '');

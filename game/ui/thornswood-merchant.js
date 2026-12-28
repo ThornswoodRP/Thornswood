@@ -77,7 +77,7 @@
   }
 
   /* ---- guild work ---- */
-  var KINDS = { kill: 'Kill', commission: 'Commission', retrieval: 'Find', bakery: 'Kitchen', lesson: 'Lesson' };
+  var KINDS = { kill: 'Kill', commission: 'Commission', retrieval: 'Find', bakery: 'Kitchen', lesson: 'Lesson', magic: 'Magic' };
   // A rank said before the name ("Novice: Straps for the forge") is drawn as a tag beside it.
   function named(quest) {
     var said = /^(Novice|Advanced|Expert|Master): (.*)$/.exec(String(quest.name || ''));

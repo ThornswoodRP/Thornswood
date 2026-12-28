@@ -180,6 +180,7 @@
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
+  var LOST_KEY = /^lost:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
   var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
@@ -225,6 +226,11 @@
         if(UNIQUE_KEY.test(key)) {
           if(!saved || saved.kind!=='unique' || !Number.isInteger(saved.actor) || saved.actor<0 ||
             !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+          continue;
+        }
+        // Where the tome of a lost spell is (#10544).
+        if(LOST_KEY.test(key)) {
+          if(!saved || saved.kind!=='lost' || !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.chest!=='string') throw new Error('Invalid lost tome');
           continue;
         }
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
@@ -1061,11 +1067,94 @@
     return out;
   }
 
+  /*
+    THE LOST TOMES (#10544). Patrick, 27 December 2026, on his page: "Ten
+    strong ones leave the list. Each has one tome in the world, in a tier 4 or
+    5 chest", and "If the last one who knows it leaves for 60 days, the tome
+    goes back into a chest." The ten are LOST in progression.ts, and their
+    tomes are in no pile: tomePile leaves them out.
+
+    WHICH CHEST. The end chest of a tier 4 or 5 place, at LOST_CHANCE each
+    time it fills, holds one of the lost tomes nobody has, any of them alike.
+    Which place that is, is settled when the chest fills and not before: the
+    places rest and wake by turns and a few have no end chest, so a tome put
+    down in a place by name could lie where nobody can get to it.
+
+    WHERE EACH TOME IS is one entry in this ledger, saved in the same write as
+    the chest that gives it: chest is the end chest it lies in and at when
+    that chest filled; once it is taken chest is '' and at is the last time
+    the tome changed hands here or somebody who knows the spell was in the
+    world (lostKnown). A tome is in the world's chests again when there is no
+    entry, when the chest it lay in filled again without it being taken, and
+    LOST_DAYS after at.
+  */
+  var LOST_CHANCE = { 1: 0, 2: 0, 3: 0, 4: 0.10, 5: 0.20 };
+  var LOST_DAYS = 60;
+  function lostSpells() {
+    var P = g.__thornswoodProgression;
+    return (P && P.LOST) || [];
+  }
+  function lostName(tomeName) {
+    var name = String(tomeName).replace(/^Spell Tome: /, '');
+    return lostSpells().indexOf(name) >= 0 ? name : '';
+  }
+  function tomePile(rank) {
+    var list = TOMES[rank] || [];
+    return lostSpells().length ? list.filter(function (book) { return !lostName(book.name); }) : list;
+  }
+  /* The tomes of the lost spells: { desc, name, spell }. */
+  function lostTomes() {
+    var out = [];
+    Object.keys(TOMES).forEach(function (rank) {
+      TOMES[rank].forEach(function (book) {
+        var spell = lostName(book.name);
+        if (spell) out.push({ desc: book.desc, name: book.name, spell: spell });
+      });
+    });
+    return out;
+  }
+  function lostKey(desc) { return 'lost:' + String(desc).toLowerCase(); }
+  /* Whether a lost tome is still in the world's chests at now. filling is the chest being filled, whose old pile goes. */
+  function lostHidden(desc, now, filling) {
+    var rec = ledger.entries[lostKey(desc)];
+    if (!rec) return true;
+    if (!rec.chest) return now - rec.at > LOST_DAYS * 86400000;
+    var pile = rec.chest === filling ? null : ledger.entries[rec.chest];
+    return !pile || pile.at !== rec.at;
+  }
+  /* The lost tome this end chest holds as it fills, or null. */
+  function lostFor(tier, chest, now, rng) {
+    if (!lostSpells().length || !(rng() < LOST_CHANCE[tier])) return null;
+    var hidden = lostTomes().filter(function (book) { return lostHidden(book.desc, now, chest); });
+    return hidden.length ? hidden[Math.floor(rng() * hidden.length)] : null;
+  }
+  /*
+    Who is in the world knows these spells (names): their tomes are not lost
+    while they are about. Written at most once an hour a tome.
+  */
+  function lostKnown(names, now) {
+    if (!active || !ledger) return;
+    var stale = lostTomes().filter(function (book) {
+      var rec = ledger.entries[lostKey(book.desc)];
+      return names.indexOf(book.spell) >= 0 && !(rec && !rec.chest && now - rec.at < 3600000);
+    });
+    if (!stale.length) return;
+    var next = JSON.parse(JSON.stringify(ledger));
+    stale.forEach(function (book) {
+      var rec = next.entries[lostKey(book.desc)];
+      // One lying in a chest stays there for whoever opens it.
+      if (rec && rec.chest && !lostHidden(book.desc, now, '')) return;
+      next.entries[lostKey(book.desc)] = { kind: 'lost', at: now, chest: '' };
+    });
+    storage.save(next);
+    ledger = next;
+  }
+
   function tomesFor(tier) {
     var ranks = ranksFor(tier);
     var out = [];
     for (var i = 0; i < ranks.length; i++) {
-      var list = TOMES[ranks[i]] || [];
+      var list = tomePile(ranks[i]);
       for (var j = 0; j < list.length; j++) {
         out.push({ desc: list[j].desc, name: list[j].name, rank: ranks[i] });
       }
@@ -1102,7 +1191,7 @@
       return { weight: row[1], rank: row[0] };
     }), rng);
     if (!rank) return false;
-    var books = TOMES[rank.rank] || [];
+    var books = tomePile(rank.rank);
     if (!books.length) return false;
     var book = books[Math.floor(rng() * books.length)];
     items.push({
@@ -1610,6 +1699,12 @@
       var held = next.entries[uniqueKey(it.desc)];
       if (held && held.kind === 'unique') held.actor = Number(actorId) >>> 0;
     });
+    var lost = null;
+    gone.forEach(function (it) {
+      if (!it.lost) return;
+      lost = it;
+      next.entries[lostKey(it.desc)] = { kind: 'lost', at: now, chest: '' };
+    });
     // Reserve durably before touching inventory: an uncertain write is never replayed.
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] take reservation failed: ' + error);
@@ -1627,9 +1722,11 @@
       if (page) line += ' ' + page;
     }
     if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
+    if (lost) line += ' ' + lost.lost + ' is a lost spell: no school teaches it, and only a Mage who has learned it can write it down.';
     try {
       console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + gold + ' gold and ' + gone.length + ' item(s) from ' + look.key +
-        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
+        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : '') +
+        (lost ? ', ' + lost.name + ' (' + lost.desc + ', a lost spell) among them' : ''));
     } catch (e9) { /* logging is not the pay */ }
     var after = leftOf(ledger.entries[look.key]);
     if (isEmpty(after)) return { line: line, close: true, gold: gold, items: gone };
@@ -1775,6 +1872,12 @@
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
     }
+    // And, at tier 4 and 5, a lost spell's tome now and then (#10544).
+    var lost = boss && !cabinReward && !bronze ? lostFor(tier, reference, now, Math.random) : null;
+    if (lost) {
+      rolled.items.push({ desc: lost.desc, name: lost.name, plural: lost.name, count: 1,
+        exclusive: false, rank: 'lost', lost: lost.spell });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     Object.keys(freed).forEach(function (d) {
       var held = next.entries[uniqueKey(d)];
@@ -1784,6 +1887,7 @@
       left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
+    if (lost) next.entries[lostKey(lost.desc)] = { kind: 'lost', at: now, chest: reference };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
@@ -1793,7 +1897,8 @@
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
-      console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
+      console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : '') +
+        (lost ? ' and holds ' + lost.name + ' (' + lost.desc + '), a lost spell' : ''));
     } catch (e7) { /* logging is not the roll */ }
     return rolled;
   }
@@ -1923,7 +2028,7 @@
       if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 &&
         (fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) out.push(GOODS[i]);
     }
-    var books = includeTomes && (!fit || fit.books) ? TOMES.novice || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? tomePile('novice') : [];
     for (i = 0; i < books.length; i++) {
       out.push({
         desc: books[i].desc, name: books[i].name, plural: books[i].name,
@@ -1936,7 +2041,7 @@
   function rarePile(includeTomes, kind) {
     var fit = bodyGoods(kind);
     var out = [];
-    var books = includeTomes && (!fit || fit.books) ? TOMES.master || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? tomePile('master') : [];
     var i;
     for (i = 0; i < books.length; i++) {
       out.push({
@@ -2418,7 +2523,7 @@
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (!e || key === 'runes' || e.kind === 'body') return;
+      if (!e || key === 'runes' || e.kind === 'body' || e.kind === 'lost') return;
       var named = false;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
       // Nor does a chest keep a deleted character among those who took from it (#8989).
@@ -2477,6 +2582,11 @@
     bossesIn: bossesIn,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
+    LOST_CHANCE: LOST_CHANCE,
+    LOST_DAYS: LOST_DAYS,
+    lostTomes: lostTomes,
+    lostHidden: lostHidden,
+    lostKnown: lostKnown,
     onDeath: onDeath,
     onBody: onBody,
     greed: greed, greedCast: greedCast,

@@ -1,0 +1,704 @@
+{
+ "_about": "The work the guild's traders have for mages (#10545; Patrick, 28 December 2026, on his page: the list of 60, three jobs for each school at each rank). scripts/dev/Build-MerchantTables.js turns it into the gamemode table MAGE_WORK, and game/gamemode/written-quests.ts carries it out. A place is a spot in the game's own files, and from says whose; a cast there counts within 2048 units of it outdoors and anywhere in the room indoors. A write step with no spell takes any of the job's school and rank, and so does a cast step with a rank. with is school (the last blow was a spell of the job's school) or called (it came from a creature the person called).",
+ "version": 1,
+ "gold": { "novice": 15, "advanced": 35, "expert": 60, "master": 100 },
+ "hours": 24,
+ "worth": {
+  "tome": { "novice": 15, "advanced": 30, "expert": 60, "master": 120 },
+  "scroll": { "novice": 8, "advanced": 15, "expert": 30, "master": 60 }
+ },
+ "places": {
+  "whiterun-forge": { "name": "the forge in Whiterun", "cell": "1a26f:Skyrim.esm", "pos": [20300.7, -8237.8, -3622.3], "from": "c430a:Skyrim.esm, the forge" },
+  "falkreath-forge": { "name": "the forge in Falkreath", "cell": "3c:Skyrim.esm", "pos": [-29950.3, -88544.6, -3026.0], "from": "99b8a:Skyrim.esm, the forge" },
+  "windhelm-forge": { "name": "the forge in Windhelm", "cell": "1691d:Skyrim.esm", "pos": [131659.1, 36215.7, -12270.5], "from": "f7798:Skyrim.esm, the forge" },
+  "riften-forge": { "name": "the forge in Riften", "cell": "16bb4:Skyrim.esm", "pos": [172414.7, -97164.6, 11128.0], "from": "53481:Skyrim.esm, the forge" },
+  "markarth-smelter": { "name": "the smelter in Markarth", "cell": "16d71:Skyrim.esm", "pos": [-173478.1, 2396.4, -3895.0], "from": "b7925:Skyrim.esm, the smelter" },
+  "solitude-docks": { "name": "the docks in Solitude", "cell": "3c:Skyrim.esm", "pos": [-63395.9, 94449.8, -13886.0], "from": "fb18:CFTO.esp, the ferry driver" },
+  "windhelm-docks": { "name": "the docks in Windhelm", "cell": "3c:Skyrim.esm", "pos": [140249.9, 34021.2, -13934.7], "from": "fb1b:CFTO.esp, the ferry driver" },
+  "dawnstar-docks": { "name": "the docks in Dawnstar", "cell": "3c:Skyrim.esm", "pos": [31548.2, 105974.5, -13913.5], "from": "14ca2:CFTO.esp, the ferry driver" },
+  "riften-docks": { "name": "the docks in Riften", "cell": "3c:Skyrim.esm", "pos": [167248.5, -96459.3, 10688.0], "from": "fb29:CFTO.esp, the ferry driver" },
+  "college-ice": { "name": "the ice north of the College", "cell": "3c:Skyrim.esm", "pos": [112025.0, 128360.0, -13872.0], "from": "841db:Skyrim.esm, a horker on the ice" },
+  "riften-graveyard": { "name": "the graveyard in Riften", "cell": "16bb4:Skyrim.esm", "pos": [176596.4, -97913.7, 11150.1], "from": "cd8c9:Skyrim.esm, a gravestone" },
+  "falkreath-graveyard": { "name": "the graveyard in Falkreath", "cell": "3c:Skyrim.esm", "pos": [-34217.8, -86940.4, -3279.8], "from": "1b90:JKs Skyrim.esp, a gravestone" },
+  "solitude-lighthouse": { "name": "the Solitude lighthouse", "cell": "3c:Skyrim.esm", "pos": [-47781.6, 128632.2, -12907.5], "from": "c016d:Skyrim.esm, its map marker" },
+  "western-watchtower": { "name": "the Western Watchtower", "cell": "3c:Skyrim.esm", "pos": [1538.9, 1306.0, -5795.6], "from": "16211:Skyrim.esm, its map marker" },
+  "whitewatch-tower": { "name": "Whitewatch Tower", "cell": "3c:Skyrim.esm", "pos": [31343.1, 12925.8, -4994.6], "from": "dd99a:Skyrim.esm, its map marker" },
+  "iron-breaker-mine": { "name": "Iron-Breaker Mine", "cell": "2c778:Skyrim.esm", "pos": [-870.6, 2688.9, -1099.3], "from": "6308f:Skyrim.esm, a lamp in the mine" },
+  "left-hand-mine": { "name": "Left Hand Mine", "cell": "161f5:Skyrim.esm", "pos": [1326.7, 1043.4, -504.8], "from": "98205:Skyrim.esm, a lamp in the mine" },
+  "kynesgrove": { "name": "Kynesgrove", "cell": "3c:Skyrim.esm", "pos": [134946.9, 11395.2, -12199.9], "from": "177a1:Skyrim.esm, its map marker" },
+  "shrine-of-azura": { "name": "the Shrine of Azura", "cell": "3c:Skyrim.esm", "pos": [111395.2, 77770.0, 2379.6], "from": "92496:Skyrim.esm, its map marker" },
+  "tel-mithryn": { "name": "the tower in Tel Mithryn", "cell": "800:Dragonborn.esm", "pos": [75484.1, 23834.9, 2115.2], "from": "143e8:Dragonborn.esm, its map marker" },
+  "solitude-sawmill": { "name": "the Solitude sawmill", "cell": "3c:Skyrim.esm", "pos": [-78243.8, 91172.9, -13757.8], "from": "16382:Skyrim.esm, its map marker" },
+  "dragon-bridge": { "name": "Dragon Bridge", "cell": "3c:Skyrim.esm", "pos": [-102147.8, 82900.2, -12210.3], "from": "17753:Skyrim.esm, its map marker" },
+  "whiterun-stables": { "name": "the Whiterun stables", "cell": "3c:Skyrim.esm", "pos": [18312.8, -10665.5, -4590.2], "from": "72879:Skyrim.esm, its map marker" },
+  "falkreath-gate": { "name": "the gate of Falkreath", "cell": "3c:Skyrim.esm", "pos": [-33340.2, -89018.7, -3125.4], "from": "23dff:JKs Skyrim.esp, the gate" },
+  "dawnstar": { "name": "Dawnstar", "cell": "3c:Skyrim.esm", "pos": [30808.2, 106138.3, -13921.3], "from": "1773a:Skyrim.esm, its map marker" },
+  "nightcaller-temple": { "name": "the yard of Nightcaller Temple", "cell": "3c:Skyrim.esm", "pos": [40560.0, 101184.0, -6384.0], "from": "17082:Skyrim.esm, its map marker" }
+ },
+ "jobs": [
+  {
+   "id": "m-destruction-novice-1",
+   "school": "destruction",
+   "rank": "novice",
+   "trader": "Smith, Whiterun",
+   "name": "A cold forge",
+   "text": "The forge went out in the night and the coals are damp. Warm it through with Flames.",
+   "steps": [
+    { "do": "cast", "at": "whiterun-forge", "spells": ["Flames"], "count": 5 }
+   ]
+  },
+  {
+   "id": "m-destruction-novice-2",
+   "school": "destruction",
+   "rank": "novice",
+   "trader": "Cook, Solitude",
+   "name": "Keep the catch cold",
+   "text": "The boats came in heavy and I have no ice. Chill the catch on the docks with Frostbite.",
+   "steps": [
+    { "do": "cast", "at": "solitude-docks", "spells": ["Frostbite"], "count": 5 }
+   ]
+  },
+  {
+   "id": "m-destruction-novice-3",
+   "school": "destruction",
+   "rank": "novice",
+   "trader": "Alchemist, Riften",
+   "name": "Skeevers in the stores",
+   "text": "Skeevers got into my ingredients. Burn, freeze or shock five of them, wherever they nest.",
+   "steps": [
+    { "do": "kill", "creature": "skeever", "count": 5, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-destruction-advanced-1",
+   "school": "destruction",
+   "rank": "advanced",
+   "trader": "Smith, Windhelm",
+   "name": "Ice at the docks",
+   "text": "The ore barge cannot tie up through the ice. Break it with Firebolt or Fireball.",
+   "steps": [
+    { "do": "cast", "at": "windhelm-docks", "spells": ["Firebolt", "Fireball"], "count": 5 }
+   ]
+  },
+  {
+   "id": "m-destruction-advanced-2",
+   "school": "destruction",
+   "rank": "advanced",
+   "trader": "Woodworker, Falkreath",
+   "name": "Spiders in the timber",
+   "text": "My cutters will not go back until the spiders are thinned out. Kill six with Destruction.",
+   "steps": [
+    { "do": "kill", "creature": "spider", "count": 6, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-destruction-advanced-3",
+   "school": "destruction",
+   "rank": "advanced",
+   "trader": "Enchanter, Winterhold",
+   "name": "Scrolls for the shelf",
+   "text": "Travellers ask for something to throw at a bear. Write me two Advanced Destruction scrolls.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2 }
+   ]
+  },
+  {
+   "id": "m-destruction-expert-1",
+   "school": "destruction",
+   "rank": "expert",
+   "trader": "Tailor, Morthal",
+   "name": "Trolls on the road",
+   "text": "Nobody brings me cloth while trolls walk the road. Kill three with Destruction.",
+   "steps": [
+    { "do": "kill", "creature": "troll", "count": 3, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-destruction-expert-2",
+   "school": "destruction",
+   "rank": "expert",
+   "trader": "Smith, Markarth",
+   "name": "Dwarven heat",
+   "text": "Dwarven metal laughs at my bellows. Hold Incinerate on the smelter until it softens.",
+   "steps": [
+    { "do": "cast", "at": "markarth-smelter", "spells": ["Incinerate"], "count": 5 }
+   ]
+  },
+  {
+   "id": "m-destruction-expert-3",
+   "school": "destruction",
+   "rank": "expert",
+   "trader": "Enchanter, Dawnstar",
+   "name": "An Expert Destruction tome",
+   "text": "A mage up the coast wants a tome I have never held. Write one of your Expert Destruction spells down for me.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-destruction-master-1",
+   "school": "destruction",
+   "rank": "master",
+   "trader": "Enchanter, Solitude",
+   "name": "A Master Destruction tome",
+   "text": "A buyer in the Blue Palace will only look at a master's hand. Write me a Master Destruction tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-destruction-master-2",
+   "school": "destruction",
+   "rank": "master",
+   "trader": "Smith, Raven Rock",
+   "name": "The dead in the ash",
+   "text": "The old dead are walking near our digs. Put ten of them down with Destruction.",
+   "steps": [
+    { "do": "kill", "creature": "undead", "count": 10, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-destruction-master-3",
+   "school": "destruction",
+   "rank": "master",
+   "trader": "Alchemist, Winterhold College",
+   "name": "Ward stones",
+   "text": "I set ward stones on the ice north of the College and want them tried. Throw Master Destruction at them three times.",
+   "steps": [
+    { "do": "cast", "at": "college-ice", "rank": "master", "count": 3 }
+   ]
+  },
+  {
+   "id": "m-restoration-novice-1",
+   "school": "restoration",
+   "rank": "novice",
+   "trader": "Alchemist, Riften",
+   "name": "A blessing for the graves",
+   "text": "The families asked for a blessing. Cast Healing in the graveyard, three times.",
+   "steps": [
+    { "do": "cast", "at": "riften-graveyard", "spells": ["Healing"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-restoration-novice-2",
+   "school": "restoration",
+   "rank": "novice",
+   "trader": "Tailor, Solitude",
+   "name": "A ward for the lamp",
+   "text": "I sew the lighthouse its covers, and a storm took the last one. Hold a Lesser Ward there three times while a new one goes up.",
+   "steps": [
+    { "do": "cast", "at": "solitude-lighthouse", "spells": ["Lesser Ward"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-restoration-novice-3",
+   "school": "restoration",
+   "rank": "novice",
+   "trader": "Enchanter, Falkreath",
+   "name": "A Novice Restoration tome",
+   "text": "Somebody here wants to start on healing. Write me a Novice Restoration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-restoration-advanced-1",
+   "school": "restoration",
+   "rank": "advanced",
+   "trader": "Cook, Windhelm",
+   "name": "Hurt at my tables",
+   "text": "Half the people I feed are holding their sides. Heal three people who are hurt.",
+   "steps": [
+    { "do": "heal", "count": 3 }
+   ]
+  },
+  {
+   "id": "m-restoration-advanced-2",
+   "school": "restoration",
+   "rank": "advanced",
+   "trader": "Alchemist, Dawnstar",
+   "name": "Lay the dead to rest",
+   "text": "The dead will not lie still up here. Put five down with Restoration.",
+   "steps": [
+    { "do": "kill", "creature": "undead", "count": 5, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-restoration-advanced-3",
+   "school": "restoration",
+   "rank": "advanced",
+   "trader": "Enchanter, Morthal",
+   "name": "Healing on paper",
+   "text": "The marsh is far from any healer. Write me two Advanced Restoration scrolls.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2 }
+   ]
+  },
+  {
+   "id": "m-restoration-expert-1",
+   "school": "restoration",
+   "rank": "expert",
+   "trader": "Smith, Raven Rock",
+   "name": "Burns and broken fingers",
+   "text": "A smithy and a mine give a healer plenty to do. Heal six people who are hurt.",
+   "steps": [
+    { "do": "heal", "count": 6 }
+   ]
+  },
+  {
+   "id": "m-restoration-expert-2",
+   "school": "restoration",
+   "rank": "expert",
+   "trader": "Enchanter, Whiterun",
+   "name": "Restless dead",
+   "text": "The barrows are stirring again. Put ten undead down with Restoration.",
+   "steps": [
+    { "do": "kill", "creature": "undead", "count": 10, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-restoration-expert-3",
+   "school": "restoration",
+   "rank": "expert",
+   "trader": "Cook, Markarth",
+   "name": "An Expert Restoration tome",
+   "text": "My sister heals in the Warrens and wants to learn more. Write her an Expert Restoration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-restoration-master-1",
+   "school": "restoration",
+   "rank": "master",
+   "trader": "Alchemist, Winterhold College",
+   "name": "A Master Restoration tome",
+   "text": "The College lost its copy to damp. Write me a Master Restoration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-restoration-master-2",
+   "school": "restoration",
+   "rank": "master",
+   "trader": "Tailor, Falkreath",
+   "name": "A healer for the hold",
+   "text": "I have cut more bandages than coats this month. Heal ten people who are hurt.",
+   "steps": [
+    { "do": "heal", "count": 10 }
+   ]
+  },
+  {
+   "id": "m-restoration-master-3",
+   "school": "restoration",
+   "rank": "master",
+   "trader": "Enchanter, Solitude",
+   "name": "Falkreath's graves",
+   "text": "Falkreath buries more than any hold. Cast a Master Restoration spell in its graveyard, then put ten undead down with Restoration.",
+   "steps": [
+    { "do": "cast", "at": "falkreath-graveyard", "rank": "master", "count": 1 },
+    { "do": "kill", "creature": "undead", "count": 10, "with": "school" }
+   ]
+  },
+  {
+   "id": "m-alteration-novice-1",
+   "school": "alteration",
+   "rank": "novice",
+   "trader": "Woodworker, Whiterun",
+   "name": "A night survey",
+   "text": "We are measuring the watchtowers by night. Light the Western Watchtower with Candlelight, then Whitewatch Tower.",
+   "steps": [
+    { "do": "cast", "at": "western-watchtower", "spells": ["Candlelight"], "count": 1 },
+    { "do": "cast", "at": "whitewatch-tower", "spells": ["Candlelight"], "count": 1 }
+   ]
+  },
+  {
+   "id": "m-alteration-novice-2",
+   "school": "alteration",
+   "rank": "novice",
+   "trader": "Smith, Falkreath",
+   "name": "Try the blade",
+   "text": "I have a new edge and nobody to try it on. Stand at the forge under Oakflesh, three times.",
+   "steps": [
+    { "do": "cast", "at": "falkreath-forge", "spells": ["Oakflesh"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-alteration-novice-3",
+   "school": "alteration",
+   "rank": "novice",
+   "trader": "Enchanter, Dawnstar",
+   "name": "A Novice Alteration tome",
+   "text": "A miner here wants to start on Alteration. Write me a Novice Alteration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-alteration-advanced-1",
+   "school": "alteration",
+   "rank": "advanced",
+   "trader": "Smith, Dawnstar",
+   "name": "Light in the mine",
+   "text": "The lamps in Iron-Breaker Mine keep going out. Light it with Magelight, five times.",
+   "steps": [
+    { "do": "cast", "at": "iron-breaker-mine", "spells": ["Magelight"], "count": 5 }
+   ]
+  },
+  {
+   "id": "m-alteration-advanced-2",
+   "school": "alteration",
+   "rank": "advanced",
+   "trader": "Tailor, Windhelm",
+   "name": "Lost travellers",
+   "text": "Two of my carriers never came in from Kynesgrove. Look for them there with Detect Life, three times.",
+   "steps": [
+    { "do": "cast", "at": "kynesgrove", "spells": ["Detect Life"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-alteration-advanced-3",
+   "school": "alteration",
+   "rank": "advanced",
+   "trader": "Woodworker, Morthal",
+   "name": "Alteration on paper",
+   "text": "The marsh takes a wall a week. Write me two Advanced Alteration scrolls.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2 }
+   ]
+  },
+  {
+   "id": "m-alteration-expert-1",
+   "school": "alteration",
+   "rank": "expert",
+   "trader": "Smith, Markarth",
+   "name": "Hold the roof",
+   "text": "There is a crack in the roof of Left Hand Mine. Hold it with Expert Alteration while they prop it, three times.",
+   "steps": [
+    { "do": "cast", "at": "left-hand-mine", "rank": "expert", "count": 3 }
+   ]
+  },
+  {
+   "id": "m-alteration-expert-2",
+   "school": "alteration",
+   "rank": "expert",
+   "trader": "Alchemist, Solitude",
+   "name": "Patients who lie still",
+   "text": "Some patients will not lie still for the needle. Write me two scrolls of Paralyze.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2, "spell": "Paralyze" }
+   ]
+  },
+  {
+   "id": "m-alteration-expert-3",
+   "school": "alteration",
+   "rank": "expert",
+   "trader": "Enchanter, Riften",
+   "name": "An Expert Alteration tome",
+   "text": "I have a buyer and an empty shelf. Write me an Expert Alteration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-alteration-master-1",
+   "school": "alteration",
+   "rank": "master",
+   "trader": "Enchanter, Winterhold",
+   "name": "A Master Alteration tome",
+   "text": "The College reads my shelf before its own. Write me a Master Alteration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-alteration-master-2",
+   "school": "alteration",
+   "rank": "master",
+   "trader": "Smith, Windhelm",
+   "name": "Try the master blade",
+   "text": "I made one good blade this year and will not sell it untried. Stand at the forge under Dragonhide, three times.",
+   "steps": [
+    { "do": "cast", "at": "windhelm-forge", "spells": ["Dragonhide"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-alteration-master-3",
+   "school": "alteration",
+   "rank": "master",
+   "trader": "Woodworker, Raven Rock",
+   "name": "Master Alteration on paper",
+   "text": "The ash eats our beams. Write me two Master Alteration scrolls to keep by.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2 }
+   ]
+  },
+  {
+   "id": "m-conjuration-novice-1",
+   "school": "conjuration",
+   "rank": "novice",
+   "trader": "Cook, Whiterun",
+   "name": "Wolves at the sheep",
+   "text": "I lose a sheep a night to the wolves. Call something up and have it kill four of them.",
+   "steps": [
+    { "do": "kill", "creature": "wolf", "count": 4, "with": "called" }
+   ]
+  },
+  {
+   "id": "m-conjuration-novice-2",
+   "school": "conjuration",
+   "rank": "novice",
+   "trader": "Smith, Riften",
+   "name": "A sword out of nothing",
+   "text": "They say a mage can pull a blade out of the air. Show me a Bound Sword at the forge, three times.",
+   "steps": [
+    { "do": "cast", "at": "riften-forge", "spells": ["Bound Sword"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-conjuration-novice-3",
+   "school": "conjuration",
+   "rank": "novice",
+   "trader": "Enchanter, Markarth",
+   "name": "A Novice Conjuration tome",
+   "text": "Somebody asks every week. Write me a Novice Conjuration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-conjuration-advanced-1",
+   "school": "conjuration",
+   "rank": "advanced",
+   "trader": "Alchemist, Morthal",
+   "name": "The dead against the dead",
+   "text": "The marsh gives up its dead. Send something you called against them and have it kill six.",
+   "steps": [
+    { "do": "kill", "creature": "undead", "count": 6, "with": "called" }
+   ]
+  },
+  {
+   "id": "m-conjuration-advanced-2",
+   "school": "conjuration",
+   "rank": "advanced",
+   "trader": "Cook, Dawnstar",
+   "name": "A Frost Atronach for the fish",
+   "text": "The catch spoils before the cart comes. Call a Frost Atronach at the docks, three times.",
+   "steps": [
+    { "do": "cast", "at": "dawnstar-docks", "spells": ["Conjure Frost Atronach"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-conjuration-advanced-3",
+   "school": "conjuration",
+   "rank": "advanced",
+   "trader": "Enchanter, Windhelm",
+   "name": "Soul Trap on paper",
+   "text": "I have hunters who fill gems for me and cannot cast. Write me two scrolls of Soul Trap.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2, "spell": "Soul Trap" }
+   ]
+  },
+  {
+   "id": "m-conjuration-expert-1",
+   "school": "conjuration",
+   "rank": "expert",
+   "trader": "Woodworker, Falkreath",
+   "name": "Bears at the camp",
+   "text": "Bears tore through the cutters' camp. Have something you called kill five of them.",
+   "steps": [
+    { "do": "kill", "creature": "bear", "count": 5, "with": "called" }
+   ]
+  },
+  {
+   "id": "m-conjuration-expert-2",
+   "school": "conjuration",
+   "rank": "expert",
+   "trader": "Alchemist, Winterhold College",
+   "name": "Quiet at the shrine",
+   "text": "Something was called up by the Shrine of Azura and never sent home. Cast Expel Daedra there three times.",
+   "steps": [
+    { "do": "cast", "at": "shrine-of-azura", "spells": ["Expel Daedra"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-conjuration-expert-3",
+   "school": "conjuration",
+   "rank": "expert",
+   "trader": "Enchanter, Solitude",
+   "name": "An Expert Conjuration tome",
+   "text": "Kept under the counter, and asked for by name. Write me an Expert Conjuration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-conjuration-master-1",
+   "school": "conjuration",
+   "rank": "master",
+   "trader": "Enchanter, Tel Mithryn",
+   "name": "A guard for the tower",
+   "text": "The tower wants a guard that needs no wages. Cast Flame, Frost or Storm Thrall there three times.",
+   "steps": [
+    { "do": "cast", "at": "tel-mithryn", "spells": ["Flame Thrall", "Frost Thrall", "Storm Thrall"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-conjuration-master-2",
+   "school": "conjuration",
+   "rank": "master",
+   "trader": "Tailor, Riften",
+   "name": "Bandits on my road",
+   "text": "Bandits have had three of my carts. Have something you called kill ten of them.",
+   "steps": [
+    { "do": "kill", "creature": "bandit", "count": 10, "with": "called" }
+   ]
+  },
+  {
+   "id": "m-conjuration-master-3",
+   "school": "conjuration",
+   "rank": "master",
+   "trader": "Alchemist, Markarth",
+   "name": "A Master Conjuration tome",
+   "text": "Nobody in the Reach will admit to wanting one. Write me a Master Conjuration tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-illusion-novice-1",
+   "school": "illusion",
+   "rank": "novice",
+   "trader": "Cook, Riften",
+   "name": "Steady the fishers",
+   "text": "The fishers saw something under the boats and will not go out. Cast Courage at the docks, three times.",
+   "steps": [
+    { "do": "cast", "at": "riften-docks", "spells": ["Courage"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-illusion-novice-2",
+   "school": "illusion",
+   "rank": "novice",
+   "trader": "Woodworker, Solitude",
+   "name": "The timber road",
+   "text": "The old timber road is lost under the brush. Find it with Clairvoyance at the sawmill, then at Dragon Bridge.",
+   "steps": [
+    { "do": "cast", "at": "solitude-sawmill", "spells": ["Clairvoyance"], "count": 1 },
+    { "do": "cast", "at": "dragon-bridge", "spells": ["Clairvoyance"], "count": 1 }
+   ]
+  },
+  {
+   "id": "m-illusion-novice-3",
+   "school": "illusion",
+   "rank": "novice",
+   "trader": "Enchanter, Morthal",
+   "name": "A Novice Illusion tome",
+   "text": "A quiet spell for a quiet town. Write me a Novice Illusion tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-illusion-advanced-1",
+   "school": "illusion",
+   "rank": "advanced",
+   "trader": "Tailor, Whiterun",
+   "name": "Settle the horses",
+   "text": "The horses at the stables kick at every cart since the wolves came. Settle them with Calm, three times.",
+   "steps": [
+    { "do": "cast", "at": "whiterun-stables", "spells": ["Calm"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-illusion-advanced-2",
+   "school": "illusion",
+   "rank": "advanced",
+   "trader": "Alchemist, Falkreath",
+   "name": "Quiet feet",
+   "text": "My gatherers work close to the bears. Write me two scrolls of Muffle.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2, "spell": "Muffle" }
+   ]
+  },
+  {
+   "id": "m-illusion-advanced-3",
+   "school": "illusion",
+   "rank": "advanced",
+   "trader": "Smith, Winterhold",
+   "name": "Unseen in Dawnstar",
+   "text": "I have a wager with the Smith in Dawnstar. Cast Invisibility in the town, then go and talk to them.",
+   "steps": [
+    { "do": "cast", "at": "dawnstar", "spells": ["Invisibility"], "count": 1 },
+    { "do": "talk", "trader": "Smith, Dawnstar" }
+   ]
+  },
+  {
+   "id": "m-illusion-expert-1",
+   "school": "illusion",
+   "rank": "expert",
+   "trader": "Cook, Solitude",
+   "name": "Peace on the docks",
+   "text": "Two crews are at each other's throats. Keep the peace on the docks with Pacify, three times.",
+   "steps": [
+    { "do": "cast", "at": "solitude-docks", "spells": ["Pacify"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-illusion-expert-2",
+   "school": "illusion",
+   "rank": "expert",
+   "trader": "Smith, Falkreath",
+   "name": "Send the hunters off",
+   "text": "The hunters go out at dawn after something big. Give them Call to Arms at the gate, three times.",
+   "steps": [
+    { "do": "cast", "at": "falkreath-gate", "spells": ["Call to Arms"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-illusion-expert-3",
+   "school": "illusion",
+   "rank": "expert",
+   "trader": "Enchanter, Windhelm",
+   "name": "An Expert Illusion tome",
+   "text": "Asked for quietly, paid for well. Write me an Expert Illusion tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-illusion-master-1",
+   "school": "illusion",
+   "rank": "master",
+   "trader": "Enchanter, Whiterun",
+   "name": "A Master Illusion tome",
+   "text": "I have shown the same empty stand for a year. Write me a Master Illusion tome.",
+   "steps": [
+    { "do": "write", "what": "tome", "count": 1 }
+   ]
+  },
+  {
+   "id": "m-illusion-master-2",
+   "school": "illusion",
+   "rank": "master",
+   "trader": "Alchemist, Dawnstar",
+   "name": "Let the town sleep",
+   "text": "Bad dreams come down from Nightcaller Temple. Cast Harmony outside it three times, so the town can sleep.",
+   "steps": [
+    { "do": "cast", "at": "nightcaller-temple", "spells": ["Harmony"], "count": 3 }
+   ]
+  },
+  {
+   "id": "m-illusion-master-3",
+   "school": "illusion",
+   "rank": "master",
+   "trader": "Tailor, Markarth",
+   "name": "Master Illusion on paper",
+   "text": "I dress people who would rather not be seen. Write me two Master Illusion scrolls.",
+   "steps": [
+    { "do": "write", "what": "scroll", "count": 2 }
+   ]
+  }
+ ]
+}

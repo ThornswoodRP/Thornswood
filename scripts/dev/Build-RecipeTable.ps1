@@ -462,7 +462,7 @@ $LANGUAGE = 'english'
 # spell's school and the schools stand where another profession's halves do.
 # What a school's rows are, and the rank of each, is named in
 # records\recipe-owners.json (RECIPE_OWNER and RECIPE_RANK): the writing desk
-# makes tomes and nothing else, and a tome's rank is its spell's in the
+# makes tomes and scrolls, and the rank of each is its spell's in the
 # College's book, not a reading of its inputs. A mage has no sister school:
 # the craft gate asks the profession, the school and the rank of a Mage row
 # itself (craftAnswer, the-benches.ts).
@@ -1919,6 +1919,7 @@ $FAMILY_BY_TYPE = [ordered]@{
     'INGR' = 'Ingredients'
     'MISC' = 'Other goods'
     'BOOK' = 'Books'
+    'SCRL' = 'Scrolls'
     'SLGM' = 'Soul gems'
 }
 # A record whose type is not even in that list. Plainly named on purpose: a
@@ -3396,6 +3397,34 @@ function Use-ModGoodRecipes($recipes, $modGoods) {
     return $applied
 }
 Ok ("{0} goods of a mod take their bench and inputs before Last is built" -f (Use-ModGoodRecipes $recipes $modGoods))
+
+# #10537: the scrolls of the College's spells (game\data\scrolls.json) are
+# shells in Content the same way. Last gives each a few scrolls for a Roll of
+# Paper, an Inkwell and the soul gem of its rank at the writing desk
+# (Build-LastPlugin.py, scroll_pairs), and this reads it so before Last is built.
+$scrollsPath = Join-Path $PSScriptRoot '..\..\game\data\scrolls.json'
+$scrollList = [IO.File]::ReadAllText($scrollsPath) | ConvertFrom-Json -AsHashtable
+function Use-ScrollRecipes($recipes, $scrollList) {
+    $applied = 0
+    foreach ($row in $scrollList.scrolls) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId -or
+            -not $MOD_TOME_GEM.ContainsKey([string]$row.rank)) {
+            throw ("scroll recipe {0} ({1}) is not in the load order as that shell, or its rank is not one" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(
+            [pscustomobject]@{ Desc = '33761:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = '4c3c6:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = $MOD_TOME_GEM[[string]$row.rank]; Count = 1 })
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.scroll; $own.Count = [int]$scrollList.makes; $own.BenchDesc = '24000:Thornswood-Content.esp'
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} scrolls take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ScrollRecipes $recipes $scrollList))
 
 # ------------------------------------------------- the re-costed counts --
 #

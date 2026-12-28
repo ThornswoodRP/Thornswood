@@ -94,10 +94,21 @@ for(const row of commissionRows){
   for(const good of goods)(shares[good.item]=shares[good.item]||[]).push(target/count);
 }
 const median=list=>{const sorted=list.slice().sort((a,b)=>a-b),mid=sorted.length>>1;return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
-const rewardPrices={version:1,targets:REWARD_TARGETS,items:Object.keys(shares).sort().map(item=>{
+// The traders' work for mages (#10545) takes tomes and scrolls the mage wrote.
+// Each pays its reward price beside the job's own gold, and it starts at what
+// mage-work.json gives its rank, on the same footing as the goods above.
+const T=progression.__thornswoodProgression;
+const written=(name,rest)=>Object.assign({spell:name},rest,T.spellAt(name)&&{school:T.spellAt(name).school,rank:T.spellAt(name).rank});
+const recipes=require(path.join(root,'game/data/recipes.json')).recipes;
+const work=require(path.join(root,'scripts/dev/MageWorkSources.js')).mageWork(require(path.join(root,'game/data/mage-work.json')),{
+  traders:traders.byRef,spells:T.TABLE.spells,lost:Array.from(T.LOST),
+  tomes:Object.values(recipes).filter(row=>row.owner==='Mage'&&row.type==='BOOK'&&/^Spell Tome: /.test(row.name))
+    .map(row=>written(row.name.slice('Spell Tome: '.length),{item:row.out,name:row.name})),
+  scrolls:require(path.join(root,'game/data/scrolls.json')).scrolls.map(row=>written(row.spell,{item:row.scroll,name:row.name}))});
+const rewardPrices={version:1,targets:REWARD_TARGETS,items:Object.keys(shares).map(item=>{
   const record=roles.records[item];
   return {item,name:nameOf[item.toLowerCase()]||record.edid,gold:Math.max(1,Math.round(median(shares[item])))};
-})};
+}).concat(work.goods).sort((a,b)=>a.item<b.item?-1:a.item>b.item?1:0)};
 const roleItems = new Set(Object.values(roles.tables).flatMap(table => Object.values(table).flat()));
 const stage = {version:1,history:roster.history,merchants:roster.merchants,tables:roles.tables,
   types:Object.fromEntries(Array.from(roleItems,desc=>[desc,roles.records[desc].type]))};
@@ -108,7 +119,7 @@ const tables = {
   MERCHANT_COMMISSION_ROWS: commissionRows, MERCHANT_ORCHARD: orchardData,
   MERCHANT_SCARCE_LONGFIN: scarceLongfin,
   MERCHANT_SCARCE_FISHING: scarceFishing, MERCHANT_KILL_SCENES: expandedRows,
-  COMMISSION_REWARD_PRICES: rewardPrices,
+  COMMISSION_REWARD_PRICES: rewardPrices, MAGE_WORK: work.rows,
 };
 if (opts['--check']) {
   const stale = Object.keys(tables).filter(name => !TABLES.isCurrent(name, tables[name], tablesDir));

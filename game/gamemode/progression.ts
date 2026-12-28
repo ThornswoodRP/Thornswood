@@ -289,6 +289,34 @@
   var SPELL_IDS = table('SPELL_IDS');
 
   /*
+    THE LOST SPELLS (#10544). Patrick, 27 December 2026, on his page: "Ten
+    strong ones leave the list. Each has one tome in the world, in a tier 4 or
+    5 chest. Whoever learns it can write more tomes of it, and decides who
+    gets one", and "If the last one who knows it leaves for 60 days, the tome
+    goes back into a chest."
+
+    A lost spell keeps its school and rank in SPELLS, so whoever knows it
+    keeps it and reading its tome asks the same three gates. What changes:
+      the panel      never offers it and pickSpell refuses it: only a tome
+                     teaches it
+      the desk       its tome and its scroll are written only by a Mage who
+                     knows it (lostRefusal, asked by craftAnswer)
+      the dungeons   its tome is in no pile; the one is placed, watched and
+                     put back by the dungeon loot block (lostFor, there)
+    None of them has a staff, or an Enchanter would unlock it with a point.
+    game/ui/thornswood-skills.js has the same names;
+    game/tests/test-10537-scrolls.js holds the two together.
+  */
+  var LOST = ['Black Winter', 'Lightning Fury', 'Splendor', 'Purifying Dawn', 'Mass Paralysis',
+    'Selyn\'s Mist Slippers', 'Dead Thrall', 'Daedric Thrall', 'Death Howl', 'Shadow Weave'];
+  function isLost(name) { return LOST.indexOf(name) >= 0; }
+  /** Why this character cannot write a tome or a scroll of a spell, or ''. */
+  function lostRefusal(state, name) {
+    if (!isLost(name) || knowsSpell(state, name)) { return ''; }
+    return name + ' is a lost spell, and only a Mage who knows it can write it down.';
+  }
+
+  /*
     MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
     page: q-8583-spells A, three short lists of a tradition's own spells,
     taken from spells already in the load order that the College's book does
@@ -944,7 +972,7 @@
 
   var TABLE = { ranks: RANKS, classes: CLASSES, schools: SCHOOLS,
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
-                spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
+                spells: SPELLS, lost: LOST, tuning: TUNING, rpOnly: RP_ONLY };
 
   var FISHING_OFF = 'The fishing plugin is not in this load order.';
   var UNLOCKS = {
@@ -2202,6 +2230,9 @@
       return no(spell.school + ' is not one of your schools');
     }
     if (knowsSpell(s, spell.name)) { return no('you already know that one'); }
+    if (isLost(spell.name)) {
+      return no(spell.name + ' is a lost spell: nobody teaches it, and only reading its tome does');
+    }
     if (spellPoints(s) <= 0) { return no('no spell point to spend'); }
 
     var have = rankOf(s, spell.school);
@@ -2742,7 +2773,7 @@
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
     has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
-    knowsSpell: knowsSpell, schoolsOf: schoolsOf,
+    knowsSpell: knowsSpell, schoolsOf: schoolsOf, LOST: LOST, isLost: isLost, lostRefusal: lostRefusal,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
     TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
     traditionSpells: traditionSpells, traditionName: traditionName,

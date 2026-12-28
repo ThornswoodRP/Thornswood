@@ -50,6 +50,9 @@
     gates: { might: [{ weight: 45, might: 5 }, { weight: 30, might: 3 }] },
     /* Skyrim's own spells in the mage's four ranks: its Apprentice and Adept both sit under Advanced. */
     spells: {
+      /* The lost spells: known ones stay in the book, the others are not offered, because only a tome teaches them. */
+      lost: ['Black Winter', 'Lightning Fury', 'Splendor', 'Purifying Dawn', 'Mass Paralysis',
+             'Selyn\'s Mist Slippers', 'Dead Thrall', 'Daedric Thrall', 'Death Howl', 'Shadow Weave'],
       schools: {
         destruction: { novice: ['Flames', 'Frostbite', 'Sparks'],
                        advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],

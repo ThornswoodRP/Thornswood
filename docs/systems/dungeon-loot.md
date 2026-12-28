@@ -496,6 +496,18 @@ in hand. The spell one rank below is still required.
 The tomes are the college spells from the base game, including
 Guardian Circle. A mod spell is not in this pile.
 
+### Lost tomes
+
+The ten [lost spells](magic.md#lost-spells) are in no pile. Each has one
+tome in the world. Every time the end chest of a tier 4 place fills it
+has a 10 in 100 chance to hold one of the lost tomes nobody has, and a
+tier 5 chest a 20 in 100 chance, beside whatever else it holds. Which
+of them it is, is even. A tome left in a chest until the chest fills
+again is back among the ones a chest can hold. One that was taken comes
+back 60 days after it was taken, or after somebody who knows the spell was
+last in the world, whichever is later (Patrick, 27 December 2026, issue
+10544).
+
 ## Dungeon exclusive
 
 These are found on this table and nowhere else on it. They are not

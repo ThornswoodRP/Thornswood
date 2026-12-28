@@ -24,7 +24,7 @@ assert.ok(fieldWork.every(row=>row.targets.every(target=>target.hold===row.merch
   population.npcs.find(n=>n.ref===target.ref).tier===1)),
   'Every dedicated Novice field objective uses a low-tier target in the offering hold');
 const pins=activation.killScenes.concat(parcelPins.commissions),enabled=new Set(pins.map(row=>row.id));
-assert.equal(enabled.size,pins.length);assert.equal(parcelPins.commissions.length,242);
+assert.equal(enabled.size,pins.length);assert.equal(parcelPins.commissions.length,237);
 const begin = gm.indexOf('// ==== thornswood progression ====');
 const end = gm.indexOf('// ==== end thornswood progression ====');
 assert.ok(begin >= 0 && end > begin);
