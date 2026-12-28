@@ -46,11 +46,12 @@ When a record gives an item its first maker, delete the item's file in `scripts\
 Your pull request's gate leaves out the content checks that read a file you changed, since they would hold your change to the old tables. To see what one builder makes of it before the merge, commit first, then run that builder on the VPS box against the dev server's plugins, its load order and Skyrim's archives there, from any machine with box access (a cloud thread runs `pwsh scripts/vps/Setup-CloudSsh.ps1` first). What it writes comes back into your checkout to read; it is ignored by git and is not committed:
 
 ```powershell
-pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Build-LastPlugin.py --data '{data}'
-pwsh scripts/mods/Run-OnBox.ps1 scripts/dev/Build-NpcPopulation.py --settings '{settings}' --strings-dir '{data}'
+pwsh scripts/release/Get-ContentBuild.ps1 -Take -Server dev
+pwsh scripts/mods/Run-OnBox.ps1 -WithContent scripts/mods/Build-LastPlugin.py --data '{data}'
+pwsh scripts/mods/Run-OnBox.ps1 -WithContent scripts/dev/Build-NpcPopulation.py --settings '{settings}' --strings-dir '{data}'
 ```
 
-`{data}` is the run's copy of the plugins with this commit's own in their place and `{settings}` the server's load order as a server-settings.json. The tables of main's newest build come back over your checkout with `pwsh scripts/release/Get-ContentBuild.ps1 -Newest`.
+`{data}` is the run's copy of the plugins with this commit's own in their place and `{settings}` the server's load order as a server-settings.json. Use one builder per clean checkout. `-WithContent` sends the generated files that `-Take` laid alongside the committed sources. It checks the server, build inputs and file hashes before sending anything. If this commit has no matching build yet, wait for the content build. A builder that changes a table makes that copy differ from the recorded build. Save the output you want to compare and lay the matching build again before the next run.
 
 ### Switch between branches
 

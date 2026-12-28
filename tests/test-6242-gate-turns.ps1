@@ -3,6 +3,10 @@
 
       pwsh -NoProfile -File tests\test-6242-gate-turns.ps1
 
+  RUNS ALONE: the first caller starts two checkouts and a string of git
+  processes in 60 s. In the failed run three other tests took 3.4 of the
+  four cores between them while the second checkout took 20 s (#10006).
+
   #6242. The gate's pipe for verbs that change the box takes every caller as
   it comes and runs them one at a time, in the order they came, so a verb
   asked while another runs (a content build of about six minutes after each
@@ -41,7 +45,9 @@
   times every git process the broker starts, those gate.log does not name
   among them, and every 2 s a sample says which processes had the processor
   and how the disk did. A run that fails prints both; one that passes prints
-  how long the first verb took to start and git's slowest process.
+  how long the first verb took to start and git's slowest process. Keep
+  both clones and the calls between them in the log on a pass too: the
+  first wait can come close to its limit even on a passing run.
 
   Windows only: the broker's pipes carry an access list of Windows
   accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
@@ -317,6 +323,13 @@ try {
     Yes 'git''s trace times the git steps gate.log does not name too (#10006)' (@($own | Where-Object { $_.What -match ' rev-parse refs/remotes/origin/main$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' cat-file blob \S+verbs\.json$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' clone ' }).Count -eq 2)
     Yes '  and the samples say which processes had the processor' (@($machine.Lines.ToArray() | Where-Object { $_ -match ' of \d+ cores: \S+ \d+ ' }).Count -gt 0)
     Write-Host ('the first verb started ' + $firstVerb + ' ms after it was asked; git''s slowest of ' + $own.Count + ' until the line was through: ' + (Format-GitTime ($own | Sort-Object Ms -Descending | Select-Object -First 1)))
+
+    $clones = 0
+    foreach ($step in $own) {
+        Write-Host (Format-GitTime $step)
+        if ($step.What -match ' clone ') { $clones++ }
+        if ($clones -eq 2) { break }
+    }
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping

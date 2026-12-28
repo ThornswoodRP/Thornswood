@@ -15,10 +15,11 @@ namespace Thornswood
     /// </summary>
     sealed class VoiceCaptions : IDisposable
     {
-        readonly Action<string> result;
+        readonly Action<string, long> result;
+        readonly Func<long> now;
         readonly Action<string> unavailable;
         readonly Func<Process> open;
-        readonly Channel<byte[]> batches = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(1)
+        readonly Channel<(byte[] audio, long until)> batches = Channel.CreateBounded<(byte[] audio, long until)>(new BoundedChannelOptions(1)
         {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = false,
@@ -84,9 +85,10 @@ try {
             return Process.Start(psi);
         }
 
-        public VoiceCaptions(Action<string> result, Action<string> unavailable, Func<Process> open = null)
+        public VoiceCaptions(Action<string, long> result, Action<string> unavailable, Func<long> now, Func<Process> open = null)
         {
             this.result = result;
+            this.now = now;
             this.unavailable = unavailable;
             this.open = open ?? Open;
             worker = Task.Run(Recognize);
@@ -129,7 +131,9 @@ try {
                 byte[] copy = new byte[filled + 4];
                 BitConverter.TryWriteBytes(copy, generation);
                 Buffer.BlockCopy(buffer, 0, copy, 4, filled);
-                if (!batches.Writer.TryWrite(copy)) Array.Clear(copy);
+                // A second press must not renew the previous phrase's send
+                // window while the recognizer is starting or busy (#7844).
+                if (!batches.Writer.TryWrite((copy, now() + 2000))) Array.Clear(copy);
             }
             Array.Clear(buffer, 0, filled);
             filled = 0;
@@ -143,7 +147,7 @@ try {
                 generation++;
                 Array.Clear(buffer, 0, filled);
                 filled = 0;
-                while (batches.Reader.TryRead(out byte[] discarded)) { Array.Clear(discarded); }
+                while (batches.Reader.TryRead(out var discarded)) { Array.Clear(discarded.audio); }
             }
         }
 
@@ -158,13 +162,13 @@ try {
                 string ready = await process.StandardOutput.ReadLineAsync(stop.Token).AsTask()
                     .WaitAsync(TimeSpan.FromSeconds(8), stop.Token);
                 if (ready != "ready") { unavailable("Install a Windows desktop speech recognition language for captions."); return; }
-                await foreach (byte[] batch in batches.Reader.ReadAllAsync(stop.Token))
+                await foreach (var (batch, until) in batches.Reader.ReadAllAsync(stop.Token))
                 {
                     int stamp = BitConverter.ToInt32(batch, 0);
                     try
                     {
                         // A disabled or changed profile cannot get an old result.
-                        lock (input) { if (dead || stamp != generation) continue; }
+                        lock (input) { if (dead || stamp != generation || now() > until) continue; }
                         await process.StandardInput.WriteLineAsync(Convert.ToBase64String(batch, 4, batch.Length - 4).AsMemory(), stop.Token);
                         string line = await process.StandardOutput.ReadLineAsync(stop.Token).AsTask().WaitAsync(ResultLimit, stop.Token);
                         if (line == null) break;
@@ -173,7 +177,7 @@ try {
                         if (text.Length == 0) continue;
                         lock (input)
                         {
-                            if (!dead && generation == stamp) result(text.Length > 300 ? text.Substring(0, 300) : text);
+                            if (!dead && generation == stamp && now() <= until) result(text.Length > 300 ? text.Substring(0, 300) : text, until);
                         }
                     }
                     finally { Array.Clear(batch); }

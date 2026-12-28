@@ -35,7 +35,7 @@
   "PaleHoldLocation": null,
   "WinterholdHoldLocation": null,
   "HjaalmarchHoldLocation": null,
-  "FalkreathHoldLocation": null,
+  "FalkreathHoldLocation": "falkreath",
   "WhiterunHoldLocation": "whiterun",
   "HaafingarHoldLocation": "solitude",
   "EastmarchHoldLocation": "windhelm",
@@ -1969,6 +1969,27 @@
      -97022
     ],
     "entranceWorld": "0x00016BB4"
+   }
+  },
+  "falkreath": {
+   "hallOfTheDead": {
+    "cell": "FalkreathHouseofArkay",
+    "desc": "13a71:Skyrim.esm",
+    "pos": [
+     -1721.4,
+     -332.2,
+     0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     2.4
+    ],
+    "entrancePos": [
+     -34593.5,
+     -84340.3
+    ],
+    "entranceWorld": "0x0000003C"
    }
   },
   "ravenrock": {

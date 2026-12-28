@@ -20,7 +20,7 @@
     ['People', ['staff-online', 'staff-who', 'staff-door', 'staff-rents', 'staff-craft', 'staff-give', 'staff-contracts', 'staff-reports', 'staff-record', 'staff-trade-log']],
     ['Rules', ['gameplay', 'exhaustion', 'staff-down', 'crafting', 'fishing', 'craftwork', 'treeRules', 'journals', 'equipment', 'spellDamage', 'combat-rules', 'staff-npcs', 'player-base']],
     ['Economy', ['fee-rules', 'staff-guild', 'staff-company', 'staff-economy']],
-    ['World', ['staff-time', 'staff-carts', 'staff-spawns', 'staff-patrols', 'staff-world', 'staff-ships', 'staff-boards']],
+    ['World', ['staff-time', 'staff-carts', 'staff-spawns', 'staff-patrols', 'staff-worldevents', 'staff-world', 'staff-ships', 'staff-boards']],
     ['Content', ['staff-quests', 'staff-events', 'staff-announcements', 'staff-dungeons', 'staff-dungeon-builder', 'staff-loot']],
     ['Server', ['server-health', 'roles']]
   ];
@@ -80,7 +80,7 @@
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols'],['dungeons','Dungeons']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols'],['dungeons','Dungeons'],['worldevents','World events']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
       if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');

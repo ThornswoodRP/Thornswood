@@ -382,7 +382,7 @@
       // The place in words, as the staff page names it; the cell's own
       // reference where no name is known.
       var named = '';
-      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell) || '') : ''; } catch (e) { named = ''; }
+      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell, pos) || '') : ''; } catch (e) { named = ''; }
       var line = (kind === 'help' ? '[Help] ' + mine + ': ' + (said ? said + ' ' : '')
                                   : '[Report] ' + mine + ': ' + about.name + ': ' + said + ' ') +
         '(' + (named || cell || 'somewhere unknown') + ')';

@@ -135,6 +135,8 @@ namespace Thornswood
             string t = args[0];
             Environment.SetEnvironmentVariable("TMP", t);
             Environment.SetEnvironmentVariable("TEMP", t);
+            // Off Windows the temp folder is read from TMPDIR alone.
+            Environment.SetEnvironmentVariable("TMPDIR", t);
 
             // a: a stop in Begin.
             string none = Uninstall.Stopped("Windows' Skyrim folder is still redirected.", new List<string>());
