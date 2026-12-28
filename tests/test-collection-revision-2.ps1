@@ -382,13 +382,16 @@ function RepoText([string]$rel) { return [IO.File]::ReadAllText((Join-Path $Repo
 # A clean checkout has the gamemode and its checked-in inputs. The box's
 # separate content build supplies the compiled table files (#5191).
 $gmText = RepoText 'game\gamemode.js'
+Yes 'the gamemode contains game records' ($gmText -match '[0-9a-f]+:Skyrim\.esm')
 $generated = Join-Path $Repo 'game\gamemode-tables'
 $tables = if (Test-Path -LiteralPath $generated -PathType Container) {
     @(Get-ChildItem -LiteralPath $generated -Filter *.json -File)
 }
 if ($tables) {
-    $gmText = (@($gmText) + @($tables | Sort-Object Name |
-        ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })) -join "`n"
+    $tableText = ($tables | Sort-Object Name |
+        ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) }) -join "`n"
+    Yes 'the generated tables contain game records' ($tableText -match '[0-9a-f]+:Skyrim\.esm')
+    $gmText += "`n" + $tableText
 } else {
     Skip 'generated gamemode tables: a built content checkout is needed'
 }
@@ -396,14 +399,47 @@ Yes 'no available gamemode code or table keys a record to ElysiumEstateSSE.esp' 
 $dataHits = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\data') -Filter *.json -File |
               Where-Object { [IO.File]::ReadAllText($_.FullName) -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp' } | ForEach-Object Name)
 Yes ('no game\data table keys a record to ElysiumEstateSSE.esp' + $(if ($dataHits) { ' (' + ($dataHits -join ', ') + ')' })) ($dataHits.Count -eq 0)
-if ($tables) {
-    Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+# Revision 2 put the collection's estate at position 22. The servers retired
+# it before the next publish (#9569). Check the order that the build uses.
+$estate = 'ElysiumEstate.esp'
+$estateId = '[0-9a-f]+:ElysiumEstate\.esp'
+$orderRecord = RepoText 'records\load-order.json' | ConvertFrom-Json
+$published = RepoText 'records\collection-plugins.json' | ConvertFrom-Json
+$dropRecord = RepoText 'records\collection-dropped.json' | ConvertFrom-Json
+$drops = @($dropRecord.dropped | Where-Object {
+    $_.name -eq $estate -and $dropRecord.version -eq 1 -and
+    $dropRecord.collection -eq $published.collection -and $dropRecord.revision -eq $published.revision
+})
+$stationText = RepoText 'game\data\station-sites.json'
+$stations = $stationText | ConvertFrom-Json
+Yes 'the station measurements include placements' (
+    @($stations.sites.PSObject.Properties | Where-Object { $_.Value.ref -match '^[0-9a-f]+:Thornswood-Content\.esp$' }).Count -gt 0)
+Yes 'the current order and published plugins agree on the collection and revision' (
+    $orderRecord.collection -and $orderRecord.revision -gt 0 -and
+    $orderRecord.collection -eq $published.collection -and $orderRecord.revision -eq $published.revision -and
+    $orderRecord.loadOrder -contains 'Skyrim.esm' -and $published.plugins.name -contains 'Skyrim.esm' -and
+    $orderRecord.loadOrder -notcontains 'ElysiumEstateSSE.esp')
+if ($orderRecord.loadOrder -contains $estate) {
+    Yes 'the active estate comes from the published collection' ($published.plugins.name -contains $estate -and !$drops.Count)
+    if ($tables) {
+        Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match $estateId)
+    } else {
+        Yes 'the station measurements use the active Elysium Estate plugin' ($stationText -match $estateId)
+    }
 } else {
-    $collectionOrder = (RepoText 'records\load-order.json' | ConvertFrom-Json).loadOrder
-    Yes 'the authoring records keep the collection''s Elysium Estate plugin' (
-        $collectionOrder -contains 'ElysiumEstate.esp' -and
-        $collectionOrder -notcontains 'ElysiumEstateSSE.esp' -and
-        (RepoText 'game\data\station-sites.json') -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+    # New-PublishedRecords removes the pending drop once the files leave
+    # the collection. While the plugin still ships, its removal needs both records.
+    $pending = @($currentCollection.dropped | Where-Object { $_.name -eq $estate })
+    Yes 'the estate has left the collection or this revision authorizes its removal' (
+        $currentCollection.collection -eq $published.collection -and $currentCollection.revision -eq $published.revision -and
+        $currentCollection.plugins.name -and $currentCollection.plugins.name -notcontains $estate -and
+        (($published.plugins.name -notcontains $estate -and !$pending.Count) -or
+         ($published.plugins.name -contains $estate -and $drops.Count -eq 1 -and $pending.Count -eq 1 -and
+          ![string]::IsNullOrWhiteSpace($drops[0].why) -and ![string]::IsNullOrWhiteSpace($pending[0].why))))
+    Yes 'the gamemode and its tables have no retired estate IDs' ($gmText -notmatch $estateId)
+    Yes 'the station measurements have no retired estate IDs' (
+        $stations.builtAgainst.name -contains 'Skyrim.esm' -and $stations.builtAgainst.name -notcontains $estate -and
+        $stationText -notmatch $estateId)
 }
 $required = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\required-data') -File | ForEach-Object Name)
 Yes 'game\required-data no longer carries ElysiumEstateSSE.esp' ($required -notcontains 'ElysiumEstateSSE.esp')
