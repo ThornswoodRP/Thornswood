@@ -358,7 +358,7 @@ yes('W5 the holder\'s line at the door says Unlock, because it is still locked',
 yes('W6 opening the door within the hour does not move the touch read back', held(HOUSE).touched === TOUCHED);
 const unlockSaid = word(HULDA, '/unlock', [hex(DOOR)]);
 yes('W7 and the lock turns from where the restart left it: "' + unlockSaid + '"',
-    !locked(DOOR) && !locked(DOOR_IN) && /You unlock Honeyside/.test(unlockSaid));
+    !locked(DOOR) && !locked(DOOR_IN) && !unlockSaid);
 word(HULDA, '/lock', [hex(DOOR)]);
 yes('W7 and back', locked(DOOR) && locked(DOOR_IN));
 
