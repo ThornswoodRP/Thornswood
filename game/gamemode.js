@@ -48711,6 +48711,27 @@ module.exports = {
   }
 
   /*
+    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
+    with this, and gone from the next release (#10717). Until 24 December the
+    server kept such a door as open and locked. Every game near it swung the
+    door it had just locked, several times a second, and one whose person
+    could pick the lock would have opened it for everybody. A lock shuts its
+    door now, so each of these is locked again.
+  */
+  function shutCellsOnce() {
+    if (steps.shutCells) { return; }
+    Object.keys(law.cells).forEach(function (cell) {
+      if (law.cells[cell] !== true) { return; }
+      cellDoors(cell).forEach(function (d) {
+        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
+        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
+      });
+    });
+    steps.shutCells = Date.now();
+    if (!save(true)) { delete steps.shutCells; }
+  }
+
+  /*
     The container this press or look is about, and whether it may be
     claimed: { desc, cell, pos, why, house }, why '' when it may, house the
     held building it belongs to, or null when it is not a container at all.
@@ -50423,7 +50444,7 @@ module.exports = {
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; }, storageHouse: storageHouse,
-    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
     // What people had in a city that fell (#10494), for the world events block.
     eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
     // A group's coffer. See A GROUP'S COFFER.
@@ -123417,8 +123438,9 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The step of this release alone: it goes, with claimRulesOnce, in the next one.
+    // The steps of this release alone: they go, with their functions, in the next one.
     property.claimRulesOnce();
+    property.shutCellsOnce();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====
