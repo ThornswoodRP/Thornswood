@@ -1565,7 +1565,7 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         # The same: what #10368 gives a place's lowest tier stands in the
         # place's own rooms, under an id worked out from its name.
         lowest = {p['name']: p['tiers'][0] for p in DC.load()['places']}
-        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js").placements(".", d => d); '
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js").placements(".", d => d); ' +
                                'JSON.stringify([...p.added].map(([f, rooms]) => [f, ...rooms]))'],
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
