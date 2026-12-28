@@ -22,8 +22,10 @@ most. A full set stops about this much:
 | Ebony | 53% |
 | Daedric | 59% |
 
-Armour from a spell and from the skill tree counts once. An enemy's armour is
-Skyrim's own.
+Armour from the skill tree counts once, and so does a spell's over any piece
+of armour. With no armour on,
+[an armour spell counts three times](magic.md#armour-spells). An enemy's armour
+is Skyrim's own.
 
 Each kind of weapon is good at one thing, in anybody's hands:
 
