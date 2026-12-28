@@ -1091,8 +1091,9 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual(at(None, "2F8001:Thornswood-Content.esp"), "2f8001:thornswood-content.esp")
         self.assertIsNone(at("3c:Skyrim.esm", "945e:Skyrim.esm"))
         row = {"habitat": "dungeon", "role": "animal", "species": "slaughterfish", "location": "19262:Skyrim.esm",
-               "world": "21edb:Skyrim.esm", "cell": "21eee:Skyrim.esm", "pos": [0, 0, 0], "tier": 5, "dungeonTier": 5}
-        self.assertEqual(self.population.cap_bucket(row), ((("19262:Skyrim.esm", "tier", 5), "encounter"), 49))
+               "world": "21edb:Skyrim.esm", "cell": "21eee:Skyrim.esm", "pos": [0, 0, 0], "tier": 5, "dungeonTier": 5,
+               "dungeonPlace": self.population.dungeon_room_places()["21edb:skyrim.esm"][0]}
+        self.assertEqual(self.population.cap_bucket(row), ((("Labyrinthian", "tier", 5), "encounter"), 49))
         cat = self.catalogue
         cat.location("crypt", "LabyrinthianLocation", "LocTypeDraugrCrypt", "hold")
         enemy = {"keep": True, "role": "enemy", "species": "troll", "tier": 5, "cell": "21eee:Skyrim.esm",
