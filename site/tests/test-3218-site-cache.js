@@ -213,9 +213,9 @@ function named(html) {
     yes('and the old address is the hour, not a year', old.headers['cache-control'] === 'public, max-age=3600');
 
     const logo = (home.body.match(/<a class="mark"[^>]*>(<img[^>]*>)/) || [])[1] || '';
-    yes('the larger header logo retains the small cached WebP and 2x and 3x sources',
-        /src="\/logo-28\.webp\?v=/.test(logo) && /logo-56\.webp\?v=[0-9a-f]+ 2x/.test(logo) &&
-        /logo-84\.webp\?v=[0-9a-f]+ 3x/.test(logo) && /width="36"/.test(logo) && /height="36"/.test(logo));
+    yes('the header logo is the small cached WebP with 2x and 3x sources',
+        /src="\/logo-44\.webp\?v=/.test(logo) && /logo-88\.webp\?v=[0-9a-f]+ 2x/.test(logo) &&
+        /logo-132\.webp\?v=[0-9a-f]+ 3x/.test(logo) && /width="44"/.test(logo) && /height="44"/.test(logo));
     yes('with an empty alt, the link names the site in words', /alt=""/.test(logo));
     const still = (home.body.match(/<img class="art"[^>]*>/) || [''])[0];
     yes('the hero is the WebP at two widths, asked for first',

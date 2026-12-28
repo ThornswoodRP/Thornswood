@@ -43,11 +43,11 @@ try {
   // The list builder also runs the maker check with its unchanged gap policy,
   // and both lay their pages out with DocSections.js (#6103).
   copyDir(path.join(REPO_DIR, "scripts", "dev", "makers-waiting"), path.join(tmp, "scripts", "dev", "makers-waiting"));
-  ["Check-Makers.js", "DocSections.js"].forEach(function (name) {
+  ["Check-Makers.js", "DocSections.js", "CraftBalance.js"].forEach(function (name) {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", name), path.join(tmp, "scripts", "dev", name));
   });
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
-  ["recipes", "harvests", "ores", "hunts", "races", "item-sources", "merchant-role-tables"].forEach(function (n) {
+  ["recipes", "harvests", "ores", "hunts", "races", "item-sources", "item-stats", "craft-balance", "merchant-role-tables"].forEach(function (n) {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n + ".json"), path.join(tmp, "game", "data", n + ".json"));
   });
   fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode.js"), path.join(tmp, "game", "gamemode.js"));
