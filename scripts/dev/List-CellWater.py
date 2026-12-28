@@ -5,10 +5,10 @@ Reads only. Says, for a worldspace and a spot in it, how high the water
 stands and how high the ground is in every exterior cell round the spot, and
 which plugin sets each. Writes nothing.
 
-    python scripts/dev/List-CellWater.py --data <Data> --near 37edf:Skyrim.esm,-57296,106448,8192
-    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellWater -Near 37edf:Skyrim.esm,-57296,106448,8192'
+    python scripts/dev/List-CellWater.py --data <Data> --near 1a26f:Skyrim.esm,20834,-7480,8192
+    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellWater -Near 1a26f:Skyrim.esm,20834,-7480,8192'
 
-WHY (#9494). A tester's picture from Solitude on Main showed a flat grey
+WHY (#9494). A tester's picture from Whiterun on Main showed a flat grey
 sheet with the look of water lying over the streets, with only the higher
 paving and a manhole showing through it. Water in an exterior cell stands
 at the cell's own water height (its XCLW), or, when the cell gives none,
@@ -41,10 +41,10 @@ highest point of the cell's ground as the winning LAND draws it, and
 "under" how many of the ground's 33 by 33 points lie below the water.
 A cell's height is one unit; Skyrim draws a cell as 4096 units square.
 
-THE GROUND AT THE SPOT. The water turned out not to be it (23 Dec: Solitude's
-world takes Tamriel's water at -14000, five thousand units under its
-streets), and the grey sheet has the look of ground whose texture did not
-load. So the last line before the count is the ground at the spot itself:
+THE GROUND AT THE SPOT. The server log places #9494 at Whiterun's sewer
+cover. Its model name mentions Solitude. The grey surface matched the
+distant city model above the road. To check for a missing landscape texture
+in other cases, the last line before the count gives the ground at the spot:
   {"ground": [x, y], "cell": <id>, "landBy": ..., "quadrant": q,
    "point": [column, row], "height": h, "textures": [
      {"layer": "base" or n, "ltex": <id>, "edid": ..., "ltexBy": ...,

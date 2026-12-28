@@ -1,7 +1,7 @@
 """
 cell-water-cases.py (run by tests/test-9494-cell-water.js)
 
-#9494. A tester's picture from Solitude on Main showed a flat grey sheet
+#9494. A tester's picture from Whiterun on Main showed a flat grey sheet
 like water over the streets, with only the higher paving showing through.
 Where the water stands in a town and where its ground is are measured on
 the box by scripts/dev/List-CellWater.py, through the deploy gate's
