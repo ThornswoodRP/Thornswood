@@ -407,8 +407,9 @@
         in docs/DECIDED.md as "A blizzard or heavy storm makes travel 15%
         slower and adds cold or wet; the right gear protects."
 
-        SpeedMult is 100 on everybody, so 15 off it is 15 per cent of a
-        walk. A storm is the s mark Build-WeatherTable.js puts on a rainy or
+        A storm takes 15 off a walking speed of 100. A horse gets the
+        storm's share alone through mountStorm (#8843). A storm is the
+        s mark Build-WeatherTable.js puts on a rainy or
         snowy weather that its record names a storm. It stops at a roof, the
         same as every other line here. The cold and the wet are what the snow,
         rain and wind lines above already cost, and clothing is what pulls
@@ -588,9 +589,9 @@
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -1106,6 +1107,8 @@
       // number is no weather: it says nothing without the load order it was
       // read under, and the next /place or tick names the sky again.
       sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
+      // Compare the last value sent to the rider even on a same-clock settle.
+      mountStorm: typeof v.mountStorm === 'number' ? v.mountStorm : null,
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -1169,6 +1172,7 @@
   */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    n.mountStorm = mountStorm(actorId, n);
     heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); }
     catch (e) {
@@ -1405,7 +1409,11 @@
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
     // Saved before anything leans on it (#5999): a write the engine refuses
     // goes up from here, with the time still unbanked and nothing said.
-    if (projected.changed) { write(actorId, projected.needs); }
+    // Older records lack the horse's share. An exemption can also end
+    // before any time has passed on the meters (#8843).
+    if (projected.changed || n.mountStorm !== mountStorm(actorId, n)) {
+      write(actorId, projected.needs);
+    }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -2780,6 +2788,12 @@
     if (!n || n.roof || n.tent) { return false; }
     var row = weatherRow(n.sky);
     return !!(row && row.s);
+  }
+
+  // Only the weather slows the horse. The owner's other speed changes
+  // stay on the person, and the needs record stays private (#8843).
+  function mountStorm(actorId, n) {
+    return stormy(n) && !ignoresNeeds(actorId) && !inCreation(actorId) ? NEEDS.weather.storm : 0;
   }
 
   function weathered(actorId, n) {

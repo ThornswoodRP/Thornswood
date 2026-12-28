@@ -35,7 +35,8 @@ function rig(perks) {
   };
   const sp = { hooks: { sendAnimationEvent: hook.target }, hooksStorage: hook.storage,
                on: (ev, f) => { if (ev === 'update') { w.updates.push(f); } }, Game: { getPlayer: () => pc } };
-  new Function('sp', 'guard', 'log', 'perksHeld', block)(sp, (n, f) => f, (...a) => { throw new Error(a.join(' ')); }, perks || {});
+  new Function('sp', 'guard', 'log', 'perksHeld', 'dualWields', block)(sp, (n, f) => f, (...a) => { throw new Error(a.join(' ')); }, perks || {},
+    new Function(FR.slice(FR.indexOf('  function dualWields(pc) {'), FR.indexOf('  /* What Fleet Foot and Dual wield follow')) + 'return dualWields;')());
   w.frame = () => w.updates.forEach((f) => f());
   w.event = (name, played, who) => { const was = w.stamina; hook.send(who || 0x14, name, played !== false); w.frame(); return was - w.stamina; };
   return w;
@@ -73,6 +74,15 @@ if (block) {
 
   const t = rig({ tireless: true }); t.right = 6;
   yes('Tireless halves it', t.event('attackStart') === 4);
+
+  // Flurry: with a weapon in each hand every fourth swing is free.
+  const f = rig({ flurry: true }); f.stamina = 100; f.right = 1; f.left = 1;
+  const eight = (w2) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => w2.event(i % 2 ? 'attackStartLeftHand' : 'attackStart')).join();
+  yes('Flurry: every fourth swing with a weapon in each hand takes nothing', eight(f) === '4,4,4,0,4,4,4,0');
+  f.left = null; f.stamina = 100;
+  yes('with one weapon every swing takes its own', eight(f).indexOf('0') < 0);
+  f.right = f.left = 5; f.stamina = 100;
+  yes('and so does a greatsword, whatever the game says the other hand holds', f.event('attackStart') + f.event('attackStart') + f.event('attackStart') + f.event('attackStart') === 24);
 
   const list = (text, name) => { const m = new RegExp(name + '\\s*[:=]\\s*\\[([^\\]]+)\\]').exec(text); return m ? m[1].replace(/\s/g, '') : name; };
   yes('the server judges a tired swing by the same numbers', list(block, 'SWING_COST') === list(gm, 'swingCost'));

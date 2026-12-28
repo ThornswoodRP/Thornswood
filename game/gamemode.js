@@ -10439,7 +10439,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -29585,18 +29585,16 @@ log('gamemode loaded:',
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
       onehanded:   { name: 'One-handed',   perk: 'riposte' },
-      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
-      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
-      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
-                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave' },
+      archery:     { name: 'Archery',      perk: 'deadeye' },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    unlock: 'dual' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
       block:       { name: 'Block',        perk: 'shieldwall' },
-      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot' },
       heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
-      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
-      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
-                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
+      mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
@@ -29605,8 +29603,8 @@ log('gamemode loaded:',
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
-      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
-      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
@@ -30113,10 +30111,8 @@ log('gamemode loaded:',
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield and Mounted have no
-        value the game sets, so they are not here and take no point yet
-        (waits, in TREE). Backstab, Conjuration and Alteration take points but
-        are not here either: Backstab's is a hit mod (hitMods below),
+        the game, where the client sets them. Backstab, Dual wield and
+        Mounted are in the hits the server works out (hitMods, below).
         Conjuration's is how long a summon lasts, which the server sets
         because it makes every summon (summonLength below, summons.ts), and
         Alteration's is how long its spells hold (spellLength below).
@@ -30286,6 +30282,19 @@ log('gamemode loaded:',
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
         lethalaim          an arrow or a bolt ignores half the armour it hits
+        mountedPerPoint    a point in Mounted is a twentieth more on every
+                           weapon blow from the saddle
+        dualwieldPerPoint  a point in Dual wield is swings a twentieth faster
+                           with a weapon in each hand: the server's pace here,
+                           the swings themselves in thornswood-front.js
+        cleave             a power attack with a two-handed weapon that lands
+                           hits everybody within its reach and a quarter turn
+                           to either side
+        deadeye            a shot from a fully drawn bow, or a crossbow, deals
+                           25% more
+        lightfingers       a pickpocket may take a ring or a necklace
+                           somebody wears. No hit, but a perk the engine has
+                           to know about: it refuses a worn piece otherwise
       everybody is no perk. Each kind of weapon is good at one thing in
       anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
       critically 20 times in a hundred more often, a mace and a warhammer
@@ -30317,10 +30326,15 @@ log('gamemode loaded:',
       everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
       lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
+      mountedPerPoint: 0.05,
+      dualwieldPerPoint: 0.05,
+      cleave:     { powerSweepAngle: 90 },
+      deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
-      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
+      lightfingers: { pickpocketWornJewellery: 1 }
     },
 
     /*
@@ -32146,14 +32160,17 @@ log('gamemode loaded:',
   }
 
   /**
-    The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods, over what everybody has.
+    The engine's hitMods for this character (#9823): the points in Backstab,
+    Mounted and Dual wield, and the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
     var out = Object.assign({}, TUNING.hitMods.everybody);
-    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    var into = function (skill) { return (s.tree && own(s.tree, skill) && Number(s.tree[skill])) || 0; };
+    var stab = into('backstab'), ride = into('mounted'), both = into('dualwield');
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    if (ride > 0) { out.mountedMult = 1 + TUNING.hitMods.mountedPerPoint * ride; }
+    if (both > 0) { out.dualWieldSpeedMult = 1 + TUNING.hitMods.dualwieldPerPoint * both; }
     var held = perks(s);
     for (var i = 0; i < held.length; i++) {
       var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
@@ -32770,53 +32787,65 @@ log('gamemode loaded:',
     return hold || 'open';
   }
 
-  function skyScript() {
-    return [
-      '(function(){',
-      '  try {',
-      '    var v = ctx.value;',
-      '    if (!v || typeof v !== "object") { return; }',
-      '    var id = String(v.desc || "");',
-      '    var st = ctx.state;',
-      '    if (!st) { return; }',
-      // The owner state survives a native load in the same client. A freshly
-      // decoded property must apply again even when its sky hasn't changed.
-      '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
-      // A new value with the sky already applied is a new climate under the
-      // same sky (#8984): nothing to force, the sky on screen is that one.
-      // Only the same value decoded afresh, which a native load does, forces
-      // it again.
-      '    var was = st.thornswoodSkyPayload;',
-      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
-      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
-      // Cache the payload only after the native operation completes. Loading
-      // can temporarily make the native weather form unavailable.
-      '    if (!id) {',
-      '      if (!ctx.sp.Weather.releaseOverride) { return; }',
-      '      ctx.sp.Weather.releaseOverride();',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '      return;',
-      '    }',
-      '    var formOf = ' + clientFormOfDesc() + ';',
-      '    var form = formOf(ctx.sp, id);',
-      '    if (!form) { return; }',
-      '    var weather = ctx.sp.Weather.from(form);',
-      '    if (weather && weather.forceActive) {',
-      '      weather.forceActive(true);',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '    }',
-      '  } catch (e) { }',
-      '})();'
-    ].join('\n');
+  // Runs on the owner's client. The world continues while the map is up
+  // (#9497). Keep the latest regional weather for /place, but give the
+  // camera the collection's World Map Weather until that menu closes.
+  function applySky(ctx, idOfDesc) {
+    try {
+      var v = ctx.value, st = ctx.state, sp = ctx.sp;
+      if (!v || typeof v !== 'object' || !st) { return; }
+      var id = String(v.desc || '');
+      var map = globalThis.thornswoodOpenMap;
+      if (map && id) {
+        if (map.desc !== id) {
+          map.skyId = idOfDesc(sp, id);
+          map.desc = map.skyId ? id : '';
+        }
+        if (map.applied) { return; }
+        var defaults = sp.DefaultObjectManager.from(sp.Game.getFormEx(0x31));
+        var form = defaults && defaults.getForm('WMWE');
+        var atlas = form && sp.Weather.from(form);
+        if (!atlas) { return; }
+        atlas.forceActive(true);
+        map.applied = true;
+        // The sky on screen is no longer the cached regional sky. Apply the
+        // newest payload on close even if it is identical to the old one.
+        st.thornswoodSkyId = null;
+        return;
+      }
+
+      // A new climate under the same sky needs no force (#8984). The same
+      // value decoded afresh after a native load does (#6790).
+      var was = st.thornswoodSkyPayload;
+      if (st.thornswoodSkyId === id) {
+        if (was === v) { return; }
+        if (was && (was.climate !== v.climate || was.at !== v.at)) {
+          st.thornswoodSkyPayload = v;
+          return;
+        }
+      }
+      if (!id) {
+        // A worldspace with its own weather also owns its native map.
+        sp.Weather.releaseOverride();
+        if (map) { map.applied = false; map.skyId = 0; map.desc = ''; }
+      } else {
+        var local = idOfDesc(sp, id);
+        var regional = local && sp.Game.getFormEx(local);
+        var weather = regional && sp.Weather.from(regional);
+        if (!weather) { return; }
+        weather.forceActive(true);
+      }
+      // Native forms may be unavailable during a load. Cache success only.
+      st.thornswoodSkyId = id;
+      st.thornswoodSkyPayload = v;
+    } catch (e) { }
   }
 
   try {
     mp.makeProperty(SKY_PROPERTY, {
       isVisibleByOwner: true,
       isVisibleByNeighbors: false,
-      updateOwner: skyScript(),
+      updateOwner: '(' + applySky.toString() + ')(ctx, ' + clientIdOfDesc() + ');',
       updateNeighbor: ''
     });
   } catch (e) { }
@@ -37424,7 +37453,7 @@ module.exports = {
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 
@@ -66753,6 +66782,9 @@ return module.exports;
       // How long this character's Alteration spells hold (#9823), for the
       // front plugin to give your own machine (setCastDurationSchool).
       spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
+      // How many times faster a weapon in each hand swings (Dual wield's points,
+      // #9823), for the front plugin to play and the server to allow.
+      swingSpeed: P.hitModsOf(s).dualWieldSpeedMult || 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -67379,9 +67411,9 @@ return module.exports;
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
-      // And what the tree's perks do to a hit (#9823): Backstab's points,
-      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
-      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // And what the tree's perks do to a hit (#9823), with the points in
+      // Backstab, Mounted and Dual wield, which the engine works into the
+      // hits it works out (hitMods, skymp #445). In memory only,
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
@@ -71464,9 +71496,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return true;
   }
 
+  /* A blow with bare hands. A werewolf's claws and a vampire lord's are not. */
+  function fist(by, source) { return source === FISTS && lineOf(by).pieces < RULES.big; }
+
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
-  function balance(target, by, kind, info, kills) {
+  function balance(target, by, source, kind, info, kills) {
     if (info.spell) { return; }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
@@ -71478,7 +71513,11 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       if (beast === 'giant' || beast === 'mammoth') { throwDown(target, by); return; }
       if (beast === 'bear' || (beast === 'troll' && info.power)) { stagger(target, by, '(' + beast + ')'); return; }
     }
+    var perks = g.__thornswoodPerks;
+    // Charge and Iron Fist, the tree's (#9823).
+    if (info.gallop && perks.holds(by, 'charge')) { throwDown(target, by); return; }
     if (info.bash) { stagger(target, by, '(a bash)'); }
+    else if (info.power && fist(by, source) && perks.holds(by, 'ironfist')) { stagger(target, by, '(Iron Fist)'); }
     else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
   }
 
@@ -71537,9 +71576,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var kills = lands >= info.health;
 
     if (onPerson && lands > 0) {
-      // A werewolf's claws and a vampire lord's are not fists.
-      var fists = byPerson && source === FISTS && !info.bash && lineOf(by).pieces < RULES.big;
-      ST.last[target] = { by: by, fists: fists, at: now() };
+      ST.last[target] = { by: by, fists: byPerson && !info.bash && fist(by, source), at: now() };
     }
     if (onPerson && byPerson) {
       ST.fights[target] = { with: by, at: now() };
@@ -71552,7 +71589,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     }
     if (onPerson && !byPerson && info.blocked) { noteHelp(by, target); }
 
-    balance(target, by, kind, info, kills);
+    balance(target, by, source, kind, info, kills);
     return add;
   }
 
@@ -82630,6 +82667,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   in the injury and disease block hears it for a potion of
                   cure disease (#1383) and never refuses, and hands every
                   swallow to the needs block (eaten, #3136).
+    onWeaponPoisoned
+                  A poison from the pack put on the weapon in hand: (person,
+                  the bottle's id, the weapon's id). The engine has taken the
+                  bottle and the poison is on the blade, so a false refuses
+                  nothing. mp.onWeaponPoisoned in the injury and disease block
+                  hears it for thirst and for a quest's step (#10529).
     onSpellCast   A cast the engine has checked (the sender's own actor or one
                   it hosts, alive, with the spell equipped), before it goes
                   out to anybody near, and not the message that interrupts a
@@ -88019,8 +88062,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         in docs/DECIDED.md as "A blizzard or heavy storm makes travel 15%
         slower and adds cold or wet; the right gear protects."
 
-        SpeedMult is 100 on everybody, so 15 off it is 15 per cent of a
-        walk. A storm is the s mark Build-WeatherTable.js puts on a rainy or
+        A storm takes 15 off a walking speed of 100. A horse gets the
+        storm's share alone through mountStorm (#8843). A storm is the
+        s mark Build-WeatherTable.js puts on a rainy or
         snowy weather that its record names a storm. It stops at a roof, the
         same as every other line here. The cold and the wet are what the snow,
         rain and wind lines above already cost, and clothing is what pulls
@@ -88200,9 +88244,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -88718,6 +88762,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // number is no weather: it says nothing without the load order it was
       // read under, and the next /place or tick names the sky again.
       sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
+      // Compare the last value sent to the rider even on a same-clock settle.
+      mountStorm: typeof v.mountStorm === 'number' ? v.mountStorm : null,
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -88781,6 +88827,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    n.mountStorm = mountStorm(actorId, n);
     heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); }
     catch (e) {
@@ -89017,7 +89064,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
     // Saved before anything leans on it (#5999): a write the engine refuses
     // goes up from here, with the time still unbanked and nothing said.
-    if (projected.changed) { write(actorId, projected.needs); }
+    // Older records lack the horse's share. An exemption can also end
+    // before any time has passed on the meters (#8843).
+    if (projected.changed || n.mountStorm !== mountStorm(actorId, n)) {
+      write(actorId, projected.needs);
+    }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -90392,6 +90443,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (!n || n.roof || n.tent) { return false; }
     var row = weatherRow(n.sky);
     return !!(row && row.s);
+  }
+
+  // Only the weather slows the horse. The owner's other speed changes
+  // stay on the person, and the needs record stays private (#8843).
+  function mountStorm(actorId, n) {
+    return stormy(n) && !ignoresNeeds(actorId) && !inCreation(actorId) ? NEEDS.weather.storm : 0;
   }
 
   function weathered(actorId, n) {
@@ -96676,6 +96733,29 @@ module.exports = {
   });
 
   /*
+    A POISON PUT ON A WEAPON (#10529). The engine takes the bottle, puts the
+    poison on the weapon in the hand and says so here, and the next hit with it
+    lands the poison. Nobody drinks it, so nothing of a drink runs. Two things
+    count it all the same: thirst, because Patrick said on 23 September that
+    potions and poisons count towards it (NEEDS.potion), and a quest's "use an
+    item" step.
+  */
+  mp.onWeaponPoisoned = guard('onWeaponPoisoned', function (actorId, poisonId) {
+    var bottle = Number(poisonId) || 0;
+    var needsApi = g.__thornswoodNeeds;
+    if (needsApi && needsApi.eaten) {
+      try {
+        var line = needsApi.eaten(actorId, bottle);
+        if (line) { say(actorId, line); }
+      } catch (e) { hlog('the poison threw in the needs block:', e); }
+    }
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(bottle)); } catch (e) { hlog('the quest step threw:', e); }
+    }
+  });
+
+  /*
     EVERY SPELL CAST, heard for the healing spells above. The engine reads
     nothing this family answers (the list over mp.onTakeItem), so it answers
     nothing. A block that needs to hear casts as well adds its call here
@@ -100734,11 +100814,13 @@ module.exports = {
       var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
       var health = value('health'), enchantment = value('enchantmentId');
       if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
-      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      // One somebody made at a bench is in no plugin, so it has no name to read.
+      var ownMake = function (id) { return Number(id) >= 0xff000000; };
+      if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
-      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
     } catch (e) { tlog('Could not read item details', String(e)); }
     return out;
