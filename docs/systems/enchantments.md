@@ -43,6 +43,12 @@ Bladebinder.
 Soul Trap on a person is [Death](death.md). It is not a way to fill a
 gem off somebody you were standing next to.
 
+Every hit with the weapon that does damage lands its enchantment too, an
+arrow from an enchanted bow the same. Whatever the target resists comes off
+it: a Nord takes half of a frost enchantment. Frost also takes stamina, two
+for each point of health, and shock takes magicka, half a point for each. A
+bash lands no enchantment.
+
 ## On armour and clothing
 
 Wardweaver.
@@ -79,6 +85,11 @@ A worn, crude or masterwork piece can be enchanted. Its condition and
 its make are on its name (see [Durability](durability.md)), and the
 enchanted piece keeps that name, so nothing is repaired and nothing is
 lost ([#4608](https://github.com/ThornswoodRP/Thornswood/issues/4608)).
+
+What an enchantment does when a hit lands is the engine's
+([#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528),
+`WeaponMagic.cpp` in the fork), and `mp.onBlow` is asked about it as a spell
+of its own, apart from the blow.
 
 The soul gem table above is checked ([#1648](https://github.com/ThornswoodRP/Thornswood/issues/1648)):
 the engine hands the gamemode the craft's inputs, and a gem above your
