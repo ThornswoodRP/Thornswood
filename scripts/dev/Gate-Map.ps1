@@ -133,7 +133,7 @@ foreach ($entry in $runs) {
         continue
     }
     if ($src.Workflow -eq 'gate-map.yml' -and [string]$run.conclusion -eq 'cancelled') {
-        Say ('Passed over ' + $what + ': it was cancelled before the run ended.')
+        Say ('Passed over ' + $what + ': it was cancelled.')
         continue
     }
     try {
@@ -162,12 +162,12 @@ foreach ($entry in $runs) {
             $path = Join-Path $into $f
             if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) { throw ('it holds no ' + $f) }
         }
-        $map = [IO.File]::ReadAllText((Join-Path $into ($key + '.map.json'))) | ConvertFrom-Json -AsHashtable
+        $map = [IO.File]::ReadAllText((Join-Path $into ($key + '.map.json'))) | ConvertFrom-Json
         if ([string]$map.commit -ne $commit) { throw ('its map is of ' + $map.commit + ', not ' + $commit) }
-        if ($map.format -ne 1 -or $map.harnesses -isnot [Collections.IDictionary] -or !$map.harnesses.Count) { throw 'its map has no traces' }
-        $platforms = [IO.File]::ReadAllText((Join-Path $into ($key + '.platforms.json'))) | ConvertFrom-Json -AsHashtable
+        if ($map.format -ne 1 -or $map.harnesses -isnot [pscustomobject] -or !@($map.harnesses.PSObject.Properties).Count) { throw 'its map has no traces' }
+        $platforms = [IO.File]::ReadAllText((Join-Path $into ($key + '.platforms.json'))) | ConvertFrom-Json
         if ([string]$platforms.commit -ne $commit) { throw ('its platforms file is of ' + $platforms.commit + ', not ' + $commit) }
-        if ($platforms.format -ne 1 -or $platforms.harnesses -isnot [Collections.IDictionary] -or !$platforms.harnesses.Count) {
+        if ($platforms.format -ne 1 -or $platforms.harnesses -isnot [pscustomobject] -or !@($platforms.harnesses.PSObject.Properties).Count) {
             throw 'its platforms file has no usable verdicts'
         }
     } catch {
