@@ -15,8 +15,9 @@
 # pwsh -NoProfile -File scripts/tests/test-5014-rehearse-deletion.ps1
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# The rehearsal's own folder, which its functions below read as $Here.
 $Here = Join-Path $Repo 'scripts/vps'
-$path = Join-Path $Here 'Rehearse-OnBox.ps1'
+$path = Join-Path $Repo 'scripts/vps/Rehearse-OnBox.ps1'
 $src = [IO.File]::ReadAllText($path) -replace "`r`n", "`n"
 $script:fails = 0; $script:passes = 0
 function Yes([string]$what, [bool]$ok) {
@@ -48,7 +49,7 @@ $script:said = @()
 function Say($m) { $script:said += "$m" }
 $realDelete = ${function:Invoke-DeletePerson}
 $nodeExe = (Get-Command node).Source
-$personJs = Join-Path $Here 'Rehearse-Person.js'
+$personJs = Join-Path $Repo 'scripts/vps/Rehearse-Person.js'
 $T = Join-Path ([IO.Path]::GetTempPath()) ('tw-5014-' + [Guid]::NewGuid().ToString('N'))
 $KeyFile = Join-Path $T 'no-key'
 $LetGoMinutes = 0.02
@@ -117,7 +118,7 @@ try {
   # for a harness answers that, and nothing else about it changes.
   $deletePerson = Join-Path $T 'delete.ps1'
   Put $deletePerson ('param($DiscordId, [switch]$Delete, $By, [switch]$Reapply, $SiteRoot, $GameRoot, $DevGameRoot, $VoiceRoot, $DevVoiceRoot, $BotRoot, $RecordRoot, $BackupTask)' +
-    "`n& '" + (Join-Path $Here 'Delete-Person.ps1') + "' @PSBoundParameters -AllowGamingPc`nexit `$LASTEXITCODE")
+    "`n& '" + (Join-Path $Repo 'scripts/vps/Delete-Person.ps1') + "' @PSBoundParameters -AllowGamingPc`nexit `$LASTEXITCODE")
   $serverJs = Join-Path $T 'server.js'; Put $serverJs $letGoJs
   $b = Join-Path $T 'backup'
   $mine = '{"recType":1,"formDesc":"1f","profileId":' + $P1 + ',"isDeleted":false,"dynamicFields":{"a":1},"appearanceDump":{"name":"Somebody"}}'
