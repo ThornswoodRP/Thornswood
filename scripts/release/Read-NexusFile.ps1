@@ -43,6 +43,11 @@
       scripts is read for what the server has to do in their place, without
       One and without the game: Skyrim's own masters are not on the runner,
       so a record of theirs is named by its id alone.
+    - with -Plugins and -Places, everything each of those plugins places and
+      changes in the world, as scripts\dev\List-PluginPlaces.py prints it
+      (#10801): each cell, each placed thing with where it stands and what it
+      does, each door and where it leads, and each record of a master it
+      changes, so where a mod builds is known before the mod is published.
     - with -Movie and -Functions, what the named functions of one menu movie
       do, action by action, as scripts\dev\List-MovieActions.py lists them
       (#9531), and with -Made the same functions of the movie as the launcher
@@ -87,7 +92,7 @@
 
 .PARAMETER Plugins
   The plugins of the archive to read records from, by their paths inside it,
-  comma separated, in the order they load. Goes with -Records.
+  comma separated, in the order they load. Goes with -Records or -Places.
 
 .PARAMETER Records
   Up to ten editor id patterns, comma separated, * standing for any run of
@@ -95,6 +100,14 @@
   printed:
 
       pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 7900 -FileId 24181 -Plugins "00 Core/Hunterborn.esp" -Records "_DS*"'
+
+.PARAMETER Places
+  Prints everything each plugin of -Plugins places and changes in the world,
+  one JSON object a line:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 7900 -FileId 24181 -Plugins "00 Core/Hunterborn.esp" -Places'
+
+  With no masters on the runner, a master's record is named by its id.
 
 .PARAMETER Movie
   One menu movie of the archive, by its path inside it, through the .bsa it
@@ -133,6 +146,7 @@ param(
     [string[]]$Rigs = @(),
     [string[]]$Plugins = @(),
     [string[]]$Records = @(),
+    [switch]$Places,
     [string]$Movie,
     [string[]]$Functions = @(),
     [switch]$Made,
@@ -276,9 +290,10 @@ foreach ($r in @($Plugins | Where-Object { $_ })) {
     $pluginFiles += $full
 }
 $patterns = @($Records | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() })
-if ($pluginFiles.Count -ne 0 -and $patterns.Count -eq 0) { Die '-Plugins names plugins and -Records names no editor id pattern to read in them.' }
+if ($pluginFiles.Count -ne 0 -and $patterns.Count -eq 0 -and -not $Places) { Die '-Plugins names plugins, -Records names no editor id pattern to read in them and -Places is not given.' }
+if ($Places -and $pluginFiles.Count -eq 0) { Die '-Places is given and -Plugins names no plugin of the archive to read.' }
 if ($patterns.Count -ne 0 -and $pluginFiles.Count -eq 0) { Die '-Records names patterns and -Plugins names no plugin of the archive to read them in.' }
-if ($pluginFiles.Count) {
+if ($patterns.Count) {
     Head 'Records, by editor id (List-Records.js)'
     $node = @(Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1)
     if (-not $node.Count) { Die 'There is no Node on this machine to read the records with.' }
@@ -300,6 +315,19 @@ if ($pluginFiles.Count) {
     $code = $LASTEXITCODE
     foreach ($l in @($out)) { Write-Host ([string]$l).Replace($data, '<archive>') }
     if ($code -ne 0) { Die ('List-Records.js could not read the records (exit ' + $code + '); its lines above say why.') }
+}
+
+if ($Places) {
+    Head 'What each plugin places and changes in the world (List-PluginPlaces.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the plugins with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-PluginPlaces.py'
+    foreach ($f in $pluginFiles) {
+        $out = & $py[0].Source $lister --plugin $f 2>&1
+        $code = $LASTEXITCODE
+        foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+        if ($code -ne 0) { Die ('List-PluginPlaces.py could not read ' + [IO.Path]::GetFileName($f) + ' (exit ' + $code + '); its lines above say why.') }
+    }
 }
 
 if (-not $Movie -and ($Made -or @($Functions | Where-Object { $_ }).Count)) { Die '-Functions and -Made say how to read a movie and -Movie names none.' }
