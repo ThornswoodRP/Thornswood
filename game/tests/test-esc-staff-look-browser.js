@@ -205,6 +205,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   go('staff-dungeons');
   yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until cleared34/.test(text()), text().slice(0, 300));
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
+  yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2waits its turn/.test(text()) && /Active now\s*30 of 30/.test(text()), text().slice(-600));
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Start the cooldown'); });
   silent('one with people inside says how many first', /Press again: 3 inside/, function () { inRow('Bleak Falls Barrow', 'Start the cooldown'); });
   sends('and goes on the second press', '/staffworld dungeons cooldown ' + wire('Bleak Falls Barrow'), function () { inRow('Bleak Falls Barrow', 'Press again: 3 inside'); });

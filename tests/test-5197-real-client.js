@@ -1704,6 +1704,22 @@ foreach ($scan in @(1,23,36)) {
       st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
   yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
 
+  const gone = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000 },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(gone);
+  for (let k = 0; k < 5; k++) { gone.frame(); }
+  gone.box.skyrimPlatform.Game.getFormEx = () => null;
+  gone.ack();
+  for (let k = 0; k < 13; k++) { gone.frame(200); }
+  const missing = gone.lines().find(l => l.t === 'watch' && l.what === 'hit');
+  yes('a vanished target cannot reuse the health from before the click as the result',
+      missing && missing.before && missing.before.hp === 100 && missing.after === null);
+
   const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
   pc.x = 0; pc.y = 0; pc.z = 0;
   arm(g3);
@@ -1745,6 +1761,10 @@ foreach ($scan in @(1,23,36)) {
   };
   yes('  godmode is off for each blow whose label says off, and on for each that says on',
       watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  each creature has a sword and bow comparison with godmode both off and on',
+      ['Restless Draugr', 'Werewolf'].every(t => [true, false].every(on =>
+        ['Hunting Bow', 'Iron Sword'].every(weapon => watches.some(o =>
+          o.x.label.startsWith(t + ', ' + weapon + ',') && godAt(o.k) === on)))));
   yes('  a bow is held long enough to draw, a swing is a tap',
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));

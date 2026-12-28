@@ -93,7 +93,6 @@ const KEPT = {
   thornswoodWithered: { page: 'its needs, wounds and illnesses' },
   thornswoodCuffed: { page: 'whether it is in cuffs' },
   thornswoodCuffsUsed: { page: ORDERS },
-  thornswoodCuffsIssued: { page: MARKS },
   thornswoodQuests: { page: 'the work and quests it has taken' },
   thornswoodDull: { not: 'a container, its dull clock (durability.ts)' },
   thornswoodRepairView: { page: PANELS },

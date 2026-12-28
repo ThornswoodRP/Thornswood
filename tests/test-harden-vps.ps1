@@ -667,6 +667,18 @@ finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ---- the gate verb (#5575) -----------------------------------------------------------------------
+# Harden-VPS runs on the box deploy gate by its verb, so a run asks for it by
+# name and nobody runs it by hand. It takes -WhatIf and nothing else.
+$verbs = [IO.File]::ReadAllText((Join-Path $repo 'scripts/vps/gate/verbs.json')) | ConvertFrom-Json
+$hv = $verbs.verbs.'Harden-VPS'
+Yes 'the gate has a Harden-VPS verb for scripts/vps/Harden-VPS.ps1 (#5575)' ($null -ne $hv -and $hv.script -eq 'scripts/vps/Harden-VPS.ps1')
+Yes '  its only parameter is -WhatIf, a switch' ($null -ne $hv -and @($hv.params.PSObject.Properties).Count -eq 1 -and $hv.params.WhatIf -eq 'switch')
+Yes '  it always runs with -NoPause' ($null -ne $hv -and @($hv.fixed) -contains '-NoPause')
+Yes '  it changes the box, so it is neither onlyReads nor build' ($null -ne $hv -and -not $hv.onlyReads -and -not $hv.build)
+$driverAst = [Management.Automation.Language.Parser]::ParseFile($Driver, [ref]$null, [ref]$null)
+Yes '  and the script takes -WhatIf by SupportsShouldProcess' (@($driverAst.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' -and $_.Extent.Text -match 'SupportsShouldProcess\s*=\s*\$true' }).Count -eq 1)
+
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)
 if ($script:fail) { exit 1 }

@@ -26,8 +26,7 @@
   the first turn after they leave.
 
   The part "saves" goes last, here: the roster's row and the take counts
-  (the books part takes when they last left), the starting purse mark
-  (deleted-purse-marks.json), then each character's record is deleted
+  (the books part takes when they last left), then each character's record is deleted
   (ObjectReference.Delete, which leaves the record holding only its form id
   and the deletion mark, the engine's #9567) and the character taken out of
   the world (destroyActor), after every other part has read the world with
@@ -389,23 +388,17 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     it: it is let go on the first turn after they leave. A part whose block
     is not running, or whose write did not take, leaves the profile on the
     queue, said once, and only the parts not yet done run on a later turn.
-    Starting purses: a character that had one is marked in
-    deleted-purse-marks.json before it goes, as server-log.js did, so its
-    account is not paid again (the spoils block).
-
     The log says counts and nothing else: never a name, a profile or a form
     id.
   */
   /*
     The part 'saves' for some profiles, last: the roster's row, the take
-    counts, the starting purse mark, then each character's record deleted
+    counts, then each character's record deleted
     and the character out of the world. Answers null when all of it is done,
     or what it waits on. Each step that took is kept in done, so a later turn
     runs only the rest.
   */
   function charactersGo(pids, done) {
-    var spoils = g.__thornswoodSpoils;
-    var purseProperty = spoils && spoils.PURSE_PROPERTY;
     var waiting = [];
     var actorsOf = {};
     for (var i = 0; i < pids.length; i++) {
@@ -428,17 +421,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     });
     if (waiting.length) { return waiting.join(', '); }
-    // Its purse mark, then the characters themselves, last: every part
-    // before this reads the world as it is, the characters still in it.
-    var paid = [];
-    if (purseProperty) {
-      pids.forEach(function (pid) {
-        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
-      });
-    }
-    if (paid.length) {
-      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
-    }
+    // Remove characters last so each earlier step can still read them.
     var gone = 0;
     for (var j = 0; j < pids.length; j++) {
       var actors = actorsOf[pids[j]];
