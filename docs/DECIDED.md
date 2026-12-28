@@ -1208,6 +1208,11 @@ issue where the card did.
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **The belt loops that float beside the left hip on Immersive Weapons'
+  weapons are to be fixed, not left as they are; whether the mod's author is
+  asked first is still open, and nothing is built until it is answered.**
+  (dec_pzMEROTzWF324xFI9-yCZQ) 28 Dec 2026,
+  [#9976](https://github.com/ThornswoodRP/Thornswood/issues/9976#issuecomment-8142419202).
 
 ### The launcher and updates
 
