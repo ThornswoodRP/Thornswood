@@ -3,7 +3,9 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Staff, Server, Roles: which staff role may do what.
+  Staff, Server, Roles: which staff role may do what. Owner, Co-Owner and the
+  leads may always do all of it (staff-permissions.ts, roleAllows), so they are
+  one column, Council, and only the other roles have switches.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
@@ -18,7 +20,8 @@
     var p = page();
     if (!p) return;
     draft.open();
-    var roles = p.roles.filter(function (r) { return r.council; }).concat(p.roles.filter(function (r) { return !r.council; }));
+    var council = p.roles.filter(function (r) { return r.council; }).map(function (r) { return r.name; }), roles = p.roles.filter(function (r) { return !r.council; });
+    var first = council.length ? ['Council'] : [];
     function idOf(role, key) { return JSON.stringify([role, key]); }
     function kept(role, key) { return K.own(p.overrides[role], key) ? p.overrides[role][key] : null; }
     function set(role, key, value) { draft.set(idOf(role, key), value, kept(role, key)); }
@@ -30,9 +33,10 @@
       });
       copy.disabled = draft.locked() || Object.keys(draft.mine()).length > 0;
     }
-    var grid = K.table(['Tab or tool'].concat(roles.map(function (r) { return r.name; })), p.fields.map(function (f) {
-      return [f.label].concat(roles.map(function (r) {
-        if (r.council) { var tick = el('span', 'ok', '\u2713'); tick.title = 'Always'; return tick; }
+    var grid = K.table(['Tab or tool'].concat(first, roles.map(function (r) { return r.name; })), p.fields.map(function (f) {
+      return [f.label].concat(first.map(function () {
+        var tick = el('span', 'ok', '\u2713'); tick.title = 'Always: ' + council.join(', '); return tick;
+      }), roles.map(function (r) {
         var v = draft.value(idOf(r.name, f.key), kept(r.name, f.key)), on = v === null ? p.defaults[r.name][f.key] : v;
         var b = K.toggle(r.name + ', ' + f.label, on, function (now) { set(r.name, f.key, now); K.draw(true); });
         b.title = (v === null ? 'By default ' : 'Set to ') + (on ? 'allowed' : 'not allowed');
@@ -42,11 +46,11 @@
     }));
     grid.className = 'role-grid'; grid.setAttribute('aria-label', 'Staff role permissions');
     K.show(draft.bar(null, function () {
-      roles.forEach(function (r) { if (!r.council) p.fields.forEach(function (f) { set(r.name, f.key, null); }); });
+      roles.forEach(function (r) { p.fields.forEach(function (f) { set(r.name, f.key, null); }); });
     }, copy), grid);
   }
 
-  K.css('#' + K.ID + ' .role-grid th:not(:first-child),#' + K.ID + ' .role-grid td:not(:first-child){text-align:center}');
+  K.css('#' + K.ID + ' .role-grid th:not(:first-child),#' + K.ID + ' .role-grid td:not(:first-child){padding-left:4px;padding-right:4px;text-align:center}');
   K.page({
     name: 'roles', views: {'via:roles': view},
     data: function () { if (!page()) draft.forget(); },
