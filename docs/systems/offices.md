@@ -36,7 +36,7 @@ character on the account is ordinary.
 - The Jarl, or staff, name a character in the Esc menu, and the role is
   set on that character's account; that character holds the office.
 - A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
-  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
+  Your Office, in that court under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -131,7 +131,9 @@ Who holds the building and who locks its cells are separate (#502):
   count as their one property. Its holder gains no authority over actual
   cell locks: those remain controlled by that hold's guards. A claim made
   before the rule stays until it lapses or is evicted.
-- There is no timer. Whoever is locked in stays until a guard of that
+- There is no timer, on a cell or on any other lock: it stays locked, over
+  a restart too, until somebody opens it or the claim on it ends (Patrick,
+  28 Dec 2026, #10717). Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
   out, so none lies on a table and none comes out of a chest.
@@ -176,7 +178,9 @@ cell: one who will not walk in is a matter for the guards, in roleplay
 
 A hold's court is a group like a business or a faction, with the same
 coffer, board, events and chat ([Factions and businesses](factions.md)), and
-three pages of its own (Patrick, 21 Dec 2026, #9846). Nobody outside the
+pages of its own (Patrick, 21 Dec 2026, #9846). What an office lets somebody do
+in a hold is a tab of that hold's court, not a page beside it (Patrick, 28 Dec
+2026, #10717). Nobody outside the
 court and its guards is sent them, apart from staff.
 
 | Page | What is on it | Who sees it |
@@ -186,6 +190,10 @@ court and its guards is sent them, apart from staff.
 | Coffer | The hold's gold, what fares, board fees and taxes brought in over 7 days, and the history | The court |
 | Taxes | The four taxes, the fares that leave the hold, and who owes tax | The court. The Jarl sets the taxes, the Jarl or the Steward the fares |
 | Board | The court's proclamations on the hold's board, and the court's own notes | The court; a guard reads the proclamations |
+| Jails | Each cell of the hold's jail: locked or open, who is in it, who locked it, and Lock and Unlock from within 15 m | The guards. The Jarl reads it |
+| Door | The hold's buildings and stalls, their rent and who holds them | The Jarl and the Steward |
+| Notice Board | Where the hold's board stands, moving it, and its fees | The Jarl and the Steward |
+| Drop Box | What is in the hold's drop box, taken at the board only | The court |
 
 - **Seats.** One Steward, one Housecarl and one Court wizard to a hold. A
   Housecarl and a Court wizard hold the "<Hold> Court" role. A Thane is an
@@ -274,8 +282,8 @@ people in the world to name. Titles, ranks, shifts and taxes are kept in
 property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks first, on Your office, under Office in
-the Esc menu. A row shows the profile beside the name, so two
+not hold sees it with Hold it here, which asks first, on Your Office, in that
+court under Office in the Esc menu. A row shows the profile beside the name, so two
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game

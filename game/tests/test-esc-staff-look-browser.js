@@ -298,9 +298,11 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   // An office is one character's (#2551), and a role two accounts hold acts for neither.
   var two = copy(S); two.toHold = [{office: 'steward', hold: 'riften', where: 'Riften', role: 'Steward of Riften', by: null}]; two.clash = [{hold: 'markarth', where: 'Markarth', seat: 'Jarl'}]; menu.setOffice(two);
   menu.openTab('office'); look('office');
-  yes('an office none of the account\'s characters holds is offered, and one held twice says why it does nothing', /Held by none of your characters yet/.test(text()) && /neither of you acts as Jarl/.test(text()));
+  yes('an office none of the account\'s characters holds is offered', /Held by none of your characters yet/.test(text()) && !/neither of you acts as Jarl/.test(text()));
   silent('Hold it here asks first', /Hold Steward of Riften with this character/, function () { press('Hold It Here'); });
   sends('and then takes it', '/office hold steward riften', function () { sure(); });
+  menu.openTab('office-markarth'); look('office-markarth');
+  yes('and one held twice says in its own court why it does nothing', /neither of you acts as Jarl/.test(text()) && !/Hold It Here/.test(text()));
   menu.setOffice({staff: true, pages: []});
   yes('an office taken away takes its pages', !menu.availableTabs().some(function (t) { return t.group === 'Office'; }));
   yes('nothing on any page threw', !errors.length, errors.slice(0, 3).join(' | '));

@@ -3,8 +3,8 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Office, Steward, Notice board: where the hold's one board stands, moving it to
-  where the Steward does, and its fees (Patrick, 18 Dec, R144, R145, R209, R210).
+  Office, Notice board in a hold's court: where the hold's one board stands,
+  moving it to where the Steward does, and its fees (Patrick, 18 Dec, R144, R145, R209, R210).
   Turning the board before it is set down is staff's too, on World, Notice boards.
 
     K.placeBoard(hold, name, staff)  start placing a board; staff say why before it is set
@@ -81,9 +81,9 @@
       return [f[1], box, el('span', 'unit', 'gold')];
     })), K.line(K.press('Save the fees', save, 'primary'))];
   }
-  function page() {
-    var o = K.officePage() || {}, stand = o.stand || {};
-    K.show.apply(null, (o.boards || []).map(function (b) {
+  function page(t) {
+    var stand = (K.officePage() || {}).stand || {};
+    K.show.apply(null, K.officeOf(t, 'boards').map(function (b) {
       var name = K.cap(b.where);
       return [K.officeHead(b.hold, name + ' board', 'Steward of ' + name), K.beside([
         K.heading('Where it stands'),
