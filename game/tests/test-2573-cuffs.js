@@ -708,7 +708,7 @@ if (controlsBlock && pulseControlsSrc) {
     new Function('T', 'escapeHtml', 'LOOK_CSS', 'row', look.labels + 'let lookingSig = "";' +
       'function lookActionShown() { return true; } function lookKey(id) { return "[" + id + "]"; }\n' + drawSrc + '\ndrawPrompt(row);')(
       { js: function (t) { html = t; } }, String, '', row);
-    return (html.match(/\[Cuffs\][\s\S]*?<\/div>/g) || []).map(function (t) { return t.replace(/<[^>]*>/g, '').replace('[Cuffs]', ''); }).join();
+    return Array.from(html.matchAll(/\[Cuffs\]<\/span><span [^>]*>([^<]*)<\/span>/g), function (m) { return m[1]; }).join();
   };
   yes('the prompt says Cuff on somebody you can cuff, Uncuff on somebody in cuffs, and neither without the server\'s mark',
     !!drawSrc && drawn({ n: 'A', cu: 1 }) === 'Cuff' && drawn({ n: 'A', cf: 1 }) === 'Uncuff' && drawn({ n: 'A' }) === '');
