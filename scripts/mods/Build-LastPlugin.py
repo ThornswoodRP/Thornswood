@@ -4494,8 +4494,7 @@ def build(data_dir, tables_dir=None):
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
-               'spel': [riekling_ability_override(plugins, race_records, rn, strings)] +
-                       [learned_spell_override(plugins, row, rn, strings) for row in learned],
+               'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
@@ -4503,6 +4502,7 @@ def build(data_dir, tables_dir=None):
                        [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
                'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
+        out['spel'].extend(learned_spell_override(plugins, row, rn, strings) for row in learned)
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
             out['refr'].extend(placements)

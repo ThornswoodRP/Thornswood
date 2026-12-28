@@ -761,6 +761,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; nothing here hears it.
+    onWeaponPoisoned
+                  Somebody put a poison from their pack on the weapon in
+                  their hand (fork WeaponPoisonedEvent, #10529): (who, the
+                  poison, the weapon). It cannot refuse; nothing here hears
+                  it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
