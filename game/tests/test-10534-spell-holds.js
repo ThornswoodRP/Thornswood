@@ -150,6 +150,26 @@ function world(magic) {
     /magic: \{ freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 \}/.test(read('game', 'gamemode', 'progression.ts')));
 }
 {
+  // A ward that a spell came at (#10535).
+  const w = world(), staggered = [];
+  w.ctx.__thornswoodBlows = { stagger: (id, by) => staggered.push([id, by]) };
+  w.ctx.mp.onWardHit(OTHER, MAGE, PARALYZE, 25, 25);
+  yes('a ward that holds staggers nobody', staggered.length === 0 && w.said.length === 0);
+  w.ctx.mp.onWardHit(OTHER, MAGE, PARALYZE, 25, 0);
+  yes('a broken one staggers whoever held it, and they are told', staggered.length === 1 && staggered[0][0] === OTHER &&
+    staggered[0][1] === MAGE && w.said.length === 1 && w.said[0][0] === OTHER, [staggered, w.said]);
+  w.ctx.mp.onWardHit(WOLF, MAGE, PARALYZE, 25, 0);
+  yes('an enemy\'s too', staggered.length === 2 && staggered[1][0] === WOLF && w.said.length === 1);
+  const value = w.props.get(OTHER + ':thornswoodWardBroke'), state = {};
+  let ended = 0;
+  const frame = v => new Function('ctx', w.ctx.__thornswoodSpellHolds.wardScript())({ value: v, state,
+    sp: { Game: { getPlayer: () => ({ interruptCast: () => { ended++; } }) }, printConsole: t => { throw new Error(t); } } });
+  frame(undefined); frame(value); frame(value);
+  yes('and their own game ends the cast, once', ended === 1);
+  frame({ at: value.at + 1 });
+  yes('the next broken one ends the next cast', ended === 2);
+}
+{
   // The line on the screen, run as each game runs it, every frame.
   let now = 5000;
   const ran = [], state = {};

@@ -1,5 +1,6 @@
 /*
-  WHAT CALM, FEAR, FRENZY AND PARALYZE DO, AND FOR HOW LONG (#10534).
+  WHAT CALM, FEAR, FRENZY AND PARALYZE DO, AND FOR HOW LONG (#10534), AND
+  WHAT A BROKEN WARD DOES TO WHOEVER HELD IT (#10535).
 
   The engine lands these spells and keeps what holds somebody
   (skymp5-server/cpp/server_guest_lib/SpellHolds.h in the fork). Before one
@@ -19,6 +20,9 @@
     is told.
   - Every other enemy: whatever the spell says.
 
+  - WARDS stop spells until they break, which is the engine's to do
+    (SpellWards.h in the fork). The spell that breaks one staggers its holder.
+
   A BOSS is what the dungeons say is one: an actor the catalogue marks as the
   boss of its room, the boss of a built dungeon's run, the second boss an omen
   brings, and any dragon priest.
@@ -33,6 +37,7 @@
   'use strict';
   var g = globalThis;
   var VIEW_PROPERTY = 'thornswoodSpellFeel';
+  var WARD_PROPERTY = 'thornswoodWardBroke';
   var TICK_MS = 1000;
   var MOODS = ['calm', 'fear', 'frenzy'];
   var FEELS = {
@@ -154,6 +159,22 @@
     hlog(hex(targetId) + ' is held by ' + kind + ' for ' + answer.seconds + ' s, from ' + hex(causerId));
   }
 
+  /*
+    A spell came at a ward (#10535). The engine has stopped what the ward could
+    and let the rest through. The spell that breaks it staggers whoever held it
+    and ends the cast: the hand would go on pouring magicka into a light that
+    stops nothing, and their own game doesn't know the ward broke.
+  */
+  function onWard(holderId, casterId, left) {
+    if (left > 0) { return; }
+    if (isPerson(holderId)) {
+      mp.set(holderId, WARD_PROPERTY, { at: Date.now() });
+      say(holderId, 'Your ward breaks.');
+    }
+    g.__thornswoodBlows.stagger(holderId, casterId, '(ward broken)');
+    hlog('the ward of ' + hex(holderId) + ' broke under a spell of ' + hex(casterId));
+  }
+
   /** What the engine says holds this actor now, or null. */
   function holdOf(id) {
     var until = state.held.get(id);
@@ -210,14 +231,31 @@
       '})();'
     ].join('\n');
   }
-  try {
-    mp.makeProperty(VIEW_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: ownerScript(), updateNeighbor: '' });
-  } catch (e) {
-    hlog('the property ' + VIEW_PROPERTY + " was made already, so its script is the last load's until a restart: " + e);
+  /** Ends the cast in the hands of whoever's ward broke, once for each. */
+  function wardScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value, st = ctx.state;',
+      '    if (!v || !st || st.thornswoodWardAt === v.at) { return; }',
+      '    st.thornswoodWardAt = v.at;',
+      '    ctx.sp.Game.getPlayer().interruptCast();',
+      '  } catch (e) { ctx.sp.printConsole("thornswood ward: " + e); }',
+      '})();'
+    ].join('\n');
   }
+  function makeView(name, script) {
+    try {
+      mp.makeProperty(name, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: script, updateNeighbor: '' });
+    } catch (e) {
+      hlog('the property ' + name + " was made already, so its script is the last load's until a restart: " + e);
+    }
+  }
+  makeView(VIEW_PROPERTY, ownerScript());
+  makeView(WARD_PROPERTY, wardScript());
 
-  g.__thornswoodSpellHolds = { onHold: onHold, isBoss: isBoss, tick: tick, ownerScript: ownerScript, VIEW_PROPERTY: VIEW_PROPERTY };
+  g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, tick: tick,
+    ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
   // The NPC runtime asks all five (npc-server-runtime.ts).
   g.__thornswoodNpcMagic = {
     rangeOf: function () { return 0; },
@@ -236,5 +274,14 @@
 */
 mp.onSpellHold = guard('onSpellHold', function (targetId, causerId, kind, seconds, sourceId) {
   globalThis.__thornswoodSpellHolds.onHold(targetId, causerId, kind, seconds, sourceId);
+});
+
+/*
+  A spell came at somebody who holds a ward (WardHitEvent.h in the fork): who
+  holds it, who cast the spell, the spell, how much of it the ward stopped and
+  how much the ward can still stop. 0 left: it broke.
+*/
+mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped, left) {
+  globalThis.__thornswoodSpellHolds.onWard(holderId, casterId, left);
 });
 // ==== end thornswood spell holds ====

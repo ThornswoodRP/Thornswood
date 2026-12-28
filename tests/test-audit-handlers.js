@@ -82,12 +82,13 @@ function liftThrough(from, anchor, to) {
 // creature a Banish landed on (#9919), and onLockOpened, which the fork added
 // to say who opened a lock and how (#9062), and onSpellHealed and onSpellHold,
 // which skymp 510 and 512 added to say what a spell healed (#10541) and to ask
-// how long one may hold somebody (#10534). onCraftWork and onEquipItemAttempt came with the pin at
+// how long one may hold somebody (#10534), and onWardHit, from skymp 516, for a
+// spell that came at a ward (#10535). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
 const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
                 'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
                 'onSpellHealed', 'onSpellHold', 'onTakeItem',
-                'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
+                'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
 // onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
 const LOOT_EVENT = 'onLootTaken';

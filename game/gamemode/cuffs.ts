@@ -741,6 +741,10 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   frenzy and rally, the seconds and the spell. mp.onSpellHold
                   in the spell holds block writes spellHoldSeconds, how long
                   it lasts, 0 for not at all. What it answers is not read.
+    onWardHit     A spell came at somebody's ward (fork WardHitEvent, #10535):
+                  who holds it, who cast the spell, the spell, how much the
+                  ward stopped and how much it still can, 0 when it broke. It
+                  cannot refuse.
     onReadBook    Reading a book. A spell tome teaches only under the Mage
                   rules (a spell point, the rank, a spell of the rank below),
                   and mp.onReadBook refuses it otherwise, keeping the tome
