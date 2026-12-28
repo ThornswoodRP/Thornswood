@@ -115,6 +115,14 @@ yes('B1 outside Windhelm the wake is Windhelm\'s temple (' + w.row(BRENNA).world
   wokeAt(BRENNA, TEMPLE.windhelm) && w.row(BRENNA).worldOrCellDesc === TEMPLE.windhelm.desc);
 dieAt(BRENNA, { cell: RIFT_ROOM, pos: [0, 0, 0] });
 yes('B2 in a room of the Rift it is Riften\'s (' + w.row(BRENNA).worldOrCellDesc + ')', wokeAt(BRENNA, TEMPLE.riften));
+// Falkreath has no temple but does have a Hall of the Dead. Until 27 Dec 2026
+// data.json left it out, and all 18 deaths in Falkreath Hold in Main's log
+// woke in Whiterun (#10246).
+const FALKREATH = DATA.destinations.falkreath.hallOfTheDead;
+dieAt(BRENNA, { cell: '3c:Skyrim.esm', pos: [-29417, -87534, 0] });
+yes('B3 in Falkreath\'s streets it is Falkreath\'s Hall of the Dead (' + w.row(BRENNA).worldOrCellDesc + ')', wokeAt(BRENNA, FALKREATH));
+dieAt(BRENNA, { cell: '15268:Skyrim.esm', pos: [0, 0, 0] });
+yes('B4 and in a cave of Falkreath Hold, Haemar\'s (' + w.row(BRENNA).worldOrCellDesc + ')', wokeAt(BRENNA, FALKREATH));
 
 // ----------------------------------------------------------- C. Solstheim --
 dieAt(BRENNA, { cell: SOLSTHEIM, pos: [NETCH.door[0] + 200, NETCH.door[1] + 200, 0] });

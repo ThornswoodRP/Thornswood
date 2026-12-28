@@ -37,6 +37,7 @@ or the build check goes red.
 - [Concentus, SharpSRTP and BouncyCastle, inside the launcher](#concentus-sharpsrtp-and-bouncycastle-inside-the-launcher)
 - [NLayer, inside the launcher](#nlayer-inside-the-launcher)
 - [The voice's HRTF panner and its impulse responses, inside the launcher](#the-voices-hrtf-panner-and-its-impulse-responses-inside-the-launcher)
+- [The voice as words engine, downloaded by the launcher](#the-voice-as-words-engine-downloaded-by-the-launcher)
 - [zlib 1.3, translated into C# inside the launcher](#zlib-13-translated-into-c-inside-the-launcher)
 - [The SkyMP client runtime, built from the fork](#the-skymp-client-runtime-built-from-the-fork)
 - [From upstream SkyMP, not built here](#from-upstream-skymp-not-built-here)
@@ -109,7 +110,9 @@ the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
 everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
 `launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
 an animated WebP made from `site/public/banner.mp4`), `app.ico`,
-`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
+`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `words-build.json`, the
+record of the files the voice as words engine is downloaded as ("The voice as
+words engine, downloaded by the launcher", below), `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
 menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
@@ -377,6 +380,28 @@ the credits page and the installed text give. IRCAM's own page
 quote them. Every text is reproduced in full at the end of this file and on
 the public credits page, and goes with the install as
 `Chromium-HRTF-LICENSE.txt` and `IRCAM-Listen-HRTF.txt`.
+
+## The voice as words engine, downloaded by the launcher
+
+The words over somebody's head when they talk are made on their own PC by
+whisper.cpp (#7844). None of it is in the installer or in `Thornswood.exe`.
+The first time somebody holds the talk key with their voice as words on, the
+launcher downloads the files `records\words-build.json` lists from this
+repository's Release `words-122a737cc0e3`, holds each to its size and sha256,
+and keeps them in `Profile\Words` (`launcher\app\VoiceWordsEngine.cs`).
+`.github\workflows\words.yml` builds that Release from what
+`launcher\words\upstream.json` pins.
+
+| What | Version | Licence | Which files | Its notice in the download |
+|---|---|---|---|---|
+| whisper.cpp and ggml, by Georgi Gerganov and the ggml authors, https://github.com/ggml-org/whisper.cpp | 1.9.6, commit `96ec4d9823e9d0211944172da35f9f29134af990` | MIT | every DLL in `thornswood-words.zip`; `thornswood-words.dll` is Thornswood's own way into them (`launcher\words\thornswood-words.c`) | `whisper.cpp-MIT.txt` |
+| FUTO's English base model for short audio (ACFT), https://huggingface.co/futo-org/acft-whisper-base.en | commit `cf5dc919c1511a194dbdd3577e770dbaaf07e470` | Apache-2.0 | `ggml-base.en-acft-q8_0.bin`, as FUTO publishes it, sha256 `e9b4b7b81b8a28769e8aa9962aa39bb9f21b622cf6a63982e93f065ed5caf1c8` | `whisper-model-FUTO-Apache-2.0.txt` and `whisper-model-card.md` |
+| OpenAI's Whisper, the model FUTO's is fine-tuned from, https://github.com/openai/whisper | the base English model | MIT | the same file | `whisper-model-OpenAI-MIT.txt` |
+
+Each licence asks for its text to go with every copy. The texts are
+`words-licences.zip` on the same Release. The launcher downloads it with the
+engine, unpacks it into the `licences` folder beside the engine, and uses no
+engine that has no such folder.
 
 ## zlib 1.3, translated into C# inside the launcher
 
@@ -1375,7 +1400,9 @@ says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
 way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
 the sliders Papyrus adds other than Height (#7087), and with each color slider
-in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+in one category (#8018, #9531). Its list of extra face sliders, `human.ini` in
+the same archive, is made the same way without the lines that name no shape
+and the one that is there twice (#10406). `$ShipMadeFromMods` keeps both out of
 packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own

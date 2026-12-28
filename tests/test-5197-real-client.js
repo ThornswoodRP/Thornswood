@@ -33,9 +33,8 @@
 //   - a game that sits -StallMinutes without taking the run is looked at
 //     (stacks and wait chains with the run, a dump beside it) and the run
 //     ends as stalled (#8888), and the stall helper's native offsets match;
-//   - an install on main is put on dev for the run as the launcher's Server
-//     card does, Play waits for dev's launcher, and the channel goes back
-//     after, byte for byte (on a config.json in the system's temp folder);
+//   - the run needs a Dev install of its own and changes no install's
+//     channel (#9863), and Play waits for dev's launcher;
 //   - -Publish puts the run on a draft Release of its own, since a build's
 //     Release is immutable once published, and writes nothing on the Dev
 //     Deployment, whose statuses only the box writes (#9864);
@@ -524,20 +523,24 @@ const creation = {};
       // the run makes it again in an empty slot, after looking for it by
       // name, and with none empty it fails naming the slots; it never falls
       // back to a taken slot.
-      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+      // creation-options.json makes a new character of its own every time and
+      // forgets it at the end; tests/test-9531-creation-options.js runs its
+      // steps at the choice page and holds whose character they touch.
+      const ownOnly = n === 'creation-options.json';
+      if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
             return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
-          }));
+          })); }
       // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
       // character. It still takes only one made with the name box's default,
       // Adventurer and a number, after the name and the empty slot, so it
       // never joins as a character somebody named.
-      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+      if (!ownOnly) { yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
           picks.length > 0 && picks.every(function (s) {
             const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
             return byEmpty >= 0 && byDefault > byEmpty;
-          }));
+          })); }
       yes(n + ': an empty slot is drawn with the class empty',
           /\(c \? '' : ' empty'\)/.test(sel));
     }
@@ -566,7 +569,9 @@ const creation = {};
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        // A look step reads the finished face and a shot takes it, moving nothing.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
             face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
@@ -606,31 +611,24 @@ const creation = {};
       /if \(-not \$sawGame\) \{[\s\S]{0,200}\$pluginOff = Get-PluginMismatch/.test(RUNNER) && /if \(\$pluginOff\) \{ \$note = /.test(RUNNER));
   yes('the runner presses the launcher\'s Play by its name in MainWindow.axaml',
       /AutomationIdProperty, 'BtnPlay'/.test(RUNNER) && /x:Name="BtnPlay"/.test(read(path.join('launcher', 'app', 'MainWindow.axaml'))));
-  // A launcher from the setup is a Velopack install in %LOCALAPPDATA%\Thornswood,
-  // not <install>\Launcher (15 Nov: the run stopped on "Not there" on One).
+  // The run uses a Dev install of its own (#9863): test-9863-dev-install.ps1
+  // tries its checks on a made-up install. Here, that they read the names and
+  // the port the launcher itself uses.
   const place = read(path.join('launcher', 'app', 'InstallPlace.cs')) || '';
-  yes('the runner finds a Velopack launcher by the record the launcher writes',
-      /"install-root\.txt"/.test(place) && /'install-root\.txt'/.test(RUNNER) &&
-      /Join-Path \$veloHome 'current\\Thornswood\.exe'/.test(RUNNER) && /& \$where MachineData/.test(RUNNER));
-  yes('the runner takes the one install, not the old -DevBuild folder',
-      /\$Root = & \$where Install\b/.test(RUNNER) && !/InstallDev/.test(RUNNER));
-  // An install on main is put on dev for the run and back after it, the way
-  // the launcher's Server card switch sets it (16 Nov: the run refused One,
-  // which Patrick had put on main to play).
+  const checks = read(path.join('scripts', 'dev', 'RealClientInstall.ps1')) || '';
   const cfg = read(path.join('launcher', 'app', 'Config.cs')) || '';
   const dev = read(path.join('launcher', 'app', 'DevBuild.cs')) || '';
-  const setBody = (/public static bool Set\(Config cfg, string channel\)\s*\{([\s\S]*?)\n        \}/.exec(dev) || [])[1] || '';
-  const fields = (/\$channelFields = @\(([^)]*)\)/.exec(RUNNER) || [])[1] || '';
+  yes('the Dev install\'s launcher is told by the record the launcher writes',
+      /"install-root\.txt"/.test(place) && /Join-Path \$launcherHome 'install-root\.txt'/.test(checks) &&
+      /Join-Path \$launcherHome 'current\/Thornswood\.exe'/.test(checks));
   ['Channel', 'UpdateBranch', 'ServerPort', 'VoicePort', 'VoiceUrl'].forEach(function (n) {
-    yes('the runner sets ' + n + ' as DevBuild.Set does, a field config.json keeps',
-        new RegExp('cfg\\.' + n + ' = ').test(setBody) && fields.indexOf("'" + n + "'") >= 0 &&
+    yes('the install is told to be dev\'s by ' + n + ', a field config.json keeps',
+        new RegExp('\\$cfg\\.' + n + (n === 'VoiceUrl' ? '\\)\\.Trim\\(\\)' : ' -cne ')).test(checks) &&
         new RegExp('\\[JsonInclude[^\\]]*\\] public string ' + n + '\\b').test(cfg));
   });
-  yes('and with the dev ports DevBuild names',
-      /DevPort = "7787"/.test(dev) && /DevVoicePort = "7789"/.test(dev) &&
-      /ServerPort = '7787'; VoicePort = '7789'/.test(RUNNER));
-  yes('the runner puts the channel back in its finally, only when it changed it',
-      /\} finally \{[\s\S]*if \(\$switched\) \{\s*Set-RunChannel \$leftOn/.test(RUNNER));
+  yes('and by the dev ports DevBuild names', /DevPort = "7787"/.test(dev) && /\$cfg\.ServerPort -cne '7787'/.test(checks) &&
+      /DevVoicePort = "7789"/.test(dev) && /\$cfg\.VoicePort -cne '7789'/.test(checks));
+  yes('the runner changes no install\'s channel', !/Set-RunChannel|\$channelFields|\$cfgFile/.test(RUNNER));
   yes('and presses Play only once the launcher in place is dev\'s',
       /\$ch = Get-InstalledChannel\s*\n\s*if \(\$ch -and \$ch -ne 'dev'\)[\s\S]*?continue[\s\S]*?BtnPlay|\$ch = Get-InstalledChannel\s*\n\s*if \(\$ch -and \$ch -ne 'dev'\)[\s\S]*?continue[\s\S]*?\$btn\.Current\.IsEnabled/.test(RUNNER));
 }
@@ -864,36 +862,6 @@ foreach ($scan in @(1,23,36)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  // The runner's channel functions on a config.json as the launcher writes
-  // it, in a folder of the system's temp: main to dev, and back byte for byte.
-  const cf = RUNNER.indexOf('$cfgFile = Join-Path $Root');
-  const ce = RUNNER.indexOf('$leftOn = Read-ChannelFields');
-  yes('the runner has its channel functions', cf >= 0 && ce > cf);
-  if (ver.status === 0 && cf >= 0 && ce > cf) {
-    const os = require('os');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5197-'));
-    const before = '{"ServerIp":"203.0.113.9","ServerPort":"7777","VoicePort":"7778","VoiceUrl":"https://example.invalid/voice/","UpdateBranch":"main","Theme":"Forge","Channel":"","Note":"a \\"quoted\\" word"}';
-    fs.writeFileSync(path.join(dir, 'config.json'), before);
-    const script = '$ErrorActionPreference = "Stop"\n$Root = ' + JSON.stringify(dir).replace(/"/g, "'") + '\n' +
-      RUNNER.slice(cf, ce) +
-      '$leftOn = Read-ChannelFields\n' +
-      "Set-RunChannel ([ordered]@{ Channel = 'dev'; UpdateBranch = 'dev'; ServerPort = '7787'; VoicePort = '7789'; VoiceUrl = (Get-DevVoiceUrl $leftOn.VoiceUrl) })\n" +
-      "'ON DEV ' + ([IO.File]::ReadAllText($cfgFile))\n" +
-      'Set-RunChannel $leftOn\n' +
-      "'BACK ' + ([IO.File]::ReadAllText($cfgFile))\n";
-    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
-    const out = (r.stdout || '') + (r.stderr || '');
-    const on = (/ON DEV (.*)/.exec(out) || [])[1] || '';
-    let onCfg = null;
-    try { onCfg = JSON.parse(on); } catch (e) { onCfg = null; }
-    yes('on dev, config.json has the five fields as DevBuild.Set gives them',
-        !!onCfg && onCfg.Channel === 'dev' && onCfg.UpdateBranch === 'dev' && onCfg.ServerPort === '7787' &&
-        onCfg.VoicePort === '7789' && onCfg.VoiceUrl === 'https://example.invalid/voice-dev');
-    yes('and every other field as the launcher wrote it', !!onCfg && onCfg.Theme === 'Forge' && onCfg.ServerIp === '203.0.113.9' && onCfg.Note === 'a "quoted" word');
-    yes('put back, config.json is byte for byte what it was', ((/BACK (.*)/.exec(out) || [])[1] || '').trim() === before);
-    if (!onCfg) { console.log(out.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
 }
 
 // A Play the launcher could not start (26 Nov, 10:59 AM on One: "Could not
@@ -941,12 +909,12 @@ foreach ($scan in @(1,23,36)) {
   {
     const guard = RUNNER.indexOf('$container = Get-AppContainerStore');
     const launch = RUNNER.indexOf('$launcher = Start-Process -FilePath $launcherExe');
-    const channel = RUNNER.indexOf('Set-RunChannel ([ordered]');
-    yes('the run looks for an app container before it changes or starts anything, and stops with where runs go instead',
-        guard > 0 && guard < channel && guard < launch &&
+    const reads = RUNNER.indexOf('$dep = Get-RealClientDeployment');
+    yes('the run looks for an app container before it reads or starts anything, and stops with where runs go instead',
+        guard > 0 && guard < reads && guard < launch &&
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
-        /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
+        /Watch-RealClient\.ps1 -Now -Root <Dev install> \[-Steps <file>\] asks it/.test(RUNNER));
     const fnAt = WATCH_TEXT.indexOf('    if ($container) {\n');
     const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n    }\n', fnAt)) : '';
     yes('-Now inside a container writes the request and starts the task, making no run itself',
@@ -2526,7 +2494,12 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
-      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
+      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) &&
+      /\$dep = Get-RealClientDeployment \$Repo \$Deployment\n/.test(RUNNER) && RUNNER.split('$dep = ').length === 2 &&
+      /"deployments\/\$Id"/.test(read(path.join('scripts', 'dev', 'RealClientInstall.ps1'))));
+  yes('the Dev install asked for goes with the request to the task\'s run, and on to the runner',
+      /\$asked = \[pscustomobject\]@\{ [^}\n]*root = \$Root;/.test(WATCH) && /if \(\$asked\.root\) \{ \$Root = \[string\]\$asked\.root \}/.test(WATCH) &&
+      /if \(\$Root\) \{ \$runArgs \+= @\('-Root', \$Root\) \}/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");

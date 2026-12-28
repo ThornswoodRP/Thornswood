@@ -24,8 +24,8 @@
        ShellScanFix.cs and the real StartupCheck, LogStartTime, SinceStart
        and LogFirstStatus from Shell.cs, with a stand-in window and the server
        stubbed. Twice: a server that never answers until the harness lets it
-       time out, and one that refuses at once. Each time the window is shown
-       before the server is asked, the server is never asked from the
+       time out, and one that refuses once the first frame is handled. Each
+       time the window is shown before the server is asked, the server is never asked from the
        window's thread, the first frame is handled while the server still
        has not answered, the failure is said and the start goes on to its
        status, and the window line and the first status line are each
@@ -231,13 +231,21 @@ namespace Thornswood
     public static class Velo { public static bool Restarted; }
     public static class Updater { public static string Version = "9.9.9"; }
 
-    /// <summary>The game server, stubbed: it never answers until let go, or it refuses at once.</summary>
+    /// <summary>The game server, stubbed: it never answers until let go, or it refuses once the first frame is handled.</summary>
     public static class Verify
     {
         public static List<Issue> Run(Config c)
         {
             Model.Say("server asked" + (Dispatcher.UIThread.CheckAccess() ? " on the window's thread" : ""));
-            if (Model.Mode == "refuses") throw new IOException("No connection could be made because the target machine actively refused it.");
+            if (Model.Mode == "refuses")
+            {
+                // The refusal comes once the first frame is handled. Before
+                // that the two threads would race, and a refusal that won
+                // would be said inside the frame, as it may be in the launcher.
+                // A window's thread that waits on the server never gets there.
+                if (!Model.Handled.Wait(3000)) Model.Say("server refused with the first frame not handled");
+                throw new IOException("No connection could be made because the target machine actively refused it.");
+            }
             bool let = Model.Answer.Wait(3000);
             Model.Say("server timed out" + (let ? "" : " (never let go by the harness)"));
             throw new TimeoutException("The server did not answer in time.");
@@ -247,12 +255,12 @@ namespace Thornswood
     public static class Model
     {
         public static string Mode;
-        public static ManualResetEventSlim Answer;
+        public static ManualResetEventSlim Answer, Handled;
         static readonly List<string> said = new List<string>();
         public static void Say(string s) { lock (said) said.Add(s); }
         public static bool Has(string start) { lock (said) { foreach (string s in said) if (s.StartsWith(start, StringComparison.Ordinal)) return true; } return false; }
         public static string[] All() { lock (said) return said.ToArray(); }
-        public static void Reset(string mode) { Mode = mode; Answer = new ManualResetEventSlim(false); lock (said) said.Clear(); }
+        public static void Reset(string mode) { Mode = mode; Answer = new ManualResetEventSlim(false); Handled = new ManualResetEventSlim(false); lock (said) said.Clear(); }
     }
 
     public static class Harness
@@ -332,6 +340,7 @@ namespace Thornswood
                     else if (step == "RunScan") RunScan();
                 }
                 Model.Say("first frame handled");
+                Model.Handled.Set();
                 PumpUntil(delegate { return Model.Has("server asked"); }, 3000);
                 Model.Say("harness lets the server time out");
                 Model.Answer.Set();

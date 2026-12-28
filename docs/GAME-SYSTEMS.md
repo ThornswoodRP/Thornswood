@@ -237,6 +237,9 @@ are on the school pages above.
 [The Thalmor](systems/thalmor.md). A hostile life, not a profession.
 Patrols on the roads. No coin from them.
 
+[World events](systems/world-events.md). The undead uprising and the six
+held cities, each off until an admin switches it on in Staff World.
+
 [The Imperial Embassy](systems/embassy.md). One house in Solitude.
 20 on the roll, 6 of them armed, and only inside the walls.
 
