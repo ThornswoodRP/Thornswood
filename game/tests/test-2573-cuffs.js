@@ -676,40 +676,16 @@ yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, 
     /!cuffs\.isCuffed\(them\.id\)\) \{\s*if \(cuffing < 0\) \{ cuffing = cuffs\.mayCuff\(me\.id, me\.pid\) \? 1 : 0; \}\s*if \(cuffing\) \{ w\[them\.id\.toString\(16\)\]\.cu = 1; \}/.test(gm));
 }
 
-// What the server holds off, as the front plugin reads it (#2620). The
-// controls watchdog and the stuck rescue are gone, so nothing in the plugin
-// switches fighting back on; the cuffs' own script keeps it off while bound,
-// and the input line names it as held rather than off.
+// What the cuffs' own script keeps off while somebody is bound, by name, for
+// the talking idle, which never plays over it.
 const front = fs.readFileSync(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(String.fromCharCode(13)).join('');
 function frontSlice(a, b) { const i = front.indexOf(a); const j = i < 0 ? -1 : front.indexOf(b, i); return (i >= 0 && j >= 0) ? front.slice(i, j + b.length) : null; }
-const controlsBlock = frontSlice('  const CONTROLS = [', '  function pulseControls() {');
-const pulseControlsSrc = frontSlice('  function pulseControls() {', '\n  }\n');
-yes('the front plugin reads what the server holds off', !!controlsBlock && controlsBlock.indexOf('function heldOff()') >= 0 && !!pulseControlsSrc);
-if (controlsBlock && pulseControlsSrc) {
-  const calls = [];
-  const flags = { fighting: true };
-  const Game = {
-    enablePlayerControls: function () { calls.push([].slice.call(arguments)); },
-    getPlayer: function () { return { getParentCell: () => null, isWeaponDrawn: () => false }; },
-    disablePlayerControls: function (move, fight) { if (fight) flags.fighting = false; }
-  };
-  [['movement', 'isMovementControlsEnabled'], ['fighting', 'isFightingControlsEnabled'], ['camera', 'isCamSwitchControlsEnabled'],
-   ['looking', 'isLookingControlsEnabled'], ['sneaking', 'isSneakingControlsEnabled'], ['menus', 'isMenuControlsEnabled'],
-   ['activate', 'isActivateControlsEnabled'], ['journal', 'isJournalControlsEnabled']].forEach(function (p) {
-    Game[p[1]] = function () { return flags[p[0]] !== false; };
-  });
-  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Game: Game };
-  const H = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + controlsBlock.replace('  function pulseControls() {', '') + pulseControlsSrc +
-    '\nreturn { heldOff: heldOff, line: pulseControls };')(fsp, { now: function () { return 1000; } });
-  yes('nothing held: nothing named', H.heldOff().length === 0 && H.line() === ', controls on');
-  fsp.Debug = { sendAnimationEvent() {} };
-  if (C) new Function('ctx', C.ownerScript())({ sp: fsp, state: {}, value: { bound: true, at: 1 } });
-  yes('first cuffs write an object that the talking idle can read', typeof fsp.storage.thornswoodControlsHeld === 'object');
-  yes('cuffed: fighting is named', H.heldOff().join() === 'fighting');
-  yes('...and the input line names it as held, not as off (' + H.line() + ')', H.line() === ', controls on, held [fighting]');
-  flags.camera = false;
-  yes('...while anything else off is still named as off (' + H.line() + ')', H.line() === ', controls off [camera], held [fighting]');
-  yes('...and nothing switched any control on', calls.length === 0);
+if (C) {
+  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Debug: { sendAnimationEvent() {} },
+    Game: { getPlayer: () => ({ getParentCell: () => null, isWeaponDrawn: () => false }), disablePlayerControls() {}, enablePlayerControls() {} } };
+  new Function('ctx', C.ownerScript())({ sp: fsp, state: {}, value: { bound: true, at: 1 } });
+  const held = fsp.storage.thornswoodControlsHeld;
+  yes('first cuffs write an object that names fighting as held', !!held && typeof held === 'object' && !!held.fighting);
 }
 {
   const look = require('../../tests/fixtures/look-actions')(front);

@@ -69,6 +69,7 @@ Each page is one task. A first day reads them in this order; a later day opens t
   - [What this is](docs/guide/rules.md#what-this-is)
   - [Words](docs/guide/rules.md#words)
   - [Fix the cause, no band-aids](docs/guide/rules.md#fix-the-cause-no-band-aids)
+  - [Temporary tests and logs](docs/guide/rules.md#temporary-tests-and-logs)
   - [Buttons, not chat commands](docs/guide/rules.md#buttons-not-chat-commands)
 - [The board, issues and test tasks](docs/guide/the-board.md)
   - [Everything we need to do goes on the board](docs/guide/the-board.md#everything-we-need-to-do-goes-on-the-board)

@@ -308,7 +308,7 @@ if (block) {
       tested; this file has now made that mistake once and test-hud.js twice.
     */
     const from = FRONT.indexOf('const FIRE_BASES');
-    const to = FRONT.indexOf('   * Jump and sprint.', from);
+    const to = FRONT.indexOf('  }));', FRONT.indexOf("guard('place'", from));
     const where = (from >= 0 && to > from) ? FRONT.slice(from, to) : '';
     yes('the place block is findable in the plugin', !!where);
     // The words are what placeKind answers (#4653).
@@ -1141,8 +1141,6 @@ if (block) {
       // #2302: no guessed slack under the feet; placed water is read instead.
       yes('and the cell plane counts only above the feet (#2302)',
           !/FEET_SLACK/.test(FRONT) && /deep > 0 && deep < WADE_DEEP/.test(FRONT));
-      yes('and the heartbeat names when placed water decided wading',
-          /wading in placed water/.test(FRONT));
       // And the water class only ever applies to somebody in the water.
       {
         const icy2 = Object.keys(WATERS.items).filter(function (d) { return WATERS.items[d] === 'ice'; })[0];

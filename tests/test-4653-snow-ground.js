@@ -29,8 +29,8 @@ const from = front.indexOf('const SNOW_GROUND');
 const to = front.indexOf('\n  }\n', front.indexOf('function placeKind(')) + 4;
 let make = null;
 try {
-  make = new Function('sp', front.slice(from, to) +
-    '\nreturn { groundUnder: groundUnder, placeKind: placeKind, why: () => groundWhy };');
+  make = new Function('sp', 'log', front.slice(from, to) +
+    '\nreturn { groundUnder: groundUnder, placeKind: placeKind };');
 } catch (e) { make = null; }
 yes('G0 the ground read and the place word can be read on their own', !!make && from >= 0 && to > from);
 
@@ -45,7 +45,8 @@ if (make) {
         return answer;
       }
     };
-    return { w: make(sp), asked };
+    const why = [];
+    return { w: make(sp, (line) => why.push(line)), asked, why };
   }
   const snow = game('Snow');
   yes('G1 the ground is the land material at the feet, from Papyrus Extender',
@@ -53,11 +54,7 @@ if (make) {
       JSON.stringify(snow.asked) === JSON.stringify([['PO3_SKSEFunctions', 'GetLandMaterialType', undefined, 100, 200, 300]]));
   const broken = game(new Error('no such function'));
   yes('G2 a read that throws gives no ground and says why',
-      broken.w.groundUnder(0, 0, 0) === '' && /GetLandMaterialType threw: no such function/.test(broken.w.why()));
-  yes('G2 and a read that works again clears it', (() => {
-    const g = game('Dirt'); g.w.groundUnder(0, 0, 0); return g.w.why() === '';
-  })());
-
+      broken.w.groundUnder(0, 0, 0) === '' && broken.w.groundUnder(0, 0, 0) === '' && broken.why.join() === 'place: the ground could not be read: no such function');
   const kind = snow.w.placeKind;
   const CLEAR = 0, RAIN = 2, SNOWING = 3;
   yes('P1 snow on the ground on a clear day is the snow place', kind({ ground: 'Snow', sky: CLEAR }) === 'snow');
@@ -77,7 +74,6 @@ yes('P5 the place tick asks the ground only outdoors and out of the water, and t
     /const ground = \(swimming \|\| wading \|\| indoors\) \? '' : groundUnder\(px, py, pz\);/.test(tick) &&
     /placeKind\(\{ swimming: swimming, wading: wading, indoors: indoors, ground: ground, sky: sky \}\)/.test(tick) &&
     !/sky === 3\) \{ kind = 'snow'/.test(front));
-yes('P6 the heartbeat names the ground and any read that threw', /'  \[ground ' \+ \(ground \|\| 'not read'\) \+ \(groundWhy/.test(tick));
 
 const page = fs.readFileSync(path.join(ROOT, 'docs', 'systems', 'temperature.md'), 'utf8');
 yes('D1 the cold page names snow on the ground as the place', /\| Snow on the ground \| 16 \|/.test(page) && /#4653/.test(page));

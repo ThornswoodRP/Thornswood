@@ -32,7 +32,7 @@ let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
 
 const from = FRONT.indexOf('  function logOwnerOutfitChecks() {');
-const to = FRONT.indexOf("  let lastOwnerOutfitNote = '';");
+const to = FRONT.indexOf('  // END TEMPORARY #10723', from);
 yes('0 the outfit check block is in the front plugin', from > 0 && to > from);
 const block = FRONT.slice(from, to);
 

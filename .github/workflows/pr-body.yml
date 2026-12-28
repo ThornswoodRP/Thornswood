@@ -47,6 +47,14 @@
 # queue one whose merge commit does: main's push workflows, the release first,
 # would not start for it. scripts/dev/Skip-Words.js says why and reads them.
 #
+# WHAT WAS PUT IN FOR A WHILE (#10723). The same job fails a pull request that
+# finishes an issue and leaves a test or a log line in that was put in to find
+# it, and one that adds a log line and does not say why it stays.
+# scripts/dev/Check-Temporary.js says how both are written down. It reads what
+# the change adds against the commit it goes on, so the checkout holds two.
+# Pull requests from before the rule, under 10760, are not asked about their
+# log lines.
+#
 # A PULL REQUEST THE WORKFLOW TOKEN OPENED (plan part 8). engine-pin.yml opens
 # and updates engine-pin/next's pull request with the run's own token, which
 # starts no pull_request run, so it starts this one by name on the branch
@@ -76,10 +84,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
           sparse-checkout: |
             /tools/ReleaseNotes/
             /site/public/news-*
-            /scripts/dev/Skip-Words.js
+            /game/plugins/
+            /game/gamemode/
+            /game/ui/
+            /launcher/app/
+            /voice/
+            /bot/
+            /site/
+            !/site/public/
+            /site/public/news-*
+            /scripts/
+            /deploy/
+            /installer/
+            /tools/
           sparse-checkout-cone-mode: false
       - name: Check that the merge starts its workflows
         env:
@@ -90,6 +111,14 @@ jobs:
           QUEUED: ${{ github.event_name == 'merge_group' }}
           QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}
         run: node scripts/dev/Skip-Words.js
+      - name: Check that no solved test or new log line stays
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+          HEAD_REF: ${{ github.ref_name }}
+        run: node scripts/dev/Check-Temporary.js --pr --from 10760
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:

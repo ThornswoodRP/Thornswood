@@ -5388,28 +5388,6 @@
   }
 
   /*
-    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
-    board fees that were rows in the drop boxes go to the coffers, where they
-    are put now.
-  */
-  function moveCourtGold() {
-    var moved = 0;
-    Object.keys(dropbox).forEach(function (hold) {
-      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
-      var d = dropboxOf(hold);
-      d.items = d.items.filter(function (it) {
-        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
-        var c = courtOf(hold), gold = Number(it.count) || 0;
-        c.total += gold;
-        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
-        moved += gold;
-        return false;
-      });
-    });
-    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
-  }
-
-  /*
     Trade ship cargo nobody collected (#511, Patrick 22 Oct 2026: B). After
     the staff list's days at the dock it comes off the ship into this hold's
     box under the recipient's name, put in by the ship rather than a person,
@@ -11506,6 +11484,7 @@
     A jail somebody holds without being its Steward stays theirs until it
     lapses or is evicted, as a palace's claim did (#5969).
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function claimRulesOnce() {
     if (steps.claimRules) { return; }
     var ended = [];
@@ -11533,6 +11512,7 @@
     ended.forEach(claimEnded);
     pushAll();
   }
+  // END ONE-TIME #10723
 
   /*
     The container this press or look is about, and whether it may be
@@ -13160,7 +13140,6 @@
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
-  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {

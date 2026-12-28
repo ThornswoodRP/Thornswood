@@ -2371,21 +2371,12 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }
-// The second spell of mining needs a seam the first did not empty: a face
+// Farming needs a crop the step before did not empty: a face
 // step with "other" passes over every reference a face step stood before.
 {
   yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
       /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
       /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
-  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
-  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
-  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
-      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
-      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
-  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
-  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
 }
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });
