@@ -97,6 +97,11 @@ $tc = @(RowOf 'The Common Clothes and Armors outfits*')
 Yes '  Common Clothes and Armors has a row naming Nexus 83980 and 21305, on the authors'' word' ($tc.Count -eq 1 -and $tc[0].source -like '*83980*' -and $tc[0].source -like '*21305*' -and $tc[0].status -eq 'agreed-not-written')
 $ex = @(RowOf 'The More Craftable Equipment outfits*')
 Yes '  More Craftable Equipment has a row with its licence (Nexus 44666, CC BY-NC-SA 4.0) and its credit' ($ex.Count -eq 1 -and $ex[0].source -like '*44666*' -and $ex[0].licence -like '*Attribution-NonCommercial-ShareAlike 4.0*' -and $ex[0].attribution -like '*Parapets*')
+# The 122 of these files releases name are not the ship root's (#10680): they
+# have the bytes they had before 15 Dec, from another machine.
+Yes '  both rows say the files released today are the older ones, not the ship root''s (#10680)' (@($tc[0], $ex[0] | Where-Object { $_.published -like '*no ship root build of them has gone out*' -and $_.evidence -like '*build-1.3.159*' }).Count -eq 2)
+Yes '  Common Clothes and Armors names the mod the collection installs, Nexus 5063' ($tc[0].source -like '*Nexus SE 5063*')
+Yes '  and More Craftable Equipment is not cleared: its licence cannot cover Bethesda''s part' ($ex[0].status -eq 'owner-decision' -and $ex[0].creator -like '*Bethesda*' -and $ex[0].licence -like '*cannot cover Bethesda''s part*')
 $ia = @(RowOf 'The Immersive Armours outfits*')
 Yes '  Immersive Armours has a row naming Hothtrooper44 and Jeir, on the authors'' word' ($ia.Count -eq 1 -and $ia[0].creator -like '*Hothtrooper44*' -and $ia[0].creator -like '*Jeir*' -and $ia[0].status -eq 'agreed-not-written')
 $vn = @(RowOf "The refits of Skyrim's own armour and clothes*")

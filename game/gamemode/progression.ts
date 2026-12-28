@@ -166,7 +166,7 @@
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
@@ -816,6 +816,12 @@
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
+        lethalaim          an arrow or a bolt ignores half the armour it hits
+      everybody is no perk. Each kind of weapon is good at one thing in
+      anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
+      critically 20 times in a hundred more often, a mace and a warhammer
+      ignore a quarter of the armour. An axe leaves enemies bleeding
+      (combat-blows.ts), and a dagger stays the sneak attack's weapon.
     */
     /*
       HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
@@ -839,6 +845,8 @@
     spellLengthPerPoint: 0.05,
 
     hitMods: {
+      everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
+      lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
@@ -2670,12 +2678,11 @@
 
   /**
     The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
-    reads as nothing changed.
+    the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
-    var out = {};
+    var out = Object.assign({}, TUNING.hitMods.everybody);
     var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
     var held = perks(s);

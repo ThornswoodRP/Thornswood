@@ -104,7 +104,8 @@
       var a = all[i];
       var rec = null;
       try { rec = H.read(a); } catch (e) { rec = null; }
-      if (!rec || !rec.down) { continue; }
+      // A brawl is no question for staff: who is knocked out gets up alone.
+      if (!rec || !rec.down || rec.down.ko) { continue; }
       var pid = profileOf(a);
       if (!pid) { continue; }
       out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),

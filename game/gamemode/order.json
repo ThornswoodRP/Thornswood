@@ -58,6 +58,7 @@
     "first-steps.ts",
     "skill-perks.ts",
     "warrior-maneuvers.ts",
+    "combat-blows.ts",
     "werewolf-wounds.ts",
     "spell-tomes.ts",
     "college.ts",
@@ -132,7 +133,7 @@
     "staff-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts",
-    "world-events.ts",
-    "property-start.ts"
+    "property-start.ts",
+    "world-events.ts"
   ]
 }
