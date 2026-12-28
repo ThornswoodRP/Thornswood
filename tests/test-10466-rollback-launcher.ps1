@@ -7,32 +7,50 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $repo=Split-Path -Parent $PSScriptRoot
+$pass=0;$fail=0;$ran=@{}
+function Yes($n,[bool]$ok){$script:ran[$ending]++;if($ok){$script:pass++;Write-Host "PASS  ${ending}: $n"}else{$script:fail++;Write-Host "FAIL  ${ending}: $n"}}
+function Why([scriptblock]$a){try{$null=& $a;return ''}catch{return $_.Exception.Message}}
+function Read-Text([string]$text){
+ $tokens=$null;$parseErrors=$null
+ $tree=[Management.Automation.Language.Parser]::ParseInput($text,[ref]$tokens,[ref]$parseErrors)
+ if($parseErrors.Count){throw 'A switch script''s text does not parse.'}
+ return $tree
+}
+function Read-Script($name){
+ $text=[IO.File]::ReadAllText((Join-Path $repo ('scripts/turn/'+$name))).Replace("`r`n","`n")
+ return Read-Text $(if($ending -ceq 'CRLF'){$text.Replace("`n","`r`n")}else{$text})
+}
+function Get-Exits([string]$text){(Read-Text $text).FindAll({param($node)$node -is [Management.Automation.Language.ExitStatementAst]},$true)}
+# exit would end this harness with code 0, so each one is return here, found by
+# the parser and not by how its line ends.
+function New-Run([string]$text){
+ foreach($found in @(Get-Exits $text | Sort-Object {$_.Extent.StartOffset} -Descending)){
+  $text=$text.Remove($found.Extent.StartOffset,$found.Extent.EndOffset-$found.Extent.StartOffset).Insert($found.Extent.StartOffset,'return')
+ }
+ if(@(Get-Exits $text).Count){throw "${ending}: an exit is still in a switch script's text, and it would end this harness early."}
+ return [scriptblock]::Create($text)
+}
+
+# Git checks a .ps1 file out with CRLF on Windows and LF on Linux, so every
+# check runs over the scripts' text both ways, on either machine. The files are
+# loaded again each time because the checks below stand in for some of them.
+foreach($ending in 'LF','CRLF'){
 . (Join-Path $repo 'scripts/turn/PionHost.ps1')
 . (Join-Path $repo 'scripts/deploy/ServiceAccount.ps1')
 . (Join-Path $repo 'scripts/vps/ServerHold.ps1')
-$pass=0;$fail=0
-function Yes($n,[bool]$ok){if($ok){$script:pass++;Write-Host "PASS  $n"}else{$script:fail++;Write-Host "FAIL  $n"}}
-function Why([scriptblock]$a){try{$null=& $a;return ''}catch{return $_.Exception.Message}}
-function Read-Script($name){
- $tokens=$null;$parseErrors=$null
- $tree=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo ('scripts/turn/'+$name)),[ref]$tokens,[ref]$parseErrors)
- if($parseErrors.Count){throw ($name+' does not parse.')}
- return $tree
-}
 $mainTree=Read-Script 'Switch-MainTurnRelay.ps1'
 $devTree=Read-Script 'Switch-DevTurnRelay.ps1'
 foreach($tree in $mainTree,$devTree){
  foreach($f in $tree.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst]},$false)){. ([scriptblock]::Create($f.Extent.Text))}
 }
-# Main: from the receipt to the end of the script. Dev: the Rollback step, whose
-# exit would end this harness, so it is return here.
+# Main: from the receipt to the end of the script. Dev: the Rollback step.
 $lines=@($mainTree.EndBlock.Statements);$first=-1
 for($i=0;$i -lt $lines.Count;$i++){if($lines[$i].Extent.Text -ceq '$receipt = $null'){$first=$i}}
 if($first -lt 0){throw 'The receipt lines were not found in Switch-MainTurnRelay.ps1.'}
-$mainRun=[scriptblock]::Create((($lines[$first..($lines.Count-1)] | ForEach-Object {$_.Extent.Text}) -join "`n"))
+$mainRun=New-Run (($lines[$first..($lines.Count-1)] | ForEach-Object {$_.Extent.Text}) -join "`n")
 $step=@($devTree.EndBlock.Statements | Where-Object {$_.Extent.Text.StartsWith('if($Step -eq ''Rollback'')')})
 if($step.Count -ne 1){throw 'The Rollback step was not found in Switch-DevTurnRelay.ps1.'}
-$devRun=[scriptblock]::Create(($step[0].Extent.Text -creplace '(?m)^ exit$',' return'))
+$devRun=New-Run $step[0].Extent.Text
 
 $scratch=Join-Path ([IO.Path]::GetTempPath()) ('tw-10466-'+[guid]::NewGuid().ToString('n'))
 try{
@@ -174,4 +192,7 @@ try{
  if([IO.Path]::GetFileName($scratch) -cnotmatch '^tw-10466-[a-f0-9]{32}$'){throw 'Unexpected scratch folder.'}
  if(Test-Path -LiteralPath $scratch){Remove-Item -LiteralPath $scratch -Recurse -Force}
 }
+}
+$ending='both'
+Yes ('every check ran with each line ending ('+$ran['LF']+' and '+$ran['CRLF']+')') ($ran['LF'] -gt 0 -and $ran['LF'] -eq $ran['CRLF'])
 Write-Host "$pass passed, $fail failed";if($fail){exit 1}
