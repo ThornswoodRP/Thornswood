@@ -21,7 +21,15 @@ that always run, run on its shares under the trace; every other
 harness read nothing that changed, so it keeps its entry from that map
 (`Affected-Harnesses.js compose`). A change that reaches the whole gate
 keeps no map in the queue: gate-map.yml traces again after it.
-`Gate-Map.ps1 -Fetch` reads the newer of the two. Given a map, the queue's
+The nightly trace stays in `gate-map-parts` until the Windows and Linux
+runs have been compared (#10805). Only that comparison publishes the map
+with its file tree, platform decisions and `latest.json`. A cancelled
+comparison leaves the previous map in use. A queue build needs those
+decisions from its base map before it can publish a new one.
+
+`Gate-Map.ps1 -Fetch` reads the newest complete map from either source.
+It skips an older run's incomplete archive or a comparison for a different
+commit and tries the next candidate. Given a map, the queue's
 run then runs only what its change reaches, each on its own platform under
 the trace, and `Tested-Tree.js` counts that as main's whole gate for the
 queue's run alone: every other harness passed on the map's tree and reads nothing the
