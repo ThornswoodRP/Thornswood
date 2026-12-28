@@ -1040,7 +1040,7 @@
       var ownMake = function (id) { return Number(id) >= 0xff000000; };
       if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
       if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }

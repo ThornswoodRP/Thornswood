@@ -49,6 +49,29 @@ it: a Nord takes half of a frost enchantment. Frost also takes stamina, two
 for each point of health, and shock takes magicka, half a point for each. A
 bash lands no enchantment.
 
+### Its charge
+
+An enchanted weapon runs out, by Skyrim's own numbers. Each hit that lands the
+enchantment takes its cost off the charge, and with too little left it is a
+plain weapon until it is filled again. A sword holding 500 lasts about 95 hits
+with the weakest fire on it. The stronger the enchantment, the more each hit
+costs. A few weapons of legend, Mehrunes' Razor and Keening among them, never
+run out.
+
+Anybody fills it again: open the inventory, pick the weapon and use a filled
+soul gem from the pack on it. No rank is needed.
+
+| Soul | Charge it puts back |
+| --- | --- |
+| Petty | 250 |
+| Lesser | 500 |
+| Common | 1,000 |
+| Greater | 2,000 |
+| Grand | 3,000 |
+
+The gem is gone afterwards. Azura's Star and the Black Star are only emptied.
+An enemy's weapon does not run out while they fight with it.
+
 ## On armour and clothing
 
 Wardweaver.
