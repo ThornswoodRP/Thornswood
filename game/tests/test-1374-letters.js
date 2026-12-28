@@ -129,6 +129,7 @@ function world() {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
     },
     mp: PACK_FIRST.receipts({
+      getServerSettings: function () { return {}; },
       get: function (id, key) {
         // Everybody added is in the world, for the tick that pays what is owed (#4258).
         if (id === 0 && key === 'onlinePlayers') { return Object.keys(people).map(Number); }

@@ -126,6 +126,7 @@ function world() {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
     },
     mp: PACK_FIRST.receipts({
+      getServerSettings: function () { return {}; },
       get: function (id, key) {
         const p = people[id];
         if (!p) { return undefined; }
