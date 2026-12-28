@@ -10,11 +10,12 @@ namespace Thornswood.DeployAgent;
 /// agent that ended part way, left a folder only a person could put right.
 ///
 /// It holds what was there before and not how far the swap got: the folder
-/// says that. A swap moves each old file into Prev, so an old file that is in
-/// Prev has to come back, one that is not never left or is back already, and
-/// a file that was not there before has to go. PutBack can therefore be cut
-/// short and run again.</summary>
-public sealed record SwapNote(string Prev, string Stage, List<SwapNote.Item> Items)
+/// says that. Prev holds the old files, moved there or copied, so an old file
+/// that is in Prev has to come back, one that is not never left or is back
+/// already, and a file that was not there before has to go. PutBack can
+/// therefore be cut short and run again. Port is the server's own, since its
+/// settings can be one of the files that moved.</summary>
+public sealed record SwapNote(string Prev, string Stage, int Port, List<SwapNote.Item> Items)
 {
     /// <summary>One file or folder of the swap: its place under the server's
     /// folder, its place under Prev, and whether it was there before.</summary>
@@ -24,9 +25,13 @@ public sealed record SwapNote(string Prev, string Stage, List<SwapNote.Item> Ite
 
     static string PathIn(string root) => Path.Join(root, Name);
 
-    /// <summary>Throws IOException or UnauthorizedAccessException when it
-    /// cannot be written: a swap with no note must not start.</summary>
-    public void Write(string root) => Files.WriteWhole(PathIn(root), JsonSerializer.SerializeToUtf8Bytes(this));
+    /// <summary>Throws when it cannot be written, or would not be taken back
+    /// by Read: a swap with no note must not start.</summary>
+    public void Write(string root)
+    {
+        Check(root);
+        Files.WriteWhole(PathIn(root), JsonSerializer.SerializeToUtf8Bytes(this));
+    }
 
     public static void Clear(string root) => File.Delete(PathIn(root));
 
@@ -40,9 +45,25 @@ public sealed record SwapNote(string Prev, string Stage, List<SwapNote.Item> Ite
         try { n = JsonSerializer.Deserialize<SwapNote>(File.ReadAllBytes(PathIn(root))); }
         catch (JsonException e) { throw new InvalidDataException($"{Name} does not read: {e.Message}"); }
         if (n?.Prev == null || n.Stage == null || n.Items == null) throw new InvalidDataException($"{Name} does not say what was swapped");
-        foreach (var p in n.Items.SelectMany(i => new[] { i.At, Path.Join(n.Prev, i.Kept) }).Append(n.Prev).Append(n.Stage))
-            if (!Inside(root, p)) throw new InvalidDataException($"{Name} names {p}, which is not in the server's folder");
+        n.Check(root);
         return n;
+    }
+
+    void Check(string root)
+    {
+        if (Port <= 0) throw new InvalidDataException($"{Name} names no port");
+        if (!Prev.StartsWith(".prev-", StringComparison.Ordinal)) throw new InvalidDataException($"{Name} names {Prev}, which is not a folder a swap keeps");
+        foreach (var p in Items.SelectMany(i => new[] { i.At, Path.Join(Prev, i.Kept) }).Append(Prev).Append(Stage))
+            if (!Inside(root, p)) throw new InvalidDataException($"{Name} names {p}, which is not in the server's folder");
+    }
+
+    /// <summary>Whether another swap or put-back was made after this one: its
+    /// folder has a later stamp. The files are then that one's.</summary>
+    public bool Overtaken(string root)
+    {
+        var mine = Prev[".prev-".Length..];
+        return Directory.EnumerateDirectories(root).Select(d => Path.GetFileName(d)!)
+            .Any(n => new[] { ".prev-", ".undone-" }.Any(k => n.StartsWith(k, StringComparison.Ordinal) && string.CompareOrdinal(n[k.Length..], mine) > 0));
     }
 
     static bool Inside(string root, string rel)

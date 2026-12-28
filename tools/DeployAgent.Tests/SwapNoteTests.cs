@@ -9,7 +9,7 @@ public sealed class SwapNoteTests : IDisposable
 {
     readonly string root = Directory.CreateTempSubdirectory("tw-note-").FullName;
     readonly List<string> said = new();
-    static readonly SwapNote Note = new(".prev-1", ".agent-stage-1",
+    static readonly SwapNote Note = new(".prev-1", ".agent-stage-1", 7787,
         [new("tables", "tables", true), new("a.js", "a.js", true), new("new.js", "new.js", false), new("dist/b.js", "dist/b.js", true)]);
 
     public void Dispose() => Directory.Delete(root, true);
@@ -79,11 +79,32 @@ public sealed class SwapNoteTests : IDisposable
     [Theory]
     [InlineData("{")]
     [InlineData("{}")]
-    [InlineData("{\"Prev\":\".prev-1\",\"Stage\":\".s\",\"Items\":[{\"At\":\"../x\",\"Kept\":\"x\",\"Had\":true}]}")]
-    [InlineData("{\"Prev\":\"..\",\"Stage\":\".s\",\"Items\":[]}")]
+    [InlineData("{\"Prev\":\".prev-1\",\"Stage\":\".s\",\"Port\":7787,\"Items\":[{\"At\":\"../x\",\"Kept\":\"x\",\"Had\":true}]}")]
+    [InlineData("{\"Prev\":\"..\",\"Stage\":\".s\",\"Port\":7787,\"Items\":[]}")]
+    [InlineData("{\"Prev\":\".prev-1\",\"Stage\":\".s\",\"Items\":[]}")]
     public void ANoteThatCannotBeTrustedMovesNothing(string text)
     {
         Put(SwapNote.Name, text);
         Assert.Throws<InvalidDataException>(() => SwapNote.Read(root));
+    }
+
+    [Fact]
+    public void ANoteThatNamesAPlaceOutsideTheFolderIsNotWritten()
+    {
+        Assert.Throws<InvalidDataException>(() => (Note with { Items = [new("../x", "x", true)] }).Write(root));
+        Assert.Null(SwapNote.Read(root));
+    }
+
+    [Fact]
+    public void APutBackThatFailsIsFinishedByTheNextOne()
+    {
+        SwappedAsFarAs(8);
+        // A file where the stage should be: nothing new can be moved out.
+        Put(".agent-stage-1", "in the way");
+        Assert.Contains("not put back", Note.PutBack(root, said.Add));
+        Assert.Contains(said, l => l.Contains("COULD NOT PUT THE OLD a.js BACK"));
+        File.Delete(Path.Join(root, ".agent-stage-1"));
+        Assert.Equal("", Note.PutBack(root, said.Add));
+        IsAsBefore();
     }
 }

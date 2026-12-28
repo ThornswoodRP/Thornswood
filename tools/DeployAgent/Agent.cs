@@ -98,6 +98,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
         if (!BuildTag.IsMatch(tag)) return new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        // A swap that did not end is finished first (#9605): what follows
+        // reads the server's folder, and a try copies it.
+        var half = await srv.FinishSwap($"the deploy agent, {workName}", logf, quote);
+        if (half != "") return new Outcome("error", $"not applied: the last swap on {env} did not end and could not be put back: {half}");
         // A draft is read by its id with the token it is shown to, and only
         // ever tried; anything put in is read by its tag, so it is published.
         var draft = tryOnly is { Draft: > 0 };
@@ -635,6 +639,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (exe != "" && File.Exists(exe + ".old"))
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
+        }
+        // A swap the agent ended in the middle of (#9605).
+        foreach (var (env, srv) in servers)
+        {
+            var quoted = new List<string>();
+            void Logf(string s) => log($"{env}: {s}");
+            var id = $"finish-{DateTime.Now:yyyyMMdd-HHmmss}";
+            var why = await srv.FinishSwap("the deploy agent, as it starts", Logf, Quoter(id, quoted, Logf));
+            KeepQuotes(env, id, quoted, Logf);
+            if (why != "") Logf("THE LAST SWAP DID NOT END AND COULD NOT BE PUT BACK: " + why);
         }
         var state = Path.Combine(cfg.Home, "state");
         if (!Directory.Exists(state)) return;
