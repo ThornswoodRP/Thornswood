@@ -187,10 +187,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
-               // Take the cuffs off (#10365): sent by the look prompt's key
-               // on a cuffed person, never typed, and so deliberately NOT in
-               // PLAYER_WORDS. See takeOff in the cuffs block.
-               '/uncuff',
+               // Cuff and Uncuff (#10365): sent by the look prompt's key on a
+               // person, never typed, and so deliberately NOT in PLAYER_WORDS.
+               // See putOn and takeOff in the cuffs block.
+               '/cuff', '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture

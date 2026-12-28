@@ -64,7 +64,7 @@
     ['Trade', 'Trade'], ['Invite', 'Invite to party'], ['Friend', 'Add friend'], ['Mute', 'Mute'], ['Treat', 'Treat'],
     ['Letter', 'Hand over a letter'], ['Rob', 'Rob'], ['Apprentice', 'Take on as apprentice'], ['Hair', 'Offer hair dye'],
     ['Contract', 'Write a contract'], ['Mold', 'Cut a key from a mold'], ['Sleep', 'Let sleep here'],
-    ['Cuffs', 'Take the cuffs off']
+    ['Cuffs', 'Cuff or uncuff']
   ];
   var THING_KEYS = [
     ['LockKey', 'Claim, lock or pick up'], ['MoldKey', 'Furniture, master keys and repair'],
