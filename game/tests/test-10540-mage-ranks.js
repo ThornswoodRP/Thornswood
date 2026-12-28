@@ -287,7 +287,9 @@ try {
   let col = make();
   const say = function (pid, verb) { return col.provider.command(verb, col.KEY, [].slice.call(arguments, 2).map(String), { pid: pid, actorId: pid * 10 }); };
   const row = function (pid) { return JSON.parse(JSON.stringify(col.provider.row(col.KEY, pid, pid * 10))); };
-  yes('F1 whoever holds the Hall of the Elements is the Archmage, with a page', col.isArchmage(1) && !col.isArchmage(2) && row(1).names === true && row(1).role === 'Archmage' && col.provider.keys(2).length === 0);
+  // The page is a tab of a faction, so it names one the server has.
+  const FACTIONS = JSON.stringify(require('../../bot/factions.json'));
+  yes('F1 whoever holds the Hall of the Elements is the Archmage, with a page', col.isArchmage(1) && !col.isArchmage(2) && row(1).names === true && row(1).role === 'Archmage' && FACTIONS.indexOf(JSON.stringify(row(1).within)) >= 0 && col.provider.keys(2).length === 0);
   yes('F2 nobody else names or invites', /Only the Archmage/.test(say(2, 'invite', 3)) && /Only the Archmage/.test(say(2, 'wizard', 'illusion', 2)));
   near = false;
   yes('F3 they invite somebody beside them', /Stand beside/.test(say(1, 'invite', 2)) && asked.length === 0);

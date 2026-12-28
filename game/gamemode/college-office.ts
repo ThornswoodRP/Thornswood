@@ -165,7 +165,8 @@ function thornswoodCollegeOffice(env) {
     row: function (key, pid, actorId) {
       var a = archmage(), names = !!a && a.pid === pid, online = env.online(), halls = env.halls();
       var on = online.map(function (o) { return o.pid; });
-      var v = { town: 'Winterhold', error: error, role: roleOf(pid), names: names, member: inBook(pid),
+      // within: a tab in that faction's own section of the menu, never a page of its own (Patrick, 28 December 2026).
+      var v = { town: 'Winterhold', within: 'College of Winterhold', error: error, role: roleOf(pid), names: names, member: inBook(pid),
         look: { letter: 'C', sigil: 'book', colours: ['#7aa7d9', '#1f3a5c', '#0c1622'] },
         archmage: a ? a.name : '',
         people: Object.keys(book.members).map(function (p) {
