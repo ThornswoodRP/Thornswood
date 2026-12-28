@@ -1840,6 +1840,12 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
 - **Dying inside the walls in the Siege of Markarth ends the character for
   good, the way the designer wrote it** (Patrick: "change the seaige of
   markarth one and you can die here too"). It replaces the answer of earlier
@@ -1865,12 +1871,6 @@ issue where the card did.
   and their home is free at once,** with everything in it for whoever comes
   first. (q-10494-falk-8-belongings) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
-- **The broken oath, White River Watch's quest, is given by a lieutenant of
-  the Skyrim Army who stands on the road outside it, as the designer wrote
-  it. That is an exception to the 6 Dec rule that dungeon quests come from
-  the Merchant's Guild traders and no new kind of NPC is added, for this
-  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
-  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
 - **The two women on the road give the Falkreath quest, and staff playing a
   character can hand it over too.** Staff only switch on Falkreath's fall. When
   a party loses, the women are back 24 hours later.
