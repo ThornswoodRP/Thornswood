@@ -367,7 +367,9 @@ WHAT IT PUTS IN THE PLUGIN
 
   15. Frost slows by a third (#10536; Patrick, 27 Dec 2026). Odin slows
       whoever its frost spells strike by half, through one script whose
-      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50), and a
+      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50).
+      Apocalypse's one frost slow has the same script under its own name
+      (WB_FrostSlow_Script, WB_SpeedDelta -50), and a
       frost weapon and a vampire's ice storm slow by half through Skyrim's
       own value effect, whose number is in every enchantment and spell that
       has it. Every winning effect with that script is copied with its
@@ -688,13 +690,14 @@ FORM_VERSION = 44
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
 
-# Frost's slow (#10536), in points of a person's speed, 100 whole. The
-# script and its number on an effect (VMAD: the name's length, the name, a
-# float's type and state), the effect whose script and conditions the two
-# value effects take, and those two, as read on 27 Dec 2026.
+# Frost's slow (#10536), in points of a person's speed, 100 whole. The two
+# scripts that slow, Odin's and Apocalypse's, which do the same, each with its
+# number on an effect (VMAD: the name's length, the name, a float's type), the
+# effect whose script and conditions the two value effects take, and those
+# two, as read on 27 and 28 Dec 2026.
 FROST_SLOW = -33.0
-SLOW_SCRIPT = b'ODN_Slow_Script'
-SLOW_PROPERTY = struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04'
+SLOW_SCRIPTS = {b'ODN_Slow_Script': struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04',
+                b'WB_FrostSlow_Script': struct.pack('<H', 13) + b'WB_SpeedDelta' + b'\x04'}
 FROST_SLOW_MODEL = ('skyrim.esm', 0x0B729F)
 VALUE_FROST_SLOWS = {('skyrim.esm', 0x0B72A0): b'FrostSlowFFContact',
                      ('dawnguard.esm', 0x014CC7): b'DLC1FrostSlowFFAimed'}
@@ -2914,14 +2917,19 @@ def summon_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
 
 
+def slow_script_of(vmad):
+    """Which of the scripts that slow is on it, or None."""
+    return next((name for name in SLOW_SCRIPTS if name in vmad), None)
+
+
 def slows_by_script(pairs):
-    return SLOW_SCRIPT in dict(pairs).get(b'VMAD', b'')
+    return slow_script_of(dict(pairs).get(b'VMAD', b'')) is not None
 
 
 def frost_slow_effects(plugins, win):
     """Every winning magic effect that slows as frost does (#10536), sorted by
-    its id: [entry]. Those are the ones with Odin's slow script, and Skyrim's
-    and Dawnguard's own value effects."""
+    its id: [entry]. Those are the ones with Odin's slow script or
+    Apocalypse's, and Skyrim's and Dawnguard's own value effects."""
     out, seen = [], set()
     for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         if tag != b'MGEF' or e.flags & DELETED:
@@ -2987,8 +2995,9 @@ def frost_slow_override(plugins, win, entry, rn, strings):
         if t == b'DATA':
             b = struct.pack('<I', struct.unpack_from('<I', b, MGEF_FLAGS)[0] | DISPEL_EFFECTS) + b[4:]
         if t == b'VMAD':
-            at = b.find(SLOW_PROPERTY) + len(SLOW_PROPERTY) + 1
-            if b.count(SLOW_PROPERTY) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
+            speed = SLOW_SCRIPTS[slow_script_of(b)]
+            at = b.find(speed) + len(speed) + 1
+            if b.count(speed) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
                 raise SystemExit('STOP. %s does not say once by how much it slows. Nothing was written.' % what)
             b = b[:at] + struct.pack('<f', FROST_SLOW) + b[at + 4:]
         out.append((t, b))

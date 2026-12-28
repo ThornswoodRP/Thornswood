@@ -7,8 +7,8 @@ vampire's ice storm by half through Skyrim's own value effect.
 scripts/mods/Build-LastPlugin.py (item 15) gives all of them the one script
 with the one number. This runs its two steps over made-up plugins:
 
-  F1  the effects found are the winning ones with Odin's slow script and the
-      two value effects, whoever wins them, and no other: not a slow poison,
+  F1  the effects found are the winning ones with Odin's slow script or
+      Apocalypse's and the two value effects, whoever wins them, and no other: not a slow poison,
       not a deleted one;
   F2  a script effect's copy differs from its winner only in its number and
       in the flag that ends an earlier slow;
@@ -94,6 +94,13 @@ def slow_script(points):
         ws('ODN_WeightDelta') + struct.pack('<BBf', 4, 1, -0.01)
 
 
+def apocalypse(points):
+    """As Apocalypse writes the same script, read on 28 Dec 2026."""
+    return struct.pack('<hhH', 5, 2, 1) + ws('WB_FrostSlow_Script') + struct.pack('<BH', 0, 2) + \
+        ws('WB_WeightDelta') + struct.pack('<BBf', 4, 1, -0.01) + \
+        ws('WB_SpeedDelta') + struct.pack('<BBf', 4, 1, points)
+
+
 def effect(fid, edid, archetype, value, flags=0x10209807, vmad=b'', conditions=(), keyword=KEYWORD):
     """The subrecords, in their order, that both games' frost slows have."""
     data = bytearray(152)
@@ -129,6 +136,7 @@ def order(skyrim=None, dawnguard=None, odin=None):
     mod = {0x0B729F: effect(0x0B729F, 'ODN_Slow_Aimed', 1, -1, vmad=slow_script(-50.0), conditions=[RESISTED]),
            0x0B729D: effect(0x0B729D, 'ODN_Slow_Conc', 1, -1, vmad=slow_script(-50.0), flags=0x10209907),
            0x020347ED: effect(0x020347ED, 'ODN_IceNova_Slow', 1, -1, vmad=slow_script(-50.0)),
+           0x021347ED: effect(0x021347ED, 'WB_Des_FrostSlowArea', 1, -1, vmad=apocalypse(-50.0)),
            0x020347EE: record(b'MGEF', 0x020347EE, [], flags=blp.DELETED)}
     mod.update(odin or {})
     return load({
@@ -168,7 +176,7 @@ plugins, win = order()
 found = {blp.edid_of(plugins, e): e for e in blp.frost_slow_effects(plugins, win)}
 yes('F1 the slows found are the script ones and the two value ones, and no other',
     sorted(found) == ['DLC1FrostSlowFFAimed', 'FrostSlowFFContact', 'ODN_IceNova_Slow', 'ODN_Slow_Aimed',
-                      'ODN_Slow_Conc'])
+                      'ODN_Slow_Conc', 'WB_Des_FrostSlowArea'])
 
 # ---- F2
 _, got, was = copy(plugins, win, found['ODN_Slow_Aimed'])
@@ -178,6 +186,9 @@ yes('F2 it ends an earlier slow', u32(d[b'DATA'], 0) == u32(o[b'DATA'], 0) | 0x1
 yes('F2 nothing else of it changes',
     [t for t, _ in got] == [t for t, _ in was] and d[b'DATA'][4:] == o[b'DATA'][4:] and
     all(d[t] == o[t] for t in o if t not in (b'VMAD', b'DATA')))
+_, got, was = copy(plugins, win, found['WB_Des_FrostSlowArea'])
+yes("F2 Apocalypse's takes a third of the speed too, and nothing else of its script changes",
+    dict(got)[b'VMAD'] == apocalypse(-33.0))
 _, got, was = copy(plugins, win, found['ODN_Slow_Conc'])
 yes('F2 one with the flag already keeps it', dict(got)[b'DATA'] == dict(was)[b'DATA'])
 
