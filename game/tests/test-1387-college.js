@@ -145,6 +145,9 @@ function server(store, opts) {
   let clock = opts.clock || 1800000000000;
   const learned = opts.learned || {};   // actor id -> [spell desc] the engine holds
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock, gameMs: clock, rate: 1 }; },
     makeProperty: function (name, how) { made[name] = how; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
