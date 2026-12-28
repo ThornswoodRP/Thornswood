@@ -169,8 +169,27 @@ for (const row of rooms) {
   if (!f || formAt(last, f, 'XLCN') !== keyOf(row.location)) { pBad.push(row.place); }
 }
 yes('P3 and each room with its location' + (pBad.length ? ' (not: ' + pBad.join(', ') + ')' : ''), pBad.length === 0);
-const lctnCount = Object.keys(last.recs).filter((k) => last.recs[k].tag === 'LCTN').length;
-yes('P4 the plugin has no other location record (' + lctnCount + ')', lctnCount === locs.length);
+// #10625. The three Trading Company signs (#5040) change the display
+// name, leaving the original editor ID and parent in place. A count alone
+// would accept another record in place of a missing warehouse.
+const company = [
+  ['4fef1', 'SolitudeEastEmpireWarehouseLocation', '16770'],
+  ['209ec', 'WindhelmEastEmpireCompanyLocation', '18a57'],
+  ['2008e', 'EastEmpireWarehouseLocation', '16770']
+];
+const expected = new Set(locs.map((row) => keyOf(row.location)));
+for (const [id, editor, parent] of company) {
+  const k = keyOf(id + ':Skyrim.esm');
+  expected.add(k);
+  const r = last.recs[k];
+  const fields = r && r.tag === 'LCTN' ? fieldsOf(last, r) : [];
+  const text = (tag) => Buffer.from((fields.find((s) => s.type === tag) || {}).data || []).toString('latin1').replace(/\0+$/, '');
+  const name = 'Free Skyrim Trading Company' + (editor.includes('Warehouse') ? ' Warehouse' : '');
+  yes('P4 ' + editor + ' keeps its parent and uses the Company name',
+      text('EDID') === editor && text('FULL') === name && formAt(last, fields, 'PNAM') === keyOf(parent + ':Skyrim.esm'));
+}
+const extra = Object.keys(last.recs).filter((k) => last.recs[k].tag === 'LCTN' && !expected.has(k));
+yes('P4 the plugin has no other location record' + (extra.length ? ': ' + extra.join(', ') : ''), extra.length === 0);
 }
 const mp = MANIFEST.placeHolds || {};
 yes('P5 the manifest lists the same places, each location with the parent it had',
