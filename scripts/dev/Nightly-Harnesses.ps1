@@ -599,14 +599,30 @@ function Finish-One($r, [bool]$timedOut) {
             }
         }
     }
-    # Its count, the last line of its own output (#10531). What it wrote to
-    # its errors is no part of it: node's warnings land there after the end.
+    # Its count, the last count line of its own output (#10531), with no
+    # check after it. What it wrote to its errors is no part of it: node's
+    # warnings land there after the end. A line that is no check may follow
+    # the count: a module the harness loaded can log from its own timers once
+    # the checks are done (the site's setup-program lines, 28 Dec 2026).
     $endedOn = ''
-    if (Test-Path $r.Out) { $endedOn = [string](@(Get-Content $r.Out | Where-Object { $_.Trim() }) | Select-Object -Last 1) }
+    $c = [System.Text.RegularExpressions.Match]::Empty
+    $afterCount = ''
+    if (Test-Path $r.Out) {
+        $own = @(Get-Content $r.Out | Where-Object { $_.Trim() })
+        $endedOn = [string]($own | Select-Object -Last 1)
+        for ($i = $own.Count - 1; $i -ge 0; $i--) {
+            $m = [regex]::Match([string]$own[$i], $COUNT_LINE)
+            if ($m.Success) {
+                $c = $m
+                if ($i -lt $own.Count - 1) { $afterCount = [string](@($own[($i + 1)..($own.Count - 1)] | Where-Object { $_ -match '^\s*(?:PASS|FAIL|ok|not ok)\b' }) | Select-Object -First 1) }
+                break
+            }
+        }
+    }
     $short = ''
     if (-not $timedOut -and $code -eq 0) {
-        $c = [regex]::Match($endedOn, $COUNT_LINE)
         if (-not $c.Success) { $short = 'exited 0 before its count line, the last it prints: it ended on ' + $(if ($endedOn) { '"' + $endedOn.Trim() + '"' } else { 'nothing' }) }
+        elseif ($afterCount) { $short = 'exited 0 with a check after its count line: "' + $afterCount.Trim() + '"' }
         elseif ([int]$c.Groups[2].Value -gt 0) { $short = 'exited 0 though its count says ' + $c.Groups[2].Value + ' failed' }
     }
     Write-StartLog ([ordered]@{ name = $t.Name; end = [DateTime]::UtcNow.ToString('o'); code = $code; secs = $secs; skipped = $skipped; skips = @($skips); passes = $passes })

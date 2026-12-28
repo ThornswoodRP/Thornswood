@@ -535,6 +535,8 @@ try {
     Put (Join-Path $e 'tests\test-4-whole.js') "console.log('PASS  one');`nconsole.log('PASS  two');`nconsole.log('');`nconsole.log('2 passed, 0 failed, 1 skipped');`nconsole.error('(node:1) a warning after the end');`nprocess.exitCode = 0;`n"
     Put (Join-Path $e 'tests\test-5-silent.js') "process.exitCode = 0;`n"
     Put (Join-Path $e 'tests\test-6-named.js') "console.log('PASS  one');`nconsole.log('PASS  test-6-named: 1 passed, 0 failed');`n"
+    Put (Join-Path $e 'tests\test-7-logs-after.js') "console.log('PASS  one');`nconsole.log('1 passed, 0 failed');`nsetTimeout(() => console.log('[a module] its own line, from a timer'), 10);`n"
+    Put (Join-Path $e 'tests\test-8-check-after.js') "console.log('PASS  one');`nconsole.log('1 passed, 0 failed');`nconsole.log('PASS  a check its count left out');`n"
     $endReport = Join-Path $work 'ends.xml'
     $r = Run $e @('-Report', $endReport)
     Yes "a share where harnesses exit 0 short of their count is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
@@ -543,10 +545,12 @@ try {
     Yes '  one whose count says a check failed has not passed though it exited 0' ($r.Said -match '::error file=[^\r\n]*?test-3-says-failed\.js::harness exited 0 though its count says 1 failed')
     Yes '  one that prints nothing is short of its count too' ($r.Said -match '::error file=[^\r\n]*?test-5-silent\.js::harness exited 0 before its count line, the last it prints: it ended on nothing')
     Yes '  a count its name leads is a count' ($r.Said -notmatch 'test-6-named\.js::harness')
+    Yes '  one whose loaded module logs a line after its count passes, as the site does from its timers' ($r.Said -notmatch 'test-7-logs-after\.js::harness' -and $r.Said -match 'its own line, from a timer')
+    Yes '  one with a check after its count is short of it' ($r.Said -match '::error file=[^\r\n]*?test-8-check-after\.js::harness exited 0 with a check after its count line: "PASS  a check its count left out"')
     Yes '  one that ends on its count passes, whatever it wrote to its errors after' ($r.Said -notmatch 'test-4-whole\.js::harness' -and $r.Said -match '\(node:1\) a warning after the end')
-    Yes '  the summary names the four, as short of their count' ($r.Said -match '(?m)^4 harness\(es\) failed: test-1-short\.js \(exit 0 short of its count\), test-2-short\.ps1 \(exit 0 short of its count\), test-3-says-failed\.js \(exit 0 short of its count\), test-5-silent\.js \(exit 0 short of its count\)\s*$')
+    Yes '  the summary names the five, as short of their count' ($r.Said -match '(?m)^5 harness\(es\) failed: test-1-short\.js \(exit 0 short of its count\), test-2-short\.ps1 \(exit 0 short of its count\), test-3-says-failed\.js \(exit 0 short of its count\), test-5-silent\.js \(exit 0 short of its count\), test-8-check-after\.js \(exit 0 short of its count\)\s*$')
     $xml = $(if (Test-Path -LiteralPath $endReport) { [IO.File]::ReadAllText($endReport) } else { '' })
-    Yes '  and the report holds each as a failing check' ($xml -match 'the harness exited 0 before its count line' -and $xml -match 'the harness exited 0 though its count says 1 failed' -and ([regex]::Matches($xml, '<failure')).Count -ge 5)
+    Yes '  and the report holds each as a failing check' ($xml -match 'the harness exited 0 before its count line' -and $xml -match 'the harness exited 0 though its count says 1 failed' -and ([regex]::Matches($xml, '<failure')).Count -ge 6)
     $readme = [IO.File]::ReadAllText((Join-Path $repo 'tests\README.md'))
     Yes '  tests\README.md gives every harness that rule' ($readme -match 'Every harness ends on its count')
 } finally {
