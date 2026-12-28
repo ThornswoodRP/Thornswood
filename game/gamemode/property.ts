@@ -11516,7 +11516,10 @@
 
   /*
     THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
-    them (steps.claimRules), and gone from the next release:
+    them, and gone from the next release. Its mark is steps.tierRooms, so it
+    runs once more where steps.claimRules stands: that build ran it before
+    Dawnstar Sanctuary and the Shrine of Mehrunes Dagon were dungeons, and
+    storage in those was still claimed (#10371):
       - a claim on a place nobody may hold ends, its doors unlock, and rent
         owed on it stays owed;
       - a chest claimed in a dungeon ends. One that was somebody's until now
@@ -11531,7 +11534,7 @@
     lapses or is evicted, as a palace's claim did (#5969).
   */
   function claimRulesOnce() {
-    if (steps.claimRules) { return; }
+    if (steps.tierRooms) { return; }
     var ended = [];
     Object.keys(claims).forEach(function (b) {
       if (!nobodysPlace(b)) { return; }
@@ -11551,8 +11554,8 @@
       turnLock(desc, false);
     });
     Object.keys(claims).forEach(houseTakesStorage);
-    steps.claimRules = Date.now();
-    if (!save(true)) { delete steps.claimRules; return; }
+    steps.tierRooms = Date.now();
+    if (!save(true)) { delete steps.tierRooms; return; }
     ended.forEach(claimEnded);
     pushAll();
   }
