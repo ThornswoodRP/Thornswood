@@ -151,7 +151,8 @@ static class TraceDriver
     // Only the isolated test process holds this client.
     static Task<string> Serve(TcpListener listener, bool answerFirst = false, byte[] file = null)
     {
-        return Task.Run(() =>
+        // A blocking listener must not take the only worker available to HttpClient.
+        return Task.Factory.StartNew(() =>
         {
             using var client = listener.AcceptTcpClient();
             client.ReceiveTimeout = GuardMs;
@@ -169,7 +170,7 @@ static class TraceDriver
             }
             else Reply(s, file, false);
             return request;
-        });
+        }, TaskCreationOptions.LongRunning);
     }
 
     static string Received(Task<string> server)
