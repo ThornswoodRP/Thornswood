@@ -153,7 +153,7 @@ filled skill does not count its perk held until it is. #9823 tracks it.
 | Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
 | Overload | One hit in five from a fire, frost or shock spell staggers whoever it hits. A spell you hold on somebody, like Flames, counts once a second. A ward that stops the spell stops this too, and so does anything too big to stagger (Patrick, 22 December 2026) |
 | Mender | When a spell of yours heals somebody else, you get back a quarter of the health it gave them |
-| Stoneskin | An armour spell adds 20 more armour, on yourself or on somebody else |
+| Stoneskin | An armour spell adds 20 more armour, on yourself or on somebody else. It is part of the spell, so with no armour on it [counts three times](magic.md#armour-spells) |
 | Binder | You can have two conjured creatures out at once. Calling a third sends the older one away |
 | Quiet Casting | Your spells make no sound while you ready, hold or cast them, for you and everybody near. What flies from your hand is still heard in the air and where it lands |
 | Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
