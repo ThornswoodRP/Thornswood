@@ -34,6 +34,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -110,15 +111,35 @@ function buildParts(dir, names) {
   }).join('');
 }
 
+function matchesBuilt(file, bytes, stat = fs.lstatSync(file, { throwIfNoEntry: false })) {
+  return stat && stat.isFile() && stat.size === bytes.length && fs.readFileSync(file).equals(bytes);
+}
+
+// Both the compiler and the harnesses can build in this checkout. Replace
+// the name in one step so readers and hard links keep the complete old file.
+function publishBuilt(out, content) {
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  const prior = fs.lstatSync(out, { throwIfNoEntry: false });
+  if (prior && matchesBuilt(out, bytes, prior)) return false;
+  const tmp = out + '.' + randomUUID() + '.tmp';
+  // --built can target a private scratch file created by the caller.
+  const fd = fs.openSync(tmp, 'wx', prior?.isFile() ? prior.mode & 0o777 : undefined);
+  try {
+    try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
+    try { fs.renameSync(tmp, out); } catch (e) {
+      if (!matchesBuilt(out, bytes)) throw e;
+      return false;
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  return true;
+}
+
 // Writes game/gamemode.js from the parts. Returns true when it changed.
 function writeBuilt(dir) {
   dir = dir || SOURCE;
-  const text = build(dir);
-  const out = builtPath(dir);
-  const old = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
-  if (old === text) return false;
-  fs.writeFileSync(out, text);
-  return true;
+  return publishBuilt(builtPath(dir), build(dir));
 }
 
 function joined(dir) {
@@ -175,4 +196,4 @@ function where(dir, n) {
   return null;
 }
 
-module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, builtParts, build, buildParts, writeBuilt, joined, split, read, write, where };
+module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, builtParts, build, buildParts, matchesBuilt, publishBuilt, writeBuilt, joined, split, read, write, where };

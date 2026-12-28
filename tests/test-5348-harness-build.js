@@ -87,6 +87,28 @@ async function check() {
   const good = source.build(parts);
   assert.equal(fs.readFileSync(output, 'utf8'), good);
   pass('two concurrent publishers agree on the complete file');
+  const cli = path.join(dev, 'Build-Gamemode.js');
+  const previous = path.join(tmp, 'previous.js');
+  fs.writeFileSync(previous, '// retained build\n');
+  function linkPrevious() {
+    fs.unlinkSync(output);
+    fs.linkSync(previous, output);
+  }
+  for (const args of [[], ['--built', output]]) {
+    linkPrevious();
+    await exec(process.execPath, [cli, '--source', parts, ...args], { windowsHide: true });
+    assert.equal(fs.readFileSync(previous, 'utf8'), '// retained build\n');
+    assert.equal(fs.readFileSync(output, 'utf8'), good);
+  }
+  pass('both compiler commands replace the output without truncating another link');
+  linkPrevious();
+  await Promise.all([
+    exec(process.execPath, [helper, root], { windowsHide: true }),
+    exec(process.execPath, [cli, '--source', parts], { windowsHide: true }),
+  ]);
+  assert.equal(fs.readFileSync(previous, 'utf8'), '// retained build\n');
+  assert.equal(fs.readFileSync(output, 'utf8'), good);
+  pass('a local compiler and a harness can publish one complete build together');
   // Change a part while the builder is running. It must not publish that
   // result under the key measured at the start.
   fs.appendFileSync(compiler, [

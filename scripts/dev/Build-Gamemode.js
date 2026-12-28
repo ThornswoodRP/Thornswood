@@ -133,7 +133,7 @@ function main() {
   const builtTo = arg('--built');
   if (builtTo !== null) {
     const parts = arg('--parts');
-    fs.writeFileSync(builtTo, parts === null ? source.build(dir) : source.buildParts(dir, parts.split(',')));
+    source.publishBuilt(builtTo, parts === null ? source.build(dir) : source.buildParts(dir, parts.split(',')));
     return 0;
   }
 

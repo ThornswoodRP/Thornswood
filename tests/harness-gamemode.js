@@ -4,15 +4,10 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { createHash, randomUUID } = require('node:crypto');
+const { createHash } = require('node:crypto');
 
 function sha(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
-}
-
-function same(file, bytes) {
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  return stat && stat.isFile() && stat.size === bytes.length && fs.readFileSync(file).equals(bytes);
 }
 
 function prepare(root) {
@@ -34,22 +29,9 @@ function prepare(root) {
   const inputs = key(compiler);
   const bytes = Buffer.from(source.build(dir));
   checkInputs();
-  if (!same(output, bytes)) {
-    // Concurrent runs in this checkout may publish the same build. A
-    // reader must see a complete file, never an in-progress write.
-    const tmp = output + '.' + randomUUID() + '.tmp';
-    const fd = fs.openSync(tmp, 'wx');
-    try {
-      try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
-      try { fs.renameSync(tmp, output); } catch (e) {
-        if (!same(output, bytes)) throw e;
-      }
-    } finally {
-      fs.rmSync(tmp, { force: true });
-    }
-    checkInputs();
-  }
-  if (!same(output, bytes)) throw new Error('Gamemode changed before the harnesses could start');
+  source.publishBuilt(output, bytes);
+  checkInputs();
+  if (!source.matchesBuilt(output, bytes)) throw new Error('Gamemode changed before the harnesses could start');
   console.log('Harness gamemode ' + inputs + ' built bytes ' + sha(bytes));
 }
 
