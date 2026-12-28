@@ -456,10 +456,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `655f48cd` (in full, `655f48cd58159e892505cecac7ff7d057852a572`). That
+commit `a0de59ef` (in full, `a0de59efbcc3e29104ef276945785b5ef4d027dc`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...655f48cd.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -738,7 +738,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,681,151 bytes, from commit
-`655f48cd`, the commit the client record names.
+`a0de59ef`, the commit the client record names.
 Its build.js is 2,449,706
 bytes, sha256
 `4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
@@ -1164,9 +1164,9 @@ no licence this file can name.
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
   it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
-  travel clothes and More Craftable Equipment's executioner) that shipped as
-  ours until 14 Dec 2026 are built in the ship root now with the rest of the
-  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  travel clothes and More Craftable Equipment's executioner) are still the
+  ones releases name (#10680). The ship root's build of all the outfits is to
+  take their place ("Built here from other people's work" below, #10582). The 18 Bosmer
   armour morphs left in the release after 17 Oct (#2454). What each mod's page
   permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
@@ -1195,8 +1195,9 @@ Every one of them is made from somebody else's work. The body and outfit
 authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
 yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
 yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
-Craftable Equipment go out under their own open licences. The files made from
-Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Craftable Equipment go out under their own open licences, which cannot cover
+the part of the Executioner's Robes that looks to be Bethesda's (#7876). The
+files made from Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
 Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
 decision as owner, with no leave from Bethesda, and only in the launcher's
 packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
@@ -1267,7 +1268,8 @@ from the collection's Vortex deployment record of 21 October.
   armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
   over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
   Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
-  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  over Nexus SE 21305 by Franklin Zunge and thetrader, which the collection
+  installs as Nexus SE 5063 by FranklinZunge); Immersive Armours
   (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
   Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
   BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
@@ -1626,15 +1628,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `655f48cd58159e892505cecac7ff7d057852a572` on the public fork. The
+  name `a0de59efbcc3e29104ef276945785b5ef4d027dc` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...655f48cd. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `fad5f5fa3f598e2bdf5f7e167cdc45839ee24e3a6b7bf98b037c495436ad0374`, built
-  2026-12-28T09:25:49Z. This is the recorded next release, not a deployment
+  is `f11247e010ff86568ee5d2ad4fd76ce4b3c8b8df72976a2d6c3e853ec50ce6ec`, built
+  2026-12-28T13:13:32Z. This is the recorded next release, not a deployment
   claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1712,7 +1714,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/655f48cd58159e892505cecac7ff7d057852a572
+https://github.com/ThornswoodRP/skymp/tree/a0de59efbcc3e29104ef276945785b5ef4d027dc
 
 For the engine Main runs until then:
 
