@@ -67950,7 +67950,7 @@ return module.exports;
     var out = {};
     if (!s) { return out; }
     var list = P.perks(s);
-    for (var i = 0; i < list.length; i++) { if (has(PERKS, list[i])) { out[list[i]] = true; } }
+    for (var i = 0; i < list.length; i++) { out[list[i]] = true; }
     return out;
   }
 
@@ -67990,7 +67990,7 @@ return module.exports;
 
   /** Does this character hold that perk right now. Read fresh, for any block. */
   function holds(actorId, key) {
-    if (!actorId || !has(PERKS, key) || !personOf(actorId)) { return false; }
+    if (!actorId || !personOf(actorId)) { return false; }
     return !!heldIn(stateOf(actorId))[key];
   }
 
