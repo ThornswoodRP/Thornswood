@@ -72,7 +72,7 @@ function rig() {
   w.B = box.__thornswoodBlows; w.leaving = box.__thornswoodSpawn.leaving; w.M = box.__thornswoodManeuvers;
   // One blow; answers what lands.
   w.strike = (target, by, source, o) => {
-    const info = Object.assign({ damage: 10, stopped: 0, health: 100, stamina: 100, power: false, bash: false, sneak: false, blocked: false, perfect: false, spell: false }, o);
+    const info = Object.assign({ damage: 10, stopped: 0, health: 100, stamina: 100, power: false, bash: false, sneak: false, blocked: false, perfect: false, spell: false, gallop: false }, o);
     w.blowDamage = null; w.staggers.length = 0; w.pushed.length = 0;
     mp.onBlow(target, by, source, info);
     return w.blowDamage === null ? info.damage : w.blowDamage;
@@ -106,6 +106,25 @@ function rig() {
   w.strike(FOE, ME, FIREBOLT, { spell: true });
   yes('nor does a spell do it', w.staggers.length === 0);
   yes('nothing threw', w.logs().length === 0, w.logs());
+}
+{
+  // Iron Fist and Charge, the skill tree's.
+  const w = rig();
+  const hit = (o, source, by) => { w.later(5000); w.strike(FOE, by || ME, source || FISTS, o); return w.staggers.length; };
+  yes('a power punch without Iron Fist staggers one time in three', hit({ power: true }) === 0);
+  w.holds[ME + 'ironfist'] = true;
+  yes('with Iron Fist every one does', hit({ power: true }) === 1);
+  yes('but no ordinary punch, no blocked one and no sword', hit({}) === 0 && hit({ power: true, blocked: true }) === 0 && hit({ power: true }, SWORD) === 0);
+  w.race[ME] = 'WerewolfBeastRace';
+  yes('nor a werewolf\'s claws', hit({ power: true }) === 0);
+  w.race[ME] = 'NordRace';
+  yes('a hit at a gallop does nothing more without Charge', hit({ gallop: true }, SWORD) === 0);
+  w.holds[ME + 'charge'] = true;
+  const thrown = (o, source) => { w.later(5000); w.strike(OTHER, ME, source || SWORD, o); return w.pushed.length; };
+  yes('with Charge it knocks a person down', thrown({ gallop: true }) === 1);
+  yes('and staggers an enemy', hit({ gallop: true }, SWORD) === 1);
+  yes('not standing, not blocked and not with a bow', thrown({}) === 0 && thrown({ gallop: true, blocked: true }) === 0 && thrown({ gallop: true }, BOW) === 0);
+  yes('and nothing threw', w.logs().length === 0, w.logs());
 }
 {
   const w = rig();
