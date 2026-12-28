@@ -95,8 +95,8 @@
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [
-      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina, stand you up if you are down, and clear your wounds and diseases, for testing.' },
-      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal another character: their vitals, the down, their wounds and diseases, without undoing death or an agreed loss.' }
+      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Heal yourself, wounds and diseases too.' },
+      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal them. Agreed losses stay.' }
     ]
   });
 })();

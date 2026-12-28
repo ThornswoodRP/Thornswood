@@ -355,14 +355,9 @@ const TOWN_BY_KEY = (function () {
 /*
   A HELD CITY IS NOT A START (#9722). Patrick, 21 Dec, on q-uprising-starts:
   while a world event holds a city, its door in the creation cellar is shut
-  and says the city is held, and freeing the city opens it. The world events
-  block answers which event holds a town's city (heldBy), or null. Answers
-  the event's name, or null when the town is free to start in.
+  and says the city is held, and freeing the city opens it. heldTown
+  (respawn-resolution.ts) answers which event holds a town.
 */
-function heldTown(townKey) {
-  const events = globalThis.__thornswoodWorldEvents;
-  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
-}
 
 /** The town list as the panel shows it: key and name, in the table's order. */
 function townsForPanel() {

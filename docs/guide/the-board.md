@@ -336,7 +336,8 @@ body names with Refs, and does not close, says one of three things: a
 `Test task for #N:` block when people would notice the fix;
 `No test task for #N: nobody would notice this fix.` when they would not,
 and then the merge writes the `Fixed by` line on the issue that the main
-Ship closes it with; or `More to come on #N: <what is left>` when the issue
+Ship closes it with (if the issue closes before the merge, the line still
+passes, since there is nothing left to close); or `More to come on #N: <what is left>` when the issue
 needs more work after this, and it stays open. A finished fix nobody would
 notice can still say `Closes #N` instead. Lines inside an HTML comment or a
 fenced block say nothing, and the engine pin's pull request is not asked:

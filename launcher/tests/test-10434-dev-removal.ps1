@@ -157,12 +157,21 @@ function Remove-Scratch([string]$dll, [int]$staysOpen) {
     }
     finally { foreach ($n in $was.Keys) { [Environment]::SetEnvironmentVariable($n, $was[$n]) } }
 
-    # Deleting itself is the script's last line, so the file going is its end.
+    # Deleting itself is the script's last line, but not the end of the cmd that
+    # runs it: that one still looks for a next line. So the end is that process
+    # ending, and one still there when this harness ends fails the gate (#10595).
+    # It started before the launcher closed, so it is in this list or has ended.
+    $run = @(Get-CimInstance Win32_Process -Filter "Name = 'cmd.exe'" |
+        Where-Object { "$($_.CommandLine)".Contains((Split-Path -Leaf $at)) } |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ((Test-Path -LiteralPath $bat) -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 100 }
+    $clock.Restart()
+    $ended = @($run | Where-Object { -not $_.WaitForExit(60000) }).Count -eq 0
+    Write-Host ('      cmd processes of the script seen: {0}, ended {1} ms after its file was gone' -f $run.Count, $clock.ElapsedMilliseconds)
 
     $r = [ordered]@{}
-    $r[$self] = -not (Test-Path -LiteralPath $bat)
+    $r[$self] = $ended -and -not (Test-Path -LiteralPath $bat)
     $r[$waits] = $said -contains 'WAITED'
     $r[$gone] = -not (Test-Path -LiteralPath $install)
     foreach ($k in $main, $read, $longer) {

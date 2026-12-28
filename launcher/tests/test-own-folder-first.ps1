@@ -542,8 +542,12 @@ namespace Thornswood
                 File.WriteAllBytes(Path.Combine(package, "Game", rel), e.Value);
                 rows.Add(new VeloRecord.GameFile { Path = e.Key, Size = e.Value.Length, Sha256 = VeloRecord.Sha256(e.Value) });
             }
+            // A locked file (#4571): the list names it, the package has none.
+            const string lockedRel = "Data\\meshes\\fixture\\locked_0.nif";
+            byte[] lockedBytes = Encoding.ASCII.GetBytes("fixture locked mesh");
+            var lockedRow = new VeloRecord.GameFile { Path = lockedRel.Replace('\\', '/'), Size = lockedBytes.Length, Sha256 = VeloRecord.Sha256(lockedBytes) };
             string tag = "build-1.3.65530", commit = new string('b', 40);
-            byte[] game = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new VeloRecord.GameList { Schema = 1, Commit = commit, Files = rows.ToArray() });
+            byte[] game = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new VeloRecord.GameList { Schema = 1, Commit = commit, Files = rows.ToArray(), Locked = new[] { lockedRow } });
             byte[] setup = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new VeloRecord.GameList { Schema = 1, Channel = "main", Commit = commit, Files = new VeloRecord.GameFile[0] });
             Put(Path.Combine(Paths.ProfileDir, "GitHub", tag, "game-files.json"), Encoding.UTF8.GetString(game));
             Put(Path.Combine(Paths.ProfileDir, "GitHub", "main-" + tag, "setup-files.main.json"), Encoding.UTF8.GetString(setup));
@@ -555,6 +559,16 @@ namespace Thornswood
             held[tag] = manifest;
             var current = typeof(Velopack.Locators.VelopackLocator).GetField("_current", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             object before = current.GetValue(null);
+            LockedFiles.Getter siteWas = LockedFiles.Get;
+            Func<bool> signedWas = LockedFiles.SignedIn;
+            LockedFiles.SignedIn = () => true;
+            LockedFiles.Get = delegate (string sha, string dest, out string why)
+            {
+                why = "";
+                if (!string.Equals(sha, lockedRow.Sha256, StringComparison.OrdinalIgnoreCase)) { why = "not this one"; return false; }
+                File.WriteAllBytes(dest, lockedBytes);
+                return true;
+            };
             current.SetValue(null, new Velopack.Locators.TestVelopackLocator("Thornswood", "1.3.65530", package, package, s.Dir, Path.Combine(package, "Update.exe"), "main"));
             try
             {
@@ -584,6 +598,21 @@ namespace Thornswood
                 Upkeep.FixOnDisk(s.Cfg, issues, m => Say(s, m));
                 Yes("package: one Fix restores the installed recipe and script even with an update waiting", File.Exists(lastRecipe) && File.Exists(shippedScript));
                 Yes("package: that same Fix builds the missing last plugin", LastPlugin.IsCurrent(Paths.Game));
+                // #10587: the package has no locked file, so the same Fix takes
+                // it from the site, and Scan counts the two apart.
+                string lockedAt = Path.Combine(Paths.Game, lockedRel);
+                Yes("package: that same Fix fetches the locked file the package never carries", File.Exists(lockedAt) &&
+                    VeloRecord.Sha256(File.ReadAllBytes(lockedAt)) == lockedRow.Sha256);
+                File.Delete(lockedAt); File.Delete(shippedScript);
+                issues.Clear();
+                typeof(Upkeep).GetMethod("LostFiles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                    .Invoke(null, new object[] { s.Cfg, true, false, issues });
+                Issue fromPackage = issues.Find(i => i.Kind == IssueKind.OursLost), fromSite = issues.Find(i => i.Kind == "locked-files");
+                Yes("package: Scan names the package's file and the locked one apart", fromPackage != null && fromSite != null &&
+                    fromPackage.Text.Contains("PackageFixture.pex") && !fromPackage.Text.Contains("locked_0.nif") &&
+                    fromSite.Text.Contains("locked_0.nif") && !fromSite.Text.Contains("PackageFixture.pex"));
+                Upkeep.FixOnDisk(s.Cfg, issues, m => Say(s, m));
+                Yes("package: and Fix puts both back", File.Exists(lockedAt) && File.Exists(shippedScript));
                 // A cached list is untrusted until its signed hash is checked.
                 // A valid old sync must not become a destructive fallback.
                 string cached = Path.Combine(Paths.ProfileDir, "GitHub", tag, "game-files.json");
@@ -596,7 +625,7 @@ namespace Thornswood
                 Yes("package: an unauthenticated list stops refresh before any file changes", refused && Same(ownBefore, Snap(Paths.Game)));
                 File.WriteAllBytes(cached, game);
             }
-            finally { current.SetValue(null, before); held.Remove(tag); }
+            finally { current.SetValue(null, before); held.Remove(tag); LockedFiles.Get = siteWas; LockedFiles.SignedIn = signedWas; }
         }
 
         // ---- 1 --------------------------------------------------------------
