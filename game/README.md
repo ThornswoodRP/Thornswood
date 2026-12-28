@@ -118,6 +118,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 |---|---|
 | `data.json` | by hand |
 | `dungeon-tiers.json` | by hand (the ways in measured from the masters, which the content build checks) |
+| `dungeon-claims.json` | by hand, from the designer's hold lists: which dungeons and camps may be claimed, and the rule of each |
 | `items.json` | by hand |
 | `chargen.json` | by hand |
 | `creation-cellar.json` | by hand |

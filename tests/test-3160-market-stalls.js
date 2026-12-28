@@ -206,6 +206,8 @@ function makeWorld(releaseWho) {
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: pid === 606 ? ['whiterun'] : [], guard: [] }; },
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     __thornswoodIsStaff: function (pid) { return pid === SAM.pid; },
+    // Near as social.ts has it, in the one worldspace here: a stall is given to somebody who is there (#9586).
+    __thornswoodSocial: { nameSeenBy: function () { return 'Stranger'; }, together: function (a, b) { return Math.hypot(refs[a].pos[0] - refs[b].pos[0], refs[a].pos[1] - refs[b].pos[1]) <= 2600; } },
     __thornswoodStaff: {
       find: function (name) { const p = PEOPLE.find(x => x.name === name); return p ? { actorId: p.a, pid: p.pid } : null; },
       unproven: function () { return ''; },
@@ -252,6 +254,11 @@ yes('S2 at the stall, a free stall is allocated by the Steward', r.view.open && 
 stall(ALICE, ['claim']);
 yes('S3 a person cannot claim the stall', /Steward/.test(shown[ALICE.a].said));
 function giveAlice() { stall(STEWARD, ['open','whiterun-1']); stall(STEWARD, ['give','Alice']); return stall(ALICE, ['open','whiterun-1']); }
+standAt(ALICE, 'away');
+stall(STEWARD, ['open', 'whiterun-1']);
+r = stall(STEWARD, ['give', 'Alice']);
+yes('S3 the Steward cannot give it to somebody who is away', /not near you/.test(r.view.said) && r.view.free);
+standAt(ALICE, 'stall');
 r = giveAlice();
 yes('S3 the Steward gives it to Alice, for nothing', r.view.mine && !r.view.free &&
     count(ALICE, GOLD) === 100 && bookFile().stalls['whiterun-1'].keeper.profile === ALICE.pid);

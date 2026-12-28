@@ -182,6 +182,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: {
       stateOf: function (a) { return { v: 1, prof: a === ADRIAN.a ? 'smith' : 'farmer' }; },
       writeState: function () { }

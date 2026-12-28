@@ -40,14 +40,14 @@ yes('setLock is in the gamemode', setAt >= 0);
 // Since #2281 (#2256) both lines come from lockLine, and the others told are
 // the people near enough to see the door (LOCK_HEARD), not every profile
 // online. game/tests/test-2256-locked-for-everyone.js drives who hears it.
-const lineAt = GM.indexOf('function lockLine(building, on, mine)');
+const lineAt = GM.indexOf('function lockLine(name, on, mine)');
 const lineBody = lineAt >= 0 ? GM.slice(lineAt, GM.indexOf('\n  }\n', lineAt)) : '';
 yes('setLock still tells the locker You lock / You unlock',
-    /toProfile\(profileId, lockLine\(building, on, true\)\)/.test(setBody) &&
+    /toProfile\(profileId, lockLine\(name, on, true\)\)/.test(setBody) &&
     /mine \? 'You lock '/.test(lineBody) && /mine \? 'You unlock '/.test(lineBody));
 yes('setLock tells the other online profiles near the door the building is locked or unlocked',
     /is locked for everyone now/.test(lineBody) && /is open to everyone now/.test(lineBody) &&
-    /var said = lockLine\(building, on, false\)/.test(setBody) &&
+    /var said = lockLine\(name, on, false\)/.test(setBody) &&
     /onlinePlayers/.test(setBody) && /LOCK_HEARD/.test(setBody) &&
     /opid === profileId/.test(setBody) && /toProfile\(opid, said\)/.test(setBody));
 

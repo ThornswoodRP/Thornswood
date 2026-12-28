@@ -141,6 +141,7 @@ function makeBlock() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } }

@@ -936,7 +936,12 @@ function world(opts) {
           row.hitMods = out;
           return;
         }
-        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        // IsOpenBinding::Set -> MpObjectReference::SetOpen.
+        case 'isOpen':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row.isOpen = v;
+          return;
+        case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that

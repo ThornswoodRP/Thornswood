@@ -210,6 +210,7 @@ function boot() {
       for (const p of PEOPLE) { if (p.a === actorId) { return p.race.toLowerCase(); } }
       return '';
     },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: {
       stateOf: function () { return { v: 1, prof: 'farmer' }; },
       writeState: function () { }

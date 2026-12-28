@@ -4,7 +4,7 @@
   every page shares, thornswood-menu-world.js what Staff, World shares).
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
-  tiers, whether it is open, on its cooldown or waiting its turn, who is inside and how many of
+  tiers, whether it is open, on its cooldown, waiting its turn or claimed, who is inside and how many of
   its chests are opened. An admin starts a cooldown or opens one at once. The
   server sends a page of places at a time (dungeon-rest.ts, staff-world.ts).
   The dungeons staff build themselves are the next tab, Dungeon builder.
@@ -24,6 +24,7 @@
   function now(r) {
     if (r.built) return whole('dim', 'run by the builder');
     if (r.active) return whole('ok', 'open, until cleared');
+    if (r.held) return whole('dim', 'claimed');
     if (r.waiting) return whole('dim', r.inside ? 'opens once empty' : 'waits its turn');
     var b = whole('', 'cooldown ');
     b.appendChild(K.left(r.until, r.inside ? 'opens once empty' : 'opening'));
@@ -31,7 +32,7 @@
   }
   function row(r, d, me) {
     function turn(what) { return function () { me.send(what, r.key); }; }
-    var button = !d.admin || r.built || d.dungeons.off ? '' : r.active
+    var button = !d.admin || r.built || r.held || d.dungeons.off ? '' : r.active
       ? r.inside ? K.twice('Start the cooldown', 'Press again: ' + r.inside + ' inside', turn('cooldown')) : K.press('Start the cooldown', turn('cooldown'))
       : K.press('Open now', turn('open'));
     return [r.name, r.hold, tiers(r), now(r), r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', button];

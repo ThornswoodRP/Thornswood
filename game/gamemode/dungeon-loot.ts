@@ -399,7 +399,6 @@
     '1bbfb:dragonborn.esm': 1,
     '1be37:dragonborn.esm': 3,
     '1c080:dragonborn.esm': 2,
-    '1db4e:skyrim.esm': 1,
     '1db9:dawnguard.esm': 1,
     '1ede2:dragonborn.esm': 3,
     '21594:skyrim.esm': 1,

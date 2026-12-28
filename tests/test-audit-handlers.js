@@ -524,7 +524,9 @@ function world(opts) {
 }
 
 const whiterunBox = {
-  holdOfBox: function (id) { return id === BOX ? 'whiterun' : null; }
+  holdOfBox: function (id) { return id === BOX ? 'whiterun' : null; },
+  // No faction holds a place here (#9586): test-9080-theft-log.js.
+  robbedFaction: function () { return ''; }
 };
 
 if (guardSrc !== null && auditSrc !== null) {
@@ -591,7 +593,7 @@ if (guardSrc !== null && auditSrc !== null) {
   // T5: the property block missing, or throwing, changes nothing: the audit
   //     line asks it nothing since #2298.
   {
-    const w = world({ prop: { holdOfBox: function () { throw new Error('the audit asked about a marked box'); } } });
+    const w = world({ prop: { holdOfBox: function () { throw new Error('the audit asked about a marked box'); }, robbedFaction: function () { return ''; } } });
     const out = w.take(BOX, ALICE, GOLD, 100);
     yes('T5 a property block that throws still lets the take through', out === undefined);
     yes('T5 and the take is still logged', w.lines.length === 1 && w.errors.length === 0);

@@ -137,7 +137,7 @@ const c = claimOnDisk();
 yes('A2 Claim puts the claim in the register on disk, hers, and leaves the door open (' + JSON.stringify(c) + ')',
     !!c && c.by === 1000 && c.name === 'Brenna' && !locked(FRONT) && !locked(INSIDE));
 yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
-yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The storage inside it and on its porch is yours with it\. The deed is in your pack/.test(lastLine(BRENNA)));
+yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The storage inside it and around it is yours with it\. The deed is in your pack/.test(lastLine(BRENNA)));
 // #9062. A claim keeps no lock of its own: the register has no lock in it.
 yes('A2 the register keeps no lock of its own', !!c && !Object.hasOwn(c, 'locked'));
 w.activate(FRONT, CORVIN);

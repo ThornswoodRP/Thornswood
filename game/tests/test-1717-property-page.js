@@ -126,6 +126,7 @@ const ctx = {
   setInterval: function () { return 1; }, clearInterval: function () { },
   notify: function () { }, say: function () { }, log: function () { },
   spellOn: function () { return true; }, giveTool: function () { return null; }, raceOf: function () { return ''; },
+  __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
   // The farm is the farming block's own claim; its answer is all propertyView asks of it.
   __thornswoodFarming: { farmOf: function (pid) { return pid === CAROL.pid ? { days: 9, reach: 1200, lapses: clock.t + 9 * DAY, cell: null, pos: [0, 0, 0], sown: 2 } : null; } }
 };

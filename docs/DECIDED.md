@@ -100,10 +100,28 @@ link, and the old line goes.
   storage inside palaces and jails. 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
 - **Everybody claims one free storage, like one free property.** Whoever
-  holds a property holds the storage inside it and on its porch. 23 Dec 2026,
+  holds a property holds the storage inside it and in its yard. 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **What is a hold's own is its Steward's to claim, and then to give**: walls,
+  entrances and gates, temples and Halls of the Dead, guard and army
+  buildings, the hold's working buildings, and the homes of guilds and orders.
+  Tombs, sewers, holy ground and graveyards are nobody's. A building's own gate
+  goes with the building. 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **Every city and hold gate locks, for whoever holds it.** 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **A Steward gives any place in their hold to somebody, evicts whoever holds
+  it and takes it back.** Whoever is given a place has to be near the Steward,
+  and a place is claimed only by standing at it; whoever loses one can be
+  anywhere. 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **A bandit is a member of a bandit faction.** 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
 - **Nobody claims a permanent dungeon, or storage in one.** 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **Some dungeons and camps may be claimed, by the designer's hold lists**:
+  each by its own rule, most of them once cleared. 17 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way

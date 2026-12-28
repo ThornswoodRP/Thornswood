@@ -317,6 +317,12 @@ WHAT IT PUTS IN THE PLUGIN
       kept_switch_offs.py switches off only Update.esm's fcc and checks
       both it and the road it grew through before doing so.
 
+  10j. No door leads into Creation Club content we do not use (#10478). The
+      game's own files place doors to the empty rooms a paid file would fill
+      and to the developers' test cell, most of them unseen, and some open by
+      walking into them. unused_doors.py finds each by where it leads and
+      carries it switched off, and the door table leaves its room out.
+
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
       which the server never hears of, and the engine's world cleaner
@@ -534,6 +540,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts', 'dev'))
 import bsa  # noqa: E402  (the repository's archive reader)
 import gamemode_tables  # noqa: E402  (where a table the gamemode reads is written, #5191)
 import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
+import unused_doors  # noqa: E402 (no way into unused Creation Club rooms, #10478)
 import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
@@ -3703,13 +3710,14 @@ def build(data_dir, tables_dir=None):
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
     sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
+    unused_door_copies = unused_doors.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
     claimable_entries = [] if defaults else claimable_doors.entries(plugins, win, policy, subrecords, vmad_parse)
     authored_entries = authored_doors.entries(
         plugins, win, defaults, subrecords,
-        handled={plugins[e.pi].gid(e.fid) for e in gates + riftweald_entries}) if defaults else []
+        handled={plugins[e.pi].gid(e.fid) for e in gates + riftweald_entries + unused_door_copies}) if defaults else []
     authored_summary = authored_doors.summary(plugins, authored_entries, subrecords,
                                               lambda gid: desc_of(gid, canon))
 
@@ -4200,6 +4208,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides += [e for e, _ in kolbjorn_copies]
     placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
+    placed_overrides += unused_door_copies
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -4452,6 +4461,11 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'kept switched off %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kept_switch_offs.flags(e),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e in unused_door_copies:
+            src = plugins[e.pi]
+            what = 'unused door %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), unused_doors.flags(e),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
@@ -4737,6 +4751,8 @@ def build(data_dir, tables_dir=None):
         'kolbjornDig': kolbjorn_dig.receipt(policy),
         'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
+        'unusedDoors': unused_doors.receipt(plugins, win, unused_door_copies, policy, subrecords,
+                                            lambda gid: desc_of(gid, canon)),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
@@ -5799,11 +5815,15 @@ def verify(data_dir, plugin_bytes, manifest):
                                            lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
+    fails.extend(unused_doors.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                     lambda gid: desc_of(gid, canon),
+                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'unused door')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
     if defaults:
         handled = set(GATES) | {ref_key(ref) for ref in riftweald.policy_refs(policy)}
+        handled |= {ref_key(ref) for ref in (manifest.get('unusedDoors') or {}).get('disabled', [])}
         authored = authored_doors.entries(plugins, source_win, defaults, subrecords, handled=handled)
         expected = authored_doors.summary(plugins, authored, subrecords, lambda gid: desc_of(gid, canon))
         for name, rows in expected.items():

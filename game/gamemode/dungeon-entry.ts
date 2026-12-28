@@ -512,6 +512,9 @@
         out.status = 'This base is locked';
       }
     }
+    // Whether it may be claimed, and how, for a place the designer gives a rule (#9586).
+    var claimLine = g.__thornswoodDungeonClaims.doorLine(building);
+    if (claimLine && !out.access) out.access = claimLine;
     return out;
   }
 

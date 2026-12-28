@@ -157,6 +157,8 @@ function makeBlock() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodSocial: { together: function () { return true; } },
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
     __thornswoodOffices: officesOf,
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodAccountOf: function (pid) { return ACCOUNTS[pid] || ''; },

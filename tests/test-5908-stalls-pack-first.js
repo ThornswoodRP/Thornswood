@@ -175,6 +175,8 @@ function boot(dir, e) {
     setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: Number(pid) === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
+    // Everybody here stands at the one stall.
+    __thornswoodSocial: { nameSeenBy: function () { return 'Stranger'; }, together: function () { return true; } },
     __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name.toLowerCase() === String(name).toLowerCase()); return person && { actorId: person.a, pid: person.pid }; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodIsStaff: function () { return false; },

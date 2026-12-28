@@ -67,6 +67,7 @@ import bsa
 import gamemode_tables
 import own_plugins
 import riftweald
+import unused_doors
 import claimable_doors
 import claim_sites
 
@@ -158,18 +159,21 @@ def walk(pl, doors, out, want_bases):
     buf = pl.buf
     u32 = lambda i: struct.unpack_from('<I', buf, i)[0]
 
-    def eat(start, end, cell, top):
+    def eat(start, end, cell, top, world=None):
         p = start
         while p + 24 <= end:
             tag = buf[p:p + 4]
             size = u32(p + 4)
             if tag == b'GRUP':
                 gtype = u32(p + 12)
-                kid = cell
+                kid, inside = cell, world
                 # Group type 6 is a cell's children and its label IS the cell.
                 if gtype == 6:
                     kid = pl.desc(u32(p + 8))
-                eat(p + 24, p + size, kid, top)
+                # And of type 1 a world's, whose label is the world.
+                elif gtype == 1:
+                    inside = pl.desc(u32(p + 8))
+                eat(p + 24, p + size, kid, top, inside)
                 p += size
                 continue
             flags, fid = struct.unpack_from('<II', buf, p + 8)
@@ -199,6 +203,8 @@ def walk(pl, doors, out, want_bases):
                     row = {'edid': name, 'interior': interior}
                     if full:
                         row['name'] = full
+                    if world:
+                        row['world'] = world
                     out['cells'][d] = row
             elif tag == b'REFR' and cell:
                 pairs = subrecords(pl.data(p, size, flags))
@@ -303,6 +309,12 @@ def main():
         manifest_path = os.path.join(os.path.dirname(args.policy), 'last-plugin.json')
         with open(manifest_path, encoding='utf-8') as fh:
             defaults_manifest = json.load(fh)
+        # A door that is switched off is in nobody's world, and neither is the
+        # room behind it: no building (#10478).
+        dropped = unused_doors.table_drop(placed, defaults_manifest)
+        print('')
+        print('Creation Club rooms nobody uses')
+        print('  %d door(s) into and inside them left out' % dropped)
         opened = gates + [riftweald.DOOR] if riftweald.policy_refs(policy) else list(gates)
         opened += defaults_manifest['authoredDoorsUnlocked']
         for ref in opened:
@@ -485,7 +497,7 @@ def main():
     payload['counts']['buildings'] = len(buildings)
     payload['whatABuildingIs'] += (' Other placed doors are claimable sites too: an exterior '
         'teleport pair shares its smallest reference identity, and a standalone exterior '
-        'gate owns only itself. Newly admitted ambiguous leaves stay passable.')
+        'gate owns only itself. The leaf of a gate inside a city is a way out.')
     if args.check:
         print('')
         print('  --check, so nothing was written.')

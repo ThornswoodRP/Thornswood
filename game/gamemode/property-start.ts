@@ -11,6 +11,8 @@
     property.emptiedAtStart();
     // The step of this release alone: it goes, with claimRulesOnce, in the next one.
     property.claimRulesOnce();
+    // A cleared dungeon somebody holds has nothing fighting in it (dungeon-claims.ts).
+    globalThis.__thornswoodDungeonClaims.settle();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====

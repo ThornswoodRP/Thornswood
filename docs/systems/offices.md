@@ -36,7 +36,7 @@ character on the account is ordinary.
 - The Jarl, or staff, name a character in the Esc menu, and the role is
   set on that character's account; that character holds the office.
 - A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
-  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
+  Your Office, under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -274,15 +274,15 @@ people in the world to name. Titles, ranks, shifts and taxes are kept in
 property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks first, on Your office, under Office in
+not hold sees it with Hold it here, which asks first, on Your Office, under Office in
 the Esc menu. A row shows the profile beside the name, so two
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game
-reads the roles back at once and writes the page again. On the Door page a
+reads the roles back at once and writes the page again. On the Places page a
 steward sees their hold's buildings and stalls, the door they
 opened last on top, who holds each and the rent owed there, with
-Evict, Set rent and No rent, and Rent paid beside each person who owes
+Give, Take Back, Evict, Set Rent and No Rent, and Rent Paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895), but never on their own rent, which the hold's other officer or staff settles (#4866); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
 box: the drop box on the board is the only one (Patrick, 15 Oct, #2298). Evict and moving a

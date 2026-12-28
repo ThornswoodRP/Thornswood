@@ -69,8 +69,7 @@ const STAY = {
   'Sovngarde': ['95c44:Skyrim.esm'],
   'the Forgotten Vale': ['10a8b:Dawnguard.esm', '1c09:Dawnguard.esm', '384f:Dawnguard.esm', '8482:Dawnguard.esm', '8995:Dawnguard.esm'],
   'Misty Grove': ['3d62b:Skyrim.esm'],
-  'the test and Creation Club cells': ['1321f:Skyrim.esm', '2f99:Update.esm', '2f9b:Update.esm', '2fd1:Update.esm',
-    '2fd2:Update.esm', '2fd3:Update.esm', '30e2:Update.esm', '30eb:Update.esm', '30ec:Update.esm']
+  'the magic test hall': ['1321f:Skyrim.esm']
 };
 // The hold names the place name gives, by hold location.
 const HOLD_NAME = {

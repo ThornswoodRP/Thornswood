@@ -293,6 +293,7 @@ function boot(needs) {
     clearInterval: function () { },
     log: function () { },
     __thornswoodNeeds: needs,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     // The K panel's writer, so a redraw of the holder's page can be counted.
     __thornswoodCharacter: {
       stateOf: function () { return { v: 1 }; },

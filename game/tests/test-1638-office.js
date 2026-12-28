@@ -81,13 +81,13 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
-               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
+               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'doorAt', 'buildingOf',
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).
                'nobodysPlace', 'isCreationRoom', 'isDungeonGate', 'isPublicDungeonSpace', 'isDungeonRoom', 'isDungeonPlace',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
-               'isPalace', 'isStewardsClaim',
+               'isPalace', 'isStewardsClaim', 'placeIs', 'siteOf', 'mayGive', 'mayTake', 'besideThem', 'atItsDoor', 'distanceTo', 'tellLost', 'tellPid', 'gateCalled', 'isHoldsGate', 'notGiven', 'factionLegendOf',
                // Staff at any door (#2551, Patrick, 17 Oct).
                'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
@@ -104,7 +104,7 @@ yes('every piece of the offices is in the property block, once' +
 const VARS = [
   line(/  var BOARD_SITES = \{[\s\S]*?\n  \};/),
   line(/  var BOARD_FEE_KINDS=[^\n]*/),
-  line(/  var CITY_ENTRANCES = \{[^}]*\};/),
+  line(/  var HOLDS_OWN = [^\n]*;/),
   line(/  var LEDGER_HOLDS = \[[^\]]*\];/),
   line(/  var OFFICE_AT_DOOR = '[^\n]*';/),
   line(/  var OFFICE_PEOPLE_MAX = \d+;/),
@@ -172,6 +172,9 @@ function server() {
   const staff = {};
   const staffLog = [];
   const g = {
+    // Everybody here stands together (#9586): game/tests/test-9586-steward-gives.js holds who is near.
+    __thornswoodSocial: { together: function () { return true; } },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodIsStaff: function (pid) { return !!staff[pid]; },
     __thornswoodStaff: {
       unproven: function (cmd) { return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.'; },
@@ -237,7 +240,9 @@ function server() {
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
     // Nor any dungeon (#10371).
-    'var DUNGEON_PLACE = {};',
+    'var DUNGEON_PLACE = {}; var HOLD_PLACE = {}; var gateNames = null;',
+    // Nor any with a claim rule, nor an inner room of a held house (#9586).
+    'function cleared() { return g.__thornswoodDungeonClaims; } function heldAround() { return null; }',
     'var boardFees = {}, NOTICE_FEE = 5, JOB_FEE = 5, LETTER_FEE = 2;',
     'function lapseDays() { return 14; }',
     'function save() { reg.saves++; return true; }',
@@ -748,7 +753,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   });
   const atDoor = (/  var OFFICE_AT_DOOR = '([^\n]*)';/.exec(gm) || [])[1] || '';
   yes('N4 no answer in them names a line to type' + (said.length ? ' (' + said.join(' | ') + ')' : ''),
-      said.length === 0 && /Door, under Office in the Esc menu/.test(atDoor));
+      said.length === 0 && /Places, under Office in the Esc menu/.test(atDoor));
 }
 
 // ------------------------------------------------- H. the Esc menu's Office pages, from the K view

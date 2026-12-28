@@ -421,6 +421,7 @@ function boot() {
     clearInterval: function () { },
     log: function () { },
     __thornswoodNeeds: needs,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } }
   };
   box.globalThis = box;

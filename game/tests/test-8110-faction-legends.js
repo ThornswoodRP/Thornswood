@@ -174,6 +174,7 @@ function doorWorld(pid) {
   const box = { mp, console, JSON, Object, Number, String, Math, Date, log() { }, BUILDING_BY_DOOR: DOORS,
     BUILDING_NAME: { [OPEN_ROOM]: 'Volkihar Ruins', [DONE_ROOM]: "Dustman's Cairn" } };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = { tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
     TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] } };
   const find = r => Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase());

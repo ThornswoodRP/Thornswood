@@ -166,8 +166,8 @@ const grant = property.holderOf(embassy);
 yes('D4 the steward can grant the vacant warehouse to someone off the roll',
     grant?.by === 1001 && grant.granted?.by === 2000 && !onRoll(ALDIS));
 say(HROKI, '/office grant 1000');
-yes('D5 a second grant respects the existing claim and leaves the roll alone',
-    property.holderOf(embassy)?.by === 1001 && JSON.stringify(roll()) === rollBeforeEviction);
+yes('D5 a second grant gives it to somebody else (#9586) and leaves the roll alone',
+    property.holderOf(embassy)?.by === 1000 && JSON.stringify(roll()) === rollBeforeEviction);
 
 // ------------------------------------------------------------- E. restart --
 const kept = JSON.stringify(roll());

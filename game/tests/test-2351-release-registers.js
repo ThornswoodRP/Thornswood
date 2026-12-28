@@ -480,6 +480,7 @@ function start(dir, opt) {
     addItemsAtomic: function () { return true; },
     __thornswoodProgression: { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); },
                                TABLE: { tuning: { farming: farmingTuning } } },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return null; }, writeState: function () { } },
     // The door has read its list, and no account holds any role: rolesRead at
     // this start ends every office held, and says each one in the log.
