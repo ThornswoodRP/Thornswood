@@ -20255,6 +20255,8 @@ function createCarcassWork(env) {
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
+    // A werewolf (#5038) stands as big as a troll.
+    WerewolfBeastRace: 5,
     MammothRace: 7,
     // A ghost's remains (#9760) are a person's size: the races of Skyrim's
     // people, which its ghosts are, sit with the bull elk and the horse.
@@ -34014,7 +34016,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'restraints', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -34189,7 +34191,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return true;
   }
   g.__thornswoodRelease = function (part, release) {
-    if (PARTS.indexOf(part) < 0 || part === 'saves' || typeof release !== 'function') { return; }
+    // A block whose part is not in PARTS was dropped here without a word, so
+    // the staff gifts' asks outlived the characters they named (#10493). It
+    // is said, and game/tests/test-2351-release-registers.js holds every
+    // block's part to this list.
+    if (PARTS.indexOf(part) < 0) { rlog(part + ' asked to let go of deleted characters, but it is not one of the parts, so nothing of theirs there goes'); return; }
+    if (part === 'saves' || typeof release !== 'function') { return; }
     releasers[part] = release;
     if (!read() || has(st.done, part)) { return; }
     applyPart(part);
@@ -114803,7 +114810,7 @@ function questItemBlocked(baseId) {
     return { ok: true, said: 'A gift over ' + n + ' gold needs a Council yes.' };
   }
   if (typeof g.__thornswoodRelease === 'function') {
-    g.__thornswoodRelease('staff gifts', function (who) {
+    g.__thornswoodRelease('gifts', function (who) {
       if (error) { return { saved: false, counts: {} }; }
       var next = copy(), had = next.asks.length;
       next.asks = next.asks.filter(function (a) { return !who.profile(a.pid); });
