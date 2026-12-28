@@ -66,7 +66,7 @@ function world(options = {}) {
   const ctx = {
     mp, Map, Math, Number, String, JSON, Date: { now: () => clock }, console,
     guard: (name, fn) => fn, log() {}, setInterval: () => 1, clearInterval() {},
-    __thornswoodNpcMagic: { rangeOf: () => 0, act: () => 0, heldBy: () => '', heldFrom: () => 0, unseen: () => false }
+    __thornswoodNpcMagic: { rangeOf: () => 0, act: () => 0, heldBy: () => '', heldFrom: () => 0, unseen: () => false, sight: () => 1 }
   };
   ctx.globalThis = ctx;
   if (options.magic) { ctx.__thornswoodProgression = { TUNING: { magic: options.magic } }; }

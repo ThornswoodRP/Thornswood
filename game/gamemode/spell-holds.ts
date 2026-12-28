@@ -38,8 +38,8 @@
   brings, and any dragon priest.
 
   WHAT AN ENEMY DOES ABOUT IT is the NPC runtime's: it asks
-  __thornswoodNpcMagic at every step who is held, by what and by whom, and who
-  is unseen. rangeOf and act are npc-casting.ts's.
+  __thornswoodNpcMagic at every step who is held, by what and by whom, who is
+  unseen and how much of its sight an enemy has left. rangeOf and act are npc-casting.ts's.
 */
 // ==== thornswood spell holds ====
 (function () {
@@ -220,6 +220,16 @@
     return kind === 'blind' ? 'fear' : kind === 'rooted' ? '' : kind;
   }
 
+  /*
+    How far an enemy sees, of what it usually does. Crying Eye and Elevram's
+    Sty blind by 100 points and say that is a fifth less likely to notice.
+  */
+  function sight(id) {
+    var blind = Number(mp.callPapyrusFunction('method', 'Actor', 'GetActorValue',
+      { type: 'form', desc: mp.getDescFromId(id) }, ['Blindness'])) || 0;
+    return Math.min(1, Math.max(0, 1 - blind / 500));
+  }
+
   /** Whether this person is in the game, or this enemy still stands. */
   function isHere(id) {
     try {
@@ -308,13 +318,14 @@
 
   g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, spoke: spoke, tick: tick,
     ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
-  // The NPC runtime asks all five (npc-server-runtime.ts).
+  // The NPC runtime asks all six (npc-server-runtime.ts).
   g.__thornswoodNpcMagic = {
     rangeOf: function () { return 0; },
     act: function () { return 0; },
     heldBy: npcHeldBy,
     heldFrom: heldFrom,
-    unseen: function (id) { return mp.isActorInvisible(id); }
+    unseen: function (id) { return mp.isActorInvisible(id); },
+    sight: sight
   };
 })();
 

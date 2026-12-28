@@ -202,6 +202,13 @@ function world(magic) {
   yes('and no enemy is told of somebody who can be seen', w.npc.unseen(MAGE) === false);
   hidden.add(MAGE);
   yes('nor of somebody who can\'t', w.npc.unseen(MAGE) === true);
+  const blind = new Map([['d' + WOLF, 100], ['d' + BOSS, 900]]);
+  w.ctx.mp.getDescFromId = id => 'd' + id;
+  w.ctx.mp.callPapyrusFunction = (how, type, name, self, args) =>
+    type === 'Actor' && name === 'GetActorValue' && args[0] === 'Blindness' ? blind.get(self.desc) || 0 : null;
+  yes('Crying Eye and Elevram\'s Sty take a fifth of an enemy\'s sight', w.npc.sight(WOLF) === 0.8);
+  yes('no enemy sees less than nothing', w.npc.sight(BOSS) === 0);
+  yes('and one nobody blinded sees as far as ever', w.npc.sight(MAGE) === 1);
   w.ctx.__thornswoodSpellHolds.spoke([8]);
   yes('somebody else speaking changes nothing', ended.length === 0);
   w.tick(1000);
