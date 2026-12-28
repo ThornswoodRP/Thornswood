@@ -93,7 +93,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     return true;
   }
   function addItemsAtomic(actorId,goods) {
-    for(const good of goods) given.push({actorId,desc:good.item,count:good.count});
+    for(const good of goods) given.push(Object.assign({actorId,desc:good.item,count:good.count}, good.cond ? {cond:good.cond} : {}));
     return true;
   }
   function say(actorId, text) { said.push(String(text)); }
@@ -1073,6 +1073,47 @@ if (block) {
   broken.putActor(1, tomb);
   broken.putChest(0x5000, 'TreasDraugrChestBoss');
   yes('#8114 a holder record that does not read right turns rewards off instead of making another', broken.onChest(1, 0x5000) === null);
+}
+
+// Patrick, 27 Dec 2026: gear found at tiers 1 to 3 is worn, 30 to 60%, and as new at 4 and 5.
+if (block) {
+  const GEAR = /sword|axe|dagger|mace|bow|armor|helmet|boots|bracers|shield/i;
+  const at = function (tier, roll) {
+    const cell = tier === 1 ? '371dd:Skyrim.esm' : TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; }).copies[tier].cells['371dd:Skyrim.esm'];
+    const w = rig(function () { return roll; });
+    w.box.__thornswoodDurability = { pieceKind: function (id) { return Object.keys(w.names).some(function (d) { return w.names[d] === id && w.isGear(d); }) ? 'weapon' : ''; } };
+    w.names = {}; const seen = w.idOf;
+    w.isGear = function (d) { return w.goods.some(function (g) { return g.desc === d && GEAR.test(g.name) && !/arrow/i.test(g.name); }); };
+    w.goods = w.goodsFor(5).concat(w.exclusiveFor(5));
+    w.goods.forEach(function (g) { w.names[g.desc] = seen(g.desc); });
+    w.putActor(1, cell); w.putChest(0x5000, 'TreasDraugrChestBoss');
+    w.openChest(1, 0x5000);
+    w.rows = w.lists(1).rows; w.take(1, 'all', '');
+    w.gear = w.given.filter(function (g) { return w.isGear(g.desc); });
+    w.rest = w.given.filter(function (g) { return !w.isGear(g.desc); });
+    return w;
+  };
+  const low = at(1, 0), high = at(3, 0.999), top = at(4, 0);
+  yes('worn: gear from a tier 1 end chest is between 30 and 60%, and nothing else has a condition',
+    low.gear.length > 0 && low.gear.every(function (g) { return g.cond === 30; }) && low.rest.length > 0 && low.rest.every(function (g) { return g.cond === undefined; }));
+  yes('worn: the list says so before anybody takes it', low.rows.some(function (r) { return / \(30%\)$/.test(r.name); }));
+  yes('worn: at tier 3 too, never above 60%', high.gear.length > 0 && high.gear.every(function (g) { return g.cond === 60; }));
+  yes('worn: at tier 4 it is as new', top.gear.length > 0 && top.gear.every(function (g) { return g.cond === undefined; }));
+  yes('worn: the piece goes in the pack under its condition, apart from a sound one', (function () {
+    const G = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '');
+    const src = G.slice(G.indexOf('function addItemsAtomic(actorId'));
+    const body = src.slice(0, src.indexOf('\n}\n') + 2);
+    let pack = { entries: [{ baseId: 7, count: 1 }] };
+    const add = new Function('mp', 'idOf', 'mintedEntry', 'globalThis', body + '\nreturn addItemsAtomic;')(
+      { get: function () { return pack; }, set: function (id, key, v) { pack = v; } }, function () { return 7; }, function () { return false; },
+      { __thornswoodDurability: { withCondition: function (e, c) { return Object.assign({}, e, { name: 'Iron Sword (' + c + '%)' }); } } });
+    add(1, [{ item: 'x', count: 1, cond: 45 }, { item: 'x', count: 1 }]);
+    return JSON.stringify(pack.entries) === JSON.stringify([{ baseId: 7, count: 2 }, { baseId: 7, count: 1, name: 'Iron Sword (45%)' }]);
+  })());
+  yes('worn: a one-of-a-kind thing is whole anywhere', (function () {
+    const r = top.aged({ items: [{ desc: 'x', unique: true }] }, 1, function () { return 0; });
+    return r.items[0].cond === undefined;
+  })());
 }
 
 // Patrick, 27 Dec 2026: a one-of-a-kind thing goes home after 60 days away, and a

@@ -6844,12 +6844,17 @@ function withinResourceReach(actorId,refrId) {
 }
 
 function addItemsAtomic(actorId,goods) {
-  const resolved=goods.map(g=>({baseId:idOf(g.item),count:g.count}));
+  const resolved=goods.map(g=>({baseId:idOf(g.item),count:g.count,cond:g.cond}));
   if(resolved.some(g=>!g.baseId || !Number.isSafeInteger(g.count) || g.count<=0)) return false;
   const inventory=mp.get(actorId,'inventory');
   if(!inventory || !Array.isArray(inventory.entries)) throw new Error('Inventory unavailable');
   const entries=inventory.entries.map(entry=>({...entry}));
   for(const good of resolved) {
+    // A worn piece from a dungeon is a stack of its own: its condition is on its name (durability.ts).
+    if(good.cond) {
+      entries.push(globalThis.__thornswoodDurability.withCondition({baseId:good.baseId,count:good.count},good.cond));
+      continue;
+    }
     // A reward has no item extras. Match the plain stack rather than
     // copying the condition, enchantment or worn state from a held piece.
     const existing = entries.find(entry => entry.baseId === good.baseId && !mintedEntry(entry) &&
@@ -48272,11 +48277,33 @@ module.exports = {
     return LOOT_WORD.test(name.replace(NOT_LOOT, ''));
   }
 
+  /*
+    FOUND GEAR IS WORN IN THE EASY PLACES. Patrick's answer C on
+    q-dun-found-gear-worn, 27 Dec 2026: worn at tiers 1 to 3, as new at 4 and
+    5, so the hard dungeons feel like treasure and the easy ones like
+    scavenging, and a trip to an easy one brings a smith work. A weapon, a
+    piece of armour or of clothing from a chest, a body or a roadside
+    container there gets one condition between these two, kept with the roll
+    (cond) and written on its name as durability.ts writes every condition.
+    Whether a thing carries one is that block's word (pieceKind): arrows,
+    jewellery and gems do not. A one-of-a-kind thing is always whole.
+  */
+  var WORN_TIERS = 3, WORN_GEAR = [30, 60];
+  function aged(rolled, tier, rng) {
+    var wear = g.__thornswoodDurability;
+    if (!rolled || !wear || !(tier <= WORN_TIERS)) return rolled;
+    rolled.items.forEach(function (it) {
+      if (!it.unique && wear.pieceKind(idOf(it.desc))) it.cond = between(WORN_GEAR, rng);
+    });
+    return rolled;
+  }
+  function condWord(it) { return it.cond ? ' (' + it.cond + '%)' : ''; }
+
   function give(actorId, rolled) {
     var goods=[];
     if(rolled.gold>0) goods.push({item:GOLD_DESC,count:rolled.gold});
     for(var item of rolled.items) {
-      if(item && item.count>0) goods.push({item:item.desc,count:item.count});
+      if(item && item.count>0) goods.push({item:item.desc,count:item.count,cond:item.cond});
     }
     if(!goods.length) return true;
     try {return addItemsAtomic(actorId,goods);} catch(error) {
@@ -48614,7 +48641,7 @@ module.exports = {
     if (left.gold > 0) rows.push({ id: 'g', desc: GOLD_DESC, name: 'Gold', count: left.gold });
     for (var i = 0; i < left.items.length; i++) {
       var it = left.items[i];
-      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name), count: it.count });
+      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name) + condWord(it), count: it.count });
     }
     return rows;
   }
@@ -48651,9 +48678,9 @@ module.exports = {
     if (gold) bits.push(gold + ' gold');
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name) + condWord(it));
       else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural) + condWord(it));
     }
     if (!bits.length) return '';
     return bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
@@ -48798,7 +48825,7 @@ module.exports = {
     var key = 'road:' + (Number(actorId) >>> 0).toString(16) + ':' + reference;
     var entry = ledger.entries[key];
     if (!entry) {
-      var rolled = rollPile(1, 'chest', Math.random, 'general');
+      var rolled = aged(rollPile(1, 'chest', Math.random, 'general'), 1, Math.random);
       var next = JSON.parse(JSON.stringify(ledger));
       entry = next.entries[key] = { kind: 'road', at: Date.now(), actor: Number(actorId) >>> 0, gold: rolled.gold, items: rolled.items,
         left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) } };
@@ -48927,6 +48954,7 @@ module.exports = {
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+    aged(rolled, tier, Math.random);
     if (unique) rolled.items.push(uniqueItem(unique));
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
@@ -49251,6 +49279,7 @@ module.exports = {
     var dungeonTier = tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    if (dungeonTier) aged(rolled, dungeonTier, Math.random);
     var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
@@ -49593,6 +49622,7 @@ module.exports = {
     CHEST_ROOMS: CHEST_ROOMS,
     ROADSIDE: ROADSIDE,
     rollPile: rollPile,
+    aged: aged,
     pileKind: pileKind,
     rollDrop: rollDrop,
     enemyKind: enemyKind,

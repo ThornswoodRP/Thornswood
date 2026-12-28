@@ -25,6 +25,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Places made for stealth](#places-made-for-stealth)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
+- [Worn gear](#worn-gear)
 - [Champions of a tier 5 place](#champions-of-a-tier-5-place)
 - [Ten Legends at a time](#ten-legends-at-a-time)
 - [A faction's Legend](#a-factions-legend)
@@ -488,6 +489,15 @@ fungal pod and eye of sabre cat for healing, red mountain flower for
 magicka, purple mountain flower for stamina, snowberries for fire and
 glowing mushroom for shock. Decided by Patrick on 26 October 2026
 (#3470).
+
+## Worn gear
+
+A weapon, armour or clothing found at tiers 1 to 3 is worn: between 30% and
+60% of its condition, in a chest, on a body or in a container by the roads.
+It says so on its name, in the list and in the pack, and whoever makes the kit
+for it can mend it ([Condition and repair](durability.md)). At tiers 4 and 5 it
+is as new, and a thing there is only one of is whole anywhere. Decided by
+Patrick on 27 December 2026.
 
 ## Champions of a tier 5 place
 

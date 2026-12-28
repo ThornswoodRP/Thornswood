@@ -330,6 +330,8 @@ link, and the old line goes.
   fighting. 13 and 27 Dec 2026,
   [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
   [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Gear found at tiers 1 to 3 is worn, at 30 to 60%. At tiers 4 and 5 it is as
+  new.** 27 Dec 2026.
 - **What is in a dungeon fits the place.** Burial goods lie in a barrow and
   hunting gear in a den, each body has one thing that fits it, and the
   designer's tables for Bleak Falls Barrow are the template for every dungeon.
