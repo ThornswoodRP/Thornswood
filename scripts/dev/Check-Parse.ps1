@@ -24,7 +24,9 @@
     Scripts: every *.js under scripts, the *.js at the top of game, in
       game/plugins and game/ui, site/server.js and the site's modules in
       site/lib (#5357), and voice/voice-server.js, each with node --check,
-      which compiles and runs nothing.
+      which runs nothing. Where game/gamemode holds the sources, Node 24
+      parses those parts as one program in memory instead of reading any
+      ignored local build (#5348).
 
   Each one that does not parse is named with its line; on GitHub as an
   ::error line, so it is marked on the file. Exits 0 when all of them parse,
@@ -84,6 +86,22 @@ if ($What -in 'All', 'Scripts') {
     # plugins and the overlays.
     $js = @(Under -folders 'scripts' -filter '*.js' -Deep) + @(Under -folders 'game', (Join-Path 'game' 'plugins'), (Join-Path 'game' 'ui') -filter '*.js') +
           @(Under -folders (Join-Path 'site' 'lib') -filter '*.js')
+    $parts = Join-Path $Root 'game/gamemode'
+    $joined = Test-Path -LiteralPath $parts -PathType Container
+    if ($joined) {
+        $local = Join-Path $Root 'game/gamemode.js'
+        $js = @($js | Where-Object { $_.FullName -ne $local })
+        $out = & node (Join-Path $Root 'scripts/dev/Build-Gamemode.js') --parse 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $bad++
+            $reason = ($out | Out-String).Trim()
+            if ($reason -match '(?m)^FAIL  (game/gamemode/[a-z0-9-]+\.ts):(\d+): (.+)$') {
+                Say-Bad (Join-Path $Root $Matches[1]) ([int]$Matches[2]) $Matches[3].Trim()
+            } else {
+                Say-Bad $parts 0 ($reason -split '\r?\n')[0]
+            }
+        }
+    }
     foreach ($one in (Join-Path 'site' 'server.js'), (Join-Path 'voice' 'voice-server.js')) {
         $p = Join-Path $Root $one
         if (Test-Path -LiteralPath $p -PathType Leaf) { $js += Get-Item -LiteralPath $p }
@@ -99,7 +117,7 @@ if ($What -in 'All', 'Scripts') {
             Say-Bad $f.FullName $line 'does not parse'
         }
     }
-    Write-Host ("{0} game script(s) read" -f $js.Count)
+    Write-Host ("{0} game script(s) read" -f ($js.Count + [int]$joined))
 }
 
 if ($bad) { Write-Host ("{0} parse error(s), named above" -f $bad); exit 1 }

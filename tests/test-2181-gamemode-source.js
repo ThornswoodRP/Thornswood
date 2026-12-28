@@ -99,6 +99,11 @@ fs.unlinkSync(built);
 const absent = run(['--check', '--source', dir]);
 yes('an absent output checks the sources without writing a file',
   absent.status === 0 && /parts build without a local copy/.test(absent.stdout) && !fs.existsSync(built));
+fs.writeFileSync(path.join(dir, 'b.ts'), '// typed\nconst a: number = 2;\n');
+const duplicate = run(['--check', '--source', dir]);
+yes('a duplicate across valid parts fails --check on the second declaration without creating a file',
+  duplicate.status === 1 && /b\.ts:2: .*already been declared/.test(duplicate.stderr) && !fs.existsSync(built));
+fs.writeFileSync(path.join(dir, 'b.ts'), B);
 fs.writeFileSync(built, was.replace('const a = 1;', 'const a = 2;'));
 const hand = run(['--check', '--source', dir]);
 yes('a hand edit to the built file fails --check', hand.status === 1 && /is not what .* builds; the first line that differs is 2 \(a\.ts line 2\)/.test(hand.stderr));

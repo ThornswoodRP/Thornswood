@@ -75,6 +75,11 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # Parse the gamemode parts with the same Node used by the build.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
       # The .NET 10 SDK publishes the launcher (#4823), pinned for the reason
       # build.yml gives.
       - name: Set up .NET
@@ -193,20 +198,8 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          $bad = 0
-          # game\ since the reorganisation's phase 6 (issue #440): the gamemode,
-          # the plugins and the overlays.
-          $files = @(Get-ChildItem -Path scripts -Filter *.js -File -Recurse) + @(Get-ChildItem -Path game -Filter *.js -File) +
-                   @(Get-ChildItem -Path game\plugins, game\ui -Filter *.js -File -ErrorAction SilentlyContinue)
-          foreach ($f in $files) {
-            & node --check $f.FullName 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-              $bad++
-              Write-Host ("::error file={0}::does not parse" -f $f.FullName)
-            }
-          }
-          if ($bad) { exit 1 }
-          Write-Host ("{0} game script(s) parse" -f $files.Count)
+          ./scripts/dev/Check-Parse.ps1 -What Scripts
+          exit $LASTEXITCODE
 
       - name: Parse every bot file
         if: ${{ !cancelled() }}
