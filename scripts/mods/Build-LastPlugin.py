@@ -345,8 +345,7 @@ WHAT IT PUTS IN THE PLUGIN
       with an owner (its own, or its encounter zone's, or for a cell
       outdoors its world's zone's) that is not public is copied with that
       one flag set. Breaking a lock in front of somebody is still a crime
-      in the game's own eyes: that is asked of the door, not the cell. It
-      charges no bounty (#10415, the engine's NoBounty.cpp).
+      in the game's own eyes: that is asked of the door, not the cell.
 
   14. Nobody the game plays says a line (#9995; Patrick, 22 Dec 2026: "can
       we remove the voicelines from the NPCs entirely so they don't
