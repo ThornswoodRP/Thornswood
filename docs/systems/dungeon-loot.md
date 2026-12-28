@@ -301,6 +301,8 @@ list is headed End chest, and a take from it says it came from the end
 chest of the dungeon, so that it is never mistaken for an ordinary chest
 near it.
 
+### What each tier pays
+
 Every tier pays the designer's piles, from the Bleak Falls Barrow
 tables Patrick took as the baseline for every place on 10 December 2026
 (#8854): "It's meant to be a template for all the dungeons" (13
@@ -376,6 +378,8 @@ page. What is set is kept in
 `private/dungeon-loot-set.json`, with the most gold a chest was ever set
 to, so a pile reserved before a tier was cut is still good. If the file
 cannot be read, the rewards stop and the page says so.
+
+### What the kind of place adds
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
