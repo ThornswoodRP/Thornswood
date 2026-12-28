@@ -106,7 +106,7 @@ function game(opts) {
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
-    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
+    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; }, placing: function () { } },
     WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
