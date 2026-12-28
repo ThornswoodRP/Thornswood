@@ -275,7 +275,8 @@ function Read-MapOnce([string]$maps) {
                 $sf = Join-Path $env:RUNNER_TEMP 'gate-linux-skips.json'
                 & node $Affected linux $pf (Join-Path $maps ([string]$m.key + '.tree.gz')) ([string]$m.commit) $lf $traces $sf 2>&1 | ForEach-Object { Say ([string]$_) }
                 if ($LASTEXITCODE -eq 0) {
-                    $script:LinuxSkips = [IO.File]::ReadAllText($sf) | ConvertFrom-Json -AsHashtable
+                    $measured = [IO.File]::ReadAllText($sf) | ConvertFrom-Json
+                    foreach ($p in $measured.PSObject.Properties) { $script:LinuxSkips[$p.Name] = @($p.Value) }
                     foreach ($n in [IO.File]::ReadAllLines($lf)) { if ($n.Trim()) { $null = $script:OnLinux.Add($n.Trim()) } }
                     Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
                 } else { Say ('Its platforms file could not be held to this checkout (exit ' + $LASTEXITCODE + ', the lines above say why), so every harness runs on Windows.') }

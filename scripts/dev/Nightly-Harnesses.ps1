@@ -254,7 +254,10 @@ if ($Share -eq 0) { $Share = $Throttle }
 if ($Share -lt 1 -or $Share -gt $Throttle) { Write-Host "::error::-Share $Share is not 1 to -Throttle ($Throttle)"; exit 2 }
 if ($StartLog) { $StartLog = [IO.Path]::GetFullPath($StartLog) }
 $measured = @{}
-if ($MeasuredSkips) { $measured = [IO.File]::ReadAllText([IO.Path]::GetFullPath($MeasuredSkips)) | ConvertFrom-Json -AsHashtable }
+if ($MeasuredSkips) {
+    $measuredRead = [IO.File]::ReadAllText([IO.Path]::GetFullPath($MeasuredSkips)) | ConvertFrom-Json
+    foreach ($measuredOne in $measuredRead.PSObject.Properties) { $measured[$measuredOne.Name] = @($measuredOne.Value) }
+}
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $Root = [IO.Path]::GetFullPath($Root)
 function Get-RootEntries([string]$path) {
