@@ -1932,6 +1932,10 @@
           var dyed = hdYes.accept(actorId, themActor, o);
           toProfile(profileId, dyed.them);
           if (dyed.dyer) { say(themActor, dyed.dyer); }
+        } else if (o.kind === 'ritual') {
+          // A mage asks this one into a ritual (#10548): rituals.ts checks it all again.
+          var ritualSaid = globalThis.__thornswoodRituals.accept(actorId, themActor, o.about);
+          if (ritualSaid) { toProfile(profileId, ritualSaid); }
         } else if (o.kind === 'apprentice') {
           /* A Master offered to take this person on (#1388). The character
              block holds the record, so it checks again and writes both. */
@@ -2219,7 +2223,9 @@
       // As you know them: Stranger until they are your friend (#7476).
       var theirName = soc.nameSeenBy(actorId, them);
 
-      if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
+      // Not a friend in a disguise (#10549): they are asked like any stranger,
+      // or the ask would take them off the list and give them away.
+      if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
         soc.dropFriend(actorId, theirPid);
         toProfile(profileId, theirName + ' is no longer on your list.');
         soc.push(actorId);
@@ -2872,6 +2878,13 @@
       if (!hairDye || !hairDye.command) { toProfile(profileId, 'Hair dye is not running on this server.'); return; }
       var dyeSaid = hairDye.command(parts, actorId);
       if (dyeSaid) { toProfile(profileId, dyeSaid); }
+      return;
+    }
+
+    // The Rituals page's Begin (#10548). The work is in the rituals block.
+    if (word === '/ritual') {
+      if (!needCharacter()) { return; }
+      toProfile(profileId, g.__thornswoodRituals.command(parts, actorId));
       return;
     }
 
