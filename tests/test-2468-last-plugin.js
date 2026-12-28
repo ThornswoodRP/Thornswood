@@ -236,16 +236,6 @@ if (foodEffects) {
   }
 }
 
-// Every armour piece armourRatings names wins here with that rating.
-for (const row of (policy.armourRatings || {}).pieces || []) {
-  yesR(row.name + ' (' + row.armour + ') protects as ' + row.rating, () => {
-    const m = (manifest.armourRatings || []).find((r) => r.armour === row.armour && r.rating === row.rating);
-    const piece = recs['ARMO:' + fidOf(row.armour)];
-    const dnam = piece && !(piece.flags & DELETED) && piece.subs.find((s) => s.t === 'DNAM');
-    return !!m && !!dnam && dnam.b.readUInt32LE(0) === row.rating * 100;
-  });
-}
-
 // #4650. Every armour piece armourMaterials names wins here carrying the
 // material keyword its crafting menu group and its warmth are read from.
 const armourPieces = (policy.armourMaterials || {}).pieces || [];

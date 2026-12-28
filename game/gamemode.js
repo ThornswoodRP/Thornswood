@@ -56046,7 +56046,7 @@ module.exports = {
     own story. Read in the masters on 28 Dec 2026: the sword does 8 damage and
     Chillrend 12, and the best a smith makes here does 13. The crown protects
     as 23 and a smith's best helmet as 22, so the last plugin makes it 22 too
-    (last-plugin-policy.json, armourRatings). The Golden Claw is not
+    (last-plugin-policy.json, ratings). The Golden Claw is not
     here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
     quest, one claw per character, that others can buy so they can do Bleak
     Falls Barrow too, so it is a key many characters hold, not a reward

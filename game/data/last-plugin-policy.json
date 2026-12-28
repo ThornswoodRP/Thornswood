@@ -132,13 +132,6 @@
   {"plugin": "Bowgasm.esp",
    "why": "Bowgasm SE. Its Nexus page, pasted by Patrick from the report page on 20 Dec 2026 (issue 9569), says \"You must get permission from me before you are allowed to modify my files\" and asks to be asked before any fork or other version of them. The collection uses it as-is, so no record of it is copied here, none carried. Its bows are made at the Bowyer's bench by records of Thornswood's own, and its recipes are moved and re-costed in each person's game (RECIPES_MOVED_IN_GAME, RECIPES_SET_IN_GAME), as Immersive Armors' are."}
  ],
- "armourRatings": {
-  "issue": 8114,
-  "why": "A one-of-a-kind thing found in a dungeon is no stronger than what the best smiths here make (Patrick, 27 Dec 2026, on the three things added to the Legends). The Jagged Crown protects as 23 and a smith's best helmet, Stalhrim, as 22, both read in the masters on 28 Dec 2026, so the crown is set to 22. DNAM keeps a hundred times the rating.",
-  "pieces": [
-   {"armour": "da750:Skyrim.esm", "name": "The Jagged Crown", "rating": 22}
-  ]
- },
  "armourMaterials": {
   "issue": 4650,
   "why": "Each of these craftable armour pieces carries no material keyword, so the crafting menu files it under its Armour header in no material group (game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json reads keywords alone) and the warmth table reads it as cloth. Measured 7 Dec 2026 with scripts/dev/List-ArmourMaterials.py over the whole load order: 88 pieces in no group, 33 carrying a keyword the menu config now names and these 55 carrying none. Each is given the keyword its material is, the same one its nearest vanilla piece carries: fur and bandit fur ArmorMaterialHide, the Thieves Guild cuts and their look-alikes ArmorMaterialThievesGuild, hold guard and ranger pieces ArmorMaterialStormcloak as Skyrim's own guard armour, Tsun's armour MCE_ArmorMaterialTsun as More Craftable Equipment gives Skyrim's, and the rest by what their recipe is made of.",
@@ -198,6 +191,20 @@
    {"armour": "125:cheddars_mashups.esl", "name": "Winterhold Ranger Helmet", "keyword": "ArmorMaterialStormcloak"},
    {"armour": "5e:cheddars_mashups.esl", "name": "Steeled Vigilant Hood", "keyword": "ArmorMaterialSteel"},
    {"armour": "31:cheddars_mashups.esl", "name": "Werewolf's Bane Gloves", "keyword": "ArmorMaterialHide"}
+  ]
+ },
+ "ratings": {
+  "issue": 4558,
+  "why": "The race pieces the crafting comparison (scripts/dev/CraftBalance.js, docs/systems/crafting-balance.md) found rated far over anything a smith makes of their kind. Measured 28 Dec 2026 on main's content build: Playable Rieklings.esp rates its own riekling-cut pieces 1.4 to 2.8 times the best crafted piece of their kind and rank (Riekling Fur Armour 50 against at most 35 for the 33 light cuirasses a novice smith makes, Riekling Chief Fur Iron Armour 100 against at most 46 for any heavy cuirass at any rank, the helmets 25 and 35 against at most 16.5, the boots and gauntlets 20 against at most 12, the Bone Club 15 against at most 9 for a novice's maces), while its copies of human gear carry the game's own ratings. Patrick, 28 Dec 2026, A on report page q-4558-riekling-gear: the fur set and the bone club match the best a novice smith makes of their kind, and the Chief set is master work (records/recipe-owners.json) and matches the best a master smith makes. A rating is the armour rating, a damage the weapon's base damage; each is the top of its kind and rank in the comparison as measured that day.",
+  "pieces": [
+   {"record": "19f5f:Playable Rieklings.esp", "name": "Riekling Fur Armour", "rating": 35},
+   {"record": "19f62:Playable Rieklings.esp", "name": "Riekling Horned Helmet", "rating": 16},
+   {"record": "19f60:Playable Rieklings.esp", "name": "Riekling Fur Boots", "rating": 9},
+   {"record": "19f61:Playable Rieklings.esp", "name": "Riekling Fur Gauntlets", "rating": 9},
+   {"record": "9b8a4:Playable Rieklings.esp", "name": "Riekling Bone Club", "damage": 9},
+   {"record": "19f71:Playable Rieklings.esp", "name": "Riekling Chief Fur Iron Armour", "rating": 46},
+   {"record": "19f6a:Playable Rieklings.esp", "name": "Riekling Chief Helmet", "rating": 16.5},
+   {"record": "da750:Skyrim.esm", "name": "The Jagged Crown", "rating": 22, "why": "A one-of-a-kind thing found in a dungeon is no stronger than what the best smiths here make (Patrick, 27 Dec 2026, on the three things added to the Legends, #8114). The crown protects as 23 and a smith's best helmet, Stalhrim, as 22, both read in the masters on 28 Dec 2026."}
   ]
  },
  "foodEffects": {

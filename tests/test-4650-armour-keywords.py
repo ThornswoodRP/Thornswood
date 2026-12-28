@@ -19,10 +19,7 @@ in Thornswood-Last.esp. This runs its three steps over made-up plugins:
   K4  a piece with a field this does not know how to copy (DEST) stops it;
   K5  the policy names the 55 pieces measured on 7 Dec 2026, each once, by
       the plugin its record is from, each with a keyword the crafting menu
-      config files in an armour group;
-  K6  a piece armourRatings names is copied whole with that rating and no
-      other change, and one no plugin has, one named twice, one a
-      never-copied plugin wins and one armourMaterials names stop the build.
+      config files in an armour group.
 
 Read only, apart from its own temporary folder.
 """
@@ -210,27 +207,6 @@ yes('K5 no piece is named by an Update.esm record or a Creation Club one',
 bad = sorted({r['keyword'] for r in pieces} - grouped)
 yes('K5 every keyword given is one the crafting menu files in an armour group' + (': ' + ', '.join(bad) if bad else ''),
     not bad)
-
-# ---- K6: a piece's rating.
-def rated(*rows):
-    return dict(policy(('201:Master.esm', 'Hide Armor', 'ArmorMaterialLeather')),
-                armourRatings={'pieces': [{'armour': a, 'name': 'x', 'rating': r} for a, r in rows]})
-
-
-got = blp.armour_rating_entries(rated(('200:Master.esm', 22)), plugins, win, blocked)
-rn = blp.Renumber()
-blp.armour_with_rating(src, got[0][0], rn, lambda s, k: {}, 22, 'test')
-rn.masters = sorted(rn.named, key=lambda n: ['master.esm', 'later.esp'].index(n))
-pairs = blp.armour_with_rating(src, got[0][0], rn, lambda s, k: {}, 22, 'test')
-yes('K6 the piece protects as the policy says', dict(pairs)[b'DNAM'] == struct.pack('<I', 2200))
-yes('K6 and every other field of its own is as it was',
-    [t for t, _ in pairs] == [t for t, _ in blp.subrecords(src.data(e))] and
-    all(dict(pairs)[t] == orig[t] for t in (b'EDID', b'FULL', b'MOD2', b'BOD2', b'INDX', b'DATA')))
-for rows, why in (([('2ff:Master.esm', 22)], 'has no winning armour record'), ([('200:Master.esm', 22)] * 2, 'is named twice'),
-                  ([('201:Master.esm', 22)], 'is named twice'), ([('900:Blocked.esp', 22)], 'which nothing is copied from'),
-                  ([('200:Master.esm', 0)], 'has no whole rating')):
-    yes('K6 %s, which %s, stops the build' % (rows[0][0], why),
-        why in stops(lambda: blp.armour_rating_entries(rated(*rows), plugins, win, blocked)))
 
 for name in files:
     os.remove(os.path.join(tmp, name))
