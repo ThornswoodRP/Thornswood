@@ -280,6 +280,14 @@ namespace Thornswood
         /// </summary>
         internal static Release Tag(string tag)
         {
+            Release r = TagIfThere(tag);
+            if (r == null) throw new Exception("GitHub has no Release " + tag + ".");
+            return r;
+        }
+
+        /// <summary>The same, or null when GitHub says there is no such Release.</summary>
+        internal static Release TagIfThere(string tag)
+        {
             if (string.IsNullOrEmpty(tag) || !SafeName.IsMatch(tag)) throw new Exception("\"" + tag + "\" is not a Release tag.");
             lock (listGate)
             {
@@ -289,7 +297,7 @@ namespace Thornswood
             }
             Release got;
             try { got = JsonSerializer.Deserialize(Get(Api + "/releases/tags/" + Uri.EscapeDataString(tag), "application/vnd.github+json"), GitHubJson.Default.Release); }
-            catch (NotThere) { throw new Exception("GitHub has no Release " + tag + "."); }
+            catch (NotThere) { return null; /* null is the answer: there is none */ }
             if (got == null || got.Draft || got.TagName != tag) throw new Exception("GitHub has no published Release " + tag + ".");
             lock (listGate) byTag[tag] = got;
             return got;
