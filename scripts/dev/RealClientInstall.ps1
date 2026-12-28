@@ -14,6 +14,7 @@
   Assert-RealClientPlace and Get-RealClientLauncherExe the run uses, so what
   is made and what is accepted are one rule.
 #>
+#Requires -Version 7
 function Get-RealClientPath([string]$Path) {
     if (-not [IO.Path]::IsPathFullyQualified($Path) -or ($IsWindows -and $Path -notmatch '^[A-Za-z]:[\\/]')) {
         throw "Name a separate Dev install using a full local path, not an alias: $Path"

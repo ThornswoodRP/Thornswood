@@ -14,6 +14,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $top = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:passed = 0; $script:failed = 0
 function Yes([string]$label, [bool]$ok, [string]$saw = '') {
     if ($ok) { $script:passed++; Write-Host "PASS  $label" }
@@ -176,6 +177,7 @@ try {
         (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant()
     }
     $name = 'Thornswood-1.3.268-dev-full.nupkg'
+    $address = ([IO.File]::ReadAllText((Join-Path $top 'scripts/vps/vps.json')) | ConvertFrom-Json).address
     $files = [ordered]@{
         'Thornswood.nuspec' = 'bookkeeping'
         'lib/app/Squirrel.exe' = 'the updater'
@@ -184,7 +186,7 @@ try {
         'lib/app/libSkiaSharp.dll' = 'a library'
         'lib/app/sq.version' = $sq
         'lib/app/SOURCE%20CODE.txt' = 'where the source is'
-        'lib/app/config.json' = '{"ServerAddress":"play.thornswood.net","ServerPort":"7787","VoicePort":"7789","VoiceUrl":"https://thornswood.net/voice-dev","Channel":"dev"}'
+        'lib/app/config.json' = '{"ServerAddress":"' + $address + '","ServerPort":"7787","VoicePort":"7789","VoiceUrl":"https://thornswood.net/voice-dev","Channel":"dev"}'
         'lib/app/profile/plugins.txt' = '*Fixture.esp'
         'lib/app/Game/Data/SKSE/Plugins/MpClientPlugin.dll' = 'the client'
     }
@@ -256,7 +258,7 @@ try {
         (Test-Path -LiteralPath (Join-Path $new 'Mods/mods') -PathType Container) -and
         [IO.File]::ReadAllText((Join-Path $top 'launcher/app/OwnGame.cs')).Contains('Directory.Exists(Path.Combine(ModsFolder, "mods"))'))
     Refuses 'N17 a run does not take it yet: the game folder is the launcher''s to make' { Get-RealClientLauncher $new $main $machine $makePin } 'SkyrimSE.exe'
-    if ($IsWindows) {
+    if ($OnWindows) {
         $acl = Get-Acl -LiteralPath $new
         Yes 'N18 only this account, the system and administrators may change it, and nothing is inherited' ($acl.AreAccessRulesProtected -and @($acl.Access).Count -eq 3) ($acl.AccessToString)
     } else { Write-Host 'SKIP  N18 the folder''s rights: Windows only' }

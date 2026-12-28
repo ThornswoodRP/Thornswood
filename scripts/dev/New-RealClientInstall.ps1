@@ -24,6 +24,7 @@
   It refuses a folder that is already there, Main's install, the shared
   launcher home, and anything inside or around those.
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
     # A folder that is not there yet, on the drive Steam keeps Skyrim on.
