@@ -20,8 +20,7 @@
   function no(why) { return { ok: false, said: why }; }
   function loot() { return g.__thornswoodDungeonLoot; }
   function placeName(cell) {
-    var f = g.__thornswoodPlaceName;
-    return (typeof f === 'function' && String(f(cell) || '')) || 'a place with no name';
+    return g.__thornswoodDungeonEntry.nameOf(cell);
   }
 
   /* What the page shows. pick: {view, theme, find}. Places are sent for the theme that is open, or for what is searched. */

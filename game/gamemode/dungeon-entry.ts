@@ -243,11 +243,26 @@
     return out;
   }
 
-  /* What people call the place: the building's name, read out of its cell. */
-  function placeName(building) {
-    var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
-    var name = Object.prototype.hasOwnProperty.call(table, building) ? String(table[building] || '') : '';
-    return name || 'This place';
+  /*
+    What people call the place: the building's name, read out of its cell, or
+    where the game gives the cell none, what the roster block calls it, less
+    its hold. A room is asked for in any case: the tier tables keep it in
+    small letters, and the engine finds a plugin only by its name as written,
+    so it is asked with the door table's own spelling. Asked with the small
+    letters, 107 of 150 dungeons had no name on the staff's page.
+  */
+  var namesByRoom = null;
+  function nameOf(room) {
+    if (!namesByRoom) {
+      namesByRoom = {};
+      var names = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {}, doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+      Object.keys(names).forEach(function (b) { namesByRoom[lower(b)] = String(names[b] || ''); });
+      Object.keys(doors).forEach(function (d) {
+        var b = String(doors[d]), said = g.__thornswoodPlaceName;
+        if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+    }
+    return namesByRoom[lower(room)] || '';
   }
 
   function listed(words) {
@@ -476,7 +491,7 @@
     }
     var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      open: true, name: found ? String(found.place.name) : nameOf(building), tier: tier,
       offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
@@ -552,7 +567,9 @@
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
+    // So is a built one, when every tier it has is closed.
+    if (dungeonState && (dungeonState.copies ? dungeonState.offered.length > 0 && dungeonState.offered.every(function (t) { return coolingDown(dungeonState, t); })
+      : dungeonState.status === 'cooldown')) { return ''; }
     // A resting dungeon is a plain cave: its door opens as any door does (#9570).
     var resting = g.__thornswoodDungeonRest;
     if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
@@ -560,7 +577,7 @@
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
-    dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
+    dlog(Number(actorId).toString(16), 'asked at the door into', nameOf(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
 
@@ -627,7 +644,7 @@
     }
     var stuck = g.__thornswoodStuck;
     if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building), 'at tier', tier, '(' + room + ')');
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building), 'at tier', tier, '(' + room + ')');
     return { line: '', close: true };
   }
 
@@ -666,7 +683,7 @@
     } finally {
       entering = null;
     }
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building));
     return { line: '', close: true };
   }
 
@@ -686,7 +703,7 @@
   function tellParty(party, went, leadAsk, toProfile) {
     var soc = g.__thornswoodSocial;
     var found = wayInOf(leadAsk.desc);
-    var name = found ? String(found.place.name) : placeName(leadAsk.building);
+    var name = found ? String(found.place.name) : nameOf(leadAsk.building);
     (party.members || []).forEach(function (pid) {
       var them = soc && soc.actorForProfile ? soc.actorForProfile(Number(pid)) : 0;
       if (!them || went.indexOf(them) >= 0) return;
@@ -807,7 +824,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
