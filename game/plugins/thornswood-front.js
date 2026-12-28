@@ -6104,7 +6104,10 @@
     let sky = 0;
     let skyId = 0;
     try {
-      const w = sp.Weather.getCurrentWeather();
+      // The map camera has a weather of its own. Exposure still follows
+      // the shared sky, including a new roll while reading the map (#9497).
+      const map = globalThis.thornswoodOpenMap;
+      const w = map && map.skyId ? sp.Weather.from(sp.Game.getFormEx(map.skyId)) : sp.Weather.getCurrentWeather();
       if (w) { sky = w.getClassification(); skyId = w.getFormID(); }
     } catch (e) { }
 
@@ -12396,7 +12399,8 @@
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
-  let mapUp = false;
+  // Shared with the weather owner. Only plain data survives an update.
+  globalThis.thornswoodOpenMap = null;
   let mapCalAt = 0;
   let mapCalShown = '';
   let mapCalUnread = false; // the calendar could not be read, said once a map
@@ -12551,19 +12555,23 @@
 
   sp.on('menuOpen', guard('map calendar open', (e) => {
     if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = true;
+    if (!globalThis.thornswoodOpenMap) { globalThis.thornswoodOpenMap = {}; }
     mapCalAt = 0;
     mapCalShown = '';
     mapCalUnread = false;
   }));
-  sp.on('menuClose', guard('map calendar close', (e) => {
-    if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = false;
+  function closeMap() {
+    if (!globalThis.thornswoodOpenMap) { return; }
+    globalThis.thornswoodOpenMap = null;
     mapCalShown = '';
     hideMapCalendar();
+  }
+  sp.on('menuClose', guard('map calendar close', (e) => {
+    if (e && e.name === MAP_MENU) { closeMap(); }
   }));
+  sp.on('preLoadGame', guard('map before load', closeMap));
   sp.on('update', guard('map calendar', () => {
-    if (!mapUp) { return; }
+    if (!globalThis.thornswoodOpenMap) { return; }
     const now = Date.now();
     if (now - mapCalAt < MAP_CAL_EVERY_MS) { return; }
     mapCalAt = now;
