@@ -106,6 +106,8 @@ const KEPT = {
   thornswoodFurniturePlacement: { page: MARKS },
   thornswoodFurnitureDebit: { page: MARKS },
   thornswoodHairMade: { page: 'appearance' },
+  thornswoodDisguise: { page: 'appearance' },
+  thornswoodRituals: { page: MARKS },
   thornswoodHurt: { page: 'its needs, wounds and illnesses' },
   thornswoodDown: { page: ORDERS },
   thornswoodTreatView: { page: PANELS },

@@ -164,6 +164,8 @@ load order.
 | `thornswoodFavoritesShow` | favourites.ts | descriptors (the favourites to mark again), since #9059 | order |
 | `thornswoodMapMarkersShow` | map-markers.ts | descriptors (the map markers to put back on the map), since #9059 | order |
 | `thornswoodEnchantSlots` | the-benches.ts | no form id | order |
+| `thornswoodDisguise` | disguise.ts | descriptors: the own face's race, head parts and textures under Alter Body (#10549) | state |
+| `thornswoodRituals` | rituals.ts | no form id (when each ritual was last finished) | state |
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
