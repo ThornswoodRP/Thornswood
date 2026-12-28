@@ -334,6 +334,12 @@ namespace Thornswood
         {
             GitHub.Forget();
             Updater.ForgetDeployed();
+            return ChannelNow(channel);
+        }
+
+        // The same with whatever is kept left as it is.
+        static string ChannelNow(string channel)
+        {
             try
             {
                 var feed = new Updater.ChannelSource(channel, 1).GetReleaseFeed(new Velopack.Logging.NullVelopackLogger(), "Thornswood", channel).GetAwaiter().GetResult();
@@ -478,6 +484,24 @@ namespace Thornswood
             Updater.ForgetDeployed();
             Updater.DeployedRelease("Dev"); Updater.DeployedRelease("Dev"); Updater.DeployedRelease("Main");
             Yes("  one read of an environment's Deployments serves every reader within the minute (" + (Calls("/repos/x/y/deployments") - dBefore) + " calls for Dev twice and Main once)", Calls("/repos/x/y/deployments") - dBefore == 4);
+
+            // ---- #10247: Play asks for the build the server runs now ----
+            Console.WriteLine("a server that moves on inside the minute an answer is kept (#10247)");
+            string d23 = Release("build-1.3.23", "2026-11-16T10:00:00Z", false, Asset(123, "releases.dev.json", Encoding.UTF8.GetBytes(Feed("dev", "1.3.23"))));
+            Yes("dev is on build-1.3.22, and the Release list is read", ChannelOn("dev") == "1.3.22");
+            releasesJson = "[" + string.Join(",", d21, d22, d23, mm21, mm22) + "]";
+            Deploy("Dev", "907", "build-1.3.23", "success", "906", "build-1.3.22", "success");
+            string kept = Updater.DeployedRelease("Dev");
+            Yes("  the server moves to build-1.3.23, and the kept answer still says " + kept, kept == "build-1.3.22");
+            int lists = Calls("/repos/x/y/releases?");
+            Updater.AskDeploymentsAgain();
+            string moved = ChannelNow("dev");
+            Yes("  asked again, as Play does, the launcher's channel is on it: " + moved, moved == "1.3.23");
+            Yes("  for one more read of the list, which was from before that Release (" + (Calls("/repos/x/y/releases?") - lists) + ")", Calls("/repos/x/y/releases?") - lists == 1);
+            lists = Calls("/repos/x/y/releases?");
+            Updater.AskDeploymentsAgain();
+            moved = ChannelNow("dev");
+            Yes("  and the next Play reads the Deployments alone (" + (Calls("/repos/x/y/releases?") - lists) + " list calls): " + moved, moved == "1.3.23" && Calls("/repos/x/y/releases?") == lists);
 
             Console.WriteLine("the hour's sixty (GitHub.Refusal)");
             GitHub.Forget();

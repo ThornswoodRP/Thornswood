@@ -23,6 +23,7 @@ import asyncio
 import datetime
 import io
 import json
+import urllib.error
 import urllib.request
 from types import SimpleNamespace as NS
 
@@ -111,7 +112,7 @@ def ticket(rid, tid, **more):
 
 
 def pass_over(rows):
-    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch))
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch, set()))
 
 
 yes('a closed ticket, and one deleted, are said; an open and a quiet one are not',
@@ -123,6 +124,55 @@ yes('one the site knows is closed is not said or looked up again',
     pass_over([ticket('b', shut.id, followOpen=False)]) == [] and asked == [])
 yes('one opened again is said',
     pass_over([ticket('a', opened.id, followOpen=False)]) == [{'id': 'a', 'open': True}])
+
+# One staff-only archive must not stop unrelated tickets from reaching the site (#10421).
+blocked_id = 987654321
+access = False
+messages = []
+
+
+async def restricted(tid):
+    if tid == blocked_id:
+        if not access:
+            raise discord.Forbidden(NS(status=403, reason='Forbidden'), 'hidden ticket contents')
+        return shut
+    return await fetch(tid)
+
+
+def restricted_pass():
+    rows = [ticket('closed', shut.id), ticket('blocked', blocked_id),
+            ticket('reopened', opened.id, followOpen=False)]
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], restricted, reported))
+
+
+reported = set()
+bot.log = messages.append
+yes('a forbidden ticket keeps its state while a close and a reopen reach the inbox',
+    restricted_pass() == [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+restricted_pass()
+yes('one permission warning per outage, with no ticket contents',
+    len(messages) == 1 and '403' in messages[0] and 'hidden ticket contents' not in messages[0])
+access = True
+yes('the bot retries the missing ticket and learns it closed once access returns',
+    {'id': 'blocked', 'open': False} in restricted_pass() and not reported)
+access = False
+restricted_pass()
+yes('a later loss of access is reported again', len(messages) == 2)
+
+# Exercise the actual pass through to the site request with a blocked row first.
+original_client, original_rows = bot.client, bot.inbox_rows
+try:
+    bot.client = NS(guilds=[Guild()], fetch_channel=restricted)
+    bot.inbox_rows = lambda: [ticket('blocked', blocked_id), ticket('closed', shut.id),
+                              ticket('reopened', opened.id, followOpen=False)]
+    seen.clear()
+    asyncio.run(bot.tickets_once(reported))
+    yes('the site receives both other changes and no guess about the blocked row',
+        len(seen) == 1 and json.loads(seen[0].data)['changes'] ==
+        [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+finally:
+    bot.client, bot.inbox_rows = original_client, original_rows
+bot.log = lambda *a: None
 
 print('\nP. problems and their issues:')
 state = {11: 'open', 12: 'closed'}
@@ -157,6 +207,47 @@ yes('a close and a reopen come from what changed, with no issue asked for twice'
     len(gets) == 2 and sinces == ['2026-12-23T11:50:00Z']
     and bot.problem_changes(known, filed, issues)
     == [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}])
+
+# An issue that GitHub no longer serves must not block other reports (#10446).
+missing = {13: 404, 14: 410, 15: 503}
+checked = []
+warnings = []
+
+
+def sometimes_missing(url):
+    number = int(url.rsplit('/', 1)[1])
+    checked.append(number)
+    if number in missing:
+        raise urllib.error.HTTPError(url, missing[number], 'private reply', {}, None)
+    return get(url)
+
+
+bot.log = warnings.append
+bot._github_get = sometimes_missing
+fresh = bot.Issues()
+fresh.read([13, 11, 14, 12, 13], NOON)
+yes('an absent or deleted issue leaves its report alone and does not stop the others',
+    bot.problem_changes(problems, filed, fresh) ==
+    [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}]
+    and fresh.since == NOON)
+fresh.read([13, 11, 14, 12], NOON + 5 * MINUTE)
+yes('one warning per missing issue without the response text, and only missing issues retried',
+    len(warnings) == 2 and all('private reply' not in line for line in warnings)
+    and checked == [13, 11, 14, 12, 13, 14])
+del missing[13]
+state[13] = 'closed'
+fresh.read([13, 11, 14, 12], NOON + 10 * MINUTE)
+yes('a recovered issue is picked up on the next pass and remembered as closed',
+    bot.problem_changes([{'id': 'missing', 'kind': 'problem'}], {'missing': 13}, fresh)
+    == [{'id': 'missing', 'issue': 13, 'open': False}])
+try:
+    fresh.read([15], NOON + 15 * MINUTE)
+    yes('other errors still reach the watcher', False)
+except urllib.error.HTTPError as e:
+    yes('other errors still reach the watcher and do not advance its clock',
+        e.code == 503 and fresh.since == NOON + 10 * MINUTE)
+bot.log = lambda *a: None
+bot._github_get = get
 
 print('\nS. what goes to the site:')
 seen.clear()

@@ -133,6 +133,33 @@ function problems(page, record) {
   return out.concat(textProblems(page, ids, 'revision ' + record.revision + ' of the record'));
 }
 
+// The name and summary a copy of a published revision goes out with
+// (#7193), held to the mod ids that revision installs: main's own, or the
+// "dev" ones for the Dev collection. A copy keeps the description and the
+// install steps the revision was published with, which were held to its own
+// mods then. Today's page describes the next revision, and on 24 Dec 2026
+// it stopped the main release on 1.3.287 because it named Hunterborn and
+// Bowgasm, which revision 7 adds and the revisions being copied do not have.
+// Throws with every problem when there is one.
+function channelText(page, channel, ids) {
+  const out = shapeProblems(page);
+  if (!out.length && channel === 'dev' && !page.dev) out.push('the page gives no "dev" name and summary for the Dev collection.');
+  if (!out.length) {
+    const label = channel === 'dev' ? 'dev.summary' : 'summary';
+    const text = channel === 'dev' ? page.dev.summary : page.summary;
+    const set = ids instanceof Set ? ids : new Set(ids);
+    for (const m of marks(text)) {
+      if (!set.has(m.modId)) out.push(label + ' names ' + m.said + ' (mod ' + m.modId + '), which the revision copied does not install.');
+    }
+    for (const n of page.notSaid) {
+      if (says(render(text), n.said)) out.push(label + ' says "' + n.said + '", which the page must not: ' + n.why);
+    }
+  }
+  if (out.length) throw new Error('The collection page, records/collection-page.json, cannot name the copy: ' + out.join(' '));
+  if (channel === 'dev') return { name: page.dev.name, summary: render(page.dev.summary) };
+  return { name: typeof page.name === 'string' ? page.name : '', summary: render(page.summary) };
+}
+
 // The three texts as a revision sends them, held to the mod ids it
 // installs. Throws with every problem when there is one.
 function sendable(page, ids) {
@@ -193,4 +220,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { marks, render, problems, sendable };
+module.exports = { marks, render, problems, sendable, channelText };

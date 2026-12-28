@@ -559,6 +559,8 @@ if (r && r.D) {
     const doc = JSON.parse(r.files[FILE]);
     doc.runs = [];
     doc.definitions.forEach((d) => { if (d.id === id) { d.enabled = true; d.offeredTiers = [1]; } });
+    // A chest is filled nine times in ten, by the run's own id, and this is about a reward that is there.
+    doc.content.lootTiers.forEach((t) => { t.chest.fillChance = 1; });
     const o = rig({ [FILE]: JSON.stringify(doc) }, { props: {}, placed: 0 });
     const S = o.D, line = () => S.staffBuilt().find((b) => b.id === id);
     o.at(OTHER, CAVE, [0, 0, 0]);

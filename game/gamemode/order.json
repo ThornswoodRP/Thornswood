@@ -128,6 +128,7 @@
     "staff-guild.ts",
     "staff-quests.ts",
     "thalmor-patrols.ts",
-    "pets.ts"
+    "pets.ts",
+    "world-events.ts"
   ]
 }

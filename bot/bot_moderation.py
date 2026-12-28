@@ -81,6 +81,8 @@ _MOD_DID = {
     'dungeonrest': 'opened a dungeon or started its cooldown',
     'dungeonomen': 'changed a dungeon\'s omen',
     'patrolrules': 'changed the patrol settings',
+    # A world event switched on or off (#9721); the event and on or off are in why.
+    'worldevent': 'switched a world event',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.
