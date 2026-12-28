@@ -663,7 +663,7 @@ SILENT_QUEST = ('skyrim.esm', 0x013EB3)
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'NPC_', b'ALCH', b'COBJ',
+GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'WEAP', b'NPC_', b'ALCH', b'COBJ',
                b'CELL', b'WRLD', b'DIAL', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
@@ -1110,6 +1110,25 @@ FIELDS = {
         'swaps': {b'MO2S', b'MO4S'},
         'plain': {b'EDID', b'OBND', b'EAMT', b'MOD2', b'MO2T', b'ICON', b'MICO', b'MOD4', b'MO4T',
                   b'ICO2', b'MIC2', b'BODT', b'BOD2', b'BMCT', b'KSIZ', b'INDX', b'DATA', b'DNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
+    # A weapon given the damage the crafting comparison sets (#4558), by
+    # xEdit's weapon definition (wbDefinitionsTES5, WEAP): its enchantment,
+    # equip slot, bash and block sounds, pick up and put down sounds, impact
+    # set, first person model, attack, idle and equip sounds and template are
+    # form ids; CRDT carries its critical spell at byte 16 in Special Edition's
+    # 24 byte form, and MODS names texture sets as an armour's MO2S does. Its
+    # MODL is a model path, not an addon. A weapon that can be destroyed (DEST
+    # and the rest) carries fields this does not know, and stops the build.
+    b'WEAP': {
+        'fid': {b'EITM', b'ETYP', b'BIDS', b'BAMT', b'YNAM', b'ZNAM', b'INAM', b'WNAM', b'SNAM', b'XNAM',
+                b'NAM7', b'TNAM', b'UNAM', b'NAM9', b'NAM8', b'CNAM'},
+        'array': {b'KWDA'},
+        'structs': {b'CRDT': (24, (16,))},
+        'swaps': {b'MODS'},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'EAMT', b'KSIZ', b'DATA', b'DNAM', b'VNAM', b'NNAM'},
         'strings': {b'FULL'},
         'dlstrings': {b'DESC'},
         'drop': set(),
@@ -1930,6 +1949,83 @@ def armour_with_keyword(src, entry, rn, strings, kw, what):
     ids = pairs[at[0]][1] + struct.pack('<I', rn.gid(kw))
     pairs[at[0]] = (b'KWDA', ids)
     pairs[size[0]] = (b'KSIZ', struct.pack('<I', len(ids) // 4))
+    return pairs
+
+
+def rating_entries(policy, plugins, win, blocked):
+    """The pieces ratings names (#4558), each as its winning record: (entry,
+    row). An armour piece names a rating, a weapon a damage. A piece no
+    plugin has, one deleted, one a never-copied plugin wins, one named twice
+    or also in armourMaterials (one record, one override), and one that
+    already has what it is given stop the build, so the list stays the
+    pieces it changes."""
+    rows = policy.get('ratings', {}).get('pieces', [])
+    materials = {ref_key(r['armour']) for r in policy.get('armourMaterials', {}).get('pieces', [])}
+    out, problems, seen = [], [], set()
+    for row in rows:
+        if ('rating' in row) == ('damage' in row):
+            problems.append('%s names %s' % (row['record'], 'both a rating and a damage' if 'rating' in row else 'no rating and no damage'))
+            continue
+        tag = b'ARMO' if 'rating' in row else b'WEAP'
+        g = ref_key(row['record'])
+        if g in seen:
+            problems.append('%s is named twice' % row['record'])
+            continue
+        seen.add(g)
+        if tag == b'ARMO' and g in materials:
+            problems.append('%s is in armourMaterials as well' % row['record'])
+            continue
+        if tag == b'WEAP' and (not isinstance(row['damage'], int) or not 0 < row['damage'] < 0x10000):
+            problems.append('%s damage %r is not a whole number a weapon carries' % (row['record'], row['damage']))
+            continue
+        e = win.get((tag, g))
+        if e is None or e.flags & DELETED:
+            problems.append('%s (%s) has no winning %s record' % (row['record'], row.get('name', ''), tag.decode()))
+            continue
+        src = plugins[e.pi]
+        if src.name.lower() in blocked:
+            problems.append('%s is won by %s, which nothing is copied from' % (row['record'], src.name))
+            continue
+        if record_stat(subrecords(src.data(e)), tag, row['record']) == stat_wanted(row):
+            problems.append('%s already has %s; take it off the list' % (row['record'], stat_wanted(row)))
+            continue
+        out.append((e, row))
+    if problems:
+        raise SystemExit('STOP. ratings: ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def stat_wanted(row):
+    """What a ratings row gives its piece, as the record holds it: an
+    armour rating times 100, or a weapon's damage."""
+    return int(round(row['rating'] * 100)) if 'rating' in row else row['damage']
+
+
+def record_stat(pairs, tag, what):
+    """An armour record's rating times 100 (DNAM, an int32), or a weapon
+    record's damage (DATA: value, weight, then the damage as a uint16 at
+    byte 8)."""
+    if tag == b'ARMO':
+        at = [b for t, b in pairs if t == b'DNAM']
+        if len(at) != 1 or len(at[0]) != 4:
+            raise SystemExit('STOP. %s has no single four byte DNAM. Nothing was written.' % what)
+        return struct.unpack('<i', at[0])[0]
+    at = [b for t, b in pairs if t == b'DATA']
+    if len(at) != 1 or len(at[0]) < 10:
+        raise SystemExit('STOP. %s has no single weapon DATA. Nothing was written.' % what)
+    return struct.unpack_from('<H', at[0], 8)[0]
+
+
+def rated_record(src, entry, rn, strings, row, what):
+    """The winning armour or weapon record copied with the rating or damage
+    its ratings row gives it (#4558), and nothing else changed."""
+    pairs = copy_record(src, entry, rn, strings, what)
+    record_stat(pairs, entry.tag, what)
+    for i, (t, b) in enumerate(pairs):
+        if entry.tag == b'ARMO' and t == b'DNAM':
+            pairs[i] = (t, struct.pack('<i', stat_wanted(row)))
+        elif entry.tag == b'WEAP' and t == b'DATA':
+            pairs[i] = (t, b[:8] + struct.pack('<H', stat_wanted(row)) + b[10:])
     return pairs
 
 
@@ -3547,6 +3643,9 @@ def build(data_dir, tables_dir=None):
     # with none sat under the Armour header in no group. Each is copied from
     # the record that wins it with the keyword its material is.
     armours = armour_material_entries(policy, plugins, win, blocked)
+    # The pieces the crafting comparison found out of line, given the rating
+    # or damage of the best a smith makes of their kind and rank (#4558).
+    rated = rating_entries(policy, plugins, win, blocked)
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -4155,7 +4254,7 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
+               'alch': [], 'armo': [], 'weap': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
@@ -4185,6 +4284,11 @@ def build(data_dir, tables_dir=None):
             what = '%s ARMO %s' % (src.name, row['armour'])
             out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(armour_with_keyword(src, e, rn, strings, kw, what)), e))
+        for e, row in rated:
+            src = plugins[e.pi]
+            what = '%s %s %s' % (src.name, e.tag.decode(), row['record'])
+            out[e.tag.decode().lower()].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                                pack_subrecords(rated_record(src, e, rn, strings, row, what)), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -4702,6 +4806,10 @@ def build(data_dir, tables_dir=None):
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
     manifest['counts']['armourMaterials'] = len(armours)
+    manifest['ratings'] = [{'record': row['record'], 'type': e.tag.decode(), 'editorId': edid_of(plugins, e),
+                            'name': row.get('name', ''), 'wonBy': plugins[e.pi].name, 'stat': stat_wanted(row)}
+                           for e, row in rated]
+    manifest['counts']['ratings'] = len(rated)
     # The summoning effects made Script effects (#9538), each with the
     # creature it names, which the server makes (game/gamemode/summons.ts).
     manifest['summons'] = {
@@ -4727,7 +4835,8 @@ def make_recipe(plugin, made, plugins):
                       (b'MESG', made.get('mesg', [])), (b'DIAL', made.get('dial', [])), (b'NPC_', made.get('npc_', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
-                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
+                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', [])),
+                      (b'WEAP', made.get('weap', []))):
         for fid, flags, data, e in rows:
             key = (tag or e.tag, fid)
             if key in index:
@@ -5323,7 +5432,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
                                               for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'DIAL', b'MESG'):
+    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'WEAP', b'NPC_', b'DIAL', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -5625,6 +5734,20 @@ def verify(data_dir, plugin_bytes, manifest):
                 for v in struct.unpack('<%dI' % (len(b) // 4), b)}
         if ref_key(row['keywordId']) not in have:
             fails.append('armour %s does not carry %s' % (row['armour'], row['keyword']))
+    # Every piece ratings names (#4558) wins here with the rating or damage
+    # it is given, and the manifest lists exactly those pieces.
+    rows = policy.get('ratings', {}).get('pieces', [])
+    if sorted((r['record'], r['stat']) for r in manifest.get('ratings', [])) != \
+            sorted((r['record'], stat_wanted(r)) for r in rows):
+        fails.append('the rated pieces in the manifest are not the ones ratings names')
+    for row in manifest.get('ratings', []):
+        tag = row['type'].encode('ascii')
+        e = win.get((tag, ref_key(row['record'])))
+        if e is None or e.pi != last.index or e.flags & DELETED:
+            fails.append('%s %s has no winning override here' % (row['type'], row['record']))
+            continue
+        if record_stat(subrecords(last.data(e)), tag, row['record']) != row['stat']:
+            fails.append('%s %s does not carry %d' % (row['type'], row['record'], row['stat']))
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}

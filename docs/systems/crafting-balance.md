@@ -61,3 +61,10 @@ Changed on 28 December 2026:
   the forge.
 - The Justiciar Arrow does the Glass Arrow's 18 damage and was ranked
   advanced by its makings. It is an expert arrow now.
+- The riekling pieces of the riekling plugin were rated far over anything
+  a smith makes: the fur cuirass 50 where a novice's best is 35, the Chief
+  cuirass 100 where a master's best is 46. Patrick, 28 December 2026: the
+  fur set and the bone club match the best a novice smith makes of their
+  kind (cuirass 35, helmet 16, boots and gauntlets 9, club 9), and the
+  Chief set is master work and matches the best a master smith makes
+  (cuirass 46, helmet 16.5). Thornswood-Last.esp carries the new ratings.
