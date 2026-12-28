@@ -120,8 +120,20 @@ function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2914-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 $script:plugRec = $null   # the light flags' plugin record, set where they are tested (#4279)
+# Kill requests termination. Wait for the child before releasing the handle
+# or removing the folder it serves, on both success and failure (#10697).
+function Stop-NexusStandIn($child) {
+    try {
+        if (-not $child.HasExited) { $child.Kill() }
+        $child.WaitForExit()
+    } finally { $child.Dispose() }
+}
 function Done {
-    if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
+    if ($script:standin) {
+        $server = $script:standin
+        $script:standin = $null
+        Stop-NexusStandIn $server
+    }
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }
     Write-Host ''
     Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)
@@ -152,6 +164,9 @@ if ($null -eq $node) { Done }
 trap { $script:fail++; Write-Host ('FAIL  the harness itself stopped: ' + $_.Exception.Message) -ForegroundColor Red; Done }
 
 $js = Join-Path $rel 'nexus-collection.js'
+# Share the harness's console for node and pwsh (#10697). CreateNoWindow
+# gives each child its own hidden conhost on Windows. That host can still
+# be in the gate's job after even a WaitForExit on the child.
 # & decodes a program's output in [Console]::OutputEncoding, which is code page
 # 437 on an English Windows console, so a mod name with a letter outside ASCII
 # came back as other letters and its check failed there (#4169). This reads
@@ -161,7 +176,7 @@ function NodeSaid {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $node.Source
     $psi.Arguments = (@($args | ForEach-Object { Q ([string]$_) }) -join ' ')
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
     $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
     $p = [Diagnostics.Process]::Start($psi)
@@ -239,14 +254,29 @@ if (-not $sz) { foreach ($n in '7z', '7zz', '7za') { $g = Get-Command $n -ErrorA
 
 New-Item -ItemType Directory -Force -Path $T, (Join-Path $T 'save'), (Join-Path $T 'scratch'), (Join-Path $T 'appdata') | Out-Null
 
+# A real node can exit before even the next statement. Model a child whose
+# termination is still pending when Kill returns so this check cannot race.
+if ($Part -eq 'files') {
+    $slow = [pscustomobject]@{ HasExited = $false; Stopping = $false; ExitedAtDispose = $false }
+    $slow | Add-Member ScriptMethod Kill { $this.Stopping = $true }
+    $slow | Add-Member ScriptMethod WaitForExit { $this.HasExited = $this.Stopping }
+    $slow | Add-Member ScriptMethod Dispose { $this.ExitedAtDispose = $this.HasExited }
+    Stop-NexusStandIn $slow
+    Yes 'the harness waits for the stand-in to exit before releasing its handle' $slow.ExitedAtDispose
+}
+
 # ---- the stand-in ---------------------------------------------------------------
 $KEY = 'standin-' + [Guid]::NewGuid().ToString('N')
 $psi = New-Object Diagnostics.ProcessStartInfo
 $psi.FileName = $node.Source; $psi.Arguments = Q (Join-Path $repo 'tests\fixtures\nexus-standin.js')
-$psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+$psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
 $psi.EnvironmentVariables['NEXUS_STANDIN_KEY'] = $KEY
 $psi.EnvironmentVariables['NEXUS_STANDIN_SAVE'] = (Join-Path $T 'save')
 $script:standin = [Diagnostics.Process]::Start($psi)
+if ($OnWindows) {
+    Yes 'the stand-in inherits the harness console without starting its own host' (
+        -not $script:standin.StartInfo.UseShellExecute -and -not $script:standin.StartInfo.CreateNoWindow)
+}
 $errRead = $script:standin.StandardError.ReadToEndAsync()
 $first = $script:standin.StandardOutput.ReadLineAsync()
 $heard = if ($first.Wait(15000)) { [string]$first.Result } else { '' }
@@ -289,7 +319,7 @@ function RunProcess([string]$name, [string[]]$arguments) {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $pwsh
     $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @(Get-RunArguments $name $arguments | ForEach-Object { Q $_ })) -join ' ')
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($psi)
     $e = $p.StandardError.ReadToEndAsync()
     $o = $p.StandardOutput.ReadToEnd()
