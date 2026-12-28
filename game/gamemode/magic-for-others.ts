@@ -3,9 +3,10 @@
   MAGIC USED FOR OTHERS COUNTS TOWARD A RANK (#10541). docs/systems/magic.md,
   "What counts as work".
 
-  Patrick, 27 December 2026, on the ways up for a mage: teaching a spell and
-  clearing a dungeon you cast in are work in the school they used. A spell cast at nothing still is not. The numbers are
-  TUNING.study in the rules (perTaught, perClear), and staff set
+  Patrick, 27 December 2026, on the ways up for a mage: teaching a spell,
+  healing somebody who is hurt and clearing a dungeon you cast in are work in
+  the school they used. A spell cast at nothing still is not. The numbers are
+  TUNING.study in the rules (perTaught, perHealed, perClear), and staff set
   them on the XP page.
 
     TEACHING. A mage beside another mage offers a spell they know, from the
@@ -13,6 +14,11 @@
     or refuses on the prompt. P.teachSpell holds the rules: every gate of an
     ordinary pick, the point among them. The teacher's work is counted when
     the spell is learned.
+
+    HEALING. The engine names the health a spell gave back to somebody else
+    (mp.onSpellHealed), and only when some was missing. The first time in a
+    day for each person is work in Restoration. Who and when is kept on the
+    healer (healedFor), so a relog starts no new day.
 
     A DUNGEON. The schools somebody casts in are noted against the tier they
     are standing in (dungeon-rest.ts), or against the run of a built dungeon
@@ -138,6 +144,7 @@
              teacher: count(teacherId, [r.spell.school], STUDY.perTaught, 'Teaching ' + r.spell.name) || 'They learn ' + r.spell.name + '.' };
   }
 
+  // ------------------------------------------------------------- healing --
   /* The school of a spell in the College's book or a faction's, by its desc, or ''. */
   var schools = {};
   function schoolOf(desc) {
@@ -147,6 +154,27 @@
       schools[key] = book ? book.school : '';
     }
     return schools[key];
+  }
+
+  /* mp.onSpellHealed: health a spell gave back to somebody it was missing from. */
+  function healed(targetId, casterId, spellId, amount) {
+    if (!(amount > 0) || targetId === casterId || !isPerson(targetId) || !isPerson(casterId)) { return false; }
+    // The healing jobs keep their own count of who was healed today.
+    var jobs = globalThis.__thornswoodMageWork;
+    if (jobs) { jobs.healed(casterId, targetId); }
+    var school = schoolOf(mp.getDescFromId(spellId));
+    var C = char(), s = C.stateOf(casterId);
+    if (school !== 'restoration' || !climbs(s, school)) { return false; }
+    var at = Date.now(), day = STUDY.healedHours * 3600000, kept = {}, who = hex(targetId);
+    Object.keys(s.healedFor || {}).forEach(function (id) { if (at - s.healedFor[id] < day) { kept[id] = s.healedFor[id]; } });
+    if (own(kept, who)) { return false; }
+    kept[who] = at;
+    var next = P.clone(s);
+    next.healedFor = kept;
+    C.writeState(casterId, next);
+    var line = count(casterId, [school], STUDY.perHealed, 'Healing ' + nameFor(casterId, targetId));
+    if (line) { say(casterId, line); }
+    return !!line;
   }
 
   // ----------------------------------------------------------- a dungeon --
@@ -181,8 +209,17 @@
 
   g.__thornswoodMagicForOthers = {
     REACH: REACH, beside: beside, count: count, teacherRecord: teacherRecord, teachMark: teachMark, pick: offer, accept: accept,
-    cast: cast, castAnywhere: castAnywhere, castIn: castIn, forget: forget, down: down
+    healed: healed, cast: cast, castAnywhere: castAnywhere, castIn: castIn, forget: forget, down: down
   };
 })();
 
+/*
+  Health a spell gave back to somebody other than its caster (the engine's
+  SpellHealedEvent): the person healed, the caster, the spell's form id, and
+  how much of what was missing came back.
+*/
+mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
+  var others = globalThis.__thornswoodMagicForOthers;
+  if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+});
 // ==== end thornswood magic for others ====

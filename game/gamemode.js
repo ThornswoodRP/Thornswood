@@ -29948,6 +29948,8 @@ log('gamemode loaded:',
                   feeds again, so nothing can run away.
         perTaught a spell taught to somebody is this much work in its school,
                   for the mage who taught it (#10541).
+        perHealed health given back to somebody who is hurt, once in
+                  healedHours for each person (#10541).
         perClear  a dungeon tier brought down, in each school the mage cast
                   in there (#10541).
         perLesson a semester somebody took by staying to the end of a lesson,
@@ -29957,7 +29959,7 @@ log('gamemode loaded:',
       College or a semester at all; LIMITS.collegeSemester came from
       somewhere else and is about spell points, not rank.
     */
-    study: { perSpell: 5, perRank: 10, perTaught: 5, perClear: 3, perLesson: 5 },
+    study: { perSpell: 5, perRank: 10, perTaught: 5, perHealed: 2, healedHours: 24, perClear: 3, perLesson: 5 },
 
     /*
       A LESSON IN A HALL OF THE COLLEGE (#10543, Patrick, 27 Dec 2026): how
@@ -71541,9 +71543,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   MAGIC USED FOR OTHERS COUNTS TOWARD A RANK (#10541). docs/systems/magic.md,
   "What counts as work".
 
-  Patrick, 27 December 2026, on the ways up for a mage: teaching a spell and
-  clearing a dungeon you cast in are work in the school they used. A spell cast at nothing still is not. The numbers are
-  TUNING.study in the rules (perTaught, perClear), and staff set
+  Patrick, 27 December 2026, on the ways up for a mage: teaching a spell,
+  healing somebody who is hurt and clearing a dungeon you cast in are work in
+  the school they used. A spell cast at nothing still is not. The numbers are
+  TUNING.study in the rules (perTaught, perHealed, perClear), and staff set
   them on the XP page.
 
     TEACHING. A mage beside another mage offers a spell they know, from the
@@ -71551,6 +71554,11 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     or refuses on the prompt. P.teachSpell holds the rules: every gate of an
     ordinary pick, the point among them. The teacher's work is counted when
     the spell is learned.
+
+    HEALING. The engine names the health a spell gave back to somebody else
+    (mp.onSpellHealed), and only when some was missing. The first time in a
+    day for each person is work in Restoration. Who and when is kept on the
+    healer (healedFor), so a relog starts no new day.
 
     A DUNGEON. The schools somebody casts in are noted against the tier they
     are standing in (dungeon-rest.ts), or against the run of a built dungeon
@@ -71676,6 +71684,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
              teacher: count(teacherId, [r.spell.school], STUDY.perTaught, 'Teaching ' + r.spell.name) || 'They learn ' + r.spell.name + '.' };
   }
 
+  // ------------------------------------------------------------- healing --
   /* The school of a spell in the College's book or a faction's, by its desc, or ''. */
   var schools = {};
   function schoolOf(desc) {
@@ -71685,6 +71694,27 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       schools[key] = book ? book.school : '';
     }
     return schools[key];
+  }
+
+  /* mp.onSpellHealed: health a spell gave back to somebody it was missing from. */
+  function healed(targetId, casterId, spellId, amount) {
+    if (!(amount > 0) || targetId === casterId || !isPerson(targetId) || !isPerson(casterId)) { return false; }
+    // The healing jobs keep their own count of who was healed today.
+    var jobs = globalThis.__thornswoodMageWork;
+    if (jobs) { jobs.healed(casterId, targetId); }
+    var school = schoolOf(mp.getDescFromId(spellId));
+    var C = char(), s = C.stateOf(casterId);
+    if (school !== 'restoration' || !climbs(s, school)) { return false; }
+    var at = Date.now(), day = STUDY.healedHours * 3600000, kept = {}, who = hex(targetId);
+    Object.keys(s.healedFor || {}).forEach(function (id) { if (at - s.healedFor[id] < day) { kept[id] = s.healedFor[id]; } });
+    if (own(kept, who)) { return false; }
+    kept[who] = at;
+    var next = P.clone(s);
+    next.healedFor = kept;
+    C.writeState(casterId, next);
+    var line = count(casterId, [school], STUDY.perHealed, 'Healing ' + nameFor(casterId, targetId));
+    if (line) { say(casterId, line); }
+    return !!line;
   }
 
   // ----------------------------------------------------------- a dungeon --
@@ -71719,10 +71749,19 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 
   g.__thornswoodMagicForOthers = {
     REACH: REACH, beside: beside, count: count, teacherRecord: teacherRecord, teachMark: teachMark, pick: offer, accept: accept,
-    cast: cast, castAnywhere: castAnywhere, castIn: castIn, forget: forget, down: down
+    healed: healed, cast: cast, castAnywhere: castAnywhere, castIn: castIn, forget: forget, down: down
   };
 })();
 
+/*
+  Health a spell gave back to somebody other than its caster (the engine's
+  SpellHealedEvent): the person healed, the caster, the spell's form id, and
+  how much of what was missing came back.
+*/
+mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
+  var others = globalThis.__thornswoodMagicForOthers;
+  if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+});
 // ==== end thornswood magic for others ====
 // ==== thornswood college lessons ====
 /*
@@ -81519,6 +81558,25 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   everybody: the thing, who opened it, and "key", "lockpick"
                   or "spell". It cannot refuse; mp.onLockOpened in the
                   property block hears it.
+    onBlow        What a weapon's blow or a spell's hit takes, once the engine
+                  has worked it out and before it is taken (fork BlowEvent,
+                  #10527, #10530): (target, aggressor, weapon or spell, what
+                  the blow is). A handler changes the health points that land
+                  by writing the target's blowDamage; what it answers is not
+                  read. Nothing here hears it.
+    onSpellHealed A spell gave health back to somebody other than its caster
+                  (fork SpellHealedEvent, #10541): (target, caster, spell,
+                  health given back). It cannot refuse; mp.onSpellHealed in
+                  the magic for others block counts it as a mage's work.
+    onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
+                  rallies somebody (fork SpellHoldEvent, #10534): (target,
+                  who caused it, which of the five, seconds, the spell,
+                  enchantment or weapon). A handler changes the seconds by
+                  writing the target's spellHoldSeconds; what it answers is
+                  not read. Nothing here hears it.
+    onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
+                  #10535): (holder, caster, spell, how much was stopped, how
+                  much is left). It cannot refuse; nothing here hears it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -106109,6 +106167,7 @@ module.exports = {
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
       [['perTaught', 'Work a spell taught counts for the mage who taught it', 'pieces of work', 1000],
+       ['perHealed', 'Work healing somebody counts, once a day for each person', 'pieces of work', 1000],
        ['perClear', 'Work clearing a dungeon counts in each school cast there', 'pieces of work', 1000],
        ['perLesson', 'Work somebody\'s semester at a lesson counts for its master', 'pieces of work', 1000]].forEach(function (r) {
         out.push({ key: 'study.' + r[0], label: r[1], group: 'Study', unit: r[2], min: 0, max: r[3], step: 1, integer: true, def: Number(T.study[r[0]]),

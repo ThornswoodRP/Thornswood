@@ -525,6 +525,8 @@
                   feeds again, so nothing can run away.
         perTaught a spell taught to somebody is this much work in its school,
                   for the mage who taught it (#10541).
+        perHealed health given back to somebody who is hurt, once in
+                  healedHours for each person (#10541).
         perClear  a dungeon tier brought down, in each school the mage cast
                   in there (#10541).
         perLesson a semester somebody took by staying to the end of a lesson,
@@ -534,7 +536,7 @@
       College or a semester at all; LIMITS.collegeSemester came from
       somewhere else and is about spell points, not rank.
     */
-    study: { perSpell: 5, perRank: 10, perTaught: 5, perClear: 3, perLesson: 5 },
+    study: { perSpell: 5, perRank: 10, perTaught: 5, perHealed: 2, healedHours: 24, perClear: 3, perLesson: 5 },
 
     /*
       A LESSON IN A HALL OF THE COLLEGE (#10543, Patrick, 27 Dec 2026): how

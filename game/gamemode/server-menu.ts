@@ -194,6 +194,7 @@
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
       [['perTaught', 'Work a spell taught counts for the mage who taught it', 'pieces of work', 1000],
+       ['perHealed', 'Work healing somebody counts, once a day for each person', 'pieces of work', 1000],
        ['perClear', 'Work clearing a dungeon counts in each school cast there', 'pieces of work', 1000],
        ['perLesson', 'Work somebody\'s semester at a lesson counts for its master', 'pieces of work', 1000]].forEach(function (r) {
         out.push({ key: 'study.' + r[0], label: r[1], group: 'Study', unit: r[2], min: 0, max: r[3], step: 1, integer: true, def: Number(T.study[r[0]]),

@@ -7,6 +7,8 @@
 //      nothing off another school's. Strength is not touched.
 //   B  Teaching a spell is 5 work for the teacher, after a yes on the prompt,
 //      and costs the learner a point like any pick. Every gate holds.
+//   C  Healing somebody who was hurt is 2 work, once a day for each person,
+//      through a relog. Healing nobody, or yourself, is nothing.
 //   D  Casting in a tier that comes down is 3 work in each school used there,
 //      for those still inside, and a cast on its own is nothing.
 //   E  A master opens a lesson in a hall. Fifteen minutes in one stay is the
@@ -168,7 +170,36 @@ srv.online([TEACHER, PUPIL, SMITH]);
   yes('B8 with no point left nothing more is offered', srv.M.teachMark(rec, PUPIL) === null);
 }
 
+// ------------------------------------------------------------- C. healing --
 mage(srv, HURT, 13, ['alteration', 'illusion']);
+{
+  srv.told(TEACHER);
+  const heal = srv.ctx.mp.onSpellHealed;
+  heal(HURT, TEACHER, HANDS, 0);
+  heal(TEACHER, TEACHER, HANDS, 20);
+  yes('C1 healing nobody hurt, or yourself, is nothing', srv.work(TEACHER, 'restoration') === 0);
+  heal(HURT, TEACHER, HANDS, 20);
+  yes('C2 healing somebody hurt is 2 work in Restoration, said once', srv.work(TEACHER, 'restoration') === 2 && /Healing P13 counts as 2 work in Restoration/.test(srv.told(TEACHER)));
+  heal(HURT, TEACHER, HANDS, 20);
+  srv.at(START + 23 * HOUR); heal(HURT, TEACHER, HANDS, 20);
+  yes('C3 the same person again within a day is nothing', srv.work(TEACHER, 'restoration') === 2);
+  heal(PUPIL, TEACHER, HANDS, 5);
+  yes('C4 somebody else is', srv.work(TEACHER, 'restoration') === 4);
+  const later = server(store, START + 23 * HOUR + 30 * MIN);
+  later.online([TEACHER, HURT]);
+  later.ctx.mp.onSpellHealed(HURT, TEACHER, HANDS, 20);
+  yes('C5 a restart starts no new day', later.work(TEACHER, 'restoration') === 4);
+  srv.at(START + 25 * HOUR); heal(HURT, TEACHER, HANDS, 20);
+  yes('C6 a day later they count again', srv.work(TEACHER, 'restoration') === 6);
+  heal(HURT, TEACHER, FLAMES, 20);
+  yes('C7 a spell of another school heals nobody for work', srv.work(TEACHER, 'restoration') === 6);
+  const jobs = [];
+  srv.ctx.__thornswoodMageWork = { healed: function (by, who) { jobs.push([by, who]); } };
+  heal(HURT, TEACHER, HANDS, 0); heal(TEACHER, TEACHER, HANDS, 20); heal(HURT, TEACHER, HANDS, 20);
+  yes('C8 a healing job hears of every heal of somebody else, healer first', JSON.stringify(jobs) === JSON.stringify([[TEACHER, HURT]]) && srv.work(TEACHER, 'restoration') === 6);
+  delete srv.ctx.__thornswoodMageWork;
+  yes('C9 no handler threw (' + srv.errors.join('; ') + ')', srv.errors.length === 0);
+}
 
 // ----------------------------------------------------------- D. a dungeon --
 {

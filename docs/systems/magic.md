@@ -77,13 +77,15 @@ about 100 before.
 
 - A spell you learn: 5 work in its school.
 - A spell you teach another mage: 5 work in its school.
+- Healing somebody who is hurt: 2 work in Restoration, once a day for
+  each person.
 - Clearing a dungeon you cast in: 3 work in each school you used there,
   if you are inside when its last enemy falls.
 - A lesson you give at the College: 5 work in the school you teach, for
   each person who has their semester from it.
 
 Each one says so when it counts (issue 10541). A spell cast at nothing
-is not work.
+is not work, and nor is healing somebody who is not hurt.
 
 To teach a spell, stand beside another mage and press Offer on the
 College part of Spells and recipes in the Esc menu. It lists the spells

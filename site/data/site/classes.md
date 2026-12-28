@@ -174,9 +174,9 @@ spell slots open with them, so a mage gets wider and stronger at the same time
 instead of trading one for the other. A school's spells also get cheaper to cast:
 10% at Advanced, 20% at Expert and 30% at Master.
 
-A school climbs by what you do with it. Learning a spell counts, and so does
-teaching one to another mage, or clearing a dungeon you cast in. A master can
-also open a lesson in the halls of the College.
+A school climbs by what you do with it. Learning a spell counts, and so do
+teaching one to another mage, healing somebody who is hurt, and clearing a dungeon
+you cast in. A master can also open a lesson in the halls of the College.
 
 At **Master** a mage picks a **third school**.
 

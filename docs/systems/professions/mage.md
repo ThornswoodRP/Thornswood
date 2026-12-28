@@ -86,9 +86,10 @@ Casting at nothing is not counted. These are.
 A spell learned is 5 work in its school, and so is one you teach
 another mage.
 
-Clearing a dungeon you cast in is 3 work in each school you used
-there. A lesson at the College is 5 work for each person who has their
-semester from it. [Magic and the College](../magic.md#what-counts-as-work)
+Healing somebody who is hurt is 2 work in Restoration, once a day for
+each person. Clearing a dungeon you cast in is 3 work in each school
+you used there. A lesson at the College is 5 work for each person who
+has their semester from it. [Magic and the College](../magic.md#what-counts-as-work)
 says how each one goes.
 
 A tome written is one piece of work in its school.
