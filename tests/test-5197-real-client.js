@@ -526,7 +526,8 @@ const creation = {};
       // creation-options.json makes a new character of its own every time and
       // forgets it at the end; tests/test-9531-creation-options.js runs its
       // steps at the choice page and holds whose character they touch.
-      const ownOnly = n === 'creation-options.json';
+      // menu-look.json makes one the same way, with the same lines.
+      const ownOnly = n === 'creation-options.json' || n === 'menu-look.json';
       if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
@@ -564,13 +565,13 @@ const creation = {};
     // placed one skips all of it and the trip to town.
     if (doc && Array.isArray(doc.steps)) {
       const st = doc.steps;
-      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the Doors/.test(s.js || ''); });
       if (walk >= 0) {
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        // A look step reads the finished face and a shot takes it, moving nothing.
-        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        // A look step reads the finished face and a shot takes it, moving nothing, and neither does a pause or a page step that only looks.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot' && s.for !== 'time' && !(s.do === 'page' && !/click|say\(/.test(s.js)); });
         const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
@@ -590,7 +591,7 @@ const creation = {};
       if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
     }
     if (n === 'switch.json') {
-      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change Character/.test(s.js || ''); });
       const m = escPages();
       m.feed(escCharacter(Date.now())); m.open('identity');
       const ran = presses.map(function (s) { return page(m, s.js); });
@@ -1772,6 +1773,54 @@ foreach ($scan in @(1,23,36)) {
   });
   yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
+// The counted fight (#8650): what one blow of each kind of weapon does, how
+// many of six fast swings the server refuses, and what a person takes with and
+// without armour. A blow counts only with god mode off, on an enemy of its own
+// that the step before it stood in front of.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'combat-count.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const tasks = [];
+  list.forEach(function (x) { if (x.task !== undefined && tasks.indexOf(x.task) < 0) { tasks.push(x.task); } });
+  const of = function (t) { return list.filter(function (x) { return x.task === t; }); };
+  const kinds = ['Iron Dagger', 'Iron Sword', 'Iron War Axe', 'Iron Mace', 'Iron Greatsword', 'Iron Battleaxe', 'Iron Warhammer', 'Hunting Bow'];
+  yes('combat-count.json: a task for each of seven blades and blunts and the bow, one for fast swings and one for blows taken',
+      JSON.stringify(tasks) === JSON.stringify(kinds.map(function (k) { return '8650 ' + k; }).concat('8650 fast swings', '8650 blows taken')));
+  yes('  whose steps follow each other, so one that fails leaves the others', tasks.every(function (t) {
+    const first = list.indexOf(of(t)[0]);
+    return of(t).every(function (x, k) { return list[first + k] === x; });
+  }));
+  const godAt = function (steps, k) {
+    return steps.slice(0, k).reduce(function (on, x) { return /\/godmode on/.test(x.js || '') ? true : /\/godmode off/.test(x.js || '') ? false : on; }, null);
+  };
+  yes('  each spawns an enemy of its own, healed and with god mode off, before the first blow', tasks.every(function (t) {
+    const steps = of(t), spawn = steps.findIndex(function (x) { return /'\/godmode off'.*'\/heal'.*'\/spawn restless draugr'/.test(x.js || ''); });
+    return spawn >= 0 && spawn < steps.findIndex(function (x) { return x.do === 'click'; });
+  }));
+  yes('  every counted blow is struck with god mode off, and the one that clears the enemy away with it on, last', tasks.every(function (t) {
+    const steps = of(t), watches = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch'; });
+    return watches.length >= 2 && watches.every(function (o, j) { return godAt(steps, o.k) === (j === watches.length - 1) && /clearing$/.test(o.x.label) === (j === watches.length - 1); });
+  }));
+  yes('  a weapon strikes with itself in hand: two swings and a held power attack, a bow two full draws, each straight after a face step', kinds.every(function (k) {
+    const steps = of('8650 ' + k), inHand = steps.filter(function (x) { return x.do === 'equip' && x.draw; });
+    const clicks = steps.map(function (x, i) { return { x: x, before: steps[i - 1] }; }).filter(function (o) { return o.x.do === 'click'; });
+    const holds = clicks.map(function (o) { return o.x.hold; });
+    return inHand.length === 1 && inHand[0].give === '/give ' + k.toLowerCase() &&
+      clicks.every(function (o) { return o.before.do === 'face' && o.before.name === 'Restless Draugr'; }) &&
+      JSON.stringify(holds) === JSON.stringify(k === 'Hunting Bow' ? [1800, 1800, 1800] : [150, 150, 1200, 150]);
+  }));
+  const taken = of('8650 blows taken'), waits = taken.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'wait' && o.x.ms === 12000; });
+  const wornAt = function (k) {
+    const worn = {};
+    taken.slice(0, k).forEach(function (x) { if (x.do === 'equip') { worn[x.form] = true; } else if (x.do === 'unequip') { delete worn[x.form]; } });
+    return Object.keys(worn).length;
+  };
+  yes('  it is struck for twelve seconds in no armour and twelve in four pieces, then blocks with a shield, and takes it all off again',
+      waits.length === 2 && wornAt(waits[0].k) === 0 && wornAt(waits[1].k) === 4 &&
+      taken.some(function (x, k) { return x.do === 'click' && x.button === 'right' && x.hold === 9000 && taken[k - 1].do === 'face' && taken.slice(0, k).some(function (y) { return y.do === 'equip' && y.form === '12eb6'; }); }) &&
+      ['12e49', '12e4b', '12e46', '12e4d', '12eb6'].every(function (f) { return taken.slice(-5).some(function (x) { return x.do === 'unequip' && x.form === f; }); }));
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || '') && list[list.length - 2].task === undefined);
+}
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
 // sent unless the game window is in front, a button sent down is always let
@@ -1786,6 +1835,46 @@ foreach ($scan in @(1,23,36)) {
   yes('  and the ack loop presses a click only through that check',
       /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  // A point step's mouse moves (#10431). tests/test-10431-real-clicks.js runs
+  // the plugin's half on the real pages.
+  const moveFunctions = ['Invoke-GameMove', 'Test-MoveRequest'].map(function (n) { return (new RegExp('function ' + n + '\\b[\\s\\S]*?\\n}\\n').exec(RUNNER) || [''])[0]; });
+  yes('the runner moves the mouse only for a point step, through its check',
+      moveFunctions.every(Boolean) && /elseif \(\$o\.do -ceq 'move'\) \{[\s\S]*?if \(Test-MoveRequest \$o \$runId \$stepsJson\.steps \$moveRequests\) \{\s*\$delivery = Invoke-GameMove/.test(RUNNER));
+  if (ver.status === 0 && moveFunctions.every(Boolean)) {
+    const moves = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground; public static bool Activate; public static string Sent = "";
+    public static bool SetForegroundWindow(IntPtr h) { if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseMove(int dx, int dy) { Sent += dx + "," + dy + ";"; return 1u; }
+  }
+}
+'@
+${moveFunctions.join('\n')}
+function Case($handle, $foreground, $activate) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground; [ThornswoodRealClient.Win]::Activate = $activate; [ThornswoodRealClient.Win]::Sent = ''
+  $r = Invoke-GameMove ([IntPtr]$handle) -12 34
+  "$($r.ok) $([ThornswoodRealClient.Win]::Sent)"
+}
+'CASES ' + (@((Case 0 0 $true), (Case 42 99 $false), (Case 42 99 $true), (Case 42 42 $false)) -join '|')
+$plans = @([pscustomobject]@{ do = 'point' }, [pscustomobject]@{ do = 'click' })
+$used = @{}
+function Req($i, $dx, $dy, $run='r1', $do='move') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ dx = $dx; dy = $dy } } }
+'MOVES ' + (@((Test-MoveRequest (Req 0 600 -600) 'r1' $plans $used), (Test-MoveRequest (Req 0 601 0) 'r1' $plans $used), (Test-MoveRequest (Req 0 'x' 0) 'r1' $plans $used),
+  (Test-MoveRequest (Req 1 5 5) 'r1' $plans $used), (Test-MoveRequest (Req 0 5 5 'r2') 'r1' $plans $used), (Test-MoveRequest (Req 7 5 5) 'r1' $plans $used)) -join ',')
+$n = 1; while (Test-MoveRequest (Req 0 1 1) 'r1' $plans $used) { $n++ }
+"MOST $n"
+`;
+    const mr = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(moves, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    yes('  nothing moves without the game window in front', /CASES False \|False \|True -12,34;\|True -12,34;/.test(mr.stdout || ''));
+    yes('  600 either way at most, only for this run\'s own point step, and 40 for one step',
+        /MOVES True,False,False,False,False,False/.test(mr.stdout || '') && /MOST 40\b/.test(mr.stdout || ''));
+    if (mr.status !== 0) { console.log(mr.stderr || mr.stdout); }
+  }
   if (ver.status === 0 && clickFunction && matchFunction) {
     const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'

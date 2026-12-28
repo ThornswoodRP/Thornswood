@@ -228,6 +228,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // another. A server on another order takes it in the same restart
             // as the plugins, and the bot pass runs on it first.
             ServerOrder.Move? order = null;
+            string? swapLine = null;
             // The Release commit's collection record, read once: the order and
             // the scripts are both that revision's.
             ServerOrder.Collection? commitRecord = null;
@@ -243,45 +244,36 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             ?? throw new InvalidDataException("the server's server-settings.json is empty"));
                         var same = ServerOrder.Same(entries, want);
                         if (!same) logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
-                        // Dev is also held to the bytes the Release's records
-                        // name for the plugins it loads already (#9605): a new
-                        // revision can change a plugin and keep its name.
-                        var creation = new Dictionary<string, ServerOrder.Creation>(StringComparer.OrdinalIgnoreCase);
-                        var stale = new List<string>();
-                        if (!same || env == DevEnv)
+                        // A revision can change a plugin without changing its name
+                        // or position. Check the Release's records on both servers.
+                        try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                         {
-                            try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
-                            }
-                            // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
-                            // files of Skyrim itself, from the box's game archive store, held to
-                            // these records. No record is no such plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null;
-                            try
-                            {
-                                try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { }
-                                // Dev reads it with no creation record too: it
-                                // says which plugins are the game's own (Stale).
-                                if (creationDoc != null || env == DevEnv)
-                                {
-                                    try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
-                                    catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
-                                }
-                            }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
-                            }
-                            creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            if (env == DevEnv) stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
+                            return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
                         }
+                        // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
+                        // files of Skyrim itself, from the box's game archive store, held to
+                        // these records. No record is no such plugin.
+                        byte[]? creationDoc = null, skyrimDoc = null;
+                        try
+                        {
+                            try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { }
+                            // The base game list also identifies files to leave alone
+                            // when this commit has no creation record.
+                            try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
+                        }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                        }
+                        var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
+                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
                         if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else
                         {
-                            var record = commitRecord!;
+                            var record = commitRecord;
                             // What the record's revision takes out (#4069): no file is no drop.
                             byte[]? droppedDoc = null;
                             try { droppedDoc = await gh.FileAt(ServerOrder.DroppedRecord, m.Commit, ct); }
@@ -323,6 +315,19 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             }
                             order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since, stale);
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + (stale.Count > 0 ? $"{string.Join(", ", stale)} changed, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
+                            // The items this order's newly forgotten plugins swap for kept
+                            // ones (#9569): rewritten in the saves once, by the gate's
+                            // Swap-ForgottenForms, between the stop and the start. ONE SHOT:
+                            // this goes once Dev and Main have both run it.
+                            var swaps = ServerOrder.Becomes(droppedDoc, record)
+                                .Where(kv => (order.Forgotten ?? []).Contains(ServerOrder.PluginOf(kv.Key), StringComparer.OrdinalIgnoreCase))
+                                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).ToList();
+                            if (swaps.Count > 0)
+                            {
+                                if (Gate == null) return new Outcome("failure", $"not applied: the load order takes out {string.Join(", ", swaps.Select(kv => ServerOrder.PluginOf(kv.Key)).Distinct())}, whose items are swapped in the saves by the deploy gate, and this agent runs no gate");
+                                swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                foreach (var (from, to) in swaps) logf($"load order: every {from} in {env}'s saves becomes {to} while the server is stopped");
+                            }
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
                         }
@@ -420,7 +425,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts)
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(swapLine, l, c))
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
@@ -442,6 +448,19 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>The one-time swap of a forgotten plugin's items in the saves
+    /// (#9569), run by the gate while the Deployment has the server stopped:
+    /// "" when it is done, otherwise why not, which puts the old files back.</summary>
+    async Task<string> SwapSaves(string line, Action<string> logf, CancellationToken ct)
+    {
+        logf("the saves first: " + line);
+        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), logf, ct);
+        if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
+        if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
+        if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";
+        return "";
     }
 
     /// <summary>Fetches a build Release, holds it to its signature, and puts the

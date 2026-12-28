@@ -102,7 +102,7 @@
   var BASE_W = 1920, BASE_H = 1080, MAX_WIDE = 1.7, MOST_LARGER = 1.25, EDGE = 36, LEAST_W = 1040, LEAST_H = 585;
   // How large the thorns are drawn, where it is not the usual.
   var SMALL = { size: 0.4, foot: false };
-  var USUAL = { size: 0.5 }, THORNS = { 'ts-menu': { size: 0.6 }, 'ts-pet': SMALL, 'ts-dungeon': SMALL, 'ts-fishing': SMALL };
+  var USUAL = { size: 0.5 }, THORNS = { 'ts-menu': { size: 0.6 }, 'ts-pet': SMALL, 'ts-dungeon': SMALL, 'ts-carcass': SMALL, 'ts-fishing': SMALL, 'ts-maneuvers': SMALL };
   // The Settings panel's choices, in percent; anything else is 100.
   var TEXT_CHOICES = [85, 100, 115, 130, 150];
 

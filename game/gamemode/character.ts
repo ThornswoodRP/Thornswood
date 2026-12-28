@@ -903,6 +903,9 @@
       // How long this character's Alteration spells hold (#9823), for the
       // front plugin to give your own machine (setCastDurationSchool).
       spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
+      // How many times faster a weapon in each hand swings (Dual wield's points,
+      // #9823), for the front plugin to play and the server to allow.
+      swingSpeed: P.hitModsOf(s).dualWieldSpeedMult || 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -1529,9 +1532,9 @@
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
-      // And what the tree's perks do to a hit (#9823): Backstab's points,
-      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
-      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // And what the tree's perks do to a hit (#9823), with the points in
+      // Backstab, Mounted and Dual wield, which the engine works into the
+      // hits it works out (hitMods, skymp #445). In memory only,
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
@@ -3122,7 +3125,7 @@
     }
     // Something waits in the Inbox: say so once at login, in the corner.
     var notices = stateOf(actorId).notices;
-    if (Array.isArray(notices) && notices.length && typeof alertOne === 'function') {
+    if (Array.isArray(notices) && notices.length) {
       alertOne(actorId, notices.length === 1 ? 'A notice waits in your Inbox (Esc).' : notices.length + ' notices wait in your Inbox (Esc).', 'good', 8000);
     }
     return writeState(actorId, stateOf(actorId));
@@ -3195,7 +3198,29 @@
   }
   settleEveryone();
 
+  /*
+    A notice in a character's Inbox, in the world or not, waiting until they
+    mark it read: { id, at, title, text }. One with an id they have already is
+    replaced. Answers whether it was left.
+  */
+  function leaveNotice(profileId, notice) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId)) || []; } catch (e) { clog('a notice: the character of profile', profileId, 'could not be found:', e); }
+    var actorId = actors[0], s = actorId ? readState(actorId) : null;
+    if (!s) { return false; }
+    s = Object.assign({}, s, { notices: (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== notice.id; }).concat([notice]) });
+    if ((mp.get(0, 'onlinePlayers') || []).indexOf(actorId) < 0) {
+      try { mp.set(actorId, CHAR_PROPERTY, s); return true; }
+      catch (e) { clog('a notice could not be left for', actorId.toString(16) + ':', e); return false; }
+    }
+    writeState(actorId, s, true);
+    if (writeResults[actorId] !== true) { return false; }
+    alertOne(actorId, 'A notice waits in your Inbox (Esc).', 'good', 8000);
+    return true;
+  }
+
   g.__thornswoodCharacter = {
+    leaveNotice: leaveNotice,
     PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.

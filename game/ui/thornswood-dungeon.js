@@ -102,7 +102,7 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel"><h2>Dungeon</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="back">Turn back</button>' +
+      '<div class="foot"><button data-do="back">Turn Back</button>' +
       '<button class="go" data-do="enter">Enter</button></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (e) {
@@ -142,7 +142,7 @@
     if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }
     // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).
     if (d.partyCount > 0) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+'</div>'; }
-    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button>'; }
+    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not Ready':'Ready')+'</button>'; }
 
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('.foot button');

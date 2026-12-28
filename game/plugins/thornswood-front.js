@@ -101,7 +101,7 @@
   T.settingsListeners = T.settingsListeners || [];
 
   const UI_PATH = 'Data/Platform/UI/index.html';
-  const OVERLAYS = ['thornswood-theme.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
+  const OVERLAYS = ['thornswood-theme.js', 'thornswood-icons.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
                     'thornswood-profession-guides.js', 'thornswood-skills.js', 'thornswood-party.js',
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
@@ -6104,7 +6104,10 @@
     let sky = 0;
     let skyId = 0;
     try {
-      const w = sp.Weather.getCurrentWeather();
+      // The map camera has a weather of its own. Exposure still follows
+      // the shared sky, including a new roll while reading the map (#9497).
+      const map = globalThis.thornswoodOpenMap;
+      const w = map && map.skyId ? sp.Weather.from(sp.Game.getFormEx(map.skyId)) : sp.Weather.getCurrentWeather();
       if (w) { sky = w.getClassification(); skyId = w.getFormID(); }
     } catch (e) { }
 
@@ -6464,30 +6467,30 @@
       const key = escapeHtml(lookKey(id));
       return '<div style="margin-top:calc(7 * var(--u));white-space:nowrap">' +
              '<span style="display:inline-block;min-width:calc(34 * var(--u));text-align:center;' +
-             'border:calc(2 * var(--u)) solid rgba(217,171,82,.75);border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(7 * var(--u));' +
-             'margin-right:calc(12 * var(--u));color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
-             '<span style="color:' + (on ? '#8fb85e' : '#efe4cc') + '">' + what + '</span></div>';
+             'border:calc(1 * var(--u)) solid var(--btnline,rgba(217,171,82,.75));border-radius:calc(6 * var(--u));background:var(--btn,none);padding:calc(2 * var(--u)) calc(7 * var(--u));' +
+             'margin-right:calc(12 * var(--u));color:var(--acc,#d9ab52)">' + key + '</span>' +
+             '<span style="color:' + (on ? 'var(--ok,#8fb85e)' : 'var(--text,#efe4cc)') + '">' + what + '</span></div>';
     };
     const html =
-      '<div style="font-size:max(12px,calc(26 * var(--u)));color:#efe4cc;margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
-      (row.y ? '<span style="color:#8fb85e;font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
+      '<div style="font-size:max(12px,calc(26 * var(--u)));color:var(--bright,#efe4cc);margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
+      (row.y ? '<span style="color:var(--ok,#8fb85e);font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
       '</div>' +
       // What anybody can see is wrong with them: down, bleeding, a broken limb.
-      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
+      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:var(--bad,#e0a98f);margin-bottom:calc(4 * var(--u))">' +
                String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         Their fame (#8111): the titles a tier 5 clear gave them and their
         renown, from the server's near list, shown to a stranger too. No
         markup is let through, the same as the scar.
       */
-      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#d9ab52;margin-bottom:calc(4 * var(--u));' +
+      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--acc,#d9ab52);margin-bottom:calc(4 * var(--u));' +
                 'max-width:calc(420 * var(--u));white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
         it, and nothing that could be markup is let through here either.
       */
-      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:#c9b99a;margin-bottom:calc(4 * var(--u));' +
+      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:var(--dim,#c9b99a);margin-bottom:calc(4 * var(--u));' +
                'max-width:calc(420 * var(--u));white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
       keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
       keyRow('Trade', LOOK_LABELS.Trade, false) +
@@ -6524,9 +6527,9 @@
     is open (see lookCoveredBy).
   */
   const LOOK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
-    'font-family:Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'background:rgba(12,10,8,.62);border:calc(2 * var(--u)) solid rgba(0,0,0,.65);' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;color:var(--text,#efe4cc);' +
+    'background:var(--win,rgba(12,10,8,.62));border:calc(1 * var(--u)) solid var(--edge,rgba(0,0,0,.65));' +
     'border-radius:calc(9 * var(--u));padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
@@ -7242,11 +7245,11 @@
     line is up covers it for the moment before the next look takes it down.
   */
   const MOLD_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
@@ -7260,8 +7263,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -7384,11 +7387,11 @@
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
   const FORGE_BASES = [
     ['Skyrim.esm', 0x1a2ad], ['Skyrim.esm', 0xbf9e1], ['Skyrim.esm', 0xcae0b],
     ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e], ['North Keep.esp', 0x21152]
@@ -7640,8 +7643,8 @@
   function plainWords(text) { return String(text || '').replace(/[<>&"]/g, ''); }
   function lockRow(key, words) {
     return '<div style="margin-top:calc(2 * var(--u))"><span style="display:inline-block;min-width:calc(26 * var(--u));' +
-      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);' +
-      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' +
+      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));' +
+      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' +
       key + '</span>' + plainWords(words) + '</div>';
   }
 
@@ -7657,7 +7660,7 @@
     if (now && now.e) { rows.push(lockRow('E', now.e)); }
     if (now && now.words) { rows.push(lockRow(LOCK_NAME, now.words)); }
     if (now && now.master) { rows.push(lockRow(MOLD_NAME, now.master)); }
-    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
+    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
                  rows.join('');
     if (html === lockShown) { return; }
     if (!html) {
@@ -7908,11 +7911,11 @@
 
   // At the bottom of the inventory, in the mold line's colours.
   const REPAIR_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawRepairLine(on) {
@@ -7925,8 +7928,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + MOLD_NAME + '</span>' +
       'Mend a piece with your repair kit';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-repair-line");' +
@@ -8001,8 +8004,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + TREAT_SELF_NAME + '</span>' +
       'Tend your wounds';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-treat-line");' +
@@ -8079,8 +8082,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + PRESERVE_NAME + '</span>' +
       'Salt or smoke your food';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-preserve-line");' +
@@ -8418,7 +8421,7 @@
   }
 
   function drawPiece(now) {
-    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' +
+    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
     if (html === pieceShown) { return; }
     if (!html) {
@@ -9754,7 +9757,7 @@
     const c = sp.storage.thornswoodDownClock;
     if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
     const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
-    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+    return { left: left, of: c.of, heldBy: String(c.heldBy || ''), ko: c.ko === true };
   }
 
   function drawDown() {
@@ -9765,9 +9768,9 @@
     if (c && (!over || over === 'the chat panel')) {
       const s = Math.ceil(c.left / 1000);
       doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
-              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '', n: c.ko ? 'KNOCKED OUT' : 'DOWN' };
     }
-    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h, doc.n].join('|') : '';
     if (sig === downShown) { return; }
     if (T.js('(function(doc){' +
              'var d=document.getElementById("ts-down");' +
@@ -9775,7 +9778,8 @@
              'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
              'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
              'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
-             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);put("n",doc.n);' +
+             'd.querySelector("[data-d=r]").style.display=doc.n==="DOWN"?"":"none";' +
              'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
              '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
   }
@@ -9784,12 +9788,12 @@
     'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
   const DOWN_HTML =
     '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
-    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em" data-d="n"></div>' +
     '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
     '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
     '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
     '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
-    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<div data-d="r" style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
     '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
     'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
     '<span data-d="g"></span></div></div>';
@@ -9804,7 +9808,9 @@
 
   /* The treat key while you are down: pressed twice, it gives up. */
   function giveUpPress(e) {
-    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    const c = downClock();
+    // Somebody knocked out gets up alone: there is nothing to give up.
+    if (!lookMatches('Treat', e) || !c || c.ko || anyClaim() || busyMenuOpenNow()) { return false; }
     if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
     else { giveUpUntil = Date.now() + GIVE_UP_MS; }
     drawDown();
@@ -12393,7 +12399,8 @@
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
-  let mapUp = false;
+  // Shared with the weather owner. Only plain data survives an update.
+  globalThis.thornswoodOpenMap = null;
   let mapCalAt = 0;
   let mapCalShown = '';
   let mapCalUnread = false; // the calendar could not be read, said once a map
@@ -12548,19 +12555,23 @@
 
   sp.on('menuOpen', guard('map calendar open', (e) => {
     if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = true;
+    if (!globalThis.thornswoodOpenMap) { globalThis.thornswoodOpenMap = {}; }
     mapCalAt = 0;
     mapCalShown = '';
     mapCalUnread = false;
   }));
-  sp.on('menuClose', guard('map calendar close', (e) => {
-    if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = false;
+  function closeMap() {
+    if (!globalThis.thornswoodOpenMap) { return; }
+    globalThis.thornswoodOpenMap = null;
     mapCalShown = '';
     hideMapCalendar();
+  }
+  sp.on('menuClose', guard('map calendar close', (e) => {
+    if (e && e.name === MAP_MENU) { closeMap(); }
   }));
+  sp.on('preLoadGame', guard('map before load', closeMap));
   sp.on('update', guard('map calendar', () => {
-    if (!mapUp) { return; }
+    if (!globalThis.thornswoodOpenMap) { return; }
     const now = Date.now();
     if (now - mapCalAt < MAP_CAL_EVERY_MS) { return; }
     mapCalAt = now;
@@ -12976,11 +12987,12 @@
     So fJumpFallHeightMult is 0 while Windwalker is held: the sum comes to
     nothing however far the fall, for this character and nobody else.
 
-    TIRELESS. Running costs nothing in this game and neither does a plain
-    swing. A sprint, a power attack and a shield bash do, and each is the
-    game's own sum from game settings (Skyrim.esm, overridden by nothing in
-    the load order; skymp5-server's attack costs are SweetPie's only, and
-    this server does not load SweetPie): fSprintStaminaDrainMult for a
+    TIRELESS. Running costs nothing in this game. A plain swing costs what
+    the swing cost block below takes, half of it while Tireless is held. A
+    sprint, a power attack and a shield bash each cost the game's own sum
+    from game settings (Skyrim.esm, overridden by nothing in the load order;
+    skymp5-server's attack costs are SweetPie's only, and this server does
+    not load SweetPie): fSprintStaminaDrainMult for a
     sprint, fStaminaAttackWeaponBase plus fStaminaAttackWeaponMult times the
     weapon's weight for a power attack, and fStaminaBashBase and
     fStaminaPowerBashBase for a bash and a power bash. A bash counts as a
@@ -12997,6 +13009,18 @@
     fork's movement sends your run to everybody else as it plays. While Pack
     Mule is held, your own character is on that list. The inventory still
     shows your real carry weight.
+
+    FLEET FOOT, "all light pieces: no speed lost to weight" (#9823). What the
+    weight of worn armour takes off how fast you move is the game's own sum,
+    from fMoveEncumEffect with a weapon out and fMoveEncumEffectNoWeapon with
+    none. Both are 0 while it is held and you wear a light cuirass and no
+    heavy piece.
+
+    DUAL WIELD, "+5% attack speed with two weapons" a point (#9823). The game
+    swings a hand WeaponSpeedMult and LeftWeaponSpeedMult times as fast, 0
+    being no change. They are the view's swingSpeed while each hand holds a
+    one-handed weapon, and 0 otherwise. The server holds the blows to the same
+    pace (dualWieldSpeedMult in hitMods).
 
     OVERCHARGE, "one spell in five ... holds twice as long". A spell's
     effects run on the machine that runs the actor they land on, and the
@@ -13027,12 +13051,24 @@
     tireless: {
       fSprintStaminaDrainMult: 0.5, fStaminaAttackWeaponBase: 0.5, fStaminaAttackWeaponMult: 0.5,
       fStaminaBashBase: 0.5, fStaminaPowerBashBase: 0.5
-    }
+    },
+    fleetfoot: { fMoveEncumEffect: 0, fMoveEncumEffectNoWeapon: 0 }
+  };
+
+  /* perk -> { game setting: the setting whose own value it takes }. How wide
+     the spot is where a pick turns an Expert lock (3.75), and how near it a
+     pick starts to turn one (10), are an Advanced lock's (7.5 and 14). */
+  const PERK_TAKES = {
+    locksmith: { fSweetSpotHard: 'fSweetSpotAverage', fPartialPickHard: 'fPartialPickAverage' }
   };
 
   let perksHeld = {};               // perk -> true, the view's list
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
+  let swingSpeed = 1;               // Dual wield's points, the view's number
+  let swingSpeedKept = null;        // what this character's swings were last set to, null until a view has said
+  let lightSet = false;             // a light cuirass and no heavy piece, read only while Fleet Foot is held
+  let wornSeenAt = 0;
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
   // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
   // staggers refused while blocking, and tw.unshakeableOpen, staggers that
@@ -13062,10 +13098,13 @@
       const k = view.perks[i];
       if (typeof k === 'string' && /^[a-z]+$/.test(k)) { held[k] = true; }
     }
-    const sig = Object.keys(held).sort().join(',');
+    const speed = Number(view.swingSpeed) >= 1 ? Number(view.swingSpeed) : 1;
+    const sig = Object.keys(held).sort().join(',') + ' ' + speed;
     if (sig === perksSig) { return; }
     perksSig = sig;
     perksHeld = held;
+    swingSpeed = speed;
+    wornSeenAt = 0;
     perksDirty = true;
     sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
     if (!held.unshakeable) {
@@ -13089,24 +13128,39 @@
   function perkSettingsNow() {
     const natural = perkNatural();
     const share = {};
+    const takes = {};
+    for (const key in PERK_TAKES) {
+      for (const name in PERK_TAKES[key]) {
+        const from = PERK_TAKES[key][name];
+        share[name] = 1;
+        share[from] = 1;
+        if (perksHeld[key]) { takes[name] = from; }
+      }
+    }
     for (const key in PERK_SETTINGS) {
       for (const name in PERK_SETTINGS[key]) {
         if (!Object.prototype.hasOwnProperty.call(share, name)) { share[name] = 1; }
-        if (perksHeld[key]) { share[name] *= PERK_SETTINGS[key][name]; }
+        if (perksHeld[key] && (key !== 'fleetfoot' || lightSet)) { share[name] *= PERK_SETTINGS[key][name]; }
       }
     }
     const said = [];
+    const naturalOf = (name) => {
+      if (typeof natural[name] !== 'number') {
+        const was = Number(sp.Game.getGameSettingFloat(name));
+        if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); return null; }
+        natural[name] = was;
+      }
+      return natural[name];
+    };
     for (const name in share) {
       try {
-        if (typeof natural[name] !== 'number') {
-          const was = Number(sp.Game.getGameSettingFloat(name));
-          if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); continue; }
-          natural[name] = was;
-        }
-        const want = natural[name] * share[name];
+        const own = naturalOf(name);
+        const base = takes[name] ? naturalOf(takes[name]) : own;
+        if (own === null || base === null) { continue; }
+        const want = base * share[name];
         if (Number(sp.Game.getGameSettingFloat(name)) === want) { continue; }
         sp.Game.setGameSettingFloat(name, want);
-        said.push(name + ' ' + want + (share[name] === 1 ? ', the game\'s own' : ', from the game\'s ' + natural[name]));
+        said.push(name + ' ' + want + (want === own ? ', the game\'s own' : ', from the game\'s ' + own));
       } catch (e) {
         /* Said once and not retried: the next view that changes what is
            held comes through here again. */
@@ -13132,6 +13186,39 @@
          held comes through here again. */
       log('perks: could not set Pack Mule:', e);
     }
+  }
+
+  /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
+     shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
+  const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
+  function wearsLightSet(pc) {
+    const weight = (slot) => {
+      const piece = sp.Armor.from(pc.getWornForm(slot));
+      return piece ? piece.getWeightClass() : 2;
+    };
+    return weight(0x4) === 0 && ARMOUR_SLOTS.every((slot) => weight(slot) !== 1);
+  }
+  /* A one-handed weapon in each hand: a sword, a dagger, a war axe, a mace. */
+  function dualWields(pc) {
+    return [false, true].every((left) => {
+      const weapon = pc.getEquippedWeapon(left);
+      const type = weapon ? weapon.getWeaponType() : 0;
+      return type >= 1 && type <= 4;
+    });
+  }
+  /* What Fleet Foot and Dual wield follow is what is worn and in the hands,
+     so it is looked at twice a second while either is held. */
+  function wornNow(pc) {
+    const light = !!perksHeld.fleetfoot && wearsLightSet(pc);
+    if (light !== lightSet) { lightSet = light; perksDirty = true; }
+    // 0 is the game's own value for both, no change at all.
+    const speed = swingSpeed > 1 && dualWields(pc) ? swingSpeed : 0;
+    swingSpeedKept = speed;
+    // The game keeps it as a 32 bit float (#8572).
+    const now = ['WeaponSpeedMult', 'LeftWeaponSpeedMult'].filter((n) => pc.getBaseActorValue(n) !== Math.fround(speed));
+    if (!now.length) { return; }
+    now.forEach((n) => pc.setActorValue(n, speed));
+    log('perks: ' + (speed ? 'a weapon in each hand, swung ' + speed + ' times as fast' : 'weapons swing at their own speed'));
   }
 
   /* Your own character's casts counted while Overcharge is held, and not
@@ -13195,6 +13282,10 @@
   }
 
   sp.on('update', guard('perks', () => {
+    if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
+      const me = sp.Game.getPlayer();
+      if (me) { wornSeenAt = Date.now(); wornNow(me); }
+    }
     if (perksDirty) {
       perksDirty = false;
       perkSettingsNow();
@@ -13224,6 +13315,74 @@
   }));
 
   // <<< machine perks: end <<<
+
+  // ------------------------------------------------------ what a swing costs --
+  /*
+    #9823, Patrick's answer of 27 Dec 2026 (docs/DECIDED.md, "Combat"): an
+    ordinary swing takes a little stamina, 3 for the lightest weapon and 8 for
+    the heaviest. The game takes nothing for one. It takes its own for a power
+    attack, a sprinting attack and a bash, so those are left alone here.
+
+    A swing is the attack event on your own character that the game says
+    played: a press it refused, in the middle of another swing, plays nothing
+    and costs nothing. Script functions cannot be called in a hook, so the
+    hook counts the swings of each hand and the next frame takes the stamina,
+    the way the game's own costs are taken: on this machine, and the health
+    and stamina that leaves is what skymp5-client sends. The server halves a
+    swing that began with less than it takes, by the same numbers
+    (swingCost in game/gamemode/combat-blows.ts).
+
+    Stamina never goes under nothing by this, so somebody worn out is not
+    kept from it any longer than the game's own recovery takes.
+
+    The block between the markers is lifted out by
+    game/tests/test-9823-swing-cost.js, which reads it by those markers.
+  */
+  // >>> swing cost: begin >>>
+  // By the weapon's animation type: fists, sword, dagger, war axe, mace,
+  // greatsword, battleaxe and warhammer. A bow, a crossbow and a staff none.
+  const SWING_COST = [3, 4, 3, 5, 5, 6, 8];
+  const SWING_TIRELESS = 0.5;
+  try {
+    sp.hooks.sendAnimationEvent.add([
+      'function leave(ctx) {',
+      '  if (!ctx.animationSucceeded) { return; }',
+      '  var name = String(ctx.animEventName || "").toLowerCase();',
+      '  if (name.indexOf("attackstart") !== 0 || name.indexOf("sprint") !== -1) { return; }',
+      '  var both = name.indexOf("dual") !== -1;',
+      '  var left = name.indexOf("left") !== -1;',
+      '  if (both || !left) { hooksStorage.add("tw.swingsRight", 1); }',
+      '  if (both || left) { hooksStorage.add("tw.swingsLeft", 1); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
+  } catch (e) {
+    log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
+  }
+  // Flurry (#9823): with a weapon in each hand, every fourth swing is free.
+  const FLURRY_EVERY = 4;
+  let flurry = 0;
+  function swingCost(pc, left) {
+    if (perksHeld.flurry && dualWields(pc) && ++flurry % FLURRY_EVERY === 0) { return 0; }
+    const weapon = pc.getEquippedWeapon(left);
+    const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
+    return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  function swingsCost(pc, swings, left) {
+    let cost = 0;
+    for (let i = 0; i < swings; i++) { cost += swingCost(pc, left); }
+    return cost;
+  }
+  sp.on('update', guard('swing cost', () => {
+    const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
+    const left = sp.hooksStorage.pop('tw.swingsLeft') || 0;
+    if (!right && !left) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const cost = swingsCost(pc, right, false) + swingsCost(pc, left, true);
+    const takes = Math.min(cost, pc.getActorValue('Stamina'));
+    if (takes > 0) { pc.damageActorValue('Stamina', takes); }
+  }));
+  // <<< swing cost: end <<<
 
   // ------------------------------------------------- a warrior's maneuvers --
   /*

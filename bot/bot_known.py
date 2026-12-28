@@ -7,9 +7,10 @@ import asyncio
 import json
 import os
 
-from bot_core import _state_write, client, log
-from bot_testing import (DEV_TASKS_NAME, KNOWN_NAME, KNOWN_STATE, SETUP_STATE,
-    TASKS_NAME, _channel_named, _setup_rec, _utc_stamp, dev_tasks_forum)
+from bot_core import _state_read, _state_write, client, log
+from bot_testing import (DEV_TASKS_NAME, DIRECT_STATE, KNOWN_NAME, KNOWN_STATE,
+    SETUP_STATE, TASKS_NAME, _channel_named, _setup_rec, _utc_stamp,
+    dev_tasks_forum, direct_tasks_once)
 from bot_github import KNOWN_EVERY, github_token, pass_failure
 from bot_forums import dev_tasks_once, known_issues_once, test_tasks_once, thread_deleted
 from bot_reports import report_say
@@ -83,6 +84,37 @@ async def on_raw_thread_delete(payload):
     # A deleted post, the bot's own or anybody's: the next pass over its
     # forum asks whether a record still points at it (gone_posts, #8128).
     thread_deleted(payload.parent_id, payload.thread_id)
+
+
+async def watch_direct_tasks():
+    """Tells the author of a test task posted straight into a forum what it
+       still needs (direct_tasks_once, #8829). It asks GitHub nothing, so it
+       runs with no token."""
+    await client.wait_until_ready()
+    said_unread = False
+    while not client.is_closed():
+        try:
+            rec = _state_read(DIRECT_STATE)
+            if rec is None:
+                if not said_unread:
+                    log('direct test tasks: %s cannot be read, so no note is written '
+                        'until it is repaired' % DIRECT_STATE)
+                said_unread = True
+            else:
+                said_unread = False
+                forums = []
+                for g in client.guilds:
+                    for server, forum in (('Main', _channel_named(g, TASKS_NAME, ('forum',))),
+                                          ('Dev', dev_tasks_forum(g))):
+                        if forum is not None:
+                            forums.append((server, forum))
+                if forums:
+                    changed = await direct_tasks_once(forums, rec, client.user.id)
+                    if changed:
+                        log('direct test tasks: %d note(s) written or changed' % changed)
+        except Exception as e:
+            log('direct test tasks: a pass failed: %s' % pass_failure(e))
+        await asyncio.sleep(KNOWN_EVERY)
 
 
 async def watch_known_issues():

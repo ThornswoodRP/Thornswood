@@ -340,7 +340,7 @@ game\gamemode\custom-quests.ts 3
 game\gamemode\door.ts 7
 game\gamemode\durability.ts 4
 game\gamemode\embassy-and-remnant.ts 1
-game\gamemode\event-handlers.ts 1
+game\gamemode\event-handlers.ts 0
 game\gamemode\farming.ts 4
 game\gamemode\furniture.ts 5
 game\gamemode\gathering-stations.ts 2
