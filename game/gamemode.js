@@ -975,7 +975,25 @@ const STAFF_DATA = {
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
             "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          },
+          "shared": {
+            "21edb:Skyrim.esm": {
+              "why": "The Tribune, Morokei's chamber: a worldspace only tier 5 gets into (doorsFor and lockedOutside), so it is tier 5's own, with a boss and the end chest (Patrick's answer A on the tenth dungeon question, 13 Dec 2026, #9540).",
+              "bossRef": "86cf4:Skyrim.esm",
+              "bossChest": {
+                "ref": "ca310:Skyrim.esm",
+                "base": "20671:Skyrim.esm",
+                "why": "The chest behind Morokei is Labyrinthian's end chest. Skyrim gives it a boss chest's base and no mark."
+              }
+            }
           }
+        }
+      },
+      "bosses": {
+        "5": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm",
+          "species": "dragonpriest"
         }
       },
       "enemies": {
@@ -43454,9 +43472,7 @@ module.exports = {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    // The Tribune is shared beyond the tier-five door (#10189). It has no
-    // loot tier and the population table lists only interiors, not worlds.
-    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
+    return isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -47341,6 +47357,8 @@ module.exports = {
     (scripts/mods/dungeon_copies.py writes the copies into
     Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
     place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    A copy's shared names a worldspace that tier has to itself, uncopied:
+    Morokei's chamber is Labyrinthian's tier 5 (#9540).
     The population catalogue gives their enemies the same tiers
     (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
     places from here (dungeon-entry.ts), so the three cannot say different
@@ -47363,6 +47381,7 @@ module.exports = {
     Object.keys(place.copies || {}).forEach(function (t) {
       var cells = place.copies[t].cells;
       Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+      Object.keys(place.copies[t].shared || {}).forEach(function (w) { TIER_ROOMS[w.toLowerCase()] = Number(t); });
     });
   });
 
@@ -47773,16 +47792,18 @@ module.exports = {
     Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
     in the masters: the only other holders are a test cell's chests and
     Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
-    is not cut or made. Morokei is not here: the rooms of Labyrinthian
-    anybody can reach have no end chest, and Morokei's own chamber is
-    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    is not cut or made. Morokei is the mask of the dragon priest whose
+    chamber is the end of Labyrinthian's tier 5 (Patrick's answer A on 13 Dec
+    2026, #9540); Skyrim gives it to him alone, and the priest who stands
+    there now carries none, so the chest behind him has it. The Golden Claw is not
     here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
     quest, one claw per character, that others can buy so they can do Bleak
     Falls Barrow too, so it is a key many characters hold, not a reward
     made once.
   */
   var UNIQUES = [
-    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 },
+    { desc: '61c8b:Skyrim.esm', name: 'Morokei', say: 'Morokei, the dragon priest\'s mask', place: 'Labyrinthian', tier: 5 }
   ];
 
   function clampTier(tier) {
@@ -48254,6 +48275,7 @@ module.exports = {
       Object.keys(place.copies || {}).forEach(function (t) {
         var cells = place.copies[t].cells;
         Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+        rooms = rooms.concat(Object.keys(place.copies[t].shared || {}));
       });
       for (var j = 0; j < rooms.length; j++) {
         if (String(rooms[j]).toLowerCase() === key) return place.name;
@@ -49501,6 +49523,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     for (var c in cells) {
       if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
     }
+    // A worldspace only that tier gets into: Morokei's chamber (#9540).
+    Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
   }
 
@@ -50266,6 +50290,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         Object.keys(p.copies || {}).forEach(function (t) {
           var cells = (p.copies[t] && p.copies[t].cells) || {}, copy = {};
           Object.keys(cells).forEach(function (c) { copy[lower(cells[c])] = true; });
+          Object.keys((p.copies[t] && p.copies[t].shared) || {}).forEach(function (w) { copy[lower(w)] = true; });
           parts.push(copy);
         });
         parts.forEach(function (rooms) { Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = parts; }); });
@@ -53887,7 +53912,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -54006,6 +54031,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }

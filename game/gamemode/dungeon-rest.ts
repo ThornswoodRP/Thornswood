@@ -173,6 +173,7 @@
         Object.keys(p.copies || {}).forEach(function (t) {
           var cells = (p.copies[t] && p.copies[t].cells) || {}, copy = {};
           Object.keys(cells).forEach(function (c) { copy[lower(cells[c])] = true; });
+          Object.keys((p.copies[t] && p.copies[t].shared) || {}).forEach(function (w) { copy[lower(w)] = true; });
           parts.push(copy);
         });
         parts.forEach(function (rooms) { Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = parts; }); });

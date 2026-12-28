@@ -987,12 +987,20 @@ if (block) {
   r.putChest(0x5000, 'TreasDraugrChestBoss');
   r.putChest(0x5001, 'TreasDraugrChest');
   yes('#8114 the table names Wuuthrad at its place and tier, and not the Golden Claw, which is a guild quest\'s',
-    r.UNIQUES.length === 1 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    r.UNIQUES.length === 2 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
     !r.UNIQUES.some(function (u) { return u.desc === CLAW; }));
   yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
     const p = TIERS.places.find(function (q) { return q.name === u.place; });
     return !!p && p.tiers.indexOf(u.tier) >= 0;
   }));
+  // Morokei's chamber is a worldspace, tier 5's own (#9540).
+  const MOROKEI = '61c8b:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm';
+  const m = rig(function () { return 0; });
+  m.putActor(1, TRIBUNE);
+  m.putChest(0x5000, 'TreasDraugrChestBoss');
+  const mask = m.onChest(1, 0x5000);
+  yes('#9540 the Tribune is tier 5, and its end chest makes the mask Morokei once', m.tierOf(TRIBUNE) === 5 && !!mask &&
+    mask.items.some(function (it) { return it.desc === MOROKEI && it.count === 1; }) && got(m, 1, MOROKEI) && !got(m, 1, WUUTHRAD));
   yes('#8114 nobody holds it before the end chest is opened', r.uniqueHolder(WUUTHRAD) === null);
   r.onChest(2, 0x5001);
   yes('#8114 an ordinary chest in the place does not make it', !got(r, 2, WUUTHRAD) && r.uniqueHolder(WUUTHRAD) === null);

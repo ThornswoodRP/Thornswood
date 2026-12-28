@@ -240,6 +240,8 @@
     for (var c in cells) {
       if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
     }
+    // A worldspace only that tier gets into: Morokei's chamber (#9540).
+    Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
   }
 

@@ -11119,9 +11119,7 @@
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    // The Tribune is shared beyond the tier-five door (#10189). It has no
-    // loot tier and the population table lists only interiors, not worlds.
-    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
+    return isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */

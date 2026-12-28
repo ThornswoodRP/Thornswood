@@ -11,7 +11,7 @@
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -130,6 +130,8 @@
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }

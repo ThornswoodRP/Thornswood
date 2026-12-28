@@ -91,7 +91,7 @@ const ROCK = 0x00101005;
 // build lists it in dungeonCells, and no storage is claimed there.
 const EMPTY_ROOM = '2b0f1:Skyrim.esm';
 const EMPTY_ROOM_CHEST = 0x00101006;
-// The Tribune is shared beyond the tier-five door and has no loot tier.
+// The Tribune is a room of Labyrinthian's tier 5, a worldspace (#9540).
 const TRIBUNE = '21edb:Skyrim.esm';
 const GATE = '101010:Skyrim.esm';
 const TRIBUNE_CHEST = 0x00101007;
@@ -184,7 +184,7 @@ function makeBlock() {
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodToProfile: function (pid, line) { told.push({ pid: pid, line: line }); },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
-    __thornswoodDungeonLoot: { tierOf: function (cell) { return String(cell).toLowerCase() === CAVE ? 1 : 0; } },
+    __thornswoodDungeonLoot: { tierOf: function (cell) { cell = String(cell).toLowerCase(); return cell === CAVE ? 1 : cell === TRIBUNE.toLowerCase() ? 5 : 0; } },
     __thornswoodPlaceName: function (cell) { return cell === STREET ? 'Riverwood, Whiterun Hold' : ''; },
     __thornswoodFarming: {
       farmOf: function (pid) { return farm.held[pid] ? { days: 14, reach: 1500 } : null; },

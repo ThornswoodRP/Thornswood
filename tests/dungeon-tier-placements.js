@@ -18,11 +18,15 @@ const SHUT = Buffer.from([255].concat(new Array(19).fill(0)));
 // toId turns a "hex:plugin" descriptor into the plugin's own form id. A record
 // is {fid, flags, groups: [[label, type]]}.
 function placements(root, toId) {
-  const rooms = new Set(), copies = new Set(), out = new Set(), shut = new Set(), open = new Set(), back = new Set();
+  const rooms = new Set(), copies = new Set(), out = new Set(), shut = new Set(), open = new Set(), back = new Set(), led = new Set();
   const sets = { out, shut, open };
   for (const place of JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-tiers.json'), 'utf8')).places) {
     for (const c of place.cells || []) { rooms.add(toId(c)); }
-    for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); } }
+    for (const copy of Object.values(place.copies || {})) {
+      for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); }
+      // The boss and the end chest of a worldspace a tier has to itself.
+      for (const row of Object.values(copy.shared || {})) { led.add(toId(row.bossRef)).add(toId(row.bossChest.ref)); }
+    }
     for (const key of Object.keys(OUTSIDE)) { for (const d of Object.keys(place[key] || {})) { sets[OUTSIDE[key]].add(toId(d)); } }
     // A way out that leads back into the tier it came from is written over
     // where it stands, outside the rooms (A WAY BACK INTO A TIER).
@@ -35,10 +39,10 @@ function placements(root, toId) {
   return {
     rooms, copies, out, shut, open, back, inCell,
     // A thing in a copied room, a thing of Skyrim's written over in a place's
-    // own rooms (its lowest tier), one outside that a place names, or a way
-    // back into a tier.
+    // own rooms (its lowest tier), one outside that a place names, a way back
+    // into a tier, or who leads and pays in a worldspace a tier has to itself.
     declares: r => inCell(r, copies) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) ||
-      (mastersOwn(r) && (back.has(r.fid) || inCell(r, rooms))),
+      (mastersOwn(r) && (back.has(r.fid) || led.has(r.fid) || inCell(r, rooms))),
     // The things outside that are not as the table says: missing, not the
     // masters' record, not switched off, without the lock, or opened and
     // still off or locked. lockOf gives a record's XLOC, or undefined.

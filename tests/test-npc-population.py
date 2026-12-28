@@ -972,6 +972,27 @@ class PopulationTests(unittest.TestCase):
         # Skyrim's Boss location ref type, the one the masters put on a boss.
         self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
 
+    def test_a_worldspace_room_has_its_tier_its_cap_and_its_theme(self):
+        # #9540: the actors of Labyrinthian's Chasm and of Morokei's chamber
+        # stand in exterior cells, so they took the tier their levels made.
+        rooms, _ = self.population.dungeon_tier_rooms()
+        self.assertEqual(rooms["21edb:skyrim.esm"], 5)
+        self.assertEqual(self.population.dungeon_boss_kinds()["21edb:skyrim.esm"], "dragonpriest")
+        at = lambda world, cell: self.population.tier_room({"world": world, "cell": cell}, rooms)
+        self.assertEqual(at("21edb:Skyrim.esm", "21eee:Skyrim.esm"), "21edb:skyrim.esm")
+        self.assertEqual(at(None, "2F8001:Thornswood-Content.esp"), "2f8001:thornswood-content.esp")
+        self.assertIsNone(at("3c:Skyrim.esm", "945e:Skyrim.esm"))
+        row = {"habitat": "dungeon", "role": "animal", "species": "slaughterfish", "location": "19262:Skyrim.esm",
+               "world": "21edb:Skyrim.esm", "cell": "21eee:Skyrim.esm", "pos": [0, 0, 0], "tier": 5, "dungeonTier": 5}
+        self.assertEqual(self.population.cap_bucket(row), ((("19262:Skyrim.esm", "tier", 5), "encounter"), 49))
+        cat = self.catalogue
+        cat.location("crypt", "LabyrinthianLocation", "LocTypeDraugrCrypt", "hold")
+        enemy = {"keep": True, "role": "enemy", "species": "troll", "tier": 5, "cell": "21eee:Skyrim.esm",
+                 "location": cat.locations["crypt"]}
+        rows = [dict(enemy, world="21edb:Skyrim.esm"), dict(enemy, world="3c:Skyrim.esm", cell="945e:Skyrim.esm")]
+        self.assertEqual(self.population.dungeon_themes(CAST.Cast(cat.tables), rows, {"21edb:skyrim.esm": 5}),
+                         {"21edb:skyrim.esm": "barrow"})
+
     def test_each_tiered_room_takes_its_loot_theme_from_its_place(self):
         # #8104: the nearest location with a theme keyword wins; a room with
         # none takes the species most of its enemies are; 'general' is left out.

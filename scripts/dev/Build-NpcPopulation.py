@@ -187,17 +187,24 @@ def theme_of_location(context, location):
 
 def dungeon_themes(context, rows, rooms):
     """{lower-case cell: theme} for every room with a dungeon tier: the
-       tier table's rooms and every interior holding a kept enemy with a
-       tier. 'general' is left out."""
+       tier table's rooms, a worldspace among them by the location its enemies
+       stand in, and every interior holding a kept enemy with a tier.
+       'general' is left out."""
     enemies = collections.defaultdict(collections.Counter)
+    worlds = {}
     for r in rows:
-        if r['keep'] and r['role'] == 'enemy' and r.get('tier') and not r.get('world') and r.get('cell'):
+        if not (r['keep'] and r['role'] == 'enemy' and r.get('tier') and r.get('cell')):
+            continue
+        if not r.get('world'):
             enemies[r['cell']][r['species']] += 1
+        elif tier_room(r, rooms):
+            enemies[r['world']][r['species']] += 1
+            worlds.setdefault(r['world'], r['location'])
     cells = {key.lower(): key for key in context.cells}
     wanted = set(enemies) | {cells[room] for room in rooms if room in cells}
     out = {}
     for cell in sorted(wanted):
-        theme = theme_of_location(context, context.cells.get(cell, {}).get('location'))
+        theme = theme_of_location(context, worlds.get(cell) or context.cells.get(cell, {}).get('location'))
         if not theme and enemies.get(cell):
             species = enemies[cell].most_common(1)[0][0]
             theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
@@ -435,7 +442,9 @@ def classify(context, ref, actor):
 def dungeon_tier_rooms(path=DUNGEON_TIERS):
     """({cell, lower case: tier}, [(original room, its copy)]) for every room of
     every place the dungeon tier table names: the place's own rooms at its
-    lowest tier and each copy's rooms at the copy's (#8100)."""
+    lowest tier and each copy's rooms at the copy's (#8100), with the
+    worldspace a tier has to itself (shared, #9540). A room may be a
+    worldspace, whose actors stand in its cells (tier_room)."""
     with open(path, encoding='utf-8') as fh:
         table = json.load(fh)
     rooms, copies = {}, []
@@ -446,7 +455,15 @@ def dungeon_tier_rooms(path=DUNGEON_TIERS):
             for original, cell in copy_['cells'].items():
                 rooms[cell.lower()] = int(tier)
                 copies.append((original.lower(), cell.lower()))
+            for world in copy_.get('shared') or {}:
+                rooms[world.lower()] = int(tier)
     return rooms, copies
+
+
+def tier_room(row, rooms):
+    """The room of rooms a placed actor stands in, lower case, or None: its
+    worldspace where that is one, or else its interior cell."""
+    return next((room for room in ((row.get(key) or '').lower() for key in ('world', 'cell')) if room in rooms), None)
 
 
 def dungeon_ways_in(path=DUNGEON_TIERS):
@@ -493,7 +510,7 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
                 copy_ = (place.get('copies') or {}).get(tier)
                 if not copy_:
                     raise ValueError('%s gives tier %s a boss but has no copy at that tier' % (place['name'], tier))
-                cells = list(copy_['cells'].values())
+                cells = list(copy_['cells'].values()) + list(copy_.get('shared') or {})
             for cell in cells:
                 kinds[cell.lower()] = species
     return kinds
@@ -509,7 +526,7 @@ def tier_boss_target(context, ref, actor, boss_kinds):
     in the first and its own flag in the second. Nothing may be drawn for an
     actor that is off, so asking the stand-in for a draugr stopped every
     content build."""
-    species = boss_kinds.get(str(actor.get('cell') or '').lower())
+    species = boss_kinds.get(tier_room(actor, boss_kinds))
     if not species or not actor.get('boss') or actor.get('deleted') or context.off(ref):
         return None
     return 'enemy', species
@@ -689,7 +706,7 @@ def cap_bucket(row):
         return (place, 'bandits'), 7
     # Wildlife out in the open at a dungeon's door is the wild's, not the
     # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
-    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world'):
+    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world') and not row.get('dungeonTier'):
         return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
     if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
         return (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
@@ -1021,8 +1038,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
-        if not r['world'] and (r['cell'] or '').lower() in rooms:
-            r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
+        room = tier_room(r, rooms)
+        if room:
+            r['tier'] = r['dungeonTier'] = rooms[room]
         if r['role'] == 'trader':
             minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':

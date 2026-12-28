@@ -201,8 +201,12 @@ three for each tier: who stands there, who guards the end chest, and its
 lock.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
-Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
-behind him can be reached.
+Tribune, which only a quest of Skyrim's would drop, so his chamber can be
+reached. Tier 5 is the only tier that gets in, so the Tribune is one of tier
+5's rooms: its enemies are tier 5's, a dragon priest stands where Morokei
+stood and guards the end chest behind him, and the Legend is cleared when
+nothing is left standing there either (Patrick's answer A on 13 December
+2026).
 
 ## Three tier 1 runs
 
@@ -561,6 +565,7 @@ in a pack: it can be traded, sold or kept. If the character who holds it
 is deleted it goes with them, and it is not made again.
 
 - Wuuthrad, at Ysgramor's Tomb, tier 5
+- Morokei, the dragon priest's mask, at Labyrinthian, tier 5
 
 Nothing else in the world holds it, and no bench makes it. Decided by
 Patrick on 6 December 2026 (#8114).
