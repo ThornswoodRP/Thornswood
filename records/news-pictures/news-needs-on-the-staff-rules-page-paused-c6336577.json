@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-needs-on-the-staff-rules-page-paused-c6336577.webp",
+  "sha256": "c63365779a7eac7fc643f160c431147415f98e46dbf482ee2b48ecf06bc8a444",
+  "what": "Needs on the staff Rules page, paused, with made-up names",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

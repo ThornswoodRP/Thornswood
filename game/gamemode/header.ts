@@ -165,7 +165,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -1136,7 +1136,8 @@ const STAFF_DATA = {
       ],
       "cells": [
         "4624f:Skyrim.esm",
-        "27d1c:Skyrim.esm"
+        "27d1c:Skyrim.esm",
+        "15255:Skyrim.esm"
       ],
       "waysIn": {
         "465a1:Skyrim.esm": {
@@ -1151,6 +1152,32 @@ const STAFF_DATA = {
             0.0,
             0.0
           ]
+        },
+        "26cfa:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            9984.0,
+            -4768.0,
+            -642.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -1.1920928955078125e-07
+          ]
+        },
+        "27eef:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            -1664.037353515625,
+            6977.9765625,
+            768.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
         }
       },
       "copies": {
@@ -1158,16 +1185,33 @@ const STAFF_DATA = {
           "first": "224000",
           "cells": {
             "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "224002:Thornswood-Content.esp"
           }
         },
         "3": {
           "first": "228000",
           "cells": {
             "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "228002:Thornswood-Content.esp"
           }
         }
+      },
+      "endChest": {
+        "ref": "f8b48:Skyrim.esm",
+        "room": "27d1c:Skyrim.esm",
+        "pos": [
+          13190.0,
+          2330.0,
+          896.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          3.1415927410125732
+        ],
+        "why": "Skyrim stands Kilkreath's end chest outdoors, by the Ruins door, where no copy can hold it; each copy keeps its own in its Catacombs, on the floor beside Malkoran's pedestal, facing the hall (#8635)."
       },
       "enemies": {
         "1": [
@@ -2831,7 +2875,7 @@ const STAFF_DATA = {
     {
       "name": "Bronze Water Cave",
       "hold": "the Pale",
-      "location": "1919d:Skyrim.esm",
+      "location": "46bac:Skyrim.esm",
       "tiers": [
         1,
         2
