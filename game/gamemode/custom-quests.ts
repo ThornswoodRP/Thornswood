@@ -1797,7 +1797,7 @@
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
         },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
-          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
+          text:'Set the wait after leaving guild work, or what a kill job pays.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

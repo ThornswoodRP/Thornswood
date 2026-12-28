@@ -756,6 +756,79 @@ link, and the old line goes.
   near.** 21 Dec 2026,
   [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 
+### Magic
+
+Patrick's answers on his report page. Staff can change the numbers later.
+
+- **Enemy mages cast their own spells, by tier.** Tier 1 throws one simple
+  bolt or stream, tier 2 also heals itself and wards, tier 3 and up adds area
+  spells and one summoned creature. They keep their distance. 27 Dec 2026,
+  [#10536](https://github.com/ThornswoodRP/Thornswood/issues/10536).
+- **An enemy's frost slows people by a third, and only a tier 4 or 5 mage can
+  freeze somebody: 2 seconds, once in 20.** 27 Dec 2026,
+  [#10536](https://github.com/ThornswoodRP/Thornswood/issues/10536),
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **A ward stops spells until it breaks, never arrows or blades.** Lesser
+  stops 50 damage, Steadfast 100 and Greater 250, and the spell that breaks
+  one staggers whoever held it. 27 Dec 2026,
+  [#10535](https://github.com/ThornswoodRP/Thornswood/issues/10535).
+- **A person can be frozen by magic for 3 seconds and is then safe from it for
+  30.** On a boss, a giant, a mammoth or a dragon a freeze lasts 1 second and
+  stops its swing, and Calm, Fear and Frenzy fail. 27 Dec 2026,
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **A spell on somebody's mind tells them how it feels, and how they act is
+  theirs.** The line stays on their screen for as long as the spell lasts. 27
+  Dec 2026,
+  [#10534](https://github.com/ThornswoodRP/Thornswood/issues/10534).
+- **Somebody invisible is a shimmer to people within about 3 metres, and
+  enemies do not see them until they attack or touch something.** Speaking,
+  attacking, casting or opening something ends it. 27 Dec 2026,
+  [#10550](https://github.com/ThornswoodRP/Thornswood/issues/10550).
+- **A rank in a school makes its spells cheaper, never stronger:** 10% at
+  Advanced, 20% at Expert, 30% at Master. 27 Dec 2026,
+  [#10540](https://github.com/ThornswoodRP/Thornswood/issues/10540).
+- **Using magic for others is work.** Teaching somebody a spell counts 5,
+  healing somebody who is hurt 2, once a day for each person, and clearing a
+  dungeon where the school was cast 3. Casting at nothing still counts for
+  nothing. 27 Dec 2026,
+  [#10541](https://github.com/ThornswoodRP/Thornswood/issues/10541).
+- **Summons, raised dead and bound weapons last 3 minutes, and no Novice spell
+  costs more than half of a new Mage's magicka.** 27 Dec 2026,
+  [#10542](https://github.com/ThornswoodRP/Thornswood/issues/10542).
+- **A master Mage can open a lesson in a College hall.** Whoever stays 15
+  minutes gets their semester with 1 point more, and the teacher gets work.
+  The study desks stay. 27 Dec 2026,
+  [#10543](https://github.com/ThornswoodRP/Thornswood/issues/10543).
+- **Mages write scrolls at the writing desk, up to their rank, and anybody can
+  read a Novice or Advanced one.** A scroll is used up, and reading one needs
+  no robe. 27 Dec 2026,
+  [#10537](https://github.com/ThornswoodRP/Thornswood/issues/10537).
+- **Ten spells are lost.** The College's book does not list them, each has one
+  tome in a tier 4 or 5 chest, and whoever learns one can write more. One that
+  nobody has known for 60 days goes back into a chest. 27 Dec 2026,
+  [#10544](https://github.com/ThornswoodRP/Thornswood/issues/10544).
+- **Traders have work only a Mage can do,** three jobs for each school at each
+  rank, in place of the ones that asked Mages for helmets and cloaks. 27 Dec
+  2026,
+  [#10545](https://github.com/ThornswoodRP/Thornswood/issues/10545).
+- **The Archmage has a College page:** up to five Master Wizards, the members,
+  the doors and the lessons. It gives no spells and no points. 27 Dec 2026,
+  [#10546](https://github.com/ThornswoodRP/Thornswood/issues/10546).
+- **Forbidding magic in a hold is roleplay, and nothing in the game enforces
+  it.** 27 Dec 2026, Patrick's answer on his report page.
+- **A faction's own clothes count as a robe for casting, for its members
+  only.** 27 Dec 2026,
+  [#10547](https://github.com/ThornswoodRP/Thornswood/issues/10547).
+- **Mages work rituals together: the Circle of Mending and the Warding
+  first.** Each takes three Mages, filled soul gems and two minutes, once a
+  day. 27 Dec 2026,
+  [#10548](https://github.com/ThornswoodRP/Thornswood/issues/10548).
+- **Alter Body is a 30 minute disguise, Gonar's Greed takes only from enemies
+  you or your party killed, and Clairvoyance points at your own map mark.**
+  Friends see a disguised person as a stranger, and staff see who it is. 27
+  Dec 2026,
+  [#10549](https://github.com/ThornswoodRP/Thornswood/issues/10549).
+
 ## The site
 
 - **In the staff hub, staff who are not admins have Gallery and Live, and

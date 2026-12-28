@@ -253,6 +253,8 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   const asked = () => Object.keys(counted).reduce((n, k) => n + counted[k], 0);
   const reset = () => Object.keys(counted).forEach(k => delete counted[k]);
   w.actors[0x31].dead = true;
+  // The first death works out who fights where, once.
+  L.onDeath(0x31); reset();
   yes('F: a death outside the legend places asks the engine nothing', L.onDeath(0x31) === '' && asked() === 0);
   yes('F: and a person dying asks nothing either', L.onDeath(D) === '' && asked() === 0);
   reset();
