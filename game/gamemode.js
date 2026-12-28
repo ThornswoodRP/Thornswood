@@ -32723,53 +32723,65 @@ log('gamemode loaded:',
     return hold || 'open';
   }
 
-  function skyScript() {
-    return [
-      '(function(){',
-      '  try {',
-      '    var v = ctx.value;',
-      '    if (!v || typeof v !== "object") { return; }',
-      '    var id = String(v.desc || "");',
-      '    var st = ctx.state;',
-      '    if (!st) { return; }',
-      // The owner state survives a native load in the same client. A freshly
-      // decoded property must apply again even when its sky hasn't changed.
-      '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
-      // A new value with the sky already applied is a new climate under the
-      // same sky (#8984): nothing to force, the sky on screen is that one.
-      // Only the same value decoded afresh, which a native load does, forces
-      // it again.
-      '    var was = st.thornswoodSkyPayload;',
-      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
-      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
-      // Cache the payload only after the native operation completes. Loading
-      // can temporarily make the native weather form unavailable.
-      '    if (!id) {',
-      '      if (!ctx.sp.Weather.releaseOverride) { return; }',
-      '      ctx.sp.Weather.releaseOverride();',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '      return;',
-      '    }',
-      '    var formOf = ' + clientFormOfDesc() + ';',
-      '    var form = formOf(ctx.sp, id);',
-      '    if (!form) { return; }',
-      '    var weather = ctx.sp.Weather.from(form);',
-      '    if (weather && weather.forceActive) {',
-      '      weather.forceActive(true);',
-      '      st.thornswoodSkyId = id;',
-      '      st.thornswoodSkyPayload = v;',
-      '    }',
-      '  } catch (e) { }',
-      '})();'
-    ].join('\n');
+  // Runs on the owner's client. The world continues while the map is up
+  // (#9497). Keep the latest regional weather for /place, but give the
+  // camera the collection's World Map Weather until that menu closes.
+  function applySky(ctx, idOfDesc) {
+    try {
+      var v = ctx.value, st = ctx.state, sp = ctx.sp;
+      if (!v || typeof v !== 'object' || !st) { return; }
+      var id = String(v.desc || '');
+      var map = globalThis.thornswoodOpenMap;
+      if (map && id) {
+        if (map.desc !== id) {
+          map.skyId = idOfDesc(sp, id);
+          map.desc = map.skyId ? id : '';
+        }
+        if (map.applied) { return; }
+        var defaults = sp.DefaultObjectManager.from(sp.Game.getFormEx(0x31));
+        var form = defaults && defaults.getForm('WMWE');
+        var atlas = form && sp.Weather.from(form);
+        if (!atlas) { return; }
+        atlas.forceActive(true);
+        map.applied = true;
+        // The sky on screen is no longer the cached regional sky. Apply the
+        // newest payload on close even if it is identical to the old one.
+        st.thornswoodSkyId = null;
+        return;
+      }
+
+      // A new climate under the same sky needs no force (#8984). The same
+      // value decoded afresh after a native load does (#6790).
+      var was = st.thornswoodSkyPayload;
+      if (st.thornswoodSkyId === id) {
+        if (was === v) { return; }
+        if (was && (was.climate !== v.climate || was.at !== v.at)) {
+          st.thornswoodSkyPayload = v;
+          return;
+        }
+      }
+      if (!id) {
+        // A worldspace with its own weather also owns its native map.
+        sp.Weather.releaseOverride();
+        if (map) { map.applied = false; map.skyId = 0; map.desc = ''; }
+      } else {
+        var local = idOfDesc(sp, id);
+        var regional = local && sp.Game.getFormEx(local);
+        var weather = regional && sp.Weather.from(regional);
+        if (!weather) { return; }
+        weather.forceActive(true);
+      }
+      // Native forms may be unavailable during a load. Cache success only.
+      st.thornswoodSkyId = id;
+      st.thornswoodSkyPayload = v;
+    } catch (e) { }
   }
 
   try {
     mp.makeProperty(SKY_PROPERTY, {
       isVisibleByOwner: true,
       isVisibleByNeighbors: false,
-      updateOwner: skyScript(),
+      updateOwner: '(' + applySky.toString() + ')(ctx, ' + clientIdOfDesc() + ');',
       updateNeighbor: ''
     });
   } catch (e) { }
