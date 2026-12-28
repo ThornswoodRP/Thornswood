@@ -28,7 +28,7 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var net = K.net, el = K.el, cap = K.cap;
 
-  var ORDER = ['overview', 'college', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
+  var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
   var tabs = [];
   var forms = {};
   var logos = {};   // the pictures of the groups this character is in, by key
