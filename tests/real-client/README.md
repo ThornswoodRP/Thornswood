@@ -99,6 +99,50 @@ and then closes the launcher's window as a person does. A launcher ended by
 force puts nothing back. If either folder still points at the build after
 the run, the run fails and names it.
 
+## Making the Dev install
+
+Once per PC, with the launcher and the game closed. It needs Steam's Skyrim
+Special Edition. On One each of these steps is done only on Patrick's yes for
+it.
+
+1. From the repository folder, name a folder that is not there yet, on the
+   drive Steam keeps Skyrim on:
+
+   ```
+   pwsh scripts\dev\New-RealClientInstall.ps1 -Root <Dev install>
+   ```
+
+   It says how much room the whole install needs and what is free, and stops
+   with nothing written when that is too little. The figure is read from the
+   release: 29.2 GiB for build 1.3.312. It counts every mod archive as a copy
+   and the 6 GiB the launcher asks for, so with the archives already on that
+   drive, which are linked, it comes out lower. It refuses Main's folder, the
+   launcher's shared home and any folder already there. It starts nothing.
+2. Start `<Dev install>\Launcher\current\Thornswood.exe`. Accept the terms and
+   connect Discord with an account that is on the dev list, which is what puts
+   `dev-allowed.txt` in its Profile.
+3. On Diagnostics, on the Mod Organizer 2 card, press Continue install. It
+   links the archives Vortex has downloaded. One it finds in the Downloads
+   folder is moved out of there. For one that is on neither it opens the Nexus
+   page, where somebody presses Manual Download.
+4. Press the Play button, which says MAKE THORNSWOOD'S OWN FOLDER. The
+   launcher makes `Game` out of Steam's copy and these mods, starts again and
+   runs Fix.
+   Downgrade comes first when Steam's Skyrim is not 1.6.1170.
+5. Close the launcher. A run with `-Root <Dev install>` now says what is still
+   missing, if anything.
+
+Until step 3 is whole the launcher makes no game folder: the empty `Mods\mods`
+the script leaves tells it the mods come from there and not from Vortex, whose
+mods are Main's.
+
+A new Dev release needs step 2 again, for the launcher to update itself, and
+step 3 when its collection revision is new.
+
+To take the install away, close its launcher and delete the folder. Do not use
+Uninstall in it: Velopack knows both launchers by one name, so that would take
+Main's launcher's uninstall entry out of Windows too.
+
 ## Only when asked
 
 On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Now -Root <Dev install>`
