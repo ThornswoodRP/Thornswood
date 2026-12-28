@@ -12865,9 +12865,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
@@ -55108,6 +55108,37 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return waysBack[lower(doorDesc)] || 0;
   }
 
+  /* A door that is a way out of a tiered place only, from the same table. */
+  function onlyOut(doorDesc) {
+    return ((loot() || {}).TIER_PLACES || []).some(function (p) {
+      return Object.keys(p.waysOut || {}).some(function (d) { return lower(d) === lower(doorDesc); });
+    });
+  }
+
+  /*
+    Where staff who go to a dungeon stand: outside, in front of its door, at
+    the spot the game puts whoever walks out of it (teleport.ts, doorAt).
+    rooms is every room of it. Of several ways in, one in Skyrim or on
+    Solstheim comes first, then one in another open world, then one in the
+    building before it, and in each of those a door that asks for a tier.
+    null when no door of it can be stood at.
+  */
+  function frontOf(rooms) {
+    var look = g.__thornswoodLookups, p = prop(), best = null;
+    if (!look || !look.doorAt) return null;
+    Object.keys(rooms).sort().forEach(function (room) {
+      doorsIntoCell(room).forEach(function (door) {
+        if (p && p.wayOut && p.wayOut(door) || onlyOut(door)) return;
+        var at = look.doorAt(door);
+        if (!at || at.none || rooms[lower(at.desc)]) return;
+        var far = !WORLDSPACES.has(at.desc) ? 4 : ownWorldOf(at.desc) && lower(at.desc) !== '800:dragonborn.esm' ? 2 : 0;
+        var turn = far + (wayInOf(door) ? 0 : 1);
+        if (!best || turn < best.turn) best = { turn: turn, spot: { desc: at.desc, pos: at.pos, rot: at.rot } };
+      });
+    });
+    return best && best.spot;
+  }
+
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
@@ -55719,7 +55750,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
@@ -96264,11 +96295,12 @@ module.exports = {
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -117351,6 +117383,16 @@ function questItemBlocked(baseId) {
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* Whether a fault stopped every run of a dungeon staff built, so it lets nobody in (dungeons.ts). */
+  function faulted(r){
+    var dungeons=g.__thornswoodDungeons,place=g.__thornswoodDungeonRest.placeFor(r.key),states=[];
+    if(!place)return dungeons.staffPopulationRows().some(d=>d.id===r.key&&d.status==='faulted');
+    Object.keys(place.rooms).forEach(function(room){
+      var s=dungeons.entryState(room);
+      if(s&&s.offered.length)states=states.concat(s.copies?s.offered.map(t=>(s.runs[t]||{}).status):[s.status]);
+    });
+    return states.length>0&&states.every(s=>s==='faulted');
+  }
   /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
   function dungeonRows(query){
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
@@ -117360,8 +117402,23 @@ function questItemBlocked(baseId) {
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
-    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+    var shown=matches.slice(offset,offset+size).map(r=>r.built?Object.assign({},r,{fault:faulted(r)}):r);
+    return Object.assign({},all,{rows:shown,people:all.rows.reduce((n,r)=>n+r.inside,0),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
   }
+  /*
+    Where the Teleport button beside a dungeon puts staff: outside, in front of
+    its door (dungeon-entry.ts), or in it where the staff built one in rooms
+    that are no dungeon of their own (dungeons.ts). null for no such spot.
+  */
+  var fronts=Object.create(null);
+  function frontOf(key){
+    if(key in fronts)return fronts[key];
+    var rest=g.__thornswoodDungeonRest,entry=g.__thornswoodDungeonEntry,place=rest&&rest.placeFor?rest.placeFor(key):null;
+    if(!place&&g.__thornswoodDungeons)return g.__thornswoodDungeons.staffPopulationDestination(key);
+    if(!place||place.key!==key||place.plain||!entry||!entry.frontOf)return null;
+    return fronts[key]=entry.frontOf(place.rooms);
+  }
+  function maySend(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'movement','staff'):true;}
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -117375,8 +117432,11 @@ function questItemBlocked(baseId) {
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
-    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
-    if(tab==='dungeons')r.dungeons=dungeonRows(select);
+    if(tab==='spawns'){r.spawns=spawnRows(select);r.canGo=maySend(pid);}
+    if(tab==='dungeons'){
+      r.dungeons=dungeonRows(select);
+      if(r.dungeons&&maySend(pid))r.dungeons.rows.forEach(function(row){row.go=!!frontOf(row.key);});
+    }
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
@@ -117585,11 +117645,20 @@ function questItemBlocked(baseId) {
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
-      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
-        var place=sent(3),rests=g.__thornswoodDungeonRest;
-        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
-        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
-        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='goto'){
+        var door=sent(3),front=typeof door==='string'?frontOf(door):null,known=front&&g.__thornswoodDungeonRest.staffRows().rows.filter(r=>r.key===door)[0];
+        if(!known)said={no:'That dungeon has no door to stand at.'};
+        else if(!staff.goToSpot||!staff.goToSpot(cmd,pid,actor,front,known.name||'the dungeon'))said={no:'You cannot go there now.'};
+        else said='You are '+(g.__thornswoodDungeonRest.placeFor(door)?'outside ':'in ')+(known.name||'the dungeon')+'.';
+      }else if(tab==='dungeons'&&['open','cooldown','shut','openall','closeall','shutall','reopenall'].includes(action)){
+        var place=sent(3),rests=g.__thornswoodDungeonRest,every=action.endsWith('all');
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open or close a dungeon.'};
+        else if(typeof place!=='string'||!rests)said={no:'That dungeon cannot be changed.'};
+        else{try{
+          var turned=action==='shutall'||action==='reopenall'?rests.staffShutAll(action==='shutall'):every?rests.staffAll(action==='openall'):action==='shut'?rests.staffShut(place):rests.staffTurn(place,action==='open');
+          staff.record('dungeonrest',pid,name(actor),0,'',action+' '+(every?'':turned+' '+place),0,{from:'game',realm:realm()});
+          said=every?turned:turned+(action==='open'?' is open.':action==='shut'?' is shut down.':' is on its cooldown.');
+        }catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{

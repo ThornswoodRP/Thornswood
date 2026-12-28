@@ -13,6 +13,8 @@
       css(root)        the shared controls' rules under one root's selector
       THEMES, FONTS, PANELS, values(look)
       GREEN            the colours of the character select menu
+      title(words)     a title, a page's name or a heading, written as a book's title is (Patrick, 27 Dec 2026);
+                       what ends as a sentence or a question does stays as it is
     }
 
   look  { theme, text, opacity, corners, width, font, head, off,
@@ -70,7 +72,7 @@
       ok: '#a3d59a', bad: '#f0a58c', blue: '#a3c2ea', violet: '#d3b5e8',
       btn: GREEN.btn, btnline: cream(.6), btnbad: 'rgba(40,12,8,.7)',
       main1: GREEN.main1, main2: GREEN.main2, mainline: GREEN.mainline, 'main-ink': GREEN['main-ink'],
-      tile: GREEN.panel2, tileline: cream(.6), rowline: cream(.5) } },
+      tile: GREEN.panel2, lit: GREEN.lit2, tileline: cream(.6), rowline: cream(.5) } },
     { name: 'Hearth', id: 0, values: {
       bg1: '#1b1712', bg2: '#100e0b', panel: 'rgba(255,236,200,.035)', panel2: 'rgba(255,236,200,.06)', field: '#0c0a08',
       line: 'rgba(214,178,108,.20)', line2: 'rgba(214,178,108,.11)', edge: 'rgba(214,178,108,.42)',
@@ -97,8 +99,10 @@
   /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
   var PANELS = [
     { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat', '#ts-dungeons',
-                                '#ts-party', '#ts-journal', '#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-fishing', '#ts-afk'] },
-    { name: 'Look prompt', roots: ['#ts-look'] },
+                                '#ts-party', '#ts-journal', '#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-carcass', '#ts-fishing', '#ts-afk', '#ts-destination',
+                                '#ts-maneuvers', '#thornswood-wheel', '#ts-furniture', '#ts-ride-voyage', '#ts-cart-road'] },
+    { name: 'Look prompt', roots: ['#ts-look', '#ts-mold', '#ts-lock', '#ts-repair-line', '#ts-treat-line', '#ts-preserve-line',
+                                   '#ts-furniture-line', '#ts-furniture-piece'] },
     { name: 'Trade', roots: ['#ts-trade'] },
     { name: 'Notice board and drop box', roots: ['#ts-board', '#ts-box', '#ts-hallboard'] },
     { name: 'Merchant', roots: ['#ts-merchant'] },
@@ -116,7 +120,8 @@
     page. A question or a prompt is as tall as its words.
   */
   var HEIGHTS = [1, 0.75, 0];
-  var SHORT = ['#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-fishing', '#ts-afk', '#ts-look', '#chat', '#tw-chat-tabs'];
+  var SHORT = ['#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-carcass', '#ts-fishing', '#ts-afk', '#ts-destination', '#ts-maneuvers', '#thornswood-wheel', '#ts-furniture',
+               '#ts-ride-voyage', '#ts-cart-road', '#chat', '#tw-chat-tabs'];
 
   // -- colours, as [r, g, b]
   function rgb(n) { n = Number(n) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -156,7 +161,7 @@
     };
   }
   /* What a button, a box and a line under a row are drawn with where the theme does not say. */
-  var PARTS = { btn: 'panel2', btnline: 'line', btnbad: 'panel', main1: 'acc', main2: 'acc2', mainline: 'acc2', 'main-ink': 'acc-ink', tile: 'panel', tileline: 'line2', rowline: 'line' };
+  var PARTS = { btn: 'panel2', btnline: 'line', btnbad: 'panel', main1: 'acc', main2: 'acc2', mainline: 'acc2', 'main-ink': 'acc-ink', tile: 'panel', lit: 'accsoft', tileline: 'line2', rowline: 'line' };
   /*
     THE WORDS READ WHATEVER IS BEHIND. A window lets the world through by as
     much as Transparency says, and snow at noon behind a dark window lights all
@@ -178,7 +183,7 @@
     var world = mix(night ? [255, 255, 255] : [0, 0, 0], [0, 0, 0], VEIL);
     ['bg1', 'bg2'].forEach(function (b) {
       var win = mix(world, ofHex(from[b]), see), card = lay(from.panel, win);
-      on.push(win, card, lay(from.panel2, card), lay(from.accsoft, win), lay(from.tile || from.panel, win));
+      on.push(win, card, lay(from.panel2, card), lay(from.accsoft, win), lay(from.tile || from.panel, win), lay(from.lit || from.accsoft, win));
     });
     Object.keys(from).forEach(function (k) { out[k] = from[k]; });
     (own ? WORKED_OUT : WORDS).forEach(function (k) {
@@ -243,8 +248,8 @@
     // panel's width and height go by it (thornswood-scale.js, HOW WIDE).
     var out = [rule(':root', { '--big': (look.width / DEFAULTS.width).toFixed(3), '--tall': HEIGHTS[look.height] || 'auto' })];
     if (look.height) {
-      var tall = [].concat.apply([], PANELS.map(function (p) { return p.roots; })).filter(function (r) { return SHORT.indexOf(r) < 0; });
-      out.push(tall.map(function (r) { return 'html ' + r + '.on'; }).join(',') + '{place-items:start center;place-content:start center;padding-top:calc(36px*var(--one,1))}');
+      var tall = [].concat.apply([], PANELS.filter(function (p) { return p.name !== 'Look prompt'; }).map(function (p) { return p.roots; })).filter(function (r) { return SHORT.indexOf(r) < 0; });
+      out.push(tall.map(function (r) { return 'html ' + r + '.on:not(.esc-embedded)'; }).join(',') + '{place-items:start center;place-content:start center;padding-top:calc(36px*var(--one,1))}');
       out.push(tall.map(function (r) { return 'html ' + r + '>.panel'; }).join(',') + '{transform-origin:50% 0;min-height:min(calc(var(--sh,100vh) - 72px),' + (HEIGHTS[look.height] ? 480 : 0) + 'px)' + (HEIGHTS[look.height] ? '' : ';max-height:min(calc(var(--sh,100vh) - 72px),max(420px,calc(var(--sh,100vh)*.5 - 36px)))') + '}');
     }
     PANELS.forEach(function (p, i) {
@@ -308,6 +313,10 @@
       ' select option{background:var(--field);color:var(--bright)}',
       ' textarea{width:100%;min-height:90px;padding:8px;resize:none}',
       ' input[type=range], input[type=checkbox], input[type=color]{min-height:0;padding:0;border:0;background:none;accent-color:var(--acc)}',
+      // Its own box and tick, as on the character choice: the browser's is grey and stays its size.
+      ' input[type=checkbox]{appearance:none;flex:none;box-sizing:border-box;width:18px;height:18px;margin:0;border:1px solid var(--edge);border-radius:4px;background:var(--field);vertical-align:middle;cursor:pointer}',
+      ' input[type=checkbox]:checked::before{content:"";display:block;width:100%;height:100%;background:var(--acc);clip-path:polygon(14% 50%,26% 38%,42% 55%,74% 18%,87% 30%,43% 80%)}',
+      ' input[type=checkbox]:disabled{opacity:.5;cursor:default}',
       // --at is how full a slider is, set beside its value.
       ' input[type=range]{appearance:none;height:6px;border-radius:999px;background:linear-gradient(90deg,var(--acc2),var(--acc)) 0 0/var(--at,0%) 100% no-repeat,rgba(127,127,127,.28);cursor:pointer}',
       ' input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--acc)}',
@@ -318,6 +327,11 @@
       ' td{height:34px;padding:0 10px;border-bottom:1px solid var(--line2);font-size:' + size(-0.5) + ';vertical-align:middle}',
       ' td.end{text-align:right}',
       ' .card{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
+      // A question over a menu: a small box in the middle of the screen, as large as the menus are drawn.
+      ' .menu-leave{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:var(--over)}',
+      ' .menu-leave>.card{position:relative;width:420px;max-width:calc(var(--sw,100vw) - 72px);gap:12px;padding:24px 26px;border-color:transparent;background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6);transform:scale(var(--one,1))}',
+      ' .menu-leave>.card>.name{color:var(--bright);font:' + size(4) + ' var(--head)}',
+      ' .menu-leave .row{justify-content:flex-end;margin:0}',
       ' .dim{color:var(--dim)}', ' .faint{color:var(--faint)}', ' .ok{color:var(--ok)}', ' .bad{color:var(--bad)}',
       ' .lbl{color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase}',
       ' .cols{display:flex;gap:20px;align-items:flex-start}',
@@ -325,8 +339,12 @@
       ' .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px}',
       ' .spacer{flex:1}',
       ' .side{flex:none;width:200px;display:flex;flex-direction:column;gap:2px}',
-      ' .side button{margin:0;padding:8px 12px;border:0;border-radius:max(2px,calc(var(--round) - 2px));background:none;color:var(--dim);font:' + size(-0.5) + ' var(--font);text-align:left;cursor:pointer}',
-      ' .side button.on{background:var(--accsoft);color:var(--bright);box-shadow:inset 2px 0 0 var(--acc)}',
+      ' .side button{margin:0;padding:7px 11px;border:1px solid transparent;border-radius:max(2px,calc(var(--round) - 2px));background:none;color:var(--dim);font:' + size(-0.5) + ' var(--font);text-align:left;cursor:pointer}',
+      // A page's picture before its name (thornswood-icons.js); the words, and any small line under them, keep one edge.
+      ' .side button.pictured{position:relative;padding-left:39px}',
+      ' .side .menu-icon{position:absolute;left:11px;top:7px;display:flex;align-items:center;height:1.4em}',
+      ' .menu-icon svg{display:block;width:19px;height:19px;fill:var(--acc)}',
+      ' .side button.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
       ' .chips{display:flex;gap:6px;flex-wrap:wrap}',
       ' .chip{box-sizing:border-box;height:26px;margin:0;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--dim);font:' + size(-1) + ' var(--font);cursor:pointer}',
       ' .chip.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
@@ -341,7 +359,16 @@
     }).join('\n');
   }
 
-  window.thornswoodTheme = { GREEN: GREEN, set: set, css: css, values: values, clean: clean, sheet: sheet, contrast: function (a, b) { return contrast(ofHex(a), ofHex(b)); },
+  var LITTLE = /^(a|an|the|and|or|nor|but|of|to|in|on|at|by|for|from|with|as|per)$/;
+  function title(words) {
+    if (typeof words !== 'string' || /[.?!]$/.test(words)) return words;
+    var parts = words.split(' '), spoken = parts.map(function (w, i) { return /[A-Za-z0-9]/.test(w) ? i : -1; }).filter(function (i) { return i >= 0; });
+    return parts.map(function (w, i) {
+      var inside = i !== spoken[0] && i !== spoken[spoken.length - 1];
+      return /\d|^&/.test(w) || inside && LITTLE.test(w) ? w : w.replace(/^([^A-Za-z]*)([a-z])/, function (all, before, letter) { return before + letter.toUpperCase(); });
+    }).join(' ');
+  }
+  window.thornswoodTheme = { title: title, GREEN: GREEN, set: set, css: css, values: values, clean: clean, sheet: sheet, contrast: function (a, b) { return contrast(ofHex(a), ofHex(b)); },
     look: function () { return now; }, THEMES: THEMES, themeOf: themeOf, OWN: OWN, FONTS: FONTS, PANELS: PANELS, DEFAULTS: DEFAULTS, hex: function (n) { return hex(rgb(n)); } };
   set({});
 })();
