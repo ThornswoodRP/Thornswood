@@ -151,18 +151,44 @@ test('6 a register that does not parse and names the item stops it', () => {
 });
 
 // ---- the box step, on a file-driver server folder of the harness's own
-const pwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1'], { encoding: 'utf8' }).status === 0;
+const pwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1'], { encoding: 'utf8', windowsHide: true }).status === 0;
 function server(settings) {
   const f = fixture();
   fs.writeFileSync(path.join(f.dir, 'server-settings.json'), JSON.stringify(Object.assign({ thornswoodServer: 'dev', port: 7787, databaseDriver: 'file', databaseName: 'world' }, settings)));
   return f;
 }
-function step(f, look) {
-  const a = ['-NoProfile', '-File', path.join(__dirname, '..', 'scripts', 'ops', 'Swap-ForgottenForms.ps1'), '-Server', 'dev', '-Swap', SWAP, '-Root', f.dir];
-  if (look) a.push('-Look');
-  const r = spawnSync('pwsh', a, { encoding: 'utf8' });
+function step(f, look, port = 'free') {
+  // Give the real script a port list of its own. Never depend on the
+  // runner's network or on a local server being stopped (#10775).
+  const script = path.join(__dirname, '..', 'scripts', 'ops', 'Swap-ForgottenForms.ps1');
+  const command = [
+    'function Get-NetUDPEndpoint {',
+    '  [CmdletBinding()] param([int]$LocalPort)',
+    '  if ($env:SWAP_PORT -eq "unknown") { throw "cannot list ports" }',
+    '  [pscustomobject]@{ LocalPort = 7777 }',
+    '  if ($env:SWAP_PORT -eq "busy") { [pscustomobject]@{ LocalPort = 7787 } }',
+    '}',
+    '& $env:SWAP_STEP -Server dev -Swap $env:SWAP_PAIR -Root $env:SWAP_ROOT' + (look ? ' -Look' : ''),
+    'exit $LASTEXITCODE',
+  ].join('\n');
+  const env = { ...process.env, SWAP_STEP: script, SWAP_ROOT: f.dir, SWAP_PAIR: SWAP, SWAP_PORT: port };
+  const r = spawnSync('pwsh', ['-NoProfile', '-Command', command], { encoding: 'utf8', windowsHide: true, env });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
+
+test('7 an occupied or unreadable game port protects both sets of saves', () => {
+  if (!pwsh) { console.log('SKIP 7 no pwsh'); return; }
+  const f = server({ loadOrder: ['Skyrim.esm', 'Thornswood-Content.esp'], forgetPlugins: ['WindhelmSSE.esp'] });
+  try {
+    const before = [snapshot(f.forms), snapshot(f.priv)];
+    for (const [port, why] of [['busy', /something holds.*7787/], ['unknown', /could not check.*7787/]]) {
+      const r = step(f, false, port);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, why);
+      assert.deepEqual([snapshot(f.forms), snapshot(f.priv)], before);
+    }
+  } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
+});
 
 test('7 the step refuses while the server still loads the plugin, or does not forget it, and changes nothing', () => {
   if (!pwsh) { console.log('SKIP 7 no pwsh'); return; }
