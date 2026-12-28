@@ -310,7 +310,10 @@ is `thornswoodNeeds`.
 ## Chat and commands
 
 `WORDS` (`gamemode.js:WORDS`) is every word the server answers, and
-`gamemode.js:PLAYER_WORDS` is the part everybody is told about. `handle`
+`gamemode.js:PLAYER_WORDS` is the part everybody is told about.
+What each command does and who may use it is one list, in
+`game/gamemode/command-tools.ts`; `/help` and the chat box's suggestions
+read it. `handle`
 (`gamemode.js:handle`) answers each one. The teleport is here
 (`gamemode.js:coc does nothing on this server and never did`), because the client forwards only five console commands
 and `coc` is not one of them. Roles are `admins`, `isDev`, `isPlaytester`
@@ -406,6 +409,7 @@ because each reads the one before.
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
 | `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
 | `TENT_SPOTS` | `Build-TentTable.js`: every placed tent, by the cell or worldspace it stands in, turned and scaled, with the box its model fills (#6479) | `tents.json` | `Build-TentTable.js:TABLES.write('TENT_SPOTS'` |
+| `GROUND` | `Build-GroundTable.js`: the snow on the ground of every exterior cell, every cell's and worldspace's water plane and every placed water, so the server measures the snow underfoot and the water itself (#8318) | `ground.json` | `Build-GroundTable.js:TABLES.write('GROUND'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
@@ -419,6 +423,7 @@ because each reads the one before.
 | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`, `BUILDING_CODE` (the code on a newer site's key, #8931) | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
 | `CLIMATE_CELLS` | `Build-ClimateCells.py`: for Tamriel and Solstheim, the squares of the map whose land is mostly above the gamemode's HIGH, the high mountains' climate; every other square is its nearest capital's (#8984) | `climate-cells.json` | `Build-ClimateCells.py:gamemode_tables.write('CLIMATE_CELLS'` |
+| `PLACES` | `Build-PlaceTable.py`: what the game calls each place and which hold it is in, by the 4096 unit square of ground outdoors and by the room, from each cell's location (#10246) | `places.json` | `Build-PlaceTable.py:gamemode_tables.write('PLACES'` |
 | `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |
@@ -446,12 +451,15 @@ and `--check` says whether that holds the load order's list. `data.json` is
 written by hand only: `DATA` is `data.json` as written with `worldspaces.json`
 and `own-worlds.json` after it, which `Build-WakeTable.js` writes
 (`scripts\dev\DataTable.js`, #5191). Run it when
-a plugin that adds a worldspace comes into the load order. Its two readers,
-`resolveArrival` and `climateOf`, pick the same hold for a worldspace in the
-set or out of it, because `cellToHold` names no worldspace; what the set
-changes is the death log's `nearest-capital` for `unmapped-interior`, and,
-for a hold with no temple of its own, a borrowed door measured from where the
-person fell rather than from the hold's capital.
+a plugin that adds a worldspace comes into the load order. A worldspace out of
+the set is taken for a room, so a death there has no ground to answer for it
+and wakes at the fallback temple as `unmapped-interior`.
+
+A death outdoors wakes by whose ground it is (`groundOf`, #10246): `location`
+in the death log when the game gives that square of ground to a hold, and
+`nearest-place` in the wild, where the nearest square that has a hold answers.
+The name anybody is shown for a place (`__thornswoodPlaceName`, which takes
+the position as well as the worldspace) is read from the same function.
 
 `DATA.ownWorlds` is read out of the plugins as well (#1909):
 `scripts\dev\Build-WakeTable.js` keys every worldspace with coordinates of its
@@ -464,8 +472,9 @@ doors of a room whose only ways out lead back into it are left out).
 `onActivate` writes the one a person presses on the character
 (`CAME_IN_PROPERTY`, `nextCameIn`) with the hold they pressed it from, and a
 worldspace with no place of its own wakes them where a death in that hold
-would (`came-in-by`); with no door written down it wakes at the fallback
-temple, logged `own-world-no-door` or `own-world-no-hold`. `climateOf` still
+would (`came-in-by`); with no door written down it is the hold they were last
+in (`last-hold`), and with no hold written down at all the fallback temple,
+logged `own-world-no-door` or `own-world-no-hold`. `climateOf` still
 measures such a worldspace against the mainland's map. Run it with
 Build-WorldspaceTable.js; it writes `game\data\own-worlds.json` and the DATA
 table, and `--check` says whether both hold what the load order says. Older comments named
@@ -537,4 +546,4 @@ over; one that still makes its own `mp` moves when it is next changed.
 | Property and economy | `test-deed-title.js`, `test-locks.js`, `test-key-chain.js`, `test-mold-key.js`, `test-cut-key.js`, `test-offices.js`, `test-coffers.js`, `test-2298-box-retired.js`, `test-boards.js`, `test-unpin.js`, `test-spoils.js`, `test-one-mint.js` |
 | Needs | `test-needs.js`, `test-temp.js`, `test-food-table.js`, `test-hud.js` |
 | Chat, commands, door | `test-command-ack.js`, `test-held-commands.js`, `test-help.js`, `test-tp.js`, `test-dice.js`, `test-door.js`, `test-allowed-failed.js`, `test-audit-handlers.js` |
-| Social | `test-social.js`, `test-party-markers.js`, `test-2474-heads.js` |
+| Social | `test-social.js`, `test-party-markers.js`, `test-2474-heads.js`, `test-10240-ids-over-everybody.js` |

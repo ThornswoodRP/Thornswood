@@ -280,6 +280,13 @@ Honesty about the things a page does by existing:
   its own records under
   [Google's privacy policy](https://policies.google.com/privacy). It is sent
   no voice, no name and nothing else.
+- **Your voice as words**, when it is on, is made on your own PC by the
+  launcher, and the sound is not sent anywhere for it. The words go to
+  Thornswood's voice service, which passes them to the people close enough to
+  hear you and keeps no copy. The first time you talk with it on, the launcher
+  downloads what it needs for that from GitHub, about 83 MB. GitHub then sees
+  your address and which files were fetched, as it does for launcher updates,
+  below.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
@@ -350,6 +357,12 @@ until 24 September 2026, and both are served from here now.
   came from, beside the Discord account it signed in as. It keeps nothing
   older than 30 days: the server checks every hour and deletes each line as
   it passes 30 days. Staff read it to look into a fault or a report.
+- **A game server's crash dump** is a small file Windows writes when a game
+  server crashes: which code was running, and the short stretch of memory
+  each of its threads was working in. That stretch can hold a scrap of what
+  was passing through at that moment, such as an address, a name or a line
+  of chat. It is not the server's whole memory. Only the people who run the
+  machine can open it, to find what crashed, and it is deleted after 30 days.
 - **The site's, voice's, gamemode's and bot's own logs** (site.log, voice.log,
   thornswood.log and bot.log) record what each service did, with profile
   numbers, character names and some Discord ids, never an address. Nothing in

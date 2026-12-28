@@ -38,23 +38,25 @@ already placed answers `placed`, and the shot and the trip are skipped.
 
 ## On your machine
 
-On a PC with an install whose Profile holds `dev-allowed.txt`, the launcher
+On a PC with a Dev install of its own whose Profile holds `dev-allowed.txt`, the launcher
 and the game closed, and the PC signed in and not on the lock screen (the
 game reads keys only while its window is in front, and behind the lock
 screen no window is, so a locked PC stops the run before the launcher
 starts), from the repository folder:
 
 ```
-pwsh scripts\dev\Run-RealClient.ps1
+pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install>
 ```
 
 It writes `temp\real-client\<run>\`: `summary.md`, `run.log`, the plugin's
 `results.jsonl`, the launcher's log for the run, a `.png` for each
 screenshot, and under `game\` the game's own logs that the run's game wrote
 (`skyrim-platform.log` with the plugins' Trace lines, and the Thornswood
-logs beside it), which the next game start writes over. `-Root` names another install (the default is
-the install `scripts\release\Where.ps1 Install` finds, with the launcher the
-setup put in `%LOCALAPPDATA%\Thornswood\current`), `-Steps` another list, and `-Publish` puts
+logs beside it), which the next game start writes over. `-Root` must name a
+Dev install of its own, outside Main's folder and outside the launcher's
+shared home, `%LOCALAPPDATA%\Thornswood`. It holds its own `Launcher` (with
+`install-root.txt` in it pointing back to that folder), `Game`, `Profile` and
+`Mods`. `-Steps` names another list, and `-Publish` puts
 the run on a draft Release of its own, `real-client-<run>`, named for the Dev
 build it ran and made at that build's commit. It writes nothing on the Dev
 Deployment, whose statuses only the box writes and every reader takes as the
@@ -79,13 +81,12 @@ plugin is not this checkout's, the run says so in `run.log` and its result,
 with the build in place: run from that build's commit, whose steps are the
 ones its plugin knows.
 
-An install on the main channel is put on dev for the run, as the Server
-card's switch does it: the launcher takes dev's package by itself when it
-starts, and Play is pressed only once the launcher in place is dev's. When the
-run ends the install goes back to the channel it was on, and the launcher
-takes that channel's package at its next start. With automatic updates off
-(Settings, Updates) the launcher never takes dev's package, and the run stops
-at the Play wait and says so.
+The run never changes an install's channel and never installs mods. It needs
+the Dev launcher and the mods the launcher's Mod Organizer 2 path put in,
+finished. The launcher's build, the collection revision and the modlist must
+be the ones of the Dev Deployment the run is for, before the launcher starts
+and again right before Play; otherwise the run stops and says which differs.
+It never uses Main's install or Vortex's mods instead (#9863).
 
 A Play the launcher could not start leaves it open with no game. The run
 reads launcher.log from where it began, stops at the launcher's own "Failed
@@ -100,9 +101,11 @@ the run, the run fails and names it.
 
 ## Only when asked
 
-On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Now` starts a run, and only
-that does: the game starts on One only after Patrick's tick for that run (his
-answer A on q-one-standing-rule, 21 Dec). The run is made from the newest
+On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Now -Root <Dev install>`
+starts a run, and only that does: the game starts on One only after Patrick's
+tick for that run (his answer A on q-one-standing-rule, 21 Dec). `-Root`
+names the Dev install, as above, and goes with the request when a task makes
+the run. The run is made from the newest
 successful Dev Deployment's own commit, when no launcher or game is open, the
 PC is not on the lock screen and no run of its own is going; otherwise it says
 which of these is not so and stops. From inside the Claude app, `-Now` makes a
@@ -111,7 +114,7 @@ any app; the task runs the script from `worktrees\real-client-watcher`, put at
 origin/main first, and is taken off when the run ends. Until 26 Dec that task
 stayed on and looked every five minutes, opening a window each time (#10248).
 To ask for a run, run
-`pwsh scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
+`pwsh scripts\dev\Watch-RealClient.ps1 -Now -Root <Dev install> -Steps tests\real-client\<file>.json`
 from a worktree at origin/main and keep off the keyboard and mouse while it
 runs. `temp\real-client\watch.log` says how it went.
 
@@ -159,7 +162,17 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"watch","what":"hit","ms":2500,"label":"..."}` | a measurement from the start of the step before (its click) for `ms` (2000 when not given): every blow of the character's the game reported (what it struck, the weapon, the arrow, whether it was a power, sneak or bash attack and whether it was blocked), and the health of the actor the last actor face step stood before, as this game holds it, before the click and at the end, written as a `{"t":"watch","what":"hit",...}` line. It passes either way. `blows.json` is the run for #9552 and #8592; the server's side of each blow is its line in the server log at that time. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
+| `{"do":"racemenu","what":"all","last":{"race":"Nord","sex":1},"shots":["Orc"]}` | every row of every tab of the open creation menu, for every race it lists and both sexes, changed the character when it was moved (#9531, `creation-options.json`). The rows are read off the menu itself. A slider that counts through parts or colours is put on each of them, one that shapes the face on one value, and a row that takes a colour gets one. The character's look is read before and after each: what the game holds, and RaceMenu's own save, the only place its extra shapes are. It writes `race`, `tab` and `option` lines, takes a picture of every tab for the races in `shots` and one for the others, ends on `last` with everything as it was left, and fails naming each row that changed nothing. It stops before the half hour after which the server gives the face step up, naming what it did not reach. |
+| `{"do":"racemenu","what":"name","name":"Menu Check"}` | the name box after Done is up and holds that name. |
+| `{"do":"look","as":"made"}` | the character's look is read and kept under that name. |
+| `{"do":"look","same":"made","label":"..."}` | the character looks as it did then; it fails naming each value that is not the same, and writes them all in a `{"t":"look",...}` line. |
+| `{"do":"look","what":"others","name":"...","count":8,"every":4000,"load":true}` | `count` pictures, `every` ms apart, of the character beside itself as everybody else sees it (the client's own `show-me` setting draws the character's form a second time from what the server sends), with the game's idle camera going round the two. With `load` RaceMenu's save of the character's face is then put on the copy and the pictures are taken again. The setting and the camera are put back after. |
+| `{"do":"look","what":"paints"}` | war paints the creation menu listed for the face, two of the race, one of the race with one everybody has, and as many as the menu lets on, are drawn on the character and then on the copy others see, two pictures each. A `{"t":"paints",...}` line is written before and after each, so a crash names the set that did it (#10411). Nothing is sent to the server, and the face's own tints go back on. |
+| `{"do":"look","what":"people","name":"..."}` | with nobody else on, two people are put in front of the character as the server puts somebody there (a form each in the client's world model, and the near list), first as strangers, then one as a friend. Each must have their name over their head and their own number under it both times (#10240). It reads the texts the game draws, takes a picture of each, writes a `{"t":"people",...}` line, and takes the two away. Nothing is sent to the server. |
 | `{"do":"end"}` | always; the runner closes the game. |
+
+A list may say `"minutes"` beside its steps, how long the game may take over
+them; the runner's own is 20.
 
 Any step may carry `"task": <issue>`, the test task it checks. A failing
 step of a task takes its `fail-<step>` screenshot and ends that task only:

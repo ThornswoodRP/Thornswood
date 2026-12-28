@@ -260,11 +260,35 @@ const TARGET = 0xff000050, SHADOW_LEGION = 0x21a2ea, EXHUME_WOLF = 0x1bf04e;
   w.mp.onEffectBanish(copy, 0xff000077, 0x6d22b);
   yes('and so does one a script placed', w.removed.indexOf(copy) !== -1 && w.summons.placed.size === 0);
 }
+// #9823: a point in Conjuration makes the summon last a twentieth longer.
+// The character and progression blocks are stood in here; the tree's own
+// harness (test-9823-tree-branches.js) checks summonLengthOf itself.
+{
+  const w = world();
+  w.summons.cast(CASTER, ROSE_ENCH);
+  yes('with no character blocks the summon lasts its effect\'s own time, and the log says why',
+    w.summons.byCaster.get(CASTER).until === 1000000 + 60000 && w.logs.some(l => /character blocks are not running/.test(l)));
+  const asked = [];
+  w.ctx.__thornswoodCharacter = { stateOf: id => { asked.push(id); return { tree: { conjuration: 3 } }; } };
+  w.ctx.__thornswoodProgression = { summonLengthOf: s => 1 + 0.05 * s.tree.conjuration };
+  w.summons.cast(CASTER, ROSE_ENCH);
+  const held = w.summons.byCaster.get(CASTER);
+  yes('three points in Conjuration: the Sanguine Rose\'s 60 seconds last 69',
+    asked.join() === String(CASTER) && held.until === 1000000 + 69000, String(held.until - 1000000));
+  w.tick(68000);
+  yes('the summon still stands at 68 seconds', w.summons.byCaster.has(CASTER) && w.actors.has(held.id));
+  w.tick(2000);
+  yes('and is sent away once the 69 are up', !w.summons.byCaster.has(CASTER) && w.removed.indexOf(held.id) !== -1);
+  w.ctx.__thornswoodCharacter = { stateOf: () => { throw new Error('no character'); } };
+  w.summons.cast(CASTER, ROSE_ENCH);
+  yes('a character that cannot be read gives the effect\'s own time, and the log says why',
+    w.summons.byCaster.get(CASTER).until === w.ctx.Date.now() + 60000 && w.logs.some(l => /could not be read, so their summon lasts its own time/.test(l)));
+}
 {
   const events = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'event-handlers.ts'), 'utf8');
   yes('mp.onDeath gives such a body the effect\'s time and no loot',
     /const summoned = summons \? summons\.bodySeconds\(actorId\) : 0;\s+if \(summoned > 0\) \{\s+mp\.set\(actorId, 'spawnDelay', summoned\);/.test(events) &&
-    /!\(spellMade && spellMade\.isSummon\(actorId\)\)\) bodyLoot\.onDeath\(actorId\);/.test(events));
+    /!\(spellMade && spellMade\.isSummon\(actorId\)\)\) bodyLoot\.onDeath\(actorId, killerId\);/.test(events));
 }
 
 console.log((fail ? 'FAIL' : 'PASS') + '  test-9538-summons: ' + pass + ' passed, ' + fail + ' failed');

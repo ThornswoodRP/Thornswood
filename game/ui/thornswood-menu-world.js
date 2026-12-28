@@ -6,7 +6,7 @@
   WHAT STAFF, WORLD SHARES: how its pages ask the server for what they show, and
   the banner people see on their screen. staff-world.ts is the other end. Each
   page has a file: thornswood-menu-world-time.js, -spawns.js, -announce.js,
-  -patrols.js, -npcs.js, -activity.js and -dungeons.js.
+  -patrols.js, -npcs.js, -activity.js, -dungeons.js and -events.js.
 
     K.worldPage(kind, draw, came)   one of those pages. draw(data, me) puts it
                          on the screen with K.show, again whenever the server

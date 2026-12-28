@@ -245,6 +245,23 @@ namespace Thornswood
                 l.Add(Issue.Of(IssueKind.Skyrim, Count(lost.Skyrim.Count, "of Skyrim's own files") + " missing from Thornswood's own folder: " + Some(lost.Skyrim) + ".",
                     "Fix starts the Downgrade, which asks first: Steam downloads 1.6.1170's own files under your account and they go into Thornswood's folder.",
                     DowngradeNeeds, true));
+            // The release names the locked files among its own, but the package
+            // Fix puts those back from never carries one (#4571), so they are
+            // counted apart: missing or not the bytes the release names, as
+            // Play counts them, and fetched as Play fetches them (#10587).
+            var locked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (LockedList.Entry e in LockedList.Listed()) locked.Add(e.Rel);
+            lost.Ours.RemoveAll(locked.Contains);
+            var fetch = new List<string>();
+            foreach (LockedList.Entry e in LockedFiles.Missing()) fetch.Add(e.Rel);
+            if (fetch.Count > 0)
+            {
+                Issue i = Issue.Of(IssueKind.Locked, Count(fetch.Count, "of Thornswood's animation, body and outfit files") + " missing from its game folder, or not the " +
+                    (fetch.Count == 1 ? "one" : "ones") + " this release names: " + Some(fetch) + ".",
+                    "Fix asks thornswood.net for " + (fetch.Count == 1 ? "it" : "them") + ", as Play does.", LockedWhy(), true);
+                i.AskAgain = true;
+                l.Add(i);
+            }
             if (lost.Ours.Count > 0)
             {
                 string what = Count(lost.Ours.Count, "of Thornswood's own files") + " missing from its game folder: " + Some(lost.Ours) + ".";
@@ -262,6 +279,13 @@ namespace Thornswood
                 l.Add(Issue.Of(IssueKind.ScriptExtender, "The script extender is not in Thornswood's own folder (" + (!File.Exists(loader) ? "skse64_loader.exe" : "skse64_1_6_1170.dll") +
                     " is missing), and Vortex's record of the folder never listed it.", null,
                     "Vortex deploys the script extender with the collection: in Vortex, enable the Thornswood profile and press Deploy, then press Scan, and Fix brings the folder up to date.", true, true));
+        }
+
+        /// <summary>Why the last fetch of the locked files left one out, word for word, for the card after a Fix that could not.</summary>
+        static string LockedWhy()
+        {
+            string why = LockedFiles.LastWhy;
+            return string.IsNullOrEmpty(why) ? "Its line in the launcher log says why." : why;
         }
 
         const string DowngradeNeeds = "The Downgrade needs Steam open and signed in to the account that owns Skyrim. Its card on the Play page says how far it got and why it stopped.";
@@ -319,17 +343,22 @@ namespace Thornswood
 
         /// <summary>
         /// A nude or unreadable body in Thornswood's own folder (GeneratedHere,
-        /// #405). The covered bodies come with the release, built on the
-        /// machine that ships (14 Dec 2026), so Fix puts the release's files
-        /// back from the installed package, as it does for lost files.
+        /// #405). A covered body is one of the locked files (LockedFiles), so
+        /// Fix is offered only when this release names one that is not in the
+        /// folder, and otherwise the card says what will put it right (#10587).
         /// </summary>
         static void Built(List<Issue> l)
         {
-            string problem = GeneratedHere.Problem();
-            if (problem == null) return;
-            l.Add(Issue.Of(IssueKind.Generated, problem,
-                "Fix checks every file of this release against the installed launcher's package and puts back the ones that are missing or changed.",
-                "If the body is still there after Fix, a mod in Vortex deploys it: take that mod out of the Thornswood profile, deploy, then press Scan.", true, true));
+            GeneratedHere.Found f = GeneratedHere.Look();
+            if (f == null) return;
+            if (!f.FixAsks)
+            {
+                l.Add(Issue.Of(IssueKind.Generated, f.Problem, null, f.WhatWill, true, f.InVortex));
+                return;
+            }
+            Issue i = Issue.Of(IssueKind.Generated, f.Problem, "Fix asks thornswood.net for the covered one this release names.", LockedWhy(), true);
+            i.AskAgain = true;
+            l.Add(i);
         }
 
         /// <summary>
@@ -441,7 +470,7 @@ namespace Thornswood
                 // An older first setup could discard the recipe and other
                 // shipped files, so Scan had no MadeFromGame issue yet (#6457).
                 bool restored = false;
-                if ((kinds.Contains(IssueKind.OursLost) || kinds.Contains(IssueKind.Generated)) && Updater.CanResync(cfg))
+                if (kinds.Contains(IssueKind.OursLost) && Updater.CanResync(cfg))
                 {
                     try
                     {
@@ -449,6 +478,12 @@ namespace Thornswood
                         if (!restored) say("This launcher has no installed package to put Thornswood's own files back from.");
                     }
                     catch (Exception ex) { say("Thornswood's own files could not be put back: " + Failure.Say("Upkeep.FixOnDisk, the release's files", ex)); }
+                }
+                // After the package, which records this release's list of them.
+                if (restored || kinds.Contains(IssueKind.Locked) || kinds.Contains(IssueKind.Generated))
+                {
+                    string why = LockedFiles.Fetch(say);
+                    if (why.Length > 0) say(why);
                 }
                 if (kinds.Contains(IssueKind.Lost))
                 {

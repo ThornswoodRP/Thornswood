@@ -21,11 +21,14 @@
   when the build that carries it is promoted to main.
 
   WHAT A COPY IS. The archive of the source revision, downloaded from Nexus
-  with the key, with every entry, patch, rule and file as it is. Only the
-  page's text, the name and the summary are those of the collection it goes
-  to, from records\collection-page.json (its "dev" name and summary for the
-  Dev collection, the one records\collection.json's "dev" names), written by nexus-collection.js --copy, which stops on any
-  other change. The new archive is held to the same files and folders as the
+  with the key, with every entry, patch, rule and file as it is, and with
+  the description and install steps it was published with. Only the name
+  and the summary are those of the collection it goes to, from
+  records\collection-page.json (its "dev" name and summary for the Dev
+  collection, the one records\collection.json's "dev" names), written by
+  nexus-collection.js --copy, which stops on any other change. The page's
+  description is the next revision's, which an older one may not install:
+  on 24 Dec 2026 it stopped main's 1.3.287 after Patrick's approval. The new archive is held to the same files and folders as the
   source's before it goes up, and every mod in it to what its page allows
   (collection-permissions.js), as a publish of New-NexusRevision.ps1 is.
 
@@ -38,10 +41,11 @@
   one; the run prints its slug.
 
   Nexus publishes no revision of a collection whose own category, summary
-  and description are not filled in. The new collection, and one -To names
-  that lacks any of them, is given what it lacks before the publish
-  (PATCH /v3/collections/<id>, Edit-NexusCollection in Nexus.ps1): the
-  source's category, and the summary and description the copy carries.
+  and description are not filled in, and publishing one does not change
+  them. So before the publish the collection is given the source's category
+  when it has none, and the summary and description the copy carries where
+  its page says something else (#4234; PATCH /v3/collections/<id>,
+  Edit-NexusCollection in Nexus.ps1).
   Then the revision is published (publishRevision) and read back as the
   collection's newest. A revision copied from one already published is not
   checked again as a draft would be: it is the same revision.
@@ -253,7 +257,7 @@ $r = Invoke-Tool $node.Source @((Join-Path $Here 'nexus-collection.js'), '--copy
 if ($r.Code -ne 0) { Die ($r.Err.Trim() + ' Nothing was built.') }
 $name = (($r.Out -split "`r?`n") | Where-Object { $_.StartsWith("copy`tname`t") } | Select-Object -First 1)
 if ($name) { $name = $name.Substring(10) }
-Say ('  named "' + $name + '", with the page''s text for the ' + $channel + ' collection')
+Say ('  named "' + $name + '", with the ' + $channel + ' collection''s summary and the text revision ' + $Revision + ' was published with')
 
 $pr = Invoke-Tool $node.Source @((Join-Path $Here 'collection-permissions.js'), 'check', '--record', $Permissions, (Join-Path $build 'collection.json'))
 if ($pr.Code -ne 0) { Die ('A mod in revision ' + $Revision + ' may not go out by ' + (Split-Path -Leaf $Permissions) + ': ' + ($pr.Out + $pr.Err).Trim()) }
@@ -270,15 +274,15 @@ if ($gone.Count -or $extra.Count) { Die ('The copy does not hold the same files 
 $facts = Step { Get-NexusArchiveFacts $out }
 Say ('  ' + $out + ', ' + $facts.Size.ToString('N0') + ' bytes, md5 ' + $facts.Md5Hex + ', the same ' + $newPaths.Count + ' files and folders')
 $payloadText = ([IO.File]::ReadAllText($payloadJson)).Trim()
-# The collection's own details it lacks, which Nexus publishes no revision
-# without (#7193): the source's category, and the copy's summary and
-# description.
+# The collection's own details, which publishing a revision does not change and
+# Nexus publishes none without (#7193): the source's category when it has none,
+# and the copy's summary and description where its page differs (#4234).
 $details = [ordered]@{}
 if ($giveCategory) { $details.category_id = $srcCatId }
 $copyInfo = (Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText((Join-Path $build 'collection.json'))) 'the copy''s collection.json' }).info
-if (-not $dstSummary.Trim()) { $details.summary = [string]$copyInfo.summary }
-if (-not $dstDescription.Trim()) { $details.description = [string]$copyInfo.description }
-if (($details.Contains('summary') -and -not $details.summary.Trim()) -or ($details.Contains('description') -and -not $details.description.Trim())) { Die 'The copy carries no summary or no description to give the collection, and Nexus publishes no revision of a collection without them. Nothing was sent.' }
+$pageNew = Get-NexusPageChanges $dstSummary $dstDescription $copyInfo
+foreach ($k in @($pageNew.Keys)) { $details[$k] = $pageNew[$k] }
+if ((-not $dstSummary.Trim() -and -not $details.Contains('summary')) -or (-not $dstDescription.Trim() -and -not $details.Contains('description'))) { Die 'The copy carries no summary or no description to give the collection, and Nexus publishes no revision of a collection without them. Nothing was sent.' }
 $path = if ($To) { '/v3/collections/' + $targetId + '/revisions' } else { '/v3/collections' }
 
 if ($WhatIf) {

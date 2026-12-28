@@ -49,6 +49,11 @@ function singlePageHeading(body, title) {
   });
   return h1s ? body : '<h1>' + escAttr(title) + '</h1>' + body;
 }
+// The two portraits over The World (#10483).
+const WORLD_BANNER = '<img class="wide" src="/banner-portraits-1500.webp"' +
+  ' srcset="/banner-portraits-800.webp 800w, /banner-portraits-1500.webp 1500w"' +
+  ' sizes="(max-width:80rem) 100vw, 80rem" width="1500" height="500" alt="Two people of Skyrim,' +
+  ' one gray haired and wary, one bearded and looking up">';
 /* A written page's body as it is shown, from its markdown: what its address
    sends and what /api/page hands out are this one body. Known issues is laid
    out from the bot's list itself, the same one its markdown is written from, and
@@ -56,7 +61,8 @@ function singlePageHeading(body, title) {
 function pageBodyHtml(route, md) {
   if (route === '/known') return knownBody(readLists());
   if (route === '/roadmap') return roadmapBody(readRoadmap(md));
-  return writtenBody(route, singlePageHeading(pageHtml(md), BLURB[route][0]));
+  const words = writtenBody(route, singlePageHeading(pageHtml(md), BLURB[route][0]));
+  return route === '/world' ? WORLD_BANNER + words : words;
 }
 function publicPageBody(route) {
   const b = BLURB[route];

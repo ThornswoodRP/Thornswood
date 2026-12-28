@@ -154,11 +154,10 @@ yes('the three Dragonborn.esm overrides #1007 took out stay out',
 
 // ---- what the list changes for its readers --------------------------------------
 // resolveArrival and climateOf both skip holdOfCell for a worldspace in the set
-// and ask it for one out of the set; holdOfCell answers from cellToHold, which
-// names no worldspace, so the hold is the nearest capital to the position
-// either way.
+// and ask it for one out of the set. holdOfCell answers from cellToHold, which
+// names no worldspace, so one left out of the set would answer to no hold.
 const inCells = ws.filter(function (d) { return Object.prototype.hasOwnProperty.call(data.cellToHold, d); });
-yes('no worldspace is a key of DATA.cellToHold, so a worldspace in the set or out of it gets the same hold' +
+yes('no worldspace is a key of DATA.cellToHold, so it is the set that says it is outdoors' +
   (inCells.length ? ' (are: ' + inCells.join(', ') + ')' : ''), inCells.length === 0);
 
 function sliceFn(src, start, end) {
@@ -169,8 +168,8 @@ function sliceFn(src, start, end) {
 const arrivalSrc = sliceFn(gm, '\nfunction dist2(', '\nfunction ensureProperties(');
 yes('resolveArrival and the helpers it calls are sliced out of gamemode.js', !!arrivalSrc);
 function resolver(set) {
-  return new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION',
-    arrivalSrc + '\nreturn resolveArrival;')(DATA, set, 'temple', 'whiterun');
+  return new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION',
+    arrivalSrc + '\nreturn resolveArrival;')(DATA, TABLES.table('PLACES'), set, 'temple', 'whiterun');
 }
 if (arrivalSrc && DATA) {
   const now = resolver(new Set(DATA.worldspaces));
@@ -192,17 +191,18 @@ if (arrivalSrc && DATA) {
   }
   // In Tamriel's coordinates the set still decides. LabyrinthianWorld is laid
   // out in them (its doors land beside Tamriel's) and stands in Hjaalmarch,
-  // which has no temple of its own: in the set the borrowed door is measured
-  // from where they fell, out of it from Morthal.
+  // which has no temple of its own: in the set it answers to Hjaalmarch and the
+  // borrowed door is measured from where they fell, out of it nothing says
+  // whose ground it is (#10246).
   const lab = { desc: '1cdd3:Skyrim.esm', pos: [-12404, 44258, 1711] };
   const a = now(lab), b = without(lab);
-  yes('in LabyrinthianWorld, where the nearest capital is Morthal\'s, the borrowed door is measured from where they fell: ' +
+  yes('in LabyrinthianWorld, which is Hjaalmarch\'s ground, the borrowed door is measured from where they fell: ' +
       a.destination + ' ' + a.slot + ' (' + a.via + '), out of the set ' + b.destination + ' ' + b.slot + ' (' + b.via + ')',
-    a.via === 'nearest-capital' && b.via === 'unmapped-interior' &&
-    a.hold === 'HjaalmarchHoldLocation' && b.hold === a.hold && a.reason === 'borrowed' && b.reason === 'borrowed' &&
-    a.destination === 'whiterun' && a.slot === 'hallOfTheDead' && b.destination === 'solitude' && b.slot === 'hallOfTheDead');
+    a.via === 'location' && b.via === 'unmapped-interior' &&
+    a.hold === 'HjaalmarchHoldLocation' && b.hold === null && a.reason === 'borrowed' && b.reason === 'fallback' &&
+    a.destination === 'whiterun' && a.slot === 'hallOfTheDead');
   const interior = { desc: '165a7:Skyrim.esm', pos: [1056.2, 254.9, 63] };
-  yes('a room is still not outdoors (the Temple of Kynareth)', now(interior).via !== 'nearest-capital');
+  yes('a room is still not outdoors (the Temple of Kynareth)', now(interior).via === 'cell');
 }
 
 // ---- the builder, against plugins made here -------------------------------------

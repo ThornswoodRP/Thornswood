@@ -45,6 +45,13 @@
 //   {"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}  and the actor nearest each spot: sitting, its furniture, package, link
 //   {"do":"weather","form":"81a:Skyrim.esm"}  force that weather here; with no form, read the one on
 //   {"do":"watch","what":"bones","race":"Falmer","nodes":["NPC LoinCloth_F_04"],"ms":120000}  creatures' bones against the pelvis (#8603)
+//   {"do":"racemenu","what":"all","last":{"race":"Nord","sex":1},"shots":["Orc"]}  every row of every tab, each race and sex (#9531)
+//   {"do":"racemenu","what":"name","name":"Menu Check"}  what the name box holds
+//   {"do":"look","as":"made"}              keep what the character looks like, RaceMenu's own save with it
+//   {"do":"look","same":"made"}            it still looks like that
+//   {"do":"look","what":"others","load":true}  pictures of the character as others see it
+//   {"do":"look","what":"paints"}          two war paints and more, drawn on the character and on what others see
+//   {"do":"look","what":"people"}          a stranger and somebody who becomes a friend, their numbers under their names (#10240)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -821,6 +828,585 @@ function readStacks(pc, s, now) {
       f.entries.reduce(function (n, e) { return n + e.lists.length; }, 0) + ' extra list(s)';
   }).join('; ') };
 }
+// ------------------------------------------- the character creation menu ----
+// racemenu and look steps (#9531). RaceMenu draws the menu from its own movie
+// (the copy the launcher makes), so what a person can pick is read off the
+// menu itself and never from a list kept here: its tabs, and in each tab the
+// rows a press of Down goes through. A row is moved by what an arrow key
+// calls on it, its slider's __set__value and changedCallback, and has worked
+// when the character's own look is different afterwards.
+//
+// The work is a generator run one piece per update: the menu's calls are
+// queued for the game's interface, and the game takes a change some updates
+// later. update comes while this menu is open, though the world is paused.
+const MAKER = 'RaceSex Menu';
+const MAKER_AT = '_root.RaceSexMenuBaseInstance.RaceSexPanelsInstance.';
+const TAB_RACE = 2;          // the flag of the tab that lists the races
+const ROW_RACE = 1, ROW_SLIDER = 2;
+// Opaque brown and green, exact in the 32 bit float the call takes.
+const PAINT_ON = 0xFF804000, PAINT_ELSE = 0xFF408000;
+const PAINT_OFF = 0;
+const TINT_WARPAINT = 7;
+const MOST_TINTS = 15; // what RaceMenu lets a face have on at once
+// The server gives the face step up after half an hour of an open menu
+// (FACE_CAP_MS in character-creation.ts), so a walk stops before that.
+const MAKER_MS = 25 * 60000;
+const LOOK_NAME = 'thornswood-check';
+const LOOK_FILE = 'Data/SKSE/Plugins/CharGen/Presets/' + LOOK_NAME + '.jslot';
+let makerAsk = null, makerWork = null, makerDone = null, makerDoing = '';
+let makerCut = null;         // work a step gave up on, ended on the next update
+const looks = {};            // what a look step kept, by its name
+let lookFileWritten = false; // RaceMenu's file is written out whole once
+let warPaints = [];          // the war paint textures the menu's last face can wear
+
+function mNum(p) { return Number(sp.Ui.getFloat(MAKER, MAKER_AT + p)); }
+function mText(p) { return String(sp.Ui.getString(MAKER, MAKER_AT + p) || ''); }
+function mBool(p) { return sp.Ui.getBool(MAKER, MAKER_AT + p) === true; }
+function mCall(p, args) { sp.Ui.invokeFloatA(MAKER, MAKER_AT + p, args || [0]); }
+
+function* pause(n) { for (let i = 0; i < n; i++) { yield; } }
+// Goes on at the first update the test holds; null when it never did.
+function* until(test, ms) {
+  const from = Date.now();
+  for (;;) {
+    const v = test();
+    if (v) { return v; }
+    if (Date.now() - from > ms) { return null; }
+    yield;
+  }
+}
+function* picture(name) {
+  const n = ask('shot', name);
+  return !!(yield* until(function () { return acked(n); }, TIMEOUT));
+}
+
+// ---- what the character looks like ----
+function hex(n) { return (Number(n) >>> 0).toString(16); }
+function round3(n) { return Math.round(Number(n) * 1000) / 1000; }
+// RaceMenu's own save of the face, flat: one key per value that is not zero.
+// Its extra face shapes are in no call of the game's, only here. An entry of
+// a list goes by what it names (a shape's name, a paint's texture, a part's
+// type), so the same look saved in another order reads the same.
+function flatten(out, key, v) {
+  if (v === null || v === undefined || v === 0 || v === '' || v === false) { return; }
+  if (Array.isArray(v)) {
+    v.forEach(function (x, i) {
+      const by = x && typeof x === 'object' ? x.name || x.texture || (x.formIdentifier ? x.type + ' ' + x.formIdentifier : undefined) || x.node || x.keyword : undefined;
+      if (x && x.texture && !(Number(x.color) >>> 24)) { return; } // a paint with no colour is not on
+      if (x && typeof x === 'object' && by !== undefined && x.value !== undefined && typeof x.value !== 'object') { flatten(out, key + ' ' + by, x.value); return; }
+      flatten(out, key + ' ' + (by === undefined ? i : String(by).toLowerCase()), x);
+    });
+  } else if (typeof v === 'object') {
+    Object.keys(v).forEach(function (k) {
+      if (k === 'version' || k === 'mods' || k === 'modNames' || (k === 'index' && v.texture !== undefined)) { return; }
+      flatten(out, key ? key + '.' + k : k, v[k]);
+    });
+  } else { out[key] = typeof v === 'number' ? round3(v) : String(v); }
+}
+function savedLook(pc) {
+  try { fs.unlinkSync(LOOK_FILE); } catch (e) { /* none was left */ }
+  sp.callNative('CharGen', 'SaveCharacterPreset', undefined, pc, LOOK_NAME);
+  return String(fs.readFileSync(LOOK_FILE, 'utf8'));
+}
+function readLook() {
+  const pc = sp.Game.getPlayer();
+  const base = sp.ActorBase.from(pc.getBaseObject());
+  const race = pc.getRace();
+  const out = {};
+  out['sex'] = base.getSex();
+  out['race'] = race ? hex(race.getFormID()) : '';
+  out['weight'] = round3(base.getWeight());
+  const hair = base.getHairColor();
+  out['hair colour'] = hair ? hex(hair.getColor()) : '';
+  for (let i = 0; i < 19; i++) { const v = round3(base.getFaceMorph(i)); if (v) { out['shape ' + i] = v; } }
+  for (let i = 0; i < 4; i++) { out['preset ' + i] = base.getFacePreset(i); }
+  for (let i = 0, n = base.getNumHeadParts(); i < n; i++) {
+    const part = base.getNthHeadPart(i);
+    if (part) { out['part ' + part.getType() + ' ' + hex(part.getFormID())] = 1; }
+  }
+  for (let i = 0, n = sp.Game.getNumTintMasks(); i < n; i++) {
+    const color = sp.Game.getNthTintMaskColor(i) >>> 0;
+    if (color >>> 24) { out['tint ' + sp.Game.getNthTintMaskType(i) + ' ' + String(sp.Game.getNthTintMaskTexturePath(i)).toLowerCase()] = hex(color); }
+  }
+  const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
+  if (scale) { out['height'] = round3(scale); }
+  const text = savedLook(pc);
+  if (!lookFileWritten) { lookFileWritten = true; write({ t: 'look-file', text: text }); }
+  flatten(out, 'saved', JSON.parse(text));
+  return out;
+}
+function tintsNow() {
+  const out = [];
+  for (let i = 0, n = sp.Game.getNumTintMasks(); i < n; i++) {
+    out.push({ type: sp.Game.getNthTintMaskType(i), argb: sp.Game.getNthTintMaskColor(i), path: String(sp.Game.getNthTintMaskTexturePath(i)) });
+  }
+  return out;
+}
+function differs(a, b) {
+  const keys = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !(k in a); }));
+  return keys.filter(function (k) { return a[k] !== b[k]; });
+}
+
+// ---- the menu ----
+const rowAt = 'itemList.selectedEntry.';
+const tabAt = 'categoryList.selectedEntry.';
+function named(p) { return mText(p).replace(/^\$/, ''); }
+const sliderAt = 'itemList.selectedClip.SliderInstance.';
+function rowIndex() { return Math.round(mNum('itemList._selectedIndex')); }
+// The rows are made again after a race, a sex or a preset: settled is the
+// same number of them on ten updates running, with the character drawn.
+function* settled() {
+  let same = 0, was = -1;
+  return yield* until(function () {
+    const n = mNum('itemList._entryList.length');
+    const pc = sp.Game.getPlayer();
+    same = n > 0 && n === was && !mBool('loadingIcon._visible') && pc.is3DLoaded() ? same + 1 : 0;
+    was = n;
+    return same >= 10;
+  }, TIMEOUT);
+}
+function* openTab(i) {
+  mCall('categoryList.onItemPress', [i, 0]);
+  yield* pause(3);
+  // Pressing the tab that is open already leaves the lit row where it was.
+  if (rowIndex() !== -1) { mCall('itemList.invalidateSelection'); yield* until(function () { return rowIndex() === -1; }, 2000); }
+  return { i: i, text: named(tabAt + 'text'), flag: Math.round(mNum(tabAt + 'flag')) };
+}
+function* tabsNow() {
+  const out = [];
+  for (let i = 0; i < mNum('categoryList._entryList.length'); i++) { out.push(yield* openTab(i)); }
+  return out;
+}
+// The next row of the open tab, as Down goes to it; null past the last.
+function* nextRow() {
+  const was = rowIndex();
+  mCall('itemList.moveSelectionDown', [0]);
+  yield* until(function () { return rowIndex() !== was; }, 2000);
+  const i = rowIndex();
+  if (i < 0 || i === was) { return null; }
+  return { i: i, type: Math.round(mNum(rowAt + 'type')), text: named(rowAt + 'text'),
+    callback: mText(rowAt + 'callbackName'), id: mNum(rowAt + 'sliderID'),
+    min: mNum(rowAt + 'sliderMin'), max: mNum(rowAt + 'sliderMax'), step: mNum(rowAt + 'interval'), at: mNum(rowAt + 'position'),
+    tint: Math.round(mNum(rowAt + 'tintType')), tintIndex: Math.round(mNum(rowAt + 'tintIndex')) };
+}
+function* backTo(row) {
+  if (rowIndex() === row.i) { return true; }
+  yield* until(function () { return mNum('itemList._entryList.length') > row.i; }, 2000);
+  mCall('itemList.doSetSelectedIndex', [row.i, 0]);
+  return yield* until(function () { return rowIndex() === row.i; }, 2000);
+}
+// Moves the lit row to v. True when the menu holds it there.
+function* moveRow(row, v) {
+  if (!(yield* backTo(row))) { return false; }
+  mCall(sliderAt + '__set__value', [v]);
+  mCall(sliderAt + 'changedCallback', [0]);
+  return !!(yield* until(function () { return rowIndex() !== row.i || Math.abs(mNum(rowAt + 'position') - v) < 0.002; }, 2000));
+}
+// Waits for the look to be another than it was, up to a second.
+function* changedFrom(was) {
+  let last = was, keys = [];
+  yield* pause(2);
+  yield* until(function () { last = readLook(); keys = differs(was, last); return keys.length > 0; }, 1000);
+  return { look: last, keys: keys };
+}
+// A slider that counts through parts, colours or presets is put on each of
+// them; one that shapes the face is put near its far end, and near the other
+// when the face was like that already.
+function valuesOf(row) {
+  const step = row.step > 0 ? row.step : 1;
+  const on = function (v) { return round3(row.min + Math.round((v - row.min) / step) * step); };
+  if (step >= 1) {
+    const out = [];
+    for (let v = row.min; v <= row.max; v += step) { if (Math.abs(v - row.at) > 0.001) { out.push(v); } }
+    const keep = on(row.min + (row.max - row.min) / 2);
+    if (out.length > 1 && out[out.length - 1] !== keep) { out.push(keep); }
+    return out;
+  }
+  const high = on(row.min + (row.max - row.min) * 0.8);
+  const low = on(row.min + (row.max - row.min) * 0.2);
+  return Math.abs(high - row.at) > 0.001 ? [high, low] : [low, high];
+}
+function* tryRow(row, was) {
+  const out = { tried: 0, dead: [], changed: [], look: was, why: '' };
+  if (row.type === ROW_SLIDER) {
+    const values = valuesOf(row);
+    if (!values.length) { out.why = 'has nothing to pick (' + row.min + ' to ' + row.max + ')'; return out; }
+    for (const v of values) {
+      out.tried++;
+      if (!(yield* moveRow(row, v))) { out.why = 'did not go to ' + v; return out; }
+      const seen = yield* changedFrom(out.look);
+      if (seen.keys.length) { out.changed = seen.keys; } else { out.dead.push(v); }
+      out.look = seen.look;
+      if (row.step > 0 && row.step < 1 && seen.keys.length) { break; }
+    }
+    if (out.dead.length === out.tried) { out.why = 'changes nothing'; return out; }
+  }
+  // The colour a person mixes in the colour picker ends in this call.
+  if (row.tint > 0) {
+    for (const color of [PAINT_ON, PAINT_ELSE]) {
+      mCall('SendPlayerTint', [row.tint, row.tintIndex, color]);
+      const seen = yield* changedFrom(out.look);
+      out.colour = seen.keys.length > 0;
+      out.look = seen.look;
+      if (out.colour) { if (!out.changed.length) { out.changed = seen.keys; } break; }
+    }
+    if (!out.colour) { out.why = 'takes no colour'; }
+  }
+  return out;
+}
+function* goToRace(name) {
+  const tab = (yield* tabsNow()).filter(function (t) { return t.flag === TAB_RACE; })[0];
+  if (!tab) { return 'no tab lists the races'; }
+  yield* openTab(tab.i);
+  let row = yield* nextRow();
+  while (row && !(row.type === ROW_RACE && row.text === name)) { row = yield* nextRow(); }
+  if (!row) { return 'the race tab no longer lists it'; }
+  if (named('itemList.listState.activeEntry.text') !== name) {
+    const was = readLook().race;
+    mCall('itemList.onItemPress', [row.i, 0]);
+    const went = yield* until(function () { const r = sp.Game.getPlayer().getRace(); return r && hex(r.getFormID()) !== was; }, TIMEOUT);
+    if (!went) { return 'the race was pressed and stayed as it was'; }
+  }
+  return (yield* settled()) ? '' : 'the menu did not settle after the race';
+}
+function sexNow() { return sp.ActorBase.from(sp.Game.getPlayer().getBaseObject()).getSex(); }
+function* goToSex(sex) {
+  if (sexNow() === sex) { return ''; }
+  for (const tab of (yield* tabsNow())) {
+    yield* openTab(tab.i);
+    for (let row = yield* nextRow(); row; row = yield* nextRow()) {
+      if (row.callback !== 'ChangeSex') { continue; }
+      yield* moveRow(row, sex);
+      if (!(yield* until(function () { return sexNow() === sex; }, TIMEOUT))) { return 'Sex was moved and the sex stayed'; }
+      return (yield* settled()) ? '' : 'the menu did not settle after Sex';
+    }
+  }
+  return 'no tab has the Sex slider';
+}
+// Every row of every tab for the race and sex the character is now.
+function* walkTabs(who, shots, faults) {
+  let rows = 0, look = readLook();
+  if (shots) { yield* picture('look-' + who.slug + '-0-as-it-comes'); }
+  for (const tab of (yield* tabsNow())) {
+    yield* openTab(tab.i);
+    let inTab = 0, paint = null;
+    for (let row = yield* nextRow(); row; row = yield* nextRow()) {
+      inTab++;
+      if (row.type === ROW_RACE || row.callback === 'ChangeSex') { continue; }
+      rows++;
+      const got = yield* tryRow(row, look);
+      look = got.look;
+      write({ t: 'option', race: who.race, sex: who.sex, tab: tab.text, text: row.text, type: row.type, callback: row.callback, id: row.id,
+        min: row.min, max: row.max, step: row.step, tint: row.tint, tried: got.tried, repeats: got.dead, colour: got.colour,
+        changed: got.changed.slice(0, 6), ok: !got.why, why: got.why });
+      if (got.why) { faults.push(who.name + ', ' + tab.text + ', ' + (row.text || 'a row with no name') + ' ' + got.why); }
+      // One paint at a time: each is taken off again before the next.
+      if (row.type !== ROW_SLIDER && got.colour) {
+        mCall('SendPlayerTint', [row.tint, row.tintIndex, PAINT_OFF]);
+        const off = yield* changedFrom(look);
+        if (!off.keys.length) { faults.push(who.name + ', ' + tab.text + ', ' + row.text + ' does not come off'); }
+        look = off.look;
+        paint = row;
+      }
+      if (!(yield* backTo(row))) { faults.push(who.name + ', ' + tab.text + ': the list lost its place after ' + row.text); break; }
+    }
+    // With none left on, the last one goes back on, so the picture and the
+    // look that is kept have one.
+    if (paint && !Object.keys(look).some(function (k) { return k.indexOf('tint ' + paint.tint + ' ') === 0; })) {
+      mCall('SendPlayerTint', [paint.tint, paint.tintIndex, PAINT_ON]);
+      look = (yield* changedFrom(look)).look;
+    }
+    write({ t: 'tab', race: who.race, sex: who.sex, tab: tab.text, flag: tab.flag, rows: inTab });
+    if (!inTab) { faults.push(who.name + ': the tab ' + tab.text + ' is empty'); }
+    if (shots) { yield* picture('look-' + who.slug + '-' + (tab.i + 1) + '-' + slugOf(tab.text)); }
+  }
+  return rows;
+}
+function slugOf(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+function* walkMenu(s) {
+  const from = Date.now();
+  if (!sp.Ui.isMenuOpen(MAKER)) { return { ok: false, note: 'the race menu is not open' }; }
+  if (!(yield* settled())) { return { ok: false, note: 'the menu never held its rows' }; }
+  // The races as the menu lists them, in its own order and words.
+  const tab = (yield* tabsNow()).filter(function (t) { return t.flag === TAB_RACE; })[0];
+  if (!tab) { return { ok: false, note: 'no tab lists the races' }; }
+  yield* openTab(tab.i);
+  const races = [];
+  let clip = '';
+  for (let row = yield* nextRow(); row; row = yield* nextRow()) {
+    if (row.type === ROW_RACE) { races.push(row); }
+    clip = clip || mText('itemList.selectedClip._name');
+  }
+  write({ t: 'races', names: races.map(function (r) { return r.text; }), clip: clip });
+  if (!clip) { return { ok: false, note: 'the lit row\'s own clip cannot be reached, so no slider can be moved' }; }
+  if (!races.length) { return { ok: false, note: 'the race tab lists no race' }; }
+  const last = s.last || {};
+  const all = [];
+  races.forEach(function (r, k) { [0, 1].forEach(function (sex) { all.push({ k: k, sex: sex, last: r.text === last.race && sex === last.sex }); }); });
+  const end = all.filter(function (x) { return x.last; });
+  if (!end.length) { return { ok: false, note: 'the menu lists no ' + last.race + ' to end on; it lists ' + races.map(function (r) { return r.text; }).join(', ') }; }
+  const faults = [], missed = [], seenRaces = {};
+  let rows = 0, went = 0;
+  for (const x of all.filter(function (y) { return !y.last; }).concat(end)) {
+    const race = races[x.k].text, sex = x.sex ? 'female' : 'male', name = race + ' ' + sex;
+    if (!x.last && Date.now() - from > MAKER_MS) { missed.push(name); continue; }
+    makerDoing = name;
+    const wrong = (yield* goToRace(race)) || (yield* goToSex(x.sex));
+    if (wrong) {
+      faults.push(name + ': ' + wrong);
+      write({ t: 'race', race: race, sex: sex, ok: false, why: wrong });
+      continue;
+    }
+    const id = readLook().race;
+    if (seenRaces[id] && seenRaces[id] !== race) { faults.push(name + ' is the same race as ' + seenRaces[id]); }
+    seenRaces[id] = race;
+    const started = Date.now();
+    const n = yield* walkTabs({ race: race, sex: sex, name: name, slug: slugOf(name) }, x.last || (s.shots || []).indexOf(race) >= 0, faults);
+    if (!(x.last || (s.shots || []).indexOf(race) >= 0)) { yield* picture('look-' + slugOf(name)); }
+    rows += n; went++;
+    write({ t: 'race', race: race, sex: sex, id: id, ok: true, rows: n, ms: Date.now() - started });
+  }
+  warPaints = tintsNow().filter(function (t) { return t.type === TINT_WARPAINT; }).map(function (t) { return t.path; });
+  write({ t: 'war-paints', paths: warPaints });
+  if (missed.length) { faults.push('not reached in ' + MAKER_MS / 60000 + ' minutes: ' + missed.join(', ')); }
+  const note = races.length + ' races, ' + went + ' with their sex gone through, ' + rows + ' options moved in ' + Math.round((Date.now() - from) / 1000) + ' s';
+  return { ok: !faults.length, note: note + (faults.length ? '; ' + faults.length + ' fault(s): ' + faults.slice(0, 40).join('; ') : '') };
+}
+// The name box after Done, which holds the name until Enter.
+function* nameBox(s) {
+  if (!(yield* until(function () { return mBool('textEntry.enabled'); }, TIMEOUT))) { return { ok: false, note: 'the name box did not come up' }; }
+  sp.Ui.setString(MAKER, MAKER_AT + 'textEntry.TextInputInstance.text', String(s.name));
+  yield* pause(3);
+  const holds = mText('textEntry.TextInputInstance.text');
+  return { ok: holds === s.name, note: 'the name box holds ' + JSON.stringify(holds) };
+}
+
+// ---- after the menu ----
+function* lookStep(s) {
+  const now = readLook();
+  if (s.as) {
+    looks[s.as] = now;
+    write({ t: 'look', as: s.as, look: now });
+    return { ok: true, note: Object.keys(now).length + ' values kept as ' + s.as };
+  }
+  const kept = looks[s.same];
+  if (!kept) { return { ok: false, note: 'no look was kept as ' + s.same }; }
+  const off = differs(kept, now);
+  write({ t: 'look', same: s.same, label: String(s.label || ''), off: off.map(function (k) { return { what: k, was: kept[k], now: now[k] }; }) });
+  return { ok: !off.length, note: off.length ? off.length + ' of ' + Object.keys(kept).length + ' values are not as ' + s.same + ': ' +
+    off.slice(0, 12).map(function (k) { return k + ' ' + kept[k] + ' to ' + now[k]; }).join('; ') : 'all ' + Object.keys(kept).length + ' values are as ' + s.same };
+}
+// The character as other people see it: skymp5-client's own show-me setting
+// draws the character's form a second time, made from what the server sends
+// everybody, 128 units off on both axes. The game's idle camera goes round
+// the two of them for the pictures. With "load" the copy is then given
+// RaceMenu's save of the character's own face, which measures whether that
+// save can be drawn on somebody else, and the pictures are taken again.
+function* othersStep(s) {
+  return yield* besideCopy(function* (id) {
+    yield* rounds(s, s.name || 'others');
+    if (!s.load) { return ''; }
+    const pc = sp.Game.getPlayer();
+    savedLook(pc);
+    const hair = sp.ActorBase.from(pc.getBaseObject()).getHairColor();
+    const said = sp.callNative('CharGen', 'LoadCharacterPresetEx', undefined, sp.Actor.from(sp.Game.getFormEx(id)), LOOK_NAME, hair, 0);
+    write({ t: 'others-load', answer: said });
+    yield* rounds(s, (s.name || 'others') + '-loaded');
+    return ', and RaceMenu answered ' + said + ' to its save being put on it';
+  });
+}
+// RaceMenu lets a face wear 15 tints at once, war paints among them, and
+// skymp5-client draws none of a face's tints when two are war paints: its note
+// says Skyrim crashes. This puts them on through the same calls, on the
+// character and on the copy others see, writing each down before it is drawn,
+// so a crash names the one that did it. It changes only this machine's
+// picture, and the character's own tints go back on after.
+function* paintsStep(s) {
+  const ofRace = warPaints.filter(function (p) { return /Head.+WarPaint/i.test(p); });
+  const ofAll = warPaints.filter(function (p) { return /HeadWarPaint/i.test(p); });
+  const was = tintsNow().filter(function (t) { return t.argb >>> 24; });
+  const bare = was.filter(function (t) { return t.type !== TINT_WARPAINT; });
+  const sets = [['two of the race', ofRace.slice(0, 2)], ['one of the race and one of all', ofRace.slice(0, 1).concat(ofAll.slice(0, 1))],
+    ['as many as the menu lets on', warPaints.slice(0, Math.max(0, MOST_TINTS - bare.length))]].filter(function (x) { return x[1].length > 1; });
+  if (!sets.length) { return { ok: false, note: 'the menu listed ' + warPaints.length + ' war paints for this face, so no two can be put on' }; }
+  const wear = function (actor, tints) {
+    sp.TESModPlatform.clearTintMasks(actor);
+    tints.forEach(function (t) { sp.TESModPlatform.pushTintMask(actor, t.type, t.argb, t.path); });
+    (actor || sp.Game.getPlayer()).queueNiNodeUpdate();
+  };
+  return yield* besideCopy(function* (id) {
+    try {
+      for (let i = 0; i < sets.length; i++) {
+        const on = sets[i][1].map(function (p) { return { type: TINT_WARPAINT, argb: PAINT_ON | 0, path: p }; });
+        for (const whose of ['own', 'copy']) {
+          write({ t: 'paints', set: sets[i][0], on: whose, paths: sets[i][1], when: 'before' });
+          wear(whose === 'own' ? null : sp.Actor.from(sp.Game.getFormEx(id)), bare.concat(on));
+          yield* rounds({ count: 2, every: s.every }, 'paints-' + (i + 1) + '-' + whose);
+          write({ t: 'paints', set: sets[i][0], on: whose, when: 'after' });
+        }
+      }
+    } finally { wear(null, was); }
+    return ', and wore ' + sets.map(function (x) { return x[0] + ' (' + x[1].length + ')'; }).join(', ');
+  });
+}
+// Work done with the copy others see standing by, and the idle camera going
+// round the two. The client's setting and the camera go back after it.
+function* besideCopy(work) {
+  const client = sp.settings['skymp5-client'];
+  const pc = sp.Game.getPlayer();
+  const delay = 'fAutoVanityModeDelay:Camera', was = sp.Utility.getINIFloat(delay);
+  client['show-me'] = true;
+  try {
+    const copy = yield* until(function () {
+      const a = sp.Game.findClosestActor(pc.getPositionX() + 128, pc.getPositionY() + 128, pc.getPositionZ(), 100);
+      return a && a.getFormID() !== 0x14 && a.getFormID() >>> 0 >= 0xff000000 && a.is3DLoaded() ? a : null;
+    }, TIMEOUT);
+    if (!copy) { return { ok: false, note: 'no copy of the character came' }; }
+    const id = copy.getFormID();
+    sp.Game.forceThirdPerson();
+    sp.Utility.setINIFloat(delay, 1);
+    const round = !!(yield* until(function () { return sp.Game.getCameraState() === 1; }, TIMEOUT));
+    const did = yield* work(id);
+    return { ok: round, note: 'the copy is ' + hex(id) + (round ? '' : ', but the idle camera did not start (camera state ' + sp.Game.getCameraState() + ')') + did };
+  } finally {
+    client['show-me'] = false;
+    sp.Utility.setINIFloat(delay, was);
+  }
+}
+// Two people who are not there, put in front of the character the way the
+// server puts somebody in front of it, on a PC with nobody else on (#10240).
+// What the server sends for a person ends as a form in skymp5-client's own
+// world model, and who is near as thornswoodNear on the character's own form;
+// everything after that (the body, the name over its head, the front plugin's
+// number under the name) is the client's and the front's own work, and that is
+// what this looks at. Both start as strangers. Then one becomes a friend, as
+// the server says it: a new name on their face and on the near list. Each must
+// have their number under their name both times. Nothing goes to the server,
+// and both are taken away after.
+const PEOPLE = [{ refr: 0xff0f0001, p: 1234500002, side: -70, friend: 'Corvin Check' }, { refr: 0xff0f0002, p: 987600003, side: 70 }];
+const PEOPLE_AHEAD = 200;
+function textSays(id) { try { return { text: String(sp.getTextString(id)), pos: sp.getTextPos(id) }; } catch (e) { return null; } }
+// What stands over one of them now: their name, and the number drawn under it.
+function overHead(who) {
+  const tags = sp.storage.idTextNickname;
+  const id = tags && typeof tags === 'object' ? tags[who.refr] : 0;
+  const name = id ? textSays(id) : null;
+  if (!name) { return { name: '', number: '' }; }
+  // The number is made after the name, and stands straight under it.
+  for (let i = id + 1; i < id + 400; i++) {
+    const t = textSays(i);
+    if (t && /^#\d+$/.test(t.text) && Math.abs(t.pos[0] - name.pos[0]) < 6 && t.pos[1] > name.pos[1] && t.pos[1] - name.pos[1] < 60) {
+      return { name: name.text, number: t.text, below: Math.round(t.pos[1] - name.pos[1]) };
+    }
+  }
+  return { name: name.text, number: '' };
+}
+function* peopleStep(s) {
+  const model = sp.storage.worldModel;
+  const mine = model && Array.isArray(model.forms) ? model.forms[model.playerCharacterFormIdx] : null;
+  if (!mine || !mine.appearance || !mine.movement) { return { ok: false, note: 'the client holds no character of ours to stand people before' }; }
+  const pc = sp.Game.getPlayer();
+  const first = model.forms.length + 32; // past every place the server's next people get
+  const was = mine.thornswoodNear, facing = pc.getAngleZ();
+  const near = function (friend) {
+    const w = Object.assign({}, was && was.w);
+    PEOPLE.forEach(function (who) {
+      const known = friend && who.friend;
+      w[hex(who.refr)] = { n: known ? who.friend : 'Stranger', p: who.p, f: known ? 1 : 0, m: 0, h: 0, y: 0, s: 0 };
+    });
+    mine.thornswoodNear = { w: w, hideAll: 0, at: Date.now() };
+  };
+  const stand = function (turn) {
+    const a = (facing + turn) * Math.PI / 180;
+    PEOPLE.forEach(function (who, i) {
+      const move = JSON.parse(JSON.stringify(mine.movement));
+      move.pos = [pc.getPositionX() + PEOPLE_AHEAD * Math.sin(a) + who.side * Math.cos(a),
+        pc.getPositionY() + PEOPLE_AHEAD * Math.cos(a) - who.side * Math.sin(a), pc.getPositionZ()];
+      move.rot = [0, 0, (facing + turn + 180) % 360];
+      Object.assign(move, { runMode: 'Standing', isSneaking: false, isInJumpState: false, isWeapDrawn: false, isDead: false });
+      model.forms[first + i] = { idx: 0x7ffff000 + i, refrId: who.refr, movement: move, numMovementChanges: 0, numAppearanceChanges: 0, numChanges: 1,
+        isHostedByOther: true, appearance: Object.assign(JSON.parse(JSON.stringify(mine.appearance)), { name: 'Stranger' }) };
+    });
+  };
+  const away = function () { PEOPLE.forEach(function (who, i) { delete model.forms[first + i]; }); };
+  const right = function (friend) {
+    return PEOPLE.map(overHead).every(function (t, i) { return t.name === (friend && PEOPLE[i].friend || 'Stranger') && t.number === '#' + PEOPLE[i].p; });
+  };
+  const faults = [];
+  const look = function* (label, friend) {
+    const ok = !!(yield* until(function () { return right(friend); }, 5000));
+    const seen = PEOPLE.map(overHead);
+    write({ t: 'people', when: label, seen: seen, ok: ok });
+    yield* picture((s.name || 'people') + '-' + label);
+    if (!ok) { faults.push(label + ': ' + seen.map(function (t, i) { return JSON.stringify(t.name || 'no name') + ' with ' + (t.number || 'no number') + ' for #' + PEOPLE[i].p; }).join(', ')); }
+  };
+  try {
+    sp.Game.forceFirstPerson();
+    // A name shows only in sight, so the character turns until nothing is
+    // between it and the two.
+    let sight = false;
+    for (let turn = 0; turn < 360 && !sight; turn += 45) {
+      pc.setAngle(0, 0, (facing + turn) % 360);
+      stand(turn);
+      near(false);
+      sight = !!(yield* until(function () { return PEOPLE.map(overHead).every(function (t) { return t.name; }); }, 6000));
+      if (!sight) { away(); yield* pause(5); }
+    }
+    if (!sight) { return { ok: false, note: 'no name came over the two in any direction' }; }
+    yield* look('strangers', false);
+    PEOPLE.forEach(function (who, i) {
+      if (!who.friend) { return; }
+      const form = model.forms[first + i];
+      form.appearance = Object.assign({}, form.appearance, { name: who.friend });
+      form.numAppearanceChanges++;
+      form.numChanges++;
+    });
+    near(true);
+    yield* look('friend', true);
+    return { ok: !faults.length, note: faults.length ? faults.join('; ') : 'a stranger and a friend each had their number under their name' };
+  } finally {
+    away();
+    mine.thornswoodNear = { w: (was && was.w) || {}, hideAll: (was && was.hideAll) || 0, at: Date.now() };
+  }
+}
+function* rounds(s, name) {
+  const n = Number(s.count) || 8, every = Number(s.every) || 4000;
+  for (let i = 1; i <= n; i++) {
+    yield* picture(name + '-' + i);
+    const from = Date.now();
+    while (Date.now() - from < every) { yield; }
+  }
+}
+function makerStart(s) {
+  if (s.do === 'racemenu') { return s.what === 'name' ? nameBox(s) : walkMenu(s); }
+  if (s.what === 'paints') { return paintsStep(s); }
+  if (s.what === 'people') { return peopleStep(s); }
+  return s.what === 'others' ? othersStep(s) : lookStep(s);
+}
+// Ends the work of a step that failed or ran out of time. What it changed is
+// put back by calls into the game, which only update may make.
+function makerStop() {
+  if (makerWork) { makerCut = makerWork; }
+  makerAsk = null; makerWork = null; makerDone = null; makerDoing = '';
+}
+function makerUpdate() {
+  if (makerCut) {
+    const cut = makerCut;
+    makerCut = null;
+    try { cut.return(); } catch (e) { log('could not put back what a look step changed:', e); }
+  }
+  if (!makerAsk || makerDone) { return; }
+  try {
+    if (!makerWork) { makerWork = makerStart(makerAsk); }
+    const at = makerWork.next();
+    if (at.done) { makerWork = null; makerDone = at.value; }
+  } catch (e) {
+    makerWork = null;
+    makerDone = { ok: false, note: (makerDoing ? makerDoing + ': ' : '') + 'threw: ' + e };
+  }
+}
+
 let lastUpdateAt = 0;
 const updateTimes = [];
 function updatesSince(t) {
@@ -868,6 +1454,7 @@ sp.on('update', function () {
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
     } catch (e) { faceTry = null; faceMove = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
   }
+  makerUpdate();
   try {
     const pc = sp.Game.getPlayer();
     if (pc && cell) {
@@ -1385,6 +1972,7 @@ function failTask() {
   cropAsk = null;
   cropRead = null;
   bonesAsk = null;
+  makerStop();
 }
 function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
@@ -1796,6 +2384,22 @@ sp.on('tick', function () {
         return;
       }
       if (late) { fail('the runner did not answer ' + s.do + ' in ' + limit + ' ms'); }
+      return;
+    }
+    case 'racemenu':
+    case 'look': {
+      if (!makerAsk) { makerAsk = Object.assign({}, s); makerDone = null; return; }
+      if (makerDone) {
+        const done = makerDone;
+        makerStop();
+        if (done.ok) { pass(done.note); } else { fail(done.note); }
+        return;
+      }
+      if (late) {
+        const doing = makerDoing;
+        makerStop();
+        fail('not done in ' + limit + ' ms' + (doing ? ', at ' + doing : '') + (now - lastUpdateAt > 5000 ? ': no update came for ' + (now - lastUpdateAt) + ' ms' : ''));
+      }
       return;
     }
     case 'end':

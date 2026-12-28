@@ -2,13 +2,13 @@
 
 The items the world hands out or a recipe asks for that nobody makes or gathers yet, a file for each item. [Check-Makers.js](../Check-Makers.js) works out from the content which items those are, and fails on one with no file here. What is written here is the part it cannot work out: which open issue will give the item a maker, and why.
 
-The file is named for the item's id, `<id>.<plugin>.json`, so the Werewolf Pelt, `fe6a9:Skyrim.esm`, is `fe6a9.Skyrim.esm.json`:
+The file is named for the item's id, `<id>.<plugin>.json`, so the Hagraven Claw, `6b689:Skyrim.esm`, is `6b689.Skyrim.esm.json`:
 
 ```json
 {
-  "name": "Werewolf Pelt",
-  "issue": "#4649",
-  "why": "an animal part no hunt gives yet"
+  "name": "Hagraven Claw",
+  "issue": "#10302",
+  "why": "the Wheel of Pain Amulet asks for one and nothing gives it yet"
 }
 ```
 
