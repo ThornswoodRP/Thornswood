@@ -449,7 +449,7 @@ yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.sto
   const giveUp = function (row) {
     m.show('skill-property', { property: [Object.assign({ mine: true, sleep: [] }, row)] });
     const had = m.lines.length;
-    const there = m.press('Give it up'), asked = m.box();
+    const there = m.press('Give It Up'), asked = m.box();
     const early = m.lines.length > had;
     if (asked) { m.answer(); }
     return { there: there, asked: asked, early: early, sent: m.lines.slice(had) };

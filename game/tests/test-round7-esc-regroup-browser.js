@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['theme','skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme','icons','skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -26,9 +26,9 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('ordinary character cannot see staff dungeons',!menu.availableTabs().some(t=>t.key==='staff-dungeons'||t.key==='staff-dungeon-builder'));
   function strangers() { return Array.from(root.querySelectorAll('button')).find(b=>/strangers/i.test(b.textContent)); }
   menu.openTab('online');strangers().click();
-  yes('Mute all strangers turns it on',strangers().textContent==='Mute all strangers'&&lines.pop()==='/mute strangers on');
+  yes('Mute all strangers turns it on',strangers().textContent==='Mute All Strangers'&&lines.pop()==='/mute strangers on');
   window.thornswoodParty.setData(Object.assign({},window.thornswoodParty.view(),{strangersOff:true}));strangers().click();
-  yes('and it is drawn again as Strangers muted, which turns it off',strangers().textContent==='Strangers muted'&&lines.pop()==='/mute strangers off');
+  yes('and it is drawn again as Strangers muted, which turns it off',strangers().textContent==='Strangers Muted'&&lines.pop()==='/mute strangers off');
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},dungeonStaff:true});
   yes('server-authorized dungeon staff sees grouped tab',menu.availableTabs().some(t=>t.key==='staff-dungeon-builder'&&t.group==='Staff'));
   menu.openTab('staff-dungeon-builder');
@@ -61,7 +61,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('World NPCs is a real Rules panel',menu.availableTabs().some(t=>t.key==='staff-npcs'&&t.group==='Staff')&&!!root.querySelector('[data-section=Rules]')&&root.textContent.includes('Fox'));
   typeIn('Health multiplier for fox',200);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
   yes('NPC save sends explicit revision and rule data',lines.some(line=>line.indexOf('/staffworld npcs save 7 animal:fox ')===0&&line.includes('"healthMultiplier":2')));
-  yes('who is protected stands beside them, not editable',root.textContent.includes('Protected, not editable')&&/Ferry Operator1/.test(root.textContent));
+  yes('who is protected stands beside them, not editable',root.textContent.includes('Protected, Not Editable')&&/Ferry Operator1/.test(root.textContent));
   menu.setStaffWorld({profile:41,tab:'spawns',allowed:false});yes('revoked World view removes World tabs but retains independently granted Rules',!menu.availableTabs().some(t=>t.key==='staff-spawns')&&menu.availableTabs().some(t=>t.key==='staff-npcs'));
   menu.setStaffWorld({profile:41,tab:'npcs',allowed:false});yes('revoked Rules removes NPC editor independently',!menu.availableTabs().some(t=>t.key==='staff-npcs'));
   skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},body:{survivalPaused:true,needs:{temp:{value:42,word:'Comfortable',band:'fine',costs:{staminaRateMult:-20},fills:[]}},on:[],hurt:{wounds:[{where:'Left leg',what:'Broken',treated:'',risk:0}],ills:[]}}}});
@@ -90,7 +90,7 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-section=Skills]');
   yes('the skill pages are the menu\'s own, with no panel inside it',!root.querySelector('.esc-embedded'));
   click('[data-tab=skill-class]');
-  Array.from(root.querySelectorAll('button')).find(function(b){return /^Change class/.test(b.textContent);}).click();
+  Array.from(root.querySelectorAll('button')).find(function(b){return /^Change Class/.test(b.textContent);}).click();
   yes('changing class says what goes before anything is sent',!!root.querySelector('.menu-leave')&&!lines.some(function(l){return l.indexOf('/pick changeclass')===0;}));
   Array.from(root.querySelectorAll('.menu-leave button')).find(function(b){return b.textContent.indexOf('Hunter')===0;}).click();
   click('.menu-leave .primary');
@@ -106,7 +106,7 @@ const expression = C.readText + ';(' + (function (sources) {
   function inRow(name,words) { return Array.from(row(name).querySelectorAll('button')).find(function (b) {return b.textContent.indexOf(words)===0;}); }
   function pressIn(name,words) { var b=inRow(name,words); if (!b) throw Error('no '+words+' for '+name+': '+row(name).textContent); b.click(); }
   yes('only somebody in reach can be traded with',!inRow('Stranger','Trade') && !!inRow('Bjorn','Trade'));
-  Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent==='Near me';}).click();
+  Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent==='Near Me';}).click();
   yes('and Near me leaves the others out',!row('Stranger') && !!row('Bjorn'));
   pressIn('Bjorn','More');
   Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent==='Report';}).click();
@@ -145,7 +145,7 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setOffice(null);
   yes('and it goes with the staff role',!root.querySelector('[data-tab=boards]'));
   click('[data-group=Office]');
-  yes('groups are out of personal journals',root.textContent.includes('New group') && !root.querySelector('#ts-journal'));
+  yes('groups are out of personal journals',root.textContent.includes('New Group') && !root.querySelector('#ts-journal'));
   window.thornswoodJournal.setData(null);menu.setGroups({profile:41,rows:[],can:{},at:2});
   yes('Office is removed when its grant is removed',!root.querySelector('[data-group=Office]'));
 
@@ -162,8 +162,8 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('saved look controls update the actual menu',is('--width')==='1000px' && is('--size')==='15px' &&
     is('--acc')===window.thornswoodTheme.THEMES.find(function(t){return t.id===1;}).values.acc,[is('--width'),is('--size'),is('--acc'),window.thornswoodTheme.THEMES.find(function(t){return t.id===1;}).values.acc]);
   click('#ts-settings [data-what=panels]');
-  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-what=MenuTab_identity_1]').textContent === 'not set' &&
-    root.querySelector('#ts-settings [data-what=MenuTab_identity_2]').textContent === 'not set');
+  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-what=MenuTab_identity_1]').textContent === 'Not set' &&
+    root.querySelector('#ts-settings [data-what=MenuTab_identity_2]').textContent === 'Not set');
   yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-what=MenuTab_gameplay_1]'));
   click('#ts-settings [data-what=MenuTab_identity_2]');
   document.dispatchEvent(new MouseEvent('mousedown',{button:1,cancelable:true}));
@@ -196,18 +196,18 @@ const expression = C.readText + ';(' + (function (sources) {
   function choose(list,words) { var b=root.querySelector('[aria-label="'+list+'"]');b.click();Array.from(b.closest('.choice').querySelectorAll('button')).find(function(x){return x!==b&&x.textContent.trim()===words;}).click(); }
   function pressed(words) { return Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent===words;}); }
   events(false,eventRow);
-  pressed('Sign up').click();
+  pressed('Sign Up').click();
   yes('event signup sends the exact event identity and revision',lines.includes('/event-v1 '+JSON.stringify(['signup',eventRow.id,2])));
-  yes('nobody without Events in a group is offered a new one',!pressed('New event'));
+  yes('nobody without Events in a group is offered a new one',!pressed('New Event'));
   menu.setEvents({profile:41,staff:false,hosts:[{key:'book:a',name:'The Bee'},{key:'book:b',name:'The Wasp'}],error:'',rows:[eventRow]});
-  pressed('New event').click();
+  pressed('New Event').click();
   [['Name','Archery'],['Where','The market'],['What','Bring a bow.'],['Gold each','50'],['Places','4']].forEach(function (f) {
     var box=root.querySelector('[aria-label="'+f[0]+'"]');box.value=f[1];box.dispatchEvent(new Event('input'));
   });
   var host=root.querySelector('select[aria-label=By]');host.value='book:b';host.dispatchEvent(new Event('change'));
-  pressed('Only the group').click();
+  pressed('Only the Group').click();
   yes('the form says what leaves the pack',/200 gold/.test(root.querySelector('[data-total]').textContent));
-  pressed('Send to staff').click();
+  pressed('Send to Staff').click();
   var made=JSON.parse((lines.filter(function (l) {return l.indexOf('/event-v1 ["create"')===0;}).pop()||'/event-v1 [0,{}]').slice(10))[1];
   yes('a new event names its group, who sees it, the gold and the places',made.group==='book:b'&&made.only===true&&made.staff===false&&made.title==='Archery'&&made.gold===50&&made.places===4&&made.until>made.when);
   events(true,Object.assign({},eventRow,{state:'pending',members:[],mayApprove:false}));menu.openTab('staff-events');
@@ -217,9 +217,9 @@ const expression = C.readText + ';(' + (function (sources) {
   events(true,Object.assign({},eventRow,{gold:25,when:Date.now()-1000,members:[{pid:43,name:'Bjorn',came:false,place:0}]}));
   pressed('Running, 1').click();
   yes('a running event shows staff who signed up',root.textContent.includes('Bjorn #43'));
-  pressed('Give the rewards').click();
+  pressed('Give the Rewards').click();
   root.querySelector('input[aria-label="Bjorn came"]').click();
-  pressed('Give the rewards').click();
+  pressed('Give the Rewards').click();
   yes('nothing is paid before the question is answered',!lines.some(function (l) {return l.indexOf('/event-v1 ["reward"')===0;}));
   root.querySelector('.menu-leave .primary').click();
   yes('the rewards go to the people ticked and nobody else',lines.includes('/event-v1 '+JSON.stringify(['reward',eventRow.id,2,[[43,0]]])));
@@ -229,7 +229,7 @@ const expression = C.readText + ';(' + (function (sources) {
   var basePage={revision:1,error:'',fields:[{key:'health',label:'Health',min:1,max:10000},{key:'healRate',label:'Health regeneration',min:0,max:100}],global:{health:120},races:[{desc:'13746:Skyrim.esm',name:'Nord',original:{health:100,healRate:.7},value:{health:130,healRate:.7},overrides:{health:130}}]};
   menu.setData({at:12,tabs:baseTabs,playerBase:basePage});menu.openTab('player-base');
   var baseHealth=root.querySelector('input[aria-label=Health]');
-  yes('Base stats reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('needs a newer server'));
+  yes('Base stats reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('Needs a newer server'));
   baseHealth.value='150';baseHealth.dispatchEvent(new Event('input'));
   choose('Race','Nord');
   yes('per-race scope retains its independent current and default values',root.querySelector('input[aria-label=Health]').value==='130'&&root.textContent.includes('100'));
@@ -241,7 +241,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('server receipt clears the submitted draft',root.textContent.includes('Saved')&&!root.textContent.includes('2 unsaved'));
   menu.setData({at:14,tabs:[],playerBase:null});
   yes('Base stats role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label=Race]'));
-  var fareTabs=[{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}];
+  var fareTabs=[{key:'fee-rules',label:'Fares and Fees',ready:true,via:'fees'}];
   var feeRules={fares:[{key:'ferry',amount:10,shares:[33,33,34]}],boards:[{hold:'windhelm',name:'Windhelm',rows:[{kind:'notice',amount:20,deleted:50}]}]};
   menu.setData({at:15,tabs:fareTabs,feeRules:feeRules});menu.openTab('fee-rules');
   var price=root.querySelector('input[aria-label="Ferry, gold"]');price.value='15';price.dispatchEvent(new Event('input'));
@@ -266,7 +266,7 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-rule-page=Farming]');
   set('farm.seedAgain','3');
   yes('changing subpages preserves other unsaved work values',root.textContent.includes('2 unsaved'));
-  button('Reset to defaults').click();
+  button('Reset to Defaults').click();
   yes('reset only restores the displayed work group',rule('farm.seedAgain').value==='2'&&root.textContent.includes('1 unsaved'));
   button('Save').click();
   yes('subpage save uses the real scope and revision',lines.includes('/menustaff save craftwork craft 2 mine.deposit=15'));
@@ -276,13 +276,13 @@ const expression = C.readText + ';(' + (function (sources) {
   var combatTabs=[{key:'equipment',label:'Weapon damage',ready:false,via:'panel'},{key:'spellDamage',label:'Spell damage',ready:false,via:'panel'},{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}];
   menu.setData({tabs:combatTabs,session:'combat',revision:1,at:14,pages:{},combatRules:{revision:4,fields:[{key:'playerToNpc',label:'Character to NPC damage',value:100,def:100}]}});
   menu.openTab('combat-rules');
-  yes('whole server combat appears under the Combat group',!!root.querySelector('[data-rule-page="Whole server"]'));
+  yes('whole server combat appears under the Combat group',!!root.querySelector('[data-rule-page="Whole Server"]'));
   var combatNumber=root.querySelector('input[aria-label="Character to NPC damage, percent"]');
   combatNumber.value='80';combatNumber.dispatchEvent(new Event('input'));
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
   yes('whole server settings send the correct revision and edited factor',lines.includes('/menustaff combatrules 4 '+encodeURIComponent(JSON.stringify({playerToNpc:80}))));
   menu.setData({tabs:combatTabs.slice(0,2),at:15,pages:{}});menu.openTab('equipment');
-  yes('unsupported engine hides whole server controls',!root.querySelector('[data-rule-page="Whole server"]'));
+  yes('unsupported engine hides whole server controls',!root.querySelector('[data-rule-page="Whole Server"]'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

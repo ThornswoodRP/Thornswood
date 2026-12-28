@@ -306,6 +306,40 @@ namespace Thornswood
             }
         }
 
+        /// <summary>
+        /// Whether Velopack's entry for this app is another install's (#10708).
+        /// Velopack names its entry by the app id alone, which every
+        /// Thornswood launcher shares, and its uninstall deletes that name
+        /// without reading whose it is.
+        /// </summary>
+        public static bool VelopackEntryIsAnothers(string appId, string updateExe)
+        {
+            return EntryIsAnothers(Registry.CurrentUser, Root + "\\" + appId, updateExe);
+        }
+
+        /// <summary>
+        /// True when the entry at keyPath is there and its uninstall is a
+        /// program outside updateExe's folder. Not when that program is gone
+        /// from a drive that is there (Gone), which is what a moved install
+        /// leaves. An entry that names no program is not this install's.
+        /// Apart from VelopackEntryIsAnothers so a test can point it at a
+        /// scratch key.
+        /// </summary>
+        public static bool EntryIsAnothers(RegistryKey hive, string keyPath, string updateExe)
+        {
+            using (RegistryKey k = hive.OpenSubKey(keyPath))
+            {
+                if (k == null) return false;
+                string un = (k.GetValue("UninstallString") as string ?? "").Trim();
+                int end = un.StartsWith("\"", StringComparison.Ordinal) ? un.IndexOf('"', 1) : -1;
+                string program = end > 1 ? un.Substring(1, end - 1) : "";
+                if (!Path.IsPathFullyQualified(program)) return true;
+                string mine = Path.GetDirectoryName(Path.GetFullPath(updateExe)).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+                if (Path.GetFullPath(program).StartsWith(mine, StringComparison.OrdinalIgnoreCase)) return false;
+                return !Gone(program, FolderMayExist);
+            }
+        }
+
         /// <summary>Takes the entry out. Called on the way through an uninstall. True when there was one and it went, for the uninstall's last message (#5271).</summary>
         public static bool Forget()
         {

@@ -239,7 +239,7 @@
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 
@@ -7910,7 +7910,7 @@
       roomStations.roomCabbage = roomStation('bcf48:Skyrim.esm', 'cabbage', 448, 2304);
       roomStations.roomPotato = roomStation('bcf47:Skyrim.esm', 'potato', 448, 1792);
       roomStations.roomGourd = roomStation('be3e6:Skyrim.esm', 'gourd', 832, 1792);
-      roomStations.roomCarrot = roomStation('2493d:JKs Skyrim.esp', 'carrot', 832, 2352);
+      roomStations.roomCarrot = roomStation("1503ff:JK's Whiterun's Outskirts.esp", 'carrot', 832, 2352);
       roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
       roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
       roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);
@@ -11518,7 +11518,10 @@
 
   /*
     THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
-    them (steps.claimRules), and gone from the next release:
+    them, and gone from the next release. Its mark is steps.tierRooms, so it
+    runs once more where steps.claimRules stands: that build ran it before
+    Dawnstar Sanctuary and the Shrine of Mehrunes Dagon were dungeons, and
+    storage in those was still claimed (#10371):
       - a claim on a place nobody may hold ends, its doors unlock, and rent
         owed on it stays owed;
       - a chest claimed in a dungeon ends. One that was somebody's until now
@@ -11533,7 +11536,7 @@
     lapses or is evicted, as a palace's claim did (#5969).
   */
   function claimRulesOnce() {
-    if (steps.claimRules) { return; }
+    if (steps.tierRooms) { return; }
     var ended = [];
     Object.keys(claims).forEach(function (b) {
       if (!nobodysPlace(b)) { return; }
@@ -11553,8 +11556,8 @@
       turnLock(desc, false);
     });
     Object.keys(claims).forEach(houseTakesStorage);
-    steps.claimRules = Date.now();
-    if (!save(true)) { delete steps.claimRules; return; }
+    steps.tierRooms = Date.now();
+    if (!save(true)) { delete steps.tierRooms; return; }
     ended.forEach(claimEnded);
     pushAll();
   }
@@ -12241,6 +12244,10 @@
     the claim it was, so its deed and keys fit again, once the city is free
     and nobody else holds it.
 
+    A CHARACTER DEAD FOR GOOD leaves what they had by the same book (see WHAT
+    A CHARACTER DEAD FOR GOOD LEAVES), with their rows under the event 'death'
+    and lostBook.dead saying whose has been seen to.
+
     A group's coffer is the group's, not its owner's, so it stays where it is
     behind its own lock. Furniture somebody set down stays in the building,
     as it does when any claim ends, and is theirs again with the building.
@@ -12250,14 +12257,17 @@
   catch (e) { /* made by an earlier load. harmless. */ }
 
   function loadLost() {
-    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, rows: [] };
+    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, dead: {}, rows: [] };
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) { return out; }
     out.seq = Number.isSafeInteger(raw.seq) && raw.seq > 0 ? raw.seq : 0;
     Object.keys(raw.falls || {}).forEach(function (k) {
       if (/^[a-z0-9-]{1,32}$/.test(k) && /^[0-9a-f]{16}$/.test(String(raw.falls[k]))) { out.falls[k] = String(raw.falls[k]); }
     });
+    Object.keys(raw.dead || {}).forEach(function (k) {
+      if (/^[1-9][0-9]{0,15}$/.test(k) && raw.dead[k] && Number(raw.dead[k].at) > 0) { out.dead[k] = raw.dead[k]; }
+    });
     raw.rows.forEach(function (r) {
-      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
+      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm', 'pack'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
         plog('a row of what a fallen city took would not read and is left out:', r && r.n);
         return;
       }
@@ -12420,7 +12430,7 @@
         var f = farming && farming.farmOf ? farming.farmOf(r.by) : null, here = f && f.cell === r.claim.cell && f.pos[0] === r.claim.x && f.pos[1] === r.claim.y;
         if (farming && (!here || farming.giveUp(r.by).saved)) { r.ended = true; changed = true; }
       }
-      if (!r.told) { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
+      if (!r.told && r.kind !== 'pack') { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
     });
     Object.keys(tell).forEach(function (key) {
       var rows = tell[key], notice = lostNotice(rows);
@@ -12441,11 +12451,151 @@
         rows.filter(function (r) { return r.unread; }).map(function (r) { return '\n\nNot every chest in ' + r.label + ' could be read, and one that could not was left as it was. Tell staff, who can look.'; }).join('') };
   }
 
-  /* For staff: everything a fallen city took, newest first. */
+  /*
+    WHAT A CHARACTER DEAD FOR GOOD LEAVES (#10494). Patrick, 27 Dec 2026, C on
+    q-10494-falk-8-belongings: "The pack stays where they fell, and the house
+    is free at once, with everything in it for whoever comes first." Every
+    character dead for good, wherever and however.
+
+    The Soul Cairn block (soul-cairn.ts) calls these from its tick, before it
+    takes anybody there: deathTakes for each dead profile, deathReturns for
+    one an admin brought back. lostBook.dead[profile] is { at, n, ref, cell,
+    pos, packed } once their claims have ended: ref is the knapsack their pack
+    goes into, and packed is said when it is in it.
+
+    Their buildings, storage and farm end in the write that puts them on the
+    book, chests and all left as they are. A faction's base is the faction's
+    and stays, and passes to its next Leader. The pack goes into a knapsack
+    standing where they fell, open to anybody: the engine sets both packs in
+    one call and saves them together, and DEAD_MARK goes on the character in
+    the same turn, so a start after a stop knows from the character itself
+    whether the pack has left it.
+
+    Brought back, they get what is still in the knapsack, and each claim that
+    nobody else has made since.
+  */
+  var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
+  try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by an earlier load. harmless. */ }
+
+  function characterOf(pid) {
+    try { return (mp.getActorsByProfileId(pid) || [])[0] || 0; }
+    catch (e) { plog('could not find the character of profile', pid + ':', e); return 0; }
+  }
+  /*
+    The rule began on a server that had dead characters already: whoever was
+    dead before it keeps what they have. Once, and only from a list that has
+    been read.
+  */
+  function deadBefore(pids) {
+    if (steps.deadLeave) { return true; }
+    steps.deadLeave = Date.now();
+    pids.forEach(function (pid) { lostBook.dead[pid] = { at: steps.deadLeave, packed: true, before: true }; });
+    if (save(true)) { return true; }
+    delete steps.deadLeave;
+    lostBook.dead = {};
+    return false;
+  }
+  function deathTakes(pid, where) {
+    pid = Number(pid);
+    if (!lostBook.dead[pid] && !deathClaims(pid, where)) { return false; }
+    return lostBook.dead[pid].packed === true || deathPack(pid);
+  }
+  function deathClaims(pid, where) {
+    var actor = characterOf(pid), now = Date.now(), before = { claims: claims, storage: storage, arrears: arrears, lostBook: lostBook };
+    if (!actor || !where) { return false; }
+    var who = personName(actor), rows = [];
+    var held = heldInside(function () { return true; }).filter(function (h) { return Number(h.claim.by) === pid && !h.claim.faction; });
+    var draft = JSON.parse(JSON.stringify(before));
+    held.forEach(function (h) {
+      rows.push({ n: ++draft.lostBook.seq, event: 'death', name: '', at: now, by: pid, who: who, kind: h.kind, id: h.id, label: h.label,
+                  claim: JSON.parse(JSON.stringify(h.claim)), chests: [], told: true });
+    });
+    draft.lostBook.rows = draft.lostBook.rows.concat(rows);
+    draft.lostBook.dead[pid] = { at: now, n: ++draft.lostBook.seq, cell: where.desc, pos: where.pos.slice(), ref: 0, packed: false };
+    claims = draft.claims; storage = draft.storage; arrears = draft.arrears; lostBook = draft.lostBook;
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { keepOwed(r.id, claims[r.id], now); delete claims[r.id]; }
+      if (r.kind === 'storage') { delete storage[r.id]; }
+    });
+    if (!save(true)) {
+      claims = before.claims; storage = before.storage; arrears = before.arrears; lostBook = before.lostBook;
+      return false;
+    }
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { claimEnded(r.id); }
+      if (r.kind === 'storage') { turnLock(r.id, false); }
+    });
+    plog(who, 'is dead for good:', rows.length, 'claim(s) are free');
+    finishTaking();
+    pushAll();
+    return true;
+  }
+  function deathPack(pid) {
+    var d = lostBook.dead[pid], actor = characterOf(pid), entries, base, before;
+    if (!actor) { return false; }
+    try {
+      if (Number(mp.get(actor, DEAD_MARK) || 0) >= d.n) { return packLeft(pid, d); }
+      entries = lyingIn(actor);
+      if (!entries) { return false; }
+      if (!entries.length) { return packLeft(pid, d); }
+      if (!refStands(d.ref, KNAPSACK, d.cell)) {
+        base = placedBase(KNAPSACK);
+        if (!base) { plog('the knapsack for what the dead carry is not in the load order'); return false; }
+        before = d.ref;
+        d.ref = mp.place(base) >>> 0;
+        mp.set(d.ref, 'locationalData', { cellOrWorldDesc: d.cell, pos: d.pos.slice(), rot: [0, 0, 0] });
+        // The knapsack is on the book before anything is in it.
+        if (!save(true)) { refCall('Delete', d.ref, []); d.ref = before; return false; }
+      }
+      entries.forEach(function (e) { delete e.worn; delete e.wornLeft; });
+      if (mp.setInventoriesTogether(actor, { entries: [] }, d.ref, { entries: entries }) !== true) { return false; }
+      mp.set(actor, DEAD_MARK, d.n);
+    } catch (e) { plog('what profile', pid, 'carried could not be left where they fell:', e); return false; }
+    lostBook.rows.push({ n: d.n, event: 'death', name: '', at: d.at, by: pid, who: personName(actor), kind: 'pack', id: String(pid), label: 'What they carried',
+      claim: { cell: d.cell }, told: true, chests: [{ desc: '', name: 'Knapsack', done: true, items: entries.map(function (e) { return { name: itemName(e), count: Number(e.count) }; }) }] });
+    plog('what profile', pid, 'carried lies where they fell, in', d.ref.toString(16));
+    return packLeft(pid, d);
+  }
+  function packLeft(pid, d) {
+    d.packed = true;
+    if (save(true)) { return true; }
+    d.packed = false;
+    lostBook.rows = lostBook.rows.filter(function (r) { return r.n !== d.n; });
+    return false;
+  }
+  function deathReturns(pid) {
+    pid = Number(pid);
+    var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
+    if (!d) { return true; }
+    if (!actor) { return false; }
+    if (!d.before && refStands(d.ref, KNAPSACK, d.cell)) {
+      try {
+        left = lyingIn(d.ref); mine = lyingIn(actor);
+        if (!left || !mine) { return false; }
+        if (left.length && mp.setInventoriesTogether(d.ref, { entries: [] }, actor, { entries: mine.concat(left) }) !== true) { return false; }
+        refCall('Delete', d.ref, []);
+      } catch (e) { plog('what profile', pid, 'left could not be given back:', e); return false; }
+    }
+    var back = [], gone = [];
+    delete lostBook.dead[pid];
+    if (!save(true)) { lostBook.dead[pid] = d; return false; }
+    lostBook.rows.forEach(function (r) {
+      if (r.event !== 'death' || r.by !== pid || r.returned || r.kind === 'pack' || r.at < d.at) { return; }
+      (staffReturnLost(String(r.n), me).ok ? back : gone).push(r.label);
+    });
+    plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
+    if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
+    return true;
+  }
+  function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
+  function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
+
+  /* For staff: everything a fallen city took or the dead left, newest first. */
   function staffLost() {
     return lostBook.rows.map(function (r) {
       var things = r.chests.reduce(function (n, c) { return n + c.items.reduce(function (m, i) { return m + i.count; }, 0); }, 0);
-      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
+      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, died: r.event === 'death', hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
                at: r.at, things: things, unread: r.unread === true, given: r.given || null, returned: r.returned || null };
     }).reverse();
   }
@@ -12455,6 +12605,7 @@
   function staffGiveLost(id, me) {
     var r = lostRow(id), key = r && String(r.by), had = r && owing[key] ? owing[key].slice() : null;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
+    if (r.event === 'death') { return { ok: false, said: 'It lies where they fell, for whoever finds it.' }; }
     if (r.given) { return { ok: false, said: 'Those were given back already, by ' + r.given.name + '.' }; }
     var all = r.chests.reduce(function (out, c) { return out.concat(c.entries || []); }, []);
     if (!all.length) { return { ok: false, said: 'Nothing was in it.' }; }
@@ -12475,21 +12626,30 @@
     }
     return { ok: true, said: 'It goes into ' + r.who + '\'s pack' + (onlineActorOf(r.by) ? ' now.' : ' when they are next in the world.'), who: r.by, whoName: r.who, note: 'what was in ' + r.label };
   }
+  function farmBack(r, me, now) {
+    var farm = g.__thornswoodFarming, why = farm && farm.restore ? farm.restore(r.by, r.who, r.claim) : 'Farming is not running on this server.';
+    if (why) { return { ok: false, said: why }; }
+    r.returned = { at: now, by: me.pid, name: me.name };
+    if (!save(true)) { delete r.returned; plog('the farm of profile', r.by, 'went back, and the register could not say so'); }
+    tellPid(r.by, 'Your farm is yours again.');
+    return { ok: true, said: 'The farm is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: 'the farm' };
+  }
   /* The place goes back as the claim it was: its deed and keys fit again. */
   function staffReturnLost(id, me) {
     var r = lostRow(id), now = Date.now(), c, taken;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
     if (r.returned) { return { ok: false, said: 'It was given back already, by ' + r.returned.name + '.' }; }
-    if (r.kind === 'farm') { return { ok: false, said: 'They can claim the farm again at one of its crops.' }; }
-    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : null);
+    if (r.kind === 'pack' || lostBook.dead[r.by]) { return { ok: false, said: 'Their character is dead for good. An admin undoes that, and what nobody has claimed since goes back with it.' }; }
+    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : r.kind === 'farm' ? [r.claim.x, r.claim.y, 0] : null);
     if (shut) { return { ok: false, said: shut }; }
+    if (r.kind === 'farm') { return farmBack(r, me, now); }
     taken = r.kind === 'property' ? holderOf(r.id) : storageHolder(r.id) || holderOf(r.claim.cell);
     if (taken) { return { ok: false, said: taken.name + ' holds it now.' }; }
     if (r.kind === 'storage' && storageHeldBy(r.by).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: r.who + ' has storage already.' }; }
     c = Object.assign({}, JSON.parse(JSON.stringify(r.claim)), { touched: now });
     if (r.kind === 'property') {
-      // Staff gave it, so it is not the one property they claim themselves.
-      c.granted = { by: me.pid, name: me.name, at: now };
+      // Staff gave it, so it is not the one property they claim themselves. An undone death leaves it as it was.
+      if (me.pid) { c.granted = { by: me.pid, name: me.name, at: now }; }
       c.upkeep = { until: now + UPKEEP_WEEK_MS };
       if (c.rent) { c.rent.owed = 0; c.rent.since = now; }
       claims[r.id] = c;
@@ -12502,7 +12662,7 @@
     }
     if (r.kind === 'property') { hallMoved(r.id); } else { turnLock(r.id, true); }
     pushAll();
-    tellPid(r.by, 'Staff gave you back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
+    tellPid(r.by, 'You have back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
     return { ok: true, said: r.label + ' is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: r.label };
   }
 
@@ -13162,6 +13322,7 @@
     // What they had in a city that fell (#10494) has nobody to go back to.
     var lostLeft = lostBook.rows.filter(function (r) { return !mine(r.by); });
     if (lostLeft.length !== lostBook.rows.length) { c.lost = lostBook.rows.length - lostLeft.length; lostBook.rows = lostLeft; reg = true; }
+    Object.keys(lostBook.dead).forEach(function (pid) { if (mine(pid)) { delete lostBook.dead[pid]; reg = true; } });
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
       if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
@@ -13274,6 +13435,8 @@
     storage: function () { return storage; }, storageHouse: storageHouse,
     emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
+    // And what the dead for good leave, for the Soul Cairn block.
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
     eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,

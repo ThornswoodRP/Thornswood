@@ -33,6 +33,10 @@
                           puts the stylesheet and the frame on the page, once:
                           both closes and a click beside the box call close.
                           Gives back the root
+      sheet(attrs, html, over)
+                          a page laid over the panel, attrs its own (its class
+                          has sheet in it) and over the layer's
+      ringed(host)        the thorns round the one in host, once it is drawn
       esc(text)           for text and for double-quoted attributes
       meter(share, kind)  a bar, share 0 to 1; kind 'lo' red, 'hi' green
       until(ms, shape)    a time that counts down in place: 'dhms' for days,
@@ -133,10 +137,12 @@
     ['.meter', 'display:inline-block;width:80px;height:6px;border-radius:9px;background:var(--track);overflow:hidden;vertical-align:middle;margin-right:6px'],
     ['.meter i', 'display:block;height:100%;background:var(--fill)'],
     ['.meter i.lo', 'background:var(--fillbad)'], ['.meter i.hi', 'background:var(--fillgood)'],
-    // A page laid over the panel, inside it: .over holds one .sheet.
-    ['.over', 'position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:18px;border-radius:inherit;background:var(--over)'],
-    ['.sheet', 'display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;max-height:100%;overflow:auto;padding:16px 18px;' +
-      'background:var(--sheet);border:1px solid var(--accline);border-radius:calc(var(--round) + 4px)'],
+    // A page laid over the panel, inside it: .over holds one .ring, and that one .sheet (sheet() below).
+    // The sheet scrolls, so the thorns are on the ring round it and not on the sheet.
+    ['.over', 'position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:28px;border-radius:inherit;background:var(--over)'],
+    ['.ring', 'position:relative;display:flex;flex-direction:column;max-width:100%;max-height:100%;border-radius:calc(var(--round) + 4px);box-shadow:0 18px 50px rgba(0,0,0,.6)'],
+    ['.sheet', 'display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;min-height:0;overflow:auto;padding:22px 24px;' +
+      'background:var(--sheet);border-radius:inherit'],
     ['::-webkit-scrollbar', 'width:10px;height:10px'],
     ['::-webkit-scrollbar-track', 'background:rgba(0,0,0,.25)'],
     ['::-webkit-scrollbar-thumb', 'background:var(--accline);border:2px solid transparent;background-clip:padding-box;border-radius:6px'],
@@ -159,13 +165,21 @@
   }
 
   function frame(id, title) {
-    return '<div class="panel"><div class="ph"><h2 id="' + id + '-title">' + esc(title) + '</h2>' +
+    return '<div class="panel"><div class="ph"><h2 id="' + id + '-title">' + esc(window.thornswoodTheme.title(title)) + '</h2>' +
       '<span class="sub" id="' + id + '-sub"></span><span class="sp"></span><span class="row" id="' + id + '-extra"></span></div>' +
       '<div class="pb body" id="' + id + '-body"></div>' +
       '<div class="pf foot"><span class="dim" id="' + id + '-count"></span><span class="sp"></span><span class="row" id="' + id + '-acts"></span>' +
       '<button class="btn" type="button" data-shut="foot" id="' + id + '-close">Close</button></div>' +
       // Last in the page, so opening a panel puts the keyboard on its first real control and not on this.
       '<button class="x" type="button" data-shut="x" aria-label="Close">&#x2715;</button></div>';
+  }
+
+  function sheet(attrs, inside, over) {
+    return '<div class="over"' + (over || '') + '><div class="ring"><div ' + attrs + '>' + inside + '</div></div></div>';
+  }
+  function ringed(host) {
+    var ring = host && host.querySelector('.ring');
+    if (ring && window.thornswoodThorns) { window.thornswoodThorns.put(ring, { size: 0.42, foot: false }); }
   }
 
   function mount(id, title, sheet, close) {
@@ -235,5 +249,5 @@
     return function () { clearInterval(timer); };
   }
 
-  window.thornswoodKit = { css: css, frame: frame, mount: mount, esc: esc, meter: meter, until: until, untilBar: untilBar, time: time, live: live, VARS: VARS };
+  window.thornswoodKit = { css: css, frame: frame, mount: mount, sheet: sheet, ringed: ringed, esc: esc, meter: meter, until: until, untilBar: untilBar, time: time, live: live, VARS: VARS };
 })();

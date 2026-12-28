@@ -57,6 +57,9 @@
     eat       MpActor::OnEquip: an ALCH or INGR record in the pack fires
               onEatItem, which alone may set eatItemScale (EatItemScaleBinding);
               then one leaves the pack whatever the handler answered.
+    poison    ActionListener::OnPoisonWeapon: a poison in the pack put on the
+              weapon in hand. The bottle leaves the pack, the poison goes on
+              the weapon, then onWeaponPoisoned, whose answer changes nothing.
     read      MpActor::OnEquip of a book in the pack: onReadBook, then, unless
               it answered false, a spell tome teaches its spell and is spent
               (ReadBookEvent::OnFireSuccess).
@@ -2017,6 +2020,22 @@ function world(opts) {
     return { sent: true, allowed: allowed, scale: scale, taken: taken };
   };
   /*
+    A poison put on the weapon in hand (ActionListener::OnPoisonWeapon,
+    #10529): the bottle has to be in the pack and the weapon worn with no
+    poison on it. One bottle leaves the pack, the poison is on the weapon, and
+    onWeaponPoisoned says so afterwards.
+  */
+  w.poison = function (actorId, poisonId, weaponId) {
+    actorId = actorId >>> 0; poisonId = poisonId >>> 0; weaponId = weaponId >>> 0;
+    if (w.count(actorId, poisonId) < 1) { return { sent: false, why: 'not in the pack' }; }
+    const blade = store.get(actorId).inventory.entries.find(function (e) { return e.baseId === weaponId && (e.worn || e.wornLeft) && !e.poisonId; });
+    if (!blade) { return { sent: false, why: 'no such weapon in hand without a poison' }; }
+    moveItems(actorId, 0, poisonId, 1, '');
+    blade.poisonId = poisonId; blade.poisonCount = 1;
+    fire('onWeaponPoisoned', [actorId, poisonId, weaponId]);
+    return { sent: true };
+  };
+  /*
     A book read (MpActor::OnEquip, ReadBook): only one in the pack is read.
     onReadBook goes first; false keeps the book and the spell (the client is
     told to RemoveSpell, OnFireBlocked). Otherwise, for a book whose DATA
@@ -2100,7 +2119,7 @@ function world(opts) {
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
     abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
     onBlow what lands (BlowEvent, #10530) and writes health in the same call.
-    opts: { power, sneak, bash, blocked, perfect, spell, stamina, damage, stopped } with damage
+    opts: { power, sneak, bash, blocked, perfect, spell, gallop, stamina, damage, stopped } with damage
     and stopped (what a block kept off) in health points. A source of 0 is a
     fist or a claw.
   */
@@ -2120,7 +2139,7 @@ function world(opts) {
       health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
       stamina: opts.stamina === undefined ? 100 : opts.stamina,
       power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked,
-      perfect: !!opts.perfect, spell: !!opts.spell
+      perfect: !!opts.perfect, spell: !!opts.spell, gallop: !!opts.gallop
     }]);
     const lands = openBlow.damage;
     openBlow = null;

@@ -14,6 +14,16 @@ into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
 
+## Contents
+
+- [Swimming](#swimming)
+- [Riding](#riding)
+- [What one point is worth](#what-one-point-is-worth)
+- [Combat, Magic and Stealth](#combat-magic-and-stealth)
+- [Where the points come from](#where-the-points-come-from)
+- [Changing a class or a profession](#changing-a-class-or-a-profession)
+- [Where this is](#where-this-is)
+
 ## Swimming
 
 Swim in heavy armour costs one skill point. Untrained characters take off
@@ -118,23 +128,38 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. Sixteen take points now. Dual wield and Mounted
-take none yet and say why: a point in Dual wield is attack speed with two
-weapons, which the game does not set yet, and Mounted waits for fighting
-from the saddle. A point in Backstab is a tenth
-more on every sneak attack, which the server counts in the hits it works
-out. A point in Conjuration makes a summon last a twentieth longer, which the
-server sets, since it makes every summon and sends it away when its time is
-up. A point in Alteration makes an Alteration spell that holds (one cast
-and let go, with an effect that lasts a time) hold a twentieth longer: your
-own game gives its effects the longer time, and the server tells everybody
-else's the same. Four of the eighteen perks are in the game:
-Riposte (the next hit within two seconds of a blocked one deals 30% more),
-Shield Wall, Juggernaut (a cuirass and only heavy pieces) and Assassin (a
-dagger sneak attack deals triple the game's own, so nine times a plain hit;
-Patrick, 22 December 2026). The other fourteen are on the page and marked
-as not in the game yet; a filled skill does not count its perk held until
-it is. #9823 tracks them.
+draws, with its words. All eighteen take points now. A point in
+Backstab is a tenth more on every sneak attack, one in Mounted a twentieth
+more on every weapon blow from the saddle, and the server counts both in the
+hits it works out. A point in Conjuration makes a summon last a twentieth
+longer, which the server sets, since it makes every summon and sends it away
+when its time is up. A point in Alteration makes an Alteration spell that
+holds (one cast and let go, with an effect that lasts a time) hold a
+twentieth longer: your own game gives its effects the longer time, and the
+server tells everybody else's the same. Twelve of the eighteen perks are in
+the game, all nine of Combat's, Locksmith, Light Fingers and Assassin. The
+other six are on the page and marked as not in the game yet; a filled skill
+does not count its perk held until it is. #9823 tracks them.
+
+| Perk | Exactly what it does |
+| --- | --- |
+| Riposte | The next hit within two seconds of a blocked one deals 30% more |
+| Cleave | A power attack with a two-handed weapon that lands also hits everybody else within its reach, up to a quarter turn to either side of where you face |
+| Deadeye | A shot from a fully drawn bow, or from a crossbow, deals 25% more |
+| Flurry | With a one-handed weapon in each hand, every fourth ordinary swing takes no stamina |
+| Shield Wall | Blocking stops arrows and bolts entirely |
+| Fleet Foot | In a light cuirass and no heavy piece, the weight of what you wear takes no speed. Clothing does not count |
+| Juggernaut | In a heavy cuirass and no light piece, 10% less damage taken |
+| Iron Fist | Every power attack with bare hands staggers, not one in three. A block still stops that, and so does anything too big to stagger |
+| Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
+| Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
+| Light Fingers | The window you pickpocket somebody in also shows the rings and necklaces they are wearing, and you can take one. Not a circlet, not a Daedric ring, and not off somebody who is down |
+| Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
+
+A point in Dual wield is both hands swinging a twentieth faster while each
+holds a one-handed weapon. Your own game swings them, by the values
+`WeaponSpeedMult` and `LeftWeaponSpeedMult`, and the server allows blows at
+that pace.
 
 ## Where the points come from
 
@@ -235,14 +260,17 @@ Skyrim.esm that nothing in the load order changes:
 | Perk | Game setting | The game's own | Held at |
 | --- | --- | --- | --- |
 | Windwalker, the fall | `fJumpFallHeightMult` | 0.1 | 0, so a fall comes to nothing |
+| Fleet Foot | `fMoveEncumEffect` and `fMoveEncumEffectNoWeapon` | what worn weight takes, with a weapon out and without | 0, so it takes nothing |
+| Locksmith | `fSweetSpotHard` and `fPartialPickHard` | 3.75 and 10 | an Advanced lock's, 7.5 and 14 |
 | Tireless, a sprint | `fSprintStaminaDrainMult` | 7 | half |
 | Tireless, a power attack | `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` | 20 and 1 | half of each |
 | Tireless, a plain swing | none, the front plugin takes it | 3 to 8 by the weapon | half |
 | Tireless, a shield bash | `fStaminaBashBase` and `fStaminaPowerBashBase` | 35 and 55 | half of each |
 
 The fall's settings are your own character's: everybody else's are the same
-names ending in NPC, so nobody else's fall changes. Tireless's have no
-second set, so an NPC your machine runs pays half for a sprint, a power
+names ending in NPC, so nobody else's fall changes. Fleet Foot's have no
+second set, so an NPC your machine moves is not slowed by its armour either.
+Tireless's have none, so an NPC your machine runs pays half for a sprint, a power
 attack and a bash too, which Patrick kept (12 Oct). Running costs nothing
 in this game. A plain swing takes 3 stamina with fists or a dagger, 4 with a
 sword, 5 with a war axe or a mace, 6 with a greatsword and 8 with a

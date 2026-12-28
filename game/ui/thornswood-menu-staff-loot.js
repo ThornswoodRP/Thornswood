@@ -61,7 +61,7 @@
     return [K.table(['Tier', 'Urn gold', 'Chest gold', 'End chest gold', 'End chest tome', 'End chest rare piece'], keys.map(function (t) {
       var row = d.tiers[t];
       return {on: t === on, pick: function () { me.typed = {}; me.set({tier: t}); }, cells: [t].concat(PILES.map(function (p) { return to(row[p[0]].gold); }),
-        [row.tomes ? percent(row.tome) + '%' : el('span', 'faint', 'none'), percent(row.rare) + '%'])};
+        [row.tomes ? percent(row.tome) + '%' : el('span', 'faint', 'None'), percent(row.rare) + '%'])};
     })), tierCard(on, d.tiers[on], me)];
   }
 

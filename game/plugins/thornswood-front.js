@@ -101,7 +101,7 @@
   T.settingsListeners = T.settingsListeners || [];
 
   const UI_PATH = 'Data/Platform/UI/index.html';
-  const OVERLAYS = ['thornswood-theme.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
+  const OVERLAYS = ['thornswood-theme.js', 'thornswood-icons.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
                     'thornswood-profession-guides.js', 'thornswood-skills.js', 'thornswood-party.js',
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
@@ -1121,7 +1121,6 @@
   }
   setMenuPhase(0);
   let menuAt = 0;
-  const loadedAt = Date.now();
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -1397,8 +1396,9 @@
       shows it when ShowAtStart is off.
     */
     if (menuPhase === 0) {
-      // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
-      if (now - loadedAt < 100) { return; }
+      // The plugin can start with a world already up. Its first update
+      // may follow this tick, so do not open the selector over that world.
+      if (!menuAgain && globalThis.__thornswoodInWorld) { setMenuPhase(9); return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
       try {
         sp.browser.setVisible(true);
@@ -1409,6 +1409,10 @@
         return;
       }
       setMenuPhase(1); menuAt = now; menuAsked = 0;
+      // The page can already be on screen. Give it focus and its first
+      // answer together, on the first tick that can take a pick (#7763).
+      T.claimFocus('select', true);
+      menuWatch(now, true);
       log('menu: showing the page and asking where it is');
       return;
     }
@@ -1478,6 +1482,9 @@
     if (has === 'select') {
       try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
       setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
+      // A script sent before OnLoadEnd is silently dropped. This reply
+      // proves the page can receive one, even if its own ready word was lost.
+      menuWatch(menuAt, true);
       log('menu: the page is ours and the choice is up');
       return;
     }
@@ -2099,6 +2106,29 @@
   }
 
   /*
+    THE PAGE THE WORLD'S BARS ARE ON (#10721).
+
+    The needs bars and the wounds box are drawn by the server's own scripts
+    (hudScript in game/gamemode/needs.ts and injury-and-disease.ts), which run
+    every frame and draw only what differs from the last thing they drew. That
+    memory is the game's and the drawing is the page's. The page loads after
+    the first frames in the world, and leaving the world takes the bars down,
+    so the memory said "drawn" of a page with nothing on it. On Dev, where
+    needs are paused and no number moves, the bars never came back.
+
+    So this says which page is up for the world: 0 while there is none, and a
+    new number each time one is, once the overlays are in and again on the way
+    back from the choice. The scripts draw on no page at 0, and draw again on
+    a new number.
+  */
+  let hudPages = 0;
+  globalThis.thornswoodHudPage = 0;
+  function hudPageUp() {
+    hudPages += 1;
+    globalThis.thornswoodHudPage = hudPages;
+  }
+
+  /*
     THE WORLD LEAVES THE SCREEN WITH THE CONNECTION (#8932).
 
     Every way out of the world (Change character, the idle check, a session
@@ -2113,10 +2143,12 @@
 
     So every window that belongs to the world (each name in WORLD_WINDOWS but
     the choice itself) is closed and its hold on the keyboard let go, and the
-    name tags, the marks over heads and the needs bars go. Until #8932 only
+    name tags, the marks over heads, the needs bars and the wounds box go.
+    Until #8932 only
     the main menu path took the tags down, and nothing closed the windows.
   */
   function worldOffScreen() {
+    globalThis.thornswoodHudPage = 0;
     const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
     // One window's close failing must not leave the rest up, so each has its
     // own catch, and it says which window and why in the page's console.
@@ -2135,7 +2167,7 @@
     }
     if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
     clearOverhead();
-    T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
+    T.js("['ts-hud','ts-hurt'].forEach(function(id){var old=document.getElementById(id);if(old){old.remove();}});");
   }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
@@ -2454,14 +2486,13 @@
     sp.win32.foregroundWindow does, and the pulse already asks it every five
     seconds once the world is up. So it is asked once a second here and the
     answer is handed to the page, which swallows every key while the game is
-    behind something else. A client with no win32 is never told and the page
-    keeps what it did before. Once a second and not four times, because this
-    is a Windows call and the page starts out swallowing keys anyway: the only
-    thing a slower answer costs is a moment before the keys of somebody really
-    at the game start working.
+    behind something else. The first answer also tells the page the front
+    can take a click (#7763). At the opening handshake, answer even if
+    Windows could not be asked, without granting the keyboard. After that
+    ask once a second, not on every tick.
   */
-  function menuWatch(now) {
-    if (now - menuFgAt > 1000) {
+  function menuWatch(now, opening) {
+    if (opening || now - menuFgAt > 1000) {
       menuFgAt = now;
       let fg = null;
       try {
@@ -2469,13 +2500,13 @@
           fg = sp.win32.foregroundWindow();
         }
       } catch (e) { fg = null; }
-      if (fg) {
-        const here = !!fg.isGame;
+      if (fg || opening) {
+        const here = !!(fg && fg.isGame);
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.keys(' +
              (here ? 'true' : 'false') + ');}catch(e){}');
         // Said when it changes and never on the repeats, so the log shows
         // when somebody left the game and came back and nothing else.
-        if (menuFgWas !== here) {
+        if (fg && menuFgWas !== here) {
           menuFgWas = here;
           log('menu: the keys are going to', here ? 'the game' : ('another window (' + (fg.exe || fg.title || 'unnamed') + '), so the choice page ignores them'));
         }
@@ -5379,14 +5410,13 @@
     ['Embers XD.esp', 0x19f73f],   // FXfireWithEmbersLight02
     ['Embers XD.esp', 0x19f741],   // FXfireWithEmbers01_brazier
     // #608 near a forge: these editor ids do not begin with the old craft prefixes.
-    ['North Keep.esp', 0x21152, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingNKPBlackSmithForge
     ['Dawnguard.esm', 0xf812, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC1DawnguardCraftingBlackSmithForge
     ['Dragonborn.esm', 0x3cf6e, 'craft'],   // DLC2CraftingBlackSmithForge
     ['Dragonborn.esm', 0x2b074, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC2CraftingBlackSmithSkaalForge
     ['Thornswood-Content.esp', 0x1547e, 'craft'],   // ThornswoodCraftingCharcoalKilnMarker
   ];
   // The plugins the list spans, for the log line when they are resolved.
-  const FIRE_FILES = ["Skyrim.esm","Dawnguard.esm","Dragonborn.esm","Embers XD.esm","Embers XD.esp","North Keep.esp","Thornswood-Content.esp"];
+  const FIRE_FILES = ["Skyrim.esm","Dawnguard.esm","Dragonborn.esm","Embers XD.esm","Embers XD.esp","Thornswood-Content.esp"];
 
   // Standing at a fire, and standing IN one. A campfire is about a hundred
   // units across, so 300 is warming your hands and 90 is in the coals.
@@ -6104,7 +6134,10 @@
     let sky = 0;
     let skyId = 0;
     try {
-      const w = sp.Weather.getCurrentWeather();
+      // The map camera has a weather of its own. Exposure still follows
+      // the shared sky, including a new roll while reading the map (#9497).
+      const map = globalThis.thornswoodOpenMap;
+      const w = map && map.skyId ? sp.Weather.from(sp.Game.getFormEx(map.skyId)) : sp.Weather.getCurrentWeather();
       if (w) { sky = w.getClassification(); skyId = w.getFormID(); }
     } catch (e) { }
 
@@ -6464,30 +6497,30 @@
       const key = escapeHtml(lookKey(id));
       return '<div style="margin-top:calc(7 * var(--u));white-space:nowrap">' +
              '<span style="display:inline-block;min-width:calc(34 * var(--u));text-align:center;' +
-             'border:calc(2 * var(--u)) solid rgba(217,171,82,.75);border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(7 * var(--u));' +
-             'margin-right:calc(12 * var(--u));color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
-             '<span style="color:' + (on ? '#8fb85e' : '#efe4cc') + '">' + what + '</span></div>';
+             'border:calc(1 * var(--u)) solid var(--btnline,rgba(217,171,82,.75));border-radius:calc(6 * var(--u));background:var(--btn,none);padding:calc(2 * var(--u)) calc(7 * var(--u));' +
+             'margin-right:calc(12 * var(--u));color:var(--acc,#d9ab52)">' + key + '</span>' +
+             '<span style="color:' + (on ? 'var(--ok,#8fb85e)' : 'var(--text,#efe4cc)') + '">' + what + '</span></div>';
     };
     const html =
-      '<div style="font-size:max(12px,calc(26 * var(--u)));color:#efe4cc;margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
-      (row.y ? '<span style="color:#8fb85e;font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
+      '<div style="font-size:max(12px,calc(26 * var(--u)));color:var(--bright,#efe4cc);margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
+      (row.y ? '<span style="color:var(--ok,#8fb85e);font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
       '</div>' +
       // What anybody can see is wrong with them: down, bleeding, a broken limb.
-      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
+      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:var(--bad,#e0a98f);margin-bottom:calc(4 * var(--u))">' +
                String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         Their fame (#8111): the titles a tier 5 clear gave them and their
         renown, from the server's near list, shown to a stranger too. No
         markup is let through, the same as the scar.
       */
-      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#d9ab52;margin-bottom:calc(4 * var(--u));' +
+      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--acc,#d9ab52);margin-bottom:calc(4 * var(--u));' +
                 'max-width:calc(420 * var(--u));white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
         it, and nothing that could be markup is let through here either.
       */
-      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:#c9b99a;margin-bottom:calc(4 * var(--u));' +
+      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:var(--dim,#c9b99a);margin-bottom:calc(4 * var(--u));' +
                'max-width:calc(420 * var(--u));white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
       keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
       keyRow('Trade', LOOK_LABELS.Trade, false) +
@@ -6524,9 +6557,9 @@
     is open (see lookCoveredBy).
   */
   const LOOK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
-    'font-family:Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'background:rgba(12,10,8,.62);border:calc(2 * var(--u)) solid rgba(0,0,0,.65);' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;color:var(--text,#efe4cc);' +
+    'background:var(--win,rgba(12,10,8,.62));border:calc(1 * var(--u)) solid var(--edge,rgba(0,0,0,.65));' +
     'border-radius:calc(9 * var(--u));padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
@@ -7242,11 +7275,11 @@
     line is up covers it for the moment before the next look takes it down.
   */
   const MOLD_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
@@ -7260,8 +7293,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -7384,20 +7417,19 @@
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
   const FORGE_BASES = [
     ['Skyrim.esm', 0x1a2ad], ['Skyrim.esm', 0xbf9e1], ['Skyrim.esm', 0xcae0b],
-    ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e], ['North Keep.esp', 0x21152]
+    ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e]
   ];
   const CROP_BASES = [
     ['Skyrim.esm', 0xbcf48], ['Skyrim.esm', 0xbb952], ['Skyrim.esm', 0xbcf47],
     ['Skyrim.esm', 0xbe3e6], ['Skyrim.esm', 0xbb953], ['Dragonborn.esm', 0x206e8],
-    ['JKs Skyrim.esp', 0x2493e], ['JKs Skyrim.esp', 0x2493d], ['JKs Skyrim.esp', 0x2c91],
-    ['JKs Skyrim.esp', 0x3274], ["JK's Whiterun's Outskirts.esp", 0x1503ff],
+    ["JK's Whiterun's Outskirts.esp", 0x1503ff],
     ["JK's Whiterun's Outskirts.esp", 0x18d5d7], ["JK's Whiterun's Outskirts.esp", 0x141081],
     ["JK's Whiterun's Outskirts.esp", 0x141088],
     // The HearthFires garden planters, plots since #3141.
@@ -7640,8 +7672,8 @@
   function plainWords(text) { return String(text || '').replace(/[<>&"]/g, ''); }
   function lockRow(key, words) {
     return '<div style="margin-top:calc(2 * var(--u))"><span style="display:inline-block;min-width:calc(26 * var(--u));' +
-      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);' +
-      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' +
+      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));' +
+      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' +
       key + '</span>' + plainWords(words) + '</div>';
   }
 
@@ -7657,7 +7689,7 @@
     if (now && now.e) { rows.push(lockRow('E', now.e)); }
     if (now && now.words) { rows.push(lockRow(LOCK_NAME, now.words)); }
     if (now && now.master) { rows.push(lockRow(MOLD_NAME, now.master)); }
-    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
+    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
                  rows.join('');
     if (html === lockShown) { return; }
     if (!html) {
@@ -7908,11 +7940,11 @@
 
   // At the bottom of the inventory, in the mold line's colours.
   const REPAIR_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawRepairLine(on) {
@@ -7925,8 +7957,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + MOLD_NAME + '</span>' +
       'Mend a piece with your repair kit';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-repair-line");' +
@@ -8001,8 +8033,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + TREAT_SELF_NAME + '</span>' +
       'Tend your wounds';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-treat-line");' +
@@ -8079,8 +8111,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + PRESERVE_NAME + '</span>' +
       'Salt or smoke your food';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-preserve-line");' +
@@ -8418,7 +8450,7 @@
   }
 
   function drawPiece(now) {
-    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' +
+    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
     if (html === pieceShown) { return; }
     if (!html) {
@@ -11298,6 +11330,7 @@
     log('back in the world as profile', PROFILE, Math.round((now - relogAt) / 1000) + 's after the pick connected again');
     if (choiceUp()) { menuGone(); }
     setMenuPhase(9);
+    hudPageUp();
     return true;
   }
 
@@ -11393,6 +11426,7 @@
         chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
       }) + ';');
       OVERLAYS.forEach(inject);
+      hudPageUp();
       // The token itself is never logged. It is what somebody would need to
       // join as this person, and this log is a file on disk.
       log('overlays injected. host', HOST + ':' + VOICE_PORT, 'profile', PROFILE,
@@ -11994,6 +12028,8 @@
     // silence watch above; the alive beats are not written down, the rest are.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
+      // The page mounted after our first tick or reloaded while choosing.
+      if (choiceUp() && what.indexOf('select:ready ') === 0) { menuWatch(menuBeatAt, true); }
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
@@ -12396,7 +12432,8 @@
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
-  let mapUp = false;
+  // Shared with the weather owner. Only plain data survives an update.
+  globalThis.thornswoodOpenMap = null;
   let mapCalAt = 0;
   let mapCalShown = '';
   let mapCalUnread = false; // the calendar could not be read, said once a map
@@ -12551,19 +12588,23 @@
 
   sp.on('menuOpen', guard('map calendar open', (e) => {
     if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = true;
+    if (!globalThis.thornswoodOpenMap) { globalThis.thornswoodOpenMap = {}; }
     mapCalAt = 0;
     mapCalShown = '';
     mapCalUnread = false;
   }));
-  sp.on('menuClose', guard('map calendar close', (e) => {
-    if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = false;
+  function closeMap() {
+    if (!globalThis.thornswoodOpenMap) { return; }
+    globalThis.thornswoodOpenMap = null;
     mapCalShown = '';
     hideMapCalendar();
+  }
+  sp.on('menuClose', guard('map calendar close', (e) => {
+    if (e && e.name === MAP_MENU) { closeMap(); }
   }));
+  sp.on('preLoadGame', guard('map before load', closeMap));
   sp.on('update', guard('map calendar', () => {
-    if (!mapUp) { return; }
+    if (!globalThis.thornswoodOpenMap) { return; }
     const now = Date.now();
     if (now - mapCalAt < MAP_CAL_EVERY_MS) { return; }
     mapCalAt = now;
@@ -13002,6 +13043,18 @@
     Mule is held, your own character is on that list. The inventory still
     shows your real carry weight.
 
+    FLEET FOOT, "all light pieces: no speed lost to weight" (#9823). What the
+    weight of worn armour takes off how fast you move is the game's own sum,
+    from fMoveEncumEffect with a weapon out and fMoveEncumEffectNoWeapon with
+    none. Both are 0 while it is held and you wear a light cuirass and no
+    heavy piece.
+
+    DUAL WIELD, "+5% attack speed with two weapons" a point (#9823). The game
+    swings a hand WeaponSpeedMult and LeftWeaponSpeedMult times as fast, 0
+    being no change. They are the view's swingSpeed while each hand holds a
+    one-handed weapon, and 0 otherwise. The server holds the blows to the same
+    pace (dualWieldSpeedMult in hitMods).
+
     OVERCHARGE, "one spell in five ... holds twice as long". A spell's
     effects run on the machine that runs the actor they land on, and the
     game gives each one its duration there. The engine fork counts the casts
@@ -13031,12 +13084,24 @@
     tireless: {
       fSprintStaminaDrainMult: 0.5, fStaminaAttackWeaponBase: 0.5, fStaminaAttackWeaponMult: 0.5,
       fStaminaBashBase: 0.5, fStaminaPowerBashBase: 0.5
-    }
+    },
+    fleetfoot: { fMoveEncumEffect: 0, fMoveEncumEffectNoWeapon: 0 }
+  };
+
+  /* perk -> { game setting: the setting whose own value it takes }. How wide
+     the spot is where a pick turns an Expert lock (3.75), and how near it a
+     pick starts to turn one (10), are an Advanced lock's (7.5 and 14). */
+  const PERK_TAKES = {
+    locksmith: { fSweetSpotHard: 'fSweetSpotAverage', fPartialPickHard: 'fPartialPickAverage' }
   };
 
   let perksHeld = {};               // perk -> true, the view's list
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
+  let swingSpeed = 1;               // Dual wield's points, the view's number
+  let swingSpeedKept = null;        // what this character's swings were last set to, null until a view has said
+  let lightSet = false;             // a light cuirass and no heavy piece, read only while Fleet Foot is held
+  let wornSeenAt = 0;
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
   // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
   // staggers refused while blocking, and tw.unshakeableOpen, staggers that
@@ -13044,6 +13109,7 @@
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
+  let lightFingersKept = null;      // whether the character was last given Light Fingers' perk, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
   let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
   let spellLengthKept = null;       // what the client was last told, null until a view has said
@@ -13066,10 +13132,13 @@
       const k = view.perks[i];
       if (typeof k === 'string' && /^[a-z]+$/.test(k)) { held[k] = true; }
     }
-    const sig = Object.keys(held).sort().join(',');
+    const speed = Number(view.swingSpeed) >= 1 ? Number(view.swingSpeed) : 1;
+    const sig = Object.keys(held).sort().join(',') + ' ' + speed;
     if (sig === perksSig) { return; }
     perksSig = sig;
     perksHeld = held;
+    swingSpeed = speed;
+    wornSeenAt = 0;
     perksDirty = true;
     sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
     if (!held.unshakeable) {
@@ -13093,24 +13162,39 @@
   function perkSettingsNow() {
     const natural = perkNatural();
     const share = {};
+    const takes = {};
+    for (const key in PERK_TAKES) {
+      for (const name in PERK_TAKES[key]) {
+        const from = PERK_TAKES[key][name];
+        share[name] = 1;
+        share[from] = 1;
+        if (perksHeld[key]) { takes[name] = from; }
+      }
+    }
     for (const key in PERK_SETTINGS) {
       for (const name in PERK_SETTINGS[key]) {
         if (!Object.prototype.hasOwnProperty.call(share, name)) { share[name] = 1; }
-        if (perksHeld[key]) { share[name] *= PERK_SETTINGS[key][name]; }
+        if (perksHeld[key] && (key !== 'fleetfoot' || lightSet)) { share[name] *= PERK_SETTINGS[key][name]; }
       }
     }
     const said = [];
+    const naturalOf = (name) => {
+      if (typeof natural[name] !== 'number') {
+        const was = Number(sp.Game.getGameSettingFloat(name));
+        if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); return null; }
+        natural[name] = was;
+      }
+      return natural[name];
+    };
     for (const name in share) {
       try {
-        if (typeof natural[name] !== 'number') {
-          const was = Number(sp.Game.getGameSettingFloat(name));
-          if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); continue; }
-          natural[name] = was;
-        }
-        const want = natural[name] * share[name];
+        const own = naturalOf(name);
+        const base = takes[name] ? naturalOf(takes[name]) : own;
+        if (own === null || base === null) { continue; }
+        const want = base * share[name];
         if (Number(sp.Game.getGameSettingFloat(name)) === want) { continue; }
         sp.Game.setGameSettingFloat(name, want);
-        said.push(name + ' ' + want + (share[name] === 1 ? ', the game\'s own' : ', from the game\'s ' + natural[name]));
+        said.push(name + ' ' + want + (want === own ? ', the game\'s own' : ', from the game\'s ' + own));
       } catch (e) {
         /* Said once and not retried: the next view that changes what is
            held comes through here again. */
@@ -13136,6 +13220,60 @@
          held comes through here again. */
       log('perks: could not set Pack Mule:', e);
     }
+  }
+
+  /* Light Fingers: the steal window lists a ring or a necklace somebody is
+     wearing only to a thief with this perk (scripts/mods/content_records/
+     light_fingers.py). The server holds the take to the same rule. */
+  const LIGHT_FINGERS_PERK = 0x71d3ed;   // ThornswoodPerkLightFingers, by content_ids.py
+  function lightFingersNow() {
+    const on = !!perksHeld.lightfingers;
+    if (lightFingersKept === on) { return; }
+    lightFingersKept = on;
+    try {
+      const perk = sp.Perk.from(sp.Game.getFormFromFile(LIGHT_FINGERS_PERK, 'Thornswood-Content.esp'));
+      const me = sp.Game.getPlayer();
+      if (!perk) { log('perks: Thornswood-Content.esp has no Light Fingers perk, so a worn ring is not offered'); return; }
+      if (on) { me.addPerk(perk); } else { me.removePerk(perk); }
+      log('perks: Light Fingers ' + (on ? 'held, so a worn ring or necklace can be taken from a pocket' : 'not held'));
+    } catch (e) {
+      /* Said once and not retried: the next view that changes what is
+         held comes through here again. */
+      log('perks: could not set Light Fingers:', e);
+    }
+  }
+
+  /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
+     shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
+  const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
+  function wearsLightSet(pc) {
+    const weight = (slot) => {
+      const piece = sp.Armor.from(pc.getWornForm(slot));
+      return piece ? piece.getWeightClass() : 2;
+    };
+    return weight(0x4) === 0 && ARMOUR_SLOTS.every((slot) => weight(slot) !== 1);
+  }
+  /* A one-handed weapon in each hand: a sword, a dagger, a war axe, a mace. */
+  function dualWields(pc) {
+    return [false, true].every((left) => {
+      const weapon = pc.getEquippedWeapon(left);
+      const type = weapon ? weapon.getWeaponType() : 0;
+      return type >= 1 && type <= 4;
+    });
+  }
+  /* What Fleet Foot and Dual wield follow is what is worn and in the hands,
+     so it is looked at twice a second while either is held. */
+  function wornNow(pc) {
+    const light = !!perksHeld.fleetfoot && wearsLightSet(pc);
+    if (light !== lightSet) { lightSet = light; perksDirty = true; }
+    // 0 is the game's own value for both, no change at all.
+    const speed = swingSpeed > 1 && dualWields(pc) ? swingSpeed : 0;
+    swingSpeedKept = speed;
+    // The game keeps it as a 32 bit float (#8572).
+    const now = ['WeaponSpeedMult', 'LeftWeaponSpeedMult'].filter((n) => pc.getBaseActorValue(n) !== Math.fround(speed));
+    if (!now.length) { return; }
+    now.forEach((n) => pc.setActorValue(n, speed));
+    log('perks: ' + (speed ? 'a weapon in each hand, swung ' + speed + ' times as fast' : 'weapons swing at their own speed'));
   }
 
   /* Your own character's casts counted while Overcharge is held, and not
@@ -13198,13 +13336,26 @@
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
 
+  /* A character comes into the world from a save that holds no perk and no
+     changed value, so what was put on the last one is put on again. */
+  sp.on('loadGame', guard('perks after a load', () => {
+    lightFingersKept = null;
+    swingSpeedKept = null;
+    perksDirty = perksSig !== null;
+  }));
+
   sp.on('update', guard('perks', () => {
+    if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
+      const me = sp.Game.getPlayer();
+      if (me) { wornSeenAt = Date.now(); wornNow(me); }
+    }
     if (perksDirty) {
       perksDirty = false;
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
       spellLengthNow();
+      lightFingersNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
@@ -13271,10 +13422,19 @@
   } catch (e) {
     log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
   }
+  // Flurry (#9823): with a weapon in each hand, every fourth swing is free.
+  const FLURRY_EVERY = 4;
+  let flurry = 0;
   function swingCost(pc, left) {
+    if (perksHeld.flurry && dualWields(pc) && ++flurry % FLURRY_EVERY === 0) { return 0; }
     const weapon = pc.getEquippedWeapon(left);
     const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
     return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  function swingsCost(pc, swings, left) {
+    let cost = 0;
+    for (let i = 0; i < swings; i++) { cost += swingCost(pc, left); }
+    return cost;
   }
   sp.on('update', guard('swing cost', () => {
     const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
@@ -13282,7 +13442,7 @@
     if (!right && !left) { return; }
     const pc = sp.Game.getPlayer();
     if (!pc) { return; }
-    const cost = (right ? right * swingCost(pc, false) : 0) + (left ? left * swingCost(pc, true) : 0);
+    const cost = swingsCost(pc, right, false) + swingsCost(pc, left, true);
     const takes = Math.min(cost, pc.getActorValue('Stamina'));
     if (takes > 0) { pc.damageActorValue('Stamina', takes); }
   }));
@@ -14411,11 +14571,19 @@
     The join pass (#937). The game server ends a session that has not shown it
     one: a short lived note, signed by the site, that this character came
     through an up to date Thornswood launcher. The launcher fetches it when a
-    character is picked at the menu and every four minutes after, and leaves it
-    in thornswood-pass.txt. It goes over the command relay at once when it
+    character is picked at the menu and every minute after, and leaves it in
+    thornswood-pass.txt. It goes over the command relay at once when it
     changes and every minute, so a relay or server restart never leaves the
     server without one. Never written to the log: it is good for ten minutes
     to whoever holds it.
+
+    A pass proves one session only (#1320), and every connection the server
+    accepts is a session of its own. One that follows a pick has the pass the
+    pick asked for. One the game makes by itself, after the connection
+    dropped, has no pick, so the launcher is asked here, the way a pick asks
+    it: the character and the time in the choice file. Without that it came
+    with the launcher's next renewal, up to a minute later, with nothing they
+    did counting (#10720).
   */
   const PASS_FILE = 'Data/Platform/thornswood-pass.txt';
   /*
@@ -14429,18 +14597,41 @@
   const PASS_KEY_FILE = 'Data/Platform/thornswood-pass-key.txt';
   const PASS_RESEND_MS = 60000;
   const PASS_READ_MS = 5000;
+  // While the server still needs one for this session.
+  const PASS_WAIT_READ_MS = 500;
   let passSent = '';
+  let passSentFor = 0;
+  // The pass an earlier session used, while this one waits for its own.
+  let passUsedUp = '';
+  let passSessionSeen = Number((connectionInStorage() || {}).seq) || 0;
   let passSentAt = 0;
   let passReadAt = 0;
   /*
-    Both files every five seconds for the whole session, so read in the
-    background (#4765, backgroundReader): the read starts on one update and
-    what it found is sent on the update it lands, a few frames later.
+    Tick, not update: a connection can be accepted while a load has the
+    updates stopped, and storage holds the last event only.
+  */
+  sp.on('tick', guard('joinpass session', () => {
+    const c = connectionInStorage();
+    const seq = c ? (Number(c.seq) || 0) : 0;
+    if (seq <= passSessionSeen) { return; }
+    passSessionSeen = seq;
+    // Another character's pass, or none sent yet: the pick asked already.
+    if (c.state !== 'accepted' || !passSent || passSentFor !== PROFILE) { return; }
+    passUsedUp = passSent;
+    require('fs').writeFileSync(CHOICE_FILE, PROFILE + ' ' + Date.now() + '\n');
+    log('a new connection to the server, so the launcher is asked for a join pass for it');
+  }));
+  /*
+    Both files every five seconds for the whole session, and twice a second
+    while the server waits for this session's, so read in the background
+    (#4765, backgroundReader): the read starts on one update and what it
+    found is sent on the update it lands, a few frames later.
   */
   const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt >= PASS_READ_MS) {
+    const waits = passSentFor !== PROFILE || passSent === passUsedUp;
+    if (now - passReadAt >= (waits ? PASS_WAIT_READ_MS : PASS_READ_MS)) {
       passReadAt = now;
       passRead.read();
     }
@@ -14457,6 +14648,7 @@
     if (raw === passSent && now - passSentAt < PASS_RESEND_MS) { return; }
     const first = !passSent;
     passSent = raw;
+    passSentFor = PROFILE;
     passSentAt = now;
     tellServer('/joinpass ' + raw);
     if (first) { log('sent the launcher\'s join pass to the server'); }

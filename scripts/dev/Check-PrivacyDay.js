@@ -55,11 +55,12 @@ function longDate(iso) {
   return Number(parts[2]) + ' ' + MONTHS[Number(parts[1])] + ' ' + parts[0];
 }
 
-// The text the site serves in one mode: the other mode's blocks dropped and
-// the markers taken out.
+// The text the site serves in one mode, as forMode in site/lib/config.js
+// gives it: LF line ends whatever the file has (#10804), the other mode's
+// blocks dropped and the markers taken out.
 function forMode(md, open) {
   const drop = open === true ? 'alpha' : 'open';
-  return String(md)
+  return lfText(md)
     .replace(new RegExp('^<!-- ' + drop + ' -->[ \\t]*\\r?\\n[\\s\\S]*?^<!-- /' + drop +
                         ' -->[ \\t]*(?:\\r?\\n|$)', 'gm'), '')
     .replace(/^<!-- \/?(?:alpha|open) -->[ \t]*(?:\r?\n|$)/gm, '');
@@ -84,20 +85,15 @@ function lastWordingDay(readGit, revision = 'HEAD') {
   throw new Error('Cannot establish the privacy wording date from this checkout history');
 }
 
-// Each text the site can serve from one copy of the page: both modes, LF
-// and CRLF.
+// Each text the site can serve from one copy of the page: one for each mode,
+// the same whichever line ends the copy has.
 function servedHashes(raw) {
-  const lf = lfText(raw);
-  const hashes = new Set();
-  for (const text of [lf, lf.replace(/\n/g, '\r\n')]) {
-    for (const open of [false, true]) hashes.add(sha(forMode(text, open)));
-  }
-  return hashes;
+  return new Set([false, true].map(open => sha(forMode(raw, open))));
 }
 
 // What is wrong with the page and its rows for that day: the line, a
-// repeated hash, and each served hash (both modes, both line endings) that
-// is not listed with that day.
+// repeated hash, and each served hash (both modes) that is not listed with
+// that day.
 function privacyErrors(raw, rows, day) {
   const errors = [];
   const line = 'Last changed: ' + longDate(day) + '.';

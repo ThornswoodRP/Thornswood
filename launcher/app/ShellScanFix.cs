@@ -162,7 +162,7 @@ namespace Thornswood
             win.TxtVerifyCount.Text = all.Count == 0 ? "✓" : all.Count.ToString();
             bool iconOld = Has(Upkeep.LastIssues, IssueKind.Icon);
             win.DotIcon.Fill = Res(iconOld ? "Warn" : "Ok");
-            win.TxtIconState.Text = "Shortcut icon · " + (iconOld ? "out of date" : "up to date");
+            win.TxtIconState.Text = "Shortcut icon · " + (iconOld ? "Out of date" : "Up to date");
             Avalonia.Controls.ToolTip.SetTip(txtVerifyTitle, "Read from " + Verify.LiveFile);
             DrawScanLines();
             if (logDetail) { scanAt = DateTime.UtcNow; DrawScanAt(); }

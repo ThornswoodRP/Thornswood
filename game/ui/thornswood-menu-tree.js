@@ -60,7 +60,7 @@
     var id = CLOCKS[skill.key], clock = id && (S.character.perkClocks || {})[id];
     if (!clock || skill.points < skill.cap) return null;
     if (Number(clock.until) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'ok', 'Running'), K.left(clock.until, ''));
-    if (Number(clock.ready) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'dim', 'Back in'), K.left(clock.ready, 'ready'));
+    if (Number(clock.ready) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'dim', 'Back in'), K.left(clock.ready, 'Ready'));
     if (id !== 'fontofmagic') return el('div', 'ok', 'Ready');
     var use = K.press('Start it', function () { K.pick('perk ' + id); }, 'primary');
     use.disabled = K.picking();
@@ -122,12 +122,12 @@
     return K.table(['Unlock', 'Lets you', 'Needs', 'Cost', {end: true}], S.character.unlocks.map(function (u) {
       var last;
       if (u.owned) last = el('span', 'ok', 'Unlocked');
-      else if (u.blocked || !u.available) last = el('span', 'faint', u.blocked ? 'needs ' + u.blocked : u.reason || 'Not yet');
+      else if (u.blocked || !u.available) last = el('span', 'faint', u.blocked ? 'Needs ' + u.blocked : K.cap(u.reason || 'Not yet'));
       else {
         last = K.press('Unlock', function () { K.pick('unlock ' + u.id); }, 'primary');
         last.disabled = points < u.cost || K.picking();
       }
-      return [u.name, el('span', 'dim', u.lets || ''), el('span', 'dim', u.needs.map(nameOfUnlock).join(' and ')), u.given ? el('span', 'ok', 'free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
+      return [u.name, el('span', 'dim', K.cap(u.lets)), el('span', 'dim', u.needs.map(nameOfUnlock).join(' and ')), u.given ? el('span', 'ok', 'Free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
     }));
   }
   function view() {

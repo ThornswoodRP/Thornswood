@@ -33,6 +33,9 @@ function rig(startAt) {
   const said = [];
   const g = {};
   const Fake = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }

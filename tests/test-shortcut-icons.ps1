@@ -235,7 +235,7 @@ namespace Thornswood
     $src = Get-Content -LiteralPath $iconsCs -Raw
     $ensureAt = $src.IndexOf('public static int Ensure(bool force)')
     $dueAt = $src.IndexOf('Due(exe, want, iconWritten)', $ensureAt)
-    $walkAt = $src.IndexOf('foreach (Place spot in Places())', $ensureAt)
+    $walkAt = $src.IndexOf('foreach (Place spot in places)', $ensureAt)
     $rememberAt = $src.IndexOf('Remember(exe, want)', $ensureAt)
     Yes 'Ensure asks Due before it walks the shortcuts' ($ensureAt -ge 0 -and $dueAt -gt $ensureAt -and $dueAt -lt $walkAt)
     Yes 'and remembers after the walk' ($rememberAt -gt $walkAt)

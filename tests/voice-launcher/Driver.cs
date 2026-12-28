@@ -178,6 +178,7 @@ namespace Thornswood
                 case "refuse": Sock(c).Refuse(); break;
                 case "say": Sock(c).Say(c.GetProperty("msg").GetRawText()); break;
                 case "close": Sock(c).CloseFromService(); break;
+                case "interrupt-read": Sock(c).InterruptRead(); break;
                 case "send-outcome": Sock(c).SendOutcome = Str(c, "answer"); break;
                 case "mic":
                 {
@@ -473,6 +474,15 @@ namespace Thornswood
             TaskCompletionSource<bool> w;
             lock (gate) { inbox.Enqueue(Encoding.UTF8.GetBytes(json)); w = waiting; waiting = null; }
             if (w != null) w.TrySetResult(true);
+        }
+
+        public void InterruptRead()
+        {
+            TaskCompletionSource<bool> w;
+            lock (gate) { w = waiting; waiting = null; }
+            if (w == null) throw new InvalidOperationException("No pending receive");
+            w.TrySetException(new WebSocketException(WebSocketError.ConnectionClosedPrematurely,
+                new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset)));
         }
 
         public void CloseFromService()

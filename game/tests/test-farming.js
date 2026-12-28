@@ -167,8 +167,10 @@ var CELL = '3c:Skyrim.esm';
 // reset with the fixtures, because outliving a restart is what it is for.
 var FAR = 40000;
 var CABBAGE = 'bcf48:Skyrim.esm';
-var APPLE = '2c91:JKs Skyrim.esp';
 var XJKWO_APPLE = "141081:JK's Whiterun's Outskirts.esp";
+// JKs Skyrim.esp's orchard left the collection in revision 7 (#9569). The
+// Outskirts' green apple is the expert tree without the quest orchard's rule.
+var APPLE = "141088:JK's Whiterun's Outskirts.esp";
 
 var pass = 0, fail = 0;
 function check(what, got, want) {
@@ -180,7 +182,7 @@ function check(what, got, want) {
 
 // 1. The table: the four bases the crops pass does not list, and the cap.
 check('the JK Whiterun apple tree is a crop', own(CROPS, XJKWO_APPLE), 'true');
-check('the carrot plant is a crop', own(CROPS, '2493d:JKs Skyrim.esp'), 'true');
+check('the carrot plant is a crop', own(CROPS, "1503ff:JK's Whiterun's Outskirts.esp"), 'true');
 var over = Object.keys(CROPS).filter(function (d) { return CROPS[d].growMinutes >= 60; });
 check('every wait is under the engine hour', over.length, '0');
 check('cabbage is a novice crop', CROPS[CABBAGE].rank, 'novice');

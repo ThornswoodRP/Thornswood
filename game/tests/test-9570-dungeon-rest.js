@@ -34,7 +34,8 @@
     S  Staff, Content, Dungeons: an admin sees every place found with its
        name, tiers, state and who is inside, starts one's cooldown and opens
        it, and is told when it stands so already; a person who is not staff
-       changes nothing.
+       changes nothing. Teleport puts staff outside, in front of its door.
+       A custom dungeon's row is test-10484-staff-dungeons.js's.
     Z  Nothing threw.
 
   How many are active at once is #10367's, and test-10367-active-dungeons.js
@@ -77,6 +78,16 @@ const OUTSIDE = '3c:Skyrim.esm';
 const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0, 0, 0] });
 const END = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BOSS, cell: ROOM, pos: [0, 60, 0] });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+
+// The door's pair inside, and the spot the game puts whoever walks out of it: in front of the outside door.
+const DOOR_IN = '171ec:Dragonborn.esm', FRONT = [5000, 5120, 16];
+function pair(desc, to, floats) {
+  const b = Buffer.alloc(32);
+  floats.forEach(function (x, i) { b.writeFloatLE(x, 4 + i * 4); });
+  w.record(desc, 'REFR', { fields: [{ type: 'XTEL', data: { bytes: Array.from(b), refs: { 0: to } } }] });
+}
+pair(DOOR, DOOR_IN, [0, 0, 0, 0, 0, 0]);
+pair(DOOR_IN, DOOR, FRONT.concat(0, 0, Math.PI));
 
 const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
 w.row(BOB).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
@@ -259,7 +270,20 @@ ask(ADA, '/staffworld dungeons open ' + wire(key));
 yes('S8 an admin opens it: its draugr are back (' + told().said + ')', told().ok && state().active === true &&
     enemies.every(function (e) { return w.row(e.id).isDisabled === false && !w.row(e.id).isDead; }));
 ask(ADA, '/staffworld dungeons open ' + wire('nowhere'));
+ask(ADA, '/staffworld dungeons open ' + wire('nowhere'));
 yes('S9 a place that is not on the list is refused', !told().ok && /not on the list/.test(told().said));
+w.run(5000);
+ask(ADA, '/staffworld dungeons query ' + wire([mine().name, 0]));
+yes('S10 the page says there is a door to go to', page().rows.length > 0 && page().rows[0].key === key && page().rows[0].go === true);
+const was = Object.assign({}, w.row(BOB));
+ask(BOB, '/staffworld dungeons goto ' + wire(key));
+yes('S11 a person who is not staff goes nowhere', w.row(BOB).worldOrCellDesc === was.worldOrCellDesc && String(w.row(BOB).pos) === String(was.pos));
+ask(ADA, '/staffworld dungeons goto ' + wire(key));
+yes('S12 staff stand outside, in front of its door and facing away from it (' + told().said + ', ' + w.row(ADA).worldOrCellDesc + ' ' + w.row(ADA).pos + ')', told().ok &&
+    w.row(ADA).worldOrCellDesc === OUTSIDE && FRONT.every(function (v, i) { return Math.abs(w.row(ADA).pos[i] - v) < 0.01; }));
+w.run(5000);
+ask(ADA, '/staffworld dungeons goto ' + wire('nowhere'));
+yes('S13 nobody is sent to a place that is not on the list', !told().ok && /no door/.test(told().said));
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

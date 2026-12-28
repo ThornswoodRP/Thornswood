@@ -9,7 +9,9 @@
   Thornswood-Last.esp, where the policy names them (recipesHidden).
 
   This runs tests/hidden-recipes-cases.py, which holds the builder to small
-  records made there, without the game, and the policy to the three.
+  records made there, without the game, and the policy to naming no
+  recipe of a plugin the collection takes out (the three left with
+  PlayFluteLuteDrum.esp in revision 7, #9569).
 
     H1  the cases pass
 */

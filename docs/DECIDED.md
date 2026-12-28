@@ -258,6 +258,9 @@ link, and the old line goes.
 
 ## Items and coin
 
+- **An enchanted weapon runs out by Skyrim's own numbers, and anybody fills it
+  again** with a filled soul gem from their pack. 27 Dec 2026,
+  [#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528).
 - **Every character gets 40 gold once.** Forgotten and deleted characters
   never count against a new one. Remaking characters for gold is against
   the rules. Patrick, 23 Dec 2026,
@@ -576,6 +579,24 @@ link, and the old line goes.
 - **Staff is a gold button at the end of the top row.** It opens one page with
   every staff page on it, and each of those has the list of them down its left
   side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Titles, tabs, buttons and row labels are written like a book's title:**
+  Businesses and Factions, Open Now, Take All Back. A state or a value that
+  stands alone starts with a capital: Open, Cooldown 1:35, Nobody, Waiting for
+  a Master. The launcher does the same. Sentences are not, nor what
+  somebody typed, nor the name of a thing. Every page in a list has a small
+  picture beside it. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The words of the creation menu are as large as the character choice's,** 36
+  percent larger than the Esc menu's, and its boxes and buttons with them.
+  Font size and scale in Settings go on top. 27 Dec 2026, Patrick's answer C on
+  the report page, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff go to a dungeon with a button,** Teleport in Staff, Content,
+  Dungeons, which puts them outside, in front of its door. An admin's buttons
+  there are Open Now, Close Now and Shut Down, which keeps a dungeon closed
+  until staff press Open Now. Open All, Close All and Shut Down All stand over
+  the list; Reopen All lifts what Shut Down All shut and nothing else. A
+  dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
 
 ## The box
 
@@ -927,6 +948,11 @@ Patrick's answers on his report page. Staff can change the numbers later.
   stops 50 damage, Steadfast 100 and Greater 250, and the spell that breaks
   one staggers whoever held it. 27 Dec 2026,
   [#10535](https://github.com/ThornswoodRP/Thornswood/issues/10535).
+- **An armour spell is three times as strong while you wear no armour,** for
+  every rank: Oakflesh stops 14% of a blow, Stoneflesh 22%, Ironflesh 29%,
+  Ebonyflesh 36% and Dragonhide 80%. With any piece of armour or a shield on
+  it gives its plain number. 28 Dec 2026,
+  [#10703](https://github.com/ThornswoodRP/Thornswood/issues/10703).
 - **A person can be frozen by magic for 3 seconds and is then safe from it for
   30.** On a boss, a giant, a mammoth or a dragon a freeze lasts 1 second and
   stops its swing, and Calm, Fear and Frenzy fail. 27 Dec 2026,
@@ -1413,6 +1439,10 @@ issue where the card did.
   artifacts to prune since #3399; #5872 merges at 38bbf8e.**
   (dec_7YmB3uSHTL_U5OWeWXNHRA) 12 Nov 2026,
   [#4153](https://github.com/ThornswoodRP/Thornswood/issues/4153#issuecomment-6830772787).
+- **Patrick runs the game once on Dev, on a build that carries skymp #515, to
+  write SkyrimPlatform's function list, and the fork's typings are built from
+  that file.** (dec_WP70v7TvmLYFPO8rPWtT-w) 28 Dec 2026,
+  [#10597](https://github.com/ThornswoodRP/Thornswood/issues/10597#issuecomment-8142463935).
 
 ### Deploys and servers
 
@@ -1567,6 +1597,12 @@ issue where the card did.
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **Morthal keeps its smithy when JK's Skyrim goes: Thornswood places
+  Skyrim's own anvil and forge where JK's stood, so Morthal keeps its
+  woodworking bench, charcoal kiln, water bucket and Scrimshaw.** 27 Dec
+  2026, Patrick's page answer A on q-9569-morthal-forge,
+  [#9569](https://github.com/ThornswoodRP/Thornswood/issues/9569).
+
 - **The belt loops that float beside the left hip on Immersive Weapons'
   weapons are fixed by the launcher on each person's own copy, without asking
   the mod's author first; none of the mod's files are handed out.**
