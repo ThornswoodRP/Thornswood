@@ -361,6 +361,10 @@ link, and the old line goes.
   for each load aboard. The gold leaves the server, and the amount is the
   staff setting.** (dec_fUqqvE_DRcuNrvpqZzrMVQ) 22 Dec 2026,
   [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7967273609).
+- **An expert Hunter takes the Werewolf Pelt off a dead werewolf, whose body
+  is a Hunter's to work and no longer anybody's to search.**
+  (dec_jZf48-EYtx2aomUpbTUjxQ) 27 Dec 2026,
+  [#10479](https://github.com/ThornswoodRP/Thornswood/issues/10479#issuecomment-8132736020).
 
 ## Buttons, not commands
 

@@ -20,6 +20,8 @@
     F  What the tree does to a hit the server works out (hitMods, the engine
        fork's HitMods.h): Backstab's points, Assassin, Juggernaut, Shield Wall
        and Riposte, written on the character with every write.
+    G  A point in Conjuration makes a summon last a twentieth longer
+       (summonLengthOf, which summons.ts reads when it makes the summon).
 
   Read only, apart from its temp folders, which it removes.
 
@@ -109,7 +111,7 @@ yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(
 const stabber = P.buyUnlock(plain, 'sneak');
 r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
 yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
-for (const k of ['dualwield', 'mounted', 'alteration', 'conjuration']) {
+for (const k of ['dualwield', 'mounted', 'alteration']) {
   const from = k === 'dualwield' && dual.ok ? dual.state : plain;
   r = P.spendPoint(from, k);
   yes('C ' + k + ' takes no point yet and says why', !r.ok && /not (set|in the game|count)/.test(r.why), r.why);
@@ -170,5 +172,24 @@ yes('F a write puts them on the character for the server\'s hits',
   JSON.stringify(w.prop(who, 'hitMods')) === JSON.stringify(P.hitModsOf(tank)), JSON.stringify(w.prop(who, 'hitMods')));
 C.writeState(who, plain, true);
 yes('F and a write with none takes them off', JSON.stringify(w.prop(who, 'hitMods')) === mods());
+
+// ---- G -----------------------------------------------------------------
+yes('G nothing in Conjuration is a summon of its own length', P.summonLengthOf(plain) === 1);
+r = P.spendPoint(plain, 'conjuration');
+yes('G Conjuration is for somebody who holds the school', !r.ok && /holds the Conjuration school/.test(r.why), r.why);
+let conj = withPoints(P.pickProfession(P.fresh(), 'mage', ['conjuration', 'destruction']).state, 6);
+r = P.spendPoint(conj, 'conjuration');
+yes('G a mage who holds Conjuration puts a point in it', r.ok && r.state.tree.conjuration === 1, r.why);
+for (let i = 0; i < 3; i++) conj = P.spendPoint(conj, 'conjuration').state;
+yes('G three in Conjuration is a summon 1.15 times as long',
+  Math.abs(P.summonLengthOf(conj) - 1.15) < 1e-9, String(P.summonLengthOf(conj)));
+for (let i = 0; i < 2; i++) conj = P.spendPoint(conj, 'conjuration').state;
+yes('G five, the cap, is a quarter longer', conj.tree.conjuration === 5 && Math.abs(P.summonLengthOf(conj) - 1.25) < 1e-9);
+const conjView = [].concat(...P.treeBranches(conj).map(b => [].concat(...b.groups.map(gr => gr.skills)))).find(k => k.key === 'conjuration');
+yes('G the tree draws Conjuration with its points and nothing it waits for',
+  conjView.points === 5 && !/not set|not in the game/.test(String(conjView.why || '')), JSON.stringify(conjView.why));
+const summonsSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'summons.ts'), 'utf8');
+yes('G summons.ts makes the summon for the caster\'s summonLengthOf',
+  /P\.summonLengthOf\(C\.stateOf\(casterId\)\)/.test(summonsSrc) && /summon\.seconds \* lengthOf\(casterId\)/.test(summonsSrc));
 
 t.done(w);
