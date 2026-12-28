@@ -105,7 +105,7 @@ function Get-ProdFacts {
     $svcs = @(Get-CimInstance Win32_Service | Where-Object { $_.Name -match '^(sshd|ThornswoodBot|actions\.runner\..*)$' } |
               ForEach-Object { [ordered]@{ name = $_.Name; account = $_.StartName; startMode = $_.StartMode; state = $_.State } })
     $files = [ordered]@{}
-    foreach ($f in 'C:\Thornswood-Caddy\Caddyfile', 'C:\Thornswood-Docs\server.js', 'C:\Thornswood-Voice\voice-server.js', 'C:\Thornswood-Voice-Dev\voice-server.js') {
+    foreach ($f in 'C:\Thornswood-Caddy\Caddyfile', 'C:\Thornswood-DevSignal\runtime\Caddyfile', 'C:\Thornswood-Docs\server.js', 'C:\Thornswood-Voice\voice-server.js', 'C:\Thornswood-Voice-Dev\voice-server.js') {
         $files[$f] = if (Test-Path -LiteralPath $f) { (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower() } else { '' }
     }
     # The site's modules (#5357), every one there, so one the repository
@@ -114,7 +114,7 @@ function Get-ProdFacts {
         $files[$f.FullName] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
     }
     $fileBodies = [ordered]@{}
-    foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
+    foreach ($f in 'C:\Thornswood-Caddy\Caddyfile', 'C:\Thornswood-DevSignal\runtime\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
     }
     # The commit the site's folder and each voice folder was deployed from,
