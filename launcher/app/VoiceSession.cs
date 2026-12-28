@@ -927,12 +927,15 @@ namespace Thornswood
                 // In, so the next loss starts again from two seconds.
                 if (t == "welcome")
                 {
-                    if (myPeer != 0 || !m.TryGetProperty("peer", out var peerValue) ||
+                    if (!m.TryGetProperty("peer", out var peerValue) ||
                         peerValue.ValueKind != JsonValueKind.Number ||
                         !peerValue.TryGetInt32(out int peerId) || peerId <= 0) return;
+                    // A fresh welcome replaces the peer and its sharing choices
+                    // even if the socket stays open. Announce the join only once.
+                    bool firstWelcome = myPeer == 0;
                     myPeer = peerId;
                     if (ws != null) ws.Peer = myPeer;
-                    Host("status", "connected");
+                    if (firstWelcome) Host("status", "connected");
                     myProfile = cfg.ProfileId;
                     tries = 0;
                     // The service says this person's choices again straight
