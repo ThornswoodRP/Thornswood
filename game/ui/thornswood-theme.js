@@ -249,7 +249,7 @@
     var out = [rule(':root', { '--big': (look.width / DEFAULTS.width).toFixed(3), '--tall': HEIGHTS[look.height] || 'auto' })];
     if (look.height) {
       var tall = [].concat.apply([], PANELS.filter(function (p) { return p.name !== 'Look prompt'; }).map(function (p) { return p.roots; })).filter(function (r) { return SHORT.indexOf(r) < 0; });
-      out.push(tall.map(function (r) { return 'html ' + r + '.on'; }).join(',') + '{place-items:start center;place-content:start center;padding-top:calc(36px*var(--one,1))}');
+      out.push(tall.map(function (r) { return 'html ' + r + '.on:not(.esc-embedded)'; }).join(',') + '{place-items:start center;place-content:start center;padding-top:calc(36px*var(--one,1))}');
       out.push(tall.map(function (r) { return 'html ' + r + '>.panel'; }).join(',') + '{transform-origin:50% 0;min-height:min(calc(var(--sh,100vh) - 72px),' + (HEIGHTS[look.height] ? 480 : 0) + 'px)' + (HEIGHTS[look.height] ? '' : ';max-height:min(calc(var(--sh,100vh) - 72px),max(420px,calc(var(--sh,100vh)*.5 - 36px)))') + '}');
     }
     PANELS.forEach(function (p, i) {

@@ -103,6 +103,8 @@ const expression = function (views) { return C.readText + ';(' + (async function
   function look(win, id, which) {
     var box = win.document.querySelector(which || '#' + id + '>.panel'), at = box.getBoundingClientRect(), wrong = [], sizes = [], named = {}, by = at.width / box.offsetWidth;
     if (at.left < -1 || at.top < -1 || at.right > win.innerWidth + 1 || at.bottom > win.innerHeight + 1) wrong.push('off the screen ' + [at.left, at.top, at.width, at.height].map(Math.round));
+    // Settings, Help and the like stand inside the Esc menu's page, at its top.
+    if (Array.from(box.querySelectorAll('.esc-embedded')).some(function (e) { return parseFloat(win.getComputedStyle(e).paddingTop) > 1; })) wrong.push('a gap over the page');
     Array.from(box.querySelectorAll('*')).forEach(function (e) {
       var r = e.getBoundingClientRect(), zoom = zoomed(win, e), right = 'currentCSSZoom' in e ? r.right : r.right * zoom;
       if (!r.width || e.closest('svg')) return;

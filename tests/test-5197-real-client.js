@@ -526,7 +526,8 @@ const creation = {};
       // creation-options.json makes a new character of its own every time and
       // forgets it at the end; tests/test-9531-creation-options.js runs its
       // steps at the choice page and holds whose character they touch.
-      const ownOnly = n === 'creation-options.json';
+      // menu-look.json makes one the same way, with the same lines.
+      const ownOnly = n === 'creation-options.json' || n === 'menu-look.json';
       if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
@@ -569,8 +570,8 @@ const creation = {};
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        // A look step reads the finished face and a shot takes it, moving nothing.
-        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        // A look step reads the finished face and a shot takes it, moving nothing, and neither does a pause or a page step that only looks.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot' && s.for !== 'time' && !(s.do === 'page' && !/click|say\(/.test(s.js)); });
         const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',

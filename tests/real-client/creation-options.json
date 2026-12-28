@@ -217,7 +217,7 @@
       "do": "page",
       "timeout": 10000,
       "why": "the Character page is up and nobody is being made, then its Change character button is pressed as a person does",
-      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change character';})[0];if(!b)return '';b.click();return 'pressed';})()"
+      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change Character';})[0];if(!b)return '';b.click();return 'pressed';})()"
     },
     {
       "do": "wait",
@@ -334,7 +334,7 @@
       "do": "page",
       "timeout": 10000,
       "why": "the Character page is up and nobody is being made, then its Change character button is pressed as a person does",
-      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change character';})[0];if(!b)return '';b.click();return 'pressed';})()"
+      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change Character';})[0];if(!b)return '';b.click();return 'pressed';})()"
     },
     {
       "do": "wait",
