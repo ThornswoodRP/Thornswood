@@ -25,6 +25,11 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<string> Downloaded = new();
     /// <summary>Tags with no published Release.</summary>
     public readonly List<string> BareTags = new();
+    /// <summary>The merge groups the merge queue holds, by their commits;
+    /// for the pass's own read and for any read when QueueRefs is not set.</summary>
+    public List<string>? QueueHeads { get; set; }
+    public int QueueReads;
+    bool atPassStart;
     /// <summary>Workflow runs and their approvals (#5181), by run id.</summary>
     public readonly Dictionary<long, JsonObject> Runs = new();
     public readonly Dictionary<long, JsonArray> Approvals = new();
@@ -225,6 +230,7 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
+                atPassStart = true;
                 var env = q["environment"];
                 return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
@@ -247,8 +253,23 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             // No list of Releases is served: GitHub's is one page in its own
             // order, so the agent finds the newest of a kind from the tags.
-            if (r.Method == HttpMethod.Get && p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/" && QueueRefs != null)
-                return QueueRefs();
+            if (r.Method == HttpMethod.Get && p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/")
+            {
+                // The pass's own read comes after the Deployments list and before
+                // any draft list: QueueHeads answers it, or else every queued merge
+                // a Deployment names is held. A content build's read after its
+                // build is QueueRefs', or QueueHeads' when that is not set.
+                Interlocked.Increment(ref QueueReads);
+                if (!atPassStart && QueueRefs != null) return QueueRefs();
+                var heads = QueueHeads ?? (atPassStart ? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var c) ? c : "")
+                    .Where(c => c != "").Distinct().ToList() : null);
+                if (heads != null)
+                    return Json(HttpStatusCode.OK, new JsonArray(heads.Select((c, i) => (JsonNode)new JsonObject
+                    {
+                        ["ref"] = $"refs/heads/gh-readonly-queue/main/pr-{i + 1}-{c}",
+                        ["object"] = new JsonObject { ["sha"] = c, ["type"] = "commit" },
+                    }).ToArray()).ToJsonString());
+            }
             const string mr = "/repos/O/R/git/matching-refs/tags/";
             if (p.StartsWith(mr))
             {
@@ -313,6 +334,7 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
+                atPassStart = false;
                 DraftListsRead++;
                 // Drafts first, the way GitHub lists them; one page here.
                 var page = int.Parse(q["page"] ?? "1");
