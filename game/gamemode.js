@@ -87993,11 +87993,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       /*
         THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
         nightUntil on the game's hour, the same cut the front plugin used on
-        GameHour (#841). The engine's TimeService paints every sky from UTC
-        plus the client setting hoursOffset, which the launcher writes as 0
-        (AutoJoin.cs), so the hour of the sky everybody sees is the UTC hour,
-        and the server reads it off its own clock (nightNow) rather than
-        taking the night bit of a /place line, which anybody can type as 0.
+        GameHour (#841). The engine's TimeService paints every sky from the
+        realm clock the server sends as the game connects, plus the client
+        setting hoursOffset, which the launcher writes as 0 (AutoJoin.cs).
+        That clock is UTC until staff set the hour or the rate on Time and
+        weather (#9741), so the server reads the game's own time off it
+        (gameNowMs, mp.getRealmClock) rather than off the UTC hour (#10645),
+        and rather than taking the night bit of a /place line, which anybody
+        can type as 0.
       */
       nightFrom: 20,
       nightUntil: 6,
@@ -91104,8 +91107,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     of the water's 8, and a night bit of 0 took the night's cold off. Each is
     a fact the server holds:
 
-    - the night is the hour of the sky, which the engine paints from UTC
-      (NEEDS.weather.nightFrom says how), and the server has the same clock;
+    - the night is the hour of the sky, which the engine paints from the
+      realm clock (NEEDS.weather.nightFrom says how), and the server holds
+      that clock (gameNowMs);
     - the snow underfoot is the land's texture where somebody stands, which
       is in the LAND records of the load order, the same material the
       client asks the game for (GROUND.snow, Build-GroundTable.js);
@@ -91122,6 +91126,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
+  /* The game's time now, on the realm clock the sky is painted from. An
+     engine without getRealmClock paints the sky from UTC. */
+  function gameNowMs() {
+    if (typeof mp !== 'undefined' && mp && typeof mp.getRealmClock === 'function') {
+      return Number(mp.getRealmClock().gameMs);
+    }
+    return Date.now();
+  }
   function nightNow(now) {
     var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
     var hour = ms / HOUR_MS;
@@ -91285,7 +91297,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var inside = indoorsHere(at);
     var high = heightHere(at);
     var kind = placeHere(at, n.place);
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
@@ -91320,7 +91332,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // The client's id is this load order's; what is kept is the weather's
     // plugin and its number in it (#9874).
     var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
     kind = placeHere(at, kind);
