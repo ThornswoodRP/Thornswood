@@ -2074,8 +2074,9 @@
     return events && events.bodyOf ? events.bodyOf(actorId) : null;
   }
 
-  function bodyKey(actorId) {
-    var reference = '', member = eventMember(actorId);
+  function bodyKey(actorId, member) {
+    var reference = '';
+    if (member === undefined) member = eventMember(actorId);
     // A world event's member has no place in a plugin: its slot names it (#10494).
     if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
@@ -2091,13 +2092,13 @@
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var member = eventMember(actorId);
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);

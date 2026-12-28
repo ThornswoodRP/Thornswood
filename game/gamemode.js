@@ -53747,8 +53747,9 @@ module.exports = {
     return events && events.bodyOf ? events.bodyOf(actorId) : null;
   }
 
-  function bodyKey(actorId) {
-    var reference = '', member = eventMember(actorId);
+  function bodyKey(actorId, member) {
+    var reference = '';
+    if (member === undefined) member = eventMember(actorId);
     // A world event's member has no place in a plugin: its slot names it (#10494).
     if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
@@ -53764,13 +53765,13 @@ module.exports = {
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var member = eventMember(actorId);
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
@@ -120860,6 +120861,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   // key and its tier, or null.
   function bodyOf(actorId) {
     var mark = null;
+    // Asked of every body in the world, so nothing is read while no event is on.
+    if (!state || !Object.keys(state.events).some(isOn)) return null;
     try { mark = mp.get(actorId, MARK); } catch (e) { return null; }
     var ev = mark && typeof mark === 'object' && state && isOn(mark.event) && state.events[mark.event].run === mark.run ? eventOf(mark.event) : null;
     return ev ? { key: 'event:' + slotKey(ev.id, mark.group, mark.slot), tier: ev.tier } : null;

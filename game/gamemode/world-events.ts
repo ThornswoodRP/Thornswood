@@ -378,6 +378,8 @@
   // key and its tier, or null.
   function bodyOf(actorId) {
     var mark = null;
+    // Asked of every body in the world, so nothing is read while no event is on.
+    if (!state || !Object.keys(state.events).some(isOn)) return null;
     try { mark = mp.get(actorId, MARK); } catch (e) { return null; }
     var ev = mark && typeof mark === 'object' && state && isOn(mark.event) && state.events[mark.event].run === mark.run ? eventOf(mark.event) : null;
     return ev ? { key: 'event:' + slotKey(ev.id, mark.group, mark.slot), tier: ev.tier } : null;
