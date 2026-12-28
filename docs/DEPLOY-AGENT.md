@@ -551,7 +551,8 @@ release runs on GitHub, which has no game data, so it takes them from a
   each file's sha256).
 - A Deployment to **Content** carries `{"content": "<key>", "server": "dev"}`.
   The agent asks the gate for `Build-Content -Server dev`, which builds main
-  as it is, or takes the kept build with the same inputs. It holds the kept
+  as it is, or takes the kept build with the same inputs, the merge queue's
+  included ("A merge the queue holds", below). It holds the kept
   build in `C:\Thornswood-ContentBuilds\<server>\<key>` to its
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
@@ -618,8 +619,24 @@ one drops it from the queue.
   newest 8 kept. Two merges with the same inputs share one build: the box
   answers the second ask with the build it keeps for that key, whose record
   names the first merge, and the agent holds it to the key alone (#9629).
-  No release takes it: the merge release builds the merge
-  again once it is on main, and it ignores the success of a queued ask.
+  The merge release ignores the success of a queued ask, and never reads
+  this draft.
+- Once the merge is on main, its release takes that build when the key is the
+  same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
+  build as ever, and `Build-Content -Server dev`, finding none kept for main,
+  copies the queue's finished build of that key to
+  `C:\Thornswood-ContentBuilds\dev\<key>` and builds nothing. Every file is
+  held to the sha256 its `build.json` names, before the copy and after it. A
+  build of another key, one not finished, or one with a file missing or
+  changed is not taken, and main's is built as before. The agent puts it on
+  main's own draft, and the content checks run over it as over any build.
+  Its `build.json` names main's commit as `commit`, the queued merge it was
+  built from as `queuedCommit`, and keeps `queued`, `limited` and the time
+  it was `built`, which is before the merge landed. The gate runs one build
+  at a time, so no queued build is removed while it is copied, and once it is
+  copied the queue's draft and folder can go. The live server's builds and a
+  hotfix's are made as they were. A `-Limited` measurement is not held to a
+  build taken this way, since the limited account made both, and says so.
 - Each queued ask is built, oldest first, since each merge group waits on
   its own commit. The newest ask for main still stands for every older ask
   for main, and takes the place in the line of the oldest of them, so more
