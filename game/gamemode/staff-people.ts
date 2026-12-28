@@ -45,7 +45,7 @@
   function text(v, most) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most || TEXT_MOST); }
   function placeName(actor) {
     var f = g.__thornswoodPlaceName;
-    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc')) || '')) || 'somewhere unknown';
+    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc'), mp.get(actor, 'pos')) || '')) || 'somewhere unknown';
   }
   function here() {
     return online().map(function (a) { return { pid: profileOf(a), name: nameOf(a) }; }).filter(function (p) { return p.pid > 0; })

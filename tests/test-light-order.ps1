@@ -80,8 +80,8 @@ function Done {
 
 $utf8 = New-Object Text.UTF8Encoding($false)
 $shell = (Get-Process -Id $PID).Path
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-light-order-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Force -Path $T | Out-Null
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-light-order-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
 function Put([string]$file, [string]$text) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
@@ -213,7 +213,7 @@ try {
     # ---- 2. the record, and a plugin's header ------------------------------------
     Write-Host ''
     Write-Host 'the record and the header'
-    $rec = Join-Path $T 'records'
+    $rec = Join-Path $scratch 'records'
     Put (Join-Path $rec 'yes.json') '{"binary":"scam_native.node","lightPlugins":true}'
     Put (Join-Path $rec 'no.json') '{"binary":"scam_native.node"}'
     Put (Join-Path $rec 'false.json') '{"binary":"scam_native.node","lightPlugins":false}'
@@ -225,7 +225,7 @@ try {
         try { [void](Test-ThornswoodEngineLoadsLight (Join-Path $rec $bad)) } catch { $threw = $true }
         Yes "a record that is $(if ($bad -eq 'broken.json') { 'there and does not read' } else { 'not there' }) stops rather than guessing" $threw
     }
-    $pd = Join-Path $T 'headers'
+    $pd = Join-Path $scratch 'headers'
     New-Plugin $pd 'Flag.esp' 0x200
     New-Plugin $pd 'Both.esm' 0x201
     New-Plugin $pd 'Plain.esp' 0x0
@@ -267,7 +267,7 @@ try {
         return ($r | ConvertTo-Json -Depth 5)
     }
     function New-Tree([string]$name, [string]$record) {
-        $t = Join-Path $T $name
+        $t = Join-Path $scratch $name
         foreach ($rel in 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\deploy\MaxOnline.ps1', 'scripts\deploy\ServerOrder.ps1', 'scripts\deploy\LastPluginRecipe.ps1',
                          'scripts\release\BuildStamp.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
                          'records\most-online.json') {
@@ -415,6 +415,6 @@ catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false
 }
 finally {
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 Done

@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { askReleaseCopies, assetLocation, feedFile, feedReleaseTag, feedSettings,
-  feedMove, feedMoveVersion, feedView, nativePublished, nativeTag, newestSetup, readJsonQuiet, releaseAsset, releaseCopy,
+  feedMove, feedMoveVersion, feedView, launcherStanding, nativePublished, nativeTag, newestSetup, readJsonQuiet, releaseAsset, releaseCopy,
   releaseList, releaseNotes, serverRevision, setupChannel };
 
 const https  = require('https');
@@ -727,12 +727,12 @@ async function releaseNotes() {
    that number at Play (Updater.Version), and a channel lets it in when its
    Release is out on GitHub with that channel's Velopack feed on it,
    releases.dev.json or releases.main.json, since that is the only way a
-   launcher reaches the number. Velopack moves a launcher forward at its
-   start, so any number the channel published is let in; the update feed's
-   launcherVersion and minLauncher are the old launcher's, which nothing writes
-   any more, and are read only while a channel has no Velopack setup program
-   out (newestSetup). Once it has one, a launcher from before Velopack is told
-   to install the new one from the Downloads page.
+   launcher reaches the number. Published is not enough to start playing: the
+   number has to be the one the channel is on (launcherStanding below). The
+   update feed's launcherVersion and minLauncher are the old launcher's, which
+   nothing writes any more, and are read only while a channel has no Velopack
+   setup program out (newestSetup). Once it has one, a launcher from before
+   Velopack is told to install the new one from the Downloads page.
 
    Asked of GitHub without a token, like the setup programs: a number found is
    kept, since a published Release stays published. A number not found is
@@ -785,6 +785,71 @@ async function nativePublished(channel, said) {
   nativeSeen[key] = ok ? { ok: true } : { at: Date.now() };
   if (ok) console.log('[thornswood-docs] launcher ' + said + ' is published on ' + channel + ' (' + tag + ')');
   return ok ? 'yes' : 'no';
+}
+/* THE LAUNCHER A CHANNEL IS ON (#10247). A launcher reads its update once and
+   can stay open while its server moves to the next build, so a number the
+   channel published some time ago says nothing about the files the server
+   runs now. The one it needs is the newest published Release at or below the
+   build its newest successful Deployment names that carries the channel's
+   Velopack feed: the rule the launcher's own update check goes by
+   (VeloUpdate.cs ChannelSource, #6210), so nobody is ever sent to an update
+   that is not there. A build that changed only the site or the bot makes no
+   Deployment to Dev or Main, and one that carries no launcher leaves the
+   channel on the launcher before it.
+
+   Kept LIST_SIGNED_MS, and asked again sooner when a launcher says another
+   number than the one held, since the server may just have moved: then
+   anything older than ON_ASK_MS is asked again. That is shorter than a
+   launcher takes to fetch its update and start the game, so one on the new
+   build is never refused on an answer from before the move, and nobody can
+   spend the site's calls by sending numbers. A look costs one call: the
+   Release list is read again only when the Deployment names another build,
+   by a read begun after it, since a Release is published before its
+   Deployment is made. */
+const ON_ASK_MS = 10 * 1000;
+const channelOn = { main: { build: '', tag: '', at: 0, busy: null }, dev: { build: '', tag: '', at: 0, busy: null } };
+async function lookChannelOn(channel) {
+  const on = await deployedBuild(SETUP_ENVIRONMENTS[channel]);
+  if (on.why) return { why: on.why };
+  if (!on.tag) return { why: 'no Deployment to ' + SETUP_ENVIRONMENTS[channel] + ' has succeeded' };
+  if (on.tag === channelOn[channel].build) return { build: on.tag, tag: channelOn[channel].tag };
+  if (releaseListHeld.busy) await releaseListHeld.busy;
+  releaseListHeld.at = 0;
+  const had = releaseListHeld.notes;
+  await askReleaseList();
+  if (releaseListHeld.notes === had) return { why: 'the Release list did not read' };
+  const top = buildOrder(on.tag);
+  const r = releaseListHeld.notes.find((x) => SETUP_KINDS[channel].tag.test(x.tag) &&
+    buildAtOrBelow(x.tag.replace(/^main-/, ''), top) && releaseListHeld.files[x.tag]['releases.' + channel + '.json']);
+  return r ? { build: on.tag, tag: r.tag } : { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
+}
+function askChannelOn(channel) {
+  const c = channelOn[channel];
+  if (c.busy) return c.busy;
+  c.busy = lookChannelOn(channel).catch((e) => ({ why: String((e && e.message) || e) })).then((v) => {
+    c.busy = null;
+    if (v.why) { console.error('[thornswood-docs] the launcher ' + channel + ' is on: ' + v.why); return false; }
+    if (v.tag !== c.tag) console.log('[thornswood-docs] ' + channel + ' is on launcher ' + v.tag + ' (its server runs ' + v.build + ')');
+    c.build = v.build;
+    c.tag = v.tag;
+    c.at = Date.now();
+    return true;
+  });
+  return c.busy;
+}
+// How a Velopack launcher number stands to its channel, as { is, need }: 'on',
+// 'off' with the number it needs, or 'unknown' when GitHub could not say. With
+// GitHub not answering, the number last known to be right is still let in and
+// any other is unknown, never refused: the server may have moved to it.
+async function launcherStanding(channel, said) {
+  const tag = nativeTag(channel, said);
+  const c = channelOn[channel];
+  const keep = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
+  let known = !!c.at && Date.now() - c.at < keep;
+  if (!known) known = await askChannelOn(channel);
+  if (known && c.tag !== tag && Date.now() - c.at >= (githubSigned ? ON_ASK_MS : NATIVE_ASK_MS)) known = await askChannelOn(channel);
+  if (c.tag && c.tag === tag) return { is: 'on' };
+  return known ? { is: 'off', need: c.tag.replace(/^(?:main-)?build-/, '') } : { is: 'unknown' };
 }
 /* THE SERVERS' COLLECTION REVISION (#5767). The revision a channel's servers
    run is the one in the signed manifest of the Release that channel is on
