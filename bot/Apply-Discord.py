@@ -903,9 +903,10 @@ PLAN = [
    # read: the audit prints each of its posts in full (#7523), so the
    # Storyteller's laws can be brought into the formatted posts and the laws
    # index from the live server, without anybody pasting them.
-   # index: under -Posts the bot keeps one post of its own at the top of the
-   # forum, with that title, listing every other post by its tags (Patrick,
-   # 29 Nov, A on the Discord organization cards, #7535; law_index_text).
+   # index: the bot keeps one post of its own with that title, listing every
+   # other post by its tags (Patrick, 29 Nov, A on the Discord organization
+   # cards, #7535; law_index_text). It is the forum's one pinned post: a
+   # post pinned there by hand is unpinned and kept (Patrick, 25 Dec 2026).
    dict(kind='forum', name='lawspeakers-saga', mode='open', read=True,
         index='Index of the laws',
         topic='this forum is for IC documents, namely laws and lore',
@@ -2974,10 +2975,35 @@ async def _forum_threads(forum):
     return list(seen.values())
 
 
+def _pinned(thread):
+    """Whether a forum post is pinned to the top of its forum."""
+    return bool(getattr(getattr(thread, 'flags', None), 'pinned', False))
+
+
+async def index_drift(forum, title, me_id):
+    """For the audit: what is wrong with a forum's index post and its pin
+       (#7535). Reads only."""
+    try:
+        threads = await _forum_threads(forum)
+    except discord.HTTPException as e:
+        return ['its posts could not be listed (%s)' % refused(e)]
+    mine = next((t for t in threads if t.owner_id == me_id and t.name == title), None)
+    out = []
+    if mine is None:
+        out.append('it has no index post "%s"; a build makes it' % title)
+    elif not _pinned(mine):
+        out.append('its index post is not pinned; a build pins it')
+    out += ['"%s" is pinned; the plan pins the index post' % t.name
+            for t in threads if t is not mine and _pinned(t)]
+    return out
+
+
 async def write_index(forum, title, write=None):
     """The forum's index post (#7535): found by its title among the bot's
        own posts, made when missing, its messages rewritten to
-       law_index_text and the post pinned to the top. write is whether this
+       law_index_text and the post pinned to the top. A forum holds one
+       pinned post, so any other post's pin comes off first, and that post
+       is otherwise left as it is. write is whether this
        run writes it: a run of the plan's changes always does (#9736), and
        a whole run or a run of named channels only under -Posts, like their
        read only posts (write None). Under -Check a run that would write it
@@ -3000,9 +3026,13 @@ async def write_index(forum, title, write=None):
         return
     me = forum.guild.me.id
     doing = 'its posts could not be listed'
+    after = 'the index is as it was until the next run that writes it'
     try:
         threads = await _forum_threads(forum)
         mine = next((t for t in threads if t.owner_id == me and t.name == title), None)
+        # The posts whose pin has to come off for the index to have it.
+        holders = ([] if mine is not None and _pinned(mine)
+                   else [t for t in threads if t is not mine and _pinned(t)])
         tags = [t.name for t in (getattr(forum, 'available_tags', None) or [])]
         chunks = law_index_text(
             title, tags,
@@ -3017,8 +3047,12 @@ async def write_index(forum, title, write=None):
                          if m.author.id == me]
                 differs = ([(w.content or '') for w in words] != chunks
                            or getattr(mine, 'archived', False)
-                           or not getattr(getattr(mine, 'flags', None), 'pinned', False))
+                           or not _pinned(mine))
             say('would write' if differs else 'same', '#%s: its index post' % forum.name)
+            for t in holders:
+                say('would unpin', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if mine is None or not _pinned(mine):
+                say('would pin', '#%s: its index post' % forum.name)
             return
         if mine is None:
             doing = 'the index post could not be made'
@@ -3049,13 +3083,22 @@ async def write_index(forum, title, write=None):
             except discord.NotFound:
                 pass  # gone already, which is what this wanted
             changed = True
-        if not getattr(getattr(mine, 'flags', None), 'pinned', False):
+        if not _pinned(mine):
+            after = 'the index is written but not pinned'
+            for t in holders:
+                doing = 'the pin could not be taken off "%s"' % t.name
+                await t.edit(pinned=False)
+                # Said at once, so the output has it whatever comes next.
+                say('unpinned', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if holders:
+                after = ('the pin is already off %s, so nothing is pinned there until '
+                         'a run pins the index' % ', '.join('"%s"' % t.name for t in holders))
             doing = 'the index post could not be pinned'
             await mine.edit(pinned=True)
+            say('pinned', '#%s: its index post' % forum.name)
             changed = True
     except discord.HTTPException as e:
-        failed.append('#%s: %s (%s); the index is as it was until the next run that writes it'
-                      % (forum.name, doing, refused(e)))
+        failed.append('#%s: %s (%s); %s' % (forum.name, doing, refused(e), after))
         return
     say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
 
@@ -4277,6 +4320,7 @@ async def audit(guild):
     ours = set()
     docs = []
     topics = []
+    indexes = []
     for catname, specs in PLAN:
         cat = discord.utils.get(guild.categories, name=catname) if catname else None
         if catname and cat is None:
@@ -4302,6 +4346,8 @@ async def audit(guild):
                 continue
             if spec.get('post') and spec.get('key') not in C.DRAFTS:
                 docs.append((ch, spec['key']))
+            if spec.get('index'):
+                indexes.append((ch, spec['index']))
             if kind != 'voice':
                 topics.append((ch, spec))
             # A member's own overwrite is kept by the build, so it is not a
@@ -4346,6 +4392,12 @@ async def audit(guild):
             off('#%s, %s' % (ch.name, d))
         # What the bot keeps there sits under the words (26 Nov 2026).
         for d in await kept_drift(ch, getattr(me, "id", None)):
+            off('#%s, %s' % (ch.name, d))
+
+    # A forum's index post, and the forum's one pin on it (#7535).
+    print('\n  Index posts', flush=True)
+    for ch, title in indexes:
+        for d in await index_drift(ch, title, getattr(me, 'id', None)):
             off('#%s, %s' % (ch.name, d))
 
     # The sidebar's order (#3317, keep_order).

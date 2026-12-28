@@ -421,7 +421,7 @@ function siteWith(opts) {
         function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
         function () { return (extra && extra.pk) || []; }, S.officesForDoor,
         require('../site/lib/characters'),
-        // Each account's character slots for the starting purse (#8982).
+        // Each account's character slots in the door list.
         function (st) { return st && st.name === 'Ann' ? 4 : 2; }, function () { return []; }, function () { return []; });
       return sent;
     };
@@ -429,7 +429,7 @@ function siteWith(opts) {
     const st = { A: { play: true, roles: ['Playtester', 'Jarl of Whiterun'], name: 'Ann' },
                  B: { play: true, roles: ['Playtester', 'Guard of Whiterun'], name: 'Bo' } };
     let out = await run(linked, st);
-    yes('S32b each account on the list carries its character slots for the starting purse (#8982)',
+    yes('S32b each account on the list carries its character slots in the door list',
         out && Array.isArray(out.people) && out.people.some(function (p) { return p.id === 'A' && p.slots === 4; }) &&
         out.people.some(function (p) { return p.id === 'B' && p.slots === 2; }));
     yes('S32 /api/allowed hands the door each profile\'s offices and the clashes, and no jarlProfiles',

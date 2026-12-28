@@ -74,6 +74,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
+      issues: read
     outputs:
       plan: ${{ steps.pick.outputs.plan }}
       shares: ${{ steps.pick.outputs.shares }}
@@ -98,6 +100,26 @@ jobs:
           if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
           if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
           echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
+      - name: Check out the queue hold
+        if: ${{ github.event_name == 'merge_group' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          persist-credentials: false
+          path: queue-hold
+          sparse-checkout: |
+            scripts/dev/Queue-Hold.js
+            scripts/ops/Auto-Merge.js
+            scripts/vps/gate/verbs.json
+            scripts/release/nexus-verbs.json
+            records/remote-commands.json
+          sparse-checkout-cone-mode: false
+      - name: Nobody holds the pull request
+        if: ${{ github.event_name == 'merge_group' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: node queue-hold/scripts/dev/Queue-Hold.js
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -726,189 +748,6 @@ jobs:
           node scripts/dev/Harness-Home.js --judge $map @($env:ADDED -split ' ')
           exit $LASTEXITCODE
 
-  # THE QUEUE'S MAP (#5961, Patrick's pick of 7 Dec 2026). A pull request's
-  # pick measures its change from the commit its map was traced on, and with
-  # only gate-map.yml's nightly map that was hours of other people's merges:
-  # PR 8292 changed two site files and ran 1,533 of 1,785 harnesses (Ops
-  # issues/5961.md). The merge queue's run already runs the whole gate on
-  # the tree that lands, so it keeps a map of that tree: the harnesses its
-  # change from the map it read can reach, and those that always run, ran
-  # on a share under the trace (the pick put each on its own platform; ETW
-  # on Windows, eBPF on Linux since #8975, and since option 2 the queue runs
-  # nothing else), and every
-  # other harness read nothing that changed, so it makes the same calls and
-  # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
-  # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change
-  # that reaches the whole gate, or a queue run with no map to measure from,
-  # keeps none here: tracing all of it in the queue would hold the queue
-  # past its timeout, and gate-map.yml traces again on such a change. A run
-  # by hand traces the whole gate and keeps a map of it.
-  # It never fails the run: main's "tested" job takes only a queue run that
-  # passed, so a map lost here would cost main a whole build. It warns
-  # instead, and the next queue run or the nightly keeps one. The job
-  # "result" waits for it so the run has ended when main's build looks for it.
-  map:
-    name: Keep this commit's gate map
-    needs: [pick, gate, gate-linux]
-    # Either platform's shares may be none, and their job skipped.
-    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
-      - name: The merge queue still holds this group
-        if: ${{ github.event_name == 'merge_group' }}
-        shell: bash
-        env:
-          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
-        run: |
-          set +e
-          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
-          code=$?
-          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
-          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
-          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
-      # The traced tree, which the map is named by and measured from.
-      - name: Check out the code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Fetch the map the pick measured from
-        if: ${{ needs.pick.outputs.base != '' }}
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: gate-map-base
-          path: ${{ runner.temp }}/gate-map-base
-      - name: Fetch every share's traces
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: gate-trace-*
-          path: ${{ runner.temp }}/shares
-      - name: Join the traces and the map they were measured from
-        id: compose
-        shell: pwsh
-        env:
-          SHARES: ${{ needs.pick.outputs.shares }}
-          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
-          BASE: ${{ needs.pick.outputs.base }}
-          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          $shares = Join-Path $env:RUNNER_TEMP 'shares'
-          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
-          $out = Join-Path $env:RUNNER_TEMP 'gate-map'
-          $null = New-Item -ItemType Directory -Force -Path $keep, $out
-          $commit = (git rev-parse HEAD).Trim()
-          # Every Windows and every Linux share's traces (#8975), or none.
-          $of = @(ConvertFrom-Json $env:SHARES)
-          $lof = @(ConvertFrom-Json $env:LINUX_SHARES)
-          $traces = @()
-          foreach ($want in @(@{ Of = $of; Name = 'gate-trace-'; Says = '' }, @{ Of = $lof; Name = 'gate-trace-linux-'; Says = 'Linux ' })) {
-            foreach ($n in $want.Of) {
-              $t = Join-Path (Join-Path $shares ($want.Name + $n)) 'traces.jsonl.gz'
-              if (-not (Test-Path -LiteralPath $t)) {
-                Write-Host ('::warning::' + $want.Says + 'share ' + $n + ' of ' + $want.Of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
-                exit 0
-              }
-              $traces += $t
-            }
-          }
-          $base = '-'
-          if ($env:BASE) {
-            $base = Join-Path $env:RUNNER_TEMP 'gate-map-base'
-            if (-not (Test-Path -LiteralPath (Join-Path $base 'latest.json'))) {
-              Write-Host '::warning::the map the pick measured from was not handed on, so this commit keeps no gate map; pull requests read the newest one kept'
-              exit 0
-            }
-          }
-          $gate = Join-Path $keep 'gate.txt'
-          [IO.File]::WriteAllLines($gate, [string[]]@(& ./scripts/dev/Gate-Harnesses.ps1))
-          $joined = Join-Path $keep 'traces.jsonl.gz'
-          node scripts/dev/Affected-Harnesses.js join $joined @traces
-          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the shares'' traces could not be joined, so this commit keeps no gate map'; exit 0 }
-          node scripts/dev/Affected-Harnesses.js compose $base $joined $commit $gate $out $env:RUN_KEY
-          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::no gate map was kept of this commit (the line above says why)'; exit 0 }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'kept=true'
-      - name: Keep the map
-        if: ${{ steps.compose.outputs.kept == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gate-map
-          path: ${{ runner.temp }}/gate-map
-          if-no-files-found: error
-          # A newer one is kept with every merge, and the nightly's for 14
-          # days, so a few days is plenty.
-          retention-days: 3
-
-  # The gate's checks in one report (#5295). Each share above keeps a JUnit
-  # file with a test case for every PASS, FAIL and SKIP line its harnesses
-  # printed (scripts\dev\Nightly-Harnesses.ps1 -Report); this merges them
-  # into one, kept with the run, and lists every failing check by harness
-  # on the run's page, so a red gate says which check failed without anybody
-  # opening a share's log. The Linux shares (#5293) keep theirs as
-  # gate-report-linux-<n>, which the same pattern reads. A share that left no report is named, and turns
-  # this red: its checks are missing from the report. Failing checks alone
-  # do not, since the share that ran them is red already.
-  report:
-    name: Gate report
-    needs: [pick, gate, gate-linux]
-    if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
-      - name: The merge queue still holds this group
-        if: ${{ github.event_name == 'merge_group' }}
-        shell: bash
-        env:
-          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
-        run: |
-          set +e
-          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
-          code=$?
-          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
-          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
-          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
-      - name: Check out the merge script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: scripts/dev/Merge-HarnessReports.ps1
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the shares' reports
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: gate-report-*
-          path: ${{ runner.temp }}/gate-reports
-      - name: Merge the shares' reports into one
-        shell: pwsh
-        env:
-          SHARES: ${{ needs.pick.outputs.shares }}
-          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
-        run: |
-          # One report from each share that ran, Windows and Linux.
-          $shares = @($env:SHARES | ConvertFrom-Json).Count + @($env:LINUX_SHARES | ConvertFrom-Json).Count
-          $in = Join-Path $env:RUNNER_TEMP 'gate-reports'
-          New-Item -ItemType Directory -Path $in -Force | Out-Null
-          .\scripts\dev\Merge-HarnessReports.ps1 -Path $in -Expect $shares -Out (Join-Path $env:RUNNER_TEMP 'gate-report.xml') -Title 'Gate harnesses'
-          exit $LASTEXITCODE
-      - name: Keep the merged report with the run
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gate-report
-          path: ${{ runner.temp }}/gate-report.xml
-          if-no-files-found: ignore
-          retention-days: 14
-
   # THE TREE CHECKS (#5292). Every check of the whole tree that needs
   # nothing from Windows, on GitHub's ubuntu-latest, which starts sooner than
   # its Windows runner. They were steps of the launcher job until 1 Nov 2026,
@@ -1422,7 +1261,7 @@ jobs:
   launcher:
     name: Launcher builds
     needs: pick
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'merge_group' || needs.pick.result == 'success') }}
     runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}
     permissions:
       contents: read
@@ -1613,10 +1452,10 @@ jobs:
   # Build-PrWorkflow.js, which says why.
   result:
     name: Build check result
-    needs: [pick, checks, launcher, gate, gate-linux, homes, bot, map]
+    needs: [pick, checks, launcher, gate, gate-linux, homes, bot]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     # Queue-Hold.js reads the pull request, its timeline, files and
     # comments (#7111, #6392).
     permissions:
@@ -1643,6 +1482,7 @@ jobs:
         with:
           ref: ${{ github.event.merge_group.base_sha }}
           persist-credentials: false
+          path: queue-hold
           sparse-checkout: |
             scripts/dev/Queue-Hold.js
             scripts/ops/Auto-Merge.js
@@ -1655,7 +1495,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           QUEUE_REF: ${{ github.event.merge_group.head_ref }}
-        run: node scripts/dev/Queue-Hold.js
+        run: node queue-hold/scripts/dev/Queue-Hold.js
       - name: The tree checks, bot harnesses, launcher build and gate passed
         env:
           PICK: ${{ needs.pick.result }}
@@ -1694,3 +1534,125 @@ jobs:
           if [ "$ok" = 1 ]; then exit 0; fi
           echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the new harnesses' folder check did not pass, so this pull request may not merge"
           exit 1
+      # The traced tree, which the map is named by and measured from.
+      - name: Check out the code
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
+        continue-on-error: true
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Fetch the map the pick measured from
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') && needs.pick.outputs.base != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-map-base
+          path: ${{ runner.temp }}/gate-map-base
+      - name: Fetch every share's traces
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gate-trace-*
+          path: ${{ runner.temp }}/shares
+      - name: Join the traces and the map they were measured from
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
+        continue-on-error: true
+        id: compose
+        shell: pwsh
+        env:
+          SHARES: ${{ needs.pick.outputs.shares }}
+          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
+          BASE: ${{ needs.pick.outputs.base }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $shares = Join-Path $env:RUNNER_TEMP 'shares'
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          $out = Join-Path $env:RUNNER_TEMP 'gate-map'
+          $null = New-Item -ItemType Directory -Force -Path $keep, $out
+          $commit = (git rev-parse HEAD).Trim()
+          # Every Windows and every Linux share's traces (#8975), or none.
+          $of = @(ConvertFrom-Json $env:SHARES)
+          $lof = @(ConvertFrom-Json $env:LINUX_SHARES)
+          $traces = @()
+          foreach ($want in @(@{ Of = $of; Name = 'gate-trace-'; Says = '' }, @{ Of = $lof; Name = 'gate-trace-linux-'; Says = 'Linux ' })) {
+            foreach ($n in $want.Of) {
+              $t = Join-Path (Join-Path $shares ($want.Name + $n)) 'traces.jsonl.gz'
+              if (-not (Test-Path -LiteralPath $t)) {
+                Write-Host ('::warning::' + $want.Says + 'share ' + $n + ' of ' + $want.Of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
+                exit 0
+              }
+              $traces += $t
+            }
+          }
+          $base = '-'
+          if ($env:BASE) {
+            $base = Join-Path $env:RUNNER_TEMP 'gate-map-base'
+            if (-not (Test-Path -LiteralPath (Join-Path $base 'latest.json'))) {
+              Write-Host '::warning::the map the pick measured from was not handed on, so this commit keeps no gate map; pull requests read the newest one kept'
+              exit 0
+            }
+          }
+          $gate = Join-Path $keep 'gate.txt'
+          [IO.File]::WriteAllLines($gate, [string[]]@(& ./scripts/dev/Gate-Harnesses.ps1))
+          $joined = Join-Path $keep 'traces.jsonl.gz'
+          node scripts/dev/Affected-Harnesses.js join $joined @traces
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the shares'' traces could not be joined, so this commit keeps no gate map'; exit 0 }
+          node scripts/dev/Affected-Harnesses.js compose $base $joined $commit $gate $out $env:RUN_KEY
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::no gate map was kept of this commit (the line above says why)'; exit 0 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'kept=true'
+      - name: Keep the map
+        if: ${{ needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') && steps.compose.outputs.kept == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-map
+          path: ${{ runner.temp }}/gate-map
+          if-no-files-found: error
+          # A newer one is kept with every merge, and the nightly's for 14
+          # days, so a few days is plenty.
+          retention-days: 3
+      - name: Check out the merge script
+        if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/dev/Merge-HarnessReports.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Fetch the shares' reports
+        if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gate-report-*
+          path: ${{ runner.temp }}/gate-reports
+      - name: Merge the shares' reports into one
+        if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          SHARES: ${{ needs.pick.outputs.shares }}
+          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
+        run: |
+          # One report from each share that ran, Windows and Linux.
+          $shares = @($env:SHARES | ConvertFrom-Json).Count + @($env:LINUX_SHARES | ConvertFrom-Json).Count
+          $in = Join-Path $env:RUNNER_TEMP 'gate-reports'
+          New-Item -ItemType Directory -Path $in -Force | Out-Null
+          .\scripts\dev\Merge-HarnessReports.ps1 -Path $in -Expect $shares -Out (Join-Path $env:RUNNER_TEMP 'gate-report.xml') -Title 'Gate harnesses'
+          exit $LASTEXITCODE
+      - name: Keep the merged report with the run
+        if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-report
+          path: ${{ runner.temp }}/gate-report.xml
+          if-no-files-found: ignore
+          retention-days: 14

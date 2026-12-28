@@ -45,6 +45,15 @@
 # when that changes, so it runs at the same times as the sweep. It uses the
 # run's own token, allowed only to run builds again (actions: write) and to
 # read pull requests; the pin robot's App holds no actions permission.
+#
+# ONE AT A TIME, AND THE ONE AHEAD KEEPS ITS TURN. A run counts as in progress
+# from the moment it is made, while its jobs still wait for a runner. Until
+# 27 Dec 2026 each new run cancelled the one before it, so when the runners were
+# busy none ever got one: from 11:57 AM to 12:30 PM Mountain that day 16 runs in
+# a row were cancelled waiting, and pull request 10375, green at 12:24, stood
+# beside the queue. A run that waits now stays, and GitHub keeps the newest one
+# behind it. Both jobs read GitHub as it is when they start, so nothing a
+# dropped run would have done is missed.
 name: Auto-merge
 on:
   workflow_run:
@@ -56,7 +65,7 @@ on:
 permissions: {}
 concurrency:
   group: auto-merge
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   sweep:
     name: Put open pull requests on auto-merge
