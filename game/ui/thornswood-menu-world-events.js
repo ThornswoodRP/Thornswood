@@ -81,7 +81,7 @@
     return [K.heading('Who fights the undead and the plague'),
       el('div', 'dim', f.always.join(' and ') + ' always count. A party needs somebody of one that counts for: ' + f.asks.join(', ') + '.'),
       f.others.length ? K.table(['Faction', 'Counts'], f.others.map(function (r) {
-        return [r.name, d.admin ? K.toggle(r.name, r.on, function (on) { me.send('fighter', [v.revision, r.name, on]); }) : el('span', 'dim', r.on ? 'yes' : 'no')];
+        return [r.name, d.admin ? K.toggle(r.name, r.on, function (on) { me.send('fighter', [v.revision, r.name, on]); }) : el('span', 'dim', r.on ? 'Yes' : 'No')];
       })) : ''];
   }
 

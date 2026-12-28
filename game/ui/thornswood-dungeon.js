@@ -132,7 +132,7 @@
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
     root.querySelector('[data-do="enter"]').style.display = d.ask && d.ask.choices ? 'none' : '';
     root.querySelector('[data-do="enter"]').textContent = d.ask && d.ask.yes ? d.ask.yes : 'Enter';
-    root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn back';
+    root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn Back';
     if (d.ask) {
       put(root.querySelector('.body'), d.ask.words.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('') +
         (d.ask.choices && d.ask.choices.length ? '<div class="says">' + d.ask.choices.map(function (c, n) { return '<button data-choice="' + n + '">' + esc(c) + '</button>'; }).join('') + '</div>' : ''), (d.name || '') + ':' + (d.at || ''));

@@ -615,7 +615,7 @@ if (block) {
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
   const back = p.doc.querySelector('[data-do="back"]');
-  yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
+  yes('D6 it has Enter and Turn Back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
       /Turn Back/.test(back.textContent + back._html));
   enter.click();
   yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
@@ -653,12 +653,12 @@ if (block) {
 
   // A death for good is asked on the same panel (event-for-good.ts, #9581).
   const ask = { open: true, name: 'A held city', status: 'Asked once', at: 8,
-    ask: { words: ['Going in is a choice.', 'A character who dies in there is dead for good.'], yes: 'Yes, I accept', no: 'No, stay out', send: '/foreverdeath' } };
+    ask: { words: ['Going in is a choice.', 'A character who dies in there is dead for good.'], yes: 'Yes, I Accept', no: 'No, Stay Out', send: '/foreverdeath' } };
   api.setData(ask);
   const askRoot = p.doc.getElementById('ts-dungeon');
   yes('D18 a question shows its own words and buttons, and nothing of a dungeon', api.isOpen() &&
       /dead for good/.test(askRoot.innerHTML) && !/Tier|Possible enemies|runs left/.test(askRoot.innerHTML) &&
-      p.doc.querySelector('[data-do="enter"]').textContent === 'Yes, I accept' && p.doc.querySelector('[data-do="back"]').textContent === 'No, stay out');
+      p.doc.querySelector('[data-do="enter"]').textContent === 'Yes, I Accept' && p.doc.querySelector('[data-do="back"]').textContent === 'No, Stay Out');
   p.doc.querySelector('[data-do="enter"]').click();
   yes('D19 the yes sends the question\'s own command with yes, once', p.sent[p.sent.length - 1] === '/foreverdeath yes');
   api.setData({ open: false, at: 9 });
@@ -668,7 +668,7 @@ if (block) {
       p.sent.filter(function (l) { return l === '/foreverdeath yes'; }).length === 1);
   api.setData(Object.assign({}, view, { at: 11 }));
   yes('D21 the next dungeon has its own buttons back', p.doc.querySelector('[data-do="enter"]').textContent === 'Enter' &&
-      p.doc.querySelector('[data-do="back"]').textContent === 'Turn back');
+      p.doc.querySelector('[data-do="back"]').textContent === 'Turn Back');
   api.setData({ open: false, at: 12 });
 
   // Somebody of a world event speaks on it too (event-story.ts, #9581).

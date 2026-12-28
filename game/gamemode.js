@@ -131088,7 +131088,7 @@ function questItemBlocked(baseId) {
   'use strict';
   var g = globalThis, fs = require('fs'), path = require('path');
   var FILE = 'event-yes.json', TICK_MS = 1000, REACH = 400;
-  var NO = 'No, stay out', YES = 'Yes, I accept';
+  var NO = 'No, Stay Out', YES = 'Yes, I Accept';
 
   function elog() { log.apply(null, ['event for good:'].concat([].slice.call(arguments))); }
   function lower(s) { return String(s || '').toLowerCase(); }
