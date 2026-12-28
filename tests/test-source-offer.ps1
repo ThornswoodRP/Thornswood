@@ -356,16 +356,11 @@ Yes 'SOURCE CODE.txt names the GPL and AGPL texts beside it' ($note -match 'AGPL
 
 # ---- where release pages said source is (#421, #907) ----------------------
 $publishUpdatePath = Join-Path $Here 'scripts\release\Publish-Update.ps1'
-$publishPackPath   = Join-Path $Here 'scripts\release\Publish-Pack.ps1'
 $publishUpdate = Get-Content -LiteralPath $publishUpdatePath -Raw
-$publishPack   = Get-Content -LiteralPath $publishPackPath -Raw
-# Update and optional packs have had no GitHub release page since #907 (the
-# downloads are on thornswood.net and Thornswood-Releases is gone), so the
-# footer those pages carried went with them. The setup's SOURCE CODE.txt,
-# and the credits page are what say where source is.
+# Since #907 the setup's SOURCE CODE.txt and the credits page carry
+# the source offer that used to appear on the update's GitHub release page.
 Yes 'Publish-Update.ps1 makes no GitHub release page to put a footer on (#907)' (
     $publishUpdate -notmatch 'gh release create' -and $publishUpdate -notmatch 'function Get-ReleaseSourceFooter')
-Yes 'nor does Publish-Pack.ps1' ($publishPack -notmatch 'api\.github\.com/repos/.+/releases')
 
 # ---- the credits page ------------------------------------------------------
 $credits = Get-Content -LiteralPath $creditsPath -Raw

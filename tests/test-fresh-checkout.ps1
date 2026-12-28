@@ -157,8 +157,7 @@ try {
 $callers = @(
     @{ f = 'scripts\deploy\Deploy-Docs.ps1' }, @{ f = 'scripts\deploy\Deploy-DevGamemode.ps1' },
     @{ f = 'scripts\deploy\Deploy-Server.ps1' }, @{ f = 'scripts\release\Ship.ps1' },
-    @{ f = 'scripts\release\Publish-Server.ps1' },
-    @{ f = 'scripts\release\Publish-Update.ps1' }, @{ f = 'scripts\release\Publish-Pack.ps1' }
+    @{ f = 'scripts\release\Publish-Server.ps1' }, @{ f = 'scripts\release\Publish-Update.ps1' }
 )
 foreach ($c in $callers) {
     $p = Join-Path $Repo $c.f
