@@ -12,7 +12,8 @@
   What this proves, against a stand-in gh (a function of that name wins over
   the program), so nothing leaves the machine:
     1. success from the agent ends 0, and so does inactive (a newer
-       Deployment of that environment was applied instead);
+       Deployment of that environment was applied instead), but with -Tried
+       inactive ends 1: it was never tried (#10109);
     2. failure ends 1 with the agent's own words;
     3. no status at all past the limit ends 1 and says the agent is not
        looking after that environment: the 9 Nov case;
@@ -57,9 +58,9 @@ function gh {
     if ($null -eq $a) { return '[]' }
     return (ConvertTo-Json -Compress -InputObject @([ordered]@{ state = $a[0]; description = $a[1]; creator = @{ login = 'thornswood-box-admin[bot]' } }))
 }
-function Run([long[]]$ids, [int]$minutes = 1) {
+function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried) {
     $global:TwAsks = @{}
-    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 *>&1 | ForEach-Object { "$_" }
+    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried *>&1 | ForEach-Object { "$_" }
     return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
 
@@ -69,6 +70,10 @@ Yes ('1. success from the agent ends 0 (exit ' + $r.Code + ')') ($r.Code -eq 0 -
 $global:TwPlan[2] = @(,@('inactive', 'not applied: deployment 9 came after it and is applied instead'))
 $r = Run @(2)
 Yes '   inactive (a newer one applied instead) ends 0 too' ($r.Code -eq 0 -and $r.Text -match 'a newer one of its environment was applied instead')
+$r = Run @(2) -Tried
+Yes '   but not where the Release had to be tried (-Tried): that one was passed over' ($r.Code -eq 1 -and $r.Text -match 'deployment 2: inactive .* so it was never tried: not applied: deployment 9')
+$r = Run @(1) -Tried
+Yes '   and a success there ends 0' ($r.Code -eq 0)
 
 $global:TwPlan[3] = @(,@('failure', 'not applied: the stage check refused gamemode.js'))
 $r = Run @(3)

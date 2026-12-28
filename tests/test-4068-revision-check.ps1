@@ -79,8 +79,6 @@ Write-Host 'NexusPublished.ps1'
 $node = Get-Command node -ErrorAction SilentlyContinue
 Yes 'node is on PATH, for the stand-in Nexus' ($null -ne $node)
 if ($null -eq $node) { Done }
-$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
-if ($shallow) { Write-Host "SKIP  sections 1 to 3, every one of which asks the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 $KEY = 'standin-' + [Guid]::NewGuid().ToString('N')
 $psi = New-Object Diagnostics.ProcessStartInfo
 $psi.FileName = $node.Source; $psi.Arguments = Q (Join-Path $Repo 'tests\fixtures\nexus-standin.js')

@@ -85,7 +85,7 @@ function world() {
       menu.chars.length === 0 && menu.spare === 8000 && said.length === 0);
   yes('C6 the main door lets in only that spare, and dev\'s door still has dev\'s',
       JSON.stringify(chars.doorIds(L[ME], 'main')) === '[8000]' && JSON.stringify(chars.doorIds(L[ME], 'dev')) === '[6001,6002]');
-  yes('C7 no retired id is left for the new world, so it pays the starting purse once more (#4670)',
+  yes('C7 no retired id is left for the new world',
       chars.retiredIds(L[ME], 'main').length === 0);
   yes('C8 picking a wiped character is refused on the server it was wiped from',
       /wipe/.test(String(chars.choose(L, ME, 'main', 5001, AT + 10))) && /wipe/.test(String(chars.choose(L, ME, 'main', 5003, AT + 10))) &&

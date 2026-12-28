@@ -25,9 +25,12 @@
        so does a draft waiting in the collection it goes to, a revision of
        the source that is not published, a mod whose page the permission
        record has not read, and -New with -To or neither;
-    5. nexus-collection.js --copy changes nothing but the page's text, the
-       name and the summary, and collection-page.js holds the "dev" name and
-       summary to their shape;
+    5. nexus-collection.js --copy changes nothing but the name and the
+       summary: the description and install steps stay as the revision was
+       published, so a page that names a mod of the next revision does not
+       stop a copy of an older one (it stopped main's 1.3.287 on 24 Dec
+       2026), while a summary that names a mod the copy lacks does; and
+       collection-page.js holds the "dev" name and summary to their shape;
     6. the verb is in nexus-verbs.json, with no parameter that names a file;
     7. records\collection.json's "dev" { collection, offset } is held to its
        shape and written back as it was; the newest revision is the Dev
@@ -157,11 +160,20 @@ Put (Join-Path $fx 'patches\Thornswood Content\Thornswood-Content.esp.diff') 'BS
 $o1 = Join-Path $T 'copy-collection.json'; $o2 = Join-Path $T 'copy-payload.json'
 & $node.Source $js --copy (Join-Path $fx 'collection.json') $pageRec dev $o1 $o2 | Out-Null
 $c = if (Test-Path -LiteralPath $o1) { Get-Content -Raw -LiteralPath $o1 | ConvertFrom-Json } else { $null }
-Yes '5. --copy to dev gives the Dev name and summary and the page''s text' ($LASTEXITCODE -eq 0 -and $c -and $c.info.name -eq 'Thornswood Dev' -and $c.info.summary -eq 'The dev server''s mod list.' -and $c.info.installInstructions -eq 'Add it in Vortex.')
+Yes '5. --copy to dev gives the Dev name and summary, and keeps the revision''s own text' ($LASTEXITCODE -eq 0 -and $c -and $c.info.name -eq 'Thornswood Dev' -and $c.info.summary -eq 'The dev server''s mod list.' -and $c.info.description -eq 'Old text.' -and $c.info.installInstructions -eq 'Old steps.')
 Yes '5. and leaves every entry and the rest of info as they were' ($c -and ($c.mods | ConvertTo-Json -Depth 8 -Compress) -eq ($fixture.mods | ConvertTo-Json -Depth 8 -Compress) -and $c.info.author -eq 'EvilPatrick06')
 & $node.Source $js --copy $o1 $pageRec main (Join-Path $T 'back.json') (Join-Path $T 'back-payload.json') | Out-Null
 $b = Get-Content -Raw -LiteralPath (Join-Path $T 'back.json') | ConvertFrom-Json
 Yes '5. --copy to main names it Thornswood again, with main''s summary' ($LASTEXITCODE -eq 0 -and $b.info.name -eq 'Thornswood' -and $b.info.summary -eq 'A made-up collection.')
+Put (Join-Path $T 'next-page.json') '{"version":1,"collection":"7essxf","revision":3,"name":"Thornswood","dev":{"name":"Thornswood Dev","summary":"The dev server''s mod list."},"summary":"A made-up collection.","description":"## About\n\nIt adds [[Hunterborn|7900]] next.","installInstructions":"Add it in Vortex.","notSaid":[]}'
+& $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'next-page.json') main (Join-Path $T 'next.json') (Join-Path $T 'next-payload.json') 2>$null | Out-Null
+$n = if (Test-Path -LiteralPath (Join-Path $T 'next.json')) { Get-Content -Raw -LiteralPath (Join-Path $T 'next.json') | ConvertFrom-Json } else { $null }
+Yes '5. a page that names a mod of the next revision still copies an older one, with its own text' ($LASTEXITCODE -eq 0 -and $n -and $n.info.description -eq 'Old text.' -and $n.info.name -eq 'Thornswood')
+Put (Join-Path $T 'summary-page.json') '{"version":1,"collection":"7essxf","revision":3,"name":"Thornswood","dev":{"name":"Thornswood Dev","summary":"The dev server''s mod list."},"summary":"With [[Hunterborn|7900]].","description":"## About\n\nText.","installInstructions":"","notSaid":[]}'
+$said = & $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'summary-page.json') main (Join-Path $T 's.json') (Join-Path $T 's-payload.json') 2>&1
+Yes '5. a main summary that names a mod the copy lacks is refused' ($LASTEXITCODE -eq 1 -and (($said -join ' ') -match 'summary names Hunterborn \(mod 7900\)'))
+$said = & $node.Source $js --copy (Join-Path $fx 'collection.json') (Join-Path $T 'summary-page.json') dev (Join-Path $T 's.json') (Join-Path $T 's-payload.json') 2>&1
+Yes '5. and the same page copies to Dev, whose own summary names no mod' ($LASTEXITCODE -eq 0)
 $p = Get-Content -Raw -LiteralPath $o2 | ConvertFrom-Json
 Yes '5. its payload is the mapping of the copy, named as Dev' ($p.collection_manifest.info.name -eq 'Thornswood Dev' -and @($p.collection_manifest.mods).Count -eq 1)
 Put (Join-Path $T 'bad-page.json') '{"version":1,"collection":"7essxf","revision":2,"name":"Thornswood","dev":{"name":"Thornswood","summary":"x"},"summary":"s","description":"## A\n\nb.","installInstructions":"","notSaid":[]}'
@@ -257,7 +269,7 @@ for ($i = 0; $i -lt $reqs.Count; $i++) {
     if ($dev -and $reqs[$i].method -eq 'PATCH' -and $reqs[$i].path -eq ('/v3/collections/' + $dev.id)) { $patchAt = $i }
     if ($reqs[$i].path -eq '/v2/graphql' -and ([string]$reqs[$i].json.query) -match 'publishRevision') { $pubAt = $i }
 }
-Yes '2. it has 7essxf''s category and the copy''s summary and description, given before the publish (Nexus publishes no revision without them)' ($dev -and $dev.category.id -eq 1 -and $dev.summary -eq 'The dev server''s mod list.' -and $dev.description -match 'A made-up collection for the harness' -and $patchAt -ge 0 -and $patchAt -lt $pubAt)
+Yes '2. it has 7essxf''s category, the Dev summary and the description revision 2 was published with, given before the publish (Nexus publishes no revision without them)' ($dev -and $dev.category.id -eq 1 -and $dev.summary -eq 'The dev server''s mod list.' -and $dev.description -eq 'Old text.' -and $patchAt -ge 0 -and $patchAt -lt $pubAt)
 
 # The Dev collection made on 27 Nov had no category, and its revision 1 stayed a
 # draft: New-NexusRevision -Publish -CategoryFrom gives it one and publishes it.

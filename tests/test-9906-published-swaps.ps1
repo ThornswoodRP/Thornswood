@@ -31,6 +31,11 @@
         taken out: YES
     P4  a kept file of another revision than the record: NO
     P5  no kept file: YES, saying the change was not run on it
+    P6  held to a base whose record names a FOMOD file no revision
+        published, a move to its successor: YES, as the add the publish
+        makes on the published revision (Crash Logger's symbol file 852843,
+        archived on 25 Dec 2026 before revision 7 went out); with no kept
+        file the base's NO stands
     W   Publish-CollectionRecord.ps1 writes the kept file with the records
         that follow a publish, from the published draft's own collection.json
 
@@ -204,6 +209,26 @@ try {
 
     $r = Invoke-Check (New-Fixture 'p5' $null -NoKept)
     Yes 'P5 no kept file: YES, saying the change was not run on the published revision' ($r.Code -eq 0 -and $r.Out -match 'records/collection-published\.json is not here') $r.Out
+
+    $choices = [pscustomobject]@{ type = 'fomod'; options = @([pscustomobject]@{ name = 'Main'; groups = @([pscustomobject]@{ name = 'Pick'; choices = @([pscustomobject]@{ name = 'Full'; idx = 1 }) }) }) }
+    $root = New-Fixture 'p6' { param($c) Add-Delta $c @('Thornswood-Content.esp'); $d = @($c.Record.mods | Where-Object { $_.modId -eq 400 })[0]; $d | Add-Member -NotePropertyName choices -NotePropertyValue $choices }
+    $gitOk = $true
+    try {
+        foreach ($g in @(@('init', '-q'), @('add', '-A'), @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base'))) { & git -C $root @g 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { $gitOk = $false } }
+    } catch { $gitOk = $false }
+    if ($gitOk) {
+        foreach ($f in @('records/collection.json', 'records/collection-permissions.json')) {
+            $at = Join-Path $root $f
+            $t = [IO.File]::ReadAllText($at)
+            $t = if ($f -eq 'records/collection.json') { $t.Replace('"fileId": 4000', '"fileId": 4001') } else { $t -replace '"fileId":\s*4000', '"fileId": 4001' }
+            [IO.File]::WriteAllText($at, $t, $utf8)
+        }
+        $o = @(& $shell -NoProfile -File (Join-Path $Repo 'scripts/release/Check-CollectionRecord.ps1') -Root $root -Record (Join-Path $root 'records/collection.json') -Base HEAD 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        Yes 'P6 a move off a file no revision published: YES, as the add the publish makes' ($LASTEXITCODE -eq 0 -and $o -match 'Delta, added: file 4001' -and $o -match 'against HEAD only, not what the publish makes: mod 400 moves to file 4001 with choices') $o
+        [IO.File]::Delete((Join-Path $root 'records/collection-published.json'))
+        $o = @(& $shell -NoProfile -File (Join-Path $Repo 'scripts/release/Check-CollectionRecord.ps1') -Root $root -Record (Join-Path $root 'records/collection.json') -Base HEAD 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        Yes 'P6b and with no kept file the base''s NO stands' ($LASTEXITCODE -eq 1 -and $o -match 'NO  mod 400 moves to file 4001 with choices') $o
+    } else { Write-Host 'SKIP  P6 needs git' }
 
     $pub = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/Publish-CollectionRecord.ps1'))
     Yes 'W Publish-CollectionRecord.ps1 writes collection-published.json with the records that follow a publish' ($pub -match "Join-Path \`$Out 'collection-published\.json'")

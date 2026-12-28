@@ -175,14 +175,17 @@ folder here is named below, under the heading it belongs to.
   Written by hand from that measurement, again when the load order changes.
 - `signing\`: the code signing setup, with its own README. On since
   27 September: Ship refuses a launcher that is not signed (Developer-Guide.md).
-- `papyrus-scripts.json`: the script pack `scripts\mods\New-ScriptPack.py`
-  made from a game PC's Data folder, by bytes and sha256, with how many
-  scripts each archive gave it (#3105). `scripts\mods\Send-GameArchives.ps1`
-  sends the pack to the box only when it is these bytes, and
-  `scripts\mods\OnBox.ps1` links it into each run, where
-  `scripts\dev\Audit-PapyrusEvents.py` and the crime table read it in place
-  of the archives the box does not hold. Made again when the collection
-  adds, removes or changes an archive or a loose script.
+- `papyrus-scripts-base.json`: the script pack's base part,
+  `scripts\mods\New-ScriptPack.py --base`, the scripts of the archives
+  `skyrim-files.json` pins, by bytes and sha256 (#3105, #9908).
+  `scripts\mods\Send-GameArchives.ps1 -ScriptPack` sends it to the box only
+  when it is these bytes. Made again only when the game build changes. The
+  mods' scripts have no record here: each collection revision's part is made
+  from that revision's own mods when the box's store of it is filled
+  (`scripts\deploy\CollectionStore.ps1`), so a collection change can no
+  longer leave the box on an old pack, as it did from 26 Oct to 23 Dec 2026
+  (#10103). The deploy agent lays each server's scripts from both parts, and
+  `scripts\mods\OnBox.ps1` links both into a content build's run.
 
 ## Licences and sources
 
@@ -432,7 +435,8 @@ named. Names only: no secret or token is in any of them.
   cloudflared release by SHA-256, the tunnel's routes to Caddy on
   127.0.0.1:443 and the two DNS names with the box's address.
   `scripts\deploy\Install-Tunnel.ps1` reads it and makes Cloudflare and the
-  box match it; nothing writes it. A new cloudflared is its version, URL and
+  box match it, and `Renew-SignalCerts.ps1` takes the zone from it; nothing
+  writes it. A new cloudflared is its version, URL and
   SHA-256 changed together, from the release page.
 - `mongodb.json`: the MongoDB the game servers keep their worlds in (#6237):
   mongod, the database tools and mongosh, each by version, URL and SHA-256

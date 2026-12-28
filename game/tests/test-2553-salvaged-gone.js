@@ -291,7 +291,8 @@ for(let i=0;i<5;i++){
 // A place as Skyrim has it is its lowest tier (#8854): the plugin writes over
 // what stands in its rooms, under the masters' own ids, and switches off or
 // locks what the place names outside them.
-const tier = require('../../tests/dungeon-tier-placements').placements(ROOT, localFid);
+const { placements, embassyMarker } = require('../../tests/dungeon-tier-placements');
+const tier = placements(ROOT, localFid);
 const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
 const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), cellarCell = new Set([localFid(cellar.cell)]);
 // Its nine doors, one to each hold (game/data/chargen.json hallDoors).
@@ -303,10 +304,11 @@ yes('3 what a dungeon names outside its rooms is there, taken out of the world (
 for (const f of wrongOutside) { console.log('      ' + hex(f)); }
 const roomIds = new Set(allRefs.filter(r => tier.declares(r) ||
   (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && tier.inCell(r, cellarCell))).map(r => r.fid));
-const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
+const markers = allRefs.filter(r => embassyMarker(r, edid));
+const refs = allRefs.filter(r => !markers.includes(r) && !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
-const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
-yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or a dungeon tier\'s (' +
+const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds, ...markers.map(r => r.fid)]);
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, Imperial Embassy marker, or a dungeon tier\'s (' +
     roomIds.size + ' in ' + tier.copies.size + ' copied rooms, the lowest tiers\' own rooms, what they take out or lock and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);

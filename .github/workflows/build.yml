@@ -775,8 +775,9 @@ jobs:
   # by hand traces the whole gate and keeps a map of it.
   # It never fails the run: main's "tested" job takes only a queue run that
   # passed, so a map lost here would cost main a whole build. It warns
-  # instead, and the next queue run or the nightly keeps one. The job
-  # "result" waits for it so the run has ended when main's build looks for it.
+  # instead, and the next queue run or the nightly keeps one. In build-pr.yml
+  # its steps, and the job "report"'s below, are the last ones of the job
+  # "result" (Build-PrWorkflow.js says why).
   map:
     name: Keep this commit's gate map
     needs: [pick, gate]

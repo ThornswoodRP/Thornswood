@@ -91,6 +91,9 @@ link, and the old line goes.
   have a home or shop, and with none, of the hold they were in when they
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
+
+### Homes, shops and upkeep
+
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -174,6 +177,12 @@ link, and the old line goes.
   [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
 
 ## Items and coin
+
+- **Every character gets 40 gold once.** Forgotten and deleted characters
+  never count against a new one. Remaking characters for gold is against
+  the rules. Patrick, 23 Dec 2026,
+  [#10370](https://github.com/ThornswoodRP/Thornswood/issues/10370),
+  replacing the account limits in #4670 and #8982.
 
 - **An item has no gold price.** What it sells for is the price a person
   posts. Nothing is balanced against an item's gold worth. docs/GAME-SYSTEMS.md
@@ -282,6 +291,10 @@ link, and the old line goes.
   for each load aboard. The gold leaves the server, and the amount is the
   staff setting.** (dec_fUqqvE_DRcuNrvpqZzrMVQ) 22 Dec 2026,
   [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7967273609).
+- **An expert Hunter takes the Werewolf Pelt off a dead werewolf, whose body
+  is a Hunter's to work and no longer anybody's to search.**
+  (dec_jZf48-EYtx2aomUpbTUjxQ) 27 Dec 2026,
+  [#10479](https://github.com/ThornswoodRP/Thornswood/issues/10479#issuecomment-8132736020).
 
 ## Buttons, not commands
 
@@ -620,9 +633,24 @@ link, and the old line goes.
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the
-  lore, and the undead it left in the open stay dead once killed.** 20 Dec
-  2026, Patrick's answer on his report page,
-  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
+  lore, and the undead it left are a world event staff switch on and off.**
+  The undead uprising stands 20 groups of four at dungeon doors in the four
+  undead areas of Patrick's map, beside three undead outside every other
+  undead dungeon and five groups on the roads of each hold, each on its own
+  switch. A killed one stays down until the event is switched off and on
+  again. 20 Dec 2026, Patrick's answer on his report page; 21 Dec ("activate
+  it as an event in the staff panel", the map's areas) and 22 Dec (C, both
+  the map's groups and the Storyteller's), which replace the 20 Dec "stay
+  dead once killed"
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256),
+  [#9721](https://github.com/ThornswoodRP/Thornswood/issues/9721).
+- **Markarth, Riften, Falkreath, Winterhold with its College, Whiterun and
+  Morthal can each be held by their occupiers, a switch each and one for all.
+  While one is held its buildings cannot be claimed, nobody new starts there,
+  and its own people die with it and stay dead when it is freed.** Solitude,
+  Dawnstar and Windhelm are never held. 21 Dec 2026, Patrick's answers on
+  his report page ("They died dude, this is RP"),
+  [#9722](https://github.com/ThornswoodRP/Thornswood/issues/9722).
 - **Gamemasters and Loremasters write quests in the game, in our own Quests
   tab, never the vanilla journal.** The steps are talk to, bring, go to, kill,
   send to another NPC, use an item and wait a time, and a kill quest's gold is
@@ -662,6 +690,13 @@ link, and the old line goes.
 - **Every site page and the roadmap get a full rewrite**, not only fixes. 22
   Oct 2026,
   [#3138](https://github.com/EvilPatrick06/Thornswood/issues/3138#issuecomment-6335269668).
+- **The Roadmap page is the team's own list, never made from GitHub**, in two
+  parts, Working on now and Later, in the order the work is planned, with
+  Mages right after Combat. There is no Done part, and the UI and the website
+  stay on it until their full reworks are done. Admins change it on the hub's
+  Roadmap page, or tell the team, who change it. (q-roadmap-now,
+  q-roadmap-finished, q-roadmap-editor) 23 Dec 2026,
+  [#10150](https://github.com/ThornswoodRP/Thornswood/issues/10150).
 - **Signing out of the site ends that sign-in everywhere, and the privacy
   page says the site keeps the sign-out time for 30 days, as #5800 at
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)
@@ -1228,6 +1263,10 @@ issue where the card did.
   record still exists, and deletes each one whose record is already gone.**
   (dec_imjwBIMBoc1w7JwvFph14A) 26 Nov 2026,
   [#7025](https://github.com/ThornswoodRP/Thornswood/issues/7025#issuecomment-7205034500).
+- **The bot's index of the laws takes the one pinned slot in the laws forum;
+  the post pinned there before is not deleted.** (dec_nHss1o3OFQCQz_BkrqYJcw)
+  25 Dec 2026,
+  [#10329](https://github.com/ThornswoodRP/Thornswood/issues/10329#issuecomment-8128873194).
 
 ### Test tasks and testing
 

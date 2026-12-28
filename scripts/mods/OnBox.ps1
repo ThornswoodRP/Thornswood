@@ -12,9 +12,10 @@
   tests\test-2899-run-on-box.ps1 runs the same text under PowerShell 7, as
   the box does, against a stand-in folder.
 
-  Besides the functions it sets seven variables: $ThornswoodGameArchiveStore,
+  Besides the functions it sets eight variables: $ThornswoodGameArchiveStore,
   the box's folder of Skyrim's own archives, $ThornswoodGameArchives, the
-  archives in it, $ThornswoodScriptPack, the script pack beside them, and
+  archives in it, $ThornswoodScriptBase, the script pack's base part beside
+  them, $ThornswoodScriptPart, its collection part in a revision's store, and
   $ThornswoodCreationFolder, the folder in it of the Skyrim.ccc plugins a
   load order move puts in (docs\LOAD-ORDER-MOVE.md); and
   for the limited run $ThornswoodLimitedTask, its task's name,
@@ -56,14 +57,26 @@
 $ThornswoodGameArchiveStore = 'C:\Thornswood-GameData'
 $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'Skyrim - Meshes1.bsa') +
     @(0..8 | ForEach-Object { 'Skyrim - Textures' + $_ + '.bsa' }) + @('_ResourcePack.bsa', 'Skyrim - Animations.bsa')
-# And the script pack (#3105): every Papyrus script a game PC's Data folder
-# holds, which scripts\mods\New-ScriptPack.py makes there and
-# records\papyrus-scripts.json pins. None of the archives that carry scripts
-# is on the box (Skyrim - Misc.bsa, the Creation Club ones, the mods'), so on
-# 26 Oct the whole rebuild stopped at the crime table with 14,553 scripts
-# missing. Each run links it into its data folder beside the archives, where
-# scripts\dev\Audit-PapyrusEvents.py reads it in their place.
-$ThornswoodScriptPack = 'papyrus-scripts.zip'
+# And the script pack (#3105): every Papyrus script the game loads. None of
+# the archives that carry scripts is on the box (Skyrim - Misc.bsa, the
+# Creation Club ones, the mods'), so on 26 Oct the whole rebuild stopped at
+# the crime table with 14,553 scripts missing. The pack is in two parts
+# (scripts\mods\New-ScriptPack.py, #9908): the base part, the game's own
+# pinned archives, in this store (records\papyrus-scripts-base.json pins it,
+# Send-GameArchives.ps1 -ScriptPack sends it), and the collection part of a
+# revision, in the box's store of that revision (CollectionStore.ps1, its
+# scripts folder), made from that revision's own mods. Until 23 Dec 2026 it
+# was one pack a PC made and sent by hand, which no collection change
+# remade, so the box kept the pack of 26 Oct through every revision after
+# it, six of the collection's scripts short (#10103). A run with -Collection
+# links both parts into its data folder beside the archives, where
+# scripts\dev\Audit-PapyrusEvents.py reads them in their place. A run with
+# no -Collection runs on the server's plugins, so it takes the server's
+# scripts too: a copy of the folder the deploy agent laid for the server
+# (<data>\game-scripts, ServerScripts.cs) as the run's loose scripts, the
+# ones the server runs.
+$ThornswoodScriptBase = 'papyrus-scripts-base.zip'
+$ThornswoodScriptPart = 'scripts\papyrus-scripts-collection.zip'
 # And the Skyrim.ccc plugins records\creation-plugins.json names, each with
 # the archive of the same name (docs\LOAD-ORDER-MOVE.md): Send-GameArchives.ps1
 # puts them in this folder of the store, held to records\skyrim-files.json
@@ -519,11 +532,32 @@ if (Test-Path -LiteralPath `$store) {
   }
 }
 if (`$linked) { 'archives  ' + `$linked + ' from ' + `$store + ', linked, read only' } else { 'archives  none: ' + `$store + ' holds no Skyrim archive, so a tool that reads one stops' }
-`$pack = Join-Path `$store '$ThornswoodScriptPack'
-if (Test-Path -LiteralPath `$pack) {
-  `$null = New-Item -ItemType HardLink -Path (Join-Path `$data '$ThornswoodScriptPack') -Value `$pack
-  'scripts   $ThornswoodScriptPack from ' + `$store + ', linked, read only'
-} else { 'scripts   none: ' + `$store + ' holds no $ThornswoodScriptPack, so a tool that reads the scripts stops' }
+if (`$collection) {
+  `$pack = Join-Path `$store '$ThornswoodScriptBase'
+  if (Test-Path -LiteralPath `$pack) {
+    `$null = New-Item -ItemType HardLink -Path (Join-Path `$data '$ThornswoodScriptBase') -Value `$pack
+    'scripts   the game''s, $ThornswoodScriptBase from ' + `$store + ', linked, read only'
+  } else { 'scripts   not the game''s: ' + `$store + ' holds no $ThornswoodScriptBase, so a tool that reads the scripts stops' }
+  `$part = Join-Path `$collection '$ThornswoodScriptPart'
+  if (Test-Path -LiteralPath `$part) {
+    `$null = New-Item -ItemType HardLink -Path (Join-Path `$data (Split-Path -Leaf `$part)) -Value `$part
+    'scripts   the collection''s, from ' + `$part + ', linked, read only'
+  } else { 'scripts   not the collection''s: ' + `$collection + ' holds no $ThornswoodScriptPart, so a tool that reads the scripts stops' }
+} else {
+  # The server's data folder, by its settings' dataDir alone (they hold its
+  # secrets too), and the scripts the deploy agent laid there for it.
+  try { `$serverData = [string](([IO.File]::ReadAllText('$ServerRoot\server-settings.json') | ConvertFrom-Json).dataDir) } catch { `$serverData = '' }
+  if (-not `$serverData) { `$serverData = 'data' }
+  if (-not [IO.Path]::IsPathRooted(`$serverData)) { `$serverData = Join-Path '$ServerRoot' `$serverData }
+  `$laidFor = Join-Path `$serverData 'game-scripts'
+  `$runs = @(if (Test-Path -LiteralPath `$laidFor -PathType Container) { Get-ChildItem -LiteralPath `$laidFor -File -Filter '*.pex' })
+  if (`$runs.Count) {
+    `$loose = Join-Path `$data 'Scripts'
+    New-Item -ItemType Directory -Force -Path `$loose | Out-Null
+    foreach (`$f in `$runs) { Copy-Item -LiteralPath `$f.FullName -Destination `$loose }
+    'scripts   the server''s, ' + `$runs.Count + ' from ' + `$laidFor + ', copied: the ones it runs'
+  } else { 'scripts   none: the server has no ' + `$laidFor + ', so a tool that reads the scripts stops' }
+}
 `$storeStrings = Join-Path `$store 'Strings'
 `$linkedStrings = 0
 if (Test-Path -LiteralPath `$storeStrings) {

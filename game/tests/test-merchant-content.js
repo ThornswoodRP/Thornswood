@@ -90,13 +90,17 @@ for(let i=0;i<5;i++) {
  // A record of the masters keeps their number: the plugin's own is 05.
  const MASTERS=['skyrim.esm','update.esm','dawnguard.esm','hearthfires.esm','dragonborn.esm'];
  const overId=desc=>{const [id,owner]=desc.split(':'),i=MASTERS.indexOf(owner.toLowerCase());assert(i>=0,desc+' is no master\'s');return i*0x1000000+parseInt(id,16);};
- const tier=require('../../tests/dungeon-tier-placements').placements(root,desc=>desc.endsWith(':Thornswood-Content.esp')?fid(desc):overId(desc));
+ const {placements,embassyMarker}=require('../../tests/dungeon-tier-placements');
+ const tier=placements(root,desc=>desc.endsWith(':Thornswood-Content.esp')?fid(desc):overId(desc));
  const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
  const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
  const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
  const placed=[...records].filter(([,r])=>r.tag==='REFR').map(([id,r])=>({...r,fid:id}));
  assert.deepEqual(tier.wrongOutside(placed,r=>fields(r.body).get('XLOC')),[],'what a dungeon names outside its rooms is switched off or locked');
- for(const r of placed) if(tier.declares(r)||(((r.fid>=from&&r.fid<=to)||doors.has(r.fid))&&tier.inCell(r,cellarCell)))expected.add(r.fid);
+ for(const r of placed) {
+  if(embassyMarker(r,ref=>text(fields(ref.body).get('EDID')||Buffer.alloc(0))))expected.add(r.fid);
+  if(tier.declares(r)||(((r.fid>=from&&r.fid<=to)||doors.has(r.fid))&&tier.inCell(r,cellarCell)))expected.add(r.fid);
+ }
 }
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers

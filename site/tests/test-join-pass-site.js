@@ -201,6 +201,12 @@ async function ask(o) {
       if (!r) return { status: 404, why: 'GitHub answered 404' };
       return { status: 200, body: r };
     },
+    // The launcher the channel is on (#10247): the one asking, unless a check
+    // says another. test-release-copies.js runs the real one.
+    launcherStanding: async function (ch, v) {
+      if (o.on === 'down') return { is: 'unknown' };
+      return !o.on || o.on === v ? { is: 'on' } : { is: 'off', need: o.on };
+    },
     newestSetup: function (ch) { return (o.setups && o.setups[ch]) || null; },
     // Which PC asked (#6278, pcs.js): kept here so a check can read it.
     notePc: function (account, pc) { (o.pcs = o.pcs || []).push([account, pc]); return true; },
@@ -403,6 +409,24 @@ async function main() {
   r = await ask({ body: { ticket: '111', profileId: 700, version: '1.3.0' }, linked: MINE,
                   releases: { 'main-build-1.3.0': Object.assign({}, MAINREL, { tag_name: 'main-build-1.3.0' }) }, setups: SETUP });
   yes('  and on main once main-build-1.3.0 is out with releases.main.json', r.code === 200);
+
+  // ---- a published launcher its channel has moved past (#10247) ----
+  const REL12 = { 'main-build-1.3.1': Object.assign({}, MAINREL, { tag_name: 'main-build-1.3.1' }) };
+  const OLD = { body: { ticket: '111', profileId: 700, version: '1.3.1' }, linked: MINE, releases: REL12, setups: SETUP };
+  r = await ask(Object.assign({}, OLD, { on: '1.3.1' }));
+  yes('the launcher its channel is on gets a pass with no mark on it', r.code === 200 && !('k' in readPass(r.obj.pass)) && !r.obj.behind);
+  r = await ask(Object.assign({}, OLD, { on: '1.3.2' }));
+  yes('one the channel has moved past gets a pass marked keep, under the signature', r.code === 200 && readPass(r.obj.pass).k === 1);
+  yes('  and is told which launcher the server is on and what to do', r.obj.behind === '1.3.2' && /1\.3\.2/.test(r.obj.message) &&
+      /let the launcher update/.test(r.obj.message));
+  r = await ask(Object.assign({}, OLD, { on: 'down' }));
+  yes('when the site cannot tell, no pass and a 503 that says to try again', r.code === 503 && !r.obj.pass && /Try again in a minute/.test(r.obj.message));
+  r = await ask(Object.assign({}, OLD, { on: '1.3.2', standing: { '111': { banned: true } } }));
+  yes('  and every other refusal still holds for one behind', r.code === 403 && r.obj.why === 'banned');
+  r = await ask(Object.assign({}, OLD, { on: '1.3.2', p: '/api/play/locked', route: LOCKED,
+    body: { ticket: '111', sha256: '0'.repeat(64), version: '1.3.1' } }));
+  yes('locked: one the channel has moved past is told to update, and gets no file', r.code === 403 && r.obj.why === 'update' &&
+      r.obj.need === '1.3.2' && !r.file);
 
   // ------------------------------------------------ the locked files (#4571)
   feed('feed', { launcherVersion: '1.1.102', minLauncher: '1.1.102' });

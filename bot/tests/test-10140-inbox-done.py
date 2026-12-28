@@ -11,8 +11,6 @@ them read new.
      and a deleted thread is closed.
   P  the same for a problem's issue, asking GitHub about each issue once.
   S  what goes to the site: the address, the key, 500 at a time.
-  O  the rows from before are sorted once, by the thread made just before
-     each, or by the staff record when Discord has it no more.
 
 Discord, GitHub and the site are stand-ins. Never connects to anything.
 """
@@ -25,6 +23,7 @@ import asyncio
 import datetime
 import io
 import json
+import urllib.error
 import urllib.request
 from types import SimpleNamespace as NS
 
@@ -113,7 +112,7 @@ def ticket(rid, tid, **more):
 
 
 def pass_over(rows):
-    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch))
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch, set()))
 
 
 yes('a closed ticket, and one deleted, are said; an open and a quiet one are not',
@@ -125,6 +124,55 @@ yes('one the site knows is closed is not said or looked up again',
     pass_over([ticket('b', shut.id, followOpen=False)]) == [] and asked == [])
 yes('one opened again is said',
     pass_over([ticket('a', opened.id, followOpen=False)]) == [{'id': 'a', 'open': True}])
+
+# One staff-only archive must not stop unrelated tickets from reaching the site (#10421).
+blocked_id = 987654321
+access = False
+messages = []
+
+
+async def restricted(tid):
+    if tid == blocked_id:
+        if not access:
+            raise discord.Forbidden(NS(status=403, reason='Forbidden'), 'hidden ticket contents')
+        return shut
+    return await fetch(tid)
+
+
+def restricted_pass():
+    rows = [ticket('closed', shut.id), ticket('blocked', blocked_id),
+            ticket('reopened', opened.id, followOpen=False)]
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], restricted, reported))
+
+
+reported = set()
+bot.log = messages.append
+yes('a forbidden ticket keeps its state while a close and a reopen reach the inbox',
+    restricted_pass() == [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+restricted_pass()
+yes('one permission warning per outage, with no ticket contents',
+    len(messages) == 1 and '403' in messages[0] and 'hidden ticket contents' not in messages[0])
+access = True
+yes('the bot retries the missing ticket and learns it closed once access returns',
+    {'id': 'blocked', 'open': False} in restricted_pass() and not reported)
+access = False
+restricted_pass()
+yes('a later loss of access is reported again', len(messages) == 2)
+
+# Exercise the actual pass through to the site request with a blocked row first.
+original_client, original_rows = bot.client, bot.inbox_rows
+try:
+    bot.client = NS(guilds=[Guild()], fetch_channel=restricted)
+    bot.inbox_rows = lambda: [ticket('blocked', blocked_id), ticket('closed', shut.id),
+                              ticket('reopened', opened.id, followOpen=False)]
+    seen.clear()
+    asyncio.run(bot.tickets_once(reported))
+    yes('the site receives both other changes and no guess about the blocked row',
+        len(seen) == 1 and json.loads(seen[0].data)['changes'] ==
+        [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+finally:
+    bot.client, bot.inbox_rows = original_client, original_rows
+bot.log = lambda *a: None
 
 print('\nP. problems and their issues:')
 state = {11: 'open', 12: 'closed'}
@@ -160,6 +208,47 @@ yes('a close and a reopen come from what changed, with no issue asked for twice'
     and bot.problem_changes(known, filed, issues)
     == [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}])
 
+# An issue that GitHub no longer serves must not block other reports (#10446).
+missing = {13: 404, 14: 410, 15: 503}
+checked = []
+warnings = []
+
+
+def sometimes_missing(url):
+    number = int(url.rsplit('/', 1)[1])
+    checked.append(number)
+    if number in missing:
+        raise urllib.error.HTTPError(url, missing[number], 'private reply', {}, None)
+    return get(url)
+
+
+bot.log = warnings.append
+bot._github_get = sometimes_missing
+fresh = bot.Issues()
+fresh.read([13, 11, 14, 12, 13], NOON)
+yes('an absent or deleted issue leaves its report alone and does not stop the others',
+    bot.problem_changes(problems, filed, fresh) ==
+    [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}]
+    and fresh.since == NOON)
+fresh.read([13, 11, 14, 12], NOON + 5 * MINUTE)
+yes('one warning per missing issue without the response text, and only missing issues retried',
+    len(warnings) == 2 and all('private reply' not in line for line in warnings)
+    and checked == [13, 11, 14, 12, 13, 14])
+del missing[13]
+state[13] = 'closed'
+fresh.read([13, 11, 14, 12], NOON + 10 * MINUTE)
+yes('a recovered issue is picked up on the next pass and remembered as closed',
+    bot.problem_changes([{'id': 'missing', 'kind': 'problem'}], {'missing': 13}, fresh)
+    == [{'id': 'missing', 'issue': 13, 'open': False}])
+try:
+    fresh.read([15], NOON + 15 * MINUTE)
+    yes('other errors still reach the watcher', False)
+except urllib.error.HTTPError as e:
+    yes('other errors still reach the watcher and do not advance its clock',
+        e.code == 503 and fresh.since == NOON + 10 * MINUTE)
+bot.log = lambda *a: None
+bot._github_get = get
+
 print('\nS. what goes to the site:')
 seen.clear()
 bot.follow([{'id': str(n), 'open': False} for n in range(501)])
@@ -168,54 +257,7 @@ yes('to the inbox, with the key in the header',
     all(r.full_url.endswith('/api/inbox/follow') and r.get_header('X-thornswood-key') == 'the-door-key'
         for r in seen))
 
-print('\nO. the rows from before:')
-
-
-def old(rid, minutes, **more):
-    at = (NOON + minutes * MINUTE).timestamp() * 1000 + 2000
-    return dict({'id': rid, 'kind': 'ticket', 'ticket': 'help', 'state': 'new', 'at': at,
-                 'from': 'the Discord bot'}, **more)
-
-
-gone = discord.utils.time_snowflake(NOON + 60 * MINUTE)
-rows = [old('open', 0), old('shut', 1), old('gone', 60), old('lost', 300),
-        old('role', 0, ticket='member'), old('new', 0, thread=''),
-        old('report', 0, **{'from': 'the launcher'})]
-yes('open and closed by their thread, gone by the staff record, one with neither stays new',
-    bot.old_row_changes(rows, {opened.id: False, shut.id: True}, {gone, shut.id}) == [
-        {'id': 'open', 'thread': str(opened.id), 'open': True},
-        {'id': 'shut', 'thread': str(shut.id), 'open': False},
-        {'id': 'gone', 'thread': '', 'open': False},
-        {'id': 'lost', 'thread': '', 'open': True},
-        {'id': 'role', 'open': False}])
-
-
-class Channel:
-    def __init__(self, name, threads=(), said=()):
-        self.name, self.threads, self.said = name, threads, said
-
-    async def archived_threads(self, private, limit):
-        for t in self.threads:
-            yield t
-
-    async def history(self, limit):
-        for author, text in self.said:
-            yield NS(author=NS(id=author), content=text)
-
-
-guild = Guild()
-guild.text_channels = [
-    Channel('general', [thread(archived=NOON)], [(1, 'Closed: https://discord.com/channels/1/2')]),
-    Channel('tickets', [shut, thread(NOON + 7 * MINUTE, archived=NOON, locked=True, owner=9)]),
-    Channel('ticket-log', (), [(1, 'Closed: **I need help**. By Aela.\nhttps://discord.com/channels/1/%d' % gone),
-                               (9, 'Closed: https://discord.com/channels/1/3'),
-                               (1, 'Not locked: https://discord.com/channels/1/4')])]
-threads, closed_ids = asyncio.run(bot.read_tickets(guild, 1))
-yes('only the bot\'s own tickets and its own Closed lines are read',
-    threads == {opened.id: False, shut.id: True} and closed_ids == {gone})
-
-for name in ('watch_inbox', 'sort_old_inbox'):
-    yes('%s starts with the bot' % name, 'asyncio.create_task(%s())' % name in harness_bot.source())
+yes('watch_inbox starts with the bot', 'asyncio.create_task(watch_inbox())' in harness_bot.source())
 
 print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)

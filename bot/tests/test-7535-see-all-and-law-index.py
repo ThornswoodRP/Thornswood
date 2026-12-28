@@ -30,6 +30,10 @@ This proves:
      it no longer needs down
   I4 -Check says it would write and changes nothing; a run without -Posts
      leaves it alone; the plan gives the laws forum its index
+  I6 a forum takes one pin: another post's pin comes off, that post is
+     otherwise untouched, and the index is pinned; -Check says both steps;
+     the audit differs before and not after; an index pinned already changes
+     nothing; a refused pin or unpin is a failure that says what is pinned
 
 bot.py and Apply-Discord.py are imported for real. Every guild, member,
 forum, post and message is a stand-in with invented names. Never connects
@@ -253,6 +257,11 @@ class Tag(object):
         self.name = name
 
 
+def no_pin(status, text, code):
+    return discord.HTTPException(types.SimpleNamespace(status=status, reason='refused'),
+                                 {'message': text, 'code': code})
+
+
 class Post(object):
     def __init__(self, tid, name, owner, tags=(), forum=None):
         self.id = tid
@@ -280,8 +289,15 @@ class Post(object):
 
     async def edit(self, pinned=None, archived=None):
         if pinned is not None:
+            if self.forum.refuse == (self.id, pinned):
+                raise no_pin(403, 'Missing Permissions', 50013)
+            # Discord's rule: one pinned post in a forum.
+            if pinned and any(p.flags.pinned for p in self.forum.threads + self.forum.archived
+                              if p is not self):
+                raise no_pin(400, 'Maximum number of pinned threads in a forum channel '
+                                  'has been reached', 30047)
             self.flags.pinned = pinned
-            self.forum.calls.append('pin')
+            self.forum.calls.append('pin' if pinned else 'unpin %d' % self.id)
         if archived is not None:
             self.archived = archived
 
@@ -309,6 +325,7 @@ class Forum(object):
         self.threads = []
         self.archived = []
         self.calls = []
+        self.refuse = None   # (post id, pinned): the edit Discord turns down
         for i, (name, tags, gone) in enumerate(laws):
             p = Post(500 + i, name, 77, tags, self)
             (self.archived if gone else self.threads).append(p)
@@ -396,6 +413,87 @@ yes('I5 a run of the plan\'s changes writes it, with or without -Posts',
 ps1 = open(os.path.join(HERE, '..', 'scripts', 'deploy', 'Apply-Discord.ps1'), encoding='utf-8').read()
 yes('I5 (Apply-Discord.ps1 still takes -Posts only with -Whole, which is why)',
     "-Posts and -Only go with -Whole" in ps1)
+
+# Patrick, 25 Dec 2026: the index takes the forum's one pin, and the post
+# pinned there by hand is kept.
+TITLE = 'Index of the laws'
+
+
+def hand_pinned():
+    f = Forum([('The Hierarchy of a Hold', ['Hold law'], False),
+               ('Old laws', ['Kingdom law'], True)])
+    f.threads[0].msgs.append(Said2(f.threads[0], 'The law as it was written.'))
+    f.threads[0].flags.pinned = True
+    B.failed[:] = []
+    return f, f.threads[0]
+
+
+def drift(f):
+    return run(B.index_drift(f, TITLE, ME))
+
+
+B.CHECK, B.POSTS = True, False
+forum, law = hand_pinned()
+before = drift(forum)
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 -Check says it would unpin the other post and pin the index, and changes nothing',
+    'would unpin #lawspeakers-saga: "The Hierarchy of a Hold"' in out
+    and 'would pin' in out and forum.calls == [] and law.flags.pinned)
+yes('I6 the audit says the index is missing and the other post is pinned',
+    len(before) == 2 and 'no index post' in before[0]
+    and '"The Hierarchy of a Hold" is pinned' in before[1])
+B.CHECK = False
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+made = index_of(forum)
+yes('I6 the other post is unpinned first, then the index is pinned, with no failure',
+    forum.calls == ['make', 'unpin 500', 'pin'] and made.flags.pinned
+    and not law.flags.pinned and B.failed == [])
+yes('I6 the other post is kept, its words and name as they were',
+    law in forum.threads and law.name == 'The Hierarchy of a Hold' and not law.archived
+    and [m.content for m in law.msgs] == ['The law as it was written.'])
+yes('I6 the audit after it shows no difference', drift(forum) == [])
+forum.calls[:] = []
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 with the index already pinned a run changes nothing',
+    forum.calls == [] and 'same' in out and B.failed == [] and made.flags.pinned)
+B.CHECK = True
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 and -Check then names no pin', 'pin' not in out and 'same' in out)
+B.CHECK = False
+
+# The live server on 24 Dec: the index is there, unpinned, beside the other.
+forum, law = hand_pinned()
+law.flags.pinned = False
+quiet(B.write_index(forum, TITLE, write=True))
+made = index_of(forum)
+made.flags.pinned, law.flags.pinned = False, True
+forum.calls[:] = []
+yes('I6 the audit says an index that is there and not pinned',
+    drift(forum)[0].startswith('its index post is not pinned') and len(drift(forum)) == 2)
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 an index already written only has the pin moved to it',
+    forum.calls == ['unpin 500', 'pin'] and B.failed == [] and drift(forum) == [])
+
+forum, law = hand_pinned()
+forum.refuse = (900, True)
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 a pin refused after the unpin is a failure that names the post that lost it',
+    len(B.failed) == 1 and 'could not be pinned' in B.failed[0]
+    and 'already off "The Hierarchy of a Hold"' in B.failed[0]
+    and 'nothing is pinned there' in B.failed[0]
+    and 'unpinned' in out and 'wrote' not in out)
+forum.refuse = None
+B.failed[:] = []
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 and the next run pins the index', index_of(forum).flags.pinned and B.failed == [])
+
+forum, law = hand_pinned()
+forum.refuse = (500, False)
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I6 an unpin refused is a failure, and the other post keeps its pin',
+    len(B.failed) == 1 and 'could not be taken off "The Hierarchy of a Hold"' in B.failed[0]
+    and law.flags.pinned and not index_of(forum).flags.pinned and 'unpinned' not in out)
+B.failed[:] = []
 
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))
