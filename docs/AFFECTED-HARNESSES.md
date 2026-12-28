@@ -39,8 +39,15 @@ trace starts with a probe on every processor that must come back whole.
 A harness's Linux verdict is about its own file as the gate map measured it
 (#10718). A pull request or queue run that has another version of that file
 runs the harness on Windows, and the queue's map drops the verdict, until
-gate-map.yml measures the new file. A change to code the harness loads does
-not drop it.
+gate-map.yml measures the new file.
+A changed test helper does not drop the verdicts of the harnesses that load
+it, since about 100 load `tests/Launcher-Csc.ps1` alone (#10734). The map's
+platforms file keeps the SKIP and NOT RUN lines each verdict was measured
+with, and the Linux share fails a harness that can load the changed helper
+and says any other line: the part it skipped ran nowhere. If the skip is
+meant, say so in the harness's own file, and it runs on Windows. A helper
+that checks less and says nothing is seen only by the gate map, which counts
+passing lines.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs

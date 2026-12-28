@@ -31,7 +31,8 @@ module.exports = function (now) {
         sown: [{id: 11, crop: 'Cabbage', at: now - 3 * H, left: 130, by: 'Imani Saadia'}, {id: 12, crop: 'Leek', at: now - 9 * H, left: 0, by: 'Corvus Aldaine'}]}];
       // What Falkreath took as it fell (#10494).
       if (kind === 'lost') { out.rows = [{id: '4', name: 'Lod\u2019s House, Falkreath', kind: 'property', by: 'Selene Varo', pid: 1993, from: 'Falkreath', hold: 'falkreath', at: now - DAY, things: 258, given: null, returned: null},
-        {id: '3', name: 'a farm, Pale farm', kind: 'farm', by: 'Imani Saadia', pid: 2077, from: 'Falkreath', hold: '', at: now - DAY, things: 0, given: null, returned: null}];
+        {id: '3', name: 'a farm, Pale farm', kind: 'farm', by: 'Imani Saadia', pid: 2077, from: 'Falkreath', hold: '', at: now - DAY, things: 0, given: null, returned: null},
+        {id: '2', name: 'What they carried', kind: 'pack', by: 'Kesh', pid: 1931, from: '', died: true, hold: '', at: now - 2 * DAY, things: 12, given: null, returned: null}];
         if (pick.id) out.more = {id: pick.id, chests: pick.id === '4' ? [{name: 'Chest', items: [{name: 'Gold', count: 257}, {name: 'Oathkeeper', count: 1}]}] : []}; }
       return out;
     },

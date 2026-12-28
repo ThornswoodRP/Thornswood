@@ -71,12 +71,14 @@ const FOCUS = '  // ------------------------------------------------------------
 const TYPING = '  // ---------------------------------------------------------------- typing --';
 const ARBITER = between('  const claims = {};', TYPING);
 const MENU = between("  sp.on('tick', guard('menu', () => {", FOCUS);
+const SELECT_MESSAGE = between("    if (what.indexOf('select:') === 0) {", '    // The loading screen (#3130)');
 const WORLD_START = '      // The world is up, so the main menu block above stands down for';
 const WORLD_END = '      phase = 1; at = now;';
 const WORLD = between(WORLD_START, WORLD_END);
 
 yes('the focus arbiter is in the plugin', ARBITER !== null);
 yes('the main menu block is in the plugin', MENU !== null);
+yes('the page reports its own readiness to the plugin', SELECT_MESSAGE !== null);
 yes('no claim is taken back on a clock (#9529)',
     src.indexOf('claimedAt') < 0 && src.indexOf('held the keyboard for two minutes, closing it') < 0);
 yes('the lines the update tick runs when the world arrives are in the plugin', WORLD !== null);
@@ -123,6 +125,9 @@ const PANELS = { skills: 'thornswoodSkills', party: 'thornswoodParty',
   opts.updateAtMenu   the worst case: update fires at the menu too, and runs
                       applyFocus there every frame
   opts.world          start in the world, with no choice on disk
+  opts.chosen         a choice for this session is on disk
+  opts.foreground     the Windows foreground window result, or null for no answer
+  opts.loading        the browser ignores scripts until its main frame has loaded
 */
 function rig(opts) {
   opts = opts || {};
@@ -141,7 +146,7 @@ function rig(opts) {
   const browser = { focused: false, actualFocused: false, visible: false, pendingUrl: null, drops: 0, raises: 0 };
   const page = {
     list: !opts.world, choice: !opts.world, picked: 0, acked: false, ackAt: 0,
-    beatAt: start, panels: {}
+    beatAt: start, panels: {}, loading: !!opts.loading, keys: []
   };
   const client = {
     waiting: !opts.world, since: start, loadAt: opts.loadAt || 0, loginAt: 0
@@ -152,6 +157,7 @@ function rig(opts) {
 
   const sp = {
     on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
+    win32: 'foreground' in opts ? { foregroundWindow: function () { return opts.foreground; } } : undefined,
     Ui: { isMenuOpen: function (n) { return !!game.open[n]; } },
     Utility: { isInMenuMode: function () { return Object.keys(game.open).length > 0; } },
     browser: {
@@ -177,6 +183,14 @@ function rig(opts) {
   const T = {
     js: function (s) {
       jsSaid.push(s);
+      // ExecuteJavaScript silently does nothing before OnLoadEnd. Run the
+      // front's real keys() message once this page can receive it.
+      if (page.loading) { return true; }
+      if (s.indexOf('thornswoodSelect.keys(') >= 0) {
+        new Function('window', s)({
+          thornswoodSelect: page.choice && { keys: function (on) { page.keys.push(on); } }
+        });
+      }
       const m = /window\.(thornswood[A-Za-z]+)\.close\(\)/.exec(s);
       if (m) {
         closes.push(m[1]);
@@ -248,7 +262,7 @@ function rig(opts) {
     'let skillsCreating = ' + (opts.skillsCreating ? 'true' : 'false') + ';\n' +
     // Watching the choice is test-menu-choice.js's business.
     'function watchChoice() { }\n' +
-    'function chosenOnDisk() { return false; }\n' +
+    'function chosenOnDisk() { return ' + !!opts.chosen + '; }\n' +
     "function readText() { return ''; }\n" +
     // The line's background reads (#8344) are test-4765-reads-off-thread.js's.
     'const TOKEN_FILES = [];\n' +
@@ -268,7 +282,7 @@ function rig(opts) {
     '    return;\n' +
     '  }\n' +
     '  const what = String(a[1]);\n' +
-    "  if (what.indexOf('select:') === 0) { menuBeatAt = Date.now(); return; }\n" +
+    SELECT_MESSAGE +
     "  const m = /^(party|journal|trade|skills):(opened|closed)$/.exec(what);\n" +
     "  if (m) { T.claimFocus(m[1], m[2] === 'opened'); }\n" +
     '}\n' +
@@ -413,6 +427,52 @@ function rig(opts) {
 }
 
 if (ARBITER !== null && MENU !== null && WORLD !== null) {
+  // #7763. The choice may already be drawn, or its renderer can still be
+  // loading when the front first receives a tick.
+  {
+    const h = rig({ foreground: { isGame: true }, nirnlab: true });
+    h.run(FRAME);
+    yes('the first menu tick claims the visible choice and tells it where the keys go',
+        h.api.claims.select && h.browser.visible && h.browser.actualFocused &&
+        h.page.keys.length === 1 && h.page.keys[0] === true && !h.threw.length);
+    h.run(900);
+    yes('startup neither picks nor logs in, and the normal foreground check stays once a second',
+        !h.page.picked && !h.client.loginAt && h.page.keys.length <= 2 && h.api.phase() === 2);
+
+    const options = { foreground: { isGame: true }, loading: true };
+    const late = rig(options);
+    late.run(160);
+    options.foreground = { isGame: false };
+    late.page.loading = false;
+    late.api.deliver(['thornswood-front', 'select:ready 2 slots']);
+    yes('a later ready word gets a fresh reply at once, without taking keys from another window',
+        late.page.keys.length === 1 && late.page.keys[0] === false && !late.threw.length);
+
+    const lost = rig({ foreground: { isGame: true }, loading: true });
+    lost.run(FRAME);
+    lost.page.loading = false;
+    lost.run(FRAME);
+    yes('the page answering where recovers an opening message lost before OnLoadEnd',
+        lost.api.phase() === 2 && lost.page.keys[0] === true && !lost.threw.length);
+
+    const unknown = rig({ foreground: null });
+    unknown.run(FRAME);
+    yes('a missing foreground answer lets the mouse through without granting any keys',
+        unknown.page.keys.length === 1 && unknown.page.keys[0] === false && !unknown.threw.length);
+
+    const picked = rig({ chosen: true, foreground: { isGame: true } });
+    picked.run(200);
+    picked.api.deliver(['thornswood-front', 'select:ready 2 slots']);
+    yes('a choice on disk and a late ready word leave the browser alone',
+        picked.api.phase() === 9 && !picked.api.claims.select && !picked.browser.visible &&
+        !picked.page.keys.length && !picked.threw.length);
+
+    const world = rig({ world: true, foreground: { isGame: true } });
+    world.run(FRAME);
+    yes('a tick before the first world update never takes the keyboard or opens a choice',
+        world.api.phase() === 9 && !world.browser.raises && !world.page.keys.length &&
+        !world.closes.length && !world.threw.length);
+  }
   {
     const h = rig({ nirnlab: true });
     h.run(1000);
@@ -435,7 +495,7 @@ if (ARBITER !== null && MENU !== null && WORLD !== null) {
     // loadUrl restore visibility and focus so the choice never stays hidden
     // behind the smoky main menu.
     const h = rig({ nirnlab: true });
-    h.run(112); // menuPhase === 0 -> 1, before first "where" tick runs
+    h.run(FRAME); // menuPhase === 0 -> 1, before first "where" tick runs
     h.browser.visible = false;
     h.browser.focused = false;
     h.browser.actualFocused = false;
@@ -445,7 +505,7 @@ if (ARBITER !== null && MENU !== null && WORLD !== null) {
 
     // If the browser navigated away (!ours) and got hidden, menuWhere restores visibility and focus along with loadUrl.
     const w = rig({ nirnlab: true });
-    w.run(112);
+    w.run(FRAME);
     w.browser.visible = false;
     w.browser.focused = false;
     w.browser.actualFocused = false;
