@@ -1588,6 +1588,8 @@
     var next = JSON.parse(JSON.stringify(ledger));
     var kept = next.entries[look.key];
     var keptLeft = leftOf(kept);
+    // Whoever takes first from an end chest gets the clue that lies in it.
+    var firstTake = look.title === 'End chest' && keptLeft.gold === kept.gold && keptLeft.items.length === kept.items.length;
     keptLeft.gold -= gold;
     items.forEach(function (it) {
       for (var i = 0; i < keptLeft.items.length; i++) {
@@ -1621,6 +1623,13 @@
       var page = '';
       try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
       if (page) line += ' ' + page;
+    }
+    if (firstTake) {
+      // The end of a tier 3 or a tier 4 leads on to a deeper place.
+      var onward = '';
+      try { onward = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.endClue(look.cell, look.tier, actorId) : ''; }
+      catch (e10) { console.log('[dungeon] the end chest had no clue: ' + e10); }
+      if (onward) line += ' ' + onward;
     }
     if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
     try {

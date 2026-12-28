@@ -247,7 +247,11 @@ the sea, tell of two on the mainland). Which one turns over each day, and
 the traders of one hold do not all tell the same thing. The chest that
 starts a tier 1 run holds a torn page of an expedition report naming a
 place that goes down to tier 3 or deeper, the nearest first, a different
-one each run.
+one each run. The end chest of a tier 3 holds an expedition report naming a
+place with a tier 4, and the end chest of a tier 4 a page naming a Legend
+that stands open, for whoever takes from it first: one of the three nearest,
+another each day. Where the guild must first be asked the way in, the report
+says so.
 
 Each says where the place is: which way from its hold's guild town and
 roughly how far ("a short way west of Solitude", "north-east of
