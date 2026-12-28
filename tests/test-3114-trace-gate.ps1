@@ -78,6 +78,34 @@ if ($hasShort) {
     Yes ('  a short name is a segment shaped like one, and a long name with a ~ is not (' + ($wrong -join ', ') + ')') (-not $wrong.Count)
     Yes '  and both places that look for one ask the same test' (([regex]::Matches($cs, 'HasShortName\((low|rel)\)')).Count -eq 2 -and $cs -notmatch "IndexOf\('~'\)")
 }
+# A look that Windows (csrss.exe) or GitHub's runner (provjobd.exe) takes at a
+# file a harness just used is that harness's. Taken for a stray, it marked
+# every harness running then to always run.
+if (-not $compiled) {
+    $type = [type]$testClass
+    $useType = $type.GetNestedType('Use')
+    $lookOf = $type.GetMethod('LookOf')
+    $used = [Activator]::CreateInstance([Collections.Generic.Dictionary`2].MakeGenericType([string], $useType), [object[]]@([StringComparer]::OrdinalIgnoreCase))
+    $at = [datetime]::new(2026, 12, 27, 12, 0, 0, [DateTimeKind]::Utc)
+    $use = [Activator]::CreateInstance($useType); $use.Harness = 'test-window.ps1'; $use.At = $at
+    $dll = 'D:\a\t\t\out\harness\w\libHarfBuzzSharp.DLL'
+    $used.Add($dll, $use)
+    $look = { param($image, $path, $secs) $lookOf.Invoke($null, [object[]]@([string]$image, [string]$path, $at.AddSeconds($secs), $used)) }
+    $csrss = '\Device\HarddiskVolume4\Windows\System32\csrss.exe'
+    Yes '  Windows'' and the runner''s look at a file a harness just used is that harness''s' (
+        (& $look $csrss $dll 1) -eq 'test-window.ps1' -and (& $look $csrss $dll.ToUpperInvariant() 0) -eq 'test-window.ps1' -and
+        (& $look 'C:\x\provjobd.exe453903264' $dll 5) -eq 'test-window.ps1')
+    # Measured 27 Dec 2026, run 52174764235: after the DLL, csrss looks for the
+    # settings its manifest, number 2, may have.
+    Yes '  and so is Windows'' look for the settings beside that file' (
+        (& $look $csrss ($dll + '.2.Config') 1) -eq 'test-window.ps1' -and (& $look $csrss ($dll + '.Manifest') 1) -eq 'test-window.ps1' -and
+        -not (& $look $csrss ($dll + '.2.Config') 61) -and -not (& $look $csrss ($dll + '.2.txt') 1) -and -not (& $look $csrss 'D:\a\t\t\other.dll.2.Config' 1))
+    Yes '  and no other program''s is, nor a look at a file no harness used, or long after' (
+        -not (& $look 'C:\x\node.exe' $dll 1) -and -not (& $look 'C:\x\notcsrss.exe' $dll 1) -and -not (& $look 'C:\x\csrss.exe.exe' $dll 1) -and
+        -not (& $look $csrss 'D:\a\t\t\game\gamemode.js' 1) -and -not (& $look $csrss $dll 61) -and -not (& $look $csrss $dll -1))
+    Yes '  the reader puts such a look in that harness''s reads, and does not count the minute from it' (
+        $cs -match '(?s)owner = LookOf\(who\.Image, p, t, used\);\s*if \(owner != null\) \{\s*Harness h = byName\[owner\];.*?h\.Paths\[rel\] = "read";.*?if \(who\.Harness != null\) \{ Use u = .*?continue;\s*\}\s*Stray\(who, ppid, t, first, last, rel, "opened"')
+}
 Yes '  the trace folder is closed to all but administrators and the system' ($x -match [regex]::Escape("icacls.exe `$traceRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'"))
 Yes '  a trace that lost events is refused' ($x -match "(?s)'stop' \{\s*Stop-TraceSession \`$sessionName\s*if \(\`$script:lost\) \{ 'REFUSED: '.*?exit 1 \}")
 Yes '  the trace is deleted once read, and only paths in the checkout leave' ($x -match "(?s)'END'\s*Remove-Item -LiteralPath \(Join-Path \`$traceRoot 'gate\.etl'\), \(Join-Path \`$traceRoot 'gate\.etl\.procs'\) -Force" -and $x -match 'if \(!inside\) \{ if \(objO != null\) objects\.Remove\(Address\(objO\)\); continue; \}')

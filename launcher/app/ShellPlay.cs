@@ -374,27 +374,15 @@ namespace Thornswood
                 await OffThread(delegate { mine = Verify.DeployPersonal(); });
                 if (mine > 0) Log("Copied in " + mine + " of your own files.");
 
+                // The Display card's choices into the game's files. Every
+                // launch: people change monitors and nobody thinks to come
+                // back here.
+                WriteDisplay();
+
                 // Several of these mods rewrite their own ini when Skyrim
                 // exits, so a fix written once does not survive the next quit.
                 // Putting them back here, every launch, is what makes them
                 // stick.
-                // Skyrim's window size and Display Tweaks' resolution are two
-                // separate settings and either one left on an old monitor's
-                // numbers is what leaves the game not reaching the bottom of
-                // the screen. Checked every launch, because people change
-                // monitors and nobody thinks to come back here.
-                if (!cfg.LockResolution)
-                {
-                    string failed;
-                    string moved = Display.MatchScreen(out failed);
-                    if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
-                    if (failed != null) Log(failed);
-                }
-                // The mode the launcher shows, written where Display Tweaks
-                // reads it, or the game's own bFull Screen decides (#5946).
-                string pinned = Display.PinMode();
-                if (pinned != null) Log(pinned);
-
                 int held = Enforce.Apply();
                 if (held > 0) Log("Put back " + held + " setting" + (held == 1 ? "" : "s") + " the last session overwrote.");
                 // A full crash snapshot on the dev build and staff PCs only
