@@ -37,7 +37,7 @@ function done() { console.log('\n' + pass + ' passed, ' + fail + ' failed'); pro
   const shared = ev.slice(from, ev.indexOf('\n}\n', from));
   // A tamed pet's death is not work either (#8109).
   yes('and only when a person killed something that is not a person, nor a pet',
-      /if \(npcDeath\) \{/.test(before) && /\(staffSpawned \|\| deadIsPet\) \? \[\]\s*: warriorsIn\(kid, /.test(before) &&
+      /if \(npcDeath && \(kid \|\| helped\.length\)\) \{/.test(before) && /\(staffSpawned \|\| deadIsPet\) \? \[\]\s*: warriorsIn\(kid, /.test(before) &&
       /Number\(mp\.get\(id, 'profileId'\)\) > 0/.test(shared) && /st\.prof === 'warrior' && !!st\.half/.test(shared));
   const other = fs.readdirSync(path.join(ROOT, 'game', 'gamemode')).filter((f) => /\.ts$/.test(f) && f !== 'event-handlers.ts')
     .filter((f) => /creditWork\([^)]*(bulwark|berserker)/.test(read('game/gamemode/' + f)));

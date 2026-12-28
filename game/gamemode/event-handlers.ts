@@ -486,7 +486,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
   */
   try {
     var kid = Number(killerId) || 0;
-    if (npcDeath) {
+    var fight = globalThis.__thornswoodBlows;
+    var helped = (npcDeath && fight && fight.helpersOf) ? fight.helpersOf(actorId) : [];
+    if (npcDeath && (kid || helped.length)) {
       // The marker every /spawn writes, { run, keep } (#2623, #3265), read
       // here rather than through a helper so the kill needs nothing but mp.
       var commanded = null;
@@ -496,10 +498,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       // that comes back would otherwise be credit on a loop.
       var deadIsPet = false;
       try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
-      var fight = globalThis.__thornswoodBlows;
       var ch = globalThis.__thornswoodCharacter;
-      var warriors = (staffSpawned || deadIsPet) ? []
-        : warriorsIn(kid, (fight && fight.helpersOf) ? fight.helpersOf(actorId) : []);
+      var warriors = (staffSpawned || deadIsPet) ? [] : warriorsIn(kid, helped);
       // As many pieces as the body was hard (killPieces, over this handler,
       // #1386): a chicken is 1 and a dragon 16. Whatever the body carried
       // staying in the pack is the hunt, not a piece more.

@@ -126,16 +126,16 @@ function hand(race, gives) {
   const ev = read('game/gamemode/event-handlers.ts');
   const at = ev.indexOf("mp.onDeath = guard('onDeath'");
   // A creature staff made with /spawn pays nothing (#4776), spoils included.
-  const branch = ev.indexOf("if (st && st.prof === 'warrior' && st.half && !staffSpawned) {", at);
-  const credit = ev.indexOf('creditWork(kid, st.half, killPieces(actorId))', branch);
+  const branch = ev.indexOf('var warriors = (staffSpawned || deadIsPet) ? [] : warriorsIn(kid, helped);', at);
+  const credit = ev.indexOf('creditWork(who, ch.stateOf(who).half, part)', branch);
   const spoils = ev.indexOf('warriorSpoilsFor(kid, actorId)', branch);
-  const close = ev.indexOf('\n        }\n', branch);
+  const close = ev.indexOf('\n      });\n', branch);
   yes('D1 the spoils are handed in the Warrior\'s own branch of mp.onDeath, after the kill\'s work',
     at >= 0 && branch > at && credit > branch && spoils > credit && spoils < close);
   yes('D2 warriorSpoilsFor is called nowhere else', ev.split('warriorSpoilsFor(').length === 3);
   const after = ev.slice(spoils, close);
   yes('D3 the rank and the spoils are said together, once', /\[raised, took\]/.test(after) &&
-    after.split('notify(kid').length === 2 && after.split('say(kid').length === 2);
+    after.split('notify(who').length === 2 && after.split('say(who').length === 2);
 }
 
 // ------------------------------------------------------------------ S --

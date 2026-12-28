@@ -419,14 +419,14 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     const skeever = r.npc(0x32, 'SkeeverRace');
     const spider = r.npc(0x33, 'FrostbiteSpiderRaceGiant');
     const fox = r.npc(0x34, 'FoxRace');
-    hitWith(r, me, wolf, FIST, {});
+    hitWith(r, me, wolf, FIST, {}, 0.8);
     hitWith(r, me, skeever, 0, {});
     hitWith(r, me, spider, SPIT, {});
     hitWith(r, me, fox, FIST, {});
     hitWith(r, me, wolf, FIST, { blocked: true });
     const bites = wounds(r, me, 'bite');
-    yes('a wolf and a skeever bite; a spider\'s spit, a fox and a blocked wolf do not',
-        bites.length === 2 && bites[0].bleed && r.lines(me).indexOf('You are bitten and bleeding.') !== -1);
+    yes('a wolf and a skeever bite, and only the wolf\'s fifth of their health bleeds; a spider\'s spit, a fox and a blocked wolf do not',
+        bites.length === 2 && bites[0].bleed && !bites[1].bleed && r.lines(me).indexOf('You are bitten and bleeding.') !== -1);
   }
   {
     const r = rig();
