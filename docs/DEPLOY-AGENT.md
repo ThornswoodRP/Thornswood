@@ -82,10 +82,13 @@ was. On a dev Deployment the agent reads the sha256 of each collection plugin
 dev already loads and holds it to the Release commit's record. One that
 differs is taken from the box's store of that revision and goes in with the
 Release: the bot pass runs on it first, it is swapped in the same restart, and
-it is put back with the rest when the Release does not load. A store file that
-is not the record's bytes stops the Deployment before anything is touched. A
-plugin the store has no file for is not the collection's (the game's own
-masters, which the record lists too), so it is left, and the log says so.
+it is put back with the rest when the Release does not load. A store that
+is gone, or lacks the file, or has it at other bytes, stops the Deployment
+before anything is touched. One of the game's own files, by the Release
+commit's `records/skyrim-files.json`, is in no collection store though the
+record lists it, so it is left, and the log says so. A deploy by tag
+(`Deploy-Release`) takes the same path with the older Release's records and
+its revision's store.
 
 Until 27 Dec 2026 a changed plugin went in after the Deployment, by the gate's
 `Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly` (#6166), with no bot

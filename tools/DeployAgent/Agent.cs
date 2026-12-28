@@ -231,14 +231,20 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             {
                                 try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
                                 catch (GitHubException e) when (e.Status == 404) { }
-                                if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
+                                // Dev reads it with no creation record too: it
+                                // says which plugins are the game's own (Stale).
+                                if (creationDoc != null || env == DevEnv)
+                                {
+                                    try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
+                                    catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
+                                }
                             }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
                                 return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
                             }
                             creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            if (env == DevEnv) stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, logf);
+                            if (env == DevEnv) stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
                         }
                         if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else

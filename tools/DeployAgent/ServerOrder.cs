@@ -149,6 +149,22 @@ public static class ServerOrder
         return o;
     }
 
+    /// <summary>The names of the game's own files in its Data folder, by the
+    /// Release commit's records/skyrim-files.json; none when the commit has no
+    /// such file (null).</summary>
+    public static HashSet<string> ReadGameOwn(byte[]? skyrimFiles)
+    {
+        var o = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (skyrimFiles == null) return o;
+        using var d = JsonDocument.Parse(skyrimFiles);
+        if (d.RootElement.ValueKind != JsonValueKind.Object || !d.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{SkyrimFiles} has no files");
+        const string data = "Data\\";
+        foreach (var f in files.EnumerateObject())
+            if (f.Name.StartsWith(data, StringComparison.OrdinalIgnoreCase)) o.Add(f.Name[data.Length..]);
+        return o;
+    }
+
     /// <summary>The order the Release's tables name, or null when they carry
     /// no catalogue (a Release from before #6182 had it in gamemode.js, made
     /// from the committed order the server already ran).</summary>
@@ -277,9 +293,11 @@ public static class ServerOrder
     /// change a plugin and leave the order as it was. Until 27 Dec 2026 only
     /// the gate's Deploy-DevGamemode, run after a dev Deployment was in, sent
     /// those. ours are the Release's own plugins, which ServerPlugins holds.
-    /// A plugin the store has no file for is not the collection's (the game's
-    /// own masters, which the record lists too), so it is left and said.</summary>
-    public static List<string> Stale(string root, IReadOnlyList<string> entries, IReadOnlyList<string> want, Collection record, string storeRoot, IReadOnlyCollection<string> ours, IReadOnlyDictionary<string, Creation> creation, Action<string> log)
+    /// game are the game's own files (ReadGameOwn), which the record lists too
+    /// and no store holds: one of them is left as it is and said. Any other
+    /// is changed whether the store has it or not, so a store that lost it
+    /// stops the Deployment (Stage) and never passes for a game file.</summary>
+    public static List<string> Stale(string root, IReadOnlyList<string> entries, IReadOnlyList<string> want, Collection record, string storeRoot, IReadOnlyCollection<string> ours, IReadOnlyDictionary<string, Creation> creation, IReadOnlySet<string> game, Action<string> log)
     {
         var plugins = Path.Combine(root, ServerPlugins.Dir);
         var store = Path.Combine(storeRoot, record.Slug + "-" + record.Revision);
@@ -295,8 +313,9 @@ public static class ServerOrder
                 continue;
             }
             if (!record.Rows.TryGetValue(n, out var row) || Is(on, row)) continue;
-            if (File.Exists(Path.Combine(store, n))) o.Add(n);
-            else log($"load order: {n} on the server is not the record's bytes, and the box's store of {record.Slug} revision {record.Revision} has no {n}, so it is left as it is");
+            if (game.Contains(n) && !File.Exists(Path.Combine(store, n)))
+                log($"load order: {n} on the server is not the record's bytes; it is one of the game's own files ({SkyrimFiles}), which the box's store of the collection does not hold, so it is left as it is");
+            else o.Add(n);
         }
         return o;
     }
