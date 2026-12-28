@@ -96,7 +96,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
-  timed out; let go for a failed check or a conflict, it is its owner's, and
+  timed out. One let go for a failed check that main fails too without it
+  goes back when main passes that check again (#10376, main-failures.yml).
+  Let go for its own failed check or a conflict, it is its owner's, and
   the owner's push with the fix puts it back on. The
   queue (#5296, the redesign's part 5) checks it once more on the newest
   main, with the whole gate, and squash-merges it. The Desk may cancel
