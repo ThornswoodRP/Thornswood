@@ -17,7 +17,6 @@
 // with / turned back into \ and a doubled \ made single before it is compared.
 //
 // Read only. The build goes under out/harness/, which git ignores.
-const fs = require('fs');
 const path = require('path');
 const lc = require('./launcher-csc');
 
