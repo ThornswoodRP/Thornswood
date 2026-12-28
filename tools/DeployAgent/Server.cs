@@ -722,9 +722,12 @@ public sealed class Server(EnvConfig env, HttpClient http)
                     var saves = await beforeStart(log, ct);
                     if (env.Approved && saves.Uncertain)
                     {
-                        SavesHold(who, log);
+                        bool renewed = SavesHold(who, log);
                         log(saves.Why);
-                        return new Outcome("error", $"the gate did not confirm the save swap ended, so Main stays stopped and the previous files stay in {prevName}", Prev: prevName);
+                        var warning = renewed
+                            ? "Main stays stopped for up to two hours. Check the save swap before the watchdog restarts Main."
+                            : "Main is stopped. Watchdog hold renewal failed. Check the save swap immediately.";
+                        return new Outcome("error", $"{warning} Previous files in {prevName}", Prev: prevName);
                     }
                     keepHold = false;
                     why = saves.Why;

@@ -360,8 +360,19 @@ If the agent cannot write the hold, it never requests the conversion. If
 the connection breaks or the conversion times out, the Deployment reports
 **error**.
 The agent leaves Main stopped, keeps the new files and the previous copy,
-and renews the hold for two hours. Another Deployment cannot replace that
-hold while it is active. Check the gate's record before restarting Main.
+and tries to renew the hold for two hours. A failed renewal needs immediate
+attention. Another Deployment cannot replace this hold while it is active.
+**The watchdog starts Main when the hold expires.** Check the deadline in
+box time with `scripts\vps\Hold-Server.ps1 -List`. If the check will take
+longer, renew with `-Service game -Minutes 120 -Why "the gate may still be swapping items in the saves"`
+and check the deadline again. Keep that exact reason so the next Deployment
+recognises the hold.
+
+Match the Main swap's run ID to the gate log and its output. Look for
+`END 0` and `SWAP DONE on main`. A lost connection or timeout leaves the
+outcome unknown. Confirm the writer has stopped and resolve the conversion
+before clearing the hold, restoring files or restarting. A retry with the
+new load order in place can skip the one-time conversion.
 
 ## The bot pass before each dev Deployment
 

@@ -114,7 +114,9 @@ public sealed partial class AgentTests
         var (a, gh, s, srv, id) = MainSaveSwap(gate);
         await a.Pass("main", default);
         HasStates(gh, s, id, "in_progress,error");
-        Assert.Contains("Main stays stopped", (string?)gh.Last(id)!["description"]);
+        var warning = (string?)gh.Last(id)!["description"];
+        Assert.Contains("Main stays stopped for up to two hours", warning);
+        Assert.Contains("before the watchdog restarts Main", warning);
         Assert.False(s.Running);
         Assert.False(Noted(s));
         Assert.Equal(120L, HeldMinutes(srv));
@@ -130,6 +132,32 @@ public sealed partial class AgentTests
         Assert.False(s.Running);
         Assert.Equal(0, ((FakeControl)srv.Control).Starts);
         Assert.True(File.Exists(Hold9605(srv)));
+    }
+
+    [Fact]
+    public async Task MainReportsAnUnconfirmedHoldWhenTheLastRenewalFails()
+    {
+        Server? server = null;
+        var gate = new MainGate(log =>
+        {
+            log($"  gate: gate run {SaveRun}: {MainSwap}");
+            server!.Env.Watch = Path.Combine(Temp(), "missing");
+            return Task.FromResult(new GateRun(65, [], Ended: false));
+        });
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        server = srv;
+        var watch = srv.Env.Watch;
+        await a.Pass("main", default);
+        srv.Env.Watch = watch;
+        HasStates(gh, s, id, "in_progress,error");
+        var warning = (string?)gh.Last(id)!["description"];
+        Assert.Contains("Watchdog hold renewal failed", warning);
+        Assert.Contains("immediately", warning);
+        Assert.DoesNotContain("two hours", warning);
+        Assert.False(s.Running);
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+        Assert.True(File.Exists(Hold9605(srv)));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
     }
 
     [Theory]
