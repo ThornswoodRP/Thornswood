@@ -21,8 +21,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path -Parent $PSScriptRoot
 $fails = 0
+$passes = 0
 function Yes([string]$what, [bool]$ok) {
-    if ($ok) { Write-Host "PASS  $what" } else { Write-Host "FAIL  $what"; $script:fails++ }
+    if ($ok) { Write-Host "PASS  $what"; $script:passes++ } else { Write-Host "FAIL  $what"; $script:fails++ }
 }
 
 Write-Host 'the verb'
@@ -69,5 +70,5 @@ Yes 'an issue with no files kept says so and exits 1' ($LASTEXITCODE -eq 1 -and 
 
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ''
-Write-Host ("{0}" -f $(if ($fails) { "$fails failed" } else { 'all passed' }))
+Write-Host "$passes passed, $fails failed"
 exit $(if ($fails) { 1 } else { 0 })

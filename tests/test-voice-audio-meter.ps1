@@ -37,7 +37,8 @@ namespace Thornswood {
 $null = Add-LauncherType -File @($file, (Join-Path $root 'launcher/app/VoiceMix.cs'),
     (Join-Path $root 'launcher/app/VoiceHrtf.cs')) -Source $probe
 $rows = [Thornswood.AudioMeterProbe]::Run() | ForEach-Object { $_ | ConvertFrom-Json }
-function Check($name, $ok) { if (-not $ok) { throw $name }; Write-Host "PASS $name" }
+$passed = 0
+function Check($name, $ok) { if (-not $ok) { throw $name }; Write-Host "PASS $name"; $script:passed++ }
 Check 'capture is measured before the live gate and nonfinite input is counted' (
     $rows[0].capture.peak -eq 0.5 -and $rows[0].capture.nonfinite -eq 1 -and $rows[0].captureFrames -eq 1 -and $rows[0].captureLiveFrames -eq 0)
 Check 'encoded, protected and ICE send calls are separate counters' (
@@ -59,3 +60,4 @@ Check 'a reader of its own keeps its whole window when the session reports in th
     (Peer7 $rows[5]) -eq 3840 -and (Peer7 $rows[6]) -eq 7680 -and $rows[6].decoded.samples -eq 7680)
 Check 'and reading that reader leaves the session report its own counts' (
     (Peer7 $rows[7]) -eq 3840 -and $rows[7].decoded.samples -eq 3840 -and $rows[7].intervalMs -eq 7000)
+Write-Host "$passed passed, 0 failed"

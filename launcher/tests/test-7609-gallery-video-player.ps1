@@ -9,8 +9,9 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
 
 $failed = 0
+$passed = 0
 function Yes([string]$what, [bool]$ok) {
-    if ($ok) { Write-Output ('PASS  ' + $what) } else { Write-Output ('FAIL  ' + $what); $script:failed++ }
+    if ($ok) { Write-Output ('PASS  ' + $what); $script:passed++ } else { Write-Output ('FAIL  ' + $what); $script:failed++ }
 }
 
 # What FetchCode sends, read from its source: the site's door, the header,
@@ -31,9 +32,12 @@ namespace Thornswood
 {
     static class GalleryVideoTest
     {
+        static int passed, failed;
+
         static void Check(string name, bool condition)
         {
             Console.WriteLine((condition ? "PASS  " : "FAIL  ") + name);
+            if (condition) passed++; else failed++;
             if (!condition) Environment.ExitCode = 1;
         }
 
@@ -81,11 +85,18 @@ namespace Thornswood
 
             Check("with no sign-in there is no code and a sentence why",
                 GalleryVideo.FetchCode("windhelm.webm", null, out string why) == null && why.Contains("Connect Discord"));
+            Console.WriteLine(passed + " passed, " + failed + " failed");
         }
     }
 }
 '@
 $built = Build-LauncherCode -Launcher -Source $driver -Exe -Main 'Thornswood.GalleryVideoTest'
-Invoke-LauncherExe $built
-if ($LASTEXITCODE -ne 0) { $failed++ }
+$compiled = @(Invoke-LauncherExe $built)
+$code = $LASTEXITCODE
+$compiled | Write-Output
+# The compiled part ends on its own count; the whole harness ends on both parts'.
+$part = [regex]::Match(($compiled -join "`n"), '(?m)^(\d+) passed, (\d+) failed')
+if ($part.Success) { $passed += [int]$part.Groups[1].Value; $failed += [int]$part.Groups[2].Value }
+if ($code -ne 0 -and -not ($part.Success -and [int]$part.Groups[2].Value -gt 0)) { $failed++ }
+Write-Output "$passed passed, $failed failed"
 exit ([int]($failed -gt 0))

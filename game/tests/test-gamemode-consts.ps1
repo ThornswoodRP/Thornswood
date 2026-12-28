@@ -10,8 +10,16 @@ $Root = Resolve-Path (Join-Path $Here '..\..')
 Push-Location $Root
 try {
     # Named by Join-Path: node reads .\ as part of the name off Windows (#2989).
-    node (Join-Path $Root 'scripts\dev\Install-GamemodeConsts.js') --check
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $said = @(node (Join-Path $Root 'scripts\dev\Install-GamemodeConsts.js') --check)
+    $code = $LASTEXITCODE
+    $said | ForEach-Object { Write-Host $_ }
+    # Each table it compares says ok or DIFF here; a FAIL goes to its errors
+    # and is counted as one failed check, as the exit code says.
+    $passed = @($said -match '^ok\s+.* matches ').Count
+    $failed = @($said -match '^DIFF ').Count
+    if ($code -ne 0 -and $failed -eq 0) { $failed = 1 }
+    Write-Host "$passed passed, $failed failed"
+    if ($code -ne 0) { exit $code }
 } finally {
     Pop-Location
 }

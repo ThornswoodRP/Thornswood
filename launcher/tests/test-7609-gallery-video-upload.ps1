@@ -17,12 +17,12 @@ namespace Thornswood
     static class GalleryVideoUploadFixture
     {
         const long MiB = 1024L * 1024L;
-        static int failed;
+        static int failed, passed;
 
         static void Yes(string message, bool condition)
         {
             Console.WriteLine((condition ? "PASS  " : "FAIL  ") + message);
-            if (!condition) failed++;
+            if (condition) passed++; else failed++;
         }
 
         static string FileAt(string folder, string name)
@@ -65,6 +65,7 @@ namespace Thornswood
                 new object[] { picked });
             Yes("the pick and drop handler retains both videos and a still picture exactly once",
                 paths.SequenceEqual(new[] { mp4, webm, picture }));
+            Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
     }

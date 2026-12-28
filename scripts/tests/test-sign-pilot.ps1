@@ -6,7 +6,7 @@
 # records\signing\pilot-2163.json.
 $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missing stops here (#3006)
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the verify half reads Authenticode signatures, which are Windows'' own'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the verify half reads Authenticode signatures, which are Windows'' own'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $boxPs = Get-BoxPowerShell
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $pilot = Join-Path $repo 'scripts\release\Test-SignPilot.ps1'

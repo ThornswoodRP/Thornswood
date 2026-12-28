@@ -24,9 +24,10 @@ $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path (Join-Path $root 'tests') 'Launcher-Csc.ps1')
 $app = Join-Path $root 'launcher/app'
 $failed = 0
+$passed = 0
 function Yes([string]$name, [bool]$ok) {
     Write-Host (($(if ($ok) { 'PASS ' } else { 'FAIL ' })) + $name)
-    if (-not $ok) { $script:failed++ }
+    if ($ok) { $script:passed++ } else { $script:failed++ }
 }
 
 # ---- 1. no catch shows its exception's Message ------------------------------
@@ -58,7 +59,7 @@ Yes ('no catch in launcher/app or launcher/move shows its exception''s Message (
 # ---- 2. what Failure says for what Windows throws -----------------------------
 $failure = Join-Path $app 'Failure.cs'
 Yes 'launcher/app/Failure.cs is the one place a caught exception becomes words' (Test-Path -LiteralPath $failure)
-if (-not (Test-Path -LiteralPath $failure)) { Write-Host ($failed.ToString() + ' failed'); exit 1 }
+if (-not (Test-Path -LiteralPath $failure)) { Write-Host "$passed passed, $failed failed"; exit 1 }
 
 $driver = @'
 using System;
@@ -75,11 +76,11 @@ namespace Thornswood
     }
     public static class FailureTest
     {
-        static int failed;
+        static int failed, passed, skipped;
         static void Yes(string name, bool ok)
         {
             Console.WriteLine((ok ? "PASS " : "FAIL ") + name);
-            if (!ok) failed++;
+            if (ok) passed++; else failed++;
         }
         static Exception Caught(Action a)
         {
@@ -135,7 +136,7 @@ namespace Thornswood
                 Case("access denied", Caught(delegate { File.WriteAllText(locked, "y"); }), "readonly.ini", "read-only");
                 File.SetAttributes(locked, FileAttributes.Normal);
             }
-            else Console.WriteLine("SKIP file in use and access denied: Windows' own sharing and read-only rules");
+            else { Console.WriteLine("SKIP file in use and access denied: Windows' own sharing and read-only rules"); skipped++; }
 
             string noFolder = Path.Combine(Path.Combine(dir, "no-such-folder"), "plugins.txt");
             Case("path not found", Caught(delegate { File.ReadAllText(noFolder); }), "plugins.txt", "Press Fix on Diagnostics");
@@ -173,7 +174,7 @@ namespace Thornswood
             var own = new Exception("This launcher's copy of records\\ui-gone.json is empty. Update the launcher.");
             Yes("the launcher's own sentence is said as written", Failure.Say("FailureTest", own) == own.Message);
 
-            Console.WriteLine(failed + " failed");
+            Console.WriteLine(passed + " passed, " + failed + " failed" + (skipped > 0 ? ", " + skipped + " skipped" : ""));
             return failed == 0 ? 0 : 1;
         }
     }
@@ -183,11 +184,15 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('tw-4633-' + [Guid]::NewGuid().ToS
 $result = 1
 try {
     $exe = Build-LauncherCode -File $failure -Source $driver -Exe -Main 'Thornswood.FailureTest'
-    Invoke-LauncherExe $exe $work | ForEach-Object { Write-Host $_ }
+    $compiled = @(Invoke-LauncherExe $exe $work)
     $result = $LASTEXITCODE
+    $compiled | ForEach-Object { Write-Host $_ }
 } finally {
     if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }
-Write-Host ($failed.ToString() + ' failed before the compiled part')
+# The compiled part ends on its own count; the whole harness ends on both parts'.
+$part = [regex]::Match(($compiled -join "`n"), '(?m)^(\d+) passed, (\d+) failed(, \d+ skipped)?')
+if ($part.Success) { $passed += [int]$part.Groups[1].Value; $failed += [int]$part.Groups[2].Value }
+Write-Host ("$passed passed, $failed failed" + $part.Groups[3].Value)
 if ($failed -gt 0) { exit 1 }
 exit $result

@@ -16,6 +16,10 @@ $deploy = Join-Path $temp 'scripts/deploy'
 $ops = Join-Path $temp 'scripts/ops'
 $bot = Join-Path $temp 'bot'
 $failed = 0
+$passed = 0
+# The Python fixture's own cases report on its errors; here it is one check.
+if ($pythonCode) { Write-Host "FAIL the offline Discord CLI fixture (exit $pythonCode)"; $failed++ }
+else { Write-Host 'PASS the offline Discord CLI fixture'; $passed++ }
 try {
     $null = New-Item -ItemType Directory -Force -Path $deploy, $ops, $bot
     Set-Content -LiteralPath (Join-Path $bot 'news-webhook.txt') -Value 'offline stand-in'
@@ -39,9 +43,11 @@ try {
             $failed++
         } else {
             Write-Host "PASS $($case.Name)"
+            $passed++
         }
     }
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force
 }
+Write-Host "$passed passed, $failed failed"
 if ($failed -or $pythonCode) { exit 1 }

@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $engine = Join-Path $root 'scripts\release\Build-Engine.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  a build''s drive letter is a subst, and the stand-in build a cmd.exe run, and only Windows has either'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  a build''s drive letter is a subst, and the stand-in build a cmd.exe run, and only Windows has either'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 
 $script:pass = 0
 $script:fail = 0

@@ -5,7 +5,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $nightly = Join-Path $repo 'scripts\vps\vps-nightly-backup.ps1'
 $restore = Join-Path $repo 'scripts\vps\Restore-Backup.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it and its restore run only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it and its restore run only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $boxPs = Get-BoxPowerShell
 $root = Join-Path ([IO.Path]::GetTempPath()) ('tw-backup-stream-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)

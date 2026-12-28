@@ -4,7 +4,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path (Join-Path $root 'tests') 'Launcher-Csc.ps1')
-if (-not $OnWindows) { Write-Host 'SKIP: Windows exclusive-file diagnostic paths'; exit 0 }
+if (-not $OnWindows) { Write-Host 'SKIP: Windows exclusive-file diagnostic paths'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $app = Join-Path $root 'launcher/app'
 function Read-FaultBody([string]$file) {
     $source = [IO.File]::ReadAllText((Join-Path $app $file))
@@ -46,7 +46,7 @@ namespace Thornswood {
     public static class HeldDiagnosticTest {
         public static int Main(string[] args) {
             if (args.Length == 1) {
-                int failed = 0;
+                int failed = 0, passed = 0;
                 foreach (string mode in new[] { "main-fault", "uninstall-fault", "stall-thread", "caught-exception" }) {
                     var start = new ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
                     start.ArgumentList.Add(typeof(HeldDiagnosticTest).Assembly.Location);
@@ -58,9 +58,10 @@ namespace Thornswood {
                         bool ok = child.ExitCode == 0 && output.Result.Contains("CONTINUED " + mode);
                         Console.WriteLine((ok ? "PASS " : "FAIL ") + mode + " with exclusive launcher.log, exit=" + child.ExitCode);
                         Console.Write(output.Result); Console.Write(errors.Result);
-                        if (!ok) failed++;
+                        if (ok) passed++; else failed++;
                     }
                 }
+                Console.WriteLine(passed + " passed, " + failed + " failed");
                 return failed == 0 ? 0 : 1;
             }
             Directory.CreateDirectory(args[0]);

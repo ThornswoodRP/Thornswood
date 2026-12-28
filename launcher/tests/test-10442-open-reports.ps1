@@ -61,6 +61,7 @@ namespace Thornswood
             if (opened != 2 || File.ReadAllText(kept) != "keep")
                 throw new Exception("Reopening changed the saved report or missed the folder");
             Console.WriteLine("PASS  Reopening the same folder keeps the saved report");
+            Console.WriteLine("2 passed, 0 failed");
         }
     }
 }

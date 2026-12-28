@@ -19,7 +19,8 @@ foreach ($name in 'Val', 'Set-Prop', 'Get-ReferenceInServerOrder', 'Get-ActiveOr
 . (Join-Path $repo 'scripts\release\Ship-Rules.ps1')
 function Say($message, $color) {}
 function Die($message) { throw $message }
-function Assert($condition, $message) { if (-not $condition) { throw $message }; Write-Host "PASS $message" }
+$passed = 0
+function Assert($condition, $message) { if (-not $condition) { throw $message }; $script:passed++; Write-Host "PASS $message" }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-parity-' + [guid]::NewGuid().ToString('N'))
 $Root = $tmp; $DistDir = Join-Path $tmp 'dist'; $GameDir = Join-Path $tmp 'Game'; $RepoDir = $tmp
 [IO.Directory]::CreateDirectory($DistDir) | Out-Null
@@ -197,4 +198,5 @@ Assert ($later[0].channel -eq 'dev') 'and work Main never took is still marked o
 [IO.Directory]::CreateDirectory((Join-Path $gitDir 'game')) | Out-Null
 [IO.File]::WriteAllText((Join-Path $gitDir 'game\untracked-plugin.js'), 'new work')
 Assert ((Get-ReleaseSource $gitDir).Uncommitted -eq 1) 'Untracked shipping inputs prevent source parity claims'
-Write-Host 'PASS reference publication and source-based news promotion'
+Write-Host 'PASS reference publication and source-based news promotion'; $passed++
+Write-Host "$passed passed, 0 failed"

@@ -27,7 +27,7 @@ $repo = (Resolve-Path (Join-Path $Here '..')).Path
 $helper = Join-Path $repo 'scripts\vps\Lock-Folder.ps1'
 $lockBox = Join-Path $repo 'scripts\vps\Lock-VpsFolders.ps1'
 . (Join-Path $PSScriptRoot 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  each folder is made with its rights already set, a Windows ACL, which only Windows has'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  each folder is made with its rights already set, a Windows ACL, which only Windows has'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $boxPs = Get-BoxPowerShell
 . $helper
 

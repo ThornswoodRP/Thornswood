@@ -53,10 +53,13 @@ namespace Thornswood
 
         __MEMBERS__
 
+        static int passed;
+
         static void Check(bool ok, string name)
         {
             if (!ok) throw new Exception(name);
             Console.WriteLine("PASS  " + name);
+            passed++;
         }
 
         static void TryBoth(string candidate, bool expected)
@@ -93,6 +96,7 @@ namespace Thornswood
             HandOverUpdate(null);
             Check(!File.Exists(file) && File.ReadAllText(neighbour) == "untouched",
                 "a cancelled handoff clears only the marker");
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }

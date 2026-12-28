@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')   # the .NET SDK the launcher builds with (#498, #4823)
 # An exe that another process holds cannot be written only under Windows'
 # share modes, and the launcher it closes is a Windows program.
-if (-not $OnWindows) { Write-Host 'NOT RUN  an exe held open by another process, and a launcher closed and replaced, are Windows'' share modes and a Windows program'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  an exe held open by another process, and a launcher closed and replaced, are Windows'' share modes and a Windows program'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }

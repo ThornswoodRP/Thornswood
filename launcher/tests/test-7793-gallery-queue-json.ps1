@@ -92,6 +92,7 @@ $sources = @('Gallery.cs', 'GalleryAlt.cs', 'GalleryUpload.cs') | ForEach-Object
 $assembly = Add-LauncherType -File $sources -Source $fixture
 $driver = $assembly.GetType('Thornswood.GalleryQueueFixture', $true)
 $fail = 0
+$pass = 0
 $checks = [ordered]@{
     PreservesEntries = 'A note and description containing a closing brace preserve both pending entries and their fields'
     OwnPending = 'Your own pending list reads the same submission fields'
@@ -100,7 +101,8 @@ $checks = [ordered]@{
     Refusal = 'A site refusal retains its message'
 }
 foreach ($check in $checks.GetEnumerator()) {
-    if ($driver.GetMethod($check.Key).Invoke($null, @())) { Write-Host "PASS  $($check.Value)" }
+    if ($driver.GetMethod($check.Key).Invoke($null, @())) { $pass++; Write-Host "PASS  $($check.Value)" }
     else { $fail++; Write-Host "FAIL  $($check.Value)" }
 }
+Write-Host "$pass passed, $fail failed"
 if ($fail) { exit 1 }

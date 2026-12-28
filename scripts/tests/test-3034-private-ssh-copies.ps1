@@ -33,7 +33,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = (Resolve-Path (Join-Path $Here '..\..')).Path
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the copies in C:\ProgramData\ssh get their rights from a Windows ACL, which only Windows has'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the copies in C:\ProgramData\ssh get their rights from a Windows ACL, which only Windows has'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $boxPs = Get-BoxPowerShell
 . (Join-Path $repo 'scripts\vps\Lock-Folder.ps1')
 

@@ -15,3 +15,4 @@ foreach ($Note in "fix`n- A useful detail for the release.", "Both builds now ma
   if (-not $noteProblems.Count) { throw 'Invalid release notes incorrectly allow Dev deployment' }
 }
 Write-Host 'PASS short and technical release notes remain refused'
+Write-Host '2 passed, 0 failed'
