@@ -1418,6 +1418,21 @@ foreach ($scan in @(1,23,36)) {
         pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
         !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
         door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
+    // #9061: the function dump. In the world, 9 with O and L held together
+    // for a second, the keys skymp 515's dump listens for, then a wait while
+    // the game writes it, and no other key or click of the run's own.
+    let fd = [];
+    try { fd = JSON.parse(read(path.join('tests', 'real-client', 'functions-dump.json')) || '{}').steps || []; } catch (e6) { fd = []; }
+    const fdTask = fd.filter(function (x) { return x.task === 9061; });
+    const chord = fdTask.filter(function (x) { return x.do === 'key'; });
+    const chordAt = fd.indexOf(chord[0]);
+    yes('functions-dump.json joins the world, then holds 9, O and L together for a second and waits for the dump, pressing nothing else',
+        chord.length === 1 && chord[0].code === 10 && Array.isArray(chord[0].with) && chord[0].with.length === 2 &&
+        chord[0].with.indexOf(24) >= 0 && chord[0].with.indexOf(38) >= 0 && chord[0].hold >= 1000 &&
+        fd.slice(0, chordAt).some(function (x) { return x.do === 'shot' && x.name === 'in-world'; }) &&
+        !fdTask.some(function (x) { return x.do === 'click'; }) &&
+        fd.slice(chordAt + 1).some(function (x) { return x.do === 'wait' && x.for === 'time' && x.ms >= 10000; }) &&
+        fd[fd.length - 1].do === 'end' && fd.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9061; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
