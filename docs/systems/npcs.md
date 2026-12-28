@@ -267,6 +267,13 @@ judged by its quest: `Thornswood-Last.esp` stops the vanilla ones. The server
 runs some scripts too, and has none of the game's functions that add, report
 or pay off a crime (#8866). Escaping jail has no flag; the game adds
 it only to somebody it jailed, and with no NPC guard it jails nobody.
+The flags do not cover every crime: the game never asks them about trespass
+(breaking a lock in front of somebody is one) or murder (#10415). So the
+bounty itself is off in the engine: the fork's `NoBounty.cpp` makes the game
+skip the charge for everybody, as it always did for an NPC, and store no
+bounty for a script or the console. How the people around react to a crime is
+not changed by that. The bounties guards post on a notice board are people's
+own and have nothing to do with it.
 See [Shared NPC activity](../NPC-SERVER-ACTIVITY.md) for verification.
 The [population catalogue](../NPC-POPULATION.md) lists authored counts, locations,
 caps and return times. Its coordinate files and the server policy come from the
