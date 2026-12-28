@@ -1183,8 +1183,9 @@ if (Test-Path -LiteralPath $launcherLog) {
         [IO.File]::WriteAllText((Join-Path $Out 'launcher.log'), $sr.ReadToEnd())
     } finally { $fs.Dispose() }
 }
-# The game's own logs (skyrim-platform.log, which carries the plugins' Trace
-# lines, and the Thornswood logs beside it) are written over at the next game
+# The game's own logs (skyrim-platform.log, which carries the engine's Trace
+# lines, and the plugins' own thornswood-*.log in Data\Platform, the only copy
+# of what they say since #10741) are written over at the next game
 # start, so a run that kept only the launcher's lost them to whoever played
 # next (26 Nov: #6619 needed a run's "Owner outfit" lines and none were left).
 # Those this run's game wrote are kept, under game\. The game writes them in
@@ -1192,7 +1193,8 @@ if (Test-Path -LiteralPath $launcherLog) {
 # collection's game (the launcher's Files.SkseLogDir).
 $mine = @(foreach ($skseLogs in @((Join-Path $Root 'Profile\MyGames\SKSE'), (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Skyrim Special Edition\SKSE'))) {
     if (Test-Path -LiteralPath $skseLogs) { Get-ChildItem -LiteralPath $skseLogs -Filter '*.log' -File | Where-Object { $_.LastWriteTime -ge $runStarted } }
-})
+}
+Get-ChildItem -LiteralPath $platform -Filter 'thornswood-*.log' -File | Where-Object { $_.LastWriteTime -ge $runStarted })
 $mine = @($mine | Sort-Object Name -Unique)
 if ($mine.Count) {
     $gameOut = Join-Path $Out 'game'

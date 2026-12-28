@@ -262,7 +262,8 @@ it is for, and nothing else of SkyHUD's comes with it.
 
 **QuickLoot IE's settings**, `Data\SKSE\Plugins\QuickLootIE.json`, are
 QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
-its loot menu shows weight and no gold value. QuickLoot IE is released under
+its loot menu shows weight and no gold value, and its own log set to warnings
+and errors only. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
 
 **TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions

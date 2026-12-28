@@ -161,8 +161,10 @@
 
   function log() {
     const line = '[front] ' + clock() + ' ' + Array.prototype.slice.call(arguments).join(' ');
+    // Written once (#10741): the console is a second log of the same lines,
+    // skyrim-platform.log, and has them only when this file can't be written.
+    if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); return; } catch (e) { fsm = null; } }
     try { sp.printConsole(line); } catch (e) { }
-    if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); } catch (e) { fsm = null; } }
   }
 
   // TEMPORARY #7947: what the world cleaner takes out of this game
@@ -9230,7 +9232,7 @@
     if (!a || a[0] !== 'thornswood-front') { return; }
     const what = String(a[1] || '');
     if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
-    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
+    if (what === 'menu:ready') { escMenuIn = true; settingsToPage(''); return; }
     if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
     if (what === 'menu:has 1' || what === 'menu:has 0') {
       escMenuIn = true;
@@ -9830,6 +9832,8 @@
   // stays a file that can be edited without touching any plugin.
   // async is off so the files run in the order OVERLAYS has them, whichever is
   // read first: the Esc menu's pages need its kit before them and its frame after.
+  // Only a file that did not come in is told of (#10741): one the page could not
+  // fetch, or one that threw as it ran, which still counts as loaded.
   function inject(file) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
     return T.js(
@@ -9839,7 +9843,10 @@
       's.id="' + id + '";' +
       's.src="' + file + '";' +
       's.onerror=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","could not fetch ' + file + '");}catch(e){}};' +
-      's.onload=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","' + file + ' is in");}catch(e){}};' +
+      'var bad=function(e){if(e.filename!==s.src){return;}' +
+      'try{window.skyrimPlatform.sendMessage("thornswood-front","' + file + ' stopped as it loaded: "+e.message+" (line "+e.lineno+")");}catch(x){}};' +
+      'window.addEventListener("error",bad);' +
+      's.onload=function(){window.removeEventListener("error",bad);};' +
       '(document.head||document.documentElement).appendChild(s);' +
       '})();'
     );
@@ -10680,47 +10687,47 @@
     // The hold's drop box (#2298): its own panel, opened by E on the box.
     if (what === 'box:opened') { T.claimFocus('box', true); return; }
     if (what === 'box:closed') { T.claimFocus('box', false); return; }
-    if (what === 'box:ready') { log('the drop box panel is in'); return; }
+    if (what === 'box:ready') { return; }
     // The trade ships' panel (#2700): a dock crate's E, or Ports and routes on K.
     if (what === 'ship:opened') { T.claimFocus('ship', true); return; }
     if (what === 'ship:closed') { T.claimFocus('ship', false); return; }
-    if (what === 'ship:ready') { log('the trade ships panel is in'); return; }
+    if (what === 'ship:ready') { return; }
     // A market stall's panel (#3160): the lock key at a stall.
     if (what === 'stall:opened') { T.claimFocus('stall', true); return; }
     if (what === 'stall:closed') { T.claimFocus('stall', false); return; }
-    if (what === 'stall:ready') { log('the market stall panel is in'); return; }
+    if (what === 'stall:ready') { return; }
     // The door into a dungeon (#8088): the server's view, sent when E on the
     // door was held back, opens it; Enter and Turn back go to the server.
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
-    if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    if (what === 'dungeon:ready') { return; }
     // What a dungeon container or body holds (#8989): the server's list, sent
     // when E on it is held back; Take, Take all and Close go to the server.
     if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
     if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
-    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
+    if (what === 'loot:ready') { return; }
     // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
     // opens the panel from the server's view; its buttons go to the server.
     // The zone title on the same page never takes the keyboard.
     if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
     if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
-    if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
+    if (what === 'dungeons:ready') { return; }
     // The carcass panel (#9215): the server's view, sent when a Hunter's E on
     // an animal body was held back; its step buttons go to the server.
     if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
     if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
-    if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
+    if (what === 'carcass:ready') { return; }
     // A stray in its den, or your own pet (#8109): the server's view, sent
     // when E on it reached the server as /merchant e, opens it; its buttons
     // go to the server as /pet.
     if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
     if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
-    if (what === 'pet:ready') { log('the pet panel is in'); return; }
+    if (what === 'pet:ready') { return; }
     // Fishing (the Server Mechanics package): the server's view opens it; the
     // rod goes away with it, however it closed.
     if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
     if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.closed(); return; }
-    if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
+    if (what === 'fishing:ready') { return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -10738,11 +10745,11 @@
     }
     if (what === 'maneuvers:opened') { T.claimFocus('maneuvers', true); return; }
     if (what === 'maneuvers:closed') { T.claimFocus('maneuvers', false); return; }
-    if (what === 'maneuvers:ready') { log('the maneuver panel is in'); maneuversToPage(); return; }
+    if (what === 'maneuvers:ready') { maneuversToPage(); return; }
     if (what === 'maneuvers:refresh') { treeForwardInstall(); tellServer('/pick refresh'); return; }
     if (what === 'help:opened') { T.claimFocus('help', true); return; }
     if (what === 'help:closed') { T.claimFocus('help', false); return; }
-    if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
+    if (what === 'help:ready') { helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
     if (what.indexOf('help:blessing ') === 0) {
@@ -10775,7 +10782,7 @@
     if (what === 'settings:closed') { settingsShown = false; T.claimFocus('settings', false); return; }
     // How fast the page is (#9081), from thornswood-bridge.js every 30 s.
     if (what.indexOf('page:speed ') === 0) { heardPageSpeed(what.slice('page:speed '.length)); return; }
-    if (what === 'settings:ready') { log('the settings panel is in'); settingsToPage(''); return; }
+    if (what === 'settings:ready') { settingsToPage(''); return; }
     // A tab of the Esc menu now, which has the keyboard's claim itself.
     if (what === 'settings:up' || what === 'settings:down') { settingsShown = what === 'settings:up'; return; }
     if (what.indexOf('settings:set ') === 0 || what.indexOf('settings:use ') === 0) {
@@ -10794,23 +10801,20 @@
     if (what === 'trade:closed') { T.claimFocus('trade', false); return; }
     if (what === 'repair:opened') { T.claimFocus('repair', true); return; }
     if (what === 'repair:closed') { T.claimFocus('repair', false); return; }
-    if (what === 'repair:ready') { log('the repair panel is in'); return; }
+    if (what === 'repair:ready') { return; }
     if (what === 'preserve:opened') { T.claimFocus('preserve', true); return; }
     if (what === 'preserve:closed') { T.claimFocus('preserve', false); return; }
-    if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
+    if (what === 'preserve:ready') { return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
     if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
     if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
-    if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
+    if (what === 'furniture:ready') { return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }
-    if (what === 'treat:ready') { log('the treatment panel is in'); return; }
+    if (what === 'treat:ready') { return; }
     if (what === 'merchant:opened') { T.claimFocus('merchant', true); return; }
     if (what === 'merchant:closed') { T.claimFocus('merchant', false); return; }
-    if (what === 'merchant:ready') {
-      log('the merchant panel is in');
-      return;
-    }
+    if (what === 'merchant:ready') { return; }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
     if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
       rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
@@ -10823,11 +10827,10 @@
       if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
-    if (what === 'ride:ready') { log('the ride panel is in'); return; }
+    if (what === 'ride:ready') { return; }
     if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready' || what === 'board:ready') {
       if (what === 'party:ready') { requestKeysToPage(); }
       tellServer(what === 'trade:ready' ? '/trade refresh' : '/party refresh');
-      log('the ' + what.split(':')[0] + ' panel is in');
       return;
     }
 
@@ -10850,9 +10853,6 @@
     if (what === 'skills:opened') { T.claimFocus('skills', true); return; }
     if (what === 'skills:closed') { T.claimFocus('skills', false); return; }
     if (what === 'skills:ready' || what === 'skills:refresh') {
-      if (what === 'skills:ready') {
-        log('the skills panel is in');
-      }
       // The panel mounts after the first property write of the session, so
       // it asks the server to say again what this character already is, and
       // asks again every time it opens. The answer comes back through the
@@ -10943,7 +10943,6 @@
       stops injecting. One machine's log is the whole story:
      
           overlays injected
-          thornswood-voice.js is in
           ready
           bridge is up            <- the page went away here
      
@@ -10973,6 +10972,9 @@
       }
       return;
     }
+
+    // The Esc menu's tabs, taken by its own handler above.
+    if (what.indexOf('menu:tabs ') === 0) { return; }
 
     log(what);
   }));
