@@ -8,7 +8,7 @@
 
       node scripts/deploy/Test-WorldByPlugin.js --was <order> --now <order>
            --forms <changeForms folder or one JSON array> [--private <folder>]
-           [--data <plugins folder>] [--forget <name>]...
+           [--data <plugins folder>] [--forget <name>]... [--start]
 
   <order> is a JSON file with a loadOrder list, a server-settings.json or
   records/load-order.json. Whether a plugin is light is read from its file's
@@ -35,6 +35,17 @@
       byte the new plugin takes up at the end of the full order): the same.
     - a descriptor naming a plugin the new order does not load and
       forgetPlugins does not name: the engine refuses it at start.
+
+  A FORM THAT IS A FORGOTTEN PLUGIN'S (#9569). The engine (StableIds.Decode
+  in the fork, ThornswoodRP/skymp 467) answers for such a form as a whole,
+  and this says what it will do, one FORGETS line each: a form of the
+  plugin's own (formDesc), made on its base (baseDesc), templated on it
+  (templateChain), or standing in its cell or world when it is not a
+  character, is dropped with what it held; a character standing in one is
+  put at their spawn point; a spawn point in one becomes the server's start
+  point for a character, and where it stands for anything else. A character
+  whose spawn point is gone stops the check unless --start says the server
+  names a start point (its settings' startPoints), as the engine stops then.
 
   A raw number is read as an id where StableIds keeps ids, under a key that
   names an id (id, ids, ref, base, form, and every word ending in one), and
@@ -186,8 +197,45 @@ function peopleOf(forms, registers) {
   return out;
 }
 
-function scan(forms, registers, was, now, forget) {
+function scan(forms, registers, was, now, forget, opts) {
   const forgotten = new Set((forget || []).map((x) => String(x).toLowerCase()));
+  const hasStart = !!(opts && opts.start);
+  const forgets = [];
+  // The forgotten plugin a form's own key names, or null (StableIds::Forgotten).
+  function gone(text) {
+    const m = DESC.exec(String(text || ''));
+    if (!m) { return null; }
+    const plugin = m[2];
+    return !now.at.has(plugin.toLowerCase()) && forgotten.has(plugin.toLowerCase()) ? plugin : null;
+  }
+  // What the engine does with the form as a whole: true when it drops it.
+  function dropsWhole(doc, where) {
+    for (const key of ['formDesc', 'baseDesc']) {
+      const p = gone(doc[key]);
+      if (p) { forgets.push(where + ' is dropped with all it held: its ' + key + ' is ' + doc[key] + ', and ' + p + ' is forgotten'); return true; }
+    }
+    for (const t of Array.isArray(doc.templateChain) ? doc.templateChain : []) {
+      const p = gone(t);
+      if (p) { forgets.push(where + ' is dropped with all it held: its template ' + t + ' is ' + p + '\'s, which is forgotten'); return true; }
+    }
+    const person = typeof doc.profileId === 'number' && doc.profileId >= 0;
+    const cell = gone(doc.worldOrCellDesc);
+    const spawn = gone(doc.spawnPoint_cellOrWorldDesc);
+    if (!person) {
+      if (cell) { forgets.push(where + ' is dropped with all it held: it stands in ' + doc.worldOrCellDesc + ', and ' + cell + ' is forgotten'); return true; }
+      if (spawn) { forgets.push(where + ' respawned in ' + doc.spawnPoint_cellOrWorldDesc + ' (' + spawn + ', forgotten); it respawns where it stands'); }
+      return false;
+    }
+    if (spawn) {
+      if (!hasStart) {
+        stops.push(where + ' is a character who respawns in ' + doc.spawnPoint_cellOrWorldDesc + ', and ' + spawn + ' is forgotten, but no start point was given (--start): the server would refuse to start');
+      } else {
+        forgets.push(where + ' is a character who respawned in ' + doc.spawnPoint_cellOrWorldDesc + ' (' + spawn + ', forgotten); they respawn at the server\'s start point');
+      }
+    }
+    if (cell) { forgets.push(where + ' is a character who stood in ' + doc.worldOrCellDesc + ' (' + cell + ', forgotten); they are put at ' + (spawn ? 'the start point' : 'their spawn point')); }
+    return false;
+  }
   const moves = movesOf(was, now);
   const movedSet = new Set(moves.moved.map((m) => m.name.toLowerCase()));
   const stops = [];
@@ -258,10 +306,11 @@ function scan(forms, registers, was, now, forget) {
     if (doc && typeof doc.appearanceDump === 'string' && doc.appearanceDump.trim().startsWith('{')) {
       try { doc = Object.assign({}, doc, { appearanceDump: JSON.parse(doc.appearanceDump) }); } catch (e) { /* read as text */ }
     }
+    if (doc && typeof doc === 'object' && !doc.isDeleted && dropsWhole(doc, 'form ' + f.name)) { continue; }
     walk(doc, 'form ' + f.name, '', true);
   }
   for (const r of registers) { walk(r.doc, r.name, '', false); }
-  return { stops, kept, people, skies, follows, samples, descs, moves, forms: forms.length, registers: registers.length };
+  return { stops, forgets, kept, people, skies, follows, samples, descs, moves, forms: forms.length, registers: registers.length };
 }
 
 /*
@@ -301,10 +350,11 @@ function readJsonFiles(dir) {
 }
 
 function main(argv) {
-  const opt = { forget: [] };
+  const opt = { forget: [], start: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--forget') { opt.forget.push(argv[++i]); continue; }
+    if (a === '--start') { opt.start = true; continue; }
     if (/^--(was|now|forms|private|data)$/.test(a)) { opt[a.slice(2)] = argv[++i]; continue; }
     console.log('STOP. ' + a + ' is not an argument this takes.');
     return 1;
@@ -328,7 +378,7 @@ function main(argv) {
     console.log('STOP. ' + e.message + '. Nothing was checked.');
     return 1;
   }
-  const r = scan(forms, registers, was, now, opt.forget);
+  const r = scan(forms, registers, was, now, opt.forget, { start: opt.start });
   for (const p of r.moves.inserted) { console.log('INSERTED ' + p + (now.at.get(p.toLowerCase()).light ? ' (light)' : '') + ' at index 0x' + now.at.get(p.toLowerCase()).index.toString(16)); }
   for (const g of r.moves.gone) { console.log('GONE ' + g); }
   for (const m of r.moves.moved) { console.log('MOVE ' + m.name + (m.light ? ' light' : ' full') + ' 0x' + m.from.toString(16) + ' to 0x' + m.to.toString(16)); }
@@ -337,6 +387,7 @@ function main(argv) {
     console.log('FOLLOWS ' + k + ': ' + n + ' kept descriptor(s), e.g. ' + s.where + ' ' + s.text + ' read as ' +
       (s.was === null ? 'nothing' : hex(s.was)) + ' before and ' + hex(s.now) + ' after');
   }
+  for (const s of r.forgets) { console.log('FORGETS ' + s); }
   for (const s of r.stops) { console.log('STOP ' + s); }
   const what = r.forms + ' form(s), ' + r.registers + ' register(s), ' + r.descs + ' descriptor(s), ' + r.kept + ' raw number(s) that name the same record either way, ' +
     r.people + ' character number(s), ' + r.skies + ' weather(s) kept as a bare number and read as none';
