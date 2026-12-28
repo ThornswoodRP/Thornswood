@@ -14505,11 +14505,19 @@
     The join pass (#937). The game server ends a session that has not shown it
     one: a short lived note, signed by the site, that this character came
     through an up to date Thornswood launcher. The launcher fetches it when a
-    character is picked at the menu and every four minutes after, and leaves it
-    in thornswood-pass.txt. It goes over the command relay at once when it
+    character is picked at the menu and every minute after, and leaves it in
+    thornswood-pass.txt. It goes over the command relay at once when it
     changes and every minute, so a relay or server restart never leaves the
     server without one. Never written to the log: it is good for ten minutes
     to whoever holds it.
+
+    A pass proves one session only (#1320), and every connection the server
+    accepts is a session of its own. One that follows a pick has the pass the
+    pick asked for. One the game makes by itself, after the connection
+    dropped, has no pick, so the launcher is asked here, the way a pick asks
+    it: the character and the time in the choice file. Without that it came
+    with the launcher's next renewal, up to a minute later, with nothing they
+    did counting (#10720).
   */
   const PASS_FILE = 'Data/Platform/thornswood-pass.txt';
   /*
@@ -14523,18 +14531,41 @@
   const PASS_KEY_FILE = 'Data/Platform/thornswood-pass-key.txt';
   const PASS_RESEND_MS = 60000;
   const PASS_READ_MS = 5000;
+  // While the server still needs one for this session.
+  const PASS_WAIT_READ_MS = 500;
   let passSent = '';
+  let passSentFor = 0;
+  // The pass an earlier session used, while this one waits for its own.
+  let passUsedUp = '';
+  let passSessionSeen = Number((connectionInStorage() || {}).seq) || 0;
   let passSentAt = 0;
   let passReadAt = 0;
   /*
-    Both files every five seconds for the whole session, so read in the
-    background (#4765, backgroundReader): the read starts on one update and
-    what it found is sent on the update it lands, a few frames later.
+    Tick, not update: a connection can be accepted while a load has the
+    updates stopped, and storage holds the last event only.
+  */
+  sp.on('tick', guard('joinpass session', () => {
+    const c = connectionInStorage();
+    const seq = c ? (Number(c.seq) || 0) : 0;
+    if (seq <= passSessionSeen) { return; }
+    passSessionSeen = seq;
+    // Another character's pass, or none sent yet: the pick asked already.
+    if (c.state !== 'accepted' || !passSent || passSentFor !== PROFILE) { return; }
+    passUsedUp = passSent;
+    require('fs').writeFileSync(CHOICE_FILE, PROFILE + ' ' + Date.now() + '\n');
+    log('a new connection to the server, so the launcher is asked for a join pass for it');
+  }));
+  /*
+    Both files every five seconds for the whole session, and twice a second
+    while the server waits for this session's, so read in the background
+    (#4765, backgroundReader): the read starts on one update and what it
+    found is sent on the update it lands, a few frames later.
   */
   const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt >= PASS_READ_MS) {
+    const waits = passSentFor !== PROFILE || passSent === passUsedUp;
+    if (now - passReadAt >= (waits ? PASS_WAIT_READ_MS : PASS_READ_MS)) {
       passReadAt = now;
       passRead.read();
     }
@@ -14551,6 +14582,7 @@
     if (raw === passSent && now - passSentAt < PASS_RESEND_MS) { return; }
     const first = !passSent;
     passSent = raw;
+    passSentFor = PROFILE;
     passSentAt = now;
     tellServer('/joinpass ' + raw);
     if (first) { log('sent the launcher\'s join pass to the server'); }
