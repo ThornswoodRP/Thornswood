@@ -121,9 +121,9 @@
   function lessons(v) {
     var open = v.lessons || {}, rows = list(open.rows), teach = list(open.teach);
     return [K.heading('Lessons'), rows.length ? K.table(['Hall', 'School', 'Master', 'Your semester', {end: true}], rows.map(function (l) {
-      return [hall(l.hall), cap(l.school), l.mine ? 'You' : l.teacher, l.mine ? '' : l.ready ? (l.ready > Date.now() ? ['in ', K.left(l.ready, 'now')] : 'When it opens') : '',
+      return [hall(l.hall), cap(l.school), l.mine ? 'You' : l.teacher, l.mine ? '' : l.ready ? (l.ready > Date.now() ? K.left(l.ready, 'Now') : 'When it opens') : '',
         l.mine ? K.twice('End', 'Press again to end', function () { K.pick('lesson end'); }) : ''];
-    })) : K.none('None'), teach.length ? K.line.apply(null, [el('span', 'dim', 'Open a lesson')].concat(teach.map(function (school) {
+    })) : K.none('None'), teach.length ? K.line.apply(null, [el('span', 'dim', 'Open a Lesson')].concat(teach.map(function (school) {
       var b = K.press(cap(school), function () { K.pick('lesson open ' + school); }, 'primary');
       b.disabled = K.picking();
       return b;

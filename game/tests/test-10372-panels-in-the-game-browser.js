@@ -63,7 +63,7 @@ menus.esc = ['ts-menu', '(function(){var p=' + JSON.stringify(who(now)) + ';thor
 const mage = who.college(now);
 const asMage = '(function(){var d=' + JSON.stringify(mage) + ';thornswoodParty.setData(d.panel.party);thornswoodSkills.setData(null,{panel:d.panel});thornswoodMenu.open();thornswoodMenu.setGroups(d.groups);';
 menus['the College'] = ['ts-menu', asMage + "thornswoodMenu.openTab('group-college:winterhold-college');if(!/Master Wizards/.test(document.getElementById('ts-menu').textContent))throw Error('not the page');})();"];
-menus['the College lessons'] = ['ts-menu', asMage + "thornswoodMenu.openTab('skill-spells');Array.from(document.querySelectorAll('#ts-menu button')).find(function(b){return b.textContent==='College';}).click();if(!/Open a lesson/.test(document.getElementById('ts-menu').textContent))throw Error('not the page');})();"];
+menus['the College lessons'] = ['ts-menu', asMage + "thornswoodMenu.openTab('skill-spells');Array.from(document.querySelectorAll('#ts-menu button')).find(function(b){return b.textContent==='College';}).click();if(!/Open a Lesson/.test(document.getElementById('ts-menu').textContent))throw Error('not the page');})();"];
 // Small boxes and lines drawn over the world, by the element whose size is compared.
 const onWorld = {
   'a request': ['#ts-ask .card', "thornswoodParty.setData({ me: 1000, offer: { kind: 'party', name: 'Ingrid' }, party: [], friends: [] });"],

@@ -5,7 +5,7 @@
 // #10541, #10543). The server's half is test-10540-mage-ranks.js.
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme', 'icons', 'skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -52,7 +52,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('its head says who you are to it', words().indexOf('you are the Archmage') >= 0);
   yes('it says who the Archmage is, and has a line for each of the five schools', /ArchmageAda/.test(words()) && ['Alteration', 'Conjuration', 'Destruction', 'Illusion', 'Restoration'].every(line) && /Empty/.test(line('Illusion').textContent));
   on('Illusion', 'Name');
-  field('Master Wizard of Illusion').value = '43'; press('Name them');
+  field('Master Wizard of Illusion').value = '43'; press('Name Them');
   yes('Name sends the school and who', last() === sent('wizard', 'illusion', 43));
   yes('and puts the list away', !field('Master Wizard of Illusion'));
   var before = lines.length; on('Restoration', 'Remove');
@@ -83,10 +83,10 @@ const expression = C.readText + ';(' + (function (sources) {
   var c = mage(); c.college.lessons = { minutes: 15, extra: 1, teach: [], rows: [{ hall: 'the Arcanaeum', school: 'destruction', teacher: '', mine: true, people: 2, ready: 0 }] };
   menu.setCharacter(c); before = lines.length; press('End');
   yes('ending it is asked twice', lines.length === before);
-  press('Press again to end'); yes('and then sent', last() === '/pick lesson end');
+  press('Press Again to End'); yes('and then sent', last() === '/pick lesson end');
   c = mage(); c.college.lessons = { minutes: 15, extra: 1, teach: [], rows: [{ hall: 'the Arcanaeum', school: 'destruction', teacher: 'Selene', mine: false, people: 2, ready: now + 10 * 60000 }] };
   menu.setCharacter(c);
-  yes('whoever sits in one sees when their semester comes', /Selene.*in (9|10)/.test(words()));
+  yes('whoever sits in one sees when their semester comes', /Selene ?(9|10):/.test(words()));
   window.thornswoodParty.setData({ me: { p: 41 }, online: [], near: [{ id: 'ff000002', p: 45, name: 'Imani', teach: ['Flames'] }], friends: [], party: null, offers: [] });
   menu.setCharacter(mage());
   press('Offer');
