@@ -190,6 +190,7 @@
     }
     [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
      ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['enemyFreezeEvery', 'One enemy\'s frost holds somebody still once in', 600],
      ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
       if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
       out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',

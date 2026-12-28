@@ -192,6 +192,26 @@ Patrick, 27 December 2026, on his page.
 - Gonar's Greed takes only from the bodies of enemies you, your party or your
   summoned creature killed, within about 18 metres.
 
+## Enemy mages
+
+An enemy who knows spells casts them, and so does one who holds a staff. How
+many it uses goes by the tier of its dungeon. Outside the dungeons they fight
+as tier 1.
+
+| Tier | What it casts |
+|---|---|
+| 1 | One simple bolt or stream, always the same one |
+| 2 | All its bolts and streams. It heals itself when it is badly hurt, and raises a ward against somebody who casts |
+| 3 | Spells that reach an area too, an armour spell, and one creature a fight |
+| 4 and 5 | The same, faster. Its frost can hold you still for 2 seconds, once in 20 |
+
+- They keep their distance, and back off when you come close.
+- A stagger or a freeze stops a cast halfway, and so does its death.
+- Step aside, get behind a wall, or raise a ward: each stops a spell as it
+  would a person's.
+- The creature it called goes when the mage falls.
+- Once a spell held you still, nobody can do it again for 30 seconds.
+
 ## What you cannot do
 
 You cannot cast a spell that is not in the five schools on the mage

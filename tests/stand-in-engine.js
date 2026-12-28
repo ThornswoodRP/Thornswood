@@ -160,6 +160,10 @@ const ENGINE = {
   playNpcIdle: nothing,
   prepareNpcLoad: none,
   serverNpcAttack: no,
+  // An enemy's spells, and a mage's short freeze (#10536).
+  getServerNpcSpells: empty,
+  serverNpcCast: none,
+  freezeActor: no,
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,

@@ -880,6 +880,11 @@ mp.onBlow = guard('onBlow', function (targetId, aggressorId, source, info) {
     try { change += more.blow(targetId, aggressorId, source, info, change); } catch (e) { log('blows: the blow threw:', e); }
   }
   if (change !== 0) { mp.set(targetId, 'blowDamage', Math.max(0, info.damage + change)); }
+  // A strong enemy's frost holds whoever it hits still (npc-casting.ts, #10536).
+  var nc = globalThis.__thornswoodNpcCasting;
+  if (nc && info.spell && info.damage + change > 0) {
+    try { nc.hits(aggressorId, targetId, source); } catch (e) { log('npc casting: the blow threw:', e); }
+  }
 });
 
 /*

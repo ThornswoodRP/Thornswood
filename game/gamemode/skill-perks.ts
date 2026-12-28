@@ -901,5 +901,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   // Alter Body and Gonar's Greed are the server's (#10549).
   try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
   try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
+  // An enemy's cast that was asked for has come (npc-casting.ts, #10536), and
+  // whoever cast is somebody an enemy may ward against.
+  var nc = globalThis.__thornswoodNpcCasting;
+  if (nc) { try { nc.casts(casterId, spell); } catch (e) { log('npc casting: the cast threw:', e); } }
 });
 
