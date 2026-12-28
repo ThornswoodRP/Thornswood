@@ -206,6 +206,18 @@
     var NE = N.NEEDS;
     if (!NE.workBy || typeof NE.workBy !== 'object') { NE.workBy = {}; }
     var out = [];
+    /*
+      Whether hunger, thirst and rest stand still on this server (#10731). The
+      page draws it as a button over the numbers. Reset to defaults puts the
+      numbers back and leaves it as it is (apart), and says is its line in the
+      staff log.
+    */
+    if (N.setPaused) {
+      out.push({ key: 'needs.paused', label: 'Hunger, thirst and rest paused', group: 'The clock', unit: '0/1',
+                 min: 0, max: 1, step: 1, integer: true, def: N.paused() ? 1 : 0, apart: true,
+                 says: function (v) { return 'Hunger, thirst and rest ' + (v ? 'are paused' : 'count again'); },
+                 set: function (v) { N.setPaused(v === 1); } });
+    }
     if (NE.drain && typeof NE.drain.rest === 'number') {
       out.push({ key: 'rest.drain', label: 'Rest lost each real hour, awake', group: 'The clock', unit: 'points an hour',
                  min: 0, max: 100, step: 0.1, integer: false, def: NE.drain.rest,
@@ -312,7 +324,9 @@
     if(hurt){
       var injury=hurt.HURT;
       if(injury){
-        list(injury.bleed,'injury.bleed','Injury · bleeding','damage',0,100,.1);
+        ['open','cloth'].forEach(function(k){numeric(injury.bleed,k,'injury.bleed.'+k,'Injury · bleeding','health a second',0,100,.1);});
+        numeric(injury.bleed,'slowAfter','injury.bleed.slowAfter','Injury · bleeding','seconds',1,3600,1);
+        numeric(injury.bleed,'deep','injury.bleed.deep','Injury · bleeding','fraction',0,1,.01);
         numeric(injury,'feverAfter','injury.feverAfter','Injury','minutes',1,1440,1);
         list(injury.fever,'injury.fever','Injury · fever','chance',0,1,.01);
         list(injury.bite,'injury.bite','Injury · bite','chance',0,1,.01);
@@ -421,12 +435,14 @@
     }
     // The tree's own words say what a point gives. A skill that gives two things has a word for each here.
     var EACH={poisonResist:'poison resistance',diseaseResist:'disease resistance'};
+    // And a skill whose words have the number in the middle of them.
+    var GIVES={lockpicking:'% fewer picks broken'};
     (P.treeBranches?P.treeBranches():[]).forEach(function(branch){
       branch.groups.forEach(function(group){
         group.skills.forEach(function(skill){
           var effects=tuning.perPoint[skill.key]||{};
           Object.keys(effects).forEach(function(key){
-            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
+            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||GIVES[skill.key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
             field('effect.'+skill.key+'.'+key,skill.name+', '+gives,'Skills','a point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;},
               {tree:branch.name,branch:group.name,name:skill.name,gives:gives,perk:skill.perk.name,needs:skill.needs&&skill.needs.name||''});
           });
@@ -438,8 +454,8 @@
       field('unlock.'+id+'.cost',unlock.name+' cost','Unlocks','points',unlock.cost,1,100,1,v=>{unlock.cost=v;});
       field('unlock.'+id+'.enabled',unlock.name+' purchases','Unlocks','0/1',unlock.staffDisabled?0:1,0,1,1,v=>{unlock.staffDisabled=!v;});
     });
-    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20],['treeFreeProfessionChanges','Free profession changes',0,20],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
-      field(f[0],f[1],'Points and changes','points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
+    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20,'changes'],['treeFreeProfessionChanges','Free profession changes',0,20,'changes'],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
+      field(f[0],f[1],'Points and changes',f[4]||'points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
     });
     var limits=P.TABLE.limits;
     field('skillCap','Maximum points per skill','Points and changes','points',limits.skillCap,1,15,1,v=>{limits.skillCap=v;});
@@ -595,6 +611,7 @@
     applyAll();
     if(scope==='exhaustion') {
       var n=needs();
+      if(n&&n.pauseSaid) online().forEach(function(actor){try{n.pauseSaid(actor);}catch(e){mlog('could not say whether needs are paused:',e);}});
       if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
     }
     if(scope==='treeRules') {
@@ -811,7 +828,7 @@
     var value = {};
     if(verb==='reset'){
       if(words.length!==4){fail('A reset names only the current tab and revision.');return true;}
-      (FIELDS[scope]||[]).forEach(function(f){value[f.key]=f.def;});
+      (FIELDS[scope]||[]).forEach(function(f){if(!f.apart)value[f.key]=f.def;});
     }
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
@@ -822,12 +839,14 @@
     if (why) { fail(why); return true; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};
-    var changes = [];
+    var changes = [], said = '';
     var before = pageValues(scope);
     (FIELDS[scope] || []).forEach(function (f) {
       var v = own(value, f.key) ? value[f.key] : before[f.key];
       if (v !== f.def) { keep[f.key] = v; }
-      if (v !== before[f.key]) { changes.push(f.key + ' ' + before[f.key] + ' to ' + v); }
+      if (v === before[f.key]) { return; }
+      if (f.says) { said = f.says(v); }
+      changes.push(f.says ? said : f.key + ' ' + before[f.key] + ' to ' + v);
     });
     if (!changes.length) { show(actorId, pid, 'Those are the settings already. Nothing changed.', true); return true; }
     var done = save(scope, keep, me, pid);
@@ -838,7 +857,8 @@
       catch (e) { mlog('could not write the staff log:', e); }
     }
     mlog(me, '(profile ' + pid + ') saved', scope, 'revision', state.revision + ':', changes.join(', '));
-    show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
+    if (said && changes.length === 1) { show(actorId, pid, said + '. It is in the staff log.', true); }
+    else show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
          ', from the next piece of work and the next minute of rest. It is in the staff log.', true);
     showStaff(actorId);
     return true;
