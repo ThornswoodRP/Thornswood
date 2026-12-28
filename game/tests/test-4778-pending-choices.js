@@ -17,21 +17,21 @@ const NOW=1800000000000;
 {
   const m=rig(who(NOW));m.open('skill-tree');
   const row=k=>m.all('button[data-skill="'+k+'"]')[0];row('vitality').click();
-  m.press('Spend a point');m.press('Spend a point');
+  m.press('Spend a Point');m.press('Spend a Point');
   yes('a point is sent once on a quick second press',m.picks().join()==='/pick spend vitality');
-  row('burden').click();yes('and every other skill waits for the answer too',m.button('Spend a point').disabled);
+  row('burden').click();yes('and every other skill waits for the answer too',m.button('Spend a Point').disabled);
   const view=who(NOW);view.points--;m.reply(view);
-  yes('the answer gives the button back',!m.button('Spend a point').disabled);
-  m.press('Spend a point');yes('and another point can go',m.picks().length===2&&m.picks()[1]==='/pick spend burden');
+  yes('the answer gives the button back',!m.button('Spend a Point').disabled);
+  m.press('Spend a Point');yes('and another point can go',m.picks().length===2&&m.picks()[1]==='/pick spend burden');
   m.reply({note:{at:NOW+1,about:'spend',text:'that point was refused'}});
-  yes('a refusal says why and gives the button back',/that point was refused/i.test(m.status())&&!m.button('Spend a point').disabled);
-  m.press('Spend a point');m.menu.close();m.open('skill-tree');
-  yes('an answer that never came does not lock the page: opening it again is a fresh start',!m.button('Spend a point').disabled);
+  yes('a refusal says why and gives the button back',/that point was refused/i.test(m.status())&&!m.button('Spend a Point').disabled);
+  m.press('Spend a Point');m.menu.close();m.open('skill-tree');
+  yes('an answer that never came does not lock the page: opening it again is a fresh start',!m.button('Spend a Point').disabled);
 }
 // ---- a change of class
 {
   const m=rig(who(NOW));m.open('skill-class');
-  const change=()=>m.button(/^Change (class|for)/,0);change().click();
+  const change=()=>m.button(/^Change (Class|for)/,0);change().click();
   m.press('Miner');m.answer();
   yes('a change of class is sent once, from the box that asks',m.picks().filter(l=>/changeclass/.test(l)).join()==='/pick changeclass miner'&&m.box()==='');
   yes('and nothing else can be changed until the answer',change().disabled);
@@ -63,7 +63,7 @@ const sends=m=>m.picks().filter(l=>/^\/pick (profession|class|town)/.test(l));
   yes('with no answer at all for half a minute it says so and can be pressed again',/did not answer/.test(c.foot.text())&&!c.foot.button('Confirm').disabled);
 }
 {
-  const m=rig(who.creating(NOW));m.win.thornswoodCreation.open();const c=m.creation();c.go('Skill tree');
+  const m=rig(who.creating(NOW));m.win.thornswoodCreation.open();const c=m.creation();c.go('Skill Tree');
   c.content.press('Put a point in Vitality');c.content.press('Put a point in Vitality');c.content.press('Put a point in Fortitude');
   yes('one point at a time while making a character',m.picks().join()==='/pick spend vitality');
   const v=who.creating(NOW);m.reply({points:5});

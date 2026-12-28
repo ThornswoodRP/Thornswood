@@ -38,7 +38,8 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - Help, a tab of the Esc menu, with the profession guides and Report a problem, and the shrine's window (`thornswood-help.js`),
-- the colours, letters and shared controls every panel draws with, the themes, and the sizes picked in Settings (`thornswood-theme.js`),
+- the colours, letters and shared controls every panel draws with, the themes, and the sizes picked in Settings; its `title(words)` writes a title, a tab, a button or a row's label as a book's title is written (`thornswood-theme.js`),
+- the small picture beside every page's name in the menus' lists, by its tab's key (`thornswood-icons.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
 - Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle, and the idle clock in the corner from five (`thornswood-afk.js`).

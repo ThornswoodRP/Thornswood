@@ -48,7 +48,7 @@ function say(ok, what) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (!ok
 // ------------------------------------------------------- H to G: the page
 const browser = C.find();
 if (!browser) { console.log('SKIP  no Chrome, so the page was not drawn'); return; }
-const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map((n) => path.join(__dirname, '../ui/thornswood-' + n + '.js'))
+const scripts = ['theme', 'icons', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map((n) => path.join(__dirname, '../ui/thornswood-' + n + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 
 const page = async function (sources, small, frontRule) {

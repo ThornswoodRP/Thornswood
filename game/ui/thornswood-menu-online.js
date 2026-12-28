@@ -18,7 +18,7 @@
     card.appendChild(el('div', 'lbl', 'Requests'));
     if (!list.length) card.appendChild(K.none('No requests'));
     list.forEach(function (r) {
-      var row = el('div', 'req'), words = el('div'), line = el('div'), time = r.left === null ? null : K.fading(Date.now() + r.left, r.lasts, 'gone');
+      var row = el('div', 'req'), words = el('div'), line = el('div'), time = r.left === null ? null : K.fading(Date.now() + r.left, r.lasts, 'Gone');
       line.appendChild(el('b', '', r.name)); line.appendChild(document.createTextNode(' ' + r.words));
       words.appendChild(line); if (time) words.appendChild(time[0]);
       row.appendChild(words); if (time) row.appendChild(time[1]);
@@ -111,7 +111,7 @@
   function carts(v) {
     var left = v.leftCarts || [];
     return left.length ? [K.heading('Carts left on the road'), K.table(['Whose', 'Bound for', {end: true}], left.map(function (c) {
-      return [c.name || 'somebody', c.to || '', K.press('Raid cart', function () { net('/cart raid ' + c.id); })];
+      return [c.name || 'Somebody', c.to || '', K.press('Raid cart', function () { net('/cart raid ' + c.id); })];
     }))] : null;
   }
 

@@ -907,6 +907,9 @@
       // How long this character's Alteration spells hold (#9823), for the
       // front plugin to give your own machine (setCastDurationSchool).
       spellLength: P.spellLengthOf ? P.spellLengthOf(s) : 1,
+      // How many times faster a weapon in each hand swings (Dual wield's points,
+      // #9823), for the front plugin to play and the server to allow.
+      swingSpeed: P.hitModsOf(s).dualWieldSpeedMult || 1,
       /*
         What the tree adds up to, for the client to apply: only the values
         that are not zero. The server cannot set any of them itself, because
@@ -1533,9 +1536,9 @@
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
-      // And what the tree's perks do to a hit (#9823): Backstab's points,
-      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
-      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // And what the tree's perks do to a hit (#9823), with the points in
+      // Backstab, Mounted and Dual wield, which the engine works into the
+      // hits it works out (hitMods, skymp #445). In memory only,
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }

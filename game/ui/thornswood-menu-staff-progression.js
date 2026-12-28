@@ -91,7 +91,7 @@
     return [K.heading('Perks'), K.table(['Perk', 'State', {end: true, words: ''}], p.perks.map(function (k) {
       var skill = p.tree.filter(function (x) { return x.key === k.skill; })[0];
       function put(n) { return function () { me.send('progress', {pid: p.pid, changes: [{what: 'skill', key: k.skill, n: n}]}); }; }
-      return [k.name, k.has ? el('span', 'ok', 'has it') : el('span', 'dim', skill ? 'with ' + k.from + ' full' : 'at Master'),
+      return [k.name, k.has ? el('span', 'ok', 'Has it') : el('span', 'dim', skill ? 'With ' + k.from + ' full' : 'At Master'),
         may && skill ? k.has ? K.press('Take away', put(0)) : K.press('Grant', put(p.cap)) : ''];
     }))];
   }
@@ -101,8 +101,8 @@
     ask.onkeydown = function (ev) { if (ev.key === 'Enter') check(); };
     return [K.heading('A recipe they cannot make'), K.line(ask, K.press('Check', check)),
       c ? c.rows.length ? K.table(['Recipe', 'Needs', 'Answer'], c.rows.map(function (x) {
-        return [x.name, x.half ? x.half + (x.rank ? ', ' + K.cap(x.rank) : '') : '', !x.may ? x.why : x.stale ? el('span', 'bad', 'they may, and their game does not know it')
-          : x.asks ? 'they may, once they have what the recipe itself asks for' : el('span', 'ok', 'they may')];
+        return [x.name, x.half ? x.half + (x.rank ? ', ' + K.cap(x.rank) : '') : '', !x.may ? K.cap(x.why) : x.stale ? el('span', 'bad', 'They may, and their game does not know it')
+          : x.asks ? 'They may, once they have what the recipe itself asks for' : el('span', 'ok', 'They may')];
       })) : K.none('No profession recipe makes that') : null,
       c && c.more ? K.none('More match. Type more of the name.') : null,
       c && c.rows.some(function (x) { return x.stale; }) ? K.line(K.press('Hand their game the list', function () { K.officeSay('/craftstaff recipes ' + p.pid); })) : null];
@@ -114,7 +114,7 @@
     K.show(
       K.line(el('span', 'lbl', 'Character'), me.choice('pid', 'Character', [['', 'Pick somebody']].concat(d.people.map(function (x) { return [String(x.pid), x.name + ' (' + x.pid + ')']; })), function (pid) {
         me.typed = {}; me.at.lane = ''; me.look({pid: Number(pid) || 0, recipe: ''});
-      }), p && p.self ? el('span', 'faint', 'you: another staff member changes you') : null, null, may ? K.press('Save', function () { save(p, me); }, 'primary') : null),
+      }), p && p.self ? el('span', 'faint', 'You: another staff member changes you') : null, null, may ? K.press('Save', function () { save(p, me); }, 'primary') : null),
       !p ? K.none(picked ? 'They are not in the world now' : '') : K.beside([ladder(p, may, me), perks(p, may, me)], [
         K.heading('Skill tree, ' + p.cap + ' points fill a skill'), K.table(['Skill', 'Points'], p.tree.map(function (k) {
           return [k.name + ' (' + k.group + ')', may ? box(me, 'tree ' + k.key, k.name, k.points) : String(k.points)];
@@ -126,7 +126,7 @@
           K.confirmChoice('Reset ' + p.name + '\u2019s skill tree', 'Every point in it goes back to them to spend.', function () { K.officeSay('/resetprogression tree #' + p.pid); });
         }, 'bad')) : null,
         K.heading('Magic'), K.pairs([['Spell points', p.mage ? String(p.spellPoints) : [p.spellPoints + ' ', el('span', 'faint', 'not a mage')]],
-          p.mage ? ['College semester', p.semester > Date.now() ? ['opens in ', K.left(p.semester, 'now')] : 'open'] : null]),
+          p.mage ? ['College semester', p.semester > Date.now() ? ['Opens in ', K.left(p.semester, 'now')] : 'Open'] : null]),
         recipe(p, me)
       ]));
   });

@@ -52,39 +52,35 @@
   }
 
   /*
-    THE LOOK IS THE DUNGEON DOOR PANEL'S, which is the ride panel's. Every
-    colour below is one those panels already use. No :hover.
+    THE LOOK IS THE DUNGEON DOOR PANEL'S: every colour comes from
+    thornswood-theme.js, the size and the thorns from thornswood-scale.js.
   */
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
+    '  background:var(--veil);font-family:var(--font);color:var(--text)}',
+    '#' + ID + '.on{display:grid;place-items:center;place-content:center}',
+    '#' + ID + ' .panel{position:relative;width:640px;max-width:calc(var(--sw,100vw) - 48px);max-height:calc(var(--sh,100vh) - 48px);',
     '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:#17140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px;line-height:1.45}',
-    '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;',
-    '  border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
+    '  background:var(--win);border-radius:calc(var(--round) + 4px);box-shadow:0 24px 80px rgba(0,0,0,.7)}',
+    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font:400 calc(var(--size,15px) + 12px)/1.1 var(--head);',
+    '  color:var(--bright);border-bottom:1px solid var(--line)}',
+    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:calc(var(--size,15px) + 1px);line-height:1.45}',
+    '#' + ID + ' .said{color:var(--bright);padding:8px 12px;margin-bottom:12px;border:1px solid var(--edge);border-radius:var(--round);background:var(--tile)}',
     '#' + ID + ' .step{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;',
-    '  padding:10px 0;border-bottom:1px solid rgba(198,170,109,.14)}',
-    '#' + ID + ' .step b{font-weight:normal;font-size:18px;color:#e9d19b}',
-    '#' + ID + ' .step .what{grid-column:1;font-size:15px;color:rgba(217,207,180,.75)}',
-    '#' + ID + ' .step .done{color:#c6aa6d;font-style:italic}',
-    '#' + ID + ' .bar{grid-column:1 / span 2;height:8px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25)}',
-    '#' + ID + ' .bar i{display:block;height:100%;background:#c6aa6d;width:100%;',
+    '  padding:10px 0;border-bottom:1px solid var(--line)}',
+    '#' + ID + ' .step b{font:400 calc(var(--size,15px) + 3px)/1.3 var(--head);color:var(--acc)}',
+    '#' + ID + ' .step .what{grid-column:1;font-size:max(12px,var(--size,15px));color:var(--dim)}',
+    '#' + ID + ' .step .done{color:var(--ok)}',
+    '#' + ID + ' .bar{grid-column:1 / span 2;height:8px;border:1px solid var(--edge);border-radius:var(--round);background:var(--tile);overflow:hidden}',
+    '#' + ID + ' .bar i{display:block;height:100%;background:var(--acc);width:100%;',
     '  animation-name:ts-carcass-fill;animation-timing-function:linear;animation-fill-mode:both}',
     '@keyframes ts-carcass-fill{from{width:var(--from)}to{width:100%}}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line);',
     '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' button{font:max(12px,calc(var(--size) - .5px))/1.45 var(--font);cursor:pointer;min-height:30px;padding:0 13px;',
+    '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
+    '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
     '#' + ID + ' button:disabled{opacity:.45}'
   ].join('\n');
 
@@ -123,9 +119,9 @@
     var out = '';
     if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
     (Array.isArray(d.steps) ? d.steps : []).forEach(function (s) {
-      out += '<div class="step"><b>' + esc(s.label) + '</b>' +
+      out += '<div class="step"><b>' + esc(window.thornswoodTheme.title(s.label)) + '</b>' +
         '<button' + (s.busy ? '' : ' class="go"') + ' data-step="' + esc(s.step) + '"' + (s.can ? '' : ' disabled') + '>' +
-        esc(s.busy ? 'Working' : s.label) + '</button>' +
+        esc(s.busy ? 'Working' : window.thornswoodTheme.title(s.label)) + '</button>' +
         '<span class="what">' + stateLine(s) + '</span>';
       if (s.busy && Number(s.of) > 0) {
         var from = Math.max(0, Math.min(100, 100 * (1 - Number(s.ms) / Number(s.of))));

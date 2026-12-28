@@ -322,7 +322,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   m.feed(view(GERD));
   m.open(TAB); sent();
   yes('D1: somebody with a profession has Masters and apprentices', m.tabs().indexOf(TAB) !== -1);
-  yes('D1: whose sister half waits for a Master, with nobody teaching it (' + m.text() + ')', /waiting for a Master/.test(m.text()));
+  yes('D1: whose sister half waits for a Master, with nobody teaching it (' + m.text() + ')', /Waiting for a Master/.test(m.text()));
   m.feed(view(NOBODY));
   yes('D1: and somebody with no class and no profession has not', m.tabs().indexOf(TAB) === -1);
 
@@ -330,24 +330,24 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   m.feed(view(HROKI));
   front(hex(LINA), 'Lina', [{ h: 'hearthcook', k: 'outside' }, { h: 'confectioner', k: 'outside' }]);
   yes('D2: the page opens on who he teaches, with Lina in front of him and a Take on for each half (' + m.text() + ')',
-      m.S.shown && m.S.tab === TAB && /In front of youWhoTradeKindLinaHearthcookOutside tradeTake onLinaConfectionerOutside tradeTake on/.test(m.text()));
+      m.S.shown && m.S.tab === TAB && /In Front of YouWhoTradeKindLinaHearthcookOutside tradeTake OnLinaConfectionerOutside tradeTake On/.test(m.text()));
   sent();
-  m.press('Take on', 1);
+  m.press('Take On', 1);
   let went = sent();
   yes('D3: Take on sends the line with her form id and that half, and nothing else (' + went.join(' | ') + ')',
       went.length === 1 && went[0] === '/apprentice ' + hex(LINA) + ' confectioner');
-  yes('D3: and that half reads asked, the other one still offered', /Confectionerasked|ConfectionerOutside tradeasked/.test(m.text()) && !!m.button('Take on') && !m.button('Take on', 1));
+  yes('D3: and that half reads asked, the other one still offered', /ConfectionerAsked|ConfectionerOutside tradeAsked/.test(m.text()) && !!m.button('Take On') && !m.button('Take On', 1));
   front('zz not hex', 'Lina', [{ h: 'hearthcook', k: 'outside' }]);
-  yes('D3: a bad id is nobody in front of him', !m.button('Take on'));
+  yes('D3: a bad id is nobody in front of him', !m.button('Take On'));
 
   // Through the server: Lina says yes, and both pages list it.
   heard(srv.send(HROKI, '/apprentice ' + hex(LINA) + ' confectioner'));
   heard(srv.answer(LINA, '/yes'));
   m.feed(view(HROKI));
-  yes('D4: his page lists Lina under You teach, with End (' + m.text() + ')', /You teach.*LinaConfectionerOutside trade.*End$/.test(m.text()));
+  yes('D4: his page lists Lina under You teach, with End (' + m.text() + ')', /You Teach.*LinaConfectionerOutside trade.*End$/.test(m.text()));
   m.press('End');
-  yes('D5: End asks twice: the first press sends nothing', sent().length === 0 && !!m.button('Press again to end'));
-  m.press('Press again to end');
+  yes('D5: End asks twice: the first press sends nothing', sent().length === 0 && !!m.button('Press Again to End'));
+  m.press('Press Again to End');
   went = sent();
   yes('D5: the second sends End with her form id and the half (' + went.join(' | ') + ')', went.length === 1 && went[0] === '/apprentice end ' + hex(LINA) + ' confectioner');
   heard(srv.send(HROKI, went[0]));
@@ -359,8 +359,8 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   heard(srv.answer(BRYN, '/yes'));
   m.feed(view(BRYN)); m.open(TAB); sent();
   yes('D6: the apprentice\'s page lists their Master, with End, and what is used and waiting (' + m.text() + ')',
-      /Your Masters.*TolfdirDestructionOutside trade/.test(m.text()) && /Outside trades: 1 of 2/.test(m.text()) && /PlatewrightNovice.*waiting for a Master/.test(m.text()) && !!m.button('End'));
-  m.press('End'); m.press('Press again to end');
+      /Your Masters.*TolfdirDestructionOutside trade/.test(m.text()) && /Outside trades: 1 of 2/.test(m.text()) && /PlatewrightNovice.*Waiting for a Master/.test(m.text()) && !!m.button('End'));
+  m.press('End'); m.press('Press Again to End');
   went = sent();
   yes('D6: their End sends leave and the half (' + went.join(' | ') + ')', went.length === 1 && went[0] === '/apprentice leave destruction');
   heard(srv.send(BRYN, went[0]));
@@ -369,7 +369,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
 
   m.menu.inFront(null);
   m.feed(view(TOLFDIR)); m.open(TAB); m.press(/^Teaching/);
-  yes('D7: a Master with nobody in front of them is offered nobody (' + m.text() + ')', /In front of youNobody/.test(m.text()) && !m.button('Take on'));
+  yes('D7: a Master with nobody in front of them is offered nobody (' + m.text() + ')', /In Front of YouNobody/.test(m.text()) && !m.button('Take On'));
   yes('D8: and no page tells anybody to type a line', !/\/apprentice/.test(m.text()));
 
   // A class, which a Master of it teaches at novice (#9574), on the same page.
@@ -379,16 +379,16 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   srv.C.writeState(ORLA, own);
   const offered = srv.near(HANA)[hex(ORLA)].a;
   m.feed(view(HANA)); front(hex(ORLA), 'Orla', offered); sent();
-  yes('D9: a Master Miner with a Hunter in front of them is offered a second class to teach (' + m.text() + ')', /In front of youWhoTradeKindOrlaMinerSecond classTake on/.test(m.text()));
-  m.press('Take on');
+  yes('D9: a Master Miner with a Hunter in front of them is offered a second class to teach (' + m.text() + ')', /In Front of YouWhoTradeKindOrlaMinerSecond classTake On/.test(m.text()));
+  m.press('Take On');
   went = sent();
   heard(srv.send(HANA, went[0]));
   heard(srv.answer(ORLA, '/yes'));
   m.feed(view(HANA));
-  yes('D9: and lists it once taught', /You teach.*OrlaMinerSecond class.*End$/.test(m.text()));
+  yes('D9: and lists it once taught', /You Teach.*OrlaMinerSecond class.*End$/.test(m.text()));
   m.menu.inFront(null);
   m.feed(view(ORLA)); m.open('skill-class');
-  yes('D10: the class page has it beside their own class (' + m.text() + ')', /Second classMiner \u00b7 Novice, taught by Hana/.test(m.text()));
+  yes('D10: the class page has it beside their own class (' + m.text() + ')', /Second ClassMiner \u00b7 Novice, taught by Hana/.test(m.text()));
 }
 
 // ---------------------------------------------- E. the look prompt, in front --

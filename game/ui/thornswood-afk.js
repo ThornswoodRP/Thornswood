@@ -64,8 +64,14 @@
     'color:var(--bright);background:var(--btn);font-family:inherit;cursor:pointer}',
     '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:var(--btnover);outline:2px solid var(--acc);outline-offset:2px}',
     '@media(prefers-reduced-motion:reduce){#ts-afk .bell.ringing{animation:none}#ts-afk .ring-value{transition:none}}'
-  // The box is no .panel, so its pixels are the panels' (thornswood-scale.js).
-  ].join('').replace(/([\d.]+)px/g, 'calc($1*var(--hud))');
+  /*
+    The box is no .panel, so nothing scales it: its pixels are the menus' own,
+    --one, and those of the line in the corner are --hud, as for all that lies
+    on the world (thornswood-scale.js).
+  */
+  ].join('').replace(/[^{}]+\{[^{}]*\}/g, function (rule) {
+    return rule.replace(/([\d.]+)px/g, rule.indexOf('#ts-afk-idle') < 0 ? 'calc($1px*var(--one,1))' : 'calc($1*var(--hud))');
+  });
 
   function mount() {
     if (root) { return; }
@@ -86,7 +92,7 @@
       '<text class="ring-number" x="20" y="21" text-anchor="middle" dominant-baseline="middle"></text></svg>' +
       '<div class="left"></div>' +
       '<div class="spoken" id="ts-afk-status" role="status" aria-live="polite" aria-atomic="true"></div>' +
-      '<button class="here" type="button">I am still here</button></div>';
+      '<button class="here" type="button">I Am Still Here</button></div>';
     document.body.appendChild(root);
     badge = document.createElement('div');
     badge.id = 'ts-afk-idle';

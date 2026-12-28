@@ -71,7 +71,7 @@
   /* What a spell waits for, or nothing: the rank, and then one spell of the rank below. */
   function waits(rank, mine, holds) {
     if (at(rank) > at(mine)) return 'needs ' + cap(rank);
-    return at(rank) && !holds(RANKS[at(rank) - 1]) ? 'needs ' + (at(rank) === 1 ? 'a ' : 'an ') + cap(RANKS[at(rank) - 1]) + ' spell' : '';
+    return at(rank) && !holds(RANKS[at(rank) - 1]) ? 'Needs ' + (at(rank) === 1 ? 'a ' : 'an ') + cap(RANKS[at(rank) - 1]) + ' spell' : '';
   }
   function learnable(rows, have, button) {
     return rows.length ? rows.slice(0, MOST).map(function (r) {
@@ -147,7 +147,7 @@
     var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools), mine = known();
     return [[], K.beside(
       [K.heading('Semester'), K.pairs([
-        ['Next opens', opens > Date.now() ? K.left(opens, 'now') : 'now'],
+        ['Next opens', opens > Date.now() ? K.left(opens, 'Now') : 'Now'],
         ['Gives', v.gain + (v.gain === 1 ? ' spell point' : ' spell points')],
         ['Desks', list(v.halls).map(hall).join(', ')]]),
         K.heading('Schools'), K.table(['School', 'Rank', 'Price', 'Spells'], schools.map(function (school) {
@@ -162,7 +162,7 @@
     var v = S.character.rituals, c = v.circle;
     var rows = list(v.rows).map(function (r) {
       var waits = r.ready + (S.ahead || 0) > Date.now();
-      var b = waits ? K.left(r.ready, 'now') : K.press('Begin', function () { K.net('/ritual begin ' + r.id); }, 'primary');
+      var b = waits ? K.left(r.ready, 'Now') : K.press('Begin', function () { K.net('/ritual begin ' + r.id); }, 'primary');
       if (!waits) b.disabled = !!c;
       return [r.name, r.does, b];
     });

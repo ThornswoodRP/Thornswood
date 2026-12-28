@@ -145,6 +145,7 @@ module.exports.creating = function (now) {
   c.treeBranches.forEach(b => b.groups.forEach(g => g.skills.forEach(s => {
     s.points = 0; s.perk.held = false; s.open = !s.needs; s.why = s.needs ? 'not yet' : '';
   })));
+  c.unlocks.forEach(u => { u.owned = !!u.given; });
   const tool = (name, n) => ({ name: name, count: 1, uses: n || 200 }), has = (count, name) => ({ name: name, count: count });
   return Object.assign(c, {
     creating: true, 'class': null, profession: null, half: null, schools: [], points: 5, tree: {}, spells: {}, ranks: {}, picks: null,

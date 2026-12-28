@@ -46,11 +46,11 @@
     var treat = wounds.length || ills.length ? K.press('Tend to wounds', function () { K.close(''); K.net('/treat me'); }, 'primary') : null;
     K.show(K.beside([
       K.heading('Wounds'), wounds.length ? K.table(['Where', 'What', 'Treated', 'Fever risk'], wounds.map(function (w) {
-        return [w.where, w.what, w.treated ? el('span', 'ok', w.treated) : el('span', 'bad', 'no'), w.risk ? w.risk + '%' : ''];
+        return [w.where, w.what, w.treated ? el('span', 'ok', K.cap(w.treated)) : el('span', 'bad', 'No'), w.risk ? w.risk + '%' : ''];
       })) : K.none('None'),
       treat ? K.line(treat) : null,
       K.heading('Illness'), ills.length ? K.table(['What', 'Doing to you', 'Clears'], ills.map(function (i) {
-        return [i.name + (i.bad ? ', bad' : ''), el('span', 'bad', K.valueWords(i.gives, true)), i.until ? K.left(i.until, 'now') : 'when cured'];
+        return [i.name + (i.bad ? ', bad' : ''), el('span', 'bad', K.valueWords(i.gives, true)), i.until ? K.left(i.until, 'Now') : 'When cured'];
       })) : K.none('None'),
       K.heading('Effects'), on.length ? K.table(['Effect', 'Does', 'Ends'], on) : K.none('None')
     ], [K.heading('Body'), K.pairs([
