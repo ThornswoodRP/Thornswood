@@ -119,16 +119,34 @@ _ACCEPT = ('yes', 'yep', 'yeah', 'yup', 'y ', 'ye', 'i do', 'i accept', 'accept'
            'okay', 'absolutely', 'definitely', 'read and', 'correct', 'affirmative')
 
 
+# A no word anywhere in an answer (#10641). "I haven't read them" starts with
+# "i have", and "no, I'm not 18" has an 18 in it, so a no that is not the
+# first word, or that sits beside a yes word or a number, was read as a yes
+# and nobody was asked to look. An honest yes with a no word in it ("yes, no
+# problem") is flagged instead: a flag costs somebody a few seconds of
+# reading, a miss lets the answer through with nothing saying so.
+_NEG = re.compile(r"\b(?:no|not|nope|nah|never|haven'?t|havent|hasn'?t|didn'?t|don'?t|dont"
+                  r"|isn'?t|aren'?t|ain'?t|can'?t|cannot|won'?t|wont)\b")
+
+
+def _says_no(t):
+    """Whether the lowered answer t has a no word anywhere in it."""
+    return bool(_NEG.search(t.replace('\u2019', "'")))
+
+
 def accepted_rules(text):
     """
     Whether an answer to the rules question reads as a yes.
 
     Generous, like said_yes, and it never refuses anybody by itself: a no only
     puts a line at the top of the thread for a person to read. A no word
-    anywhere at the start wins, so "no, not yet" is never taken for a yes.
+    anywhere wins, so "no, not yet" and "I haven't read them" are never taken
+    for a yes (#10641).
     """
     t = (text or '').strip().lower()
     if not t:
+        return False
+    if _says_no(t):
         return False
     if t == 'n' or t.startswith(_NO) or t.startswith(("don't", 'dont', 'do not',
                                                      'i do not', "i don't", 'i dont',
@@ -154,6 +172,11 @@ def said_yes(text):
     """
     t = (text or '').strip().lower()
     if not t:
+        return False
+
+    # A NO WORD BEATS EVEN A NUMBER (#10641): "no, I'm not 18", "not 18 yet"
+    # and "no, under 21" have an age of 18 or more in them, and are a no.
+    if _says_no(t) or re.search(r'\b(?:under|minor)\b', t):
         return False
 
     # A NUMBER BEATS A WORD, and this order is the whole fix.
