@@ -435,7 +435,8 @@ named. Names only: no secret or token is in any of them.
   cloudflared release by SHA-256, the tunnel's routes to Caddy on
   127.0.0.1:443 and the two DNS names with the box's address.
   `scripts\deploy\Install-Tunnel.ps1` reads it and makes Cloudflare and the
-  box match it; nothing writes it. A new cloudflared is its version, URL and
+  box match it, and `Renew-SignalCerts.ps1` takes the zone from it; nothing
+  writes it. A new cloudflared is its version, URL and
   SHA-256 changed together, from the release page.
 - `mongodb.json`: the MongoDB the game servers keep their worlds in (#6237):
   mongod, the database tools and mongosh, each by version, URL and SHA-256

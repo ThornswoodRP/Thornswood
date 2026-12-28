@@ -365,15 +365,26 @@ Yes '  joins the shares'' traces and composes them with the map the pick read, k
     $mapJobB.IndexOf('Affected-Harnesses.js join') -gt 0 -and $mapJobB.IndexOf('Affected-Harnesses.js join') -lt $mapJobB.IndexOf('Affected-Harnesses.js compose') -and
     $mapJobB -match "(?ms)if: \$\{\{ steps\.compose\.outputs\.kept == 'true' \}\}\n.*?name: gate-map\n")
 $prw = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo '.github') 'workflows') 'build-pr.yml')).Replace("`r`n", "`n")
-# build-pr.yml's map job is build.yml's with one step first: a queue build
-# whose group the queue let go stops there (#8906). The job still continues
-# on error, so that step's stop never fails the run.
-$mapJobP = [regex]::Match($prw, '(?ms)^  map:\n.*?(?=^  \S)').Value
-$queueStep = [regex]::Match($mapJobP, '(?ms)^      # A group the queue let go stops its build \(#8906, Build-PrWorkflow\.js\)\.\n.*?(?=^      # The traced tree)').Value
-Yes '  and build-pr.yml has the same job, with the step that stops a group the queue let go first' (
-    $queueStep.Contains('- name: The merge queue still holds this group') -and
-    $mapJobP.Replace($queueStep, '') -eq $mapJobB -and
-    $mapJobP -match '(?m)^    continue-on-error: true$')
+# build-pr.yml has the map job's steps in its last job, after the verdict,
+# each under the job's own condition and continuing on error, so the queue's
+# build waits for one runner at its end and not two (Build-PrWorkflow.js).
+$resultJob = [regex]::Match($prw, '(?ms)^  result:\n.*\z').Value
+$stepsOf = { param($text) @([regex]::Matches($text, '(?m)(?:^ {6}#.*\n)*^ {6}- name: .*\n(?:^ {8}.*\n)*') | ForEach-Object { $_.Value }) }
+$bareOf = { param($step) $step -replace '(?m)^ {8}(if|continue-on-error): .*\n', '' }
+$when = "needs.pick.outputs.trace == 'true' && needs.gate.result == 'success'"
+$wantSteps = @(& $stepsOf $mapJobB)
+$hasSteps = @(& $stepsOf $resultJob)
+$verdictAt = [array]::FindIndex([string[]]$hasSteps, [Predicate[string]] { param($s) $s.Contains('- name: The tree checks, bot harnesses, launcher build and gate passed') })
+$wrong = @(foreach ($s in $wantSteps) {
+    $bare = & $bareOf $s
+    $at = [array]::FindIndex([string[]]$hasSteps, [Predicate[string]] { param($h) (& $bareOf $h) -eq $bare })
+    $own = [regex]::Match($s, '(?m)^ {8}if: \$\{\{ (.+) \}\}$').Groups[1].Value
+    $cond = '        if: ${{ ' + $when + $(if ($own) { ' && ' + $own }) + " }}`n        continue-on-error: true`n"
+    if ($at -le $verdictAt -or -not $hasSteps[$at].Contains($cond)) { ([regex]::Match($s, '- name: (.*)').Groups[1].Value) }
+})
+if ($wrong.Count) { Write-Host ('  not as build.yml has them: ' + ($wrong -join ', ')) }
+Yes ('  and build-pr.yml keeps it in its last job, all ' + $wantSteps.Count + ' steps after the verdict, each on the same condition and costing no verdict') (
+    $wantSteps.Count -eq 6 -and $verdictAt -ge 0 -and -not $wrong.Count -and $prw -notmatch '(?m)^  map:$')
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

@@ -1375,7 +1375,9 @@ says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
 way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
 the sliders Papyrus adds other than Height (#7087), and with each color slider
-in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+in one category (#8018, #9531). Its list of extra face sliders, `human.ini` in
+the same archive, is made the same way without the lines that name no shape
+and the one that is there twice (#10406). `$ShipMadeFromMods` keeps both out of
 packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own

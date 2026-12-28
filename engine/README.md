@@ -384,7 +384,8 @@ choice:
   secret, `THORNSWOOD_PIN_WAKE`: a fine-grained token scoped to this
   repository that may start its workflows and nothing else), and
   `engine-pin-aside.yml` starts it when another pull request that moves
-  `engine/skymp` closes without merging, and `engine-pin-cured.yml` starts it
+  `engine/skymp` closes without merging or the merge queue lets the pin go
+  (#8796), and `engine-pin-cured.yml` starts it
   when a merge to main can have cured the pin's red build check: one whose
   merge queue build ran a harness the pin is red on (#10179). Nothing starts
   it on a clock: the
