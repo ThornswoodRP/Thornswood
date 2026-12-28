@@ -66,6 +66,7 @@ const KEPT = {
   thornswoodStaffGuild: { page: PANELS },
   thornswoodStaffQuests: { page: PANELS },
   thornswoodFishingNode: { not: 'a fishing spot and its remaining catches' },
+  thornswoodPlacing: { not: 'a session view of what they carry to where it will stand, never saved' },
   thornswoodFishingView: { not: 'a session view of the rod, never saved' },
   thornswoodNpcSummon: { not: 'a summoned actor and its caster' },
   thornswoodNpcPet: { not: 'the spawned animal, removed when the server restarts' },

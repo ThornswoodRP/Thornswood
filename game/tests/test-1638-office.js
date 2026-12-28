@@ -81,7 +81,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
-               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
+               'evict', 'rentCmd', 'boardMover', 'moveBoard', 'putBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).
@@ -95,7 +95,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                // A claim ending keeps what was owed (#3950).
                'countRent', 'keepOwed', 'ownRent',
                // Where each board and the one looking stands, and what a post costs, on the Notice boards page.
-               'storagePlace', 'boardFacing', 'standsNow', 'boardFeeNow', 'boardFee', 'settledByName'];
+               'storagePlace', 'boardFacing', 'boardFeeNow', 'boardFee', 'settledByName'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -173,6 +173,7 @@ function server() {
   const staffLog = [];
   const g = {
     __thornswoodIsStaff: function (pid) { return !!staff[pid]; },
+    __thornswoodPlacing: { start: function (actor, thing) { api.inHand = thing; } },
     __thornswoodStaff: {
       unproven: function (cmd) { return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.'; },
       record: function () { staffLog.push(Array.prototype.slice.call(arguments)); }
@@ -243,6 +244,7 @@ function server() {
     'function save() { reg.saves++; return true; }',
     'function pushAll() { reg.pushes++; }',
     'function plog() { }',
+    'var BOARD_BASE_DESC = "", BOX_BASE_DESC = "", BOX_AT = [0, 0, 0]; function boardAngle() { return 0; }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'claim', 'sleepHere', 'post', 'take', 'jobs',
      'dropJob', 'unpin', 'postLetter', 'deliver', 'haulCmd', 'haulText', 'dropboxCmd', 'jobDone', 'claimAway',
      // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
@@ -681,21 +683,33 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     srv.give(P_STEW, 'steward', 'riften');
     const v = srv.view(STEW);
     yes('G1 the Steward of Riften\'s page lists Riften\'s board and no other', v.boards.map(function (b) { return b.hold; }).join() === 'riften');
-    srv.people[STEW].pos = [123, 456, 7];
-    const r = srv.say(STEW, '/board move riften');
-    yes('G2 /board move riften, which Riften on the page sends, puts the board where the steward stands (' + r.told + ')',
-        srv.boards.riften.pos.join() === '123,456,7' && srv.boards.riften.where === 'Riften');
-    const other = srv.say(STEW, '/board move whiterun');
+    // Move the board is on the board itself (#10727): they stand at it, and
+    // what is in their hands is placing.ts's (test-10727-placing.js).
+    const at = function (who, hold) { srv.people[who].pos = srv.boards[hold].pos.slice(); srv.inHand = null; };
+    const down = function (x) { return srv.inHand.put({ cell: TAMRIEL, pos: [x || 123, 456, 7], angle: 90 }, { proven: true }); };
+    at(STEW, 'riften'); srv.say(STEW, '/board move');
+    yes('G2 the Steward of Riften picks Riften\'s board up, and it is kept where it is put down',
+        !!srv.inHand && down(20123) === '' && srv.boards.riften.pos.join() === '20123,456,7' && srv.boards.riften.facing === 270 &&
+        srv.boards.riften.where === 'Riften' && srv.staffLog.length === 0);
+    at(STEW, 'whiterun');
+    const other = srv.say(STEW, '/board move');
     yes('G3 the Steward of Riften does not move Whiterun\'s board (' + other.told + ')',
-        srv.boards.whiterun.pos[0] === 0 && /Whiterun's board\. Its Steward or its Jarl moves it\./.test(other.told));
-    const no = srv.say(NOBODY, '/board move whiterun');
-    yes('G4 somebody who is not a steward cannot', no.told === 'Only a steward moves a board.' && srv.boards.whiterun.pos[0] === 0);
-    srv.people[JARL].pos = [9, 9, 9];
-    srv.say(JARL, '/board move whiterun');
-    yes('G5 the Jarl of Whiterun moves Whiterun\'s', srv.boards.whiterun.pos.join() === '9,9,9');
+        !srv.inHand && other.told === 'That is Whiterun\'s board. Its Court, its Steward or its Jarl moves it.');
+    at(JARL, 'whiterun'); srv.say(JARL, '/board move');
+    yes('G4 the Jarl of Whiterun moves Whiterun\'s', !!srv.inHand && srv.boards.whiterun.pos[0] === 0);
+    srv.give(P_ALICE, 'court', 'whiterun');
+    at(ALICE, 'whiterun'); srv.say(ALICE, '/board move');
+    yes('G5 and so does its Court', !!srv.inHand && down() === '' && srv.boards.whiterun.pos[0] === 123);
+    srv.roles[P_ALICE].court = [];
+    yes('G6 but not once they are off it, with the board still in their hands', /Whiterun's board/.test(down()));
     srv.people[NOBODY].pos = [-5e6, 0, 0];
-    yes('G6 the lines with nothing after them say what to do without naming one to type',
-        !/\//.test(srv.say(STEW, '/board move').told) && !/\//.test(srv.say(NOBODY, '/board here').told));
+    yes('G7 away from every board there is none to move', srv.say(NOBODY, '/board move').told === 'Stand at the board you are moving.');
+    srv.staff[P_NOBODY] = true; at(NOBODY, 'riften');
+    yes('G8 staff say why first', /reason/.test(srv.say(NOBODY, '/board move', { proven: true }).told) && !srv.inHand);
+    yes('G9 and prove who they are', /proved who you are/.test(srv.say(NOBODY, '/board move in the way', { proven: false }).told) && !srv.inHand);
+    srv.say(NOBODY, '/board move in the way', { proven: true });
+    yes('G10 then move any board, on the staff record once it is put down', !!srv.inHand && srv.staffLog.length === 0 && down() === '' &&
+        srv.staffLog.length === 1 && srv.staffLog[0][0] === 'boardmove' && srv.staffLog[0][5] === 'in the way' && srv.boards.riften.placedBy === 'staff');
   }
 
   // --------------------------------- O. every office, read in one place
@@ -822,7 +836,7 @@ function told(d) {
   yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);
   yes('H10 Rent paid is for the holder, and for who held it before (#3893, #3895)',
       buttons('steward', 'Rent Paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /From when they held it/) && has('steward', /45 gold/));
-  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move It Here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
+  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Save the Fees') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
   yes('H13 the Steward of Riften at a Whiterun door is told whose it is, and Breezehome is not in their list (' + d.riften.said.slice(0, 200) + ')',
       has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held ByAlice/) && buttons('riften', 'Evict') === 0);
   yes('H13 a steward whose role is taken loses the pages (' + tabs('taken') + ')', tabs('taken') === '');

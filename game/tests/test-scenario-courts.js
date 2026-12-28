@@ -136,6 +136,13 @@ function send(a) {
   w.run(100);
   return (LAST = w.heardSince(a, before).join(' '));
 }
+/* Puts what this person carries down there (#10727), and what they were told. */
+function putDown(a, pos, angle) {
+  const before = w.heard(a).length, thing = w.prop(a, 'thornswoodPlacing');
+  w.say(a, '/place-v1 put ' + (thing && thing.id) + ' ' + pos.join(' ') + ' ' + angle);
+  w.run(100);
+  return w.heardSince(a, before).join(' ');
+}
 function view(a) { w.run(6000); return w.prop(a, 'thornswoodOfficeView') || { rows: [], can: {} }; }
 function row(a, staff) { return view(a).rows.find(function (r) { return r.key === KEY && !!r.staff === !!staff; }) || {}; }
 function gold(id) { return w.count(id, GOLD); }
@@ -317,7 +324,7 @@ yes('H5 /f is the court\'s chat too, for those who read it (' + courtLines.map(f
     row(JARL).chat.pop().text === 'The Jarl sits at noon.');
 yes('H6 its board in the hall goes up only in the hall (' + send(PRO, 'hang', KEY) + ')', LAST === 'Stand in the hall, where the board should be.');
 w.moveTo(PRO, HALL, [60, 0, 0]);
-yes('H6 and stands there (' + send(PRO, 'hang', KEY) + ')', LAST === 'The board is here now.' && row(PRO).hallBoard.up);
+yes('H6 and stands where it is put down (' + send(PRO, 'hang', KEY) + putDown(PRO, [90, 0, 0], 0) + ')', row(PRO).hallBoard.up);
 yes('H7 a guard does not take it down (' + send(HRO, 'unhang', KEY) + ')', LAST === 'Your role may not take that down.' && row(PRO).hallBoard.up);
 yes('H8 a court has no logo picture to send (' + send(JARL, 'logo', KEY) + ')', LAST === 'Your role may not change the name and look.' && !row(JARL).logo);
 

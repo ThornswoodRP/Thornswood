@@ -92,14 +92,15 @@ if (off && closes) {
   let numbers = 0, overhead = 0;
   const sandbox = {
     WORLD_WINDOWS: closes, calls: calls,
-    T: { js: function (code) { calls.push('js ' + code); }, claimFocus: function (who, on) { calls.push('claim ' + who + ' ' + on); } },
+    T: { js: function (code) { calls.push('js ' + code); }, claimFocus: function (who, on) { calls.push('claim ' + who + ' ' + on); },
+         placing: function (v) { calls.push('placing ' + v); } },
     sp: { storage: storage, destroyText: function (id) { destroyed.push(id); } },
     nameTags: function () { return storage.idTextNickname; },
     clearCharacterNumberTags: function () { numbers++; },
     clearOverhead: function () { overhead++; },
     log: function () {}
   };
-  vm.runInNewContext(off + '\nworldOffScreen();', sandbox);
+  vm.runInNewContext(fn('closeWindows') + off + '\nworldOffScreen();', sandbox);
   const js = calls.filter(function (c) { return c.indexOf('js ') === 0; }).join('\n');
   const worldWindows = Object.keys(closes).filter(function (who) { return who !== 'select'; });
   const notClosed = worldWindows.filter(function (who) {
@@ -112,6 +113,7 @@ if (off && closes) {
   const held = worldWindows.filter(function (who) { return calls.indexOf('claim ' + who + ' false') < 0; });
   yes('each one lets go of the keyboard' + (held.length ? ' (not: ' + held.join(', ') + ')' : ''), held.length === 0);
   yes('  and the choice keeps its own hold', calls.indexOf('claim select false') < 0);
+  yes('what they carried is let go of (#10727)', calls.indexOf('placing null') >= 0);
   yes('every name tag is destroyed', destroyed.sort().join(',') === '7,9');
   yes('  and the list of them is emptied', Object.keys(storage.idTextNickname).length === 0);
   yes('the character numbers and the marks over heads are cleared', numbers === 1 && overhead === 1);

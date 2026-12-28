@@ -361,7 +361,7 @@
     var top = head(row, board.up ? button('Take the hall board down', '', function () {
       K.confirmChoice('Take the hall board down', row.hall, function () { send('unhang', row); });
     }) : null,
-    row.pinner && row.hall ? button(board.up ? 'Move the hall board here' : 'Put the hall board here', '', function () { send('hang', row); }, !board.here) : null,
+    row.pinner && row.hall ? button(board.up ? 'Move the hall board' : 'Put up the hall board', '', function () { send('hang', row); }, !board.here) : null,
     row.pinner ? button('Pin a note', f.open ? '' : 'main', function () { f.open = !f.open; redraw(); }) : null);
     if (says) top.querySelector('.s').textContent = says;
     if (row.pinner && f.open) {

@@ -670,10 +670,10 @@ function siteWith(opts) {
       standAt(JARL_W, 'riften');
       r = word(JARL_W, '/unpin', ['1']);
       yes('B6 and nothing at Riften\'s board', /not yours to take down/.test(r.mine) && !W.notices().riften[0].down);
-      refs[STEW_R.a].pos = [7, 7, 7];
-      r = word(STEW_R, '/board', ['move', 'whiterun']);
+      standAt(STEW_R, 'whiterun');
+      r = word(STEW_R, '/board', ['move']);
       yes('B7 the Steward of Riften does not move Whiterun\'s board', boards.whiterun.pos[0] === 0 &&
-          /Whiterun's board\. Its Steward or its Jarl moves it\./.test(r.mine));
+          /Whiterun's board\. Its Court, its Steward or its Jarl moves it\./.test(r.mine));
       yes('B8 officeOf says what the roles say, and the Steward of Riften keeps Riften alone',
           same(W.officeOf(STEW_R.pid).stewardOf, ['riften']) && W.officeOf(STEW_R.pid).jarl === false &&
           same(W.officeOf(JARL_W.pid).stewardOf, ['whiterun']));

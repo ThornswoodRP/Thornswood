@@ -90,6 +90,7 @@ load order.
 | `thornswoodFirstSteps` | first-steps.ts | no form id | state |
 | `thornswoodFishingNode` | fishing.ts | no form id (the catches left at a spot and when they come back) | state |
 | `thornswoodFishingView` | fishing.ts | no form id (the rod's own number in Fish.esm); a session property, never saved | view |
+| `thornswoodPlacing` | placing.ts | descriptors (what it is made of), server-made ids (what stands now); a session property, never saved | view |
 | `thornswoodFurnitureLine` | furniture.ts | descriptor (the cell), server-made ids (the pieces) | view |
 | `thornswoodFurnitureView` | furniture.ts | no form id | view |
 | `thornswoodFurniturePlacement` | furniture.ts | no form id (a marker) | state |

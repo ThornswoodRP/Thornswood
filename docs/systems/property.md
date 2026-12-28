@@ -478,8 +478,8 @@ and taking gold back out of the box does not move it either.
 Each hold has one box, the drop box on the shelf of its notice board's
 right post. The nine mainland towns already have a spot each, the
 coordinates given for the boards, and Raven Rock's is at its inn. You
-are at the box when you are within 400 of that spot. A steward of that
-hold who moves the board moves the box with it. What goes in it, who
+are at the box when you are within 400 of that spot. Whoever
+moves the board moves the box with it. What goes in it, who
 sees what, and who may take what out are on
 [Notice boards](noticeboards.md), under The drop box.
 

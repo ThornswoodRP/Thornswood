@@ -1385,6 +1385,13 @@
       return;
     }
 
+    // What somebody carries to where it will stand, put down or let go: the placing block.
+    if (word === '/place-v1') {
+      if (!needCharacter()) return;
+      g.__thornswoodPlacing.command(parts, actorId, profileId, toProfile, cmd);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;

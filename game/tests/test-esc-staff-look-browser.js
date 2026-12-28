@@ -282,9 +282,7 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   menu.setOffice(copy(S));
 
   menu.openTab('office-board');
-  silent('moving the board shows it first', /under the Gildergreen/, function () { press('Move It Here'); });
-  document.dispatchEvent(new KeyboardEvent('keydown', {key: 'z', bubbles: true, cancelable: true}));
-  sends('it goes with the turn it was given', '/board move whiterun 355', function () { all('button').filter(function (b) { return /^Set It Here/.test(b.textContent); })[0].click(); });
+  yes('it says where the board stands, and that it is moved on the board itself', /Plains District/.test(text()) && /Move it with the button on the board itself/.test(text()));
   type('A notice, gold', 'free'); silent('a fee is a whole number', /A notice: a whole number/, function () { press('Save the Fees'); });
   type('A notice, gold', '15'); sends('every fee goes in one Save', '/board fees whiterun 15,30,20,25,30', function () { press('Save the Fees'); });
 

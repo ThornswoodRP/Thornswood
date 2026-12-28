@@ -393,13 +393,9 @@ function menuPage() {
     p.api.isOpen() && p.tabs().join(',') === 'office-door,office-board' && p.sent.indexOf('/pick refresh') >= 0 &&
     p.told.indexOf('thornswood-front menu:opened') >= 0 && p.sent.indexOf('/menustaff view') < 0);
   p.tab('office-board');
-  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move It Here');
-  yes('M5 the steward\'s board button is on Notice board', !!board);
-  if (board) board.click();
-  yes('M6 its first press sends nothing', !p.sent.some((l) => l.indexOf('/board move') === 0));
-  const set = p.doc.querySelectorAll('button').find((n) => /^Set It Here/.test(n.textContent));
-  if (set) set.click();
-  yes('M6 and Set it here sends the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
+  const buttons = p.doc.querySelectorAll('button').map((n) => n.textContent);
+  yes('M5 the steward\'s fees are on Notice board', buttons.indexOf('Save the Fees') >= 0);
+  yes('M6 and the board is moved with the button on it, not from here (#10727)', !buttons.some((b) => /^Move/.test(b)));
   p.key('Escape');
   yes('M7 Escape closes it and asks for Skyrim\'s menu on the next Escape',
     !p.api.isOpen() && p.told.indexOf('thornswood-front menu:closed') >= 0 && p.told.indexOf('thornswood-front menu:escape') >= 0);

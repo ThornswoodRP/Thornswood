@@ -60,7 +60,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardMover', 'moveBoard', 'putBoard', 'command',
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
                'haulTenth',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
@@ -203,6 +203,8 @@ function boot(reg, w, opts) {
     'function isCourtOf() { return false; }',
     'function isJarlOf() { return false; }',
     'function isStewardOf(pid) { return isSteward(pid); }',
+    'var BOARD_BASE_DESC = "", BOX_BASE_DESC = "", BOX_AT = [0, 0, 0];',
+    'function seatTitle() { return "Jarl"; } function boardAngle() { return 0; }',
     // Every word the property block answers that is not a board's.
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'here', 'claim', 'officeCmd',
      'evict', 'boxCmd', 'rentCmd',
@@ -216,7 +218,8 @@ function boot(reg, w, opts) {
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
             'jobsOf: jobsOf, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
-  const g = { __thornswoodSocial: social(w), __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
+  // What is in their hands, as placing.ts is given it (test-10727-placing.js).
+  const g = { __thornswoodPlacing: { start: function (actor, thing) { api.inHand = thing; } }, __thornswoodSocial: social(w), __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
   const api = make(reg, w.mp, function () { },
                    function (key, fallback) {
@@ -304,20 +307,21 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   attempt('a steward walks Raven Rock\'s board', function () {
     const w = world();
     const STEW = w.add({ actor: 0xff000110, pid: 110, name: 'Steward', gold: 0,
-                         cell: '800:Dragonborn.esm', pos: [-1000, 2000, 50] });
+                         cell: NETCH, pos: [-60, -150, 0] });
     const reg = {};
     let s = boot(reg, w, { stewards: [110] });
     const nobody = w.add({ actor: 0xff000111, pid: 111, name: 'Nobody', gold: 0,
-                           cell: '800:Dragonborn.esm', pos: [-1000, 2000, 50] });
-    const refused = s.say(nobody, '/board move ravenrock');
-    yes('W1 somebody who is not a steward cannot move it', /Only a steward/.test(refused) &&
-        s.boards.ravenrock.cell === NETCH);
-    const typo = s.say(STEW, '/board move ravenrok');
-    yes('W2 a name that is not one of the ten boards is refused, and no eleventh board appears',
-        /No board in ravenrok/.test(typo) && Object.keys(reg.boards || s.boards).length === 10 &&
-        !Object.prototype.hasOwnProperty.call(s.boards, 'ravenrok'));
-    const moved = s.say(STEW, '/board move ravenrock');
-    yes('W3 a steward moves it to where they stand', /ravenrock's board is here now/.test(moved) &&
+                           cell: NETCH, pos: [-60, -150, 0] });
+    const refused = s.say(nobody, '/board move');
+    yes('W1 somebody of no office cannot move it', /Its Court, its Steward or its/.test(refused) &&
+        !s.inHand && s.boards.ravenrock.cell === NETCH);
+    w.move(STEW, '800:Dragonborn.esm', [-1000, 2000, 50]);
+    yes('W2 away from every board there is none to move', /Stand at the board/.test(s.say(STEW, '/board move ravenrock')) &&
+        !s.inHand && Object.keys(reg.boards || s.boards).length === 10);
+    w.move(STEW, NETCH, [-60, -150, 0]);
+    s.say(STEW, '/board move');
+    const no = s.inHand.put({ cell: '800:Dragonborn.esm', pos: [-1000, 2000, 50], angle: 90 });
+    yes('W3 a steward at the board moves it, and it is kept where it is put down', no === '' &&
         reg.boards.ravenrock.cell === '800:Dragonborn.esm' && reg.boards.ravenrock.pos[0] === -1000 &&
         !!reg.boards.ravenrock.placed && reg.boards.ravenrock.where === 'Raven Rock');
 

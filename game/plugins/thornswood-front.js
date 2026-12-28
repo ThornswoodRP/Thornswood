@@ -2116,15 +2116,19 @@
     name tags, the marks over heads and the needs bars go. Until #8932 only
     the main menu path took the tags down, and nothing closed the windows.
   */
-  function worldOffScreen() {
-    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
+  function closeWindows(windows) {
     // One window's close failing must not leave the rest up, so each has its
     // own catch, and it says which window and why in the page's console.
     T.js(windows.map(function (who) {
       const win = WORLD_WINDOWS[who];
       return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
-        'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
+        'catch(e){console.error("the ' + who + ' window did not close:",e);}';
     }).join(''));
+  }
+  function worldOffScreen() {
+    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
+    closeWindows(windows);
+    T.placing(null);
     for (const who of windows) { T.claimFocus(who, false); }
     const tags = nameTags();
     if (tags) {
@@ -4984,7 +4988,8 @@
     is bound and takes it off when they are freed (#2573). sp.storage, not a
     variable here, because the property script runs outside this file.
 
-    Nothing in this file switches a held control back on, or any other: the
+    The one hold made in this file is for something being placed
+    (holdForPlacing). Nothing else here switches a control on or off: the
     input line reads the record so the log tells a control held off on
     purpose apart from one that is off with nobody saying why.
   */
@@ -8405,7 +8410,7 @@
 
   /** What the two keys do in the world right now: { hand, hex, rows }, or null. */
   function pieceKeysNow() {
-    if (anyClaim() || busyMenuOpenNow()) { return null; }
+    if (placing || anyClaim() || busyMenuOpenNow()) { return null; }
     const hand = pieceInHand();
     if (hand) {
       return { hand: hand, hex: hand, info: 'Carrying a piece',
@@ -8417,27 +8422,128 @@
              rows: [lockRow(MOLD_NAME, 'Move it'), lockRow(LOCK_NAME, 'Pick it up')] };
   }
 
+  /* Rows of keys on the page under this id, or off it for ''. Answers whether the page took it. */
+  function drawRows(id, css, html) {
+    return html ? T.js('(function(){try{' +
+        'var d=document.getElementById("' + id + '");' +
+        'if(!d){d=document.createElement("div");d.id="' + id + '";' +
+        'd.style.cssText=' + JSON.stringify(css) + ';' +
+        'document.body.appendChild(d);}' +
+        'd.innerHTML=' + JSON.stringify(html) + ';' +
+        'd.style.display="";' +
+        '}catch(e){}})();')
+      : T.js('try{var d=document.getElementById("' + id + '");if(d){d.style.display="none";}}catch(e){}');
+  }
+
   function drawPiece(now) {
     const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
-    if (html === pieceShown) { return; }
-    if (!html) {
-      if (T.js('try{var d=document.getElementById("ts-furniture-piece");if(d){d.style.display="none";}}catch(e){}')) {
-        pieceShown = '';
-      }
-      return;
-    }
-    if (T.js('(function(){try{' +
-             'var d=document.getElementById("ts-furniture-piece");' +
-             'if(!d){d=document.createElement("div");d.id="ts-furniture-piece";' +
-             'd.style.cssText=' + JSON.stringify(PIECE_CSS) + ';' +
-             'document.body.appendChild(d);}' +
-             'd.innerHTML=' + JSON.stringify(html) + ';' +
-             'd.style.display="";' +
-             '}catch(e){}})();')) {
-      pieceShown = html;
-    }
+    if (html !== pieceShown && drawRows('ts-furniture-piece', PIECE_CSS, html)) { pieceShown = html; }
   }
+
+  /*
+    SOMETHING CARRIED TO WHERE IT WILL STAND (#10727; placing.ts has the rest).
+
+    The server says what it is on thornswoodPlacing, whose script calls
+    T.placing. The windows close, and it is drawn on the ground under the
+    middle of the screen while you walk with your own camera; the one that
+    still stands is not drawn here meanwhile. Q and E turn it, a left click
+    puts it down where it is drawn, Escape leaves it where it was. Only the
+    server moves anything: it answers a click by clearing the property, or by
+    saying it again when it may not stand there.
+  */
+  const PLACE_LEFT = 16, PLACE_RIGHT = 18, PLACE_CLICK = 256;
+  const PLACE_TAP = 5, PLACE_TURN = 90, PLACE_HELD = 0.25, PLACE_REACH = 512;
+  const PLACE_ROWS = [['Left click', 'Put it here'], ['Q', 'Turn it left'], ['E', 'Turn it right'], ['Esc', 'Leave it where it was']];
+  let placing = null;
+  let placingEnd = '';
+  let placingShown = '';
+  let placingHolds = false;
+
+  T.placing = function (v) {
+    if (placing && v && placing.id === v.id) { placing.sent = false; return; }
+    if (placing) { placingEnd = placing.session; placing = null; }
+    if (!v) { return; }
+    placing = { id: v.id, session: 'placing-' + v.id, name: String(v.name || ''), parts: v.parts, hide: v.hide || [],
+                angle: Number(v.angle) || 0, held: 0, pos: null, busy: false, sent: false };
+    closeWindows(Object.keys(claims).filter(function (who) { return claims[who] && WORLD_WINDOWS[who]; }));
+    say('placing a ' + placing.name);
+  };
+
+  function placeLine(rest) {
+    placing.sent = true;
+    tellServer('/place-v1 ' + rest);
+  }
+
+  /*
+    The keys that place it are the game's too, so fighting, the menus, activate
+    and the journal are held off under the name "placing" while it is carried.
+    One that something else still holds stays off.
+  */
+  function holdForPlacing(on) {
+    let held = sp.storage.thornswoodControlsHeld;
+    if (!held || typeof held !== 'object') { held = {}; }
+    const change = CONTROLS.map(([name]) => {
+      if (['fighting', 'menus', 'activate', 'journal'].indexOf(name) === -1) { return false; }
+      const why = String(held[name] || '').split(',').filter((r) => r && r !== 'placing');
+      if (on) { why.push('placing'); }
+      if (why.length) { held[name] = why.join(','); } else { delete held[name]; }
+      return on || !why.length;
+    });
+    sp.storage.thornswoodControlsHeld = held;
+    sp.Game[on ? 'disablePlayerControls' : 'enablePlayerControls'](...change, 0);
+  }
+
+  /* The keys that place it, taken before anything else hears them. */
+  function placingKey(e) {
+    if (!placing || anyClaim()) { return false; }
+    const turn = e.code === PLACE_LEFT ? -1 : e.code === PLACE_RIGHT ? 1 : 0;
+    if (!turn && e.code !== PLACE_CLICK && e.code !== ESC) { return false; }
+    if (e.isUp || (placing.sent && e.code !== ESC)) { return true; }
+    if (turn) {
+      // A tap is a step; held, it turns by the time it has been held since the last word of it.
+      const held = Number(e.heldDuration) || 0;
+      const by = e.isDown ? PLACE_TAP : held > PLACE_HELD ? PLACE_TURN * (held - Math.max(placing.held, PLACE_HELD)) : 0;
+      placing.held = e.isDown ? 0 : held;
+      placing.angle = (placing.angle + turn * by + 360) % 360;
+    } else if (e.isDown && e.code === ESC) {
+      placeLine('stop ' + placing.id);
+    } else if (e.isDown && placing.pos) {
+      placeLine('put ' + placing.id + ' ' + placing.pos.concat(placing.angle).map((n) => n.toFixed(2)).join(' '));
+    }
+    return true;
+  }
+
+  function drawPlacing(on) {
+    const html = on ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">Moving the ' +
+      plainWords(placing.name) + '</div>' + PLACE_ROWS.map((row) => lockRow(row[0], row[1])).join('') : '';
+    if (html !== placingShown && drawRows('ts-placing', PIECE_CSS, html)) { placingShown = html; }
+  }
+
+  sp.on('update', guard('placing', () => {
+    if (placingEnd) {
+      if (typeof sp.endPlacement === 'function') { sp.endPlacement(placingEnd); }
+      placingEnd = '';
+    }
+    const p = placing, dead = sp.Game.getPlayer().isDead();
+    // The dead have no controls to be given back.
+    if (placingHolds !== !!p && (p || !dead)) { placingHolds = !!p; holdForPlacing(placingHolds); }
+    drawPlacing(!!p && !anyClaim());
+    // Once they have clicked it stays as it was drawn, until the server answers.
+    if (!p || p.busy || p.sent) { return; }
+    if (typeof sp.updatePlacement !== 'function') { placeLine('stop ' + p.id + ' old'); return; }
+    if (dead) { placeLine('stop ' + p.id); return; }
+    if (!p.made) { p.made = p.parts.map((part) => ({ baseId: designerBase(part.base), offset: part.at })); }
+    const hidden = p.hide.map(localRef).filter(Boolean).map((ref) => ref.getFormID() >>> 0);
+    p.busy = true;
+    const done = (value) => {
+      p.busy = false;
+      if (value.status === 'preview') { p.pos = value.position; }
+      if (value.status !== p.status) { p.status = value.status; say('placing: ' + value.status); }
+    };
+    try { sp.updatePlacement(p.session, p.made, p.angle, PLACE_REACH, hidden).then(done, (e) => done({ status: 'refused, ' + e })); }
+    catch (e) { done({ status: 'refused, ' + e }); }
+  }));
 
   /* The cell you stand in, so walking into another one asks for the line again. */
   function cellNow() {
@@ -11119,6 +11225,7 @@
 
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
+    if (placingKey(e)) return;
     if (!e.isDown || e.isUp) return;
 
     // Skyrim's browser sends only left, right and middle mouse clicks.

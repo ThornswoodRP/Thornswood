@@ -88,8 +88,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
                // and Hand it back on Quests, never typed, and so NOT in PLAYER_WORDS:
-               // Patrick, 4 October, nothing people do is a chat command. A
-               // steward's /board move and /board here are #1638's. Make a
+               // Patrick, 4 October, nothing people do is a chat command. Move
+               // the board sends /board move (#10727). Make a
                // post sends /notice and /job with a title and a body, and Pay
                // the reward sends /job done (#2554).
                '/notice', '/job', '/board', '/take', '/dropjob', '/unpin',
@@ -109,6 +109,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
+               // Putting down or letting go of what they carry to where it will
+               // stand (#10727). Sent by the plugin, never typed. See placing.ts.
+               '/place-v1',
                '/tp', '/goto', '/face', '/restart', '/shutdown',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an

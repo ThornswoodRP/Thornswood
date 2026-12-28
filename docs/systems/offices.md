@@ -55,9 +55,9 @@ character on the account is ordinary.
   They take its rent gold out of that hold's drop box.
 - **The Steward** of a hold holds its "Steward of <Hold>" role. A steward
   is the only one in the world who evicts and sets rent (staff evict and
-  set rent too, below), and moves
-  their own hold's notice board, and the Jarl of a hold keeps it as its
-  steward too. All of it in their own hold only: a building's hold is the
+  set rent too, below), and the Jarl of a hold keeps it as its
+  steward too. They move their own hold's notice board, and so does its
+  Court. All of it in their own hold only: a building's hold is the
   hold its doors open onto ([Property](property.md), Where this is).
 - **The Guards** of a hold hold its "Guard of <Hold>" role (below).
 
