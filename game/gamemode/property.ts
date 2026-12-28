@@ -239,7 +239,7 @@
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 

@@ -258,6 +258,9 @@ link, and the old line goes.
 
 ## Items and coin
 
+- **An enchanted weapon runs out by Skyrim's own numbers, and anybody fills it
+  again** with a filled soul gem from their pack. 27 Dec 2026,
+  [#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528).
 - **Every character gets 40 gold once.** Forgotten and deleted characters
   never count against a new one. Remaking characters for gold is against
   the rules. Patrick, 23 Dec 2026,

@@ -10483,7 +10483,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -29658,7 +29658,7 @@ log('gamemode loaded:',
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
-      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
@@ -30351,6 +30351,9 @@ log('gamemode loaded:',
                            to either side
         deadeye            a shot from a fully drawn bow, or a crossbow, deals
                            25% more
+        lightfingers       a pickpocket may take a ring or a necklace
+                           somebody wears. No hit, but a perk the engine has
+                           to know about: it refuses a worn piece otherwise
       everybody is no perk. Each kind of weapon is good at one thing in
       anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
       critically 20 times in a hundred more often, a mace and a warhammer
@@ -30389,7 +30392,8 @@ log('gamemode loaded:',
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
-      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
+      lightfingers: { pickpocketWornJewellery: 1 }
     },
 
     /*
@@ -37558,7 +37562,7 @@ module.exports = {
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 
@@ -82947,6 +82951,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   in the injury and disease block hears it for a potion of
                   cure disease (#1383) and never refuses, and hands every
                   swallow to the needs block (eaten, #3136).
+    onWeaponPoisoned
+                  A poison from the pack put on the weapon in hand: (person,
+                  the bottle's id, the weapon's id). The engine has taken the
+                  bottle and the poison is on the blade, so a false refuses
+                  nothing. mp.onWeaponPoisoned in the injury and disease block
+                  hears it for thirst and for a quest's step (#10529).
     onSpellCast   A cast the engine has checked (the sender's own actor or one
                   it hosts, alive, with the spell equipped), before it goes
                   out to anybody near, and not the message that interrupts a
@@ -88523,9 +88533,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -97057,6 +97067,29 @@ module.exports = {
   });
 
   /*
+    A POISON PUT ON A WEAPON (#10529). The engine takes the bottle, puts the
+    poison on the weapon in the hand and says so here, and the next hit with it
+    lands the poison. Nobody drinks it, so nothing of a drink runs. Two things
+    count it all the same: thirst, because Patrick said on 23 September that
+    potions and poisons count towards it (NEEDS.potion), and a quest's "use an
+    item" step.
+  */
+  mp.onWeaponPoisoned = guard('onWeaponPoisoned', function (actorId, poisonId) {
+    var bottle = Number(poisonId) || 0;
+    var needsApi = g.__thornswoodNeeds;
+    if (needsApi && needsApi.eaten) {
+      try {
+        var line = needsApi.eaten(actorId, bottle);
+        if (line) { say(actorId, line); }
+      } catch (e) { hlog('the poison threw in the needs block:', e); }
+    }
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(bottle)); } catch (e) { hlog('the quest step threw:', e); }
+    }
+  });
+
+  /*
     EVERY SPELL CAST, heard for the healing spells above. The engine reads
     nothing this family answers (the list over mp.onTakeItem), so it answers
     nothing. A block that needs to hear casts as well adds its call here
@@ -101115,11 +101148,13 @@ module.exports = {
       var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
       var health = value('health'), enchantment = value('enchantmentId');
       if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
-      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      // One somebody made at a bench is in no plugin, so it has no name to read.
+      var ownMake = function (id) { return Number(id) >= 0xff000000; };
+      if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
-      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
     } catch (e) { tlog('Could not read item details', String(e)); }
     return out;
