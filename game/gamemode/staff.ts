@@ -659,7 +659,7 @@
     findPlace with its "Which one" and "No place called that", the frozen
     and Soul Cairn rules a staff move keeps.
   */
-  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff' };
+  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff', board: 'staff' };
   function siteRankWhy(ask, need) {
     var account = oneLine(ask.byId, 25);
     if (!/^\d{5,25}$/.test(account)) { return 'The site did not say who asked, so nothing was done.'; }
@@ -743,11 +743,17 @@
     var reason = oneLine(ask.why, 300);
     var text = oneLine(ask.text, 500);
     var more = Object.prototype.hasOwnProperty.call(SITE_RANK, act);
-    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world'}[act];
+    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world',board:'claims'}[act];
     if(policy&&policy.siteActive()&&key&&!policy.siteAllows(extra.byId,key,SITE_RANK[act]||'staff'))return {ok:false,said:REFUSED};
     if (more && !(policy&&policy.siteActive())) {
       var rankWhy = siteRankWhy(ask, SITE_RANK[act]);
       if (rankWhy) { return { ok: false, said: rankWhy }; }
+    }
+    // A hold's notice board, to where it stands on Dev (boardFromDev in property.ts, #10727).
+    if (act === 'board') {
+      var property = g.__thornswoodProperty;
+      if (!property || typeof property.boardFromDev !== 'function') { return { ok: false, said: 'The notice boards are not running on this server.' }; }
+      return property.boardFromDev(ask.board, reason, byName, extra);
     }
     if (act === 'announce') {
       if (!text) { return { ok: false, said: 'An announcement needs something to say.' }; }
@@ -2026,7 +2032,7 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},boardCall:function(row,done){siteCall('boards',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,

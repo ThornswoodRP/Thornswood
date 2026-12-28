@@ -119,7 +119,7 @@ const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
-const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
+const { askBoard, askLive, boardAsk, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
 const { staffAnnouncement, eventReminders } = require('./staff-announcements');
 const gameAnnouncements = require('./staff-game-announcements');
@@ -1374,6 +1374,27 @@ async function handle(req, res) {
     const available=game?gameTargets:targets;
     const result=(game?gameAnnouncements.gameAnnouncement:staffAnnouncement)(target,w,{...o,byProfileId:pid},now);
     return sendJson(res,result.code,result.body?{...result.body,target,targets:available,gameTargets}:{error:result.error});
+  }
+  /*
+    A notice board on the live server, to where it stands on Dev (#10727).
+    Dev's game server asks, for staff who may act on claims on both servers by
+    each one's own current roles. Main has no such route: nothing goes back.
+  */
+  if (route === '/dev/api/staff/game/boards' && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
+    let o;
+    try { o = await bodyObject(req, 4096); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    const pid = Number(o.byProfileId), id = accountOf(pid), realm = (jsonFile(LINKED, {})[id] || {}).dev;
+    if (!Number.isSafeInteger(pid) || !id || !Array.isArray(realm?.chars) || !realm.chars.some((c) => c && Number(c.id) === pid && Number(c.slot) > 0) ||
+        characterBar(pid, Date.now())) return sendJson(res, 403, { error: 'No staff character of yours is on Dev.' });
+    const w = await standing(id), now = Date.now();
+    if (w.lookupFailed) return sendJson(res, 503, { error: 'Your staff role could not be confirmed.' });
+    if (!w.devBuild || !['dev', 'main'].every((srv) => staffPolicy.currentPolicy(srv, now) && staffPolicy.allowed(srv, w, 'claims', now))) {
+      return sendJson(res, 403, { error: 'You are not staff who may do that on both servers.' });
+    }
+    const result = o.act === 'place' ? askBoard(o, w, now) : o.act === 'status' ? boardAsk(String(o.id || ''), w, now) : { code: 400, error: 'Unknown board request.' };
+    return sendJson(res, result.code, result.body || { error: result.error });
   }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {

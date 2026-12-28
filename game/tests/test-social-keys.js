@@ -105,6 +105,7 @@ function rig(opts) {
     'function moldPress() { return false; }\nfunction masterPress() { return false; }\n' +
     // The sleep key is the mold's, on a person inside a building you hold
     // (#1603), and nobody here holds one.
+    'function placingKey() { return false; }\n' +
     'function sleepPress() { return false; }\n' +
     // The same key in the inventory (#1384); no inventory is open here.
     'function repairPress() { return false; }\n' +

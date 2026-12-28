@@ -165,7 +165,8 @@ link, and the old line goes.
 - **A notice board is moved with the button on the board itself, by the hold's
   Court and by staff, and it goes where it is put down, not where they stand.**
   They walk about with it in sight and turn it with Q and E first. Staff go to
-  a far board with a button on their own page. 28 Dec 2026,
+  a far board with a button on their own page. On Dev, staff have a second
+  button that puts the same board there on the live server. 28 Dec 2026,
   [#10727](https://github.com/ThornswoodRP/Thornswood/issues/10727).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,

@@ -28,6 +28,10 @@
        with a reason, and are on the staff record once it is put down.
     G  A place the server knows nothing of (it restarted) is let go of, and so
        is one in a game too old to draw it.
+    I  Staff on Dev send that board's place to the live server: what the game
+       asks the site, what it tells them, and what the live server does with
+       it: its own check of who asked, its own record, no other thing moved.
+    J  The same on Dev: the button, the ask and the answer.
     H  The panel: one press for the Court, a reason first for staff, no button
        for anybody else.
 
@@ -54,7 +58,8 @@ const w = standIn.world({
     profiles: [1000, 1001], accounts: { 1000: 'acct-brenna', 1001: 'acct-aldis' }, offices: { 1000: { court: ['windhelm'] } }
   } }
 });
-w.record(BOARD, 'ACTI'); w.record(BOX, 'CONT');
+const ROOM = '1677a:Skyrim.esm';
+w.record(BOARD, 'ACTI'); w.record(BOX, 'CONT'); w.record(CITY, 'WRLD'); w.record('3c:Skyrim.esm', 'WRLD'); w.record(ROOM, 'CELL');
 w.ref(w.idOf('23592:Skyrim.esm'), { base: '1a2b3:Skyrim.esm', cell: CITY, pos: by(876, 0) });
 const BRENNA = w.person(0xff000800, { profileId: 1000, name: 'Brenna', town: 'windhelm', cell: CITY, pos: by(100, 0) });
 const ALDIS = w.person(0xff000801, { profileId: 1001, name: 'Aldis', town: 'windhelm', cell: CITY, pos: by(-100, 50) });
@@ -207,6 +212,72 @@ p.doc.getElementById('ts-board-move-reason').value = 'in the way'; p.press(MOVE)
 yes('H3 and then it is in their hands', p.sent.join() === '/board move in the way');
 p = panel({ guard: true });
 yes('H4 nobody else has the button', !p.doc.querySelector(SHEET) && !p.doc.querySelector(MOVE));
+
+const LIVE = '[data-section="live"]', SEND = '[data-do="liveboard"]';
+p = panel({ staff: true, mover: 'office', live: true, where: 'Whiterun' });
+yes('H5 staff on Dev have a second button, which says what it does', p.press(LIVE) && /Whiterun's board on the live server moves to exactly where this one stands/.test(p.doc.body.textContent));
+yes('H6 and asks why', p.press(SEND) && p.sent.length === 0 && /Give a reason/.test(p.doc.getElementById('ts-board-said').textContent));
+p.doc.getElementById('ts-board-live-reason').value = 'it stood in the road'; p.press(SEND);
+yes('H7 and sends it', p.sent.join() === '/board live it stood in the road');
+p = panel({ court: true, steward: true, mover: 'office', live: false });
+yes('H8 a Court has no such button', !p.doc.querySelector(LIVE));
+
+// ------------------------------------------------- I. the live server's own
+said = told(ALDIS, '/board live why not');
+yes('I1 the live server sends nothing anywhere (' + said + ')', /Only staff on the Dev server/.test(said));
+{
+  const G = w.box(), LV = G.__thornswoodStaffLive, STAFF = '588888888888888888', NOBODY = '544444444444444444';
+  G.__thornswoodStaffPermissions.siteActive = () => true;
+  G.__thornswoodStaffPermissions.siteAllows = (account, key) => account === STAFF && key === 'claims';
+  let n = 0;
+  const ask = (board, by, why) => LV.doAsk({ id: 'b' + (++n), act: 'board', byId: by || STAFF, byName: 'Lore', byRank: 'staff', why: why === undefined ? 'it stood in the road' : why, board });
+  const was = board(), wasAt = at(was.ref), logged = log().length, to = [was.pos[0] + 700, was.pos[1] - 300, was.pos[2] + 5];
+  const good = { hold: 'windhelm', cell: CITY, pos: to, facing: 90 };
+  yes('I2 somebody the live server does not list as staff is refused by it', ask(good, NOBODY).ok === false);
+  yes('I3 so is a hold with no board, a place it does not have, or no numbers',
+    [{ ...good, hold: 'nowhere' }, { ...good, cell: 'abc:NotHere.esp' }, { ...good, pos: [1, 2] }, { ...good, facing: 'east' }, undefined].every((b) => ask(b).ok === false) && ask(good, STAFF, '').ok === false);
+  const far = ask({ ...good, cell: ROOM });
+  yes('I4 and a room it has nothing in to put a board beside (' + far.said + ')', !far.ok && /Move it at the board itself/.test(far.said));
+  yes('I5 none of which moved it or was written down', near(at(board().ref).pos, wasAt.pos) && log().length === logged);
+  const others = JSON.stringify(Object.entries(w.box().__thornswoodProperty.boards()).filter((e) => e[0] !== 'windhelm'));
+  const done = ask(good), box = at(board().boxRef);
+  yes('I6 staff move it to that place, that way round (' + done.said + ')', done.ok && near(at(board().ref).pos, to) && Math.abs(at(board().ref).turn - 270) < 0.01);
+  yes('I7 its box with it, and no other board', near(box.pos, [to[0] - 4, to[1] - 134.52, to[2] + 80], 1) && JSON.stringify(Object.entries(w.box().__thornswoodProperty.boards()).filter((e) => e[0] !== 'windhelm')) === others);
+  const row = log().at(-1);
+  yes('I8 and the live server\'s staff record says who and why', log().length === logged + 1 && row.byName === 'Lore' && row.byId === STAFF && row.from === 'site' && /it stood in the road/.test(row.why));
+  const standing = (ref) => { try { return w.mp().get(ref, 'baseDesc') === BOARD; } catch (e) { return false; } };
+  const old = board().ref, tam = ask({ ...good, cell: '3c:Skyrim.esm', pos: [1000, 2000, 30] });
+  yes('I9 out of the city to open country it is a new board, and the old one is gone', tam.ok && board().ref !== old && near(at(board().ref).pos, [1000, 2000, 30]) && !standing(old));
+}
+
+// ------------------------------------------------------ J. the Dev server
+{
+  const d = standIn.world({ name: 'placing-dev', start: START, settings: { thornswoodServer: 'dev' }, files: { 'private/allowed.json': {
+    profiles: [1000, 1001], accounts: { 1000: 'acct-brenna', 1001: 'acct-aldis' }, offices: { 1000: { court: ['windhelm'] } } } } });
+  d.record(BOARD, 'ACTI'); d.record(BOX, 'CONT');
+  d.ref(d.idOf('23592:Skyrim.esm'), { base: '1a2b3:Skyrim.esm', cell: CITY, pos: by(876, 0) });
+  const C = d.person(0xff000800, { profileId: 1000, name: 'Brenna', town: 'windhelm', cell: CITY, pos: by(100, 0) });
+  const S = d.person(0xff000801, { profileId: 1001, name: 'Aldis', town: 'windhelm', cell: CITY, pos: by(-100, 50) });
+  yes('J0 the gamemode loads as Dev', d.boot());
+  [C, S].forEach(d.arrive); d.run(30000);
+  const G = d.box(), calls = [], P = G.__thornswoodProperty, B = P.boards().windhelm;
+  G.__thornswoodStaffPermissions.allows = (pid) => pid === 1001;
+  G.__thornswoodStaff.unproven = () => '';
+  let answers = [];
+  G.__thornswoodStaff.boardCall = (row, done) => { calls.push(row); const a = answers.shift(); done(...a); };
+  const says = (who, line, ms) => { const n = d.heard(who).length; d.say(who, line); d.run(ms || 200); return d.heardSince(who, n).join(' '); };
+  yes('J1 staff see the button there and the Court does not', P.boardPanel(S, 1001).live === true && P.boardPanel(C, 1000).live === false);
+  yes('J2 the Court cannot send it by hand either', /Only staff/.test(says(C, '/board live please')) && !calls.length);
+  yes('J3 staff say why', /reason/.test(says(S, '/board live')) && !calls.length);
+  answers = [[true, { id: 'x1', state: 'waiting' }], [true, { id: 'x1', state: 'waiting' }], [true, { id: 'x1', state: 'done', said: 'Windhelm\'s board stands there now.' }]];
+  const end = says(S, '/board live it stood in the road', 6000);
+  yes('J4 the ask is which board, where, which way it faces and why, and nothing else', JSON.stringify(calls[0]) === JSON.stringify({ byProfileId: 1001, act: 'place', hold: 'windhelm', cell: B.cell, pos: B.pos, facing: calls[0].facing, why: 'it stood in the road' }) && Number.isFinite(calls[0].facing));
+  yes('J5 it asks how that went until it has an answer, and says it once (' + end + ')', calls.length === 3 && calls[2].act === 'status' && calls[2].id === 'x1' && end === 'The live server: Windhelm\'s board stands there now.');
+  answers = [[false, 'the site answered 403', { error: 'You are not staff who may do that on both servers.' }]];
+  const refused = says(S, '/board live again', 6000);
+  yes('J6 a refusal is said and not asked again (' + refused + ')', calls.length === 4 && /not staff who may do that on both servers/.test(refused));
+  yes('J7 nothing threw there', d.faults.length === 0 && d.threw.length === 0);
+}
 
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);

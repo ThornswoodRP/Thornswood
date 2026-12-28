@@ -746,6 +746,45 @@ const asJson = { 'content-type': 'application/json' };
     r=await turn('main',{...snapshot,revision:10,overrides:{Loremaster:{world:false}}});
     r=await announce('dev',{act:'list',byProfileId:7005,target:'main'});
     yes('source staff permission cannot override revoked destination permission',r.status===403);
+
+    // ---- a notice board on Main, to where it stands on Dev (#10727) -----------
+    const board=(body,headers=serverKey,realm='/dev')=>ask('POST',realm+'/api/staff/game/boards',headers,JSON.stringify(body));
+    const place={act:'place',byProfileId:7004,hold:'whiterun',cell:'1a26f:Skyrim.esm',pos:[23150.5,-7671.25,-3490.5],facing:209.5,why:'It stood in the road'};
+    r=await turn('main',{...snapshot,revision:11});r=await turn('dev',{...snapshot,revision:6});
+    r=await board(place,asJson);
+    yes('a board is not sent without the game key',r.status===401);
+    r=await board(place,serverKey,'');
+    yes('Main has no such route: nothing goes from Main to Dev ('+r.status+')',r.status!==200&&!(r.json&&r.json.id));
+    r=await board({...place,byProfileId:7003});
+    yes('a character who is not on Dev cannot send one',r.status===403);
+    r=await board({...place,byProfileId:7000});
+    yes('nor somebody who is not staff',r.status===403);
+    r=await turn('main',{...snapshot,revision:12,overrides:{Loremaster:{claims:false}}});
+    r=await board({...place,byProfileId:7005});
+    yes('staff on Dev who may not do it on Main cannot either',r.status===403);
+    r=await turn('main',{...snapshot,revision:13});
+    for(const [what,bad] of [['a hold that is no word',{hold:'../x'}],['a cell that is no record',{cell:'Whiterun'}],['two numbers',{pos:[1,2]}],['a facing in words',{facing:'east'}],['no reason',{why:' '}]]){
+      r=await board({...place,...bad});
+      yes('refused: '+what,r.status===400);
+    }
+    r=await board({...place,extra:'gold',act:'place'});
+    const boardId=r.json.id;
+    yes('staff on both send it, and it waits for Main',r.status===200&&r.json.state==='waiting'&&!!boardId);
+    r=await board(place);
+    yes('the same board is not asked for twice at once',r.status===409);
+    r=await turn('dev',{...snapshot,revision:6});
+    yes('Dev is never handed it',!r.json.waiting.some(a=>a.act==='board'));
+    r=await turn('main',{...snapshot,revision:13});
+    const handed=r.json.waiting.find(a=>a.id===boardId);
+    yes('Main is handed which board, where and which way, who asked and why, and nothing else',!!handed&&handed.byId===OWNER_ID&&handed.why===place.why&&
+      JSON.stringify(handed.board)===JSON.stringify({hold:'whiterun',cell:place.cell,pos:place.pos,facing:place.facing}));
+    r=await board({act:'status',byProfileId:7004,id:boardId});
+    yes('it waits until Main has answered',r.status===200&&r.json.state==='waiting');
+    r=await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[{id:boardId,ok:true,said:'Whiterun\'s board stands there now.'}],rolePolicy:{...snapshot,revision:13}}));
+    r=await board({act:'status',byProfileId:7004,id:boardId});
+    yes('and then says what Main said',r.status===200&&r.json.state==='done'&&/stands there now/.test(r.json.said));
+    r=await board({act:'status',byProfileId:7004,id:'0'.repeat(16)});
+    yes('an ask that is not theirs is not told',r.status===404);
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }

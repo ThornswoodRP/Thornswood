@@ -502,7 +502,7 @@
         (b.mover === 'office' ? btn('Move the board', 'data-do="moveboard" data-focus-key="moveboard"') : '')) +
       under('Trading Company', b.company ? go('hauls', 'Haul requests', hauls) + go('road', 'On the road', road) : '') +
       under('Keeping order', b.guard || b.steward || b.staff ? go('bounties', 'Taken bounties', taken) +
-        btn(takingDown ? 'Done taking down' : 'Take down a paper', 'data-do="downmode" data-focus-key="down"', takingDown ? 'on' : '') + (b.mover === 'staff' ? go('move', 'Move the board') : '') : '') +
+        btn(takingDown ? 'Done taking down' : 'Take down a paper', 'data-do="downmode" data-focus-key="down"', takingDown ? 'on' : '') + (b.mover === 'staff' ? go('move', 'Move the board') : '') + (b.live ? go('live', 'Use this place on the live server too') : '') : '') +
       btn('Close', 'data-do="close" data-focus-key="close"', 'shut');
   }
 
@@ -671,6 +671,12 @@
     move: function (b) {
       return heading('Move the board') + area('move-reason', 'Reason for moving the board', '', 200, 'Reason, kept in the staff record') +
         saidLine() + backRow(doing('moveboard', 'Move it', 'main go'));
+    },
+    live: function (b) {
+      return heading('Use this place on the live server too') + '<div class="dim">' + esc((b.where || 'This hold') + '\'s board on the live server moves to exactly where this one stands, turned the same way. ' +
+        'It moves at once, for everybody there, with no release or restart. Its papers stay on it.') + '</div>' +
+        area('live-reason', 'Reason for moving the board on the live server', '', 200, 'Reason, kept in the live server\'s staff record') +
+        saidLine() + backRow(doing('liveboard', 'Move it on the live server', 'main go'));
     }
   };
   var NO_FRIENDS = '<div class="dim">You have no friends to write to yet.</div>';
@@ -851,6 +857,13 @@
       if (b.mover === 'staff' && !why) { say('Give a reason.'); return; }
       // The plugin closes this panel once the board is in their hands (#10727).
       net('/board move' + (why ? ' ' + why : ''));
+      return;
+    }
+    if (verb === 'liveboard' && b.live) {
+      var because = field(ID + '-live-reason');
+      if (!because) { say('Give a reason.'); return; }
+      net('/board live ' + because);
+      back();
       return;
     }
     if (verb === 'letter') {

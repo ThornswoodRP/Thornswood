@@ -51,6 +51,20 @@ than 1,024 units from them, and keeps the cell or worldspace, the point and the
 facing; a later seeding does not put a moved board back. The carrying is
 `game/gamemode/placing.ts`, and a group's hall board uses it too.
 
+On the Dev server staff have a second button there, Use this place on the live
+server too (Patrick, 28 Dec 2026, #10727). It says what it does, asks for a
+reason, and moves the same hold's board on the live server to where Dev's
+stands, turned the same way, at once: no release and no restart. Its papers
+stay on it. A Court has no such button, and neither has a group's hall board,
+because groups are each server's own. Every hold has its one board on both
+servers, so there is always one to move. A place the live server does not have
+is refused, and so is a room inside a building it has no board in yet, since a
+board is stood beside something the server already has there; the button says
+so, and staff move it at the board itself. Dev writes nothing on the live
+server: it asks the site, which checks that the person is staff who may act on
+claims on both, and the live server checks its own list again, moves its own
+board and writes it in its own staff record.
+
 Solitude, Whiterun, Windhelm, Riften and Markarth are walled cities, each
 its own worldspace inside the walls, and their boards stand inside them:
 their spots were read there, which the game's own people placed nearby,
