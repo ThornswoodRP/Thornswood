@@ -294,7 +294,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     no longer has, or made from another record than its slot's is 'discard',
     taken out of the world. With no readable table nothing is decided: it
     stays switched off and nothing is deleted. row[5] is the time its body
-    lies before mp.onRespawn takes it away for the rest of the run.
+    lies before mp.onRespawn takes it away for the rest of the run. One event's
+    members are one side (#10494): the runtime never has one of them start a
+    fight with another, whose factions in the game know nothing of the event.
   */
   function eventRule(id,mark,base,call) {
     const table=options && typeof options.events==='function' ? options.events() : null;
@@ -309,6 +311,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
     if(holder!==undefined && holder!==id) return 'discard';
     return {cell:resolve(group.world,call),patrol:key,bucket,
+      side:'event:'+ev.id,
       row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
         ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
@@ -457,6 +460,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.side) policy.side=rule.side;
     // A summon follows its caster by the pets' own route (#8109), and is not
     // docile: it fights what fights its caster (#9538).
     if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}

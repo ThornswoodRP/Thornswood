@@ -71,8 +71,12 @@ yes('the other events stay off', rows().filter(r => r.id !== MARKARTH).every(r =
 const state = w.readPrivate('world-events.json');
 const firstKey = Object.keys(state.slots).find(k => k.indexOf(MARKARTH + '/') === 0);
 const member = parseInt(state.slots[firstKey], 16) >>> 0;
+const loot = () => w.box().__thornswoodDungeonLoot;
 // The engine asks onRespawn when the actor's time down is up (w.die runs it).
 w.die(member, 0);
+w.moveTo(ADMIN, w.row(member).worldOrCellDesc, w.row(member).pos);
+yes('its body has something on it', loot().onBody(ADMIN, member) === '' && /^You take /.test(loot().take(ADMIN, 'all', '').line));
+yes('once', loot().onBody(ADMIN, member) === null);
 w.run(5000);
 yes('a member killed is not stood up again while the event is on', row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 

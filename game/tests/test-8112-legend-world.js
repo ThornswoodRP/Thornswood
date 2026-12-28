@@ -251,7 +251,7 @@ function doorWorld() {
   box.globalThis = box;
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
+    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }
   };
   box.__thornswoodLegends = {
     placeOfRoom: r => (Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase()) ? stand[Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase())][0] : ''),
@@ -339,11 +339,11 @@ const held = respawn ? respawn.indexOf('legendsHold.holdsDown(actorId)') : -1;
 yes('C: the respawn asks the legends block, after a temporary spawn is taken away and before anything stands up',
   held > respawn.indexOf('if (temporary) {') && held < respawn.indexOf("mp.get(actorId, 'spawnPoint')") &&
   /holdsDown\(actorId\)\) \{\s*log\([^)]*\);\s*return false;/.test(respawn));
-const LOOT = slice(read('game/gamemode/dungeon-loot.ts'), 'function chestFor(actorId, reference, baseName, cell, now) {', '\n  }\n');
-const leg = LOOT ? LOOT.indexOf('legends.clearedAt(cell)') : -1;
+const LOOT = read('game/gamemode/dungeon-loot.ts');
+const leg = LOOT.indexOf('legends.clearedAt(cell)');
 // What the chest does is driven in test-dungeon-loot.js (#8112 checks); here, where it is asked.
-yes('C: a chest in a cleared Legend that rolled after the clear rests for ever, asked with its rest',
-  leg > 0 && /last && last >= clearedAt/.test(LOOT) && /last && \(out\.wait > 0 \|\| spentForGood\)/.test(LOOT));
+yes('C: an emptied chest in a cleared Legend says it will not fill again',
+  leg > 0 && /it will not fill again: this Legend was cleared/.test(LOOT.slice(leg)));
 
 // ===================================================================== D. the words
 // The engine's own property name onlinePlayers is not a word anybody reads.

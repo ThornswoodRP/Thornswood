@@ -19836,6 +19836,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     log('respawn', actorId, 'refused: a cleared Legend stays cleared');
     return false;
   }
+  // Nor before its dungeon opens again, what fell in one (dungeon-rest.ts).
+  const restHold = globalThis.__thornswoodDungeonRest;
+  if (restHold && restHold.holdsDown && restHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: it comes back when its dungeon opens again');
+    return false;
+  }
   const stuck = globalThis.__thornswoodStuck;
   if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
   const sp = mp.get(actorId, 'spawnPoint');
@@ -54569,9 +54575,10 @@ module.exports = {
   Every other container holds nothing the world put there (the spoils
   block, #3078). This is the one door: the server creates a small pile when somebody opens a
   chest, an urn, a coffin or a safe in a dungeon, a cave or a sewer. The
-  same container does not pay again until that tier's rest has passed,
-  which is the same rest the population catalogue uses: 30, 45, 60 and 90
-  minutes.
+  same container pays once each time its place opens: it fills again when
+  the place has rested and opens again (opened below), and by no clock of
+  its own (Patrick, 27 December 2026: "the chests and enimes all refuill
+  upon a dungeon reopening").
 
   Spell tomes are in the end chest's pile on purpose. Anybody who is not
   a mage learns from a tome, and only a novice spell, and only after a master has
@@ -54600,12 +54607,11 @@ module.exports = {
   /*
     FIVE TIERS (#8102). Patrick settled the dungeon tier design on 6 Dec
     2026 with five tiers, tier 5 (Legend) the hardest. Tier 5 is the next
-    step of every row: a longer rest, more gold, richer odds. TOP_TIER is
+    step of every row: more gold, richer odds. TOP_TIER is
     the one bound everything below reads; the engine's own is
     MpActor::kMaxNpcDifficultyTier (fork #260).
   */
   var TOP_TIER = 5;
-  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
   var TOME_CHANCE = { 1: 0, 2: 0, 3: 0.08, 4: 0.13, 5: 0.20 };
   var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
@@ -54789,6 +54795,33 @@ module.exports = {
     return !!l && Number.isInteger(l.gold) && l.gold >= 0 && l.gold <= most && Array.isArray(l.items) &&
       l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
   }
+  /*
+    ONE SHOT, 27 Dec 2026, deleted in the next release. The file from when a
+    chest filled again after some minutes: a chest that paid before the record
+    said its room would never be found again as its place opens, so it goes,
+    its minutes long past. A tier 1 run ended half an hour after it last paid,
+    so one that old is over now, and nothing needs to know any more who took
+    from a chest or which chests a run had.
+  */
+  function dropOldClocks(doc, now) {
+    var changed = false;
+    Object.keys(doc.entries).forEach(function (key) {
+      var e = doc.entries[key];
+      if (!e || typeof e !== 'object' || key === 'runes') return;
+      if (Array.isArray(e.runs)) {
+        e.runs.forEach(function (run) {
+          if (!run || run.over !== undefined) return;
+          run.over = !run.managed && now - run.last >= 30 * 60000;
+          delete run.chests; delete run.last;
+          changed = true;
+        });
+      } else if (e.kind === undefined) {
+        if (typeof e.cell !== 'string') { delete doc.entries[key]; changed = true; }
+        else if (e.takers !== undefined) { delete e.takers; changed = true; }
+      }
+    });
+    return changed;
+  }
   var active=true,storage=null,ledger=null;
   try {
     var cfgDungeon=mp.getServerSettings();
@@ -54798,6 +54831,7 @@ module.exports = {
       ledger=storage.load();
       if(!ledger || ledger.version!==1 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
         throw new Error('Invalid dungeon reward ledger');
+      if (dropOldClocks(ledger, Date.now())) storage.save(ledger);
       if (ledger.entries.runes !== undefined && (!ledger.entries.runes || typeof ledger.entries.runes !== 'object' || Array.isArray(ledger.entries.runes) ||
           !Object.keys(ledger.entries.runes).every(function (room) {
             return /^[0-9a-f]{1,8}:thornswood-content\.esp$/.test(room) &&
@@ -54811,10 +54845,7 @@ module.exports = {
             !Array.isArray(saved.runs) || saved.runs.length>TIER1_RUNS ||
             !saved.runs.every(function (r) {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
-                (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
-                Array.isArray(r.chests) && r.chests.length<=500 && r.chests.every(function (c) {
-                  return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
-                });
+                (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && typeof r.over==='boolean';
             })) throw new Error('Invalid tier 1 run record');
           continue;
         }
@@ -54836,9 +54867,7 @@ module.exports = {
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
           !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD ||
-          !Array.isArray(saved.items) || !soundLeft(saved, MOST_GOLD) ||
-          (saved.takers!==undefined && !(Array.isArray(saved.takers) && saved.takers.length<=500 &&
-            saved.takers.every(function (t) { return Number.isInteger(t) && t>=0; })))) throw new Error('Invalid dungeon reward reservation');
+          !Array.isArray(saved.items) || !soundLeft(saved, MOST_GOLD) || typeof saved.cell!=='string') throw new Error('Invalid dungeon reward reservation');
       }
     }
   } catch(error) { active=false;console.log('[dungeon] rewards unavailable: '+error); }
@@ -55931,28 +55960,23 @@ module.exports = {
     return c;
   }
   /*
-    'same' while a run in this place is still going, 'had' when it is and
-    this chest already paid the character on it, 'new' when one may start,
-    'spent' when the character has used them all.
+    'same' while a run in this place is still going, 'new' when one may
+    start, 'spent' when the character has used them all. A run lasts until
+    its place rests (opened below).
   */
-  function runFor(actorId, place, now, chest, managedId) {
-    var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
+  function runFor(actorId, place, managedId) {
+    var runs = runsOf(actorId);
     for (var i = 0; i < runs.length; i++) {
-      if ((managedId ? runs[i].managed === managedId : runs[i].place === place && !runs[i].managed && now-runs[i].last<rest)) {
-        var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
-        return { kind: had ? 'had' : 'same', at: i, runs: runs };
+      if (managedId ? runs[i].managed === managedId : runs[i].place === place && !runs[i].managed && !runs[i].over) {
+        return { kind: 'same', at: i, runs: runs };
       }
     }
     return { kind: runs.length >= TIER1_RUNS ? 'spent' : 'new', at: -1, runs: runs };
   }
-  /* The record a paid run leaves, put into next.entries with what paid. */
-  function keepRun(next, actorId, place, run, now, chest) {
-    var runs = run.runs.map(function (r) { return Object.assign({},r,{chests:r.chests.slice()}); });
-    if (run.kind !== 'same') { runs.push({ place: place, at: now, last: now, chests: [] }); }
-    var kept = runs[run.kind === 'same' ? run.at : runs.length - 1];
-    kept.last = now;
-    if (chest && kept.chests.indexOf(chest) < 0) kept.chests.push(chest);
-    next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0, runs: runs };
+  /* A run that starts, put into next.entries with the take that starts it. */
+  function startRun(next, actorId, place, run, now) {
+    next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0,
+      runs: run.runs.concat([{ place: place, at: now, over: false }]) };
   }
   function canEnterManaged(actor,cell,runId) {
     if(!active||!ledger||!actor)return false;
@@ -55965,23 +55989,20 @@ module.exports = {
     Array.from(new Set(actors)).forEach(function(actor){
       var runs=runsOf(actor);
       if(runs.some(r=>r.managed===runId))return;
-      next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,last:now,chests:[],managed:runId}])};
+      next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,over:false,managed:runId}])};
       changed=true;
     });
     if(!changed)return true;
     try{storage.save(next);ledger=next;return true;}catch(error){console.log('[dungeon] managed reservation failed: '+error);return false;}
   }
   var SPENT_LINE = 'You have used your three tier 1 runs, so tier 1 pays you nothing now. Tier 2 places are next.';
-  var HAD_LINE = 'This chest already paid you on this run.';
   /* What the door panel says about runs, for a tier 1 place. */
   function runsLine(actorId, cell) {
     if (!active || !ledger || !actorId) return '';
-    var now = Date.now(), place = placeKey(cell), run = runFor(actorId, place, now);
+    var run = runFor(actorId, placeKey(cell));
     if (run.kind === 'spent') return 'You have used your three tier 1 runs. Its chests and bodies pay you nothing now.';
-    if (run.kind === 'same' || run.kind === 'had') {
-      var mins = Math.max(1, Math.ceil((run.runs[run.at].last + RETURN_MIN[1] * 60000 - now) / 60000));
-      return 'Your run here is still going for ' + mins + (mins === 1 ? ' minute' : ' minutes') +
-        ' after the last thing that paid you. ' + (TIER1_RUNS - run.runs.length) + ' of ' + TIER1_RUNS + ' tier 1 runs left after it.';
+    if (run.kind === 'same') {
+      return 'Your run here goes on until this dungeon rests. ' + (TIER1_RUNS - run.runs.length) + ' of ' + TIER1_RUNS + ' tier 1 runs left after it.';
     }
     var left = TIER1_RUNS - run.runs.length;
     return 'You have ' + left + ' of ' + TIER1_RUNS + ' tier 1 runs left. A run starts at the first chest that pays you here.';
@@ -55998,8 +56019,8 @@ module.exports = {
     masters on 7 Dec), and a tier copy carries its original's marks. A boss
     the world does not hold now (switched off) is no guard. One the server
     cannot read is taken as standing, so a fault keeps the chest shut rather
-    than open. The boss comes back on its own return, and its chest refills
-    on its own rest, so each run beats it again.
+    than open. The boss and its chest both come back when the place opens
+    again, so each opening beats it again.
   */
   var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
   var bossRooms = null;
@@ -56054,12 +56075,12 @@ module.exports = {
     return rec && rec.kind === 'unique' ? rec : null;
   }
   /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
-  function uniqueFor(cell, tier, freed) {
+  function uniqueFor(cell, tier) {
     var name = placeNameOf(cell);
     if (!name) return null;
     for (var i = 0; i < UNIQUES.length; i++) {
       var row = UNIQUES[i];
-      if (row.place === name && row.tier === tier && (!uniqueHolder(row.desc) || (freed && freed[String(row.desc).toLowerCase()]))) return row;
+      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
     }
     return null;
   }
@@ -56069,8 +56090,8 @@ module.exports = {
     tester's ask from that day's playtest: a dungeon container or body shows
     the server's roll as a list to pick from, and what is left stays for the
     next person until the place rests. A press used to hand the whole pile
-    into the pack. Now a chest rolls its pile the first time it is opened
-    after its rest, as before, and keeps it in its reservation as what is
+    into the pack. Now a chest rolls its pile the first time somebody opens
+    it after its place opened, and keeps it in its reservation as what is
     left (left); a body's drop is rolled at death, as before, and kept the
     same way. The press sends the list on the owner-only property
     thornswoodLootView, drawn by game/ui/thornswood-loot.js, and the chest's
@@ -56079,15 +56100,12 @@ module.exports = {
     Take and Take all come back as /loot take <row> <form> and /loot all.
     Each take is reserved in the ledger before the pack is written, as the
     whole pile was, and everybody with that list open is sent what is left.
-    A chest with nothing left says when it fills again; once its rest has
-    passed, the next open rolls afresh and what was left of the old roll goes
-    with it. A body keeps what is left until it stands back up (onStand).
+    A chest with nothing left says so. A body keeps what is left until it
+    stands back up (onStand).
 
     The tier 1 runs (#8103) are counted at the take, since a take is what
     pays: the first take from a chest starts a run and holds the clue
-    (#8113). A chest that paid a character on this run pays them again only
-    from the same roll (takers), so a chest that filled again inside a run
-    does not pay them twice.
+    (#8113).
   */
   var LOOT_PROPERTY = 'thornswoodLootView';
   var looking = g.__thornswoodLootLooking || {};
@@ -56125,9 +56143,6 @@ module.exports = {
     return { gold: l && l.gold > 0 ? l.gold : 0, items: items };
   }
   function isEmpty(left) { return !(left.gold > 0) && !left.items.length; }
-  function tookFrom(entry, actorId) {
-    return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
-  }
   function upper(text) { text = String(text || ''); return text.charAt(0).toUpperCase() + text.slice(1); }
   /* The rows of the list: gold first, then each item, by where it is in left. */
   function rowsOf(left) {
@@ -56223,16 +56238,11 @@ module.exports = {
     if (!gold && !items.length) {
       return { line: '', close: false, left: left, note: isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.' };
     }
-    var now = Date.now();
     var place = look.tier === 1 ? placeKey(look.cell) : '';
-    var run = place ? runFor(actorId, place, now, look.kind === 'chest' ? look.key : '', look.managed) : null;
+    var run = place ? runFor(actorId, place, look.managed) : null;
     // A built dungeon's run is made at its door (reserveManaged): one this
     // character has none of pays them nothing.
     if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) return { line: SPENT_LINE, close: true };
-    if (run && run.kind === 'had') {
-      if (!tookFrom(entry, actorId)) return { line: HAD_LINE, close: true };
-      run.kind = 'same';
-    }
     var next = JSON.parse(JSON.stringify(ledger));
     var kept = next.entries[look.key];
     var keptLeft = leftOf(kept);
@@ -56244,13 +56254,9 @@ module.exports = {
     });
     kept.left = keptLeft;
     if (look.kind === 'body') {
-      kept.taken = isEmpty(keptLeft);
       // A tier 1 body pays inside a run and does not start one (#8103).
-      if (run && run.kind === 'same') keepRun(next, actorId, place, run, now, '');
-    } else {
-      if (!tookFrom(kept, actorId)) (kept.takers = kept.takers || []).push(Number(actorId) >>> 0);
-      if (run) keepRun(next, actorId, place, run, now, look.key);
-    }
+      kept.taken = isEmpty(keptLeft);
+    } else if (run && run.kind === 'new') startRun(next, actorId, place, run, Date.now());
     var unique = null;
     gone.forEach(function (it) {
       if (!it.unique) return;
@@ -56301,12 +56307,13 @@ module.exports = {
     it is no dungeon chest that pays here, else its tier, its word and a state.
     A press (onChest) and the glow (showGlow, #10368) both ask this, so a chest
     glows exactly when a press would show its list.
-      spent    their tier 1 runs are used        had    it paid them on this run
-      gone     empty for good, a cleared Legend  empty  it rests, for wait more
+      spent    their tier 1 runs are used
+      empty    what it rolled was taken (forGood: a cleared Legend's)
       left     what is left of its roll is theirs to take
-      shut     an end chest whose boss stands    roll   it would roll now
+      shut     an end chest whose boss stands
+      roll     it would roll now: once each time its place opens (opened below)
   */
-  function chestFor(actorId, reference, baseName, cell, now) {
+  function chestFor(actorId, reference, baseName, cell) {
     // A chest that stands outside its rooms pays as its room (#8628).
     if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
@@ -56327,26 +56334,17 @@ module.exports = {
     } else if (!isLootContainer(baseName)) return null;
     var bronze = BRONZE_REWARDS[reference.toLowerCase()];
     var boss = !!bronze || BOSS_WORD.test(baseName);
-    var prior = ledger.entries[reference], last = prior ? prior.at : 0;
-    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
-    // that rolled after the clear rests for ever, with what is left of it.
+    var prior = ledger.entries[reference];
+    // A cleared Legend's chests do not fill again (#8112, legends.ts).
     var legends = g.__thornswoodLegends;
     var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
-    var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
+    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
     if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
     var out = { cell: cell, tier: tier, managed: managed && managed.runId || '', cabin: cabinReward, bronze: bronze, boss: boss,
-      standing: boss && tier >= 2 && bossStanding(cell), prior: prior, run: run,
-      wait: Math.max(0, last + RETURN_MIN[tier] * 60000 - now), state: '' };
-    var had = run && run.kind === 'had';
+      standing: boss && tier >= 2 && bossStanding(cell), prior: prior, forGood: !!clearedAt, state: '' };
     if (run && run.kind === 'spent') out.state = 'spent';
-    else if (last && (out.wait > 0 || spentForGood)) {
-      if (isEmpty(leftOf(prior))) out.state = spentForGood ? 'gone' : 'empty';
-      // What is left of its roll is anybody's, but a chest that paid this
-      // character on this run from an earlier roll does not pay them again (#8103).
-      else out.state = had && !tookFrom(prior, actorId) ? 'had' : 'left';
-    } else if (had) out.state = 'had';
+    else if (prior) out.state = isEmpty(leftOf(prior)) ? 'empty' : 'left';
     // From tier 2 up the end chest waits for its room's boss (#8105).
     else out.state = out.standing ? 'shut' : 'roll';
     return out;
@@ -56378,14 +56376,14 @@ module.exports = {
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
     var baseName = edidOf(baseId), now = Date.now();
-    var chest = chestFor(actorId, reference, baseName, cell, now);
+    var chest = chestFor(actorId, reference, baseName, cell);
     if (!chest) return null;
     cell = chest.cell;
     var tier = chest.tier, cabinReward = chest.cabin, bronze = chest.bronze, boss = chest.boss, prior = chest.prior;
     /*
       Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
       whose boss is down is what that work asks for, whether or not the chest
-      pays this press (its rest is the chest's, not the work's).
+      pays this press.
     */
     if (boss && !chest.standing) {
       try {
@@ -56406,13 +56404,11 @@ module.exports = {
       return { tier: prior.tier, gold: left.gold, items: left.items };
     }
     if (chest.state !== 'roll') {
-      // A resting chest says so, so that it is never taken for one that
-      // pays nothing (#8606): what it held was taken. Whole minutes, rounded
-      // up: what is left of its rest is above nothing, so at least 1.
-      var restMins = Math.floor((chest.wait + 59999) / 60000);
-      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'had' ? HAD_LINE : chest.state === 'shut' ? END_CHEST_SHUT
-        : chest.state === 'gone' ? 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'
-        : 'This ' + word + ' is empty for now. It fills again in ' + restMins + (restMins === 1 ? ' minute.' : ' minutes.');
+      // An empty chest says so, so that it is never taken for one that
+      // pays nothing (#8606): what it held was taken.
+      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'shut' ? END_CHEST_SHUT
+        : 'This ' + word + ' is empty' + (chest.forGood ? ', and it will not fill again: this Legend was cleared.'
+          : '. It fills again the next time this dungeon opens.');
       try { say(actorId, line); } catch (eSay) { /* nothing was shown either way */ }
       return null;
     }
@@ -56420,26 +56416,19 @@ module.exports = {
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell), ROOM_LOOT[cell.toLowerCase()]);
-    // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
-    var freed = {};
-    leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier, freed) : null;
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
     }
     var next=JSON.parse(JSON.stringify(ledger));
-    Object.keys(freed).forEach(function (d) {
-      var held = next.entries[uniqueKey(d)];
-      if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
-    });
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
-      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before anybody can take from it. The ledger is the
-    // only record of when a chest rolled, so a fault cannot roll it twice.
+    // only record that a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
@@ -56750,8 +56739,17 @@ module.exports = {
     return 'You take ' + body + ' off the body.';
   }
 
-  function bodyKey(actorId) {
+  // What a world event says of its member's body, or null: its key and its tier.
+  function eventMember(actorId) {
+    var events = g.__thornswoodWorldEvents;
+    return events && events.bodyOf ? events.bodyOf(actorId) : null;
+  }
+
+  function bodyKey(actorId, member) {
     var reference = '';
+    if (member === undefined) member = eventMember(actorId);
+    // A world event's member has no place in a plugin: its slot names it (#10494).
+    if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -56765,13 +56763,14 @@ module.exports = {
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var dungeonTier = tierOf(deathCell);
+    var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
     rolled.items = rolled.items.concat(carriedBy(baseDesc));
@@ -56846,7 +56845,7 @@ module.exports = {
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, managed && managed.runId) : null;
     if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return null;
     return { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at };
   }
@@ -56935,7 +56934,7 @@ module.exports = {
     press would open for them now (chestFor: left or roll), on an owner-only
     property, and their own game plays a gold effect of Skyrim's own on each:
     the shader its College quest lights a wall of Saarthal with. It goes out
-    when the chest has nothing for them: emptied, resting, paid on this run, or
+    when the chest has nothing for them: emptied, their tier 1 runs used, or
     an end chest whose boss still stands, which lights when the boss falls.
 
     What stands in a room does not move, so its containers are read once for
@@ -57002,19 +57001,19 @@ module.exports = {
     chestsAround[key] = out;
     return out;
   }
-  function chestsPaying(person, now) {
+  function chestsPaying(person) {
     return chestsNear(person.cell, person.pos).filter(function (c) {
-      var chest = chestFor(person.id, c.reference, c.name, person.cell, now);
+      var chest = chestFor(person.id, c.reference, c.name, person.cell);
       return !!chest && (chest.state === 'left' || chest.state === 'roll');
     }).map(function (c) { return c.reference; });
   }
   var glowShown = new Map();
-  function showGlow(people, now) {
+  function showGlow(people) {
     if (!active || !ledger) return;
     var here = new Set();
     people.forEach(function (p) {
       here.add(p.id);
-      var refs = tierOf(p.cell) && Array.isArray(p.pos) ? chestsPaying(p, now) : [];
+      var refs = tierOf(p.cell) && Array.isArray(p.pos) ? chestsPaying(p) : [];
       var said = refs.join(' ');
       // The first look at somebody after a start: what they were last sent may still be on them.
       if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
@@ -57028,7 +57027,7 @@ module.exports = {
   }
 
   /*
-    A USED TRAP COMES BACK WHEN ITS PLACE HAS RESTED (#8918). An oil pool a
+    A USED TRAP COMES BACK AFTER SOME MINUTES (#8918). An oil pool a
     lamp set alight burns down and is put out, and a hanging lamp an arrow
     dropped is gone: destruction keeps them that way on the server and in
     every save (#8582). Skyrim brings them back when the cell resets, and
@@ -57041,13 +57040,16 @@ module.exports = {
     disabled it, and sent OnReset when that time has passed since it was
     first set off, and the time is saved with it, so a restart keeps it.
     This answers the first stage of anything destruction takes (the
-    reference's OnDestructionStageChanged from 0) with its room's rest, the
-    same rest its chests and enemies keep: 30, 45, 60, 90 or 120 minutes by
-    tier. A room with no tier rests as tier 1 does.
+    reference's OnDestructionStageChanged from 0) with TRAP_MIN by the tier of
+    its room, tier 1's for a room with none. It is the one thing in a dungeon
+    with minutes of its own: chests and enemies come back as the place opens
+    (opened below), and the engine mends a broken thing by time alone. The
+    runes below are the server's own, so they come back with the place.
   */
+  var TRAP_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
   function trapRestSeconds(cell) {
     var tier = tierOf(cell);
-    return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
+    return TRAP_MIN[tier ? clampTier(tier) : 1] * 60;
   }
   // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
   // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
@@ -57070,7 +57072,7 @@ module.exports = {
     });
   });
 
-  // Only the server tests feet, sets the clock and asks the engine for
+  // Only the server tests feet, marks it spent and asks the engine for
   // one explosion. The client has no message that can fire a trap.
   var RUNE_PROPERTY = 'thornswoodDungeonRune';
   try {
@@ -57086,7 +57088,7 @@ module.exports = {
     if (!next.entries.runes) next.entries.runes = {};
     next.entries.runes[room] = now;
     try { storage.save(next); }
-    catch (e) { console.log('[dungeon] rune could not rest in ' + room + ': ' + e); return; }
+    catch (e) { console.log('[dungeon] rune could not be spent in ' + room + ': ' + e); return; }
     ledger = next;
     // PlaceAtMe on an EXPL calls Explosions::Detonate (#8582). The game
     // deals each person's damage and the server deals damage to NPCs.
@@ -57099,10 +57101,7 @@ module.exports = {
     }
   }
 
-  function armedRune(room, now) {
-    var last = ledger.entries.runes && ledger.entries.runes[room];
-    return room && (!last || now - last >= trapRestSeconds(room) * 1000);
-  }
+  function armedRune(room) { return room && !(ledger.entries.runes && ledger.entries.runes[room]); }
   var runeShown = new Map();
   function checkRunes(players, now) {
     if (!active || !ledger || !storage) return [];
@@ -57111,7 +57110,7 @@ module.exports = {
       var room = String(p.cell || '').toLowerCase(), rune = copyRunes[room];
       if (!rune) return;
       here.set(p.id, room);
-      if (!armedRune(room, now) || !Array.isArray(p.pos) || p.pos.length < 3) return;
+      if (!armedRune(room) || !Array.isArray(p.pos) || p.pos.length < 3) return;
       var dx = p.pos[0] - rune.xyz[0], dy = p.pos[1] - rune.xyz[1], dz = p.pos[2] - rune.xyz[2];
       if (!(dx * dx + dy * dy + dz * dz <= 150 * 150)) return;
       var state;
@@ -57121,7 +57120,7 @@ module.exports = {
     });
     players.forEach(function (p) {
       var room = here.get(p.id);
-      var armed = room && armedRune(room, now) ? room : '';
+      var armed = room && armedRune(room) ? room : '';
       // A disconnected character can still carry the old mark after someone
       // else spent it. Check their saved view on the first visit back.
       if (!armed && !runeShown.has(p.id)) {
@@ -57168,8 +57167,8 @@ module.exports = {
     wrote. A
     chest's reservation keeps the character it paid by form id (actor); that
     becomes 0. The reservation itself stays, with its time, tier, gold and
-    goods: it is what holds the chest's wait (RETURN_MIN), so cutting it would
-    let the chest pay again early, and every pile it records was paid. So the
+    goods: it is what keeps the chest from paying twice while its place is
+    open, and every pile it records was paid. So the
     record still adds up and only the name is off it. Saved like a
     reservation, durably before it is used. A server where the rewards are not
     kept (not main or dev) has nothing to release; one whose ledger could not
@@ -57193,14 +57192,7 @@ module.exports = {
         return;
       }
       if (!e || key === 'runes' || e.kind === 'body') return;
-      var named = false;
-      if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
-      // Nor does a chest keep a deleted character among those who took from it (#8989).
-      if (Array.isArray(e.takers) && e.takers.some(function (t) { return t > 0 && who.actor(t); })) {
-        e.takers = e.takers.map(function (t) { return t > 0 && who.actor(t) ? 0 : t; });
-        named = true;
-      }
-      if (named) c.chests++;
+      if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
     if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
@@ -57213,23 +57205,37 @@ module.exports = {
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
   /*
-    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
-    in its rooms are forgotten, so each pays again. A chest's record says
-    its room since #9570; one from before that waits out its rest as it did.
+    A PLACE OPENS AGAIN (dungeon-rest.ts as its turn comes, dungeons.ts as a
+    built dungeon's cooldown ends): everything its rooms paid is behind them.
+    Each chest rolls afresh, a rune that went off is set again, and a tier 1
+    run there is over. A one-of-a-kind item nobody took goes with its chest's
+    roll, so it may be made again (#8114).
   */
-  function forgetChests(rooms) {
+  function opened(rooms) {
     if (!active || !ledger || !rooms) return false;
-    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    var next = JSON.parse(JSON.stringify(ledger)), changed = false;
+    Object.keys(next.entries.runes || {}).forEach(function (room) {
+      if (rooms[room]) { delete next.entries.runes[room]; changed = true; }
+    });
     Object.keys(next.entries).forEach(function (key) {
       var e = next.entries[key];
-      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+      if (!e || key === 'runes') return;
+      if (e.kind === 'runs') {
+        e.runs.forEach(function (run) { if (rooms[run.place] && !run.over) { run.over = true; changed = true; } });
+      } else if (e.kind === undefined && rooms[e.cell]) {
+        leftOf(e).items.forEach(function (it) {
+          var held = it.unique && next.entries[uniqueKey(it.desc)];
+          if (held && !(held.actor > 0)) delete next.entries[uniqueKey(it.desc)];
+        });
+        delete next.entries[key]; changed = true;
+      }
     });
-    if (!gone) return true;
-    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    if (!changed) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] what was paid could not be put behind it: ' + error); return false; }
     ledger = next;
     return true;
   }
-  /* How many chests the ledger says were opened in these rooms since they last filled. */
+  /* How many chests the ledger says were opened in these rooms since the place opened. */
   function chestsOpened(rooms) {
     if (!ledger || !rooms) return 0;
     return Object.keys(ledger.entries).filter(function (key) {
@@ -57255,7 +57261,7 @@ module.exports = {
     onBody: onBody,
     greed: greed, greedCast: greedCast,
     onStand: onStand,
-    forgetChests: forgetChests,
+    opened: opened,
     tieredCells: tieredCells,
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
@@ -57280,7 +57286,6 @@ module.exports = {
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
     heldLine: heldLine,
-    RETURN_MIN: RETURN_MIN,
     PILES: PILES,
     CHEST_ROOMS: CHEST_ROOMS,
     rollPile: rollPile,
@@ -57551,14 +57556,30 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return out;
   }
 
-  /* What people call the place: the building's name, read out of its cell, or
-     the tier table's where the door table has none (a worldspace). */
-  function placeName(building) {
-    var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
-    var name = Object.prototype.hasOwnProperty.call(table, building) ? String(table[building] || '') : '';
-    var l = loot();
-    var listedAs = name ? null : ((l && l.TIER_PLACES) || []).find(function (p) { return (p.cells || []).map(lower).indexOf(lower(building)) >= 0; });
-    return name || listedAs && listedAs.name || 'This place';
+  /*
+    What people call the place: the building's name, read out of its cell, or
+    where the game gives the cell none, what the roster block calls it, less
+    its hold, and for a worldspace, which no door table names, what the tier
+    table calls it. A room is asked for in any case: the tier tables keep it in
+    small letters, and the engine finds a plugin only by its name as written,
+    so it is asked with the door table's own spelling. Asked with the small
+    letters, 107 of 150 dungeons had no name on the staff's page.
+  */
+  var namesByRoom = null;
+  function nameOf(room) {
+    if (!namesByRoom) {
+      namesByRoom = {};
+      var names = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {}, doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+      Object.keys(names).forEach(function (b) { namesByRoom[lower(b)] = String(names[b] || ''); });
+      Object.keys(doors).forEach(function (d) {
+        var b = String(doors[d]), said = g.__thornswoodPlaceName;
+        if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+      ((loot() || {}).TIER_PLACES || []).forEach(function (p) {
+        (p.cells || []).forEach(function (c) { if (!namesByRoom[lower(c)]) namesByRoom[lower(c)] = String(p.name || ''); });
+      });
+    }
+    return namesByRoom[lower(room)] || '';
   }
 
   function listed(words) {
@@ -57787,7 +57808,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     }
     var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      open: true, name: found ? String(found.place.name) : nameOf(building), tier: tier,
       offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
@@ -57867,7 +57888,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
+    // So is a built one, when every tier it has is closed.
+    if (dungeonState && (dungeonState.copies ? dungeonState.offered.length > 0 && dungeonState.offered.every(function (t) { return coolingDown(dungeonState, t); })
+      : dungeonState.status === 'cooldown')) { return ''; }
     // A resting dungeon is a plain cave: its door opens as any door does (#9570).
     var resting = g.__thornswoodDungeonRest;
     if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
@@ -57875,7 +57898,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
-    dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
+    dlog(Number(actorId).toString(16), 'asked at the door into', nameOf(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
 
@@ -57942,7 +57965,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     }
     var stuck = g.__thornswoodStuck;
     if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building), 'at tier', tier, '(' + room + ')');
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building), 'at tier', tier, '(' + room + ')');
     return { line: '', close: true };
   }
 
@@ -57981,7 +58004,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     } finally {
       entering = null;
     }
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building));
     return { line: '', close: true };
   }
 
@@ -58001,7 +58024,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function tellParty(party, went, leadAsk, toProfile) {
     var soc = g.__thornswoodSocial;
     var found = wayInOf(leadAsk.desc);
-    var name = found ? String(found.place.name) : placeName(leadAsk.building);
+    var name = found ? String(found.place.name) : nameOf(leadAsk.building);
     (party.members || []).forEach(function (pid) {
       var them = soc && soc.actorForProfile ? soc.actorForProfile(Number(pid)) : 0;
       if (!them || went.indexOf(them) >= 0) return;
@@ -58122,7 +58145,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
@@ -58181,21 +58204,41 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   INACTIVE. Everything that fights in its rooms is switched off, dead or
   alive, with a private mark saying whether it was off already, and its
-  chests pay nothing (dungeon-loot.ts asks here first). Ore, plants and
+  chests pay nothing (dungeon-loot.ts asks here first). A place that was
+  inactive before a restart is looked over once as it is found: a release can
+  bring it things that fight that were not there when its rest began. Ore, plants and
   anything else of the world stand as they were. The door opens as any door
   does (dungeon-entry.ts asks here first).
 
   ACTIVE AGAIN. Each that was switched off here comes back where the
-  catalogue puts it, alive, and as it was before (on or off); the chests the
-  loot block remembers for its rooms are forgotten, so they pay again. The
+  catalogue puts it, alive, and as it was before (on or off), and what the
+  loot block kept of its rooms is behind them, so its chests pay again
+  (opened). Neither comes back before that: what fell in a place that is open
+  stays down (holdsDown, asked by mp.onRespawn), and a chest pays once
+  (Patrick, 27 Dec 2026: "the chests and enimes all refuill upon a dungeon
+  reopening"). The
   rooms of a Legend that was cleared stay as the clear left them (#8112).
 
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
   so a room it runs is left out here.
 
   STAFF see every place found, how it stands and who is inside, in the Esc
-  menu under Staff, Content, Dungeons (staff-world.ts), and may start its rest
-  or open it at once.
+  menu under Staff, Content, Dungeons (staff-world.ts), the dungeons they
+  built among them. They may close one or open it at once, close or open all of
+  them, and shut one or all down (Patrick, 27 Dec 2026: "close all, open all,
+  and SHut Down which will cose that one until we reopen it", "Add a Shut Down
+  all too"):
+    CLOSE  it rests as it would by itself, whoever is inside; a built one goes
+           on its own cooldown. Close All keeps every place closed for
+           rest.restMinutes, also one whose turn had come.
+    OPEN   it is open now, over the number if need be. What staff opened keeps
+           its hour before the turns count it as one too many.
+    SHUT   closed until staff open that one: no clock, no turn, no Open All and
+           no restart opens it, its place among those active goes to another,
+           a Legend's too (legends.ts), and no guild work or rumour sends
+           anybody there. Shut Down All holds for every dungeon there is and
+           every one that comes, but those staff open one by one, until
+           Reopen All. What was shut down by itself stays so after that.
 
   Its state is private/dungeon-rest.json, written whole on every change and
   every few minutes while a clock runs, so a restart carries on.
@@ -58213,6 +58256,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   var TURNS_PER_TICK = 8;
   var LEGEND_TIER = 5;
   var SAVE_EVERY_MS = 5 * 60000;
+  // Close All and Open All turn TURNS_PER_TICK places at a time, this far apart, so the server never stops for all of them.
+  var ORDER_MS = 1000;
 
   function lower(s) { return String(s || '').toLowerCase(); }
   function dlog() { try { console.log.apply(console, ['[dungeon rest]'].concat([].slice.call(arguments))); } catch (e) { /* logging only */ } }
@@ -58288,6 +58333,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     }
     return tierPlaceOf[lower(room)] || null;
   }
+  /* A place is called by the first of its rooms, all its tiers' together. */
+  function keyOf(parts) { return [].concat.apply([], parts.map(function (part) { return Object.keys(part); })).sort()[0]; }
   function placeFor(room) {
     room = lower(room);
     if (Object.prototype.hasOwnProperty.call(placeOfRoom, room)) return placeOfRoom[room];
@@ -58295,7 +58342,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!parts && e && typeof e.tierOfCell === 'function' && e.tierOfCell(room)) parts = [e.placeOf(room)];
     (parts || []).forEach(function (part) { Object.keys(part).forEach(function (c) { rooms[c] = true; }); });
     if (!Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
-    var place = { key: Object.keys(rooms).sort()[0], rooms: rooms, parts: parts,
+    var place = { key: keyOf(parts), rooms: rooms, parts: parts,
       plain: !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
     Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
     return place;
@@ -58310,6 +58357,13 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     });
   }
 
+  /* The built dungeons that are turned on (dungeons.ts), as staff see them. */
+  function builtOnes() {
+    var d = g.__thornswoodDungeons;
+    return d && typeof d.staffBuilt === 'function' ? d.staffBuilt() : [];
+  }
+  function builtIn(place, ones) { return ones.filter(function (b) { return b.rooms.some(function (c) { return place.rooms[c]; }); }); }
+
   // ------------------------------------------------------------ the file --
   function privFile() {
     var priv = 'private';
@@ -58317,12 +58371,18 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return priv.replace(/[\\/]+$/, '') + '/' + FILE;
   }
   var ok = true, places = {}, lastSave = 0;
+  // What staff shut down: a place by its key, a built dungeon in no listed place by its id.
+  var shut = {};
+  // Shut Down All, while it is on: { open: the keys staff opened since }. null while it is off.
+  var allShut = null;
+  /* Whether one is shut down, by its key: by itself, or with all of them. */
+  function isOff(key) { return shut[key] === true || !!allShut && !allShut.open[key]; }
   // The parts whose end chest has paid while active, by partKey: a death reads nothing unless one has.
   var endPaid = {};
   function validPlace(p) {
     return p && typeof p.active === 'boolean' && Number.isSafeInteger(p.left) && p.left >= 0 &&
       Number.isSafeInteger(p.until) && p.until >= 0 && typeof p.visited === 'boolean' &&
-      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0;
+      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && (p.held === undefined || Number.isSafeInteger(p.held) && p.held > 0);
   }
   (function load() {
     var fs = null;
@@ -58339,7 +58399,13 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
+      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
+      if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
+      doc.shut.forEach(function (k) { shut[k] = true; });
+      if (doc.allShut) { allShut = { open: {} }; doc.allShut.open.forEach(function (k) { allShut.open[k] = true; }); }
     } catch (e2) { ok = false; dlog(privFile(), 'is refused, so dungeons do not rest until it is fixed:', String(e2 && e2.message || e2)); }
   })();
   function save(now) {
@@ -58348,19 +58414,22 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     try {
       var fs = require('fs'), dir = file.slice(0, file.lastIndexOf('/'));
       if (dir) fs.mkdirSync(dir, { recursive: true });
-      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places }));
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places, shut: Object.keys(shut).sort(),
+        allShut: allShut && { open: Object.keys(allShut.open).sort() } }));
       lastSave = now;
     } catch (e) { dlog('could not save', file + ':', String(e)); }
   }
 
-  /* A place seen for the first time: active, at its own point of the clock. */
+  /* A place's own point of the clock, so they do not all run out together. */
+  function pointOf(place) {
+    var h = 0;
+    for (var i = 0; i < place.key.length; i++) h = (h * 31 + place.key.charCodeAt(i)) >>> 0;
+    return 1 + (h % SETTINGS.activeMs);
+  }
+  /* A place seen for the first time: active, at its own point of the clock. held: staff opened it, and no turn closes it before then. */
   function stateOf(place) {
     var s = places[place.key];
-    if (!s) {
-      var h = 0;
-      for (var i = 0; i < place.key.length; i++) h = (h * 31 + place.key.charCodeAt(i)) >>> 0;
-      s = places[place.key] = { active: true, left: 1 + (h % SETTINGS.activeMs), until: 0, visited: false, lastOut: 0 };
-    }
+    if (!s) s = places[place.key] = { active: true, left: pointOf(place), until: 0, visited: false, lastOut: 0 };
     return s;
   }
 
@@ -58441,9 +58510,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       });
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
-  function rest(place, now, why, ms) {
-    var s = stateOf(place);
+  /*
+    Switches off everything that fights in a place, each with its mark. One
+    that has its mark is off here already, and keeps it.
+  */
+  function switchOff(place) {
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK)) return;
@@ -58451,13 +58522,19 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
-    s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0;
+  }
+  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
+  function rest(place, now, why, ms) {
+    var s = stateOf(place);
+    switchOff(place);
+    s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
     dlog(place.key, 'rests:', why);
   }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
+    place.waking = true;
     eachFighter(place.rooms, function (id, row) {
       try {
         var mark = mp.get(id, MARK);
@@ -58470,10 +58547,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         mp.set(id, MARK, null);
       } catch (e) { dlog('could not bring back', Number(id).toString(16) + ':', String(e)); }
     });
+    place.waking = false;
     Object.keys(place.rooms).forEach(function (c) { if (!legendDone(c)) fills[c] = true; });
     var l = loot();
-    if (l && typeof l.forgetChests === 'function') l.forgetChests(fills);
-    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0;
+    if (l && typeof l.opened === 'function') l.opened(fills);
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
     dlog(place.key, 'is active again');
@@ -58516,11 +58594,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     }
     return out;
   }
-  /* The places that are counted, by hold. */
+  /* The places that are counted, by hold: what is shut down leaves its share to the others. */
   function counted(list) {
     var byHold = {};
     list.forEach(function (place) {
-      if (onlyLegend(place) || builtRuns(place)) return;
+      if (isOff(place.key) || onlyLegend(place) || builtRuns(place)) return;
       if (!place.words) place.words = wordsOf(place);
       var h = place.words.hold || '';
       (byHold[h] = byHold[h] || []).push(place);
@@ -58532,7 +58610,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     function empty(place) { return !peopleIn(place.rooms, where).length; }
     Object.keys(byHold).sort().forEach(function (h) {
       var on = byHold[h].filter(function (p) { return stateOf(p).active; });
-      on.filter(function (p) { return !stateOf(p).visited && empty(p); })
+      on.filter(function (p) { return !stateOf(p).visited && !(stateOf(p).held > now) && empty(p); })
         .sort(function (a, b) { return stateOf(a).left - stateOf(b).left; })
         .slice(0, Math.max(0, Math.min(turns, on.length - share[h])))
         .forEach(function (p) { turns--; rest(p, now, 'its hold has its share active', 0); });
@@ -58542,8 +58620,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         .forEach(function (p) { turns--; wake(p, now); });
     });
     // A Legend has no line to wait in here, and one a built dungeon runs keeps that dungeon's rule.
+    var ones = builtOnes();
     list.forEach(function (place) {
       var s = stateOf(place);
+      if (isOff(place.key) || builtIn(place, ones).some(function (b) { return b.closed; })) return;
       if (!s.active && now >= s.until && empty(place) && (onlyLegend(place) || builtRuns(place))) wake(place, now);
     });
   }
@@ -58564,6 +58644,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var list = foundPlaces();
     list.forEach(function (place) {
       var s = stateOf(place), people = peopleIn(place.rooms, where);
+      if (!place.looked) {
+        place.looked = true;
+        // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
+        if (s.active && isOff(place.key)) rest(place, now, 'staff shut every one down', 0);
+        else if (!s.active) switchOff(place);
+      }
       if (!s.active) return;
       if (people.length) {
         if (!s.visited || s.lastOut) changed = true;
@@ -58595,6 +58681,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!place) return true;
     if (place.plain) return false;
     var s = places[place.key];
+    if (isOff(place.key)) return false;
     if (!s) return true;
     if (s.active && s.visited && !s.lastOut) {
       var where = whoIsWhere();
@@ -58602,11 +58689,55 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     }
     return s.active;
   }
-  /* One that fights and is switched off here until its place's turn: guild work that names it may be taken, and waits (kill-contracts.js). */
+  /*
+    Whether staff shut down a room's dungeon: nobody is sent there
+    (custom-quests.ts, dungeon-rumours.ts). legends.ts asks as it loads, when
+    the placed cast is not read yet, so a place of the tier table is known by
+    its rooms alone and nothing is kept of it here.
+  */
+  function isShut(cell) {
+    var parts = tierPlaceParts(cell), place = parts ? null : placeFor(cell);
+    return !!(parts || place && !place.plain) && isOff(parts ? keyOf(parts) : place.key);
+  }
+  function isShutFor(id) { var room = roomOfFighter(id); return !!room && isShut(room); }
+  /* The same for a built dungeon, by its id and its rooms: dungeons.ts opens none that is. */
+  function builtShut(id, rooms) {
+    if (shut[id] === true || rooms.some(isShut)) return true;
+    return isOff(id) && !rooms.some(function (c) { var place = placeFor(c); return !!place && !place.plain; });
+  }
+  /* A built dungeon's cooldown is over (dungeons.ts): the place it is in, when staff closed that with it, opens in the same moment. */
+  function builtOpened(rooms) {
+    rooms.forEach(function (c) {
+      var place = placeFor(c);
+      if (ok && place && !place.plain && !isOff(place.key) && !stateOf(place).active) wake(place, Date.now());
+    });
+  }
+  /* The room of one that fights, as the catalogue places it, or '' for anybody else. */
+  var roomOfRef = null;
+  function roomOfFighter(actorId) {
+    if (!roomOfRef) {
+      roomOfRef = {};
+      fightersIn('');
+      Object.keys(fightersByRoom).forEach(function (c) { fightersByRoom[c].forEach(function (row) { roomOfRef[lower(row.ref)] = c; }); });
+    }
+    try { return roomOfRef[lower(mp.getDescFromId(actorId))] || ''; } catch (e) { return ''; }
+  }
+  /*
+    The dead of a place that rests stay down until it opens again
+    (event-handlers.ts, mp.onRespawn). wake() stands them up through the same
+    event. A built dungeon keeps its own rule, and while the file could not be
+    read no place opens again, so there they stand up by their own time.
+  */
+  function holdsDown(actorId) {
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
+    return !!place && !place.waking && !builtRuns(place);
+  }
+  /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {
-    var mark = null;
-    try { mark = mp.get(id, MARK); } catch (e) { return false; }
-    return !!mark && mark.off !== true;
+    try {
+      var mark = mp.get(id, MARK);
+      return mark ? mark.off !== true : mp.get(id, 'isDead') === true && holdsDown(id);
+    } catch (e) { return false; }
   }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
@@ -58646,7 +58777,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (named) return { name: named.name, hold: String(named.hold || '').replace(/^the /, 'The ') };
     var out = { name: '', hold: '' };
     Object.keys(place.rooms).sort().forEach(function (c) {
-      if (!out.name) { try { out.name = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(c) || '') : ''; } catch (e) { out.name = ''; } }
+      if (!out.name) out.name = entry().nameOf(c);
       if (!out.hold) out.hold = holdOf(c);
     });
     return out;
@@ -58657,37 +58788,176 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return Object.keys(tiers).map(Number).sort();
   }
   /*
-    Every place found so far, by name. built: a built dungeon runs its rooms,
-    and keeps its own cooldown. waiting: its rest is over and its turn is not
-    yet. active and of: how many are active and how many may be, Legends left
-    out of both.
+    What staff act on: every place found so far, with the built dungeons that
+    run its rooms, and each built dungeon in rooms that are no such place.
+  */
+  function targets() {
+    var ones = builtOnes(), taken = {};
+    var out = foundPlaces().map(function (place) {
+      var built = builtIn(place, ones);
+      built.forEach(function (b) { taken[b.id] = true; });
+      return { key: place.key, place: place, built: built };
+    });
+    ones.forEach(function (b) { if (!taken[b.id]) out.push({ key: b.id, place: null, built: [b] }); });
+    return out;
+  }
+  function targetName(t) {
+    if (!t.place) return t.built[0].name;
+    if (!t.place.words) t.place.words = wordsOf(t.place);
+    return t.place.words.name;
+  }
+  /* A built dungeon is what is open or not where one runs; else the place is. */
+  function isOpen(t) { return t.built.length ? t.built.some(function (b) { return !b.closed; }) : stateOf(t.place).active; }
+  /*
+    Every one of them, by name. built: a built dungeon runs its rooms, and
+    keeps its own cooldown. waiting: its rest is over and its turn is not
+    yet. shut: staff shut it down. active and of: how many are active and how
+    many may be, Legends, built ones and shut ones left out of both.
   */
   function staffRows() {
-    var now = Date.now(), l = loot(), where = whoIsWhere(), list = foundPlaces(), active = 0, byHold = counted(list);
+    var now = Date.now(), l = loot(), where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
-    var rows = list.map(function (place) {
-      if (!place.words) place.words = wordsOf(place);
-      if (!place.tiers) place.tiers = tiersOf(place);
-      var s = stateOf(place);
-      return { key: place.key, name: place.words.name, hold: place.words.hold, tiers: place.tiers, active: s.active, until: s.active ? 0 : s.until,
-        waiting: !s.active && now >= s.until, inside: peopleIn(place.rooms, where).length,
-        opened: s.active && l && l.chestsOpened ? l.chestsOpened(place.rooms) : 0, built: builtRuns(place) };
+    var rows = targets().map(function (t) {
+      var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
+      if (place) { if (!place.tiers) place.tiers = tiersOf(place); rooms = place.rooms; } else t.built[0].rooms.forEach(function (c) { rooms[c] = true; });
+      until = t.built.length ? Math.max.apply(null, t.built.map(function (b) { return b.until; })) : stateOf(place).until;
+      return { key: t.key, name: name, hold: place ? place.words.hold : t.built[0].rooms.map(holdOf).filter(Boolean)[0] || '',
+        tiers: place ? place.tiers : t.built[0].tiers, active: open, until: open || off ? 0 : until,
+        waiting: !open && !off && !t.built.length && now >= until, shut: off, inside: peopleIn(rooms, where).length,
+        opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0 };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
     return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
-      runs: l && l.TIER1_RUNS || 0, chestMinutes: l && l.RETURN_MIN || null, off: !ok };
+      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok };
   }
-  /* Staff start a place's rest, or open it, at once. Returns its name, or throws with the reason in words. */
-  function staffTurn(key, open) {
-    var place = Object.prototype.hasOwnProperty.call(placeOfRoom, key) ? placeOfRoom[key] : null;
+  function targetOf(key) {
     if (!ok) throw new Error('Dungeons do not rest on this server now.');
-    if (!place || place.key !== key || place.plain) throw new Error('That dungeon is not on the list.');
-    if (builtRuns(place)) throw new Error('A built dungeon runs there and keeps its own cooldown.');
-    var s = stateOf(place), name = (place.words || wordsOf(place)).name || 'The dungeon';
-    if (s.active === open) throw new Error(name + (open ? ' is open already.' : ' is on its cooldown already.'));
-    if (open) wake(place, Date.now()); else rest(place, Date.now(), 'staff started its cooldown');
+    var t = targets().filter(function (x) { return x.key === key; })[0];
+    if (!t) throw new Error('That dungeon is not on the list.');
+    return t;
+  }
+  /* Closes one, whoever is inside, for ms (a rest when it is not said) or a built one's own cooldown. False when nothing of it could be closed: a built dungeon that lets nobody in as it is. */
+  function close(t, now, why, ms) {
+    var d = g.__thornswoodDungeons, ends = 0;
+    t.built.forEach(function (b) { ends = Math.max(ends, d.staffClose(b.id, now)); });
+    if (t.place && stateOf(t.place).active) rest(t.place, now, why, ends ? ends - now : ms);
+    return !t.built.length || ends > 0;
+  }
+  function open(t, now) {
+    if (t.place && !stateOf(t.place).active) wake(t.place, now);
+    if (t.place) { stateOf(t.place).held = now + SETTINGS.activeMs; save(now); }
+    t.built.forEach(function (b) { g.__thornswoodDungeons.staffOpen(b.id, now); });
+  }
+  /* Staff close one, or open it, at once; opening ends a shut down. Returns its name, or throws with the reason in words. */
+  function staffTurn(key, opens) {
+    var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
+    if (opens) {
+      if (isOpen(t) && !isOff(key)) throw new Error(name + ' is open already.');
+      delete shut[key];
+      if (allShut) allShut.open[key] = true;
+      open(t, now);
+      save(now);
+      return name;
+    }
+    if (isOff(key)) throw new Error(name + ' is shut down already.');
+    if (!isOpen(t)) throw new Error(name + ' is on its cooldown already.');
+    if (!close(t, now, 'staff closed it')) throw new Error(name + ' lets nobody in as it is. Look at it in the Dungeon Builder.');
     return name;
+  }
+  /* Staff shut one down: closed until staffTurn opens it. */
+  function staffShut(key) {
+    var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
+    if (isOff(key)) throw new Error(name + ' is shut down already.');
+    if (isOpen(t)) close(t, now, 'staff shut it down');
+    shut[key] = true;
+    save(now);
+    dlog(key, 'is shut down until staff open it');
+    var l = g.__thornswoodLegends;
+    if (l && l.fillSlots) l.fillSlots();
+    return name;
+  }
+  /*
+    Staff open or close every one of them. What it means for the clocks is set
+    at once: what is closed stays so for a whole rest, so no turn fills the
+    places that were just emptied, and what is open keeps its hour before the
+    turns bring the number back, each then at its own point of the clock. The
+    places themselves follow, some at a time. Returns what happens, in words.
+  */
+  function findAll() {
+    if (!ok) throw new Error('Dungeons do not rest on this server now.');
+    if (!toFind) toFind = tieredRooms();
+    while (toFind.length) placeFor(toFind.pop());
+    return targets();
+  }
+  // What is left to do of it, one by one: { key, to: 'open', 'closed' or 'shut' }.
+  var orders = [], working = false;
+  /* A new order for all of them takes the place of the one before it, but what is shut down is closed whatever comes after. */
+  function giveOrder(to, turn) {
+    orders = orders.filter(function (o) { return o.to === 'shut'; }).concat(turn.map(function (t) { return { key: t.key, to: to }; }));
+    if (!working) carryOut();
+  }
+  function staffAll(opens) {
+    var all = findAll(), now = Date.now(), off = all.filter(function (t) { return isOff(t.key); }).length;
+    var turn = all.filter(function (t) { return !isOff(t.key) && isOpen(t) !== opens; });
+    if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') + (opens && off ? ', apart from ' + off + ' shut down.' : '.'));
+    all.forEach(function (t) {
+      if (!t.place || isOff(t.key)) return;
+      var s = stateOf(t.place);
+      if (opens && s.active) { s.held = now + SETTINGS.activeMs; s.left = SETTINGS.activeMs + pointOf(t.place); }
+      if (!opens && !s.active) s.until = Math.max(s.until, now + SETTINGS.restMs);
+    });
+    save(now);
+    giveOrder(opens ? 'open' : 'closed', turn);
+    var many = turn.length + (turn.length === 1 ? ' dungeon is ' : ' dungeons are ');
+    return many + (opens ? 'opening.' : 'closing.') + (opens && off ? ' ' + off + (off === 1 ? ' stays' : ' stay') + ' shut down.' : '') +
+      (opens ? ' In ' + SETTINGS.activeMs / 60000 + ' minutes the turns bring it back to ' + SETTINGS.activeAtOnce + '.'
+        : ' They open again by their turns, from ' + SETTINGS.restMs / 60000 + ' minutes on.');
+  }
+  /*
+    Staff shut every one down, or end that. What was open is closed with no
+    rest to wait for, so once it ends the turns open the number again at once,
+    and a built one opens after its own cooldown. Returns what happens, in words.
+  */
+  function staffShutAll(on) {
+    var all = findAll(), now = Date.now(), alone = all.filter(function (t) { return shut[t.key]; }).length;
+    var stay = alone ? ' ' + alone + (alone === 1 ? ' that was shut down by itself stays' : ' that were shut down by themselves stay') + ' shut down' : '';
+    var l = g.__thornswoodLegends, many = all.length - alone;
+    if (!on) {
+      if (!allShut) throw new Error('Shut Down All is not on.');
+      allShut = null;
+      orders = orders.filter(function (o) { return o.to !== 'shut'; });
+      save(now);
+      if (l && l.fillSlots) l.fillSlots();
+      dlog('staff ended the shut down of every one');
+      return 'Reopened: ' + many + (many === 1 ? ' dungeon takes its' : ' dungeons take their') + ' turns again.' + (stay ? stay + '.' : '');
+    }
+    if (allShut) throw new Error('Every dungeon is shut down already. Reopen All ends that.');
+    if (!many) throw new Error('Every dungeon is shut down already, each by itself.');
+    var turn = all.filter(function (t) { return !shut[t.key] && isOpen(t); });
+    allShut = { open: {} };
+    save(now);
+    dlog('every one is shut down until staff reopen them');
+    giveOrder('shut', turn);
+    return many + (many === 1 ? ' dungeon is' : ' dungeons are') + ' shut down until Reopen All.' + (stay ? stay + ' after that.' : '');
+  }
+  function carryOut() {
+    working = false;
+    if (!ok || !orders.length) return;
+    var now = Date.now(), some = {};
+    orders.splice(0, TURNS_PER_TICK).forEach(function (o) { some[o.key] = o.to; });
+    targets().forEach(function (t) {
+      var to = some[t.key];
+      // A built one that is shut down says it is closed before its run is, so that is not asked of it.
+      if (!to || isOff(t.key) !== (to === 'shut') || to !== 'shut' && isOpen(t) === (to === 'open')) return;
+      try {
+        if (to !== 'open') { close(t, now, to === 'shut' ? 'staff shut every one down' : 'staff closed all', to === 'shut' ? 0 : undefined); return; }
+        open(t, now);
+        if (t.place) stateOf(t.place).left = SETTINGS.activeMs + pointOf(t.place);
+      } catch (e) { dlog('could not turn', t.key, to + ':', String(e && e.message || e)); }
+    });
+    save(now);
+    if (orders.length) { working = true; setTimeout(carryOut, ORDER_MS); }
   }
 
   if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
@@ -58696,10 +58966,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
-    staffRows: staffRows, staffTurn: staffTurn, SETTINGS: SETTINGS, MARK: MARK,
-    shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
+    isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
+    staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
+    staffShutAll: staffShutAll, SETTINGS: SETTINGS, MARK: MARK,
+    shutdown: function () { ok = false; orders = []; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
   };
 })();
 // ==== end thornswood dungeon rest ====
@@ -59545,10 +59817,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         point a section, joined to the one before it, so the spawn order
         and the "nearby sections" prefetch read the walk).
     validation.ts                    the session, its 15-minute limit, its
-        progress and the layout proof hash, ported. The geometry probe is
-        the engine work below; until then a point counts as checked when
-        the builder stands on it again during the walk, which is ground a
-        body reached.
+        progress and the layout proof hash, ported. Each point and chest
+        near the builder is put to the game in a dungeonProbeChallenge, six
+        at a time, and the game's dungeonValidationService (the fork's
+        client) answers for it in ownerPanelDungeonProbeResult: an enemy
+        point has room when Skyrim Platform's checkDungeonGeometry finds
+        floor, support and headroom for the monster that waits there
+        (MONSTERS' sizes), and a chest when somebody can stand at one of
+        its sides. A point with no room is left out of the dungeon and the
+        panel says why. These two packets are the only ones the block uses:
+        the panel and the zone title go to the page as owner-only
+        properties.
     vanilla.ts                       ported: placed enemies of the world
         near a point, found on the walk, are switched off while the dungeon
         runs and back on when it stops, each with a marker saying whose.
@@ -59584,8 +59863,6 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     mp.getPersistenceCapabilities and durable fences: not in the fork; the
         file and the changeforms are written apart, and every reward step
         is idempotent by its marker so a restart between them repeats it.
-    sp.checkDungeonGeometry    Skyrim Platform's floor and ceiling probe
-        (DungeonGeometryApi). Until then the walked check above.
 
   The lines (sent by the panel, never typed, except /dungeons alone, which
   opens it):
@@ -59625,8 +59902,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var MAX_POINTS = 64;          // a built dungeon's enemy points
   var MAX_CHESTS = 24;
   var POINT_RADIUS = 512;       // a point's section
-  var WALK_REACH = 160;         // standing on a point again, on the walk
-  var CHEST_REACH = 300;
+  var PROBE_REACH = 3072;       // a point this near the builder is put to the game
+  var MOVED = 256;              // how far they go before a point not loaded is asked again
   var PROBE_BATCH = 6;
   var VALIDATION_MS = 15 * 60 * 1000;
   var DEFAULT_MAX_ALIVE = 24;
@@ -59643,18 +59920,27 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     skeleton_swordsman have no separate records there, so the undead pool
     takes Draugr, Restless Draugr and Skeleton; draugr_boss is the Draugr
     Overlord.
+
+    radius and height are the room each one takes up, in game units: the BBX
+    box of its skeleton.nif, which the game sizes a creature by, as
+    scripts/dev/List-ModelNodes.py prints it (read 28 Dec 2026 from the game
+    with the mod collection in it). radius is the longer of the box's two
+    half sides, since a creature turns; both are times the race's height and
+    rounded up. A record that is a list has the biggest of what it gives:
+    the large frostbite spider (1.2 times), a draugr woman, a dragon priest
+    for the Overlord's height.
   */
   var MONSTERS = {
-    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 64 },
-    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 48 },
-    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 80 },
-    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 48 },
-    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 48 },
-    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 48 },
-    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 56 },
-    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 48 },
-    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 64 },
-    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 128 }
+    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 98, height: 129 },
+    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 63, height: 57 },
+    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 40, height: 128 },
+    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 35, height: 150 },
+    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 45, height: 60 },
+    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 40, height: 128 },
+    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 64, height: 224 }
   };
   var DEFAULT_POOLS = {
     dwemer: ['dwarven_spider', 'dwarven_sphere', 'dwarven_centurion'],
@@ -59684,8 +59970,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var ENGINE = {
     reward: function () { return hasNative('configureDungeonReward'); },
     combat: function () { return hasNative('setNpcCombatStats'); },
-    fences: function () { return hasNative('getPersistenceCapabilities'); },
-    geometry: function () { return false; } // sp.checkDungeonGeometry is a client native; see the header
+    fences: function () { return hasNative('getPersistenceCapabilities'); }
+    // sp.checkDungeonGeometry is a client native, so it is not in this list:
+    // a game without it says so in its answer, which stops the walk.
   };
 
   if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { try { log('[dungeons] the last load did not stop cleanly:', e); } catch (eLog) { /* no log to say it in */ } } }
@@ -60168,6 +60455,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function runsOf(id) {
     return Array.from(engine.runs.values()).filter(function (r) { return r.dungeonId === id || r.definition.copyOf === id; });
   }
+  /* A dungeon's rooms, by their lower-case cells. */
+  function roomsOf(def) { return uniq(def.segments.filter(function (s) { return s.interior !== false; }).map(function (s) { return lower(s.cell); })); }
+  /* Whether staff shut it down (dungeon-rest.ts): nothing but staff opens it. */
+  function shutByStaff(def) {
+    var resting = g.__thornswoodDungeonRest;
+    return !!(resting && resting.builtShut && resting.builtShut(def.copyOf || def.id, roomsOf(def)));
+  }
   /* The run staff fill and clear act on: a dungeon's one tier's, else its lowest. */
   function staffRunOf(d) { var t = entryTiers(d); return engine.runs.get(runKey(d, t.length === 1 ? t[0] : baseTier(d))); }
   function copyRefs() {
@@ -60385,7 +60679,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var req = d.slots.filter(function (s) { return s.required; });
     return { dungeonId: d.id, name: d.name, tier: d.tier,
       defeated: run ? req.filter(function (s) { return run.slots[s.id].status === 'defeated'; }).length : 0,
-      total: req.length, cooldownEndsAt: run ? run.cooldownEndsAt : 0, status: run ? run.status : 'ready' };
+      total: req.length, cooldownEndsAt: run && !shutByStaff(d) ? run.cooldownEndsAt : 0, status: run ? run.status : 'ready' };
   };
   Engine.prototype.assertGeneration = function (gen) { if (gen !== this.generation) { throw new Error('Dungeon generation changed'); } };
   Engine.prototype.save = function (run) {
@@ -60400,7 +60694,43 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     });
     this.assertGeneration(gen);
   };
-  Engine.prototype.create = function (d, now) {
+  /* When a run that closes now opens again: its own cooldown, the same one for the same run. */
+  function cooldownEnd(run, now) {
+    var rnd = seededRandom(run.id + ':cooldown');
+    return now + 1000 * (run.definition.cooldownMinSeconds +
+      Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+  }
+  /* Takes away what a closed or suspended run still has standing. True when there was any. */
+  Engine.prototype.clearAway = function (run) {
+    var self = this, any = false;
+    Object.keys(run.slots).forEach(function (slotId) {
+      var st = run.slots[slotId], who = { runId: run.id, slotId: slotId };
+      if (st.status !== 'suspended' || !st.actorId || !st.instance) { return; }
+      if (self.spawner.inspect(st.actorId, st.instance, who) && self.spawner.destroy(st.actorId, st.instance, who) === false) { throw Error('Dungeon suspension could not finish'); }
+      delete st.actorId; delete st.instance; any = true;
+    });
+    return any;
+  };
+  /*
+    Staff close a run, or a dungeon nobody is in (run made here, closed from
+    the start): its enemies go, its chests are emptied and shut, and it is on
+    its cooldown, whoever is inside.
+  */
+  Engine.prototype.close = function (run, now) {
+    var before = clone(run), self = this;
+    suppress(run.definition);
+    Object.keys(run.slots).forEach(function (k) { if (run.slots[k].status === 'alive') { run.slots[k].status = 'suspended'; } });
+    run.grants = []; delete run.staffFillUntil; delete run.openNow; delete run.resetPreparedChestCount;
+    run.status = 'cooldown'; run.cooldownEndsAt = cooldownEnd(run, now);
+    try { this.save(run); } catch (e) {
+      Object.keys(run).forEach(function (k) { delete run[k]; });
+      Object.assign(run, before);
+      throw e;
+    }
+    for (var done = 0; done < run.definition.chests.length;) { done = prepareChests(run.definition, run.id + ':closed', done); }
+    if (self.clearAway(run)) { this.save(run); }
+  };
+  Engine.prototype.create = function (d, now, closed) {
     var slots = {};
     d.slots.forEach(function (s) { slots[s.id] = { status: 'unspawned', healthRatio: 1, tier: d.tier, stats: resolveCombat(d, s.monsterKey, s.role) }; });
     var run = { version: 1, id: newId(), dungeonId: d.id, revision: 0, definition: clone(d), status: 'active', slots: slots,
@@ -60408,7 +60738,14 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     run.containerLoot = containerLootFor(d);
     assertLootCapacity(d, run.containerLoot);
     this.runs.set(d.id, run); this.rebuildIndex();
+    if (closed) {
+      try { this.close(run, now); } catch (eC) { if (run.revision === 0) { this.runs.delete(d.id); this.rebuildIndex(); } throw eC; }
+      return run;
+    }
     try { this.save(run); } catch (e) { run.error = String(e && e.message || e); if (run.revision === 0) { run.status = 'faulted'; } throw e; }
+    // The place opens: what its chests paid before is behind them (dungeon-loot.ts).
+    var loot = g.__thornswoodDungeonLoot, rooms = {};
+    if (loot && loot.opened) { d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; }); loot.opened(rooms); }
     return run;
   };
   Engine.prototype.retireFaultedRun = function (id) {
@@ -60445,7 +60782,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         self.assertGeneration(gen);
         var d = self.definitions.get(id);
         // Somebody walking in starts the run of the rooms they are in: the place's own rooms hold its lowest tier.
-        if (!self.runs.has(id) && d && d.enabled && entryTiers(d).indexOf(baseTier(d)) >= 0) {
+        if (!self.runs.has(id) && d && d.enabled && !shutByStaff(d) && entryTiers(d).indexOf(baseTier(d)) >= 0) {
           try { assertMonsterPolicy(d); self.create(inRooms(d, baseTier(d)), now); } catch (e) { self.report(e, id); }
         }
       });
@@ -60461,13 +60798,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
           assertSources(run.definition, true);
           assertMonsterPolicy(run.definition);
           if (run.status === 'cooldown') {
-            if (now >= run.cooldownEndsAt && !occupants.length) {
+            if (this.clearAway(run)) { this.save(run); }
+            // Opened by staff, it opens with people inside too, as any dungeon does.
+            if (now >= run.cooldownEndsAt && (!occupants.length || run.openNow) && !shutByStaff(run.definition)) {
               var done = prepareChests(run.definition, run.id + ':expired', run.resetPreparedChestCount || 0);
               if (done < run.definition.chests.length) { run.resetPreparedChestCount = done; this.save(run); continue; }
               restore(run.definition);
               this.runs.delete(id); this.rebuildIndex();
               try { persist(); } catch (eP) { this.runs.set(id, run); this.rebuildIndex(); throw eP; }
               this.lastCheckpoint.delete(run.id);
+              var resting = g.__thornswoodDungeonRest;
+              if (resting && resting.builtOpened) { resting.builtOpened(roomsOf(run.definition)); }
             }
             continue;
           }
@@ -60477,14 +60818,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             if (prepared < run.definition.chests.length) { run.preparedChestCount = prepared; this.save(run); continue; }
             run.chestsPrepared = true; this.save(run);
           }
-          var changed = false, healthChanged = false;
+          var changed = this.clearAway(run), healthChanged = false;
           Object.keys(run.slots).forEach(function (slotId) {
             var st = run.slots[slotId];
-            if(st.status==='suspended'&&st.actorId&&st.instance){
-              var pending={runId:run.id,slotId:slotId},existing=self.spawner.inspect(st.actorId,st.instance,pending);
-              if(existing&&self.spawner.destroy(st.actorId,st.instance,pending)===false)throw Error('Dungeon suspension could not finish');
-              delete st.actorId;delete st.instance;changed=true;
-            }
             if (st.status !== 'alive') { return; }
             var a = self.spawner.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId });
             if ((a && a.dead) || deaths.has(st.actorId + '|' + st.instance)) { st.status = 'defeated'; st.healthRatio = 0; changed = true; }
@@ -60517,9 +60853,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             // Keep cleared rewards open until their actual inventories are empty.
             var empty = run.grants.every(grantEmpty);
             if (!empty) { continue; }
-            var rnd = seededRandom(run.id + ':cooldown');
-            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
-              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+            run.cooldownEndsAt = cooldownEnd(run, now);
             run.status = 'cooldown'; this.save(run);
             dlog(run.definition.name, 'cleared; reopens', new Date(run.cooldownEndsAt).toISOString());
             continue;
@@ -60608,32 +60942,105 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // ------------------------------------------------------------ the walk (validation.ts) --
   var walks = g.__thornswoodDungeonWalks || new Map();
   g.__thornswoodDungeonWalks = walks;
+  /* Why the game refused a point or a chest (checkDungeonGeometry and the
+     client's dungeonValidationService), in the panel's words. */
+  var NO_ROOM = {
+    no_stable_ground: 'there is no level floor under it',
+    insufficient_ground_support: 'the floor is not wide enough for it',
+    insufficient_headroom: 'the ceiling is too low for it',
+    blocked_body_space: 'a wall or a thing is in its way',
+    owned_or_quest_chest: 'it belongs to somebody, or to a quest',
+    no_clear_chest_approach: 'there is no room to stand beside it',
+    chest_gone: 'it is not in the world any more'
+  };
+  var GROUND_REACH = 64;        // checkDungeonGeometry looks this far up and down for the floor
   function Walk(pid, actorId, d, now) {
     this.pid = pid; this.actorId = actorId; this.definition = clone(d); this.startedAt = now;
-    this.tasks = []; this.results = {}; this.status = 'checking';
-    this.message = 'Walk through the dungeon: stand on each enemy point and beside each chest. It is checked as you go.';
+    this.tasks = []; this.results = {}; this.rejected = {}; this.status = 'checking';
+    this.message = 'Walk through the dungeon. The game checks each enemy point and chest as you come near it.';
     if (d.enabled || !d.slots.length || !d.chests.length) { throw new Error('A walk needs a dungeon that is off, with enemy points and a chest'); }
     var self = this;
-    d.slots.forEach(function (s) { self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos }); });
-    d.chests.forEach(function (c) { self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos }); });
+    // The monster of a point is settled when its pool is (applyPool), and a
+    // new pool needs a new walk, so each point needs the room of its own.
+    d.slots.forEach(function (s) {
+      var m = MONSTERS[s.monsterKey];
+      self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos, radius: m.radius, height: m.height, what: s.id + ' (' + m.name + ')' });
+    });
+    // A chest's own size is not asked about: the client checks for a person beside it.
+    d.chests.forEach(function (c) {
+      self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos, radius: 32, height: 128, ref: idOfDesc(c.id), what: 'Chest ' + c.id });
+    });
     this.actors = {};
+    // The challenge the game has not answered yet, and where the builder
+    // stood when a point came back not loaded: it is asked again once they
+    // have moved, not over and over from the same spot.
+    this.asked = null; this.seq = 0; this.unloadedAt = {};
   }
+  Walk.prototype.done = function (id) { return own(this.results, id) || own(this.rejected, id); };
+  Walk.prototype.settle = function () {
+    var self = this;
+    if (this.tasks.some(function (t) { return !self.done(t.id); })) { return; }
+    var left = Object.keys(this.rejected).length;
+    this.status = 'complete';
+    this.message = left ? 'The walk is done. ' + left + (left === 1 ? ' has no room and is' : ' have no room and are') + ' left out. Leave the dungeon, then turn it on.'
+      : 'The walk is done. Leave the dungeon, then turn it on.';
+  };
+  /* The game's answer to the challenge in flight (ownerPanelDungeonProbeResult). */
+  Walk.prototype.answer = function (token, results, error) {
+    var asked = this.asked;
+    if (this.status !== 'checking' || !asked || token !== asked.token) { return; }
+    this.asked = null;
+    if (error) { this.fail('The game could not check the points: ' + String(error).slice(0, 200)); return; }
+    var self = this;
+    results.forEach(function (r) {
+      if (!r || typeof r.id !== 'string' || asked.ids.indexOf(r.id) < 0 || self.done(r.id)) { return; }
+      var task = self.tasks.filter(function (t) { return t.id === r.id; })[0];
+      var reason = text(r.reason, 80) ? r.reason : 'blocked';
+      if (r.status === 'valid' && task.kind === 'chest') {
+        self.results[r.id] = { status: 'valid', reason: reason };
+      } else if (r.status === 'valid' && typeof r.groundZ === 'number' && Math.abs(r.groundZ - task.pos[2]) <= GROUND_REACH) {
+        self.results[r.id] = { status: 'valid', reason: reason, groundZ: r.groundZ };
+      } else if (r.status === 'valid') {
+        // A floor the check could not have found is no floor.
+        self.rejected[r.id] = 'no_stable_ground';
+      } else if (r.status === 'blocked') {
+        self.rejected[r.id] = reason;
+      } else if (r.status === 'unloaded') {
+        self.unloadedAt[r.id] = { cell: asked.cell, pos: asked.pos };
+      }
+    });
+    this.settle();
+  };
   Walk.prototype.cancel = function (msg) { this.status = 'cancelled'; this.message = msg || 'The walk stopped.'; };
   Walk.prototype.fail = function (msg) { this.status = 'failed'; this.message = msg; };
-  /* One step: whatever is within reach of where the builder stands now. */
+  /* One step: the points near where the builder stands now go to the game,
+     one challenge at a time. */
   Walk.prototype.step = function (cell, pos, now) {
     if (this.status !== 'checking') { return; }
     if (now - this.startedAt > VALIDATION_MS) { this.fail('The walk took longer than 15 minutes. Start it again to check what is left.'); return; }
-    var self = this, n = 0;
-    this.tasks.forEach(function (t) {
-      if (own(self.results, t.id) || t.cell !== cell || n >= PROBE_BATCH) { return; }
-      var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1], dz = Math.abs(t.pos[2] - pos[2]);
-      var reach = t.kind === 'slot' ? WALK_REACH : CHEST_REACH;
-      if (dx * dx + dy * dy <= reach * reach && dz <= 128) {
-        self.results[t.id] = { status: 'valid', reason: t.kind === 'slot' ? 'stood_on' : 'reached_chest', groundZ: t.kind === 'slot' ? pos[2] : undefined };
-        n++;
+    var self = this;
+    if (!this.asked) {
+      var probes = [], ids = [];
+      this.tasks.forEach(function (t) {
+        if (self.done(t.id) || t.cell !== cell || probes.length >= PROBE_BATCH) { return; }
+        var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1];
+        if (dx * dx + dy * dy > PROBE_REACH * PROBE_REACH) { return; }
+        var was = self.unloadedAt[t.id];
+        if (was && was.cell === cell && dist2(was.pos, pos) < MOVED * MOVED) { return; }
+        if (t.kind === 'chest' && !t.ref) { self.rejected[t.id] = 'chest_gone'; return; }
+        var p = { id: t.id, kind: t.kind, cell: t.cell, pos: t.pos.slice(), radius: t.radius, height: t.height };
+        if (t.kind === 'chest') { p.referenceId = t.ref; }
+        probes.push(p); ids.push(t.id);
+      });
+      var cellId = idOfDesc(cell);
+      if (probes.length && cellId > 0) {
+        this.asked = { token: 'walk-' + this.startedAt.toString(36) + '-' + (++this.seq), cell: cell, pos: pos.slice(), ids: ids };
+        if (!askGame(this.actorId, { customPacketType: 'dungeonProbeChallenge', token: this.asked.token, cellId: cellId, probes: probes })) {
+          this.fail('The game could not be asked to check the points. Start the walk again.');
+          return;
+        }
       }
-    });
+    }
     // The world's own enemies near a point, found while walking (vanilla.ts).
     try {
       var near = mp.getNeighborsByPosition(cell, pos) || [];
@@ -60651,17 +61058,18 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         if (a.id) { self.actors[id] = a; }
       }
     } catch (e4) { /* no neighbours to read: nothing of the world's is switched off */ }
-    if (Object.keys(this.results).length === this.tasks.length) {
-      this.status = 'complete';
-      this.message = 'The walk is done. Leave the dungeon, then turn it on.';
-    }
+    this.settle();
   };
   Walk.prototype.progress = function () {
     var self = this;
-    var checked = Object.keys(this.results).length;
-    return { status: this.status, checked: checked, total: this.tasks.length, accepted: checked, rejected: 0,
-      remainingCells: uniq(this.tasks.filter(function (t) { return !own(self.results, t.id); }).map(function (t) { return t.cell; })).slice(0, 32),
-      remaining: this.tasks.filter(function (t) { return !own(self.results, t.id); }).slice(0, 12).map(function (t) { return t.id; }),
+    var accepted = Object.keys(this.results).length, rejected = Object.keys(this.rejected).length;
+    var left = this.tasks.filter(function (t) { return !self.done(t.id); });
+    return { status: this.status, checked: accepted + rejected, total: this.tasks.length, accepted: accepted, rejected: rejected,
+      remainingCells: uniq(left.map(function (t) { return t.cell; })).slice(0, 32),
+      remaining: left.slice(0, 12).map(function (t) { return t.id; }),
+      noRoom: this.tasks.filter(function (t) { return own(self.rejected, t.id); }).map(function (t) {
+        return { what: t.what, why: own(NO_ROOM, self.rejected[t.id]) ? NO_ROOM[self.rejected[t.id]] : 'the game refused it: ' + self.rejected[t.id] };
+      }),
       message: this.message };
   };
   Walk.prototype.finish = function (now) {
@@ -60677,7 +61085,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     next.verified = true; next.enabled = false; next.revision++;
     next.warnings = next.warnings.filter(function (w) { return w !== 'native_geometry_validation_required'; });
     next.validation = { version: 2, sourceHash: next.sourceHash, layoutHash: layoutHash(next), checkedAt: now, checkedBy: this.pid,
-      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: 0, geometry: ENGINE.geometry() ? 'probe' : 'walked' };
+      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: Object.keys(this.rejected).length, geometry: 'probe' };
     validateDefinition(next);
     return next;
   };
@@ -60755,6 +61163,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       checkRevision(d,revision);
       if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
       if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
+      if(shutByStaff(d))throw Error('The dungeon is shut down. Open it first');
       assertSources(run?run.definition:d);
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
@@ -60781,6 +61190,55 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         delete st.actorId;delete st.instance;engine.save(run);count++;
       });
       return 'Suspended '+count+' dungeon enemies. Their defeat progress and rewards were preserved.';
+    });
+  }
+  /*
+    CLOSED AND OPENED BY STAFF, from the page of every dungeon (Staff, Content,
+    Dungeons, by dungeon-rest.ts, which keeps what is shut down). A dungeon is
+    closed when each of its tiers is on its cooldown, and tiers with rooms of
+    their own are closed and opened together.
+  */
+  function tierRuns(d) {
+    var keys = uniq(entryTiers(d).map(function (t) { return runKey(d, t); }).concat(runsOf(d.id).map(function (r) { return r.dungeonId; })));
+    return keys.map(function (k) { return engine.runs.get(k) || null; });
+  }
+  function staffBuilt() {
+    if (store.error) { return []; }
+    return Array.from(engine.definitions.values()).filter(function (d) { return d.enabled && entryTiers(d).length > 0; }).map(function (d) {
+      var runs = tierRuns(d), off = shutByStaff(d);
+      var closed = off || runs.length > 0 && runs.every(function (r) { return !!r && r.status === 'cooldown'; });
+      return { id: d.id, name: d.name, rooms: roomsOf(d), tiers: entryTiers(d), closed: closed,
+        until: closed && !off ? Math.min.apply(null, runs.map(function (r) { return r.cooldownEndsAt; })) : 0 };
+    });
+  }
+  /* Closes every tier. Returns when the last of them opens again, or 0 when there was nothing to close: a failed run, or a dungeon that needs a new walk, lets nobody in as it is. */
+  function staffClose(id, now) {
+    return mutate(function () {
+      var d = definitionOf(id), ends = 0;
+      if (engine.recovering || !engine.spawner) { throw new Error('The dungeons are still starting. Try again in a moment.'); }
+      runsOf(id).forEach(function (run) {
+        if (run.status === 'faulted') { return; }
+        if (run.status !== 'cooldown') { engine.close(run, now); }
+        ends = Math.max(ends, run.cooldownEndsAt);
+      });
+      uniq(entryTiers(d).map(function (t) { return runKey(d, t); })).forEach(function (key) {
+        if (engine.runs.has(key)) { return; }
+        try { assertSources(d); } catch (e) { dlog(d.name, 'lets nobody in as it is:', String(e && e.message || e)); return; }
+        var tier = entryTiers(d).filter(function (t) { return runKey(d, t) === key; });
+        ends = Math.max(ends, engine.create(inRooms(d, tier.indexOf(d.tier) >= 0 ? d.tier : tier[0]), now, true).cooldownEndsAt);
+      });
+      return ends;
+    });
+  }
+  /* Ends the cooldown of every tier, so the next pass opens it, with people inside too. */
+  function staffOpen(id, now) {
+    return mutate(function () {
+      runsOf(definitionOf(id).id).forEach(function (run) {
+        if (run.status !== 'cooldown') { return; }
+        var ends = run.cooldownEndsAt;
+        run.cooldownEndsAt = Math.min(ends, now); run.openNow = true;
+        try { engine.save(run); } catch (e) { run.cooldownEndsAt = ends; delete run.openNow; throw e; }
+      });
     });
   }
   function where(actorId) {
@@ -61022,6 +61480,28 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return w;
     });
   }
+  /* A walk's challenge goes to the builder's own game, whose
+     dungeonValidationService answers it with ownerPanelDungeonProbeResult. */
+  function askGame(actorId, packet) {
+    try {
+      var userId = mp.getUserByActor(actorId);
+      if (typeof userId !== 'number' || !mp.isConnected(userId)) { return false; }
+      mp.sendCustomPacket(userId, JSON.stringify(packet));
+      return true;
+    } catch (e) {
+      dlog('could not ask the game of', actorId, 'to check a walk:', String(e && e.message || e));
+      return false;
+    }
+  }
+  var packets = g.__thornswoodCustomPackets = g.__thornswoodCustomPackets || {};
+  packets.ownerPanelDungeonProbeResult = function (userId, type, content) {
+    var actorId = 0;
+    try { actorId = mp.getUserActor(userId) || 0; } catch (e) { actorId = 0; }
+    var w = actorId ? walks.get(profileOf(actorId)) : null;
+    if (!w || w.actorId !== actorId || !content || typeof content.token !== 'string') { return; }
+    w.answer(content.token, Array.isArray(content.results) ? content.results.slice(0, PROBE_BATCH) : [],
+      typeof content.error === 'string' ? content.error : '');
+  };
   function pumpWalks(now) {
     walks.forEach(function (w, pid) {
       var actorId = 0;
@@ -61344,7 +61824,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       monsterChoices: Object.keys(MONSTERS).filter(function (k) { return monsterAllowed(k, 'dwarven_ruin'); })
         .map(function (k) { return { key: k, name: MONSTERS[k].name, dwarvenOnly: !monsterAllowed(k, 'cave') }; }),
       settings: Object.keys(SETTINGS).map(function (k) { var s = SETTINGS[k]; return { key: k, label: s.label, min: s.min, max: s.max, integer: s.integer }; }),
-      engine: { reward: ENGINE.reward(), combat: ENGINE.combat(), geometry: ENGINE.geometry() },
+      engine: { reward: ENGINE.reward(), combat: ENGINE.combat() },
       max: { own: MAX_OWN, points: MAX_POINTS, chests: MAX_CHESTS } };
   }
   function showTo(actorId, pid, said, ok) {
@@ -61494,7 +61974,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
-    if (loot && loot.showGlow) loot.showGlow(players, now);
+    if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -61520,7 +62000,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
   function selectEntryTier(cell,tier) {
     var def=entryDefinition(cell);
-    if(!def||store.error)return null;
+    if(!def||store.error||shutByStaff(def))return null;
     // Each tier of a place with copies is its own run; anywhere else the one run is the tier.
     var run=engine.runs.get(runKey(def,tier));
     if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
@@ -61533,20 +62013,21 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     entryState: function (cell) {
       var def=entryDefinition(cell);
       if (!def) return null;
-      var run = engine.runs.get(def.id);
+      var run = engine.runs.get(def.id), off = shutByStaff(def);
+      var stands = function (r) { return { runId: r && r.id, status: off ? 'cooldown' : r.status, cooldownEndsAt: off ? 0 : r.cooldownEndsAt }; };
       if (!tierPlaceOf(def)) {
-        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, shut: off, status: off ? 'cooldown' : run ? run.status : 'ready', cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
       }
       // A place with copies offers every tier at once; each tier's run, if it has one, says how that tier stands.
       var tiers = entryTiers(def), runs = {};
       tiers.forEach(function (t) {
         var r = engine.runs.get(runKey(def, t));
-        if (r) { runs[t] = { runId: r.id, status: r.status, cooldownEndsAt: r.cooldownEndsAt }; }
+        if (r || off) { runs[t] = stands(r); }
       });
-      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], status: run ? run.status : 'ready',
-        cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], shut: off, status: off ? 'cooldown' : run ? run.status : 'ready',
+        cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
     },
-    selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    staffBuilt:staffBuilt,staffClose:staffClose,staffOpen:staffOpen,selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,
@@ -61562,7 +62043,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   };
   dlog('ready:', engine.definitions.size, 'dungeons,', engine.enabledCount, 'on,', engine.runs.size, 'runs' +
        (store.error ? '; off: ' + store.error : '') +
-       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
+       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences());
 })();
 // ==== end thornswood dungeons ====
 // ==== thornswood legends ====
@@ -61875,18 +62356,29 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
 
   /*
+    Whether staff shut its dungeon down (dungeon-rest.ts). It takes no slot
+    then: an open one gives its slot to the next in the line, and one that
+    waits is passed over. Opened again, it is open beside the others, and the
+    next clear opens nothing while there are ten without it.
+  */
+  function shutDown(name) {
+    var rest = g.__thornswoodDungeonRest;
+    return !!(rest && rest.isShut && Object.keys(PLACES[name].rooms).some(function (room) { return rest.isShut(room); }));
+  }
+
+  /*
     Opens the next places in the line into the free slots of next, at now.
     Answers the names it opened.
   */
   function fillOpen(next, now) {
     var open = 0, i;
     for (i = 0; i < LINE.length; i++) {
-      if (next.opened[LINE[i]] && !next.cleared[LINE[i]]) { open++; }
+      if (next.opened[LINE[i]] && !next.cleared[LINE[i]] && !shutDown(LINE[i])) { open++; }
     }
     var added = [];
     for (i = 0; i < LINE.length && open < LEGEND_OPEN; i++) {
       var name = LINE[i];
-      if (next.opened[name] || next.cleared[name]) { continue; }
+      if (next.opened[name] || next.cleared[name] || shutDown(name)) { continue; }
       next.opened[name] = { at: now };
       next.timeline.push({ at: now, what: 'opened', place: name, hold: PLACES[name].hold });
       added.push(name);
@@ -61908,6 +62400,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function openedLine(names) {
     return names.map(function (n) { return n + (PLACES[n].hold ? ' in ' + PLACES[n].hold : ''); })
       .join(', ') + (names.length === 1 ? ' has' : ' have') + ' opened as ' + (names.length === 1 ? 'a Legend.' : 'Legends.');
+  }
+
+  /* Staff shut a dungeon down (dungeon-rest.ts): the slots that frees go to the next in the line. */
+  function fillSlots() {
+    if (!readable) { return; }
+    var next = JSON.parse(JSON.stringify(record)), opened = fillOpen(next, Date.now());
+    if (!opened.length || !writeRecord(next)) { return; }
+    tellEveryone('Word spreads: ' + openedLine(opened));
+    llog('opened', opened.join(', '), 'for one that is shut down');
   }
 
   // At load: the open slots the line can fill are filled, and the timeline
@@ -62241,7 +62742,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
@@ -62315,9 +62816,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
     that waits sealed in the line, or that was cleared, is told of by nobody
-    (#8112, legends.ts).
+    (#8112, legends.ts). Nor is one staff shut down (dungeon-rest.ts).
   */
   function goesIn(place) {
+    var rest = g.__thornswoodDungeonRest;
+    if (rest && rest.isShut && (place.cells || []).some(rest.isShut)) return false;
     var t = (place.tiers || []).map(Number);
     if (!(t.length && t[0] === 5)) return true;
     var L = g.__thornswoodLegends;
@@ -67469,10 +67972,10 @@ return module.exports;
   try {
     mp.makeProperty(PLAYER_BASE_PROPERTY, {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Base stats update failed: "+e);}})();',
       updateNeighbor: ''
     });
-  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+  } catch (e) { console.log('[thornswood character] base stats property registration:', e); }
 
   function refreshPlayerBase(actorId) {
     if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
@@ -67483,7 +67986,7 @@ return module.exports;
       if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
       return true;
     } catch (e) {
-      clog('could not send player base to', actorId.toString(16), e);
+      clog('could not send base stats to', actorId.toString(16), e);
       return false;
     }
   }
@@ -70030,10 +70533,11 @@ return module.exports;
         return true;
       }
       if (what === 'notice') {
-        // Read in the Inbox: the notice goes.
-        var noticeId = String(parts[2] || '');
-        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
-          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+        // Read in the Inbox: the notice goes, or with 'all' every one of them.
+        var noticeId = String(parts[2] || ''), kept = noticeId === 'all' ? [] :
+          (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== noticeId; });
+        if (Array.isArray(s.notices) && kept.length < s.notices.length) {
+          s.notices = kept;
           writeState(actorId, s, true);
         }
         return true;
@@ -72361,7 +72865,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
-      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+      } catch (e) { mlog('could not read base stats', actorId.toString(16), e); }
     }
     var raceId = 0, baseId = 0;
     try {
@@ -107979,7 +108483,7 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
-// ==== thornswood staff player base rules ====
+// ==== thornswood staff base stats rules ====
 (function () {
   'use strict';
   var g = globalThis;
@@ -107994,7 +108498,7 @@ module.exports = {
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
   var error = '', initialized = false;
-  function log(text, cause) { console.log('[player base rules] ' + text, String(cause || '')); }
+  function log(text, cause) { console.log('[base stats rules] ' + text, String(cause || '')); }
   function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
   function object(obj) { return !!obj && typeof obj === 'object' && !Array.isArray(obj); }
   function nativeReady() {
@@ -108030,12 +108534,12 @@ module.exports = {
       catch (e) { if (e.code !== 'ENOENT') throw e; saved = state; }
       var known = new Set(catalog().races.map(r => r.desc));
       if (!object(saved) || saved.version !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0 || !validRows(saved.rows, known)) {
-        throw Error('Invalid player base revision or descriptor');
+        throw Error('Invalid base stats revision or descriptor');
       }
       mp.setPlayerBaseOverrides(saved.rows);
       state = saved;
     } catch (e) {
-      error = 'Player base settings could not be loaded. Saving is disabled.';
+      error = 'Base stats could not be loaded. Saving is disabled.';
       log(error, e);
     }
   }
@@ -108056,15 +108560,15 @@ module.exports = {
       global: data.global, races: data.races.map(r => ({desc:r.desc, name:r.editorId || r.desc, original:r.original,value:r.value,overrides:r.overrides})) };
   }
   function save(pid, me, revision, edits) {
-    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Player base access is unavailable.'};
+    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Base stats are unavailable.'};
     initialize();
     if (error) return {ok:false, why:error};
     if (revision !== state.revision) return {ok:false, why:'Settings changed. Refresh before saving.'};
     var known = new Set(catalog().races.map(r => r.desc));
-    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid player base changes.'};
+    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid base stats changes.'};
     var next = copy(state), rows = new Map(next.rows.map(r => [r.desc,r.value])), seen = new Set(), changes = [];
     for (var edit of edits) {
-      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid player base change.'};
+      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid base stats change.'};
       var [desc,key,value] = edit, field = activeFields().find(f => f[0] === key), id = JSON.stringify([desc,key]);
       if ((desc !== '*' && !known.has(desc)) || !field || seen.has(id) ||
           (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < field[2] || value > field[3]))) {
@@ -108089,7 +108593,7 @@ module.exports = {
     catch (e) {
       log('Settings write failed', e);
       try { mp.setPlayerBaseOverrides(state.rows); }
-      catch (rollback) { error = 'Player base rollback failed. Saving is disabled.'; log(error, rollback); }
+      catch (rollback) { error = 'Putting the base stats back failed. Saving is disabled.'; log(error, rollback); }
       return {ok:false, why:error || 'The server could not save the settings.'};
     }
     state = next;
@@ -108104,7 +108608,7 @@ module.exports = {
   initialize();
   g.__thornswoodPlayerBaseRules = {view:view,save:save,allowed:allowed};
 })();
-// ==== end thornswood staff player base rules ====
+// ==== end thornswood staff base stats rules ====
 // ==== realm combat rules ====
 (function () {
   'use strict';
@@ -108856,7 +109360,7 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
-    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
+    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Base stats',ready:true,via:'playerBase'}]);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
@@ -108928,11 +109432,11 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     if(verb==='playerbase') {
       var base=g.__thornswoodPlayerBaseRules, reply;
-      if(!base||!base.allowed(pid)){show(actorId,pid,'Player base access ended.',false);return true;}
+      if(!base||!base.allowed(pid)){show(actorId,pid,'You can no longer change base stats.',false);return true;}
       try {
         if(words.length!==3)throw Error('Invalid edit');
         reply=base.save(pid,me,Number(words[1]),JSON.parse(decodeURIComponent(words[2])));
-      }catch(e){reply={ok:false,why:'Invalid player base changes.'};}
+      }catch(e){reply={ok:false,why:'Those base stats are not numbers the server takes.'};}
       show(actorId,pid,reply.ok?'Saved.':reply.why,reply.ok);
       if(reply.ok)showStaff(actorId);
       return true;
@@ -110142,7 +110646,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     }
     for(const line of lines) {
       const {key,body,hash}=JSON.parse(line);
-      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+      // A world event's enemy is named by its slot (#10494).
+      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7])$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
          hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
       if(body===null) delete doc.entries[key];
       else doc.entries[key]=body;
@@ -111005,7 +111510,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     no longer has, or made from another record than its slot's is 'discard',
     taken out of the world. With no readable table nothing is decided: it
     stays switched off and nothing is deleted. row[5] is the time its body
-    lies before mp.onRespawn takes it away for the rest of the run.
+    lies before mp.onRespawn takes it away for the rest of the run. One event's
+    members are one side (#10494): the runtime never has one of them start a
+    fight with another, whose factions in the game know nothing of the event.
   */
   function eventRule(id,mark,base,call) {
     const table=options && typeof options.events==='function' ? options.events() : null;
@@ -111020,6 +111527,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
     if(holder!==undefined && holder!==id) return 'discard';
     return {cell:resolve(group.world,call),patrol:key,bucket,
+      side:'event:'+ev.id,
       row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
         ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
@@ -111168,6 +111676,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.side) policy.side=rule.side;
     // A summon follows its caster by the pets' own route (#8109), and is not
     // docile: it fights what fights its caster (#9538).
     if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}
@@ -112709,6 +113218,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
           if(other.policy && other.policy.docile) continue;
+          // One world event's members are one side (#10494): the ghosts who
+          // stand among its skeletons and draugr are bandits to the game.
+          if(other.policy && a.policy && a.policy.side && a.policy.side===other.policy.side) continue;
           const d=distance(other.pos,a.pos);
           // A summon is fought as its caster is (#9538): it has no side of
           // its own, so whoever would fight its caster fights it.
@@ -114842,6 +115354,8 @@ function createKillContracts(deps) {
   }
   // Switched off while its dungeon is away between turns (dungeon-rest.ts, #10367): it comes back with the dungeon.
   function away(id) {return typeof deps.away==='function' && deps.away(id)===true;}
+  // Staff shut its dungeon down (dungeon-rest.ts): nobody is sent there, and work already held waits.
+  function shut(row) {return typeof deps.shut==='function' && row.refs.some(function(ref){return deps.shut(mp.getIdFromDesc(ref))===true;});}
   function snapshot(id,orAway) {
     try {
       var ref=mp.getDescFromId(id),source=sources[ref];
@@ -114871,7 +115385,7 @@ function createKillContracts(deps) {
     if(!row)return {ok:false,why:'unknown'};
     if(own(b.open,id))return {ok:false,why:'open'};
     if(!retained || !doubt)return {ok:false,why:'recovery'};
-    var current=bodies(row);
+    var current=shut(row)?null:bodies(row);
     if(!current)return {ok:false,why:'unavailable'};
     current.forEach(function(body){
       if(doubt[id] || body.dead)retained[body.ref]=Math.max(own(retained,body.ref)?retained[body.ref]:-1,body.life);
@@ -114913,7 +115427,8 @@ function createKillContracts(deps) {
     if(!validEntry(row,b.open[id],history(b)))doubt[id]=true;
     b.killUncertain=doubt;delete b.open[id];return {ok:true};
   }
-  return {rows:rows,available:function(id){return own(byId,id) && !!bodies(byId[id]);},
+  return {rows:rows,available:function(id){return own(byId,id) && !shut(byId[id]) && !!bodies(byId[id]);},
+    shut:function(id){return own(byId,id) && shut(byId[id]);},
     away:function(id){return own(byId,id) && byId[id].refs.some(function(ref){return away(mp.getIdFromDesc(ref));});},
     take:take,credit:credit,ready:ready,verified:verified,abandon:abandon};
 }
@@ -117778,8 +118293,7 @@ function questItemBlocked(baseId) {
   function no(why) { return { ok: false, said: why }; }
   function loot() { return g.__thornswoodDungeonLoot; }
   function placeName(cell) {
-    var f = g.__thornswoodPlaceName;
-    return (typeof f === 'function' && String(f(cell) || '')) || 'a place with no name';
+    return g.__thornswoodDungeonEntry.nameOf(cell);
   }
 
   /* What the page shows. pick: {view, theme, find}. Places are sent for the theme that is open, or for what is searched. */
@@ -118509,7 +119023,7 @@ function questItemBlocked(baseId) {
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
     if(!all)return null;
     var q=(query?query[0]:'').toLowerCase().trim(),size=20;
-    var rows=all.rows.map(r=>Object.assign({},r,{name:r.name||'Unnamed place',hold:HOLD_NAMES[r.hold]||r.hold}));
+    var rows=all.rows.map(r=>Object.assign({},r,{hold:HOLD_NAMES[r.hold]||r.hold}));
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
@@ -120756,6 +121270,9 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     // Whether the work a dungeon lesson follows (#8108) is finished on this account.
     /* A dungeon that is away until its turn comes (dungeon-rest.ts, #10367): its work has no last day, so it may be taken and waits. */
     function awayWords(place) {return ' '+place+' is quiet now, with nothing to fight there. This work waits until it is dangerous again.';}
+    /* One staff shut down: nobody is sent there, and work already held waits. */
+    function shutWords(place) {return ' '+place+' is closed for now, and nobody is sent there.';}
+    function delveShut(row) {return !!row.delve && typeof deps.roomShut==='function' && deps.roomShut(row.delve.room);}
     function delveOpen(row,held,others) {
       var after=row.delve && row.delve.after;
       if(!after)return true;
@@ -120915,6 +121432,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         if(had)return {ok:false,why:had};
         // Dungeon work that follows other work (#8108) waits for it.
         if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
+        if(delveShut(row))return {ok:false,why:'unavailable'};
       }
       var left=waitOf(b,row.perCharacter?null:others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
@@ -121593,10 +122111,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         const account=(mine || others.account) && held.lessons;
         const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
         const had=!complete && !open && clawRefusal(actor,row);
-        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
+        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had || delveShut(row)?'unavailable':
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
-          check:row.check+(row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
+          check:row.check+(delveShut(row) ? shutWords(row.delve.place) : row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
           once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
@@ -121616,7 +122134,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : '')+
-            (kills.away(row.id) ? awayWords(source.place) : ''),
+            (kills.shut(row.id) ? shutWords(source.place) : kills.away(row.id) ? awayWords(source.place) : ''),
           gold:payFor(row,open),count:row.count,foe:row.match||'',exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
           who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
@@ -121953,8 +122471,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         identity: questTransactions.identity,
         killContracts: MERCHANT_TRADING.createKillContracts({mp:mp,population:NPC_POPULATION_DATA,expandedRows:expandedRows,
           raceOf:raceEdidOf,identity:questTransactions.identity,
-          away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);}}),
+          away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);},
+          shut:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShutFor(id);}}),
         roomAway:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && !rest.isActive(room);},
+        roomShut:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShut(room);},
         available: questTransactions.available,
         ready: function (actor) {
           var merchants = globalThis.__thornswoodMerchantTrade;
@@ -124535,6 +125055,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   one switch for each city or one for everything): setAll switches every
   event on or off in one press, beside each event's own switch.
 
+  A MEMBER'S BODY has a key of its own (bodyOf), its slot's, so what is on it
+  is rolled at the event's tier and searched like any body in the world
+  (dungeon-loot.ts, #10494).
+
   WHAT IT NEVER DOES. With the data or the state file unreadable it stands
   nobody up, takes nobody down, writes nothing and locks nothing, and the
   Events tab says why. It sets no timer. It tells nobody what to do.
@@ -124700,6 +125224,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       mp.set(ref, 'locationalData', { cellOrWorldDesc: gr.world, pos: gr.points[slot].slice(), rot: [0, 0, 0] });
       // Before admission, so the population reads it (eventRule).
       mp.set(ref, MARK, { event: ev.id, group: gr.id, slot: slot, run: state.events[ev.id].run });
+      // A new member has nothing of the last one's body in its slot.
+      if (g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.onStand) g.__thornswoodDungeonLoot.onStand(ref);
       if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
       if (runtime && typeof runtime.enroll === 'function') runtime.enroll(ref);
       return ref;
@@ -124840,6 +125366,17 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
   }
 
+  // What the loot block asks of a body, a member's of the run that is on: its
+  // key and its tier, or null.
+  function bodyOf(actorId) {
+    var mark = null;
+    // Asked of every body in the world, so nothing is read while no event is on.
+    if (!state || !Object.keys(state.events).some(isOn)) return null;
+    try { mark = mp.get(actorId, MARK); } catch (e) { return null; }
+    var ev = mark && typeof mark === 'object' && state && isOn(mark.event) && state.events[mark.event].run === mark.run ? eventOf(mark.event) : null;
+    return ev ? { key: 'event:' + slotKey(ev.id, mark.group, mark.slot), tier: ev.tier } : null;
+  }
+
   // The event that keeps a building from being claimed, or null.
   function lockOf(building) {
     if (!data || !state) return null;
@@ -124874,7 +125411,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     };
   }
 
-  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, bodyOf: bodyOf, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====

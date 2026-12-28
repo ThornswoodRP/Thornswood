@@ -225,8 +225,8 @@ once per account, for a set gold, and turned in to the trader who gave
 it. The work is done when the character opens the end chest the work
 names, in that tier, while holding it. From tier 2 up an end chest stays
 shut until its room's boss is beaten ([Dungeon loot](dungeon-loot.md)),
-so opening it is beating the place. A chest that is still resting counts
-too; only its pay waits.
+so opening it is beating the place. A chest somebody already emptied counts
+too; only its pay waits for the dungeon to open again.
 
 | Work | Trader | Where | Gold |
 | --- | --- | --- | --- |

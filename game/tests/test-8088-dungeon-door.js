@@ -152,8 +152,7 @@ function world(extra) {
       1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
       3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
       5: { chest: { gold: [20, 40] }, end: { gold: [100, 250], gear: 'high' } }
-    },
-    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
+    }
   };
   const social = {
     partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { leader: W.party[0], members: W.party.slice() } : null; },

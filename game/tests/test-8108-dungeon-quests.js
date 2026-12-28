@@ -145,9 +145,8 @@ function box(jobs) {
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
     at > 0 && /if \(boss && !chest\.standing\) \{/.test(LOOT.slice(at - 400, at)) &&
     /standing: boss && tier >= 2 && bossStanding\(cell\)/.test(LOOT));
-  // The rest, which a cleared Legend's chest keeps for ever (#8112).
-  const rest = LOOT.indexOf("if (chest.state === 'left')");
-  yes('B: before the chest\'s rest, so a resting chest still counts', at > 0 && at < rest);
+  const spent = LOOT.indexOf("if (chest.state === 'left')");
+  yes('B: before the chest says it is empty, so one somebody already emptied still counts', at > 0 && at < spent);
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
