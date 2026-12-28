@@ -119,7 +119,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Lost'); answer(); answer(); yes('what a fallen city took, whose it was and what was in it (#10494)', !!row('Lod\u2019s House') && text().indexOf('Oathkeeper') >= 0 && !button('Unclaim'));
   press('The things'); yes('giving the things back asks for a second press', lastAsk().do !== 'givelost'); press('Press again: all of it goes to their pack'); yes('and then goes', same(lastAsk(), {do: 'givelost', id: '4'}));
   press('The place'); press('Press again: it is theirs again'); yes('so does the place', same(lastAsk(), {do: 'returnlost', id: '4'}));
-  row('Pale farm').click(); answer(); yes('a farm has nothing to give back', !button('The things') && !button('The place'));
+  row('Pale farm').click(); answer(); yes('a farm has its place to give back and no things', !button('The things') && !!button('The place'));
+  row('What they carried').click(); answer(); yes('what the dead carried lies where they fell, and is not staff\'s to give', text().indexOf('It lies where they fell') >= 0 && !button('The things') && !button('The place'));
 
   // -- Doors and rent
   go('staff-rents');
