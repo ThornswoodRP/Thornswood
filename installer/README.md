@@ -130,6 +130,7 @@ is gone, or says another workflow than they give.
 | `test-source-offer.ps1` | InstallSteps.cs copies `SOURCE CODE.txt` and the GPL, AGPL and voice library texts and replaces `licences\` whole, and Build-SetupFiles.ps1 packs the names InstallSteps.LicenceFiles lists | Pull request and nightly |
 | `test-third-party.js` | InstallSteps.LicenceFiles names every text in `licences\` and nothing else, Build-SetupFiles.ps1 packs them, and Uninstall.cs removes them | Pull request and nightly |
 | `test-voice-hrtf.js` | The voice's two HRTF licence texts are in `licences\` and on InstallSteps.LicenceFiles | Pull request and nightly |
+| `test-10643-picked-folder.js` | A picked install folder counts as the Thornswood folder only when its own name is Thornswood: the real InstallPlace.cs, compiled and given nine folders, puts the install in a new Thornswood folder inside one whose name only ends in Thornswood | Pull request and nightly |
 
 ### Named here, not installer tests
 
