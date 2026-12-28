@@ -27,6 +27,10 @@ module.exports = function (now) {
     return {kind: id, role: role, species: species, placed: placed, extra: 0, tiers: role === 'enemy' ? [1, 2] : [], returns: [back],
       value: {tier: null, healthMultiplier: null, damageMultiplier: null, aggression: null, returnMinutes: null, extraCap: null}};
   }
+  var RANKS = {Owner: 'admin', 'Co-Owner': 'admin', 'Lead Dev': 'admin', Dev: 'admin', 'Lead Gamemaster': 'staff', Gamemaster: 'staff', 'Trial Gamemaster': 'staff', 'Lead Loremaster': 'staff', Loremaster: 'staff'};
+  var RIGHTS = [['online', 'Online, staff view', 2], ['movement', 'Go to, bring, freeze', 2], ['visibility', 'Spectate, invisible', 1], ['kick', 'Kick', 2], ['ban', 'Ban, PK', 2], ['items', 'Give an item', 1], ['claims', 'Claims', 2],
+    ['progression', 'Progression', 2], ['reports', 'Reports', 2], ['record', 'Staff record', 2], ['trade', 'Trade log', 3], ['rules', 'Rules and Economy', 2], ['world', 'World', 2], ['quests', 'Quests and events', 2], ['health', 'Server health', 4]];
+  function may(rank) { var out = {}; RIGHTS.forEach(function (x) { out[x[0]] = rank >= x[2]; }); return out; }
   function building(id, name, kind, by, rent, due, owed, current) {
     return {id: id, name: name, hold: 'whiterun', where: 'Whiterun', current: !!current, by: by, profile: 1, rent: rent ? {amount: rent, every: 7, owed: owed || 0, due: now + due} : null,
       owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind};
@@ -72,10 +76,11 @@ module.exports = function (now) {
         boards: [['whiterun', 'Whiterun'], ['rift', 'The Rift']].map(function (h) { return {hold: h[0], name: h[1], rows: [{kind: 'notice', amount: 20, deleted: 50}, {kind: 'job', amount: 30, deleted: 50}, {kind: 'letter', amount: 20, deleted: 50}]}; }),
         taxes: {stalls: [0, 20], guild: [0, 15], building: [0, 500]}},
       roles: {revision: 5, error: '', canCopy: true, copy: null,
-        roles: [{name: 'Council', council: true, tier: 'council'}, {name: 'Admin', tier: 'admin'}, {name: 'Lorekeeper', tier: 'staff'}, {name: 'Playtester', tier: 'playtester'}],
-        fields: [['people', 'Online and records'], ['progression', 'Progression'], ['give', 'Give back'], ['rules', 'Rules'], ['world', 'World'], ['health', 'Server health']].map(function (x) { return {key: x[0], label: x[1]}; }),
-        defaults: {Council: {}, Admin: {people: true, progression: true, give: true, rules: true, world: true, health: false}, Lorekeeper: {people: true, progression: true, give: false, rules: false, world: true, health: false},
-          Playtester: {people: false, progression: false, give: false, rules: false, world: false, health: false}}, overrides: {Admin: {}, Lorekeeper: {give: true}, Playtester: {}}},
+        // The roles the site is set up with, in its order (site/lib/config.js), and staff-permissions.ts's rows.
+        roles: ['Owner', 'Co-Owner', 'Lead Dev', 'Dev', 'Lead Gamemaster', 'Gamemaster', 'Trial Gamemaster', 'Lead Loremaster', 'Loremaster', 'Lead Moderator', 'Lead Content Creator', 'Lead Support', 'Moderator', 'Content Creator', 'Support']
+          .map(function (name) { return {name: name, tier: RANKS[name] || 'member', council: /^(Owner|Co-Owner|Lead .*)$/.test(name)}; }),
+        fields: RIGHTS.map(function (x) { return {key: x[0], label: x[1]}; }),
+        defaults: {Dev: may(3), Gamemaster: may(2), 'Trial Gamemaster': may(2), Loremaster: may(2), Moderator: may(0), 'Content Creator': may(0), Support: may(0)}, overrides: {Loremaster: {items: false}}},
       health: {server: 'main', uptime: 273600, rssMB: 2130, online: 8, sample: {at: now, cpu: 31, busy: '24%', gameMode: 12, loop: {p50: 9, p99: 22, worst: 41}},
         connections: [{profile: 1931, name: 'Kesh Ri\u2019Dar', ping: 212, loss: 3}, {profile: 1876, name: 'Corvus Aldaine', ping: 61, loss: 0}, {profile: 2090, name: 'Brynja Ice-Veil', ping: 48, loss: 0}]}
     },
