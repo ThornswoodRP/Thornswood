@@ -110,18 +110,11 @@ Yes '3. Junction.cs starts no program, cmd''s mklink included (#8238)' $j.NoProg
 Yes '   and IsLink notes what it cannot read' $j.NotesIsLink
 
 # ---- 4. nothing else reads a program's output ------------------------------------
-$known = @('ModlistFetch.cs', 'SkyMp.cs', 'GeneratedBuild.cs', 'VoiceCaptions.cs')
+$known = @('ModlistFetch.cs', 'SkyMp.cs', 'GeneratedBuild.cs')
 $readers = @(Get-ChildItem -LiteralPath $App -Filter '*.cs' -File | Where-Object {
     (Code ([IO.File]::ReadAllText($_.FullName))) -match '\bRedirectStandard(Output|Error)\s*=\s*true' } | ForEach-Object Name)
 $other = @($readers | Where-Object { $known -notcontains $_ })
-Yes ('4. launcher code that reads another program''s output is these four and no other' + $(if ($other.Count) { ' (also: ' + ($other -join ', ') + ')' } else { '' })) ($other.Count -eq 0 -and $readers.Count -ge 4)
-# The captions' recognizer (#9257) prints only ASCII lines: ready, -, unavailable,
-# or the text's UTF-8 bytes in base64, which no code page changes; the
-# launcher turns that back into the text as UTF-8.
-$cap = Read 'VoiceCaptions.cs'
-Yes '   VoiceCaptions'' recognizer prints its text as base64 of UTF-8, and the launcher reads it back as UTF-8' (
-    $cap.Contains('[Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($found.Text)))') -and
-    (Code $cap).Contains('Encoding.UTF8.GetString(Convert.FromBase64String(line))'))
+Yes ('4. launcher code that reads another program''s output is these three and no other' + $(if ($other.Count) { ' (also: ' + ($other -join ', ') + ')' } else { '' })) ($other.Count -eq 0 -and $readers.Count -ge 3)
 $gen = Code (Read 'GeneratedBuild.cs')
 Yes '   GeneratedBuild drains what its tools print and keeps none of it' ($gen.Contains('p.OutputDataReceived += delegate { };') -and $gen.Contains('p.ErrorDataReceived += delegate { };'))
 

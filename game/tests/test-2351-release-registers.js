@@ -106,11 +106,31 @@ const parts = {
   commands: slice('const WORDS = [', '// ==== end thornswood chat commands ====', true),
   staff: slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====', true),
   purses: slice('function npcMerchantManifest(', '// NPC MERCHANT PURSES END'),
+  // The gifts waiting on the Council (#10493), let go by profile.
+  gifts: slice('// ==== thornswood staff gifts ====', '// ==== end thornswood staff gifts ===='),
   events: slice('// ==== thornswood events register ====', '// ==== end thornswood events register ===='),
   startup: slice('// NPC SERVER STARTUP BEGIN', '// NPC SERVER STARTUP END', true),
   waiting: slice('// NPC SERVER STARTUP END', '// ==== thornswood custom quests ====')
 };
 for (const k of Object.keys(parts)) { yes('R0 ' + k + ' is in gamemode.js where this harness looks', !!parts[k]); }
+// Every block's part is one the release block knows (#10493): a part it does
+// not know was dropped without a word, and that block's register kept the
+// deleted characters.
+{
+  const known = (/var PARTS = \[([^\]]*)\];/.exec(gm) || [])[1] || '';
+  const names = (known.match(/'[^']*'/g) || []).map(function (s) { return s.slice(1, -1); });
+  const srcDir = path.join(__dirname, '..', 'gamemode');
+  const asked = [];
+  for (const f of fs.readdirSync(srcDir).filter(function (f) { return /\.ts$/.test(f); })) {
+    const re = /__thornswoodRelease\(\s*'([^']*)'/g, text = fs.readFileSync(path.join(srcDir, f), 'utf8');
+    let m;
+    while ((m = re.exec(text))) { asked.push(f + ': ' + m[1]); }
+  }
+  for (const m of gm.match(/__thornswoodRelease\(\s*'[^']*'/g) || []) { asked.push('gamemode.js: ' + m.split("'")[1]); }
+  const unknown = asked.filter(function (a) { return names.indexOf(a.split(': ')[1]) < 0; });
+  yes('R0b every block lets go under a part the release block knows (' + (unknown.join(', ') || asked.length + ' asked') + ')',
+      names.length > 6 && asked.length > 6 && unknown.length === 0);
+}
 if (Object.keys(parts).some(function (k) { return !parts[k]; })) { console.log(''); console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; } else {
 
 // The release block comes before the first register block, and every block asks it.
@@ -376,6 +396,13 @@ function registers(dir) {
   w('staff-restraints.json', { version: 1, revision: 3, clearedWipes: [],
     frozen: { [P1]: { desc: '3c:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0], by: PZ }, [PY]: { desc: '3c:Skyrim.esm', pos: [4, 5, 6], rot: [0, 0, 0], by: PZ } },
     silenced: { [P2]: { until: NOW + 3600000, by: PZ }, [PY]: { until: NOW + 3600000, by: PZ } } });
+  // The gifts waiting on the Council (#10493): one for them, one they asked
+  // for somebody else, and one that is neither's.
+  const ask = function (id, pid, by, byName) {
+    return { id: id, at: NOW, by: by, byName: byName, pid: pid, account: '', name: 'N' + pid, item: 'Gold', desc: 'f:Skyrim.esm',
+             count: 2000, value: 2000, why: '', back: false };
+  };
+  w('staff-gifts.json', { version: 1, limit: 1000, next: 4, asks: [ask(1, P1, PZ, 'Staff'), ask(2, PY, P2, 'Theirs'), ask(3, PY, PZ, 'Staff')] });
   w('deleted-characters.json', { profiles: [P1, P2], actors: [A1, A2], done: { saves: NOW } });
   return P;
 }
@@ -478,6 +505,7 @@ function start(dir, opt) {
     vm.runInContext(parts.places + '\n' + parts.commands.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
                     '\n' + require('../../tests/fixtures/character-number-source')(gm) + '\n' + parts.staff, box, { filename: 'gamemode.js (commands and staff)' });
     vm.runInContext(parts.purses, box, { filename: 'gamemode.js (purses)' });
+    vm.runInContext(parts.gifts, box, { filename: 'gamemode.js (staff gifts)' });
     vm.runInContext(parts.events, box, { filename: 'gamemode.js (events)' });
     // The NPC startup as far as its part (#2652): the real purse service on
     // the real ledger file, asking as the startup does (R2 checks the line).
@@ -539,11 +567,11 @@ try {
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 16 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'events', 'merchants'].every(function (p, i) {
+      L.length === 17 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'events', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
-  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[15]) &&
+  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[16]) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.taken.json')));
 
@@ -552,6 +580,13 @@ try {
   yes('Q1 their freeze and silence are let go, somebody else\'s stay',
       !book.frozen[P1] && !book.silenced[P2] && !!book.frozen[PY] && !!book.silenced[PY] && book.revision === 4);
   yes('Q2 the log says counts: ' + (L[12] || '').replace('release: restraints: ', ''), L[12] === 'release: restraints: freezes 1, silences 1');
+
+  // ---- G, the gifts waiting on the Council (#10493)
+  const gifts = j(dir, 'staff-gifts.json');
+  yes('G1 the gift waiting for them goes, the ones for somebody else stay',
+      JSON.stringify(gifts.asks.map(function (a) { return a.id; })) === JSON.stringify([2, 3]) && gifts.next === 4);
+  yes('G2 a gift they asked for somebody else stays, with them off it', gifts.asks[0].by === 0 && gifts.asks[1].by === PZ);
+  yes('G3 the log says counts: ' + (L[13] || '').replace('release: gifts: ', ''), L[13] === 'release: gifts: gifts 1');
 
   // ---- F
   const farm = j(dir, 'farm-claims.json');
@@ -674,7 +709,7 @@ try {
       JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
       copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[14] || '').replace('release: merchants: ', ''), L[14] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+  yes('M5 the log says counts: ' + (L[15] || '').replace('release: merchants: ', ''), L[15] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
   yes('M3d and no trader who is not in the world is asked for a copy, which the engine would write as an error (#10195)',
       !run.box.__thornswoodTestMissed);
@@ -686,7 +721,7 @@ try {
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
   yes('M6 a refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
-      doneR.length === 14 && doneR.indexOf('merchants') < 0);
+      doneR.length === 15 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -760,7 +795,7 @@ try {
       w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
       w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'courts', 'dungeon', 'events', 'farms', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'courts', 'dungeon', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -950,9 +985,12 @@ try {
   // no freeze or silence of the character's, writes nothing.
   // The social block's records are on the characters, in the world the wipe
   // set aside, so it is not marked done: it runs and finds nothing (#7835).
-  yes('X1 only the social, restraints\', events and merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
-      x.lines.length === 6 && x.lines[1] === 'release: social: nothing of theirs' && x.lines[2] === 'release: restraints: nothing of theirs' &&
-      x.lines[3] === 'release: events: nothing of theirs' && /^release: merchants: /.test(x.lines[4]) && /the list is gone/.test(x.lines[5]) &&
+  // The gifts waiting on the Council are by profile, and a wipe keeps them
+  // (#10493): its part runs and, with no profile on the list, finds nothing.
+  yes('X1 only the social, restraints\', gifts\', events and merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
+      x.lines.length === 7 && x.lines[1] === 'release: social: nothing of theirs' && x.lines[2] === 'release: restraints: nothing of theirs' &&
+      x.lines[3] === 'release: gifts: nothing of theirs' &&
+      x.lines[4] === 'release: events: nothing of theirs' && /^release: merchants: /.test(x.lines[5]) && /the list is gone/.test(x.lines[6]) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.taken.json')));
   yes('X2 only the merchant ledger is written (' + x.changed.join(', ') + ')', JSON.stringify(x.changed) === JSON.stringify(['merchant-ledger.json']));
