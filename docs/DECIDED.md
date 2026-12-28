@@ -310,6 +310,9 @@ link, and the old line goes.
   people who are starting, and never nothing.** Each pays a character once,
   so nobody farms them. 6 Dec 2026,
   [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **A few dungeons are made for stealth and escape, where some enemies patrol
+  rather than attack at once.** 6 Dec 2026,
+  [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100).
 - **A character gets three tier 1 runs in a dungeon.** It counts for the
   character, not the person. After that its chests pay that character nothing
   at tier 1. 6 and 13 Dec 2026,

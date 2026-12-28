@@ -31,7 +31,22 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings).digest('hex');
+}
+// Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
+// quiet), its tier copies' too: its enemies walk rounds and have to notice
+// somebody before they fight (the runtime's notices).
+const quietRooms={};
+((globalThis.__thornswoodDungeonLoot || {}).TIER_PLACES || []).filter(place=>place.quiet===true).forEach(place=>{
+  const rooms=place.cells.concat(...Object.values(place.copies || {}).map(copy=>Object.values(copy.cells)));
+  rooms.forEach(room=>{quietRooms[String(room).toLowerCase()]=true;});
+});
+// Whether somebody is crouched, and how much of an enemy's sight and hearing
+// their points in Sneak leave it then: 5 in 100 less a point (progression.ts).
+function stealthOf(id) {
+  const crouched=mp.callPapyrusFunction('method','Actor','IsSneaking',{type:'form',desc:mp.getDescFromId(id)},[])===true;
+  const adds=crouched && mp.get(id,'valueAdds') || {};
+  return {crouched,ease:Math.max(0.25,1-(Number(adds.SneakMod) || 0)/100)};
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -122,7 +137,7 @@ try {
       // #2623: a temporary spawn left from an earlier run is taken out of
       // the world on the next turn of the event loop, never inside the
       // runtime's own preparation pass that asked about it.
-      run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
+      quiet:quietRooms,run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
@@ -143,6 +158,7 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        stealth:stealthOf,
         // How Skyrim places a gate, for one the server has not moved (#9536).
         startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();

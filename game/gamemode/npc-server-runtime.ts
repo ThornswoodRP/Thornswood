@@ -433,7 +433,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   let stopped=false,running=!options || options.suspended!==true,cursor=kept.cursor,total=kept.total,loaded=kept.loaded,nearCursor=0;
   const ready=[];
-  let humans=new Map(),near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
+  let humans=new Map(),humansRead=0,near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
   function schedule(fn, delay) {
     if (stopped) return;
     const callback=()=>{
@@ -585,6 +585,56 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
     if(s.combatTarget===person) return true;
     return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+  }
+  /*
+    QUIET PLACES. Patrick, 6 Dec 2026: "A few dungeons are specifically
+    designed for stealth and escape. Some enemies patrol rather than
+    immediately attack." Everywhere else hostile() alone starts a fight:
+    anybody within SIGHT, behind the enemy's back, crouched or past a wall.
+    An enemy whose policy is quiet has to notice the person first, by sight or
+    by ear, and either needs open floor between the two: a straight line that
+    stays on the navmesh, which walls and shut gates cut.
+      sight    inside CONE degrees of where it faces: SIGHT to somebody
+               upright, CROUCHED to somebody crouched
+      ear      any side: a run, a walk, or somebody still or crouched
+    Points in Sneak shorten both for somebody crouched (options.stealth gives
+    what is left of them). It loses somebody it can neither see nor hear, all
+    round now that it hunts them, for LOSE ms, and goes back to its round. A
+    blow is still answered (retaliation) whoever it saw.
+  */
+  const CONE=70,CROUCHED=450,RUN_HEARD=700,WALK_HEARD=300,STILL_HEARD=100,RUNS=200,WALKS=20,LOSE=10000;
+  const stealth=options && options.stealth || (()=>({crouched:false,ease:1}));
+  function clearTo(a,to) {
+    const from=a.pos,steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/32));
+    let node=a.node;
+    const at=n=>npcSurface(n,point)!==null;
+    let point=from;
+    for(let i=1;i<=steps;i++) {
+      point=from.map((v,j)=>v+(to[j]-v)*i/steps);
+      if(at(node)) continue;
+      const open=n=>n.links.map(l=>l.node).filter(m=>a.bank.meshes.has(m.mesh) && walkable(m,a.state) && passable(a,m));
+      const beside=open(node);
+      const next=beside.find(at) || beside.flatMap(open).find(at);
+      if(!next) return false;
+      node=next;
+    }
+    return Math.abs(npcSurface(node,to)-to[2])<96;
+  }
+  function notices(a,id,h,hunting) {
+    const d=distance(a.pos,h.pos);
+    if(h.cellOrWorld!==a.cell || d>SIGHT) return false;
+    // Asked once for each reading of where people stand (humanTick).
+    const how=h.stealth || (h.stealth=stealth(id));
+    const seen=how.crouched ? CROUCHED*how.ease : SIGHT;
+    const heard=how.crouched ? STILL_HEARD*how.ease : h.pace>RUNS ? RUN_HEARD : h.pace>WALKS ? WALK_HEARD : STILL_HEARD;
+    const x=h.pos[0]-a.pos[0],y=h.pos[1]-a.pos[1],flat=Math.hypot(x,y),turned=a.state.rot[2]*Math.PI/180;
+    const ahead=hunting || flat<1 || (x*Math.sin(turned)+y*Math.cos(turned))/flat>=Math.cos(CONE*Math.PI/180);
+    return (d<=heard || ahead && d<=seen) && clearTo(a,h.pos);
+  }
+  // Whether an enemy in a quiet place has lost the person it hunts.
+  function lostThem(a,id,h,at) {
+    if(notices(a,id,h,true)) a.awareAt=at;
+    return at-a.awareAt>LOSE;
   }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
@@ -894,15 +944,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     return true;
   }
   function humanTick() {
-    const next=new Map();
+    const next=new Map(),read=now();
     let everybody=true;
     try {
       for(const id of nativeCall('get',0,'onlinePlayers') || []) {
-        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) next.set(id,s); }
+        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) {
+          // How fast they go, for the enemies of a quiet place to hear.
+          const was=humans.get(id),since=read-humansRead;
+          s.pace=was && since>0 && was.cellOrWorld===s.cellOrWorld ? distance(was.pos,s.pos)*1000/since : 0;
+          next.set(id,s);
+        } }
         catch(e) { everybody=false;report('NPC observer state unavailable for '+id.toString(16)); }
       }
     } catch(e) { everybody=false;report('NPC observer list unavailable: '+e); }
-    humans=next;near=new Set();
+    humans=next;humansRead=read;near=new Set();
     // Nobody is set down unseen unless this tick knows where everybody is.
     if(everybody) settleHeld();
     for(const s of humans.values()) {
@@ -1047,11 +1102,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
       Math.round(distance(a.pos,t.pos))+' away, '+home);
   }
-  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+  function pathTo(a,targetNode,targetPos,inside=withinHome,limit=PATH_LIMIT) {
     if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
+    for(let i=0;i<queue.length && i<limit;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
@@ -1144,7 +1199,30 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
+  /*
+    ROUNDS. An enemy of a quiet place with a round (the population policy
+    picks its points) walks from one point to the next and stands a few
+    seconds at each, over the same edges a walk may cross. The search is made
+    once a leg and only while somebody is near enough to meet it: with nobody
+    there it stands where it is. False when no point can be reached, and it
+    wanders as any other does.
+  */
+  function walkRound(a) {
+    const round=a.policy.round;
+    if(!near.has(a.id)) return true;
+    for(let i=0;i<round.length;i++) {
+      a.leg=((a.leg || 0)+1)%round.length;
+      const to=round[a.leg],node=locate(a.bank,to,a.state);
+      if(!node) continue;
+      const there=standAt(a,[to[0],to[1],npcSurface(node,to)]);
+      if(distance(a.pos,there)<32) continue;
+      const route=pathTo(a,node,there,withinHome,Infinity);
+      if(route) {a.sequence++;a.path=route;return true;}
+    }
+    return false;
+  }
   function ambient(a,at) {
+    if(a.policy && a.policy.round && walkRound(a)) return;
     let inside=p=>withinHome(a,p);
     if(atWork(a,at)) {
       if(atPost(a,a.pos)) inside=p=>withinHome(a,p) && atPost(a,p);
@@ -1341,7 +1419,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false,why='';
-    const docile=!!(a.policy && a.policy.docile);
+    const docile=!!(a.policy && a.policy.docile),quiet=!!(a.policy && a.policy.quiet);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
     // A summon never turns on its caster, whatever blow it took (#9538).
@@ -1360,7 +1438,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && hostile(s,h,d)) {target=id;targetState=h;best=d;}
+        if(d<best && hostile(s,h,d) && (!quiet || notices(a,id,h))) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -1391,6 +1469,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const room=fighting ? withinCell : withinHome;
     if(targetState) {
       why=lostTarget(a,targetState,room);
+      if(!why && quiet && targetState.isHuman) {
+        if(!engaged) a.awareAt=at;
+        else if(lostThem(a,target,targetState,at)) why='it lost sight of them';
+      }
       if(why) {target=0;targetState=null;}
     }
     if(targetState) {

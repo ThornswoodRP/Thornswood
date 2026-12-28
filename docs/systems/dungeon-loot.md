@@ -22,6 +22,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Three tier 1 runs](#three-tier-1-runs)
 - [By the roads](#by-the-roads)
 - [How many go in](#how-many-go-in)
+- [Places made for stealth](#places-made-for-stealth)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
 - [Champions of a tier 5 place](#champions-of-a-tier-5-place)
@@ -261,6 +262,36 @@ and says how many are going in, when fewer than 3 would go in together;
 somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
 December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
 recommends, and anybody may go in (Patrick, 7 December, #8107).
+
+## Places made for stealth
+
+A few dungeons are made for stealth and escape (Patrick, 6 December 2026):
+Pinewatch in Falkreath, Redoran's Retreat in Whiterun and Movarth's Lair in
+Hjaalmarch, at every tier they offer. The door panel says so.
+
+Most enemies there walk a round, from where they stood to where others
+stood, and wait a few seconds at each spot. The rest keep their ground, and
+so does a boss, who guards the end chest.
+
+Nobody there fights you before they notice you:
+
+| You are | Seen from, in front of them | Heard from, on any side |
+| --- | --- | --- |
+| Running | 1,200 | 700 |
+| Walking | 1,200 | 300 |
+| Standing still | 1,200 | 100 |
+| Crouched | 450 | 100 |
+
+The numbers are Skyrim's units: 70 are about a metre. In front means within
+70 degrees of where they face. A wall or a shut gate between you hides you
+from both. Each point in Sneak takes a twentieth off both crouched numbers.
+
+An enemy that hunts you loses you once it has neither seen nor heard you for
+ten seconds, and goes back to its round. A blow is always answered. The end
+chest keeps to its own rule: from tier 2 up its boss has to be beaten first.
+
+In every other place an enemy starts a fight with anybody it is hostile to
+within 1,200, crouched or not.
 
 ## How a place is found
 

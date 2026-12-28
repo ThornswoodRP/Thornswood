@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -355,6 +355,7 @@ const STAFF_DATA = {
     {
       "name": "Pinewatch",
       "hold": "Falkreath",
+      "quiet": true,
       "location": "1928a:Skyrim.esm",
       "tiers": [
         1,
@@ -1602,6 +1603,7 @@ const STAFF_DATA = {
     {
       "name": "Redoran's Retreat",
       "hold": "Whiterun",
+      "quiet": true,
       "location": "19295:Skyrim.esm",
       "tiers": [
         1,
@@ -1929,6 +1931,7 @@ const STAFF_DATA = {
     {
       "name": "Movarth's Lair",
       "hold": "Hjaalmarch",
+      "quiet": true,
       "location": "1bdfc:Skyrim.esm",
       "tiers": [
         1,
@@ -49678,6 +49681,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
   }
+  // A place made for stealth (npc-server-runtime.ts, notices).
+  var QUIET_LINE = ' Some walk a round here, and none fights you until it sees or hears you: crouch, and keep behind them.';
   function foesLine(place, tier) {
     var l = loot();
     var table = l && l.TIER_ENEMIES;
@@ -49688,7 +49693,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var base = table.bases && table.bases[kinds[i]];
       if (base && base.word) words.push(base.word);
     }
-    return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
+    return words.length ? 'Possible enemies: ' + listed(words) + '.' + (place.quiet ? QUIET_LINE : '') : '';
   }
 
   /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
@@ -102928,6 +102933,34 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Invalid World NPC rules');
       rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
+  /*
+    ROUNDS IN A QUIET PLACE (notices, in the runtime). In the rooms
+    options.quiet names (dungeon-tiers.json, a place's quiet), two of every
+    three enemies walk a round: from where they were placed to where up to
+    three others were, each the nearest one left, all inside their own home
+    range and ROUND_STEP apart. The third stays, as do a boss (row[11] 4),
+    whose chest it guards, an ambush (2) and a swimmer (1).
+  */
+  const ROUND_STEP=300,ROUND_MOST=4,quietRooms=options&&options.quiet||{},quietRows=new Map();
+  function quietIn(rule) {
+    const room=String(rule.row[2]).toLowerCase();
+    if(!allowed.has(rule.id) || !['enemy','animal'].includes(rule.row[6]) || !Object.prototype.hasOwnProperty.call(quietRooms,room)) return null;
+    if(!quietRows.has(room)) quietRows.set(room,Array.from(allowed.values()).filter(other=>
+      ['enemy','animal'].includes(other.row[6]) && String(other.row[2]).toLowerCase()===room).sort((a,b)=>a.id-b.id));
+    return quietRows.get(room);
+  }
+  function roundOf(rule,rows) {
+    if((rule.row[11]||0)&7 || rows.indexOf(rule)%3===2) return null;
+    const apart=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]),home=rule.row[3],round=[home.slice()];
+    let left=rows.filter(other=>other!==rule && !((other.row[11]||0)&3) && apart(other.row[3],home)<rule.row[4]).map(other=>other.row[3]);
+    while(round.length<ROUND_MOST) {
+      const last=round[round.length-1];
+      left=left.filter(p=>round.every(q=>apart(p,q)>=ROUND_STEP));
+      if(!left.length) break;
+      round.push(left.reduce((best,p)=>apart(p,last)<apart(best,last) ? p : best).slice());
+    }
+    return round.length>1 ? round : null;
+  }
   const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol?worldNpcKind(rule.row):null;
   const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
   const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
@@ -103194,6 +103227,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
+    const quiet=quietIn(rule);
+    if(quiet) {policy.quiet=true;const round=roundOf(rule,quiet);if(round) policy.round=round;}
     if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
@@ -103751,7 +103786,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   let stopped=false,running=!options || options.suspended!==true,cursor=kept.cursor,total=kept.total,loaded=kept.loaded,nearCursor=0;
   const ready=[];
-  let humans=new Map(),near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
+  let humans=new Map(),humansRead=0,near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
   function schedule(fn, delay) {
     if (stopped) return;
     const callback=()=>{
@@ -103903,6 +103938,56 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
     if(s.combatTarget===person) return true;
     return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+  }
+  /*
+    QUIET PLACES. Patrick, 6 Dec 2026: "A few dungeons are specifically
+    designed for stealth and escape. Some enemies patrol rather than
+    immediately attack." Everywhere else hostile() alone starts a fight:
+    anybody within SIGHT, behind the enemy's back, crouched or past a wall.
+    An enemy whose policy is quiet has to notice the person first, by sight or
+    by ear, and either needs open floor between the two: a straight line that
+    stays on the navmesh, which walls and shut gates cut.
+      sight    inside CONE degrees of where it faces: SIGHT to somebody
+               upright, CROUCHED to somebody crouched
+      ear      any side: a run, a walk, or somebody still or crouched
+    Points in Sneak shorten both for somebody crouched (options.stealth gives
+    what is left of them). It loses somebody it can neither see nor hear, all
+    round now that it hunts them, for LOSE ms, and goes back to its round. A
+    blow is still answered (retaliation) whoever it saw.
+  */
+  const CONE=70,CROUCHED=450,RUN_HEARD=700,WALK_HEARD=300,STILL_HEARD=100,RUNS=200,WALKS=20,LOSE=10000;
+  const stealth=options && options.stealth || (()=>({crouched:false,ease:1}));
+  function clearTo(a,to) {
+    const from=a.pos,steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/32));
+    let node=a.node;
+    const at=n=>npcSurface(n,point)!==null;
+    let point=from;
+    for(let i=1;i<=steps;i++) {
+      point=from.map((v,j)=>v+(to[j]-v)*i/steps);
+      if(at(node)) continue;
+      const open=n=>n.links.map(l=>l.node).filter(m=>a.bank.meshes.has(m.mesh) && walkable(m,a.state) && passable(a,m));
+      const beside=open(node);
+      const next=beside.find(at) || beside.flatMap(open).find(at);
+      if(!next) return false;
+      node=next;
+    }
+    return Math.abs(npcSurface(node,to)-to[2])<96;
+  }
+  function notices(a,id,h,hunting) {
+    const d=distance(a.pos,h.pos);
+    if(h.cellOrWorld!==a.cell || d>SIGHT) return false;
+    // Asked once for each reading of where people stand (humanTick).
+    const how=h.stealth || (h.stealth=stealth(id));
+    const seen=how.crouched ? CROUCHED*how.ease : SIGHT;
+    const heard=how.crouched ? STILL_HEARD*how.ease : h.pace>RUNS ? RUN_HEARD : h.pace>WALKS ? WALK_HEARD : STILL_HEARD;
+    const x=h.pos[0]-a.pos[0],y=h.pos[1]-a.pos[1],flat=Math.hypot(x,y),turned=a.state.rot[2]*Math.PI/180;
+    const ahead=hunting || flat<1 || (x*Math.sin(turned)+y*Math.cos(turned))/flat>=Math.cos(CONE*Math.PI/180);
+    return (d<=heard || ahead && d<=seen) && clearTo(a,h.pos);
+  }
+  // Whether an enemy in a quiet place has lost the person it hunts.
+  function lostThem(a,id,h,at) {
+    if(notices(a,id,h,true)) a.awareAt=at;
+    return at-a.awareAt>LOSE;
   }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
@@ -104212,15 +104297,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     return true;
   }
   function humanTick() {
-    const next=new Map();
+    const next=new Map(),read=now();
     let everybody=true;
     try {
       for(const id of nativeCall('get',0,'onlinePlayers') || []) {
-        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) next.set(id,s); }
+        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) {
+          // How fast they go, for the enemies of a quiet place to hear.
+          const was=humans.get(id),since=read-humansRead;
+          s.pace=was && since>0 && was.cellOrWorld===s.cellOrWorld ? distance(was.pos,s.pos)*1000/since : 0;
+          next.set(id,s);
+        } }
         catch(e) { everybody=false;report('NPC observer state unavailable for '+id.toString(16)); }
       }
     } catch(e) { everybody=false;report('NPC observer list unavailable: '+e); }
-    humans=next;near=new Set();
+    humans=next;humansRead=read;near=new Set();
     // Nobody is set down unseen unless this tick knows where everybody is.
     if(everybody) settleHeld();
     for(const s of humans.values()) {
@@ -104365,11 +104455,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
       Math.round(distance(a.pos,t.pos))+' away, '+home);
   }
-  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+  function pathTo(a,targetNode,targetPos,inside=withinHome,limit=PATH_LIMIT) {
     if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
+    for(let i=0;i<queue.length && i<limit;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
@@ -104462,7 +104552,30 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
+  /*
+    ROUNDS. An enemy of a quiet place with a round (the population policy
+    picks its points) walks from one point to the next and stands a few
+    seconds at each, over the same edges a walk may cross. The search is made
+    once a leg and only while somebody is near enough to meet it: with nobody
+    there it stands where it is. False when no point can be reached, and it
+    wanders as any other does.
+  */
+  function walkRound(a) {
+    const round=a.policy.round;
+    if(!near.has(a.id)) return true;
+    for(let i=0;i<round.length;i++) {
+      a.leg=((a.leg || 0)+1)%round.length;
+      const to=round[a.leg],node=locate(a.bank,to,a.state);
+      if(!node) continue;
+      const there=standAt(a,[to[0],to[1],npcSurface(node,to)]);
+      if(distance(a.pos,there)<32) continue;
+      const route=pathTo(a,node,there,withinHome,Infinity);
+      if(route) {a.sequence++;a.path=route;return true;}
+    }
+    return false;
+  }
   function ambient(a,at) {
+    if(a.policy && a.policy.round && walkRound(a)) return;
     let inside=p=>withinHome(a,p);
     if(atWork(a,at)) {
       if(atPost(a,a.pos)) inside=p=>withinHome(a,p) && atPost(a,p);
@@ -104659,7 +104772,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false,why='';
-    const docile=!!(a.policy && a.policy.docile);
+    const docile=!!(a.policy && a.policy.docile),quiet=!!(a.policy && a.policy.quiet);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
     // A summon never turns on its caster, whatever blow it took (#9538).
@@ -104678,7 +104791,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && hostile(s,h,d)) {target=id;targetState=h;best=d;}
+        if(d<best && hostile(s,h,d) && (!quiet || notices(a,id,h))) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -104709,6 +104822,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const room=fighting ? withinCell : withinHome;
     if(targetState) {
       why=lostTarget(a,targetState,room);
+      if(!why && quiet && targetState.isHuman) {
+        if(!engaged) a.awareAt=at;
+        else if(lostThem(a,target,targetState,at)) why='it lost sight of them';
+      }
       if(why) {target=0;targetState=null;}
     }
     if(targetState) {
@@ -111164,7 +111281,22 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings).digest('hex');
+}
+// Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
+// quiet), its tier copies' too: its enemies walk rounds and have to notice
+// somebody before they fight (the runtime's notices).
+const quietRooms={};
+((globalThis.__thornswoodDungeonLoot || {}).TIER_PLACES || []).filter(place=>place.quiet===true).forEach(place=>{
+  const rooms=place.cells.concat(...Object.values(place.copies || {}).map(copy=>Object.values(copy.cells)));
+  rooms.forEach(room=>{quietRooms[String(room).toLowerCase()]=true;});
+});
+// Whether somebody is crouched, and how much of an enemy's sight and hearing
+// their points in Sneak leave it then: 5 in 100 less a point (progression.ts).
+function stealthOf(id) {
+  const crouched=mp.callPapyrusFunction('method','Actor','IsSneaking',{type:'form',desc:mp.getDescFromId(id)},[])===true;
+  const adds=crouched && mp.get(id,'valueAdds') || {};
+  return {crouched,ease:Math.max(0.25,1-(Number(adds.SneakMod) || 0)/100)};
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -111255,7 +111387,7 @@ try {
       // #2623: a temporary spawn left from an earlier run is taken out of
       // the world on the next turn of the event loop, never inside the
       // runtime's own preparation pass that asked about it.
-      run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
+      quiet:quietRooms,run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
@@ -111276,6 +111408,7 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        stealth:stealthOf,
         // How Skyrim places a gate, for one the server has not moved (#9536).
         startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();

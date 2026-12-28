@@ -261,7 +261,7 @@ function fixture(options = {}) {
   const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
-    text => logs.push(text), population, options.startPose ? {startPose:options.startPose} : undefined);
+    text => logs.push(text), population, options.startPose || options.stealth ? {startPose:options.startPose,stealth:options.stealth} : undefined);
   function advance(ms) {
     const until = time + ms;
     let runs = 0;
@@ -1621,6 +1621,96 @@ test('A fight that ends with no way to the target names the route limit', () => 
   assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
   assert.match(lines[0], /stops fighting 64: nothing holds the fight: no blow to answer, and not hostile from where it stands; \d+ away, no home$/);
   f.stop();
+});
+
+/*
+  QUIET PLACES (Patrick, 6 Dec 2026: "A few dungeons are specifically designed
+  for stealth and escape. Some enemies patrol rather than immediately attack").
+  A hall 3000 long, its floor in strips of 200, with or without a wall across.
+*/
+function hall(wallAt) {
+  const v = [], t = [];
+  for (let x = 0; x <= 3000; x += 200) v.push([x,0,0],[x,400,0]);
+  for (let i = 0; i < 15; i++) if (i !== wallAt) t.push([i*2,i*2+2,i*2+1],[i*2+2,i*2+3,i*2+1]);
+  return new Map([[60, geometry(v,t)]]);
+}
+const FOE = {aggression:1, factions:[{id:7,rank:0}]}, THEM = {isHuman:true, isConnected:true, factions:[{id:8,rank:0}]};
+function quietHall(o) {
+  return fixture(Object.assign({ids:[1], humans:[100], meshes:hall(o.wall), reactions:[{source:7,target:8,reaction:1}],
+    npc:{1:Object.assign({pos:[1000,200,0], rot:[0,0,o.faces === undefined ? 90 : o.faces]}, FOE)},
+    human:{100:Object.assign({pos:[o.at,200,0]}, THEM)},
+    population:() => Object.assign({home:[1000,200,0], cell:60, leash:2500, swims:false, quiet:o.quiet !== false}, o.round ? {round:o.round} : {}),
+    stealth:() => ({crouched:!!o.crouched, ease:o.ease || 1})}, o.more || {}));
+}
+// It is held facing one way until it runs: a guard turns as it wanders.
+const HELD = {1:Object.assign({pos:[1000,200,0], rot:[0,0,90], walkSpeed:0}, FOE)};
+const goesForThem = o => { const f = quietHall(Object.assign({more:{npc:HELD}}, o)); f.advance(3000); f.stop(); return f.attackAttempts.length > 0 || f.moves.some(m => m.speed > 100); };
+test('A quiet enemy fights somebody upright in front of it', () => assert.equal(goesForThem({at:1900}), true));
+test('and not somebody standing behind its back, which any other enemy does', () => {
+  assert.equal(goesForThem({at:300}), false);
+  assert.equal(goesForThem({at:300, quiet:false}), true);
+});
+test('It hears somebody close behind it', () => assert.equal(goesForThem({at:920}), true));
+test('Crouched, somebody is seen from near and not from afar', () => {
+  assert.equal(goesForThem({at:1900, crouched:true}), false);
+  assert.equal(goesForThem({at:1400, crouched:true}), true);
+});
+test('Points in Sneak bring that nearer still', () => assert.equal(goesForThem({at:1400, crouched:true, ease:0.75}), false));
+test('A wall hides somebody it would have seen', () => assert.equal(goesForThem({at:1900, wall:7}), false));
+test('It hears somebody run behind it and not somebody walk', () => {
+  for (const [pace, heard] of [[300,true],[90,false]]) {
+    const f = quietHall({at:100, more:{npc:HELD}});
+    for (let i = 0; i < 40 && f.states.get(100).pos[0] < 500; i++) { f.advance(250); f.states.get(100).pos[0] += pace/4; }
+    assert.equal(f.moves.some(m => m.id === 1 && m.speed > 100), heard, 'at ' + pace);
+    f.stop();
+  }
+});
+test('It answers a blow whoever it saw', () => {
+  const f = quietHall({at:300});
+  f.states.get(1).combatTarget = 100;
+  f.advance(3000);
+  assert.ok(f.moves.some(m => m.id === 1 && m.speed > 100));
+  f.stop();
+});
+test('Somebody who gets out of its sight for ten seconds has escaped it', () => {
+  const f = quietHall({at:1900, more:{npc:HELD}});
+  f.advance(2000);
+  assert.ok(f.moves.some(m => m.speed > 100), 'it hunts them');
+  f.states.get(100).pos = [2900,200,0];
+  f.states.get(1).runSpeed = 1; f.states.get(1).walkSpeed = 1;
+  f.advance(9000);
+  assert.equal(f.logs.filter(l => /stops fighting/.test(l)).length, 0, 'not yet');
+  f.advance(3000);
+  const lines = f.logs.filter(l => /stops fighting/.test(l));
+  assert.equal(lines.length, 1, lines.join(' | '));
+  assert.match(lines[0], /it lost sight of them/);
+  f.stop();
+});
+test('An enemy with a round walks from point to point of it, at a walk', () => {
+  const round = [[1000,200,0],[2200,200,0],[400,200,0]];
+  const f = quietHall({at:2990, crouched:true, round});
+  const seen = [];
+  for (let i = 0; i < 480; i++) {
+    f.advance(250);
+    const p = f.states.get(1).pos, n = round.findIndex(q => Math.hypot(p[0]-q[0],p[1]-q[1]) < 5);
+    if (n >= 0 && seen[seen.length-1] !== n) seen.push(n);
+  }
+  // The first point lies on the way from the second to the third.
+  assert.deepEqual(seen.slice(0,6), [0,1,0,2,0,1]);
+  assert.ok(f.moves.every(m => m.speed <= 80.1), 'never faster than a walk');
+  f.stop();
+});
+test('With nobody near it stands on its round, and a point it cannot reach is passed over', () => {
+  const far = quietHall({at:2990, round:[[1000,200,0],[2200,200,0]], more:{human:{100:Object.assign({pos:[9000,200,0]}, THEM)}}});
+  far.advance(20000);
+  assert.ok(!far.moved.has(1));
+  far.stop();
+  const cut = quietHall({at:200, crouched:true, wall:9, round:[[1000,200,0],[2600,200,0],[1500,200,0]]});
+  let most = 0;
+  for (let i = 0; i < 200; i++) { cut.advance(250); most = Math.max(most, cut.states.get(1).pos[0]); }
+  assert.ok(most > 1490 && most < 1510, 'as far as ' + most);
+  assert.deepEqual(cut.logs.filter(l => /unavailable|failed/i.test(l)), []);
+  cut.stop();
 });
 
 console.log(JSON.stringify({passed,failed}));
