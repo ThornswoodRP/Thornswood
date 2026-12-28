@@ -705,6 +705,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   everybody: the thing, who opened it, and "key", "lockpick"
                   or "spell". It cannot refuse; mp.onLockOpened in the
                   property block hears it.
+    onBlow        What a weapon's blow or a spell's hit takes, once the engine
+                  has worked it out and before it is taken (fork BlowEvent,
+                  #10527, #10530): (target, aggressor, weapon or spell, what
+                  the blow is). mp.onBlow, after the warrior maneuvers, writes
+                  blowDamage, the health points that land. What it answers is
+                  not read.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -712,9 +718,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     onDeath       Anything dying. mp.onDeath never refuses. It logs a person's
                   death with the killer's id, and that line is the only record
                   of a fight this file keeps. The hits before it raise
-                  onPapyrusEvent:OnHit, which only the warrior maneuvers and
-                  the break chance in the durability block listen to (THE
-                  PAPYRUS FAMILY, below).
+                  onPapyrusEvent:OnHit (THE PAPYRUS FAMILY, below) and
+                  onBlow.
     onRespawn     Logged by mp.onRespawn, never refused.
     onEatItem     Eating or drinking something in the pack. The engine
                   raises it from the client's equip message once it has
@@ -849,7 +854,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
   here may ever return false to this family. This file's blocks listen to
-  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  two names: OnHit, for the skill perks (#1385), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
@@ -868,7 +873,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   onPapyrusEvent:OnHit and onPapyrusEvent:OnSpellCast, but only once the
   engine has already let them through and, for a cast, sent it on. So a
   handler here can hear one person hit another and cannot refuse a hit or a
-  spell. The engine itself refuses a hit or a cast sent for an actor the
+  spell. onBlow, before the hit is taken from anybody's health, is where a
+  handler changes what it takes. The engine itself refuses a hit or a cast sent for an actor the
   sender is not hosting.
 
   CONSOLE COMMANDS, WHICH IS WHERE ITEM CREATION WOULD COME IN. The client
@@ -905,9 +911,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   A handler that answers false too eagerly shuts every chest in Skyrim for
   everybody at once, so every other take is watched and let through.
 
-  Hits are a different case: nothing here can refuse one, only hear it,
-  through onPapyrusEvent:OnHit. The warrior maneuvers listen to it (#1386)
-  and change what a hit took only after the engine has applied it, and the
+  Hits are a different case: nothing here refuses one. The warrior maneuvers
+  (#1386) and the skill perks (#1385) change what a hit takes, through onBlow,
+  and onPapyrusEvent:OnHit is only heard: the
   durability block hears it for the break chance at 0% (#1384), and the
   college block for a reanimate spell landing on a person's body (#1387),
   which it answers by putting the body back down; none of them logs a

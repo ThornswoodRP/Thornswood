@@ -36,6 +36,7 @@ const progression = slice(gm, '// ==== thornswood progression ====', '// ==== en
 const perks = slice(gm, '// ==== thornswood skill perks ====', '// ==== end thornswood skill perks ====');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
 const onHit = slice(gm, "mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
+const onBlow = slice(gm, "mp.onBlow = guard('onBlow',", '\n});');
 const panel = require('../../tests/fixtures/esc-menu').source();
 yes('the progression block, the skill perks block, mp.onDeath and the OnHit handler are in the gamemode',
   !!progression && !!perks && !!onDeath && !!onHit);
@@ -246,13 +247,21 @@ function filled(skills) {
   return s;
 }
 function logged(name) { return world.logs.filter(function (l) { return l.indexOf('perks: ' + name + ' fired') === 0; }).length; }
+// A hit as the engine makes it: OnHit, then what the blow takes, which the
+// perks add to before it lands (fork BlowEvent). took is a share of 100
+// health points; a hit that took nothing is one the engine threw away, and
+// that one is never asked about.
 function strike(by, target, took, source, opts) {
   opts = opts || {};
-  K.hit(target, { type: 'form', desc: desc(by) }, { type: 'espm', desc: source.toString(16) + ':Skyrim.esm' },
-        !!opts.power, !!opts.bash);
+  K.hit(target, { type: 'form', desc: desc(by) }, { type: 'espm', desc: source.toString(16) + ':Skyrim.esm' });
   const a = world.actors.get(target);
-  a.p.health = Math.max(0, a.p.health - took);
-  if (a.p.health === 0) { a.dead = true; }
+  if (!(took > 0)) { return 0; }
+  const info = { damage: took * 100, stopped: 0, health: a.p.health * 100, power: !!opts.power, bash: !!opts.bash,
+                 sneak: false, blocked: false, spell: false };
+  const lands = info.damage + K.blow(target, by, source, info);
+  a.p.health = Math.max(0, a.p.health - lands / 100);
+  if (a.p.health < 1e-9) { a.p.health = 0; a.dead = true; }
+  return lands;
 }
 function health(id) { return Math.round(world.actors.get(id).p.health * 1e6) / 1e6; }
 function heal(id) { const a = world.actors.get(id); a.p.health = 1; a.dead = false; }
@@ -348,7 +357,7 @@ later(DAY + 1000);
     creditWork: function () { return null; },
     cameInOf: function () { return null; },
     resolveArrival: function () { deaths.push('wake'); return { desc: 'temple', pos: [0, 0, 0], rot: [0, 0, 0], cell: 't', slot: 's', hold: 'h', via: 'v', reason: 'r' }; },
-    __thornswoodPerks: { cheatDeath: function (id) { deaths.push('asked ' + id.toString(16)); return true; }, killerOf: function () { return 0; } }
+    __thornswoodPerks: { cheatDeath: function (id) { deaths.push('asked ' + id.toString(16)); return true; } }
   };
   dbox.globalThis = dbox;
   vm.createContext(dbox);
@@ -439,61 +448,14 @@ yes('a blow the engine threw away (it took nothing) is not made bigger', health(
 world.actors.get(WOLF).p.health = 0.22;
 strike(MIGHT, WOLF, 0.2, SWORD, { power: true });
 settle();
-yes('the quarter again can kill, and mp.onDeath is told whose blow it was',
-  world.actors.get(WOLF).dead === true && K.killerOf(WOLF) === MIGHT && K.killerOf(WOLF) === 0);
-
-// ------------------------------------------- a replaced target (#2069) --
-// A queued Might bonus belongs to the body it was queued on. A new life or
-// another descriptor at the same ID before the flush is left alone.
-// The native life of whoever is at an ID (#2069). A replacement is a new
-// life, or another descriptor at the same ID.
-if (!mpFake.getNpcAIState) {
-  mpFake.getNpcAIState = function (id) {
-    const a = world.actors.get(id);
-    return a ? { isHuman: a.pid > 0, profileId: a.pid, lifeGeneration: a.life || 0 } : null;
-  };
-}
-function replaced(id, how) {
-  const a = world.actors.get(id);
-  if (how === 'life') { a.life = (a.life || 0) + 1; }
-  else if (how === 'body') { a.body = (a.body || 0) + 1; }
-  else { a.desc = 'other' + id.toString(16) + ':run'; }
-  // Its health is what the engine left at the ID, as in the issue: the
-  // queued effect is all that could still move it.
-}
-function restored(id) { const a = world.actors.get(id); delete a.desc; }
-{
-  const by = actor(0xff000060);
-  states.set(by, filled(['might']));
-  const PERSON = actor(0xff000061);
-  for (const [name, target] of [['person', PERSON], ['creature', WOLF]]) {
-    for (const how of ['life', 'desc', 'body']) {
-      heal(target);
-      strike(by, target, 0.2, SWORD, { power: true });
-      replaced(target, how);
-      settle();
-      yes('T1 a Might bonus queued on a ' + name + ' does not land on a replacement (' + how + ')', health(target) === 0.8);
-      restored(target);
-    }
-    heal(target);
-    strike(by, target, 0.2, SWORD, { power: true });
-    settle();
-    yes('T2 on the same ' + name + ' it still lands: 0.2 becomes 0.25', health(target) === 0.75);
-    for (const how of ['life','body']) {
-      heal(target); world.actors.get(target).p.health = 0.22;
-      strike(by, target, 0.2, SWORD, { power: true });
-      settle();
-      replaced(target, how);
-      yes('T3 the fallback killer of a ' + name + ' is not named for a replacement '+how, K.killerOf(target) === 0);
-    }
-    heal(target); world.actors.get(target).p.health = 0.22;
-    strike(by, target, 0.2, SWORD, { power: true });
-    settle();
-    yes('T3 and is named for the life it killed', world.actors.get(target).dead === true && K.killerOf(target) === by);
-    heal(target);
-  }
-}
+yes('the quarter again can kill, as part of the holder\'s own blow (#10530)', world.actors.get(WOLF).dead === true);
+yes('so nothing is written after the hit, and nobody is remembered for mp.onDeath to ask',
+  K.killerOf === undefined && K.flush === undefined && !/percentages[\s\S]{0,80}setTimeout/.test(perks) && onDeath.indexOf('killerOf') === -1);
 heal(WOLF);
+yes('nobody\'s blow, a blow on oneself and one that takes nothing are left as they are',
+  K.blow(WOLF, 0, SWORD, { damage: 20, health: 100, power: true }) === 0 &&
+  K.blow(MIGHT, MIGHT, SWORD, { damage: 20, health: 100, power: true }) === 0 &&
+  K.blow(WOLF, MIGHT, SWORD, { damage: 0, stopped: 20, health: 100, power: true }) === 0);
 
 // ------------------------------------------------------------ Lethal Aim --
 const AIM = actor(0xff000005);
@@ -856,9 +818,11 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     W.length > 10 && PW.indexOf('/helpme') !== -1 && W.indexOf('/perk') === -1 && PW.indexOf('/perk') === -1 &&
     gm.indexOf("word === '/perk'") === -1 && !/\/perk\b/.test(perks) && !/\/perk\b/.test(panel));
   yes('/spend answers with the skill perks block\'s line', /PK\.spendLine\(st, spentIn\)/.test(gm));
-  yes('the OnHit handler hands the hit to the perks before the maneuvers, and never answers false',
-    onHit.indexOf('pk.hit(targetId, aggressor, source, power, bash)') > 0 &&
-    onHit.indexOf('pk.hit(') < onHit.indexOf('mv.hit(') && !/\breturn\s+false\b/.test(onHit));
+  yes('the OnHit handler hands every hit to the perks, and never answers false',
+    onHit.indexOf('pk.hit(targetId, aggressor, source)') > 0 && !/\breturn\s+false\b/.test(onHit));
+  yes('mp.onBlow asks the perks and the maneuvers, each on its own, and writes blowDamage once',
+    /try \{ change \+= pk\.blow\(/.test(onBlow) && /try \{ change \+= mv\.blow\(/.test(onBlow) &&
+    onBlow.split("'blowDamage'").length === 2);
 }
 
 // ---------------------------------------------- the K panel's Use button --
@@ -941,25 +905,6 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('a restart five seconds in ends it: the new server puts no free spells on any view it works out',
     K.effects(RUN) === null && !K.clocks(RUN, states.get(RUN)).fontofmagic.until);
   yes('and the day it spent is still spent', /^Font of Magic comes back in \d+ hours$/.test(K.use(RUN, states.get(RUN), 'fontofmagic').why));
-}
-
-// A queued bonus belongs to the character who caused the engine hit.
-for (const field of ['pid','life','runtime']) {
-  const by=actor(0xff000040+['pid','life','runtime'].indexOf(field));
-  states.set(by,filled(['might']));
-  heal(WOLF);
-  strike(by,WOLF,0.2,SWORD,{power:true});
-  world.actors.get(by)[field]=(world.actors.get(by)[field] || 0)+1;
-  settle();
-  yes('perk damage refuses attacker '+field+' replacement before flush',health(WOLF)===0.8);
-}
-for (const field of ['life','runtime']) {
-  const by=actor(0xff000044+['life','runtime'].indexOf(field));
-  states.set(by,filled(['might']));
-  heal(WOLF); world.actors.get(WOLF).p.health=0.22;
-  strike(by,WOLF,0.2,SWORD,{power:true}); settle();
-  world.actors.get(by)[field]=1;
-  yes('perk fallback does not name a replacement character after '+field,K.killerOf(WOLF)===0);
 }
 
 // ---------------------------- the perks that happen on the person's machine --

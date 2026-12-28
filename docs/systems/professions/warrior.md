@@ -154,17 +154,17 @@ somebody's own machine:
 | --- | --- | --- |
 | Set | The stamina and the wait. A block you make while it runs costs half the stamina | Nothing |
 | Plant | The stamina and the wait. A Break or a Wreck does not stagger you, and your own game refuses every other stagger while it runs | Nothing |
-| Cover | While you block and they stay in your party within 3 metres, a fifth of what each hit took is given back | A hit that kills outright is not softened |
-| Wall | You, and your party within 3 metres of you, get a fifth of what each hit took back | A hit that kills outright is not softened |
+| Cover | While you block and they stay in your party within 3 metres, each hit takes a fifth less, the one that would bring you down too | Nothing |
+| Wall | You, and your party within 3 metres of you, lose a fifth less to each hit, the one that would bring you down too | Nothing |
 | Rush | +4 speed, through the same hand that puts your skill tree on your character | Nothing |
 | Heavy | The power attack takes a quarter again of what it took | Nothing |
 | Break | The hit staggers a person or a creature with the server NPC stagger capability | Nothing |
 | Wreck | The power attack takes a half again of what it took, and staggers a person or a creature with the same capability | Nothing |
 
 A block costs stamina (Patrick, 12 Oct). It is the game's own rule:
-a quarter of the damage the block stopped. A blocked blow lets a tenth
-of its damage through, so a blow that takes 2 health off you through
-your block stopped 18, and costs 4.5 stamina. It comes off your real
+a quarter of the damage the block stopped. The server works out what the
+block stopped with the blow itself, so a blow of 20 that your shield
+halves takes 10 health and costs 2.5 stamina (issue #10527). It comes off your real
 most, the way a maneuver's stamina does (below), and a block with no
 stamina left still blocks, as in the game. Set halves it. Only a
 person pays for a block, and a spell is never blocked. The server

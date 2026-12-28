@@ -261,7 +261,7 @@
   var ST = g.__thornswoodPerkState;
   if (!ST || typeof ST !== 'object') {
     ST = g.__thornswoodPerkState = { held: {}, last: {}, fight: {}, font: {}, troll: {}, ley: {},
-                                     spells: {}, holding: {}, charged: {}, sb: {}, blow: {} };
+                                     spells: {}, holding: {}, charged: {}, sb: {} };
   }
   if (!ST.holding || typeof ST.holding !== 'object') { ST.holding = {}; }
   if (!ST.charged || typeof ST.charged !== 'object') { ST.charged = {}; }
@@ -653,62 +653,46 @@
   }
 
   /*
-    WHAT A HIT TOOK, MEASURED. The same way the maneuvers measure it: OnHit
-    comes before the engine's damage, so health is read at the event and again
-    on the next turn, and the difference is the blow. A hit the engine threw
-    away took nothing and changes nothing.
+    Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
+    who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
-  var pending = {};
-  var queued = false;
-
-  function hit(targetId, aggressor, source, power, bash) {
+  function hit(targetId, aggressor, source) {
     var target = Number(targetId) || 0;
     if (!target) { return; }
     var t = now();
     var by = idOfForm(aggressor);
     if (personOf(target)) { ST.fight[target] = t; }
     if (by && by !== target && personOf(by)) { ST.fight[by] = t; }
-    var open = pending[target];
-    if (open && open.length && open[open.length - 1].after === null) {
-      open[open.length - 1].after = (pct(target) || { health: -1 }).health;
-    }
-    var kind = kindOf(idOfForm(source));
-
-    // Spellbreaker is on the one hit, now.
-    if (kind === 'spell' && heldOf(target, t).spellbreaker) { breakSpell(target, by, idOfForm(source), t); }
-
-    if (!by || by === target || !personOf(by)) { return; }
-    var identity = MERCHANT_TRADING.actorIdentity(mp, by);
-    if (!identity) { return; }
-    var mine = heldOf(by, t);
-    var e = { before: -1, after: null, by: by, identity: identity, more: 0, overcharge: false, aim: false };
-    if (kind === 'melee' && power && !bash && mine.devastatingblow) { e.more = PERKS.devastatingblow.more; }
-    if (kind === 'spell' && mine.overcharge && charged(by, idOfForm(source))) { e.overcharge = true; }
-    if (kind === 'bow' && mine.lethalaim) { e.aim = true; }
-    if (!e.more && !e.overcharge && !e.aim) { return; }
-    e.target = targetLife(target);
-    var p = pct(target);
-    e.before = p ? p.health : -1;
-    if (!(e.before > 0)) { return; }
-    if (!pending[target]) { pending[target] = []; }
-    pending[target].push(e);
-    if (!queued) {
-      queued = true;
-      setTimeout(guard('perkHits', flush), 0);
-    }
+    var spell = idOfForm(source);
+    if (kindOf(spell) === 'spell' && heldOf(target, t).spellbreaker) { breakSpell(target, by, spell, t); }
   }
 
   /*
-    WHOSE BODY A QUEUED BLOW IS FOR (#2069). Queues are keyed by the target's
-    actor ID, and a new life or another character can be loaded at that ID
-    before the flush. The descriptor and native life are taken when the blow
-    is queued and asked again before the target is read or written, and a
-    blow whose target was replaced is let go. The attacker's side is #2070's.
+    WHAT A PERK ADDS TO A HIT, from mp.onBlow, before the hit lands (#10530):
+    the health points to add. It is part of the holder's own blow, so what it
+    kills is their kill. info is the engine's (fork BlowEvent.h).
   */
-  function targetLife(target) {
-    return MERCHANT_TRADING.targetIdentity(mp, target);
+  function blow(targetId, aggressorId, source, info) {
+    var target = Number(targetId) || 0;
+    var by = Number(aggressorId) || 0;
+    if (!target || !by || by === target || !info || !(info.damage > 0) || !personOf(by)) { return 0; }
+    var mine = heldOf(by, now());
+    var kind = kindOf(source);
+    var add = 0;
+    if (kind === 'melee' && info.power && !info.bash && mine.devastatingblow) {
+      add += info.damage * PERKS.devastatingblow.more;
+      fired(by, 'devastatingblow');
+    }
+    if (kind === 'bow' && mine.lethalaim) {
+      var extra = lethalExtra(target, info.damage);
+      if (extra > 0) {
+        add += extra;
+        fired(by, 'lethalaim');
+      }
+    }
+    if (kind === 'spell' && mine.overcharge && charged(by, source)) { add += info.damage * PERKS.overcharge.more; }
+    return add;
   }
-  function sameTarget(target, life) { return typeof life === 'string' && targetLife(target) === life; }
 
   function breakSpell(target, by, spellId, t) {
     var info = spellOf(spellId);
@@ -722,70 +706,6 @@
     if (restore(target, 'Magicka', gain)) {
       fired(target, 'spellbreaker', '(' + (Math.round(gain * 10) / 10) + ' magicka from ' + hex(spellId) + ')');
     }
-  }
-
-  function setHealth(target, h, change, killer) {
-    var next = h + change;
-    if (next > 1) { next = 1; }
-    if (next <= 0) {
-      next = 0;
-      // The engine asks mp.onDying on this write with nobody named, and
-      // mp.onDeath asks this block who it was.
-      if (killer) { ST.blow[target] = { by: killer.by, identity: killer.identity, at: now() }; }
-    }
-    if (has(ST.blow, target) && next <= 0) { ST.blow[target].target = targetLife(target); }
-    var p = pct(target);
-    if (!p) { return; }
-    setPct(target, next, p.magicka, p.stamina);
-  }
-
-  function flush() {
-    queued = false;
-    var all = pending;
-    pending = {};
-    for (var k in all) {
-      if (!has(all, k)) { continue; }
-      var target = Number(k);
-      var list = all[k].filter(function (q) { return sameTarget(target, q.target); });
-      if (!list.length) { continue; }
-      var p = pct(target);
-      var h = p ? p.health : -1;
-      if (list.length && list[list.length - 1].after === null) { list[list.length - 1].after = h; }
-      var change = 0, killer = 0;
-      for (var i = 0; i < list.length; i++) {
-        var e = list[i];
-        if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { continue; }
-        var took = e.before - e.after;
-        if (!(e.after >= 0) || !(took > 0)) { continue; }
-        if (e.more) {
-          change -= took * e.more;
-          killer = e;
-          fired(e.by, 'devastatingblow');
-        }
-        if (e.aim) {
-          var extra = lethalExtra(target, took);
-          if (extra > 0) {
-            change -= extra;
-            killer = e;
-            fired(e.by, 'lethalaim');
-          }
-        }
-        if (e.overcharge) {
-          change -= took * PERKS.overcharge.more;
-          killer = e;
-        }
-      }
-      if (h > 0 && change !== 0) { setHealth(target, h, change, killer); }
-    }
-  }
-
-  /** Whose blow it was, when this block's own write was the killing one. */
-  function killerOf(target) {
-    var b = has(ST.blow, target) ? ST.blow[target] : null;
-    if (!b) { return 0; }
-    if (!sameTarget(target, b.target)) { delete ST.blow[target]; return 0; }
-    delete ST.blow[target];
-    return (now() - b.at) < 2000 && b.identity && MERCHANT_TRADING.actorIdentity(mp, b.by) === b.identity ? b.by : 0;
   }
 
   // -------------------------------------------------------------- the tick --
@@ -878,7 +798,6 @@
       for (var k in maps[j]) { if (has(maps[j], k) && !here[k]) { delete maps[j][k]; } }
     }
     for (var key in ST.sb) { if (has(ST.sb, key) && t - ST.sb[key] > 5 * SECOND) { delete ST.sb[key]; } }
-    for (var b in ST.blow) { if (has(ST.blow, b) && t - ST.blow[b].at > 5 * SECOND) { delete ST.blow[b]; } }
   }
 
   // ------------------------------------------------------------- the words --
@@ -1022,7 +941,7 @@
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
-    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
+    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
     lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };

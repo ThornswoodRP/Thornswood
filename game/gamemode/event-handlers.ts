@@ -327,23 +327,6 @@ mp.onDying = guard('onDying', function (actorId, killerId, healthBeforeBlow) {
 mp.onDeath = guard('onDeath', function (actorId, killerId) {
   const stuck = globalThis.__thornswoodStuck;
   if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
-  /*
-    A BLOW THE SERVER LANDED ITSELF STILL HAS A KILLER (#1386). The extra
-    damage of a warrior's Heavy or Wreck is written by the maneuvers block
-    after the engine's own hit, and the engine kills with no killer when a
-    write takes health to nothing. The maneuvers block remembers whose blow
-    that was for a moment, and it is asked here, before anything reads the
-    killer.
-  */
-  if (!killerId) {
-    try {
-      var blowBy = globalThis.__thornswoodManeuvers;
-      if (blowBy && blowBy.killerOf) { killerId = blowBy.killerOf(actorId) || killerId; }
-      // The same for a skill perk's extra blow (#1385).
-      var perkBy = globalThis.__thornswoodPerks;
-      if (!killerId && perkBy && perkBy.killerOf) { killerId = perkBy.killerOf(actorId) || killerId; }
-    } catch (eBlow) { }
-  }
   let npcDeath = false;
   try { npcDeath = !(Number(mp.get(actorId, 'profileId')) > 0); } catch (e) { return; }
   /*

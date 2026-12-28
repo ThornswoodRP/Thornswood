@@ -10,8 +10,7 @@
   spawn pays nothing; something the world placed pays each time it is back,
   which is no sooner than its own return time.
 
-    S  a spawn nobody kept, a kept spawn (twice), and one the maneuver blow
-       killed are credited nothing
+    S  a spawn nobody kept and a kept spawn (twice) are credited nothing
     W  a body the world placed is credited each time it dies, and a marker
        with no run (which no spawn writes) is not a spawn
     D  the warrior page says so
@@ -38,7 +37,7 @@ const onDeath = slice("mp.onDeath = guard('onDeath', function (actorId, killerId
 const temporary = slice('function isTemporarySpawn(actorId) {', '\n}\n');
 
 const NPC = 0xff002001, HUMAN = 0xff000101;
-function run(marker, kills, blow) {
+function run(marker, kills) {
   const credits = [];
   const box = {
     console: { log: function () {} },
@@ -58,12 +57,11 @@ function run(marker, kills, blow) {
     notify: function () {}, say: function () {}, log: function () {},
     cameInOf: function () { return null; },
     resolveArrival: function () { return null; },
-    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'bulwark' } : null; } },
-    __thornswoodManeuvers: blow ? { killerOf: function () { return HUMAN; } } : undefined
+    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'bulwark' } : null; } }
   };
   vm.createContext(box);
   vm.runInContext(temporary + '\n' + onDeath, box);
-  for (let i = 0; i < kills; i++) { box.mp.onDeath(NPC, blow ? 0 : HUMAN); }
+  for (let i = 0; i < kills; i++) { box.mp.onDeath(NPC, HUMAN); }
   return credits;
 }
 
@@ -74,7 +72,6 @@ try {
   // ================================================================== S
   yes('S1 a creature staff spawned and did not keep is credited nothing', run({ run: 'r1', keep: false }, 1).length === 0);
   yes('S2 a kept spawn is credited nothing, the first time or when it is back', run({ run: 'r1', keep: true }, 2).length === 0);
-  yes('S3 a spawn the maneuver blow killed is credited nothing either', run({ run: 'r1', keep: true }, 1, true).length === 0);
 
   // ================================================================== W
   const world = run(undefined, 2);

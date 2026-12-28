@@ -80,9 +80,10 @@ function liftThrough(from, anchor, to) {
 // gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
 // added to say what a magic effect's script placed (#9889) and which summoned
 // creature a Banish landed on (#9919), and onLockOpened, which the fork added
-// to say who opened a lock and how (#9062). onCraftWork and onEquipItemAttempt came with the pin at
+// to say who opened a lock and how (#9062), and onBlow, which the fork added to
+// ask what a hit takes before it is taken (#10527, #10530). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
-const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
+const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
                 'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
@@ -431,7 +432,7 @@ if (mpForm === null || papyrusEv === null || actionListener === null) {
       weaponHit !== null && weaponHit.indexOf('SendPapyrusOnHitEvent(') !== -1 &&
       weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('CanHit(') &&
       weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('isHitBlocked = true') &&
-      weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('CalculateDamage('));
+      weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.search(/Calculate(?:Damage|Blow)\(/));
 
   const spellCast = (function () {
     const a = actionListener.indexOf('void ActionListener::OnSpellCast(');

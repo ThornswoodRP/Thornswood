@@ -141,7 +141,7 @@ function realmClock(now) {
    cpp/server_guest_lib/MpActor.cpp (runtime-bound getter/dead-enable refusal),
    cpp/addon/ScampServer.cpp GetNpcAIState (NPC safety flags).
    This models that compiled addon, not availability in an older engine pin. */
-const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOutput', 'craftStock', 'craftWork',
+const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'blowDamage', 'craftOutput', 'craftStock', 'craftWork',
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
@@ -643,6 +643,7 @@ function world(opts) {
   let craftWorkFor = null;       // the actor inside its own onCraftWork
   let craftOutputFor = null;
   let eatScaleFor = null;        // the actor inside its own onEatItem
+  let openBlow = null;           // what a blow takes, inside its own onBlow
 
   w.record = function (desc, type, extra) {
     const id = w.idOf(desc) >>> 0;
@@ -823,6 +824,7 @@ function world(opts) {
         case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
+        case 'blowDamage': return openBlow && openBlow.target === id ? openBlow.damage : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
         // ValueAddsBinding (#8416): what was written, {} for none.
@@ -885,6 +887,11 @@ function world(opts) {
           if (v && v.count !== undefined) { craftOutputFor.out.count = v.count >>> 0; }
           if (v && v.name === null) { delete craftOutputFor.out.name; } else if (v && v.name !== undefined) { craftOutputFor.out.name = String(v.name); }
           return;
+        case 'blowDamage':
+          // BlowDamageBinding (#10527, #10530): only inside its own onBlow, a finite number of 0 or more.
+          if (!openBlow || openBlow.target !== id) { fault('blowDamage set on ' + id.toString(16) + ' outside its own onBlow'); return; }
+          if (typeof v !== 'number' || !isFinite(v) || v < 0) { throw new Error('blowDamage'); }
+          openBlow.damage = v; return;
         case 'eatItemScale': {
           // EatItemScaleBinding: outside its own onEatItem the engine warns and does nothing.
           if (!eatScaleFor || eatScaleFor.actor !== id) { fault('eatItemScale set on ' + id.toString(16) + ' outside its own onEatItem'); return; }
@@ -2056,9 +2063,11 @@ function world(opts) {
   /*
     A blow (ActionListener::OnWeaponHit): the server decides a block, sends
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
-    abSneakAttack, abBashAttack, abHitBlocked), then works out the damage and
-    writes health in the same call. opts: { power, sneak, bash, blocked,
-    damage } with damage in health points. A source of 0 is a fist or a claw.
+    abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
+    onBlow what lands (BlowEvent, #10530) and writes health in the same call.
+    opts: { power, sneak, bash, blocked, spell, damage, stopped } with damage
+    and stopped (what a block kept off) in health points. A source of 0 is a
+    fist or a claw.
   */
   w.hit = function (targetId, aggressorId, source, opts) {
     opts = opts || {};
@@ -2066,7 +2075,19 @@ function world(opts) {
     fire('onPapyrusEvent:OnHit', [targetId, { type: 'form', desc: w.descOf(aggressorId >>> 0) },
       source ? { type: 'espm', desc: typeof source === 'string' ? source : w.descOf(source) } : null, null,
       !!opts.power, !!opts.sneak, !!opts.bash, !!opts.blocked]);
-    if (opts.damage) { w.hurtBy(targetId, opts.damage, aggressorId >>> 0); }
+    if (!opts.damage && !opts.stopped) { return; }
+    const row = store.get(targetId);
+    if (!row || row.isDead) { return; }
+    const from = typeof source === 'string' ? proc.box.mp.getIdFromDesc(source) : (source || 0);
+    openBlow = { target: targetId, damage: opts.damage || 0 };
+    fire('onBlow', [targetId, aggressorId >>> 0, from, {
+      damage: opts.damage || 0, stopped: opts.stopped || 0,
+      health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
+      power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked, spell: !!opts.spell
+    }]);
+    const lands = openBlow.damage;
+    openBlow = null;
+    if (lands > 0) { w.hurtBy(targetId, lands, aggressorId >>> 0); }
   };
   /*
     The dice: while a scenario holds them at a number, every Math.random in
