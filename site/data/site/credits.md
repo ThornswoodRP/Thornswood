@@ -32,6 +32,9 @@ The names could not be read just now.
 
 ## Thornswood's own work
 
+**The logo and the banners** were drawn for Thornswood by
+[@zahara_savanna](https://www.instagram.com/zahara_savanna/) on Instagram.
+
 Thornswood's own code (the launcher, the installer, the overlays, the
 gamemode, the code behind this site, the bot and the voice service) is under
 the MIT licence. Its own lore, art, music and game content are under

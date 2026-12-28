@@ -746,9 +746,6 @@ Patrick's answers on his report page. Staff can change the numbers later.
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,
   [#10140](https://github.com/ThornswoodRP/Thornswood/issues/10140).
-- **Phones get the home page's still picture only;** the video plays on
-  wider screens. 22 Oct 2026,
-  [#2777](https://github.com/EvilPatrick06/Thornswood/issues/2777#issuecomment-6335267427).
 - **A gallery upload asks for a short description**, required, and staff
   check it at Accept. 22 Oct 2026,
   [#2770](https://github.com/EvilPatrick06/Thornswood/issues/2770#issuecomment-6335267652).

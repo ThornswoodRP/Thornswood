@@ -1779,7 +1779,11 @@
         "bot/Apply-Discord.py",
         "bot/content.py",
         "bot/factions.json",
+        "bot/invite-splash-1920x1080.jpg",
+        "bot/server-banner-960x540.png",
+        "bot/server-icon-512.png",
         "bot/staff-channel.txt",
+        "bot/thornswood-bot-1024.png",
         "bot/trust.py",
         "lore/factions.md",
         "scripts/ops/Discord-Hook.ps1",
@@ -1795,6 +1799,7 @@
       "params": {
         "Audit": "switch",
         "Check": "switch",
+        "Pictures": "switch",
         "Record": "switch"
       }
     },
