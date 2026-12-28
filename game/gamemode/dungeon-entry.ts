@@ -384,6 +384,12 @@
     return 'Only the people of ' + eitherWords(names) + ' go in: whichever clears it takes it as its base.';
   }
   var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* A Legend that rests between two clears (#9577): shut, and when it opens. */
+  function restingLine(legend) {
+    var hours = Math.max(1, Math.ceil((legend.until - Date.now()) / 3600000));
+    return 'It was cleared on the ' + legend.date + ' and is shut while it fills again, for about ' +
+      hours + (hours === 1 ? ' hour' : ' hours') + ' more. It can be cleared ' + legend.left + '.';
+  }
   /* The Legend a door asked at leads into: its table place, or its room's. */
   function sealedName(ask) {
     var way = wayInOf(ask.desc);
@@ -397,17 +403,22 @@
 
   /*
     A LEGEND'S STANDING (#8112, legends.ts), for a tier 5 at this door: a
-    place that waits in the line is sealed and lets nobody in; a cleared one
+    place that waits in the line is sealed and lets nobody in; one that rests
+    between two clears lets nobody in until it has filled (#9577); a cleared one
     is entered as before and says it was cleared; a faction's Legend lets in
     only its factions' people (#8110). Changes the view in place.
   */
   function standingOn(out, legend) {
     if (!legend) return;
-    if (legend.state === 'cleared' || legend.state === 'waiting') out.enemyKinds = '';
+    if (legend.state === 'cleared' || legend.state === 'waiting' || legend.state === 'resting') out.enemyKinds = '';
     if (legend.state === 'waiting') {
       out.access = SEALED;
       out.canEnter = false;
       out.status = 'This place is sealed';
+    } else if (legend.state === 'resting') {
+      out.access = restingLine(legend);
+      out.canEnter = false;
+      out.status = 'This place is resting';
     } else if (legend.state === 'cleared') {
       out.access = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
         (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
@@ -418,7 +429,10 @@
       out.status = 'This place is for its factions';
     } else if (legend.factions && legend.factions.length) {
       out.access = 'Whichever of ' + eitherWords(legend.factions) +
-        ' clears it takes it as its base.';
+        (legend.left ? ' clears it last takes it as its base.' : ' clears it takes it as its base.');
+    }
+    if (legend.state === 'open' && legend.left && out.canEnter) {
+      out.access = (out.access ? out.access + ' ' : '') + 'It can be cleared ' + legend.left + '.';
     }
   }
 
@@ -669,6 +683,7 @@
     if (tier === TOP_TIER && !at.engine) {
       var legend = legendOf(sealedName(ask), actorId);
       if (legend.state === 'waiting') return { line: SEALED, close: true };
+      if (legend.state === 'resting') return { line: restingLine(legend), close: true };
       if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
         return { line: factionOnly(legend.factions), close: true };
       }

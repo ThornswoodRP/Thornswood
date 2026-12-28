@@ -1,4 +1,10 @@
-"""Keep switched off what a city mod took away and a later mod put back (#9524).
+"""Keep the Windhelm brazier and the pine in the Solitude road switched off.
+
+At Solitude (#9520), Update.esm places TreePineShrub03 (fcc) through
+RoadStraight02 (68863:Skyrim.esm). Projecting the installed road mesh
+onto the root gives a surface at -8519.91, 12.34 above its base. The
+shrub reaches -8483.84. Only this placement goes, and only while both
+the shrub and the road stand there.
 
 Capital Windhelm Expansion (WindhelmSSE.esp) stands a dragon statue (3dfa5)
 and a Whiterun brazier bowl (3dfa6) where Windhelm's old fire brazier stood,
@@ -35,6 +41,11 @@ REFS = (
 )
 
 
+PINE = ('update.esm', 0xfcc)
+ROAD = (OWNER, 0x68863)
+TAMRIEL = (OWNER, 0x3c)
+
+
 def stop(why):
     raise SystemExit('STOP. A reference kept switched off: %s. Nothing was written.' % why)
 
@@ -51,7 +62,8 @@ def enabled(policy):
 def receipt(policy):
     if not enabled(policy):
         return None
-    return {'disabled': ['%x:Skyrim.esm' % fid for fid, _, _, _, _ in REFS]}
+    refs = ['%x:Skyrim.esm' % fid for fid, _, _, _, _ in REFS]
+    return {'disabled': refs + ['fcc:Update.esm']}
 
 
 def copy_in(plugins, name, key):
@@ -87,6 +99,23 @@ def entries(plugins, win, policy, subrecords):
         if off is None or not off.flags & DISABLED:
             stop('%s no longer switches %x off' % (off_by, fid))
         chosen.append(row)
+    for key, base, position in (
+            (PINE, (OWNER, 0xa7312), (-66438.9, 103769.2, -8532.3)),
+            (ROAD, (OWNER, 0x1c435), (-66843.8, 103908.6, -8536.4))):
+        row = win.get((b'REFR', key))
+        if row is None or row.flags & (DISABLED | DELETED):
+            stop('%x outside Solitude is missing or switched off' % key[1])
+        src = plugins[row.pi]
+        fields = dict(subrecords(src.data(row)))
+        if (len(fields.get(b'NAME', b'')) != 4 or len(fields.get(b'DATA', b'')) != 24 or
+                src.name.lower() != key[0] or not row.ctx[0] or not row.ctx[1] or src.gid(row.ctx[0]) != TAMRIEL or
+                src.gid(row.ctx[1]) != (OWNER, 0x927b) or
+                src.gid(struct.unpack('<I', fields[b'NAME'])[0]) != base or
+                tuple(round(x, 1) for x in struct.unpack('<6f', fields[b'DATA'])[:3]) != position or
+                b'XESP' in fields or b'XSCL' in fields):
+            stop('%x outside Solitude has changed' % key[1])
+        if key == PINE:
+            chosen.append(row)
     return chosen
 
 

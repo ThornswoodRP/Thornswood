@@ -39,6 +39,7 @@
        ended and told why, to a release's build or such a merge's that comes
        into line, then runs again from the beginning once that build ends.
        A queued merge's build whose group has left the queue does not end it.
+       A limited measurement (Build-Content -Limited) is a trial too (#7624).
 
   WHAT HELD IT (#10006). On 23 Dec 2026 one clone here took 1.8 s and the
   next 20.3 s, and 16 s passed in no step gate.log names. So git's own trace
@@ -215,13 +216,13 @@ try {
             Hold = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Note = [ordered]@{ script = 'scripts/t/Note.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Peek = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); onlyReads = $true; params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
-            'Build-Content' = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$'; Stations = 'switch'; Queued = '^[0-9a-f]{40}$' } }
+            'Build-Content' = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$'; Stations = 'switch'; Limited = 'switch'; Queued = '^[0-9a-f]{40}$' } }
         }
     }
     New-Item -ItemType Directory -Path (Join-Path $work 'scripts\vps\gate'), (Join-Path $work 'scripts\t') -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $work 'scripts\vps\gate\verbs.json'), ($verbs | ConvertTo-Json -Depth 6), $utf8)
     $started = 'Add-Content -LiteralPath ''' + $seenFwd + '/order.txt'' -Value ($Name + '' started'')'
-    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Hold.ps1'), ("param([string]`$Name, [switch]`$Stations, [string]`$Queued)`n" + $started + "`nwhile (-not (Test-Path -LiteralPath ('" + $seenFwd + "/' + `$Name + '.go'))) { Start-Sleep -Milliseconds 100 }`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
+    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Hold.ps1'), ("param([string]`$Name, [switch]`$Stations, [switch]`$Limited, [string]`$Queued)`n" + $started + "`nwhile (-not (Test-Path -LiteralPath ('" + $seenFwd + "/' + `$Name + '.go'))) { Start-Sleep -Milliseconds 100 }`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
     [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Note.ps1'), ("param([string]`$Name)`n" + $started + "`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
     $g = { param([string[]]$a) & $git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.autocrlf=false @a 2>&1 | Out-Null; if ($LASTEXITCODE) { throw ('git ' + ($a -join ' ') + ' ended ' + $LASTEXITCODE) } }
     & $g @('init', '-q', '--bare', '-b', 'main', $bare)
@@ -427,6 +428,17 @@ try {
     Yes '  and ends as a trial that ran once would' ((Wait-Until { $null -ne (Code-Of 'te') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Out-Of 'te') -match '(?m)^\| ran te$' -and (& $since 'te') -eq 'te started,me started,te started')
     Yes '  and gate.log says it was ended for that build' ((Read-Text $log) -match 'BEHIND \S+ ended for the content build a release waits for')
 
+    # A limited measurement gives way the same (#7624).
+    [void](Start-Caller 'tl' 'Build-Content -Limited -Name tl')
+    Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'tl started' } 60)
+    [void](Start-Caller 'ml' 'Build-Content -Name ml')
+    Yes 'a running limited measurement is ended when a release''s build comes into line, and is told why' (Wait-Until { (Out-Of 'tl') -match '(?m)^\| the gate ended it: the content build a release waits for, which is in line here goes first$' } 60)
+    Yes '  and that build runs' (Wait-Until { (Order) -contains 'ml started' } 60)
+    & $go 'ml'
+    Yes '  then the measurement runs again from the beginning' (Wait-Until { (& $count 'tl') -eq 2 } 60)
+    & $go 'tl'
+    Yes '  and ends 0' ((Wait-Until { $null -ne (Code-Of 'tl') } 60) -and (Code-Of 'tl') -eq 0 -and (Code-Of 'ml') -eq 0 -and (& $since 'tl') -eq 'tl started,ml started,tl started')
+
     # The same for the build of a merge the queue holds.
     [void](Start-Caller 'tf' 'Build-Content -Stations -Name tf')
     Must 'another trial runs' (Wait-Until { (Order) -contains 'tf started' } 60)
@@ -480,7 +492,7 @@ finally {
     # Each caller's exit code with what it printed. One that printed no @END
     # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
     # Gate.ps1 always says how it ended unless its process is ended.
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'mb', 'hc', 'tc', 'mc', 'hq', 'tq', 'mq', 'te', 'me', 'tf', 'mf', 'tg', 'mg', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'mb', 'hc', 'tc', 'mc', 'hq', 'tq', 'mq', 'te', 'me', 'tl', 'ml', 'tf', 'mf', 'tg', 'mg', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

@@ -117,7 +117,8 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
     log() {}
   });
   for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'doorTownOf', 'heldTown', 'activateInHall']) {
-    const match = chargen.match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
+    // heldTown stands beside the wake, which asks it too (#10494).
+    const match = (name === 'heldTown' ? read('game/gamemode/respawn-resolution.ts') : chargen).match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
     if (!match) throw new Error(`${name} is not in the creation module`);
     vm.runInContext(match[0], env);
   }

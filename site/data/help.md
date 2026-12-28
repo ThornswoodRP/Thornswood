@@ -208,8 +208,14 @@ A few ways of saying a line are typed at the start of it:
 - **/ooc** and what you meant, out of character, in double brackets with your
   name on it. `/ooc can we not` ends any scene at once; the [rules](/rules)
   say what that means.
+- **/p**, **/f** and **/b** reach your party, your faction or court, and your
+  business, wherever they are.
 - **/roll 20** rolls one twenty sided die, and **/roll 6x3** three six sided
   ones. The server rolls it, and the same people /ooc reaches see the result.
+
+**/help** lists every command you can type. While you type one, the chat box
+suggests it: Tab fills it in, and the up arrow brings back the ones you typed
+before.
 
 Everything else you do in the world is a key, a button or a panel, never a
 line in the chat.

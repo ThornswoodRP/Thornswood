@@ -229,6 +229,9 @@ if ($OnTheBox) {
             if ($code -eq 0 -and $outName -match '^[a-z_]{1,32}$' -and $env:GITHUB_OUTPUT) {
                 $k = @($r.Said | ForEach-Object { [regex]::Match($_, '^SEAL KEY (<RSAKeyValue><Modulus>[A-Za-z0-9+/=]+</Modulus><Exponent>[A-Za-z0-9+/=]+</Exponent></RSAKeyValue>)$') } | Where-Object { $_.Success }) | Select-Object -Last 1
                 if ($k) { [IO.File]::AppendAllText($env:GITHUB_OUTPUT, $outName + '=' + $k.Groups[1].Value + "`n", $utf8) }
+                # Nothing to seal this time (Renew-SignalCerts with none due, #6574):
+                # no output, so the job that would read the secret does not start.
+                elseif ($r.Said -ccontains 'SEAL KEY NONE') { Say '  the verb needs nothing sealed this time' }
                 else { $refused = 'the verb printed no SEAL KEY line, so there is no key for the next job'; $code = 1 }
             }
         }

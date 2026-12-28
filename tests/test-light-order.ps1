@@ -38,7 +38,9 @@
        deploy stops on a Thornswood-Last.esp built against the old order,
        and -OrderOnly writes the new order alone, Thornswood-Content.esp at
        its file in game\content, Thornswood-Last.esp (made from its recipe)
-       last, and nothing into the build.
+       last, and nothing into the build. Then a deploy that makes
+       Thornswood-Last.esp full over an order that had it light (#10186):
+       no other plugin's place or index moves.
     4. The places full and light plugins hold among each other (#2468): a
        re-sorted list keeps each kind's order and still moves those places,
        and the same list in Thornswood-Last.esp's recorded order
@@ -377,19 +379,22 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     $t = New-Tree 'order-only' (ServerRecord $true)
     $own = Join-Path $t 'game\content'
     New-Plugin $own 'Thornswood-Content.esp' 0x0
-    New-Plugin (Join-Path $t 'temp\head') 'Thornswood-Last.esp' 0x200
-    $head = [IO.File]::ReadAllBytes((Join-Path $t 'temp\head\Thornswood-Last.esp'))
-    $recipe = New-Object Collections.Generic.List[byte]
-    $recipe.AddRange([Text.Encoding]::ASCII.GetBytes('TSLR')); $recipe.Add(1)
-    $recipe.AddRange([BitConverter]::GetBytes([uint32]$head.Length))
-    $recipe.AddRange((New-Object byte[] 32))
-    $recipe.Add(0)
-    $recipe.Add(0)
-    for ($n = $head.Length; $n -ge 0x80; $n = $n -shr 7) { $recipe.Add([byte](($n -band 0x7F) -bor 0x80)) }
-    $recipe.Add([byte]$n)
-    $recipe.AddRange($head)
-    New-Item -ItemType Directory -Force -Path (Join-Path $t 'game\data') | Out-Null
-    [IO.File]::WriteAllBytes((Join-Path $t 'game\data\last-plugin.recipe'), $recipe.ToArray())
+    function Put-LastRecipe([string]$t, [uint32]$flags) {
+        New-Plugin (Join-Path $t 'temp\head') 'Thornswood-Last.esp' $flags
+        $head = [IO.File]::ReadAllBytes((Join-Path $t 'temp\head\Thornswood-Last.esp'))
+        $recipe = New-Object Collections.Generic.List[byte]
+        $recipe.AddRange([Text.Encoding]::ASCII.GetBytes('TSLR')); $recipe.Add(1)
+        $recipe.AddRange([BitConverter]::GetBytes([uint32]$head.Length))
+        $recipe.AddRange((New-Object byte[] 32))
+        $recipe.Add(0)
+        $recipe.Add(0)
+        for ($n = $head.Length; $n -ge 0x80; $n = $n -shr 7) { $recipe.Add([byte](($n -band 0x7F) -bor 0x80)) }
+        $recipe.Add([byte]$n)
+        $recipe.AddRange($head)
+        New-Item -ItemType Directory -Force -Path (Join-Path $t 'game\data') | Out-Null
+        [IO.File]::WriteAllBytes((Join-Path $t 'game\data\last-plugin.recipe'), $recipe.ToArray())
+    }
+    Put-LastRecipe $t 0x0
     Put (Join-Path $t 'plugins.txt') ("*Water for ENB.esm`r`n*Light Beards.esp`r`n*Expressive Facegen Morphs.esl`r`n*Thornswood-Content.esp`r`n" +
                                       "*Menu Glue.esp`r`n*Skyrim Unbound.esp`r`n*Late Light.esp`r`n*New Light.esp`r`n")
     $stale = @($masters5 + @('_ResourcePack.esl', 'Water for ENB.esm', 'Expressive Facegen Morphs.esl', 'Light Beards.esp', 'Thornswood-Content.esp', 'Menu Glue.esp', 'Skyrim Unbound.esp', 'Late Light.esp'))
@@ -410,6 +415,39 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     Yes '  and Thornswood-Last.esp, which the box makes from its recipe, last in the Data folder' (([string]@($o.loadOrder)[-1]) -match '/Game/Data/Thornswood-Last\.esp$')
     Yes '  and the rest in the Data folder it read' (@($o.loadOrder | Where-Object { ([string]$_) -match '/Game/Data/Water for ENB\.esm$' }).Count -eq 1)
     Yes '  and nothing in the build: the settings as they were, no gamemode.js put there' ([IO.File]::ReadAllText((Join-Path $t 'dist\server-settings.json')) -eq $before -and -not (Test-Path -LiteralPath (Join-Path $t 'dist\gamemode.js')))
+
+    # ---- Thornswood-Last.esp from light to full (#10186) ------------------------------
+    # The server runs an order with it light. The next release's recipe makes
+    # it full, and a deploy over that order moves nothing: the same list, the
+    # same full index for every other full plugin and the same light index for
+    # every other light one.
+    $t = New-Tree 'last-full' (ServerRecord $true)
+    $built = @($masters5 + @('_ResourcePack.esl', 'Water for ENB.esm', 'Expressive Facegen Morphs.esl', 'Light Beards.esp', 'Thornswood-Content.esp', 'Menu Glue.esp', 'Skyrim Unbound.esp', 'Late Light.esp'))
+    Put (Join-Path $t 'game\data\last-plugin.json') ([ordered]@{ version = 1; loadOrder = $built } | ConvertTo-Json -Depth 3)
+    Put-LastRecipe $t 0x200
+    $r = Invoke-Copy $t @('-NewOrder')
+    $was = Leaves (Settings $t)
+    Same 'a server with Thornswood-Last.esp light runs it last' $was @($built + @('Thornswood-Last.esp'))
+    if ($r.Code -ne 0) { Write-Host $r.Text }
+    Put-LastRecipe $t 0x0
+    $r = Invoke-Copy $t
+    $now = Leaves (Settings $t)
+    Yes 'the deploy that makes it full runs over that order' ($r.Code -eq 0)
+    if ($r.Code -ne 0) { Write-Host $r.Text }
+    Same '  and the load order is the one the server had' $now $was
+    Yes '  with nothing new and nothing gone' ($r.Text -match '0 full and 0 light new on the end of their own kind, 0 gone')
+    function Places([string[]]$Order, [bool]$LastLight) {
+        $f = 0; $l = 0
+        foreach ($n in $Order) {
+            $light = if ($n -eq 'Thornswood-Last.esp') { $LastLight } else { [bool]$info[$n].Light }
+            if ($light) { "$n light $l"; $l++ } else { "$n full $f"; $f++ }
+        }
+    }
+    $p0 = @(Places $was $true); $p1 = @(Places $now $false)
+    Same '  every other plugin has the full or light index it had' $p1[0..($p1.Count - 2)] $p0[0..($p0.Count - 2)]
+    Same '  and Thornswood-Last.esp goes from the last light index to the last full one' @($p0[-1], $p1[-1]) @('Thornswood-Last.esp light 4', 'Thornswood-Last.esp full 9')
+    $r = Invoke-Copy $t
+    Same '  and the deploy after that keeps it' (Leaves (Settings $t)) $was
 }
 catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false

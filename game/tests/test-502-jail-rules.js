@@ -332,7 +332,7 @@ const sbox = {
 };
 sbox.PLACES = table('const', 'PLACES');
 sbox.globalThis = sbox;
-vm.runInNewContext(slice(gm, '\nfunction holdOfCell(', '\n}\n') + stuckBlock, sbox, { filename: 'gamemode.js stuck' });
+vm.runInNewContext(slice(gm, '\nfunction holdOfCell(', '\n}\n') + slice(gm, '\nfunction heldTown(', '\n}\n') + stuckBlock, sbox, { filename: 'gamemode.js stuck' });
 const stuck = sbox.__thornswoodStuck;
 function useStuck(p) {
   told.length = 0;

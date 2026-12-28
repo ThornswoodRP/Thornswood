@@ -604,6 +604,7 @@
       return false;
     }
     window.thornswoodTyping = true;
+    recall = null;
     drawChatTabs();
     drawChannel();
     openedAt = Date.now();
@@ -735,6 +736,16 @@
       readBack(k === 'PageUp' || e.keyCode === 33 ? -1 : 1);
       return;
     }
+    // Earlier commands and the suggestions (#10369), kept from the box and
+    // from the front's own listener on it, which would act on them as well.
+    var up = k === 'ArrowUp' || e.keyCode === 38, down = k === 'ArrowDown' || e.keyCode === 40;
+    if (!e.ctrlKey && !e.altKey && !e.metaKey &&
+        (((up || down) && !e.shiftKey && earlier(up ? -1 : 1)) ||
+         ((k === 'Tab' || e.keyCode === 9) && fillNext(e.shiftKey ? -1 : 1)))) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if ((k === 'Enter' || e.keyCode === 13) && !e.shiftKey) {
       // Not the one that opened the box. See the note on openedAt.
       if (Date.now() - openedAt < 400) { return; }
@@ -785,6 +796,7 @@
     send: function (text) {
       try {
         if (isSkillSpam(text)) { return; }
+        remember(text);
         // typed is the one door that sends a line as typed; every other
         // caller is a key or a button and uses say (#2732).
         if (window.thornswoodNet && window.thornswoodNet.typed) {
@@ -927,7 +939,7 @@
     '#tw-chat-tabs button[data-kind=faction][aria-selected=true]{background:#c7a3e6}',
     '#tw-chat-tabs button[data-kind=business][aria-selected=true]{background:#e8b46a}',
     '#tw-chat-tabs button[data-kind=staff][aria-selected=true]{background:#e9a27a}',
-    '#tw-chat-tabs[hidden],#tw-chat-channel[hidden],#tw-chat-ways[hidden]{display:none!important}',
+    '#tw-chat-tabs[hidden],#tw-chat-channel[hidden],#tw-chat-ways[hidden],#tw-chat-suggest[hidden]{display:none!important}',
 
     // The line you type on: what it is said as on the left, then the words.
     '#chat .chat-main>.input{margin-top:' + P(4) + ';border-bottom:1px solid rgba(239,228,204,.45)}',
@@ -946,12 +958,14 @@
     '#tw-chat-channel[data-way=me],#tw-chat-channel[data-way=do]{background:#e6cf9a}',
     '#tw-chat-channel[data-way=faction]{background:#c7a3e6}',
     '#tw-chat-channel[data-way=business]{background:#e8b46a}',
-    '#tw-chat-ways{position:absolute;left:0;bottom:calc(' + TEXT(13) + ' * 1.45 + ' + P(14) + ');z-index:5;padding:4px;' +
+    '#tw-chat-ways,#tw-chat-suggest{position:absolute;left:0;bottom:calc(' + TEXT(13) + ' * 1.45 + ' + P(14) + ');z-index:5;padding:4px;' +
       'min-width:' + P(190) + ';background:rgba(11,10,8,.95);border:1px solid rgba(198,170,109,.45);border-radius:6px}',
-    '#tw-chat-ways button{display:flex;width:100%;gap:10px;justify-content:space-between;margin:0;background:none;border:0;' +
+    '#tw-chat-suggest{box-sizing:border-box;width:100%;max-height:' + P(200) + ';overflow-y:auto}',
+    '#tw-chat-ways button,#tw-chat-suggest button{display:flex;width:100%;gap:10px;justify-content:space-between;margin:0;background:none;border:0;' +
       'color:#efe4cc;padding:3px 8px;border-radius:4px;font:' + TEXT(12) + '/1.45 "Segoe UI",sans-serif;text-align:left}',
-    '#tw-chat-ways button:hover,#tw-chat-ways button:focus{background:rgba(198,170,109,.22);outline:0}',
-    '#tw-chat-ways i{font-style:normal;color:#b9b3a6}',
+    '#tw-chat-ways button:hover,#tw-chat-ways button:focus,#tw-chat-suggest button:hover,#tw-chat-suggest [aria-selected=true]{background:rgba(198,170,109,.22);outline:0}',
+    '#tw-chat-ways i,#tw-chat-suggest i{font-style:normal;color:#b9b3a6}',
+    '#tw-chat-suggest i{text-align:right}',
 
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
@@ -1171,7 +1185,7 @@
       label.setAttribute('aria-haspopup', 'true');
       // The line keeps the caret: a press here is not a move of the focus.
       label.onmousedown = ways.onmousedown = function (e) { e.preventDefault(); };
-      label.onclick = function () { ways.hidden = !ways.hidden; if (!ways.hidden) drawWays(ways); backToLine(); };
+      label.onclick = function () { ways.hidden = !ways.hidden; if (!ways.hidden) drawWays(ways); drawSuggest(); backToLine(); };
       ways.setAttribute('role', 'menu');
       ways.hidden = true;
     }
@@ -1187,6 +1201,7 @@
     var counting = !!left && !label.hidden;
     if (counting && !hushTimer) hushTimer = setInterval(drawChannel, 1000);
     if (!counting && hushTimer) { clearInterval(hushTimer); hushTimer = null; }
+    drawSuggest();
   }
 
   function drawWays(ways) {
@@ -1204,12 +1219,16 @@
     });
   }
 
-  // The same words, said another way. Typed over the whole line with
-  // insertText, for the reason focusInput gives: React keeps the text.
+  // The same words, said another way.
   function startWith(way) {
+    var was = typed();
+    setLine(way[4] + was.slice(startOf(was).length));
+  }
+  // Typed over the whole line with insertText, for the reason focusInput
+  // gives: React keeps the text.
+  function setLine(line) {
     var el = input();
     if (!el) return;
-    var was = typed(), line = way[4] + was.slice(startOf(was).length);
     el.focus();
     var range = document.createRange();
     range.selectNodeContents(el);
@@ -1226,6 +1245,115 @@
     var word = /^\/\S*\s*/.exec(text);
     return word ? word[0] : '';
   }
+
+  /*
+    THE COMMANDS TYPED BEFORE (Patrick, 23 December, #10369), on the up and
+    down arrows, newest first, for as long as this page is up. Commands alone:
+    what somebody said is on the list above the box. recall is where the
+    arrows are, with the line that was in the box when they started.
+  */
+  var KEPT_COMMANDS = 100;
+  var sentCommands = [], recall = null;
+  function remember(text) {
+    var line = String(text).trim();
+    if (line.charAt(0) !== '/' || line === sentCommands[sentCommands.length - 1]) return;
+    sentCommands.push(line);
+    if (sentCommands.length > KEPT_COMMANDS) sentCommands.shift();
+  }
+  // True when the key was an arrow for this, not one that moves the caret
+  // through a line of several rows.
+  function earlier(step) {
+    var now = typed();
+    if (/\n/.test(now.trim())) return false;
+    // A line changed since the last arrow is a new line, so start again.
+    if (!recall || recall.line !== now.trim()) recall = { at: sentCommands.length, draft: now };
+    var at = recall.at + step;
+    if (at < 0 || at > sentCommands.length) return true;
+    recall.at = at;
+    var line = at === sentCommands.length ? recall.draft : sentCommands[at];
+    recall.line = line.trim();
+    setLine(line);
+    return true;
+  }
+
+  /*
+    THE COMMANDS SUGGESTED WHILE ONE IS TYPED (#10369). window.thornswoodCommands
+    is what this person can type, from the server (social.ts, commandsScript).
+    Until the command has its first space the list is the commands that start
+    that way, and Tab, or a press, fills one in; Tab again is the next. After
+    it, the list is how that command is used.
+  */
+  var filled = null;
+  function commandRows() { return Array.isArray(window.thornswoodCommands) ? window.thornswoodCommands : []; }
+  function startingWith(start) {
+    var seen = {};
+    return commandRows().filter(function (row) {
+      if (seen[row.word] || row.word.indexOf(start) !== 0) return false;
+      return (seen[row.word] = true);
+    });
+  }
+  function formsOf(word) { return commandRows().filter(function (row) { return row.word === word; }); }
+  // start is what Tab goes on through; without it the command is chosen.
+  function fill(word, start) {
+    filled = start ? { start: start, word: word } : null;
+    // A space after it when there is something to add.
+    setLine(word + (formsOf(word).some(function (row) { return row.syntax !== word; }) ? ' ' : ''));
+  }
+  // What Tab goes through: the commands that start as the line does, or did
+  // before Tab filled one in.
+  function suggested() {
+    var line = typed().toLowerCase(), again = filled && line.trim() === filled.word;
+    if (!again) filled = null;
+    var start = again ? filled.start : line.replace(/\n$/, '');
+    if (!/^\/\S*$/.test(start)) return null;
+    var words = startingWith(start).map(function (row) { return row.word; });
+    return { start: start, words: words, at: again ? words.indexOf(filled.word) : -1 };
+  }
+  function fillNext(step) {
+    var now = suggested();
+    if (!now || !now.words.length) return typed().charAt(0) === '/';
+    var n = now.words.length;
+    fill(now.words[now.at < 0 ? (step > 0 ? 0 : n - 1) : (now.at + step + n) % n], now.start);
+    return true;
+  }
+  function drawSuggest() {
+    var host = document.querySelector('#chat .chat-main'), ways = document.getElementById('tw-chat-ways');
+    var box = make('div', 'tw-chat-suggest', host), now = suggested();
+    if (!box.onmousedown) {
+      box.onmousedown = function (e) { e.preventDefault(); };
+      box.setAttribute('role', 'listbox');
+      box.setAttribute('aria-label', 'Commands');
+    }
+    var picking = now && now.words.length > 1;
+    var rows = picking ? startingWith(now.start)
+      : formsOf(now ? now.words[0] : (/^\/\S+/.exec(typed().toLowerCase()) || [''])[0]);
+    box.hidden = !window.thornswoodTyping || !ways.hidden || !rows.length;
+    if (box.hidden) return;
+    var sig = JSON.stringify([picking, rows]);
+    if (box.getAttribute('data-rows') !== sig) {
+      box.setAttribute('data-rows', sig);
+      box.textContent = '';
+      rows.forEach(function (row) {
+        var button = document.createElement('button'), name = document.createElement('span'), what = document.createElement('i');
+        button.type = 'button';
+        button.setAttribute('role', 'option');
+        name.textContent = picking ? row.word : row.syntax;
+        what.textContent = row.text;
+        button.appendChild(name);
+        button.appendChild(what);
+        // One with words after it already is left as it is.
+        button.onclick = function () { if (/\S\s+\S/.test(typed())) backToLine(); else fill(row.word); };
+        box.appendChild(button);
+      });
+      box.scrollTop = 0;
+    }
+    Array.prototype.forEach.call(box.children, function (button, i) {
+      var on = !!picking && i === now.at;
+      button.setAttribute('aria-selected', String(on));
+      if (on) button.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   document.addEventListener('input', function (e) {
     if (e.target === input()) drawChannel();
   }, true);

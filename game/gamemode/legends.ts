@@ -80,6 +80,27 @@
     <dataDir>/lore-timeline.json, which the site shows on its world page
     (site/lib/pages.js) and the resources server hands out like online.json.
     When a place is cleared or opens, everybody in the world is told.
+
+  A LEGEND CLEARED MORE THAN ONCE (#9577). Patrick, 27 Dec 2026, his answer B
+  on the page: Sleeping Tree Camp takes three clears, 24 hours apart, and is
+  then closed for good, as its designer wrote it. A row of
+  game/data/dungeon-tiers.json says so under legend: clears, how many it
+  takes, and hours, how long it rests after each but the last.
+    - A clear before the last makes champions and is told to the world and
+      written on the timeline. The place is not cleared yet: it keeps its
+      place among the ten open, nobody takes it as a base, and runs in the
+      record keeps how many clears it had and when the last one was.
+    - While it rests its tier 5 is as a cleared place's: nothing stands up,
+      no chest fills, and a death there clears nothing. Its door lets nobody
+      in, so nobody is there when it fills.
+    - It fills at the first look (FILL_MS) after its hours are over with
+      nobody in its rooms: its fighters stand where the catalogue puts them
+      and its chests fill. A restart in between changes nothing, since the
+      record says when.
+    - The last clear is the clear above, for good.
+  A row may name the title its champions get (legend.title), in place of
+  Champion of <place>. A title is had once: whoever clears the same place
+  again is told so and gains no second title and no more renown for it.
 */
 (function () {
   'use strict';
@@ -92,6 +113,8 @@
   // Patrick, 6 Dec 2026: "There are only ever like 10 active tier 5
   // dungeons in the world" (#8112).
   var LEGEND_OPEN = 10;
+  // How often the places that rest between clears are looked at (#9577).
+  var FILL_MS = 60000;
   var MONTHS = ['Morning Star', "Sun's Dawn", 'First Seed', "Rain's Hand", 'Second Seed', 'Midyear',
     "Sun's Height", 'Last Seed', 'Hearthfire', 'Frostfall', "Sun's Dusk", 'Evening Star'];
 
@@ -102,7 +125,7 @@
   }
 
   /*
-    place name -> { name, hold, rooms: { room: true }, factions }, room -> place name,
+    place name -> { name, hold, rooms: { room: true }, factions, clears, restMs, title }, room -> place name,
     and LINE, the place names in the table's order: the line they open in.
   */
   var PLACES = {};
@@ -135,7 +158,15 @@
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
-      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [] };
+      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [],
+        clears: 1, restMs: 0, title: '' };
+      // A Legend cleared more than once, and its own title (#9577).
+      var own = p.legend;
+      if (own && Number.isSafeInteger(own.clears) && own.clears > 1 && Number.isSafeInteger(own.hours) && own.hours > 0) {
+        row.clears = own.clears;
+        row.restMs = own.hours * 3600000;
+      }
+      if (own && typeof own.title === 'string' && /^[^\n]{1,64}$/.test(own.title)) { row.title = own.title; }
       // A faction's Legend (#8110): the factions that may fight for it, by
       // the name of their member role in Discord.
       var fs0 = Array.isArray(p.factions) ? p.factions : [];
@@ -171,14 +202,15 @@
 
   /*
     The record: the cleared places and the opened ones, { name: { at } }
-    each, and the timeline, oldest first. A file that cannot be read is left
+    each, the places cleared but not for the last time (runs, #9577), and the
+    timeline, oldest first. A file that cannot be read is left
     as it is and nothing is cleared or opened while it stands, so a place is
     never cleared twice because its record could not be read; the log says
     so. A record from before #8112 has no opened and no timeline: its
     cleared places are kept, and the line fills the open slots from there.
   */
   var readable = true;
-  function emptyRecord() { return { cleared: {}, opened: {}, timeline: [] }; }
+  function emptyRecord() { return { cleared: {}, opened: {}, runs: {}, timeline: [] }; }
   function stamps(raw) {
     var out = {};
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { return out; }
@@ -190,6 +222,17 @@
         // The faction that took a faction's Legend as its base (#8110).
         if (typeof row.faction === 'string' && /^[^\n]{1,96}$/.test(row.faction)) { out[name].faction = row.faction; }
       }
+    }
+    return out;
+  }
+  /* { name: { at, count, filled } }: the clears before a place's last, and whether it has filled since. */
+  function runsIn(raw) {
+    var out = stamps(raw);
+    for (var name in out) {
+      if (!Object.prototype.hasOwnProperty.call(out, name)) { continue; }
+      if (!Number.isSafeInteger(raw[name].count) || raw[name].count < 1) { delete out[name]; continue; }
+      out[name].count = raw[name].count;
+      out[name].filled = raw[name].filled === true;
     }
     return out;
   }
@@ -208,12 +251,13 @@
     try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
     if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared) ||
         (raw.opened !== undefined && (!raw.opened || typeof raw.opened !== 'object' || Array.isArray(raw.opened))) ||
+        (raw.runs !== undefined && (!raw.runs || typeof raw.runs !== 'object' || Array.isArray(raw.runs))) ||
         (raw.timeline !== undefined && !Array.isArray(raw.timeline))) {
       readable = false;
       llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
       return emptyRecord();
     }
-    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), timeline: [] };
+    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), runs: runsIn(raw.runs), timeline: [] };
     var tl = Array.isArray(raw.timeline) ? raw.timeline : [];
     for (var i = 0; i < tl.length; i++) {
       var t = tl[i];
@@ -222,6 +266,10 @@
         var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
         if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
         if (t.what === 'cleared' && typeof t.faction === 'string' && /^[^\n]{1,96}$/.test(t.faction)) { row.faction = t.faction; }
+        if (t.what === 'cleared' && Number.isSafeInteger(t.run) && t.run > 0 && Number.isSafeInteger(t.of) && t.of >= t.run) {
+          row.run = t.run;
+          row.of = t.of;
+        }
         out.timeline.push(row);
       }
     }
@@ -236,7 +284,7 @@
     var file = legendsPath();
     try {
       fs.writeFileSync(file + '.tmp', JSON.stringify({
-        version: 1, cleared: next.cleared, opened: next.opened, timeline: next.timeline
+        version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
       var fd = fs.openSync(file + '.tmp', 'r+');
       try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -268,10 +316,15 @@
       return where + ' opened as a Legend.';
     }
     var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
+    if (t.run && t.run < t.of) {
+      return where + ' was cleared by ' + who + ', who became its champions. That is clear ' + t.run + ' of ' + t.of +
+        ', and it will fill again.';
+    }
     if (t.faction) {
       return where + ' was cleared by ' + who + ' of ' + theFaction(t.faction) + ', who took it as their base.';
     }
-    return where + ' was cleared by ' + who + ', who became its champions.';
+    return where + ' was cleared by ' + who + ', who became its champions.' +
+      (t.of > 1 ? ' That was its last clear, and it is closed for good.' : '');
   }
 
   function dataPath() {
@@ -308,6 +361,8 @@
 
   // ------------------------------------------------------------- the line --
   function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
+  /* Whether the place was cleared, not for the last time, and has not filled since (#9577). */
+  function resting(place) { return isOpen(place) && !!record.runs[place] && !record.runs[place].filled; }
 
   /*
     Whether staff shut its dungeon down (dungeon-rest.ts). It takes no slot
@@ -394,7 +449,7 @@
     return out;
   }
 
-  function titleOf(place) { return 'Champion of ' + place; }
+  function titleOf(place) { return (PLACES[place] && PLACES[place].title) || 'Champion of ' + place; }
 
   /*
     What others are shown about this character: '' for somebody with no
@@ -427,41 +482,40 @@
 
   // ------------------------------------------------------------ the clear --
   /*
-    The catalogue's fighters in the legend places, by their ids, worked out
-    once at load: room -> [id], and id -> place. A death that is not one of
-    them is answered from this alone, so the dozens of deaths a minute
-    anywhere else cost the engine nothing (the tick cost holds a death to its
-    reads and sets). A fighter whose reference the server cannot place is
-    left out, and the log says how many.
+    The catalogue's fighters in the legend places, by their ids: room -> [id],
+    and id -> place. Worked out once, at the first death: the catalogue is
+    made further down the file than this block (npc-population-data.ts), so
+    at load there is none yet to read. A death that is not one of them is
+    answered from this alone, so the dozens of deaths a minute anywhere else
+    cost the engine nothing (the tick cost holds a death to its reads and
+    sets). A fighter whose reference the server cannot place is left out, and
+    the log says how many.
   */
-  var FIGHTERS = {};
-  var FIGHTER_PLACE = {};
-  (function () {
-    var data = null;
-    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
-    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
-    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
-    var unplaced = 0, firstWhy = '';
-    for (var i = 0; i < keep.length; i++) {
-      var row = keep[i];
-      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+  var fighters = null;
+  function catalogue() {
+    if (fighters) { return fighters; }
+    var out = { inRoom: {}, place: {}, stands: {} }, unplaced = 0, firstWhy = '';
+    NPC_POPULATION_DATA.keep.forEach(function (row) {
       var room = String(row[2] || '').toLowerCase();
-      if (!ROOM_PLACE[room]) { continue; }
+      if (!FIGHTS[row[6]] || !ROOM_PLACE[room]) { return; }
       var id = 0;
       try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
-      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
-      if (!id) { unplaced++; continue; }
-      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
-      FIGHTER_PLACE[id] = ROOM_PLACE[room];
-    }
+      catch (e2) { firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; return; }
+      (out.inRoom[room] = out.inRoom[room] || []).push(id);
+      out.place[id] = ROOM_PLACE[room];
+      // Where each fighter of a place that fills again stands (#9577).
+      if (PLACES[ROOM_PLACE[room]].clears > 1) { out.stands[id] = { cell: String(row[2]), pos: row[3] }; }
+    });
     if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
-  })();
+    return fighters = out;
+  }
 
   /* True while anything that fights is on its feet in the place's rooms. */
   function anyStanding(place, downNow) {
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
-      var ids = FIGHTERS[room] || [];
+      var ids = catalogue().inRoom[room] || [];
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i], state = null;
         if (id === downNow) { continue; }
@@ -572,17 +626,29 @@
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
-    var place = FIGHTER_PLACE[actorId];
-    // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
-    if (!place || !isOpen(place)) { return ''; }
+    var place = catalogue().place[actorId];
+    // A place that waits in the line, one already cleared (#8112), or one that rests (#9577) is cleared by nobody.
+    if (!place || !isOpen(place) || resting(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
     var now = Date.now();
-    var faction = PLACES[place].factions.length ? winnerOf(place, champions) : '';
+    var of = PLACES[place].clears;
+    var run = (record.runs[place] ? record.runs[place].count : 0) + 1;
+    var last = run >= of;
+    var faction = last && PLACES[place].factions.length ? winnerOf(place, champions) : '';
     var next = JSON.parse(JSON.stringify(record));
-    next.cleared[place] = { at: now };
+    if (last) {
+      next.cleared[place] = { at: now };
+      delete next.runs[place];
+    } else {
+      next.runs[place] = { at: now, count: run, filled: false };
+    }
     next.timeline.push({ at: now, what: 'cleared', place: place, hold: PLACES[place].hold, people: champions.length });
+    if (of > 1) {
+      next.timeline[next.timeline.length - 1].run = Math.min(run, of);
+      next.timeline[next.timeline.length - 1].of = of;
+    }
     if (faction) {
       next.cleared[place].faction = faction;
       next.timeline[next.timeline.length - 1].faction = faction;
@@ -595,6 +661,10 @@
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
+      if (rec.titles.some(function (t) { return t.place === place; })) {
+        say(who, place + ' is cleared again. You are ' + titleOf(place) + ' already.');
+        continue;
+      }
       rec.titles.push({ place: place, at: now });
       rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
@@ -607,11 +677,11 @@
       held[who] = lineOf(rec);
       say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
     }
-    llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
+    llog(place, of > 1 ? 'cleared (' + run + ' of ' + of + ') by' : 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
     // The winning faction takes it as its base (#8110).
     if (faction) { takeBase(place, faction, holderFor(faction, champions)); }
-    else if (PLACES[place].factions.length) {
+    else if (last && PLACES[place].factions.length) {
       llog(place, 'went to no faction: the champions were not more of one of', PLACES[place].factions.join(', '));
     }
     // The world hears of it (#8112).
@@ -619,6 +689,71 @@
       (opened.length ? ' ' + openedLine(opened) : ''));
     if (opened.length) { llog('opened', opened.join(', '), 'in its place'); }
     return place;
+  }
+
+  /*
+    Stands a place's fighters up and fills its chests, once its hours of rest
+    are over and nobody is in its rooms (#9577). The record goes first, so a
+    place is filled once. A fighter the dungeon's own rest switched off
+    (dungeon-rest.ts, its mark) is left to that block while the place rests
+    there: it stands them up when the place turns active. Answers the places
+    it filled.
+  */
+  function fill(now) {
+    var out = [];
+    if (!readable) { return out; }
+    for (var place in record.runs) {
+      if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
+      if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
+      var next = JSON.parse(JSON.stringify(record));
+      next.runs[place].filled = true;
+      if (!writeRecord(next)) { continue; }
+      standAll(place);
+      out.push(place);
+      llog(place, 'has filled again after', record.runs[place].count, 'of', PLACES[place].clears, 'clears');
+      tellEveryone('Word spreads: ' + place + (PLACES[place].hold ? ', in ' + PLACES[place].hold + ',' : '') +
+        ' has filled again. It can be cleared ' + left(place) + '.');
+    }
+    return out;
+  }
+  function left(place) {
+    var n = PLACES[place].clears - (record.runs[place] ? record.runs[place].count : 0);
+    return n === 1 ? 'once more, and then it closes for good' : n + ' more times before it closes for good';
+  }
+  // The Legend that is filling again now: dungeon-rest.ts keeps the fallen down until their place opens, and lets these up.
+  var filling = '';
+  function standAll(place) {
+    filling = place;
+    try { standEach(place); } finally { filling = ''; }
+  }
+  function standEach(place) {
+    var R = g.__thornswoodDungeonRest, loot = g.__thornswoodDungeonLoot, rooms = {};
+    for (var room in PLACES[place].rooms) {
+      if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
+      rooms[room] = true;
+      if (R && R.isActive && !R.isActive(room)) { continue; }
+      var ids = catalogue().inRoom[room] || [];
+      for (var i = 0; i < ids.length; i++) {
+        try {
+          var mark = R && R.MARK ? mp.get(ids[i], R.MARK) : null;
+          if (mp.get(ids[i], 'isDead') === true) {
+            mp.set(ids[i], 'isDead', false);
+            mp.set(ids[i], 'locationalData', { cellOrWorldDesc: catalogue().stands[ids[i]].cell, pos: catalogue().stands[ids[i]].pos.slice(), rot: [0, 0, 0] });
+          }
+          if (mark) {
+            mp.set(ids[i], 'isDisabled', mark.off === true);
+            mp.set(ids[i], R.MARK, null);
+          }
+        } catch (e) { llog('could not stand up', ids[i].toString(16), 'in', place + ':', e); }
+      }
+    }
+    if (loot && typeof loot.opened === 'function') { loot.opened(rooms); }
+  }
+  if (g.__thornswoodLegendsTimer) { clearInterval(g.__thornswoodLegendsTimer); g.__thornswoodLegendsTimer = null; }
+  if (LINE.some(function (name) { return PLACES[name].clears > 1; })) {
+    g.__thornswoodLegendsTimer = setInterval(function () {
+      try { fill(Date.now()); } catch (e) { llog('filling a Legend again threw:', e); }
+    }, FILL_MS);
   }
 
   /*
@@ -651,9 +786,10 @@
   function baseBehind(room) { return BEHIND[String(room || '').toLowerCase()] || ''; }
 
   /*
-    Where a tier 5 place stands, for its door: 'open', 'waiting' or
-    'cleared', and when it was cleared (the date in words). '' for a name
-    that is not a tier 5 place.
+    Where a tier 5 place stands, for its door: 'open', 'waiting', 'resting'
+    (cleared, but not for the last time, #9577) or 'cleared', and when it was
+    cleared (the date in words). left says how often a place with more than
+    one clear can still be cleared. '' for a name that is not a tier 5 place.
   */
   function standing(place) {
     if (!PLACES[place]) { return { state: '' }; }
@@ -662,18 +798,25 @@
       return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at),
                factions: factions, faction: record.cleared[place].faction || '' };
     }
-    if (isOpen(place)) { return { state: 'open', factions: factions }; }
+    if (resting(place)) {
+      return { state: 'resting', at: record.runs[place].at, date: gameDate(record.runs[place].at),
+               until: record.runs[place].at + PLACES[place].restMs, left: left(place), factions: factions };
+    }
+    if (isOpen(place)) { return { state: 'open', factions: factions, left: PLACES[place].clears > 1 ? left(place) : '' }; }
     return { state: 'waiting', factions: factions };
   }
 
   /*
     When the room's place was cleared, or 0: a room that is not in a cleared
-    tier 5 place. The dungeon loot block asks it, so a chest that paid after
-    the clear stays empty.
+    tier 5 place. One that rests between clears answers its last one (#9577).
+    The dungeon loot block asks it, so a chest that paid after the clear
+    stays empty.
   */
   function clearedAt(room) {
     var place = placeOfRoom(room);
-    return place && record.cleared[place] ? record.cleared[place].at : 0;
+    if (!place) { return 0; }
+    if (record.cleared[place]) { return record.cleared[place].at; }
+    return resting(place) ? record.runs[place].at : 0;
   }
 
   /*
@@ -704,7 +847,7 @@
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
     timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
-    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, isFilling: function (room) { return !!filling && placeOfRoom(room) === filling; }, placeOfRoom: placeOfRoom,
     // A faction's Legend (#8110).
     mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
     factionPlace: function (room) {
@@ -713,7 +856,7 @@
     },
     placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
     roomsOf: roomsOf, baseBehind: baseBehind,
-    isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
+    isOpen: isOpen, resting: resting, fill: fill, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };
 })();
