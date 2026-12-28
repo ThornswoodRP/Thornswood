@@ -117,6 +117,8 @@ const ARMOR_KEEP = new Set([
   'Falmer Armor', 'Falmer Boots', 'Falmer Gauntlets', 'Falmer Helmet', 'Falmer Shield',
   'Falmer Heavy Armor', 'Falmer Heavy Boots', 'Falmer Heavy Gauntlets', 'Falmer Heavy Helm',
   'Scaled Armor', 'Scaled Helmet', 'Scaled Bracers', 'Scaled Boots',
+  // Put back for the Skyrim Army's deserters, who wear it (#9578): what a dungeon hands out, a smith can make.
+  'Studded Armor',
   'Fur Armor', 'Fur Boots', 'Fur Bracers', 'Fur Helmet',
   'Wolf Armor', 'Wolf Boots', 'Wolf Gauntlets', 'Wolf Helmet', 'Wolf Shield',
   'Banded Iron Armor', 'Banded Iron Shield'

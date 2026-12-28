@@ -95,6 +95,15 @@ link, and the old line goes.
 
 ### Homes, shops and upkeep
 
+- **Jails, the dungeons under a hold's keep and their cells are claimed only
+  by the hold's Steward**, as palaces and city entrances are, and so is the
+  storage inside palaces and jails. 23 Dec 2026,
+  [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **Everybody claims one free storage, like one free property.** Whoever
+  holds a property holds the storage inside it and on its porch. 23 Dec 2026,
+  [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **Nobody claims a permanent dungeon, or storage in one.** 23 Dec 2026,
+  [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -911,6 +920,21 @@ Patrick's answers on his report page. Staff can change the numbers later.
   picture of the real thing in its release note, and the Release note check
   asks for it. 23 Dec 2026, Patrick in the project chat,
   [#10144](https://github.com/ThornswoodRP/Thornswood/issues/10144).
+- **The news tells each change once**: never twice in a post, in a later post
+  or in other words. 27 Dec 2026, Patrick in the project chat, [#10489](https://github.com/ThornswoodRP/Thornswood/issues/10489). And how,
+  his answers of the same day on the report page:
+  - A post with several changes has a title that names their areas, the most
+    changes first, three at most. A post with one change keeps its headline.
+  - The lines stand under a heading for each area, the same in Discord, the
+    launcher and the site.
+  - Main's post in Discord gives the number of changes in each area, and the
+    file with it has every one.
+  - News has one entry for each Main update, dated the day it reached Main.
+  - The repair of a fault only Dev ever had stays out of Main's news.
+  - What only staff can use is told in #staff-news alone.
+  - A feature that comes in parts is told once, when people can use it.
+  - Changes to the website and Discord get one post a day, in the evening, and
+    none on a day without any.
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).
@@ -1746,6 +1770,12 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
 
 ## Kept, after being asked
 

@@ -23,7 +23,7 @@ An item in this file is not found in the world and not made at a public bench. T
 | embassy | Not found in Skyrim. The embassy roll may craft it. |
 | thalmor | Not found. Someone on the Thalmor remnant roll may craft it. |
 
-Counts in this file: cut 2823, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 1147.
+Counts in this file: cut 2822, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 1147.
 
 The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](../../game/data/cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
 
@@ -132,7 +132,7 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 
 Not found and not made. Held here so the reference can come back.
 
-2823 references.
+2822 references.
 
 ### Aegisbane to Bado Gedhay Boots
 
@@ -2717,7 +2717,7 @@ Not found and not made. Held here so the reference can come back.
 | Stalhrim Bow | `3a9c6:Dragonborn.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stalhrim Dagger | `3a9c7:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 
-### Stalhrim Gauntlets to Tapered Wooden Battle Staff
+### Stalhrim Gauntlets to Targe of the Blooded
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
@@ -2831,7 +2831,6 @@ Not found and not made. Held here so the reference can come back.
 | Stormlord Gauntlets | `6a9f9:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stormlord Helmet | `6a9fa:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stros M'Kai Scimitar | `94289d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Studded Armor | `dc9f4:Skyrim.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Studded Armor | `eb85c:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Summerset Shadows Armor | `10e87e:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Summerset Shadows Boots | `10e87d:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2839,12 +2838,12 @@ Not found and not made. Held here so the reference can come back.
 | SummersetShadowsHood | `10e880:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Sweet Roll | `9d2:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Tapered Wooden Battle Staff | `b74728:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Targe of the Blooded | `109415:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 
-### Targe of the Blooded to Vampire Battlelord
+### Tawagiz Armor to Vampire Battlemaster
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
-| Targe of the Blooded | `109415:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tawagiz Armor | `8d2:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Tawagiz Armor | `8d5:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tawagiz Helmet | `8d3:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -2962,12 +2961,12 @@ Not found and not made. Held here so the reference can come back.
 | Vampire Armor | `e8f2:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Armor | `e8f3:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Battlelord | `15d:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Vampire Battlemaster | `c:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 
-### Vampire Battlemaster to Zephyr
+### Vampire Battlemaster Boots to Zephyr
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
-| Vampire Battlemaster | `c:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Battlemaster Boots | `26:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Boots | `11cf9:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Gauntlets | `e8f5:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |

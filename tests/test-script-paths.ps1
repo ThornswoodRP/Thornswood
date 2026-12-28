@@ -57,6 +57,7 @@ $notInGit = @{
     'scripts/vps/runner-logs.log'      = 'what vps-runner-logs.ps1 writes beside its copy on the box, C:\Thornswood-Watch\runner-logs.log (#3184), never in this repository'
     'scripts/vps/world.ps1'            = 'World.ps1 with world.js in it, which Install-Backup.ps1 writes beside the nightly backup on the box (#6237), never in this repository'
     'temp/content-laid.json'           = 'what Get-ContentBuild.ps1 laid over this checkout (#5191), under temp, which git ignores'
+    'temp/content-decided'             = 'the laid build''s own copy of the cut decisions the checkout keeps its own of (#10368), under temp, which git ignores'
     'scripts/mods/Rebuild-OnBox.ps1'   = 'retired with the Rebuild-ContentTables verb (#5191); test-2841-deploy-gate.ps1 holds that it stays gone'
 }
 

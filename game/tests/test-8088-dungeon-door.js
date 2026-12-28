@@ -491,6 +491,26 @@ if (block) {
       /could not be reserved/.test(last().note || ''));
 }
 
+// ===================================================================== W. a dungeon that is a worldspace
+{
+  // Bloated Man's Grotto (#9579): to the door table the door is a gate, a
+  // building of its own and a way out, and the place has no name there.
+  const W = world({ BUILDING_BY_DOOR: { [DOOR_MINE]: DOOR_MINE, [DOOR_OUT]: TEMPLE }, BUILDING_NAME: { [DOOR_MINE]: 'A gate' },
+    __thornswoodProperty: { wayOut: function (d) { return d === DOOR_MINE || d === DOOR_OUT; } } });
+  W.party = [];
+  W.actors[ME].pos = [-3000, 0, 0];
+  const asked = W.api.pressed(ME, REFS[DOOR_MINE].id, DOOR_MINE);
+  const v = (W.views(ME)[0] || {}).v || {};
+  yes('W1 the door into a dungeon that is a worldspace asks, by the tier table\'s name and tiers',
+      asked === 'asked' && v.name === 'Redbelly Mine' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3');
+  W.api.command(['/dungeon', 'tier', '2'], ME, 100, function () {});
+  W.api.command(['/dungeon', 'enter'], ME, 100, function () {});
+  yes('W2 and its tier 2 is entered in that tier\'s copy', W.actors[ME].cell === MINE2);
+  yes('W3 a way out the tier table does not name still asks nothing', W.api.pressed(ME, REFS[DOOR_OUT].id, DOOR_OUT) === '');
+  yes('W4 and staff read the tier table\'s name for its room, which no door table names',
+      W.api.nameOf(MINE) === 'Redbelly Mine' && W.api.nameOf(MINE.toLowerCase()) === 'Redbelly Mine');
+}
+
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
@@ -544,7 +564,15 @@ if (block) {
     yes(w.place.name + ' ' + w.door + ' offers its table with tier 2 open',
         pick.offered.map(c => c.tier).join() === w.place.tiers.join() && pick.offered.some(c => c.tier === 2 && !c.locked));
   });
-  const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
+  // A room that is a worldspace is no building to the door table, so its door
+  // is asked by the tier table alone (#9579, W1 below): Bloated Man's Grotto,
+  // and by the hold lists Lost Valkygg, Moss Mother Cavern, Southfringe Sanctum
+  // and Ancestor Glade.
+  const worlds = new Set(['1fae2:skyrim.esm', '1cdd3:skyrim.esm', '1e49d:skyrim.esm', '20bfe:skyrim.esm', '48c7:dawnguard.esm']);
+  const wrong = ways.filter(function (w) {
+    if (worlds.has(w.way.room.toLowerCase())) { return !lowerDoors[w.door.toLowerCase()]; }
+    return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door];
+  });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
       ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
   yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
@@ -553,7 +581,7 @@ if (block) {
           const kinds = (p.enemies || {})[t] || [];
           const boss = (p.bosses || {})[t];
           return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
-            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+            (!boss || /^(an? |[A-Z][a-z]+( [A-Z][a-z]+)?$)/.test(boss.word));
         });
       }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',

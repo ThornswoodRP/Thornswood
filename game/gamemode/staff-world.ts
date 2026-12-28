@@ -170,7 +170,7 @@
       }
       row.placed++;
       if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
-      if(r[6]==='trader'||r[6]==='transport')row.protected++;
+      if(r[6]==='trader'||r[6]==='transport'||r[6]==='giver')row.protected++;
     });
     return habitatsKnown=Array.from(groups.values());
   }

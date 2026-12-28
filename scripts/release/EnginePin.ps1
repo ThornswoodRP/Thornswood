@@ -692,12 +692,12 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
 # "Release note:" line, held to the rules by the fork's own check. The pin
 # is one pull request, so it carries one note in the shape every pull
 # request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
-# "- " lines. The title is the first note's headline, and the lines are every
-# note's own "- " lines, in merge order. Until #8338 the notes were joined
-# with PrNote.Join, which is a release's join: it writes every later
-# headline as a "- " line, so the pin's one note carried other notes' titles
-# as if they were changes, and a release joined them a second time.
-# ReleaseNote is that note, '' when every one says none; NoNote names
+# "- " lines. NewsPost.AsOneNote makes it (#10489): the title is the one note's
+# headline or, for several, their areas, and the lines are every note's own
+# "- " lines, in merge order, each naming its area where that is not the
+# pin's. Until #8338 every later headline was a "- " line too, so a release
+# told those changes twice. ReleaseNote is that note, '' when every one says
+# none, and NewsArea the pin's own; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
 #
@@ -783,17 +783,9 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
         elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
     }
-    # One note (header, THE RELEASE NOTE): the first headline, then every
-    # note's own lines, each once.
-    $note = New-Object System.Collections.Generic.List[string]
-    $said = New-Object 'System.Collections.Generic.HashSet[string]'
-    foreach ($b in $noted) {
-        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
-        if ($r.None -or -not $r.Headline) { continue }
-        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
-        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
-    }
+    # One note (header, THE RELEASE NOTE).
+    $note = [Thornswood.ReleaseNotes.NewsPost]::AsOneNote([string[]]$noted.ToArray())
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
                               NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
-                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
+                              ReleaseNote = $note.Item1; NewsArea = $note.Item2; NoNote = $noNote.ToArray() }
 }
