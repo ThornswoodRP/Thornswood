@@ -164,7 +164,9 @@
     if (kind !== 'melee' || info.bash || !(info.stamina < costOf(by, source))) { return false; }
     if (now() - (ST.told[by] || 0) >= RULES.tiredLineMs) {
       ST.told[by] = now();
-      notify(by, 'You are out of stamina, so your blows do half.');
+      var line = 'You are out of stamina, so your blows do half.';
+      notify(by, line);
+      say(by, line);
     }
     return true;
   }

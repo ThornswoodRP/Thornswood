@@ -1298,6 +1298,17 @@ function world(opts) {
       return id;
     },
     kick: function (u) { const a = impl.getUserActor(u); if (a) { w.leave(a); saw(a, 'kicked', '', null); } },
+    // A blow's own balance and a wound somebody else opened (skymp 511,
+    // #9823): ScampServer::StaggerNpc, StandStill and DamageActor, which
+    // hurts as `by`'s doing and answers whether there was anybody to hurt.
+    staggerNpc: function (id) { const row = store.get(id >>> 0); if (!row || row.isDead || row.profileId > 0) { return false; } saw(id >>> 0, 'stagger', '', true); return true; },
+    standStill: function (id) { saw(id >>> 0, 'stand still', '', true); },
+    damageActor: function (id, points, by) {
+      const row = store.get(id >>> 0);
+      if (!row || row.isDead) { return false; }
+      w.hurtBy(id, Math.max(0, Number(points) || 0), by);
+      return true;
+    },
     callPapyrusFunction: function (kind, cls, fn, self, args) { return papyrus(kind, cls, fn, self, args || []); },
     clear: function () { },
     getLocalizedString: function (s) { return String(s); }
@@ -1715,11 +1726,16 @@ function world(opts) {
   };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
+    // The fork's spawn.ts asks the gamemode first whether the character stays
+    // in the world (#9823). w.leave answers what it said.
+    const asks = proc && proc.box && proc.box.__thornswoodSpawn;
+    const stays = !!(asks && typeof asks.leaving === 'function' && asks.leaving(actorId) === true);
     online = online.filter(function (a) { return a !== actorId; });
     observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
+    return stays;
   };
   /* A line from their game, through the voice service, then the poll's two seconds. */
   /*
