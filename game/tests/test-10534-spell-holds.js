@@ -38,10 +38,11 @@ const spell = (id) => ({ type: 'SPEL', fields: [{ type: 'EFID', data: u32(id) }]
 const RECORDS = { [FEAR]: spell(0x1ea77), 0x1ea77: effect(7), [TURN]: spell(0x5dd5b), 0x5dd5b: effect(24), [PARALYZE]: spell(0x73f30), 0x73f30: effect(21) };
 
 function world(magic) {
-  let clock = 1000000, asked = null, interval = null;
+  let clock = 1000000, asked = null, interval = null, online = Object.keys(PEOPLE).map(Number);
   const props = new Map(), said = [], held = new Map(), logs = [];
   const mp = standInEngine({
     get(id, prop) {
+      if (id === 0 && prop === 'onlinePlayers') { return online.slice(); }
       if (prop === 'profileId') { return PEOPLE[id] || -1; }
       if (prop === 'worldOrCellDesc') { return '15255:Skyrim.esm'; }
       if (prop === 'mark') { return id === RUN_BOSS ? { runId: 'r1', slotId: 'p2' } : null; }
@@ -81,6 +82,7 @@ function world(magic) {
     },
     shows: id => (props.get(id + ':thornswoodSpellFeel') || {}).text || '',
     npc: ctx.__thornswoodNpcMagic,
+    leave(id) { online = online.filter(o => o !== id); },
     tick(ms) { clock += ms; interval(); }
   };
 }
@@ -144,6 +146,14 @@ function world(magic) {
   const heard = kind => { const o = world(); o.cast(WOLF, MAGE, kind, 10); return o.npc.heldBy(WOLF); };
   yes('a blinded enemy runs, a commanded one is commanded and a rooted one fights on',
     heard('blind') === 'fear' && heard('command') === 'command' && heard('rooted') === '');
+  const o = world(), ended = [];
+  o.ctx.mp.endSpellHold = (id, kind) => { ended.push([id, kind]); o.held.delete(id); };
+  o.cast(WOLF, MAGE, 'command', 60);
+  o.tick(1000);
+  yes('a commanded enemy stays commanded while whoever did it is here', ended.length === 0 && o.npc.heldBy(WOLF) === 'command');
+  o.leave(MAGE);
+  o.tick(1000);
+  yes('and is free within a second of them leaving', JSON.stringify(ended) === JSON.stringify([[WOLF, 'command']]) && o.npc.heldBy(WOLF) === '');
 }
 {
   // The races as the load order names them.

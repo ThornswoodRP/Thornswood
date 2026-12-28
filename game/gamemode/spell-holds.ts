@@ -220,7 +220,15 @@
     return kind === 'blind' ? 'fear' : kind === 'rooted' ? '' : kind;
   }
 
-  /* A blow ends a calm early, and one mood takes another's place, so what a
+  /** Whether this person is in the game, or this enemy still stands. */
+  function isHere(id) {
+    try {
+      if (isPerson(id)) { return (mp.get(0, 'onlinePlayers') || []).indexOf(id) >= 0; }
+      return mp.get(id, 'isDead') !== true;
+    } catch (e) { return false; }
+  }
+
+  /* Nobody is commanded by somebody who has left. A blow ends a calm early, and one mood takes another's place, so what a
      screen shows follows what the engine says. */
   function tick() {
     var now = Date.now();
@@ -235,7 +243,11 @@
       } catch (e) { hlog(hex(id) + ' has left while unseen: ' + e); }
       state.unseen.delete(id);
     });
-    state.held.forEach(function (until, id) { if (now > until + TICK_MS) { state.held.delete(id); } });
+    state.held.forEach(function (until, id) {
+      if (now > until + TICK_MS) { state.held.delete(id); return; }
+      try { if (heldBy(id) === 'command' && !isHere(heldFrom(id))) { mp.endSpellHold(id, 'command'); } }
+      catch (e) { state.held.delete(id); hlog(hex(id) + ' has left while a spell held them: ' + e); }
+    });
     state.safeUntil.forEach(function (until, id) { if (now > until) { state.safeUntil.delete(id); } });
   }
   if (g.__thornswoodSpellHoldTimer) { clearInterval(g.__thornswoodSpellHoldTimer); }
