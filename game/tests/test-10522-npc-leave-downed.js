@@ -71,4 +71,4 @@ yes('and the search for a new target passes a downed person by',
     /if\(d<best && !h\.isDown && hostile\(s,h,d\)\) \{target=id;targetState=h;best=d;\}/.test(source));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
