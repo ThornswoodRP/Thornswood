@@ -63,6 +63,10 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<JsonObject> DraftList = new();
     public readonly Dictionary<long, Dictionary<string, byte[]>> Uploaded = new();
     public int DraftsMade { get; set; }
+    public int DraftListsRead { get; private set; }
+    public Func<HttpResponseMessage>? QueueRefs { get; set; }
+    public readonly List<string> DraftTargets = new();
+    public HttpStatusCode DraftAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>What an upload answers, for one that fails part way.</summary>
     public HttpStatusCode UploadAnswer { get; set; } = HttpStatusCode.Created;
 
@@ -243,6 +247,8 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             // No list of Releases is served: GitHub's is one page in its own
             // order, so the agent finds the newest of a kind from the tags.
+            if (r.Method == HttpMethod.Get && p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/" && QueueRefs != null)
+                return QueueRefs();
             const string mr = "/repos/O/R/git/matching-refs/tags/";
             if (p.StartsWith(mr))
             {
@@ -307,6 +313,7 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
+                DraftListsRead++;
                 // Drafts first, the way GitHub lists them; one page here.
                 var page = int.Parse(q["page"] ?? "1");
                 var all = DraftList.AsEnumerable().Reverse().Concat(Releases.Values).Select(x => x.DeepClone()).ToArray();
@@ -316,6 +323,8 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 var b = JsonNode.Parse(body)!;
                 if ((bool?)b["draft"] != true) return Json(HttpStatusCode.UnprocessableEntity, "{\"message\":\"the stand-in makes drafts only\"}");
+                DraftTargets.Add((string)b["target_commitish"]!);
+                if (DraftAnswer != HttpStatusCode.Created) return Json(DraftAnswer, "{\"message\":\"draft refused\"}");
                 DraftsMade++;
                 return Json(HttpStatusCode.Created, AddDraft((string)b["tag_name"]!, DateTimeOffset.UtcNow).ToJsonString());
             }

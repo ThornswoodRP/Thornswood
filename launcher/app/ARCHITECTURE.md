@@ -1202,8 +1202,8 @@ empty stand-ins where parked plugins were.
 the person picks (`Chars.cs:310 ReadChoice()`); a new id is told to the
 site, which keeps the list (`Chars.cs:336 Chose()`), handed to voice and
 checked in. The same tick keeps a join pass for the character picked
-(`JoinPass.cs:82 Tick()`, #937): fetched from the site when they pick and
-every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
+(`JoinPass.cs:82 Tick()`, #937): fetched from the site at every pick, the same
+character picked again too, and every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
 for the front plugin to hand the game server, which ends a session without
 one. The pass's own key goes beside it in `thornswood-pass-key.txt`, named by
 the pass's mac, for the client to prove the pass on its own connection when

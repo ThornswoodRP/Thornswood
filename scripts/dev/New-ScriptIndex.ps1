@@ -221,11 +221,15 @@ function Get-IndexText([string]$dir) {
         $purpose = (Get-ScriptPurpose (Join-Path $dir $n)) -replace '\|', '\|'
         $out.Add('| [' + $n + '](' + $n + ') | ' + $purpose + ' |')
     }
-    return (($out -join "`r`n") + "`r`n")
+    # LF, as git stores this file. A CRLF copy committed where core.autocrlf
+    # is off (a Linux runner or a cloud session) changed every line, so the
+    # pull request clashed with any other change to the list on main and
+    # was let go from the merge queue (#9569, 10412).
+    return (($out -join "`n") + "`n")
 }
 
 $want = Get-IndexText $Scripts
-$rows = @(($want -split "`r`n") | Where-Object { $_ -match '^\| \[' })
+$rows = @(($want -split "`n") | Where-Object { $_ -match '^\| \[' })
 
 if (-not $Check) {
     [IO.File]::WriteAllText($Out, $want, $Utf8)
