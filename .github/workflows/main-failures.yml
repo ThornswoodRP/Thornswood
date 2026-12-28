@@ -1,0 +1,184 @@
+# Says whether a pull request the merge queue let go for a failed check failed
+# it by itself, or for a failure main had too, and when main passes it again
+# (#10376).
+#
+# WHY. Main failing a harness makes the queue let go of every pull request
+# whose build runs it, and GitHub gives the reason a pull request's own fault
+# has. On 26 Dec 2026 five were let go that way and none came back when main
+# was mended. scripts/ops/Main-Failures.js says the rule and what is kept.
+#
+# HOW. "plan" lists what the queue let go at the commit it is on now, reads
+# which harnesses failed from the queue build's own reports, and says which
+# to run on which commit of main. "measure" checks out that commit of main,
+# sets it up as a share of the gate is set up, and runs them. "say" keeps the
+# verdicts as the artifact main-failures, which auto-merge.yml reads when this
+# ends, and puts back what main no longer fails.
+#
+# WHEN. When a build of the merge queue fails, and on every push to main,
+# which is when main can pass again and when the queue moves on. With nothing
+# let go, the plan is the whole run and takes seconds.
+#
+# WHAT IT HOLDS. Every event here runs main's copy of this file, every
+# checkout is of main or a commit main has had, with no credential kept, and
+# the token only reads. A pull request's code never runs here: from its queue
+# build this takes the names of failed harnesses, each held to the files of
+# main's commit before it is run.
+#
+# ONE AT A TIME, never cancelled part way: GitHub keeps the newest of those
+# waiting, and each run looks at everything there is, so none is missed.
+name: Main's own failures
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['Build check (pull requests)']
+    types: [completed]
+    branches: ['gh-readonly-queue/main/**']
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: main-failures
+  cancel-in-progress: false
+jobs:
+  plan:
+    name: What was let go, and what to run on main
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      asks: ${{ steps.plan.outputs.asks }}
+    steps:
+      # The whole history without old file contents: which commits are main's,
+      # and which files each has.
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Read what was let go and the last verdicts
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ops/Main-Failures.js plan "$RUNNER_TEMP/main-failures"
+      - name: Hand on the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-failures-plan
+          path: ${{ runner.temp }}/main-failures/plan.json
+          if-no-files-found: error
+          retention-days: 1
+
+  measure:
+    name: Main alone at ${{ matrix.commit }} on ${{ matrix.on }}
+    needs: plan
+    if: ${{ needs.plan.outputs.asks != '[]' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # The content build, an artifact of a merge release.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.asks) }}
+    steps:
+      # Main first, with every commit and tree, as a share of the gate checks
+      # out (build.yml); then the commit asked for, which this proves is one
+      # main has had before any of its code runs.
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      # Main's own copy of the script that runs the harnesses goes outside the
+      # checkout, since the commit measured can be older than it.
+      - name: Go to the commit of main asked for
+        shell: pwsh
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          Copy-Item -LiteralPath ./scripts/dev/Measure-Main.ps1 -Destination $env:RUNNER_TEMP
+          if ($env:COMMIT -cnotmatch '^[0-9a-f]{40}$') { Write-Host '::error::what to measure is not a commit'; exit 1 }
+          git merge-base --is-ancestor $env:COMMIT HEAD
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::$env:COMMIT is no commit of main, so nothing of it is run"; exit 1 }
+          git checkout --quiet --detach $env:COMMIT
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::$env:COMMIT could not be checked out"; exit 1 }
+      - name: Lay the newest content build
+        uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
+      - name: Run the harnesses that failed
+        shell: pwsh
+        env:
+          MEASURE: ${{ matrix.groups }}
+        run: |
+          & (Join-Path $env:RUNNER_TEMP 'Measure-Main.ps1') -Groups $env:MEASURE -Out (Join-Path $env:RUNNER_TEMP 'main-measured')
+          exit $LASTEXITCODE
+      - name: Hand on what was measured
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-measured-${{ matrix.on }}-${{ matrix.commit }}
+          path: ${{ runner.temp }}/main-measured
+          if-no-files-found: error
+          retention-days: 1
+
+  say:
+    name: Whose failure each one is
+    needs: [plan, measure]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: main-failures-plan
+          path: ${{ runner.temp }}/main-failures
+      - name: Fetch what was measured
+        if: ${{ needs.plan.outputs.asks != '[]' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: main-measured-*
+          path: ${{ runner.temp }}/measured
+      - name: Say whose each failure is
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ops/Main-Failures.js say "$RUNNER_TEMP/main-failures" "$RUNNER_TEMP/measured"
+      - name: Keep the verdicts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-failures
+          path: ${{ runner.temp }}/main-failures/main-failures.json
+          if-no-files-found: error
+          # The next run reads the newest; every push to main keeps another.
+          retention-days: 14
