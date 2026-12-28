@@ -1184,6 +1184,10 @@
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
     var verb = String(parts[1] || '').toLowerCase();
+    if (verb === 'desk' || verb === 'bind' || verb === 'copy') {
+      var desk = g.__thornswoodWrittenBooks;
+      return desk ? desk.command(actorId, parts) : 'The writing desk is unavailable.';
+    }
     var s = soc.stateOf(actorId);
 
     if (!verb || verb === 'list') {

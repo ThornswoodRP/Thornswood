@@ -261,7 +261,8 @@ function guard(name, fn) {
     others are the thing acted on. onDeath and onRespawn are not a person
     acting and are left. Inside guard() so it goes wherever guard() does.
   */
-  const ACTS_AS = { onActivate: 1, onCraft: 0, onCraftWork: 0, onReadBook: 0, onPutItem: 1, onTakeItem: 1,
+  const ACTS_AS = { onActivate: 1, onCraft: 0, onCraftWork: 0, onReadBook: 0, _twReadWrittenBook: 0,
+                    onPutItem: 1, onTakeItem: 1,
                     onDropItem: 0, onUpdateAppearanceAttempt: 0 };
   const acts = Object.prototype.hasOwnProperty.call(ACTS_AS, name) ? ACTS_AS[name] : -1;
   return function () {

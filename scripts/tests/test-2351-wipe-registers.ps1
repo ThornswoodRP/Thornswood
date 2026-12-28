@@ -65,7 +65,7 @@ foreach ($n in 'world', 'private\characters.json', 'private\property.json', 'pri
                'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json', 'private\trade-carts.json',
                'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\deleted-characters.json',
                'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
-               'private\contracts.json', 'private\hold-economy.json', 'private\orchard-plots.json',
+               'private\contracts.json', 'private\written-books', 'private\hold-economy.json', 'private\orchard-plots.json',
                'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json') {
     Yes "  it moves $n" ($Moves -contains $n)
 }
@@ -151,6 +151,8 @@ try {
     # A character's change form is named by its slot number (0.json); the new release list names it (#2668).
     Put (Join-Path $Root 'world\changeForms\0.json') '{"formDesc":"a01","profileId":5001}'
     Put (Join-Path $Root 'private\characters.json') '{"who":{"5001":{"name":"A"},"6001":{"name":"B"},"7001":{"name":"C"}}}'
+    $book = '{"version":1,"id":"123456789012","title":"Winter","text":"Snow fell."}'
+    Put (Join-Path $Root 'private\written-books\123456789012.json') $book
     foreach ($f in 'property.json', 'farm-claims.json', 'law.json', 'beds.json', 'embassy.json', 'books.json', 'office.json', 'courts.json', 'college.json', 'last-left.json',
                    'take-limit.json', 'trade-cargo.json', 'market-stalls.json', 'trade-carts.json', 'dungeon-rewards-ledger.json', 'deleted-characters.json', 'mod-settings.json',
                    'season.json', 'benches.json', 'door.json', 'war.json', 'company-terms.json') {
@@ -217,6 +219,10 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     $out = RunBox (Fill $move $stamp)
     Yes 'the move says nothing failed, and moves the 19 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 20)
     $P = Join-Path $Root 'private'
+    $bookAside = Join-Path $P "written-books-before-$stamp\123456789012.json"
+    Yes 'the books go aside with the world that holds them, their words unchanged' (
+        -not (Test-Path -LiteralPath (Join-Path $P 'written-books')) -and
+        (Test-Path -LiteralPath $bookAside) -and [IO.File]::ReadAllText($bookAside) -ceq $book)
     Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
     $ok = $true
     foreach ($f in 'characters', 'property', 'farm-claims', 'law', 'beds', 'embassy', 'books', 'office', 'courts', 'college', 'last-left', 'take-limit', 'trade-cargo', 'market-stalls', 'trade-carts', 'dungeon-rewards-ledger') {

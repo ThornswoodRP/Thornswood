@@ -82,6 +82,7 @@ const KEPT = {
   thornswoodSocialCommands: { not: 'the commands they can type, a session copy, cleared on disconnect' },
   thornswoodLostMark: { not: 'a chest a fallen city emptied, and the number of its row (#10494)' },
   thornswoodDeadLeft: { not: 'the knapsack where a character fell, and the number of its row (#10494)' },
+  thornswoodWrittenBookRead: { not: 'words for one owner, cleared on disconnect or character change' },
   thornswoodSocialJournals: { not: 'a session copy, cleared on disconnect or character change' },
   thornswoodPurseHistory: { page: 'your last 30 changes in gold' },
   thornswoodStaffPeople: { page: PANELS },
@@ -249,6 +250,10 @@ yes('the page says what a journal keeps: each page\'s title and text', said('eac
 yes('the page says a friend is kept with their name and when you became friends',
     said('the name their character had when you became friends'));
 yes('the page says who can read a shared journal or page', said('read only by the friends you shared it with'));
+yes('the page explains who can read a bound copy, what remains and when it goes aside',
+    said('Anyone who carries it can read it, sell it or make copies') &&
+    said('Deleting a journal or character leaves bound books in circulation') &&
+    said('A wipe sets the books aside with the packs that contain them for 30 days'));
 yes('the page explains how long a shared page lasts', said('until they disconnect or switch characters') &&
     /mp\.makeProperty\(JOURNAL_PROPERTY, \{[^}]*isSession: true/.test(social));
 yes('the page covers removal from other characters’ lists', said('it also removes your profile') &&

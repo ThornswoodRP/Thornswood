@@ -508,6 +508,7 @@ function startDeletions(dir, now) {
       <root>\world-before-<stamp>                     a wipe's world
       <root>\world-before-restore-<stamp>             a restore's world and private
       <root>\<privDir>\<name>-before-<stamp>.json     a wipe's registers and cards
+      <root>\<privDir>\written-books-before-<stamp>  a wipe's folder of bound books
       <root>\<privDir>\<name>-before-<stamp>          a wipe's other marks
       <root>\<world>\changeForms\_discarded-<stamp>   a character reset's forms
       <root>\<world>\changeForms\<id>.json.bak-<stamp>  an appearance reset's copy
@@ -541,10 +542,11 @@ function ageAside(dir, now, days) {
   catch (e) { return out; }
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return out;
   const world = settings.databaseName ? String(settings.databaseName) : 'world';
+  const priv = path.join(dir, settings.privDir ? String(settings.privDir) : 'private');
   const places = [
     [dir, /^world-before-(?:restore-)?(\d{8}-\d{6})$/, true],
     [dir, /^world-mongo-(\d{8}-\d{6})$/, true],
-    [path.join(dir, settings.privDir ? String(settings.privDir) : 'private'), /^.+-before-(\d{8}-\d{6})(?:\.json)?$/, false],
+    [priv, /^.+-before-(\d{8}-\d{6})(?:\.json)?$/, false],
     [path.join(dir, world, 'changeForms'), /^_discarded-(\d{8}-\d{6})$/, true],
     [path.join(dir, world, 'changeForms'), /^.+\.json\.bak-(\d{8}-\d{6})$/, false]
   ];
@@ -563,9 +565,11 @@ function ageAside(dir, now, days) {
       let st;
       try { st = fs.lstatSync(p); } catch (e) { out.push('set-aside copies: could not look at ' + rel + ': ' + (e.code || e.message)); continue; }
       if (st.isSymbolicLink()) { out.push('set-aside copies: left ' + rel + ': it is a link'); continue; }
-      if (st.isDirectory() !== folder) continue;
+      // #4566. The wipe sets only this private directory aside as a whole.
+      const isFolder = folder || (where === priv && n === 'written-books-before-' + m[1]);
+      if (st.isDirectory() !== isFolder) continue;
       try {
-        fs.rmSync(p, { recursive: folder, force: false });
+        fs.rmSync(p, { recursive: isFolder, force: false });
         out.push('set-aside copies: deleted ' + rel + ', set aside ' + asideDay(m[1]) +
           ', more than ' + (days || ASIDE_DAYS) + ' days ago');
       } catch (e) {

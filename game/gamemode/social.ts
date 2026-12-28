@@ -1764,6 +1764,8 @@
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
+    var desk = g.__thornswoodWrittenBooks && g.__thornswoodWrittenBooks.view(actorId);
+    if (desk) parts.push(desk.result.request);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var flags=sharesOf(all[i]);
@@ -1783,6 +1785,7 @@
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
+      writingDesk: g.__thornswoodWrittenBooks ? g.__thornswoodWrittenBooks.view(actorId) : null,
       journalSave: save ? save.result : null
     };
   }
@@ -2173,6 +2176,7 @@
       delete partyWas[all[i]];
       delete panelWas[all[i]];
       delete journalsWas[all[i]];
+      if (g.__thornswoodWrittenBooks) g.__thornswoodWrittenBooks.forget(all[i]);
       delete commandsWas[all[i]];
     }
   }
@@ -2207,6 +2211,7 @@
         delete sentOn[sentActor];
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
+        if (g.__thornswoodWrittenBooks) g.__thornswoodWrittenBooks.forget(Number(sentActor));
         delete commandsWas[sentActor];
       }
     }

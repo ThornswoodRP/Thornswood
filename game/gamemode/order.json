@@ -125,6 +125,8 @@
     "staff-loot.ts",
     "staff-people.ts",
     "staff-world.ts",
+    "written-books.ts",
+    "written-book-reader.ts",
     "events-register.ts",
     "event-for-good.ts",
     "risen.ts",
