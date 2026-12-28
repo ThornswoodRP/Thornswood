@@ -6397,13 +6397,13 @@
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
     Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046,
-    Cuffs:1069
+    Cuffs:20
   };
   const LOOK_LABELS = {
     Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
     Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
     Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here',
-    Cuffs: 'Take the cuffs off'
+    Cuffs: 'Cuff'
   };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
@@ -6447,7 +6447,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.cu || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6500,7 +6500,7 @@
       (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
       (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '') +
-      (row.cf ? keyRow('Cuffs', LOOK_LABELS.Cuffs, false) : '');
+      (row.cf || row.cu ? keyRow('Cuffs', row.cf ? 'Uncuff' : LOOK_LABELS.Cuffs, !!row.cf) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -7066,19 +7066,21 @@
   }
 
   /*
-    Take the cuffs off the person under the crosshair (#10365). Only while
-    the prompt offers it: the server's near list saying they are in cuffs and
-    you are a guard. It sends /uncuff with their form id, and the server asks
-    every rule again, the reach among them. Answers whether it was used.
+    Cuff the person under the crosshair, or uncuff them (#10365): one key,
+    and it does what the prompt says. Only while the prompt offers it: the
+    server's near list saying they are in cuffs and you are a guard (cf), or
+    that you are a guard who can cuff them here with a pair in the pack (cu).
+    It sends /uncuff or /cuff with their form id, and the server asks every
+    rule again, the reach among them. Answers whether it was used.
   */
-  function uncuffPress() {
+  function cuffsPress() {
     if (!lookingAt) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    if (!row || !row.cf) { return false; }
-    return lookVerb('uncuff');
+    if (!row || !(row.cf || row.cu)) { return false; }
+    return lookVerb(row.cf ? 'uncuff' : 'cuff');
   }
 
   /*
@@ -10156,6 +10158,14 @@
     guard, and the json lists every script that sends anybody to jail or adds
     gold by itself, and why none of them can run.
 
+    WHAT THE FLAGS DO NOT DO (#10415). The game asks them in one check, and
+    trespass (breaking a lock in front of somebody is one) and murder never
+    make it, so with all seven set those two were still charged. What takes
+    the bounty away is the engine (NoBounty.cpp in the fork's
+    skyrim-platform): no crime is charged and no bounty can be stored. The
+    flags stay for what else they decide: a theft, a blow or a picked pocket
+    that a faction ignores is not reported to it at all.
+
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
     and before that no crime can be committed. Each one is read back and the
@@ -11098,7 +11108,7 @@
     if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
-    if (lookMatches('Cuffs',e) && uncuffPress()) return true;
+    if (lookMatches('Cuffs',e) && cuffsPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
     if (lookMatches('Hair',e) && hairDyePress()) return true;
     return lookMatches('Contract',e) && contractPress();
@@ -13031,6 +13041,8 @@
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
+  let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
+  let spellLengthKept = null;       // what the client was last told, null until a view has said
 
   /* Overcharge's other half: every fifth cast that holds, twice as long. */
   const OVERCHARGE = { every: 5, longer: 2 };
@@ -13042,6 +13054,9 @@
     if (!v || typeof v !== 'object') { return; }
     const view = (v.panel && typeof v.panel === 'object') ? v.panel : v;
     if (!Array.isArray(view.perks)) { return; }
+    const length = Number(view.spellLength);
+    const lengthNow = (isFinite(length) && length > 0) ? length : 1;
+    if (lengthNow !== spellLength) { spellLength = lengthNow; perksDirty = true; }
     const held = {};
     for (let i = 0; i < view.perks.length; i++) {
       const k = view.perks[i];
@@ -13138,6 +13153,29 @@
     }
   }
 
+  /* ALTERATION'S LENGTH (#9823). A point in Alteration makes your
+     Alteration spells that hold (one you cast and let go, with an effect
+     that lasts a time) hold a twentieth longer. Your own machine gives each
+     cast's effects their time, so the engine fork holds the number for your
+     character and school (setCastDurationSchool; 18 is Alteration's actor
+     value), on top of Overcharge's, and the cast says so to the server,
+     which answers everybody else's machine with the same (lengthOf in the
+     skill perks block). Told only when it changes; null at load, so a
+     reloaded plugin sets it whatever an earlier copy left. */
+  const ALTERATION = 18;
+  function spellLengthNow() {
+    if (spellLengthKept === spellLength) { return; }
+    spellLengthKept = spellLength;
+    try {
+      sp.setCastDurationSchool(0x14, ALTERATION, spellLength);
+      log('perks: your Alteration spells that hold hold ' + spellLength + ' times their own time');
+    } catch (e) {
+      /* Said once and not retried: the next view that changes the length
+         comes through here again. */
+      log('perks: could not set how long your Alteration spells hold:', e);
+    }
+  }
+
   // A hook script (#9057): it runs on the game's own thread and knows only
   // what update and the view put in hooksStorage.
   try {
@@ -13162,6 +13200,7 @@
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
+      spellLengthNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;

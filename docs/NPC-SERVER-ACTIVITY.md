@@ -184,6 +184,26 @@ reach, cooldown, damage, block, health, and death pipeline. Health, death, attac
 and terminal stop messages are reliable. Ordinary movement is unreliable, with
 one message per directly connected observer.
 
+### Archers
+
+An NPC that holds a bow or a crossbow, wears arrows or bolts for it and whose
+race has a draw in the attack timings shoots (#10192). The engine says so with
+`shotRange` in its state, how far that bow carries, which is 2,000 units for
+nearly every one. While its target is within that range, further off than a
+blow reaches, and in a clear line, the archer stands, turns to them and
+shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
+arrow go, and answers how long that takes. Out of range or out of sight it
+walks up as any fighter does, and within reach of a blow it uses the bow for
+one.
+
+The server has no walls, only the navmesh, which ends at them. A clear line is
+one that runs over joined triangles all the way, past no shut gate, with no
+floor on it higher than the line from chest to chest. So over a gap in the
+floor or off a ledge an archer walks round until it has a line on the floor.
+Whether the arrow hits a person is what that person's own game shows, past
+whatever is in its way there; the server counts one hit for an arrow it shot.
+Against another NPC the server lands it, with the game's own scatter.
+
 ## Saves and gamemode reloads
 
 Authority and private activity progress survive world saves. An NPC's
@@ -249,8 +269,8 @@ before. `game/tests/test-npc-shared-runtime.js` and
 
 ## What it does not do
 
-This is shared local activity and melee combat. It does not implement every
-vanilla package, doorway transition, flying behavior, ranged projectile, magic
+This is shared local activity, melee combat and archery. It does not implement every
+vanilla package, doorway transition, flying behavior, magic
 decision, or authored sleep schedule; work hours are the guild traders' only.
 NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant

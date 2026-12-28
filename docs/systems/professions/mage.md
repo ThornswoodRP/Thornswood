@@ -124,6 +124,7 @@ more points once in 24 hours. The magic page
 says what that semester is.
 
 The tome recipes and the rule of who writes them are in the server
-too. The writing desk is in the content plugin and is not yet placed
-in the world. A Haberdasher makes the paper at the loom and a
+too. A writing desk stands in each of the four halls of the College,
+beside the study desk, and a master Woodwright makes one for a house. A
+Haberdasher makes the paper at the loom and a
 Charburner the ink at the charcoal kiln (issue 8423).

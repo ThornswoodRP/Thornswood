@@ -46,7 +46,6 @@ const GRAND = gem('2e4ff:Skyrim.esm', 'SoulGemGrandFilled', 5);
 const STAR = gem('63b27:Skyrim.esm', 'DA01SoulGemAzurasStar', 5);
 
 const WILD = '3c:Skyrim.esm';
-const DUNGEON = '151fb:Skyrim.esm';
 // A summoning spell and a raising one, shaped as the game's: archetype 18 and 22.
 function bytes(size, at) { const b = Buffer.alloc(size); Object.keys(at).forEach(function (k) { b.writeUInt32LE(at[k] >>> 0, Number(k)); }); return Array.from(b); }
 function castable(desc, effect, archetype, creature) {

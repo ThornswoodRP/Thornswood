@@ -62,7 +62,8 @@ if (Test-Path -LiteralPath $tilted) {
     $hook = Join-Path $repo 'engine/skymp/skyrim-platform/src/tilted/hooks/DInputHook.cpp'
     if (Test-Path -LiteralPath $hook) {
         $hookText = [IO.File]::ReadAllText($hook)
-        Yes '  and the input log''s mouse trace starts each line with the reader''s mark' ($hookText.Contains('"[mouse] the first read after the game''s data loaded held "') -and
+        Yes '  and the input log''s mouse trace starts each line with the reader''s mark' ($hookText.Contains('"[mouse] the first read after %s held %ld,%ld (wheel %ld) of "') -and
+            $hookText.Contains('"the game''s data loaded"') -and
             $hookText.Contains('"[mouse] [%02u:%02u:%02u:%03u] "') -and $hookText.Contains('"read %d after the data load: 0x%08lX, motion %ld,%ld, wheel "') -and
             $hookText.Contains('"the game %s the mouse: 0x%08lX, %s in front\n"'))
         Yes '  and its cooperative level line names the mouse as the reader reads it' ($hookText.Contains('"[coop] %-40s asked'))
