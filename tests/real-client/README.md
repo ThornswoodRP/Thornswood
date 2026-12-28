@@ -344,6 +344,19 @@ a build whose engine carries skymp 515 that writes
 it wrote nothing. The run does not copy the dump: it is taken from the game
 folder afterwards and read for anything private before it goes on the issue.
 
+`serpents-bluff.json` is #8589, a gate in Serpent's Bluff Redoubt found shut.
+It goes in by the redoubt's door and the dungeon panel at the first tier,
+which is the place as Skyrim has it, with god mode on, since the tester was
+downed by a Forsworn and the Hagraven inside. It reads both gates, the wall
+button and the altar plate, presses E on the button that opens the small
+gate (26401), then stands on the plate the server runs for gate d2815, and
+after each reads that gate's open state and takes its picture.
+
+`falmer-skirts.json` (#8603) also takes pictures of the spawned Falmer's
+skirt standing and walking, before the fight watch, and in the fight after
+it, so the cause can be named from what it looks like as well as from the
+bone lines.
+
 ## A minute in an ordinary seat
 
 `bench-seat.json` is a separate Dev acceptance fixture for #6621. It is not

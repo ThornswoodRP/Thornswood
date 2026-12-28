@@ -258,11 +258,30 @@
     {
       "do": "wait",
       "for": "time",
-      "ms": 2000
+      "ms": 2000,
+      "why": "the server's spawn lands and the Falmer is in the cell before the face step looks for it"
+    },
+    {
+      "do": "face",
+      "what": "actor",
+      "name": "Falmer",
+      "out": 400,
+      "up": 60,
+      "why": "in front of the spawned Falmer, looking at its waist, before the fight comes to the character (#8603: pictures of the skirt standing, walking and fighting)"
     },
     {
       "do": "shot",
-      "name": "falmer-spawned"
+      "name": "falmer-standing"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "why": "the Falmer turns on the character and walks in"
+    },
+    {
+      "do": "shot",
+      "name": "falmer-walking"
     },
     {
       "do": "watch",
@@ -282,6 +301,18 @@
       "ms": 180000,
       "timeout": 240000,
       "label": "in a fight with a Falmer"
+    },
+    {
+      "do": "face",
+      "what": "actor",
+      "name": "Falmer",
+      "out": 150,
+      "up": 60,
+      "why": "close in front of the Falmer in the fight, which god mode keeps going, looking at its waist"
+    },
+    {
+      "do": "shot",
+      "name": "falmer-fighting"
     },
     {
       "do": "shot",
