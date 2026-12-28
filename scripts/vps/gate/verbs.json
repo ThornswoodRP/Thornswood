@@ -1271,6 +1271,17 @@
       "timeoutMinutes": 10,
       "params": { "Server": "^(dev|main)$" }
     },
+    "Swap-ForgottenForms": {
+      "script": "scripts/ops/Swap-ForgottenForms.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/SwapForgottenForms.js",
+        "scripts/release/Get-ScratchDir.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 10,
+      "params": { "Server": "^(dev|main)$", "Swap": "^[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl]=[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl]=[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl])*$", "Look": "switch" }
+    },
     "Reset-DevClaims": {
       "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
