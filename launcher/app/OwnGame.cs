@@ -296,7 +296,7 @@ namespace Thornswood
         /// </summary>
         internal static void ReplaceName(string next, string path, bool clearReadOnly)
         {
-            int err = MoveOver(next, path);
+            int err = MoveOver(next, path, out string holders);
             if (err == 0) return;
             if (clearReadOnly && err == 5 && File.Exists(path))
             {
@@ -304,14 +304,17 @@ namespace Thornswood
                 if ((was & FileAttributes.ReadOnly) != 0)
                 {
                     File.SetAttributes(path, was & ~FileAttributes.ReadOnly);
-                    err = MoveOver(next, path);
+                    err = MoveOver(next, path, out holders);
                     if (err == 0) return;
                     File.SetAttributes(path, was);
                 }
             }
+            // The holder can leave between the final log and this error.
+            // Only a refusal without that log (a read-only file) needs a lookup here.
+            if (err == 32 || err == 5) holders ??= RenameHolders(next, path);
             throw new IOException(path + " could not be replaced by " + next + ": " +
                                   new System.ComponentModel.Win32Exception(err).Message +
-                                  (err == 32 || err == 5 ? " (" + RenameHolders(next, path) + ")" : ""));
+                                  (holders == null ? "" : " (" + path + " held by " + holders + ")"));
         }
 
         // A rename can fail because either file is held. A player who
@@ -319,12 +322,13 @@ namespace Thornswood
         // file, even when the destination does not exist yet (#8512).
         static string RenameHolders(string next, string path)
         {
-            return path + " held by " + HeldBy(path) + "; " + next + " held by " + HeldBy(next);
+            return HeldBy(path) + "; " + next + " held by " + HeldBy(next);
         }
 
         /// <summary>One MoveFileEx over path, tried again while a lock refuses it. 0, or the last Win32 error.</summary>
-        static int MoveOver(string next, string path)
+        static int MoveOver(string next, string path, out string holders)
         {
+            holders = null;
             System.Diagnostics.Stopwatch held = null;
             for (int tries = 1; ; tries++)
             {
@@ -341,13 +345,13 @@ namespace Thornswood
                 if (held == null)
                 {
                     held = System.Diagnostics.Stopwatch.StartNew();
-                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + HeldBy(path) +
-                                     "; " + next + " held by " + HeldBy(next));
+                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + RenameHolders(next, path));
                 }
                 if (tries >= MoveTries)
                 {
-                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path) +
-                                     "; " + next + " held by " + HeldBy(next));
+                    long elapsed = held.ElapsedMilliseconds;
+                    holders = RenameHolders(next, path);
+                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + elapsed + " ms, held by " + holders);
                     return err;
                 }
                 System.Threading.Thread.Sleep(40 * tries);
