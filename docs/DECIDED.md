@@ -1080,6 +1080,10 @@ issue where the card did.
   artifacts to prune since #3399; #5872 merges at 38bbf8e.**
   (dec_7YmB3uSHTL_U5OWeWXNHRA) 12 Nov 2026,
   [#4153](https://github.com/ThornswoodRP/Thornswood/issues/4153#issuecomment-6830772787).
+- **Patrick runs the game once on Dev, on a build that carries skymp #515, to
+  write SkyrimPlatform's function list, and the fork's typings are built from
+  that file.** (dec_WP70v7TvmLYFPO8rPWtT-w) 28 Dec 2026,
+  [#10597](https://github.com/ThornswoodRP/Thornswood/issues/10597#issuecomment-8142463935).
 
 ### Deploys and servers
 
