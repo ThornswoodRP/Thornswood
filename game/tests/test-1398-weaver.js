@@ -215,6 +215,10 @@ const mpB = standInEngine({
   },
   set: function (id, prop, v) {
     const a = world.actors.get(id);
+    if (prop === 'blowDamage') {
+      if (!world.blow || world.blow.target !== id) { throw new Error('blowDamage outside its own onBlow'); }
+      world.blow.damage = v;
+    }
     if (prop === 'percentages') {
       a.p = { health: v.health, magicka: v.magicka, stamina: v.stamina };
       if (v.health === 0) { a.dead = true; }
@@ -264,8 +268,8 @@ vm.runInContext('Date.now = function () { return __clock.t; };', boxB);
 vm.runInContext(RULES, boxB);
 vm.runInContext(MANEUVERS, boxB);
 const M = boxB.__thornswoodManeuvers;
-yes('B: the maneuvers block registered, with the woven armour', !!M && typeof M.hit === 'function' && !!M.WOVEN &&
-    typeof boxB.mp['onPapyrusEvent:OnHit'] === 'function');
+yes('B: the maneuvers block registered, with the woven armour', !!M && typeof M.blow === 'function' && !!M.WOVEN &&
+    typeof boxB.mp['onPapyrusEvent:OnHit'] === 'function' && typeof boxB.mp.onBlow === 'function');
 
 function later(ms) {
   clock.t += ms;
@@ -277,10 +281,18 @@ function strike(by, target, took, opts) {
   opts = opts || {};
   boxB.mp['onPapyrusEvent:OnHit'](target, { type: 'form', desc: desc(by) },
     { type: 'espm', desc: (opts.spell ? SPELL : 0x1f4).toString(16) + ':Skyrim.esm' }, null, false, false, false, false);
-  // The engine's own damage, after the event, the way OnWeaponHit runs.
+  // The engine's own damage, after the event, the way OnWeaponHit runs:
+  // onBlow is told what it works out, and what blowDamage says then lands.
   const a = world.actors.get(target);
-  a.p.health = Math.max(0, a.p.health - took);
-  if (a.p.health === 0) { a.dead = true; }
+  world.blow = { target: target, damage: took * 100 };
+  boxB.mp.onBlow(target, by, opts.spell ? SPELL : 0x1f4, {
+    damage: took * 100, stopped: 0, health: a.p.health * 100, power: false, bash: false,
+    sneak: false, blocked: false, spell: !!opts.spell });
+  const lands = world.blow.damage / 100;
+  world.blow = null;
+  a.p.health = Math.max(0, a.p.health - lands);
+  // The float the engine keeps, not a sum of doubles a hair above nothing.
+  if (a.p.health < 1e-9) { a.p.health = 0; a.dead = true; }
   later(0);
 }
 function health(id) { return Math.round(world.actors.get(id).p.health * 10000) / 10000; }
@@ -349,7 +361,7 @@ attempt('B: the 10%', function () {
   world.actors.get(A1).p.health = 0.3;
   wear(A1, [{ name: LINED + 'Fine Clothes' }]);
   strike(WOLF, A1, 0.4);
-  yes('B9: a blow that kills outright is not softened, the way the Wall\'s is not', world.actors.get(A1).dead === true && health(A1) === 0);
+  yes('B9: a blow of 0.4 on 0.3 of health still brings down, with the tenth off', world.actors.get(A1).dead === true && health(A1) === 0);
   heal(A1);
   world.actors.get(A1).p.health = 0.5;
   strike(WOLF, A1, 0.2);

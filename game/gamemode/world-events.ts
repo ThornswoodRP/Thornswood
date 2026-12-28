@@ -117,6 +117,7 @@
             !Object.keys(t.squares).every(function (w) { return DESC.test(w) && Array.isArray(t.squares[w]) && t.squares[w].every(function (q) { return typeof q === 'string' && /^-?\d{1,3},-?\d{1,3}$/.test(q); }); }) ||
             !locks.holds.length) throw new Error(e.id + ': a held city needs its holds and its town ground');
       }
+      if (e.takes !== undefined && (typeof e.takes !== 'boolean' || !e.town)) throw new Error(e.id + ': takes is true or false, for a held city');
     });
     return doc;
   }
@@ -180,16 +181,22 @@
   // it was out of the world before.
   try { mp.makeProperty('thornswoodWorldEventGone', { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
   catch (e) { wlog('the people mark could not be made:', e && e.message); }
+  // Whether a place is the event's: one of its locked buildings, or a held city's ground.
+  function inside(ev, cell, pos) {
+    if (ev.locks.buildings.indexOf(cell) >= 0) return true;
+    if (!ev.town) return false;
+    return ev.town.worlds.indexOf(cell) >= 0 ||
+      !!(pos && own(ev.town.squares, cell) && ev.town.squares[cell].indexOf(Math.floor(pos[0] / 4096) + ',' + Math.floor(pos[1] / 4096)) >= 0);
+  }
   function peopleOf(ev) {
     if (!ev.town) return [];
     if (peopleCache[ev.id]) return peopleCache[ev.id];
     var keepRows = typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && Array.isArray(NPC_POPULATION_DATA.keep) ? NPC_POPULATION_DATA.keep : null;
     if (!keepRows) throw new Error('the NPC catalogue is not on this server, so the city\'s people are not known');
-    var worlds = new Set(ev.town.worlds), buildings = new Set(ev.locks.buildings), out = [];
+    var out = [];
     keepRows.forEach(function (row) {
       if (!(row[6] === 'trader' || row[6] === 'transport' || row[7] === 'city')) return;
-      var cell = row[2], pos = row[3], square = Math.floor(pos[0] / 4096) + ',' + Math.floor(pos[1] / 4096);
-      if (worlds.has(cell) || buildings.has(cell) || (own(ev.town.squares, cell) && ev.town.squares[cell].indexOf(square) >= 0)) out.push(row[0]);
+      if (inside(ev, row[2], row[3])) out.push(row[0]);
     });
     peopleCache[ev.id] = out;
     return out;
@@ -279,6 +286,23 @@
     state = next; publishTable(); return true;
   }
 
+  /*
+    A FALLEN CITY TAKES WHAT PEOPLE HAD THERE (#10494, takes in the staff's
+    file; the property block says how and keeps the list). Once for each run,
+    which the property register remembers, so a stop between the switch and the
+    taking takes at the next start, and never twice.
+  */
+  function cityOf(ev) { var hold = ev.locks.holds[0]; return hold.charAt(0).toUpperCase() + hold.slice(1); }
+  function takeHomes() {
+    var property = g.__thornswoodProperty;
+    if (!property || !property.eventTakes) { wlog('claims are not running on this server, so nothing was taken'); return; }
+    property.finishTaking();
+    data.events.forEach(function (ev) {
+      if (!ev.takes || !isOn(ev.id)) return;
+      property.eventTakes({ event: ev.id, run: state.events[ev.id].run, name: cityOf(ev), inside: function (cell, pos) { return inside(ev, cell, pos); } });
+    });
+  }
+
   // At start and on a gamemode reload, once, with no timer.
   function startUp() {
     if (!state || !data) return;
@@ -286,6 +310,7 @@
     var counts = keep(next);
     if (counts.made || counts.gone || JSON.stringify(next) !== JSON.stringify(state)) commit(next);
     wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
+    takeHomes();
   }
 
   /*
@@ -319,6 +344,7 @@
     if (!commit(next)) return false;
     var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
     commit(filled);
+    if (on) takeHomes();
     wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
     return true;
   }
@@ -394,6 +420,17 @@
     var ev = lockOf(building);
     return ev ? ev.name + ': nobody can claim this until it is over.' : null;
   }
+  // The line that refuses a claim on a chest or a farm on an event's ground, or null.
+  function placeRefusal(cell, pos) {
+    if (!data || !state) return null;
+    var ev = data.events.find(function (e) { return isOn(e.id) && inside(e, cell, pos); });
+    return ev ? ev.name + ': nobody can claim this until it is over.' : null;
+  }
+  // How many claims switching it on ends now, for the Events tab.
+  function losing(ev) {
+    var property = g.__thornswoodProperty;
+    return ev.takes && !isOn(ev.id) && property && property.heldInside ? property.heldInside(function (cell, pos) { return inside(ev, cell, pos); }).length : 0;
+  }
   // The event holding a hold's city, or null (the creation cellar's doors).
   function heldBy(hold) {
     if (!data || !state) return null;
@@ -414,12 +451,12 @@
         var row = state.events[e.id];
         var people = null; try { people = peopleOf(e).length; } catch (err) { people = null; }
         return { id: e.id, people: people, peopleGone: !!(row && row.peopleGone), name: e.name, about: e.about, on: isOn(e.id), since: row ? row.since : 0, groups: e.groups.length, slots: slots, standing: standing,
-          fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice() };
+          fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice(), takes: e.takes === true, losing: losing(e) };
       })
     };
   }
 
-  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, bodyOf: bodyOf, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, bodyOf: bodyOf, claimRefusal: claimRefusal, placeRefusal: placeRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====
