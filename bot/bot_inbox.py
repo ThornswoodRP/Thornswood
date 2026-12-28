@@ -7,6 +7,7 @@ import asyncio
 import datetime
 import json
 import traceback
+import urllib.error
 import urllib.request
 
 import discord
@@ -72,25 +73,37 @@ def ticket_is_closed(thread):
     return thread.archive_timestamp - last < quiet
 
 
-async def ticket_changes(rows, guilds, fetch):
+async def ticket_changes(rows, guilds, fetch, reported):
     """What the site has not heard about the tickets these rows follow."""
     mine = [r for r in rows if r.get('kind') == 'ticket' and r.get('thread')]
     if not mine:
+        reported.clear()
         return []
     active = set()
     for g in guilds:
         active.update(str(t.id) for t in await g.active_threads())
     changes = []
+    denied = set()
     for r in mine:
         said_open = r.get('followOpen') is not False
         is_open = r['thread'] in active
         if said_open and not is_open:
             try:
                 is_open = not ticket_is_closed(await fetch(int(r['thread'])))
+            except discord.Forbidden:
+                # Lost access is not a deletion. Keep this row and still
+                # report every other ticket the bot can read (#10421).
+                denied.add(r['thread'])
+                continue
             except discord.NotFound:
                 pass  # deleted, so there is no ticket left to answer
         if is_open != said_open:
             changes.append({'id': r['id'], 'open': is_open})
+    if denied - reported:
+        log('inbox: Discord refused access (403) to %d ticket(s). Check thread permissions. '
+            'Those rows will be checked again.' % len(denied))
+    reported.clear()
+    reported.update(denied)
     return changes
 
 
@@ -99,6 +112,7 @@ class Issues:
 
     def __init__(self):
         self.open = {}
+        self.missing = set()
         self.since = None
 
     def read(self, numbers, now):
@@ -112,10 +126,23 @@ class Issues:
             for number, row in github_changed_since(back.strftime('%Y-%m-%dT%H:%M:%SZ')).items():
                 if number in self.open:
                     self.open[number] = row.get('state') != 'closed'
-        for number in numbers:
-            if number not in self.open:
+        for number in dict.fromkeys(numbers):
+            if number in self.open:
+                continue
+            try:
                 row = _github_get('%s/repos/%s/issues/%d' % (GITHUB_API, KNOWN_REPO, number))
-                self.open[number] = row.get('state') != 'closed'
+            except urllib.error.HTTPError as e:
+                if e.code not in (404, 410):
+                    raise
+                # A missing issue says nothing about its last state. Retry
+                # it on the next pass without holding up other rows (#10446).
+                if number not in self.missing:
+                    log('inbox: cannot read issue %d (HTTP %d). Keeping its row as it was.'
+                        % (number, e.code))
+                    self.missing.add(number)
+                continue
+            self.missing.discard(number)
+            self.open[number] = row.get('state') != 'closed'
         self.since = now
 
 
@@ -132,10 +159,10 @@ def problem_changes(rows, filed, issues):
     return changes
 
 
-async def tickets_once(_issues):
+async def tickets_once(reported):
     loop = asyncio.get_running_loop()
     rows = await loop.run_in_executor(None, inbox_rows)
-    changes = await ticket_changes(rows, client.guilds, client.fetch_channel)
+    changes = await ticket_changes(rows, client.guilds, client.fetch_channel, reported)
     if changes:
         await loop.run_in_executor(None, follow, changes)
         log('inbox: told the site %d tickets opened or closed' % len(changes))
@@ -168,11 +195,13 @@ async def watch_inbox():
             'marked done on the site')
         return
     issues = Issues()
+    reported = set()
     said = {}
     while not client.is_closed():
-        for what, once in (('tickets', tickets_once), ('problems', problems_followed_once)):
+        for what, once, state in (('tickets', tickets_once, reported),
+                                  ('problems', problems_followed_once, issues)):
             try:
-                await once(issues)
+                await once(state)
                 said[what] = ''
             except Exception as e:
                 # Said once per kind of failure, not every minute.

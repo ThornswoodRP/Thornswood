@@ -90,7 +90,7 @@
     { word: '/goto', role: 'staff', syntax: '/goto <person>', text: 'Move yourself to them.' },
     { word: '/bring', role: 'staff', syntax: '/bring <person>', text: 'Move them to you.' },
     { word: '/tp', role: 'staff', syntax: '/tp <person> <place or person>', text: 'Move them.' },
-    { word: '/testroom', role: 'staff', on: 'dev', syntax: '/testroom [back]', text: 'Go to the crafting room, or back.' },
+    { word: '/testroom', role: 'staff', on: 'dev', syntax: '/testroom [back]', text: 'Go to the test room, or back.' },
     { word: '/give', role: 'staff', syntax: '/give <person> <item> [count]', text: 'Give them an item.' },
     { word: '/spawn', role: 'staff', syntax: '/spawn <creature> [count] on <person> [keep]', text: 'Spawn beside them.' },
     { word: '/spawnat', role: 'staff', syntax: '/spawnat <person> <creature> [count] [keep]', text: 'Spawn beside them.' },

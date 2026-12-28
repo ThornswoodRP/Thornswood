@@ -184,8 +184,8 @@ async function find(o) {
   const whys = [];
   // A run of the merge queue (#5182) on this very commit, or on this tree.
   // Of any status: the queue lands a group once its Build check result has
-  // passed, and the run is not done until its Gate report job, which waits
-  // for a runner of its own, has finished too. Asking only for runs whose
+  // passed, and until 27 Dec 2026 the run was not done until its Gate report
+  // job, which waited for a runner of its own, had finished too. Asking only for runs whose
   // status was success missed a run that had passed every check the queue
   // reads but was still writing its report, and main then built the whole
   // gate again (13 Dec 2026: run 49171116728 asked at 10:15 PM UTC, 19 s

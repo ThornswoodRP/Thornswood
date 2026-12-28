@@ -3,7 +3,8 @@
 
   Runs on the VPS, once a night, as the scheduled task that Install-Backup.ps1
   puts there. Not meant to be run from this machine; Install-Backup.ps1 sends
-  it up and Fetch-Backups.ps1 brings the results down.
+  it up. After the nightly task ends, Send-Backups.ps1 sends encrypted
+  copies to the Oracle VM, which copies them to Google Drive (#5965).
 
   What it takes, and why each one:
     world                 the characters. Every person who plays here is a
@@ -69,7 +70,7 @@
 
   A -Plain run is never one of them (#4848). Its zip is not encrypted, so it
   goes in the plain folder under the backup folder, as
-  thornswood-plain-<stamp>.zip, where retention and Fetch-Backups.ps1 never
+  thornswood-plain-<stamp>.zip, where retention and Send-Backups.ps1 never
   look, and it never takes a daily or weekly place. It is for working out
   what is wrong now, so that folder holds the newest one only: a -Plain run
   deletes the plain copies an earlier one left there, with their marks, and
@@ -700,7 +701,11 @@ if ($notTaken) {
 if ($denied) {
   throw ("{0} place(s) could not be read by the backup task (NO ACCESS above). Tonight's backup was made without them. Run Install-Backup.ps1 again, which gives the task read there (#2612)." -f $denied)
 }
-Note '  done. Fetch-Backups.ps1 on the other machine is what gets these off this box.'
+if ($Plain) {
+  Note '  done. This plain copy stays on the box.'
+} else {
+  Note '  done. After the task ends, Send-Backups.ps1 checks encrypted copies and sends them to the Oracle VM. The VM copies them to Google Drive.'
+}
 
 } finally {
   if ($stageOwned -and (Test-Path -LiteralPath $ownedStage)) { Remove-Item -LiteralPath $ownedStage -Recurse -Force }

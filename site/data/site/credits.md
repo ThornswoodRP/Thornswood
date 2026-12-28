@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`fea6ecdc`](https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08).
+[`f6ba44d8`](https://github.com/ThornswoodRP/skymp/tree/f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...f6ba44d8)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 

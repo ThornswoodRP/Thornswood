@@ -53,6 +53,7 @@ param(
     [string]$Root = '',
     [string]$Steps = '',
     [string]$Out = '',
+    # How long the game may take over the steps, unless the list says "minutes".
     [int]$Minutes = 20,
     [int]$PlayMinutes = 15,
     # How long after the game comes up it may go without taking the run file
@@ -765,6 +766,8 @@ function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Colle
 
 # ---------------------------------------------------------------- the run --
 $stepsJson = Get-Content -LiteralPath $Steps -Raw | ConvertFrom-Json
+# A list that needs longer than most says so itself (creation-options.json).
+if (-not $PSBoundParameters.ContainsKey('Minutes') -and $stepsJson.minutes) { $Minutes = [int]$stepsJson.minutes }
 if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }).Count) {
     throw 'Camera trace stays local; -Publish cannot be used with cameraTrace steps.'
 }
