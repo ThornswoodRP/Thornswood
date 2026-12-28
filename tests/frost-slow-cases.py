@@ -13,11 +13,15 @@ with the one number. This runs its two steps over made-up plugins:
   F2  a script effect's copy differs from its winner only in its number and
       in the flag that ends an earlier slow;
   F3  a value effect's copy is a Script effect with that script, that number
-      and the script's conditions, its keyword, its delivery and its cost of
-      nothing as they were;
-  F4  what is not what was read stops the build: a value effect that changes
-      another value or has another name, one with no MagicSlow keyword, a
-      script that doesn't slow, a frost slow that is gone.
+      and the script's conditions after its own, its keyword, its delivery and
+      its cost of nothing as they were;
+  F4  what is not what was read stops the build and is named: a value effect
+      that changes another value, has another name, another archetype, a script
+      or a last condition joined to the next by OR, one with no MagicSlow
+      keyword, a script that doesn't slow, a frost slow that is gone.
+
+The two value effects are made up field for field as the main server's
+Skyrim.esm and Dawnguard.esm have them, read on 28 Dec 2026 (#10620).
 
 Read only, apart from its own temporary folder.
 """
@@ -48,6 +52,10 @@ spec.loader.exec_module(blp)
 
 KEYWORD = 0x0B729E
 RESISTED = struct.pack('<IfHHIIiI', 0x80000000, 100.0, 14, 0, 43, 0, 0, 0)[:32]
+
+
+# Dawnguard's own: the one struck has no ActorTypeDragon keyword.
+NO_DRAGON = struct.pack('<B3xfHHIIiIi', 0, 0.0, 560, 0, 0x035D59, 0, 0, 0, -1)[:32]
 
 
 def sub(tag, body):
@@ -87,13 +95,15 @@ def slow_script(points):
 
 
 def effect(fid, edid, archetype, value, flags=0x10209807, vmad=b'', conditions=(), keyword=KEYWORD):
+    """The subrecords, in their order, that both games' frost slows have."""
     data = bytearray(152)
     struct.pack_into('<If', data, 0, flags, 0.0)
     struct.pack_into('<Ii', data, 0x40, archetype, value)
     struct.pack_into('<II', data, 0x50, 1, 1)          # fire and forget, contact
     return record(b'MGEF', fid, [sub(b'EDID', z(edid))] + ([sub(b'VMAD', vmad)] if vmad else []) +
-                  [sub(b'FULL', z('Slow')), sub(b'KSIZ', struct.pack('<I', 1)),
-                   sub(b'KWDA', struct.pack('<I', keyword)), sub(b'DATA', bytes(data)), sub(b'DNAM', z(''))] +
+                  [sub(b'FULL', z('Slow')), sub(b'MDOB', struct.pack('<I', 0)), sub(b'KSIZ', struct.pack('<I', 1)),
+                   sub(b'KWDA', struct.pack('<I', keyword)), sub(b'DATA', bytes(data)),
+                   sub(b'SNDD', b''), sub(b'DNAM', z(''))] +
                   [sub(b'CTDA', c) for c in conditions])
 
 
@@ -114,7 +124,7 @@ def order(skyrim=None, dawnguard=None, odin=None):
             0x0B729D: effect(0x0B729D, 'FrostSlowConcAimed', 34, 30),
             0x073F25: effect(0x073F25, 'AlchDamageSpeed', 34, 30)}
     base.update(skyrim or {})
-    vampire = {0x01014CC7: effect(0x01014CC7, 'DLC1FrostSlowFFAimed', 34, 30)}
+    vampire = {0x01014CC7: effect(0x01014CC7, 'DLC1FrostSlowFFAimed', 34, 30, conditions=[NO_DRAGON])}
     vampire.update(dawnguard or {})
     mod = {0x0B729F: effect(0x0B729F, 'ODN_Slow_Aimed', 1, -1, vmad=slow_script(-50.0), conditions=[RESISTED]),
            0x0B729D: effect(0x0B729D, 'ODN_Slow_Conc', 1, -1, vmad=slow_script(-50.0), flags=0x10209907),
@@ -172,15 +182,15 @@ _, got, was = copy(plugins, win, found['ODN_Slow_Conc'])
 yes('F2 one with the flag already keeps it', dict(got)[b'DATA'] == dict(was)[b'DATA'])
 
 # ---- F3
-for name in ('FrostSlowFFContact', 'DLC1FrostSlowFFAimed'):
+for name, own in (('FrostSlowFFContact', []), ('DLC1FrostSlowFFAimed', [NO_DRAGON])):
     _, got, was = copy(plugins, win, found[name])
     d, o = dict(got), dict(was)
     yes('F3 %s is a Script effect with the script and its number' % name,
         u32(d[b'DATA'], 0x40) == 1 and struct.unpack_from('<i', d[b'DATA'], 0x44)[0] == -1 and
         d[b'VMAD'] == slow_script(-33.0))
-    yes('F3 %s has the script\'s conditions, after everything else' % name,
-        [t for t, _ in got] == [b'EDID', b'VMAD', b'FULL', b'KSIZ', b'KWDA', b'DATA', b'DNAM', b'CTDA'] and
-        d[b'CTDA'] == RESISTED)
+    yes('F3 %s has the script\'s conditions after its own (%d), and after everything else' % (name, len(own)),
+        [t for t, _ in got if t != b'CTDA'] == [b'EDID', b'VMAD'] + [t for t, _ in was if t not in (b'EDID', b'CTDA')] and
+        got[-len(own) - 1:] == [(b'CTDA', c) for c in own + [RESISTED]])
     yes('F3 %s ends an earlier slow, and costs and lands as it did' % name,
         u32(d[b'DATA'], 0) == u32(o[b'DATA'], 0) | 0x100 and d[b'DATA'][4:0x40] == o[b'DATA'][4:0x40] and
         d[b'DATA'][0x48:] == o[b'DATA'][0x48:])
@@ -189,8 +199,13 @@ for name in ('FrostSlowFFContact', 'DLC1FrostSlowFFAimed'):
 # ---- F4
 CONTACT = 0x0B72A0
 for what, changed, said in [
-        ('that changes another value', effect(CONTACT, 'FrostSlowFFContact', 34, 24), 'is not the frost slow'),
-        ('with another name', effect(CONTACT, 'SomethingElse', 34, 30), 'is not the frost slow'),
+        ('that changes another value', effect(CONTACT, 'FrostSlowFFContact', 34, 24), 'it changes actor value 24'),
+        ('with another name', effect(CONTACT, 'SomethingElse', 34, 30), 'its editor id is SomethingElse'),
+        ('of another archetype', effect(CONTACT, 'FrostSlowFFContact', 5, 30), 'its archetype is 5'),
+        ('with a script of its own', effect(CONTACT, 'FrostSlowFFContact', 34, 30, vmad=struct.pack('<hhH', 5, 2, 0)),
+         'it has a script'),
+        ('whose last condition is an OR',
+         effect(CONTACT, 'FrostSlowFFContact', 34, 30, conditions=[b'\x01' + NO_DRAGON[1:]]), 'joined to the next by OR'),
         ('without the keyword', effect(CONTACT, 'FrostSlowFFContact', 34, 30, keyword=0x100), 'no MagicSlow')]:
     ps, w = order(skyrim={CONTACT: changed})
     yes('F4 a value effect %s stops the build' % what,

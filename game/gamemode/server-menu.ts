@@ -647,7 +647,7 @@
     var policy=g.__thornswoodStaffPermissions;
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
-    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
+    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Base stats',ready:true,via:'playerBase'}]);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
@@ -719,11 +719,11 @@
     var policy=g.__thornswoodStaffPermissions;
     if(verb==='playerbase') {
       var base=g.__thornswoodPlayerBaseRules, reply;
-      if(!base||!base.allowed(pid)){show(actorId,pid,'Player base access ended.',false);return true;}
+      if(!base||!base.allowed(pid)){show(actorId,pid,'You can no longer change base stats.',false);return true;}
       try {
         if(words.length!==3)throw Error('Invalid edit');
         reply=base.save(pid,me,Number(words[1]),JSON.parse(decodeURIComponent(words[2])));
-      }catch(e){reply={ok:false,why:'Invalid player base changes.'};}
+      }catch(e){reply={ok:false,why:'Those base stats are not numbers the server takes.'};}
       show(actorId,pid,reply.ok?'Saved.':reply.why,reply.ok);
       if(reply.ok)showStaff(actorId);
       return true;

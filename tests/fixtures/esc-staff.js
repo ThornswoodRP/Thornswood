@@ -61,7 +61,7 @@ module.exports = function (now) {
     },
     view: {
       at: now, session: 'made-up', revision: 4, error: '', said: '', ok: true,
-      tabs: [{key: 'gameplay', label: 'XP', ready: true}, {key: 'player-base', label: 'Player base', ready: true, via: 'playerBase'}, {key: 'combat-rules', label: 'Combat rules', ready: true, via: 'combatRules'},
+      tabs: [{key: 'gameplay', label: 'XP', ready: true}, {key: 'player-base', label:'Base stats', ready: true, via: 'playerBase'}, {key: 'combat-rules', label: 'Combat rules', ready: true, via: 'combatRules'},
         {key: 'fee-rules', label: 'Fares and fees', ready: true, via: 'fees'}, {key: 'roles', label: 'Roles', ready: true, via: 'roles'}, {key: 'server-health', label: 'Server health', ready: true, via: 'health'}],
       pages: {gameplay: {fields: [f('xp.advanced', 'Novice to Advanced', 'pieces of work', 100, 100, 'To the next rank', true, true), f('xp.expert', 'Advanced to Expert', 'pieces of work', 250, 250, 'To the next rank', true, true),
         f('party', 'In a party', '%', 10, 10, 'Bonuses', true), f('master', 'Taught by a Master', '%', 25, 20, 'Bonuses', true), f('vein', 'A vein mined out', 'pieces', 20, 20, 'Work that counts', true, true), f('herb', 'A herb picked', 'pieces', 1, 1, 'Work that counts', true, true)]}},
@@ -83,7 +83,7 @@ module.exports = function (now) {
       // The undead uprising and an occupied city (#9721, #9722): the first on, the second off with its people gone.
       worldevents: {revision: 12, error: '', rows: [
         {id: 'undead-uprising', name: 'The undead uprising', about: 'Undead walk the roads by the barrows.', on: true, since: 1766800000000, groups: 20, slots: 80, standing: 61, fallen: 19, buildings: 0, holds: [], people: null, peopleGone: false},
-        {id: 'held-whiterun', name: 'Whiterun held', about: 'The lich jarl holds the city.', on: false, since: 0, groups: 6, slots: 24, standing: 0, fallen: 0, buildings: 31, holds: ['whiterun'], people: 74, peopleGone: true}]},
+        {id: 'held-whiterun', name: 'Whiterun held', about: 'The lich jarl holds the city.', on: false, since: 0, groups: 6, slots: 24, standing: 0, fallen: 0, buildings: 31, holds: ['whiterun'], people: 74, peopleGone: true, takes: true, losing: 3}]},
       patrols: {editable: true, revision: 4, activeRevision: 3, activeCap: 3, on: true, most: 3, returnMinutes: 45, leash: 1500, tier: 3, stage: 'peace', stageMost: {peace: 1}, draft: null,
         stages: [{id: 'peace', name: 'Peace'}, {id: 'unrest', name: 'Unrest'}],
         roads: [{id: 'whiterun-riverwood', name: 'Whiterun to Riverwood', on: true, active: true, points: 3, members: 3, returnMinutes: 45, leash: 1500}, {id: 'pale-pass', name: 'The Pale pass', on: true, active: false, points: 4, members: 4, returnMinutes: 45, leash: 1500},
@@ -95,7 +95,7 @@ module.exports = function (now) {
         place('Ironbind Barrow', 'The Pale', [1, 2, 3], 0, 0, 0), place('Kilkreath Ruins', 'Haafingar', [1, 2, 3], now + 26 * 60000, 0, 0), place('Old hall', 'Eastmarch', [2], 0, 0, 0, true),
         Object.assign(place('Pinewatch', 'Falkreath', [1, 2], now - 60000, 0, 0), {waiting: true}),
         place('Redoran\u2019s Retreat', 'Whiterun', [1, 2, 3, 4], now + 22 * 60000 + 14000, 2, 0)], finding: false, off: false, activeMinutes: 60, restMinutes: 30, leftMinutes: 5, active: 30, of: 30, runs: 3,
-        chestMinutes: {1: 30, 2: 45, 3: 60, 4: 90, 5: 120}, query: '', offset: 0, total: 131, places: 131, size: 20, tiers: {1: 44, 2: 71, 3: 48, 4: 39, 5: 21}}
+        query: '', offset: 0, total: 131, places: 131, size: 20, tiers: {1: 44, 2: 71, 3: 48, 4: 39, 5: 21}}
     },
     builder: {embedded: true, open: true, staff: true, admin: true, at: 2, total: 2, search: '', max: {own: 5}, kinds: [{key: 'cave', name: 'Cave'}, {key: 'dwarven_ruin', name: 'Dwarven ruin'}], contentRevision: 1,
       rows: [{id: 'one', name: 'Old hall', kindWord: 'cave', tier: 2, points: 2, chests: 1, enabled: true, verified: true, owner: 'Corvus Aldaine', status: 'cooldown', total: 2, defeated: 2, cooldownEndsAt: now + 60000},

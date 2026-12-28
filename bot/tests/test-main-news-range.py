@@ -1,4 +1,4 @@
-"""Read the builds since the one a server ran before, with a small stand-in for GitHub."""
+"""Read the builds since the one the dev server ran before, and a Main update's note, with a small stand-in for GitHub."""
 import os
 import sys
 
@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401
 from urllib.error import HTTPError
-from bot_main_news import release_range
+from bot_main_news import main_note, release_range
 
 
 BASE = '1' * 40
@@ -15,14 +15,14 @@ OTHER = 'e' * 40
 REPO = '/repos/ThornswoodRP/Thornswood'
 BASE_TAG = 'build-1.3.150'
 TARGET_TAG = 'build-1.3.171'
-DOC = {'environment': 'main', 'tag': TARGET_TAG, 'commit': TARGET, 'deployedUtc': '2026-12-05T07:22:23Z'}
+DOC = {'environment': 'dev', 'tag': TARGET_TAG, 'commit': TARGET, 'deployedUtc': '2026-12-05T07:22:23Z'}
 PARENT = '2026-11-30T00:10:00Z'
 NOW = '2026-12-05T07:22:22Z'
 
 
 def promotion(identifier, tag, sha, created='2026-12-04T02:00:00Z'):
     return {'id': identifier, 'sha': sha, 'created_at': created,
-            'environment': 'Main', 'task': 'deploy', 'payload': {'release': tag}}
+            'environment': 'Dev', 'task': 'deploy', 'payload': {'release': tag}}
 
 
 def receipt(state, when):
@@ -117,15 +117,13 @@ assert sum(call.startswith('/compare/') for call in api.calls) == 3
 assert not any(call.startswith(('/deployments/14/', '/deployments/13/', '/deployments/12/'))
                for call in api.calls)
 
-# Dev's Deployments are read the same way, and only dev's (#9784): one dev
-# refused is passed over, so its build is in the range of the next.
+# Only dev's Deployments are read (#9784): one dev refused is passed over, so
+# its build is in the range of the next.
+assert api.calls[0].startswith('/deployments?environment=Dev&task=deploy')
 api = GitHub()
 for row in api.promotions:
-    row['environment'] = 'Dev'
-answer = release_range(dict(DOC, environment='dev'), api.get)
-assert api.calls[0].startswith('/deployments?environment=Dev&task=deploy')
-assert answer['previous'] == BASE_TAG and tags(answer)[-1] == TARGET_TAG
-fails(lambda: release_range(DOC, api.get), 'no matching successful Main deployment')
+    row['environment'] = 'Main'
+fails(lambda: release_range(DOC, api.get), 'no matching successful Dev deployment')
 api = GitHub()
 api.truncate = True
 fails(lambda: release_range(DOC, api.get), 'comparison')
@@ -134,7 +132,7 @@ api.status_errors.add(11)
 fails(lambda: release_range(DOC, api.get), 'request failed')
 api = GitHub()
 api.statuses[11] = [receipt('in_progress', NOW)]
-fails(lambda: release_range(DOC, api.get), 'successful Main deployment')
+fails(lambda: release_range(DOC, api.get), 'successful Dev deployment')
 api = GitHub()
 api.releases[TARGET_TAG]['target_commitish'] = OTHER
 fails(lambda: release_range(DOC, api.get), 'commit')
@@ -153,56 +151,17 @@ answer = release_range(DOC, api.get)
 assert answer['previous'] is None and tags(answer) == [TARGET_TAG]
 assert answer['kind'] == 'first'
 
-# ---- a hotfix (#9810) -------------------------------------------------------
-# build-1.3.172 is build-1.3.150 plus one fix, and Main ran it before 1.3.171's
-# successor, build-1.3.173, went out.
-HOT, HOT_SHA = 'build-1.3.172', '7' * 40
-NEXT, NEXT_SHA = 'build-1.3.173', '8' * 40
-HOT_NAME = f'Hotfix {HOT} on {BASE_TAG}'
-
-
-class Lines(GitHub):
-    """Main's line is BASE, then the commits, then NEXT_SHA; the hotfix is
-    beside it."""
-    def __init__(self, tag, sha, before, before_sha):
-        super().__init__()
-        self.promotions = [promotion(21, tag, sha), promotion(20, before, before_sha, '2026-12-03T00:00:00Z')]
-        self.statuses = {21: [receipt('success', NOW)], 20: [receipt('success', PARENT)]}
-        self.releases.update({
-            BASE_TAG: released(BASE_TAG, BASE), TARGET_TAG: released(TARGET_TAG, self.commits[280]),
-            HOT: released(HOT, 'main', name=HOT_NAME), NEXT: released(NEXT, NEXT_SHA)})
-        self.commits[-1] = NEXT_SHA
-
-    def get(self, url):
-        key = url.split(REPO, 1)[1]
-        if key.startswith('/git/ref/tags/' + HOT):
-            return {'object': {'type': 'commit', 'sha': HOT_SHA}}
-        if key.startswith('/compare/'):
-            pair = tuple(key[len('/compare/'):].split('?')[0].split('...'))
-            if pair == (BASE, HOT_SHA):
-                self.calls.append(key)
-                return {'status': 'ahead', 'ahead_by': 1, 'commits': [{'sha': HOT_SHA}]}
-            if HOT_SHA in pair:
-                return {'status': 'diverged'}
-            if pair == (NEXT_SHA, BASE):
-                return {'status': 'behind'}
-            assert pair == (BASE, NEXT_SHA), pair
-        return super().get(url)
-
-
-def after(tag, sha, before, before_sha):
-    return release_range({'environment': DOC['environment'], 'tag': tag, 'commit': sha,
-                          'deployedUtc': DOC['deployedUtc']},
-                         Lines(tag, sha, before, before_sha).get)
-
-
-answer = after(HOT, HOT_SHA, BASE_TAG, BASE)
-assert answer['kind'] == 'forward' and answer['previous'] == BASE_TAG
-assert tags(answer) == [HOT], tags(answer)
-answer = after(NEXT, NEXT_SHA, HOT, HOT_SHA)
-assert answer['kind'] == 'forward' and answer['previous'] == HOT
-assert tags(answer) == ['build-1.3.151', 'build-1.3.159', 'build-1.3.170', TARGET_TAG, NEXT], tags(answer)
-answer = after(HOT, HOT_SHA, NEXT, NEXT_SHA)
-assert answer['kind'] == 'rollback' and tags(answer) == [HOT]
-print('PASS  a hotfix is news by itself, and the build after it brings what came since the build under it')
+# ---- a Main update's own note (#10489) --------------------------------------
+NOTE = released('main-news-1.3.171', 'main', name='Main build-1.3.171 after build-1.3.150', body='Launcher and magic')
+MAIN = {'environment': 'main', 'tag': TARGET_TAG}
+api = GitHub()
+fails(lambda: main_note(MAIN, api.get), 'not written yet')
+api.releases['main-news-1.3.171'] = dict(NOTE, draft=True)
+fails(lambda: main_note(MAIN, api.get), 'not written yet')
+api.releases['main-news-1.3.171'] = NOTE
+answer = main_note(MAIN, api.get)
+assert answer == {'tag_name': 'main-news-1.3.171', 'name': NOTE['name'], 'body': 'Launcher and magic',
+                  'html_url': NOTE['html_url']}, answer
+assert set(api.calls) == {'/releases/tags/main-news-1.3.171'}
+print('PASS  a Main update is told from its own note, and waits while there is none')
 print('PASS  the release range verifies promotions, ancestry, published notes and retry paths')

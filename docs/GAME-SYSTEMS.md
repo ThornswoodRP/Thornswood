@@ -199,6 +199,10 @@ Worn gear loses 1% a hit. At 0%, a worn piece can break.
 two, salted or smoked food never. A pack spoils only while its owner
 is online. A cook salts or smokes raw meat and fish on a panel.
 
+[Crafting balance](systems/crafting-balance.md). Every race, company
+and faction piece set beside the crafted goods of its kind, by what it
+takes and its stats, with each outlier changed or explained.
+
 [Cut items](systems/cut-items.md). What leaves the open book, and the
 references kept so a row can come back. The recipe file is not
 deleted.

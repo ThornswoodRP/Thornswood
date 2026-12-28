@@ -114,7 +114,9 @@
 #ts-furniture .full{color:#e0a494}#ts-furniture .div{width:1px;height:22px;background:#806540}#ts-furniture kbd{border:1px solid #806540;border-radius:3px;padding:0 4px;font:600 12px 'Segoe UI',sans-serif;color:#f1e3c0}
 #ts-furniture .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-bottom:12px}#ts-furniture .set{display:flex;gap:6px;align-items:center}
 #ts-furniture .ask{position:fixed;inset:0;display:grid;place-items:center;background:#0009;pointer-events:auto}#ts-furniture .ask>div{width:min(460px,92vw);max-height:80vh;overflow:auto;padding:18px 20px}#ts-furniture .ask h2{font-size:19px;letter-spacing:0;text-transform:none;color:#f1e3c0}#ts-furniture .ask .end{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-#ts-furniture .lay{display:flex;justify-content:space-between;width:100%;text-align:left;margin-top:6px}`;
+#ts-furniture .lay{display:flex;justify-content:space-between;width:100%;text-align:left;margin-top:6px}`
+    // It fills the screen, so no .panel of it is scaled: its pixels are the panels' (thornswood-scale.js).
+    .replace(/([\d.]+)px/g, 'calc($1*var(--hud))');
   function build() {
     if (root) return;
     var style = document.createElement('style');

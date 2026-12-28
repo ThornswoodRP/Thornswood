@@ -436,16 +436,24 @@ namespace Thornswood
         public static Action<Config> Saved;
     }
 
-    /// <summary>
-    /// One note on the News tab: one build Release's notes (ReleaseNews.cs,
-    /// #5187). Filled by the launcher from GitHub.
-    /// </summary>
+    /// <summary>A captioned screenshot of a note on the News tab.</summary>
     public sealed class NewsPicture
     {
         public string Url { get; set; } = "";
         public string Alt { get; set; } = "";
     }
 
+    /// <summary>The lines of a note about one area, under its heading (#10489).</summary>
+    public sealed class NewsGroup
+    {
+        public string Area { get; set; } = "";
+        public string[] Details { get; set; } = new string[0];
+    }
+
+    /// <summary>
+    /// One note on the News tab: a Main update's, or one build Release's
+    /// (ReleaseNews.cs, #5187, #10489). Filled by the launcher from GitHub.
+    /// </summary>
     public class NewsItem
     {
         // When the Release was published, M-d-yyyy h:mm tt in this machine's time.
@@ -455,6 +463,8 @@ namespace Thornswood
         // What changed in that release, one line each: the "- " lines of the
         // Release's notes.
         public string[] details = null;
+        // The same lines under their headings, when there is more than one.
+        public NewsGroup[] groups = null;
         // The captioned screenshots among those lines, in order.
         public NewsPicture[] images = null;
 

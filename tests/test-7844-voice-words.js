@@ -189,9 +189,13 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
   // ------------------------------------------------------------ 8
   // The words thread has made the phrase, and the loop has not run its job
   // yet, which is what a slow engine or its first download looks like here.
+  // The phrase is made, and one more command settles, before the clock moves:
+  // only words-done runs its job, however early the words thread was.
   const before = a.captions().length;
   await a.say({ t: 'captions', share: true, see: true, on: true });
   await a.talk([[50, 300, 0.3]]);
+  await a.until((l) => l.words('make').length === 7, 10000, 'the phrase made');
+  await a.mic(0);
   await a.send({ do: 'advance', ms: 2100 });
   await a.ptt(true);
   await a.done(1);
