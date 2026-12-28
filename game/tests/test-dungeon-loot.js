@@ -214,6 +214,13 @@ if (block) {
       api.tierOf('15268:Skyrim.esm') === 1 && api.tierOf('216bb:Skyrim.esm') === 1);
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Gyldenhul Barrow is tier 4', api.tierOf('142f6:Dragonborn.esm') === 4);
+  // The end chest of all but Bloodskal Barrow stands in the back room, which paid nothing (#10508).
+  for (const [name, tier, rooms] of [['Benkongerike', 1, ['142e2:Dragonborn.esm', '1a7a8:Dragonborn.esm']],
+    ['Bloodskal Barrow', 4, ['142fc:Dragonborn.esm', '24cad:Dragonborn.esm', '1e8cc:Dragonborn.esm']],
+    ['Forsaken Cave', 1, ['1527e:Skyrim.esm', '2fd85:Skyrim.esm']], ['Shimmermist Cave', 2, ['1521c:Skyrim.esm', '1fc66:Skyrim.esm']],
+    ['Japhet\'s Folly', 1, ['15281:Skyrim.esm', '414dd:Skyrim.esm']]]) {
+    yes(name + ' has one tier in every room', rooms.every(function (c) { return api.tierOf(c) === tier; }));
+  }
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
   // #8100, #8101: the places with a pick of tiers pay by the tier table.
   yes('a place with a pick of tiers is its lowest tier as Skyrim has it (Kilkreath Ruins, 3 on the old list)',

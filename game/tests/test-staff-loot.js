@@ -27,7 +27,7 @@ const t = standIn.checks(), yes = t.yes;
 
 const w = standIn.world({ name: 'staff-loot', settings: { thornswoodDevs: [2000, 4000], thornswoodServer: 'dev' } });
 w.record('20671:Skyrim.esm', 'CONT', { editorId: 'TreasDraugrChest', fields: [{ type: 'EDID', data: Array.from(Buffer.from('TreasDraugrChest\0', 'latin1')) }] });
-const T4 = '142ed:Dragonborn.esm', CHEST = w.ref(w.idOf('3a104:Skyrim.esm'), { base: '20671:Skyrim.esm', cell: T4, pos: [0, 0, 0] });
+const T4 = '142f6:Dragonborn.esm', CHEST = w.ref(w.idOf('3a104:Skyrim.esm'), { base: '20671:Skyrim.esm', cell: T4, pos: [0, 0, 0] });
 const BRILL = w.person(0xff000802, { profileId: 2000, name: 'Brill', town: 'whiterun', pos: [40, 40, 0] });
 const JORDIS = w.person(0xff000804, { profileId: 4000, name: 'Jordis', cell: T4, pos: [40, 0, 0], inventory: { entries: [] } });
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
@@ -104,6 +104,9 @@ yes('C11 a theme emptied for its places leaves no body of its kind empty, or wit
 act('themegone', { theme: 'falmer' });
 
 // ---------------------------------------------------------- D. a restart --
+// Which places are open this hour is the rest clock's (#9570), not what a
+// chest pays, so it is stopped here as a reload stops it.
+w.box().__thornswoodDungeonRest.shutdown();
 const coins = () => ((w.row(JORDIS).inventory || {}).entries || []).filter(e => e.baseId === 0xf).reduce((n, e) => n + e.count, 0);
 // More than any world event's chest holds, which is in the same count (#9581).
 act('tier', Object.assign({}, tier4, { chest: { gold: [3000, 3000], items: [0, 0] } }));

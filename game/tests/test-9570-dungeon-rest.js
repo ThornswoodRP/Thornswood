@@ -54,6 +54,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
+const backRooms = require('../../tests/dungeon-back-rooms.js');
 const t = standIn.checks();
 const yes = t.yes;
 
@@ -82,6 +83,7 @@ const OUTSIDE = '3c:Skyrim.esm';
 const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0, 0, 0] });
 const END = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BOSS, cell: ROOM, pos: [0, 60, 0] });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+backRooms.stand(w);
 
 // The two pedestals whose gates a claw opens (dragon-claws.ts): their rooms are put back here too.
 for (const [desc, cell] of [['18328:Skyrim.esm', '1529d:Skyrim.esm'], ['93cde:Skyrim.esm', '22f52:Skyrim.esm']]) {
@@ -133,6 +135,10 @@ const S = R() && R().SETTINGS;
 yes('A1 the rest block loaded with the staff settings: 60, 30 and 5 minutes',
     !!S && S.activeMs === 60 * MIN && S.restMs === 30 * MIN && S.leftMs === 5 * MIN);
 yes('A2 the room is a place of its own here, named by its room', !!R().placeFor(ROOM) && R().placeFor(ROOM).key === ROOM.toLowerCase());
+Object.keys(backRooms.ROOMS).forEach(function (name) {
+  const front = R().placeFor(backRooms.ROOMS[name][0]);
+  yes('A2 ' + name + ' and its back room open and rest as one', !!front && front === R().placeFor(backRooms.ROOMS[name][1]));
+});
 yes('A3 it starts active, with no more than its 60 minutes on the clock (' + JSON.stringify(state()) + ')',
     state().active === true && state().left > 0 && state().left <= 60 * MIN);
 yes('A4 the catalogue keeps enemies there (' + enemies.length + ')', enemies.length >= 10);
