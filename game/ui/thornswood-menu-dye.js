@@ -23,7 +23,7 @@
       var row = [d.name, [K.swatch(d.colour), colour], 'x' + d.count, K.press('Dye my hair', function () {
         K.ask(d.washTo ? 'Wash your hair back to ' + made.name + '?' : 'Dye your hair ' + colour + '?', 'One ' + d.name + ' is used up.', 'Dye my hair', function () { K.net('/hairdye self ' + d.id); });
       })];
-      if (who) row.push(offered === who.id + ' ' + d.id ? el('span', 'dim', 'offered') : K.press('Offer to dye', function () {
+      if (who) row.push(offered === who.id + ' ' + d.id ? el('span', 'dim', 'Offered') : K.press('Offer to dye', function () {
         if (K.net('/hairdye offer ' + who.id + ' ' + d.id)) offered = who.id + ' ' + d.id;
         K.draw(true);
       }));

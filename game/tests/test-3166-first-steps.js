@@ -450,9 +450,9 @@ send(PID2, '/pick firststeps hide');
   yes('U1 First steps is the first tab (' + m.tabs().slice(0, 3).join(', ') + ')', m.tabs()[0] === 'start');
   yes('U1 with a row for each step in the server\'s words, and how many are done (' + page.slice(0, 120) + ')',
       /^1 of 5 doneWhiterun/.test(page) && s0.every(function (s) { return page.indexOf(s.name + s.text) >= 0; }) &&
-      page.indexOf(s0[1].text + 'done') >= 0 && page.indexOf(s0[0].text + 'to do') >= 0);
+      page.indexOf(s0[1].text + 'Done') >= 0 && page.indexOf(s0[0].text + 'To do') >= 0);
   const before = m.lines.length;
-  m.press('Put this away');
+  m.press('Put This Away');
   yes('U3 Put this away sends the pick, and nothing else', m.lines.slice(before).join('|') === '/pick firststeps hide');
   m.show('identity', { firstSteps: undefined });
   yes('U6 and the tab is gone once the server stops sending the steps', m.tabs().indexOf('start') < 0);

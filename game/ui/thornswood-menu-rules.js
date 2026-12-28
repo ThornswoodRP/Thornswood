@@ -28,7 +28,7 @@
       choose = K.choose, tabOf = K.tabOf;
 
   // ------------------------------------------------- pages that go together --
-  var COMBAT = [['equipment', 'Weapons'], ['spellDamage', 'Spells'], ['combat-rules', 'Whole server']];
+  var COMBAT = [['equipment', 'Weapons'], ['spellDamage', 'Spells'], ['combat-rules', 'Whole Server']];
   var CRAFTING = [['fishing', 'Fishing'], ['crafting', 'Recipes']];
   function ruleFamily(key) {
     if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
@@ -43,7 +43,7 @@
     if (!family || !whole()) return null;
     var labels = family === 'Crafting' ? CRAFTING.slice() : COMBAT;
     if (family === 'Crafting' && tabOf('craftwork')) {
-      partsOf('craftwork').forEach(function (p) { labels.push(['craftwork', p.name]); });
+      partsOf('craftwork').forEach(function (p) { labels.push(['craftwork', window.thornswoodTheme.title(p.name)]); });
     }
     var row = el('div', family === 'Crafting' ? 'rule-subnav' : 'rule-subnav chips');
     row.setAttribute('role', 'tablist');
@@ -181,7 +181,7 @@
     return [b.title ? K.heading(b.title) : null, K.table(heads, b.rows.map(function (r) {
       var live = r.cells.some(function (f) { return f && f.live; }) ? el('span', 'mk live', 'Live') : null;
       if (b.heads) return [r.words].concat(r.cells.map(function (f) { var box = boxOf(f, mine, changed); if (box) box.classList.add('short'); return box; }), [live]);
-      var f = r.cells[0], box = boxOf(f, mine, changed), first = el('span', 'faint whole', 'default ' + shown(f, f.def));
+      var f = r.cells[0], box = boxOf(f, mine, changed), first = el('span', 'faint whole', 'Default ' + shown(f, f.def));
       if (!skills) return [r.words, box, el('span', 'dim whole', f.unit)].concat(defaults ? [first] : [], [live]);
       return [el('span', 'dim', f.skill.tree), el('span', 'dim', f.skill.branch), f.skill.name, K.box('counted', [box, ' ', el('span', 'dim', f.skill.gives)], 'span'), first, f.skill.perk, el('span', 'dim', f.skill.needs), live];
     }))];
@@ -245,7 +245,7 @@
     var filled = columns.filter(function (c) { return c.length; }).map(function (c) { return c.map(function (b) { return block(b, key !== 'exhaustion' && key !== 'gameplay', mine, changed); }); });
     // Crafting's pages are picked on the bar itself.
     var crafting = subnav && ruleFamily(key) === 'Crafting';
-    var chips = parts.length > 1 && !(crafting && key === 'craftwork') ? K.chips(parts.map(function (p) { return [p.name, p.name]; }), words ? '' : part.name, function (name) { at[key] = name; find[key] = ''; draw(true); }) : null;
+    var chips = parts.length > 1 && !(crafting && key === 'craftwork') ? K.chips(parts.map(function (p) { return [p.name, window.thornswoodTheme.title(p.name)]; }), words ? '' : part.name, function (name) { at[key] = name; find[key] = ''; draw(true); }) : null;
     var bar = K.line(crafting ? subnav : '', fields.length > 30 && !crafting ? K.search(key === 'treeRules' ? 'Find a skill' : 'Find a setting', find[key], function (t) { find[key] = t; draw(true); }) : '', null, count,
       K.button('Undo', function () { S.typed[key] = {}; told(''); draw(true); }), K.button('Reset to defaults', reset), K.button('Save', save, crafting ? '' : 'primary'));
     K.show(said, crafting ? null : subnav, key === 'treeRules' ? [bar, chips] : [chips, bar],

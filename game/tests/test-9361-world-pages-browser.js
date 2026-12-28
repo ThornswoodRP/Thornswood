@@ -10,7 +10,7 @@
 */
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme', 'icons', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -48,7 +48,7 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('staff-time');
   yes('the page asks for itself', last() === '/staffworld time view');
   bring('time', time());
-  yes('it shows the time, the season, the winter cold and each hold\'s sky', has('21:40') && has('Winter, follows the calendar') && field('Winter makes everything colder by').value === '6' && has('Whiterun') && has('Storm') && has(' left'));
+  yes('it shows the time, the season, the winter cold and each hold\'s sky', has('21:40') && has('Winter, follows the calendar') && field('Winter makes everything colder by').value === '6' && has('Whiterun') && has('Storm') && has('For another'));
   type('Game minutes per real minute', '10'); type('Winter makes everything colder by', '8');
   pick('Season', 'Spring from now'); pick('Weather in Whiterun', 'Rain'); type('Minutes in Whiterun', '45'); pick('Weather in The Rift', 'Leave it');
   bring('time', time({winterCold: 5}));
@@ -64,7 +64,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('a number out of range is not sent', lines.length === before && /1 to 60/.test(foot())); type('Game minutes per real minute', '20');
   type('Set the time now', '8:30'); press('Set');
   yes('the time is set at once', last() === '/staffworld time clock 4 hour 08:30');
-  press('Real time'); yes('and put back to the real one', last() === '/staffworld time clock 4 reset');
+  press('Real Time'); yes('and put back to the real one', last() === '/staffworld time clock 4 reset');
   bring('time', Object.assign(time(), {admin: false}));
   yes('staff who may not change it see it without the controls', has('Whiterun') && !button('Save') && !button('Set') && !root.querySelector('.body input'));
 
@@ -79,9 +79,9 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('staff-spawns');
   bring('spawns', spawns('dungeons', [barrow]));
   yes('a dungeon shows its cap, who is alive, when it is back and its hunt', field('Cap in Bleak Falls Barrow').value === '14' && field('Back after at least in Bleak Falls Barrow').value === '2' && has('1 of 4 killed') && has('tier 1'));
-  press('Fill it now'); yes('Fill it now names the exact run', last() === '/staffworld spawns dungeon ["barrow",3,"run",5,"fill"]');
-  before = lines.length; press('Clear it');
-  yes('Clear it asks for a second press', lines.length === before); press('Press again: everything in it goes');
+  press('Fill It Now'); yes('Fill it now names the exact run', last() === '/staffworld spawns dungeon ["barrow",3,"run",5,"fill"]');
+  before = lines.length; press('Clear It');
+  yes('Clear it asks for a second press', lines.length === before); press('Press Again: Everything in It Goes');
   yes('and then clears', last() === '/staffworld spawns dungeon ["barrow",3,"run",5,"clear"]');
   type('Cap in Bleak Falls Barrow', '12'); type('Back after at most in Bleak Falls Barrow', '4');
   chip('wildlife'); yes('a kind is asked of the server', last() === '/staffworld spawns query ["wildlife","",0]');
@@ -92,9 +92,9 @@ const expression = C.readText + ';(' + (function (sources) {
   bring('spawns', Object.assign(spawns('wildlife', [plains]), {said: 'Saved.'}));
   before = lines.length; type('Cap in North of Whiterun', '1'); press('Save');
   yes('a cap under who is placed there is not sent', lines.length === before && /takes 2 to/.test(foot())); type('Cap in North of Whiterun', '4');
-  press('Go to it'); yes('Go to it sends the place', last() === '/staffworld spawns goto "plains [one]"');
+  press('Go to It'); yes('Go to it sends the place', last() === '/staffworld spawns goto "plains [one]"');
   bring('spawns', spawns('towns', [inn]));
-  yes('a trader\'s place has no numbers to change', has('The Bannered Mare') && !field('Cap in The Bannered Mare') && has('nobody near'));
+  yes('a trader\'s place has no numbers to change', has('The Bannered Mare') && !field('Cap in The Bannered Mare') && has('Nobody near'));
 
   // -- announcements
   var none = {usable: true, history: [], rows: [], restart: null, outside: {targets: [], gameTargets: [], rows: []}}, open = {targets: ['main', 'dev'], gameTargets: ['main'], rows: []};
@@ -116,7 +116,7 @@ const expression = C.readText + ';(' + (function (sources) {
   bring('announcements', news({outside: open, post: {id: first.id, when: 0, parts: [{medium: 'game', target: 'main', state: 'unknown', why: 'No answer came back.'}, {medium: 'game', target: 'dev', state: 'ok', why: ''},
     {medium: 'discord', target: 'main', state: 'ok', why: ''}, {medium: 'discord', target: 'dev', state: 'ok', why: ''}]}}));
   yes('a place that did not answer is named', /Not sent to Main/.test(foot()) && field('New announcement').value === 'The market is open');
-  press('Try again');
+  press('Try Again');
   var second = sent('/staffworld announcements post');
   yes('it is asked again under the same id, and nobody else is', second.id === first.id && same([second.games, second.discord], [['main'], []]) && second.again === true);
   bring('announcements', news({outside: open, post: {id: first.id, when: 0, parts: [{medium: 'game', target: 'main', state: 'ok', why: ''}]}}));
@@ -129,18 +129,18 @@ const expression = C.readText + ';(' + (function (sources) {
   bring('announcements', news({post: {id: sent('/staffworld announcements post').id, when: soon, parts: [{medium: 'game', target: 'dev', state: 'ok', why: ''}]},
     rows: [row({id: 'a1', medium: 'game', target: 'dev'})], outside: Object.assign({}, open, {rows: [row({id: 'd1', medium: 'discord', target: 'dev'})]})}));
   var table = root.querySelector('table');
-  yes('the same words at the same time are one row, waiting', table.querySelectorAll('tr').length === 2 && table.textContent.indexOf('Dev, Discord') > 0 && table.textContent.indexOf('waiting') > 0);
-  press('Cancel'); press('Press again');
+  yes('the same words at the same time are one row, waiting', table.querySelectorAll('tr').length === 2 && table.textContent.indexOf('Dev, Discord') > 0 && table.textContent.indexOf('Waiting') > 0);
+  press('Cancel'); press('Press Again');
   yes('its Cancel reaches each place', same(sent('/staffworld announcements cancel'), [['game', 'dev', 'a1'], ['discord', 'dev', 'd1']]));
 
   // -- the restart
   yes('who may not restart sees no restart', !has('Restart'));
   bring('announcements', news({restart: {ready: true, receipt: null}}));
-  before = lines.length; press('Count down'); yes('a restart needs its reason', lines.length === before && /why/i.test(foot()));
-  type('Why', 'New build'); type('Restart minutes', '5'); press('Count down'); root.querySelector('.menu-leave .primary').click();
+  before = lines.length; press('Count Down'); yes('a restart needs its reason', lines.length === before && /why/i.test(foot()));
+  type('Why', 'New build'); type('Restart minutes', '5'); press('Count Down'); root.querySelector('.menu-leave .primary').click();
   yes('the countdown goes with its minutes and reason', same(sent('/staffworld announcements restart'), [300, 'New build']));
   bring('announcements', news({restart: {ready: true, receipt: {state: 'countdown', message: 'Restarting in 5 minutes'}}}));
-  yes('a running one is shown and not started again', has('Restarting in 5 minutes') && !button('Count down'));
+  yes('a running one is shown and not started again', has('Restarting in 5 minutes') && !button('Count Down'));
   yes('the restart has no tab of its own', !menu.availableTabs().some(function (t) { return t.key === 'staff-restart'; }));
   return results;
 }).toString() + ')(' + JSON.stringify(scripts) + ')';

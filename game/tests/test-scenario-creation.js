@@ -167,7 +167,7 @@ function review(kit, prof, half, choice, cls) {
   c.go('Class'); choose(cap(cls));
   const expected = words(kit.basics.concat(kit.professions[half])).concat(prof === 'mage' ? '2 spell points' : [], words(kit.classes[cls]));
   const same = JSON.stringify(rows()) === JSON.stringify(expected);
-  c.go('Profession'); choose('Choose later'); c.go('Class'); choose('Choose later');
+  c.go('Profession'); choose('Choose Later'); c.go('Class'); choose('Choose Later');
   return same && JSON.stringify(rows()) === JSON.stringify(words(kit.basics));
 }
 for (const [prof, half, choice] of jobs) {
