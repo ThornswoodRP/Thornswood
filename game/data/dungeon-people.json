@@ -28,6 +28,7 @@
     "ThornswoodDeserterLieutenant": {"name": "Deserter Lieutenant", "as": "3df16:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["236a5:Skyrim.esm", 1]], "loot": ["deserters' ledger"]},
     "ThornswoodArmyLieutenant": {"name": "Army Lieutenant", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
     "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodArmySoldier": {"name": "Army Soldier", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
     "ThornswoodAlphaWolf": {"name": "Alpha Wolf", "as": "23abe:Skyrim.esm", "dressedAs": "91b7b5:Thornswood-Content.esp"},
     "ThornswoodHuntingWerewolf": {"name": "Hunting Werewolf", "as": "a1981:Skyrim.esm", "loot": ["werewolf pelt"]},
     "ThornswoodFeralWerewolf": {"name": "Feral Werewolf", "as": "1e791:Skyrim.esm", "loot": ["werewolf pelt"]},
