@@ -12,7 +12,7 @@
 // the presser's machine through PICKED_PROPERTY, decided by whether their
 // pack grew, never by the sentence.
 //
-// This replaces test-putback-flora.js. It reads game/gamemode.js and runs the
+// This replaces test-putback-flora.js. It builds the gamemode and runs the
 // lifted functions against a fake mp. The fork half reads the pinned
 // engine/skymp when it is checked out (git submodule update --init
 // engine/skymp); without it that half says SKIP, as test-2483-kept-npcs.js
@@ -22,9 +22,10 @@
 const fs = require('fs');
 const path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
-const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
-const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+// The nightly fork check runs on its own checkout before the harness shares.
+const program = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8')
+  : require('../../scripts/dev/gamemode-source.js').build();
+const src = program.split(String.fromCharCode(13)).join('');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {

@@ -1,5 +1,10 @@
 # The test harnesses
 
+Before running a gamemode test directly, run `node tests/harness-gamemode.js .`
+from the repository root. Run it again after editing a part. It builds
+`game/gamemode.js` from the current checkout. `Nightly-Harnesses.ps1` does
+this for you, including when you give it `-Only`.
+
 Run `node tests/test-7071-claim-eligibility.js` for the real door compiler's
 general claim-site rule over synthetic plugins: stable existing holdings,
 exterior pairs, standalone gates, exact protected doors and safe passage.

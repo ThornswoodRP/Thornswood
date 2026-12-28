@@ -453,7 +453,7 @@ Thornswood
 | `bot` | The Discord bot | [bot/README.md](../../bot/README.md) |
 | `voice` | The proximity voice service | [voice/voice-server.js](../../voice/voice-server.js) |
 | `scripts` | Commands you run from the repository folder | [scripts/README.md](../../scripts/README.md) |
-| `tests` | One file per check. `node tests\the-name.js` runs it | the `tests` folder |
+| `tests` | One file per check. Before a direct gamemode check run `node tests\harness-gamemode.js .`, then `node tests\the-name.js` | the `tests` folder |
 | `docs` | How the feed, the gamemode, and the game's systems fit | [docs/README.md](../README.md) |
 | `records` | What a Ship compares the build to, and signing | [records/README.md](../../records/README.md) |
 | `installer` | What the install hands over; the install itself is the launcher's first start | [installer/README.md](../../installer/README.md) |
@@ -573,7 +573,7 @@ JavaScript is the language of the site scripts, the checks in `tests`, the game 
 
 A file is a list of statements the program runs from the top. Open `home.js` beside `home.html` and you are looking at the page and the code that runs in it.
 
-Run one check from the repository folder:
+Run one check from the repository folder. For a check that reads the built gamemode, run `node tests\harness-gamemode.js .` first.
 
 ```powershell
 node tests\test-site-local.js

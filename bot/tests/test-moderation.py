@@ -17,6 +17,7 @@ files in a temp folder. Only the Discord send, the client and the sleep are
 replaced. Read only. Never connects to anything.
 """
 import os
+from pathlib import Path
 import sys
 # bot\, the folder above: the bot's tests sit in bot\tests (#5341), and
 # _pyguard and the bot are found from there.
@@ -258,9 +259,11 @@ try:
     else:
         yes('M7 the words are the house words', True)
 
-    # Match the staff recorder and its forwarding calls in the shipped
-    # gamemode, not a second list of action names that can go stale.
-    gm = open(os.path.join(HERE, '..', 'game', 'gamemode.js'), encoding='utf-8').read()
+    # This Python-only job needs the recorder calls' literal action names.
+    # Read the same parts as the server build, even on a fresh checkout.
+    source = Path(HERE).parent / 'game' / 'gamemode'
+    parts = json.loads((source / 'order.json').read_text(encoding='utf-8'))['parts']
+    gm = ''.join((source / part).read_text(encoding='utf-8') for part in parts)
     emitted = set(re.findall(r'''(?:\b(?:record|staffRecord)\s*\(|\bdid:)\s*['"]([a-z][a-z0-9 -]*)['"]\s*,''', gm))
     yes('M8 finds staff, crafting, property and company emitters',
         {'kick', 'craftrank', 'evict', 'companyconfirm', 'extend claim'} <= emitted)
