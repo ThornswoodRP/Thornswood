@@ -73,7 +73,10 @@ yes('the setup settings carry no channel or branch override and no feed address'
     !/Read-SiteFeed|Feed-Store|Get-FeedAssetFile/.test(SETUP));
 const defaults = JSON.parse(read('launcher', 'config.example.json'));
 yes('the settings shared by both releases agree with the launcher',
-    ['ServerAddress', 'DiscordAppId', 'SiteUrl', 'PresenceImage', 'CollectionUrl'].every(k => channels[k] === defaults[k]));
+    ['DiscordAppId', 'SiteUrl', 'PresenceImage', 'CollectionUrl'].every(k => channels[k] === defaults[k]));
+yes('setup gets the server address from the same tracked host as the launcher',
+    !('ServerAddress' in channels) && SETUP.includes('Get-ThornswoodVpsCommitted') &&
+    JSON.parse(read('scripts', 'vps', 'vps.json')).address === defaults.ServerAddress);
 const devBuild = read('launcher', 'app', 'DevBuild.cs');
 for (const name of ['dev', 'main']) {
   const prefix = name === 'dev' ? 'Dev' : 'Main';

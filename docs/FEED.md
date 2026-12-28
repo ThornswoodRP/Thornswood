@@ -361,13 +361,14 @@ also builds its game and setup files without reading the site feed.
 `Build-GameFiles.ps1` takes the inventory from the previous published
 build's signed Release. A Main hotfix uses the build Main runs.
 `Build-SetupFiles.ps1` checks that the staged game files belong to the
-commit being packaged. It reads `launcher/setup-channels.json` for the
-server, voice, Discord, site and collection settings. `Reference-List.ps1`
+commit being packaged. It takes the game host from `scripts/vps/vps.json`
+and the ports, voice, Discord, site and collection settings from
+`launcher/setup-channels.json`. `Reference-List.ps1`
 writes `plugins.txt` and `loadorder.txt` from the server's plugin order.
 
 On a new install, `InstallSteps.cs:Merge` takes non-empty settings from the
 package's `config.json`. An update leaves the install's own settings in
-place (#4505). To change a setting for new installs, edit
+place (#4505). To change the channel settings for new installs, edit
 `launcher/setup-channels.json`. Changing the feed alone has no effect
 on those packages.
 

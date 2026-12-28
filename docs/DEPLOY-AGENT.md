@@ -161,8 +161,9 @@ promoted or older than main. A deploy by tag asks the App for
    `game-files.json` and `game.zip` before copying four support files.
    It keeps the list of files that need sign-in and records removals so
    launchers can catch up even if they skipped a release (#7876).
-   `Build-SetupFiles.ps1` takes settings from `launcher/setup-channels.json`
-   and generates both reference lists from the server's plugin order.
+   `Build-SetupFiles.ps1` takes the host from `scripts/vps/vps.json` and the
+   other settings from `launcher/setup-channels.json`. It generates both
+   reference lists from the server's plugin order.
    The runner builds or carries the signed launcher and stamps the gamemode
    (`thornswood-build.json`, `BuildStamp.ps1`).
    [New-SignedManifest.ps1](../scripts/release/New-SignedManifest.ps1)

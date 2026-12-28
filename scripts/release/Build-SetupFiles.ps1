@@ -9,7 +9,8 @@
   #4824). That reads these, from the package's own folder, beside the game
   files:
 
-      config.json       the channel's settings from launcher\setup-channels.json.
+      config.json       the host in scripts\vps\vps.json and the channel's
+                        settings from launcher\setup-channels.json.
                         The install merges them into its own config.json.
       profile\          plugins.txt and loadorder.txt from the same order the
                         servers run (Reference-List.ps1, #6298, #7876).
@@ -80,6 +81,7 @@ Set-StrictMode -Version Latest
 $Here = $PSScriptRoot
 $RepoDir = (Resolve-Path (Join-Path $Here '..\..')).Path
 . (Join-Path $Here 'Read-JsonFile.ps1')
+. (Join-Path $RepoDir 'scripts/vps/Vps.ps1')
 . (Join-Path $Here 'Reference-List.ps1')
 . (Join-Path $Here 'Source-Notice.ps1')
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
@@ -109,8 +111,14 @@ $Channel = $Channel.ToLowerInvariant()
 $settings = Join-Path $RepoDir 'launcher/setup-channels.json'
 $common = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($settings)) $settings -RequireObject
 if ($common -isnot [pscustomobject] -or -not $common.PSObject.Properties[$Channel] -or $common.$Channel -isnot [pscustomobject]) { throw "$settings has no $Channel settings." }
-$cfgOut = [ordered]@{}
-foreach ($key in 'ServerAddress','ServerPort','VoicePort','VoiceUrl','DiscordAppId','SiteUrl','PresenceImage','CollectionUrl') {
+# A runner can have a private server override. Only the address in git
+# belongs in a signed package.
+$vps = Get-ThornswoodVpsCommitted
+if (-not $vps.PSObject.Properties['address'] -or $vps.address -isnot [string] -or [string]::IsNullOrWhiteSpace($vps.address)) {
+    throw 'scripts/vps/vps.json has no server address for the installer.'
+}
+$cfgOut = [ordered]@{ ServerAddress = $vps.address }
+foreach ($key in 'ServerPort','VoicePort','VoiceUrl','DiscordAppId','SiteUrl','PresenceImage','CollectionUrl') {
     $section = if ($key -in 'ServerPort','VoicePort','VoiceUrl') { $common.$Channel } else { $common }
     if (-not $section.PSObject.Properties[$key] -or $section.$key -isnot [string] -or
         ([string]::IsNullOrWhiteSpace($section.$key) -and -not ($key -eq 'VoiceUrl' -and $Channel -eq 'main' -and $section.$key -ceq ''))) {

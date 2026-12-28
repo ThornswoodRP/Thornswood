@@ -62,6 +62,10 @@ try {
     Put (Join-Path $root 'records/load-order.json') (ConvertTo-Json -InputObject @{ loadOrder = $masters + @($ThornswoodRepoPlugins) })
     Put (Join-Path $root 'records/collection.json') '{"collection":"7essxf","game":"skyrimspecialedition","revision":1,"plugins":[]}'
     Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"7essxf","revision":1,"plugins":[{"name":"Skyrim.esm","size":1,"sha256":"' + ('0' * 64) + '"}]}')
+    $vps = Join-Path $root 'scripts/vps/vps.json'
+    $vpsDefaults = [IO.File]::ReadAllText((Join-Path $repo 'scripts/vps/vps.json'))
+    Put $vps $vpsDefaults
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/vps/Vps.ps1') -Destination (Split-Path -Parent $vps)
     $settings = Join-Path $root 'launcher/setup-channels.json'
     Copy-Item -LiteralPath (Join-Path $repo 'launcher/setup-channels.json') -Destination $settings
 
@@ -80,6 +84,7 @@ try {
 param($Builder, $Out, $GameRoot, $Commit, $Channel)
 $global:ErrorView = 'NormalView'
 $ErrorActionPreference = 'Stop'
+$env:THORNSWOOD_VPS = 'runner.invalid'
 function Read-SiteFeed { throw 'Unexpected site read' }
 function Get-FeedAssetFile { throw 'Unexpected site asset' }
 function Invoke-WebRequest { throw 'Unexpected web request' }
@@ -132,6 +137,14 @@ exit $LASTEXITCODE
         -not (Test-Path -LiteralPath (Join-Path $files 'applied.txt')))
     Check 'the required library licence is packed unmodified' (
         [IO.File]::ReadAllText((Join-Path $files $required)) -ceq $licence)
+
+    Put $vps '{"address":"moved.invalid"}'
+    Check 'a move changes the packaged address even on a runner with a local override' (
+        (Build 'dev').Code -eq 0 -and (Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json).ServerAddress -ceq 'moved.invalid')
+    Put $vps '{"address":" "}'
+    $bad = Build
+    Check 'no usable server address stops setup' ($bad.Code -ne 0 -and $bad.Text -match 'vps\.json')
+    Put $vps $vpsDefaults
 
     # Reuse the output to catch an old manifest surviving a refused build.
     Put $stage ('[' + (ConvertTo-Json $inventory) + ']')
