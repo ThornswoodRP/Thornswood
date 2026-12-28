@@ -330,16 +330,24 @@ public sealed class Server(EnvConfig env, HttpClient http)
     string MainSaveHold()
     {
         if (!env.Approved || env.Watch == "") return "";
+        var file = Hold.FileFor(env.Watch, env.Task);
         try
         {
-            using var doc = JsonDocument.Parse(Files.ReadShared(Hold.FileFor(env.Watch, env.Task)));
+            using var doc = JsonDocument.Parse(Files.ReadShared(file));
             var h = doc.RootElement;
             if (h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
                 h.TryGetProperty("until", out var until) && until.GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
                 return "the gate may still be swapping items in the saves, so Main stays stopped under its watchdog hold";
             return "";
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return ""; }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // The watchdog renames a candidate before rechecking its expiry.
+            // It can restore a fresh hold between the failed open and this check.
+            return File.Exists(file + ".checking") || File.Exists(file)
+                ? "the watchdog hold is being checked, so Main stays stopped"
+                : "";
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
             return "the watchdog hold could not be read: " + e.Message;

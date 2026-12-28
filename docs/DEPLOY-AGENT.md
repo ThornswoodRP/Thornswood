@@ -365,6 +365,10 @@ the connection breaks or the conversion times out, the Deployment reports
 The agent leaves Main stopped, keeps the new files and the previous copy,
 and tries to renew the hold for two hours. A failed renewal needs immediate
 attention. Another Deployment cannot replace this hold while it is active.
+The watchdog moves a hold that looks expired to a temporary `.checking`
+file. It reads the expiry again and puts any renewed hold back. Main stays
+stopped while the watchdog checks it. A later watchdog run recovers a hold
+left in that file after an interruption.
 **The watchdog starts Main when the hold expires.** Check the deadline in
 box time with `scripts\vps\Hold-Server.ps1 -List`. If the check will take
 longer, renew with `-Service game -Minutes 120 -Why "the gate may still be swapping items in the saves"`
