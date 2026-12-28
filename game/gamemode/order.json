@@ -126,6 +126,7 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "summons.ts",
+    "spell-holds.ts",
     "rituals.ts",
     "custom-quests.ts",
     "dungeon-quests.ts",

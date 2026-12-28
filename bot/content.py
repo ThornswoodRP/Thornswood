@@ -713,6 +713,7 @@ CHANGES = {
         ('2026-12-04', 'Character histories fit Skyrim in 4E 205, after the Civil War and the Dragon Crisis.', 'c45e54fed86e'),
         ('2026-12-04', 'The White Harbour Accord and the published hold laws are in force in 4E 205.', 'c93e66e823a8'),
         ('2026-12-28', 'Closing the game in the middle of a fight with somebody leaves your character standing there for a minute.', '12f78b80d3f2'),
+        ('2026-12-28', 'A character dead for good leaves what it carried where it fell, and its home is free for anybody to claim.', 'c993302e9b42'),
     ],
     'LORE': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '6719c4f60917'),
