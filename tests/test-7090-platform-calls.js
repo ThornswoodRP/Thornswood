@@ -24,7 +24,9 @@
 // client's WorldView). Every
 // method call in game/plugins/*.js (x.name(...)) must be one of those
 // names, a name the JavaScript runtime itself gives values, or a name a
-// plugin declares itself. Red on any other, with the file and line.
+// plugin declares itself. Red on any other, with the file and line. A
+// function a plugin only sends to a page as text (name.toString()) runs in
+// the browser, so it is left out as the scripts in a plugin's strings are.
 // tests/test-7202-platform-scripts.js does the same for the scripts the
 // gamemode sends.
 //
@@ -40,7 +42,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { tokens, declared, calls, builtins } = require('./plugin-calls.js');
+const { tokens, withoutPageFunctions, declared, calls, builtins } = require('./plugin-calls.js');
 
 const REPO = path.join(__dirname, '..');
 const PLUGINS = path.join(REPO, 'game', 'plugins');
@@ -72,7 +74,7 @@ function misses(files) {
   const own = new Set();
   const read = {};
   for (const [name, src] of Object.entries(files)) {
-    read[name] = tokens(src);
+    read[name] = withoutPageFunctions(tokens(src));
     for (const n of declared(read[name])) { own.add(n); }
   }
   const out = [];
@@ -109,6 +111,21 @@ function misses(files) {
   yes('  and one made with ?.', planted.includes('a.js:12 getThornswoodOptional'));
   yes('  and nothing else: not a comment, a string, template text, a regex, the plugin\'s own, the platform\'s or the runtime\'s',
       planted.length === 3);
+  const page = (extra) => misses({
+    'b.js': [
+      'function drawn(find, box = {}) {',
+      '  if (find) { return find().getThornswoodInThePage(); }',
+      '}',
+      "js('(' + drawn.toString() + ')()');",
+      'pc.getThornswoodAfterIt();',
+      'const work = (function* () { yield 1; })();',
+      'work.next(); work.return();',
+    ].concat(extra).join('\n'),
+  });
+  yes('a function sent to the page as text is the page\'s, and the call after it is still found',
+      page([]).join() === 'b.js:5 getThornswoodAfterIt');
+  yes('  and one the plugin runs itself too is read like the rest',
+      page(['drawn(pc);']).join() === 'b.js:2 getThornswoodInThePage,b.js:5 getThornswoodAfterIt');
   yes('getActorBase, the one that threw in the game, is not a platform call', !platform.has('getActorBase'));
   yes('HttpClient (a class), closeMenu (a .psc native), getBackend (set by the C++) and getNthFormView (the WorldView) are',
       platform.has('HttpClient') && platform.has('closeMenu') && platform.has('getBackend') && platform.has('getNthFormView'));

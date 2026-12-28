@@ -99,6 +99,38 @@ function tokens(src) {
   return out;
 }
 
+// The tokens without the functions a plugin sends to a page as text. A
+// function named here only to take its source (name.toString()) runs in the
+// browser, like the JavaScript in a plugin's strings, so what it calls is the
+// page's and not the platform's. One the plugin also names any other way may
+// run in the plugin, and stays.
+function withoutPageFunctions(T) {
+  const uses = {};
+  const starts = {};
+  for (let k = 0; k < T.length; k++) {
+    if (T[k].t !== 'id' || (T[k - 1] && (T[k - 1].v === '.' || T[k - 1].v === '?.'))) { continue; }
+    const name = T[k].v;
+    const u = uses[name] || (uses[name] = { source: 0, other: 0 });
+    if (T[k - 1] && T[k - 1].v === 'function') {
+      starts[name] = k - 1;
+    } else if (['.', 'toString', '(', ')'].every((v, j) => T[k + 1 + j] && T[k + 1 + j].v === v)) {
+      u.source++;
+    } else {
+      u.other++;
+    }
+  }
+  const drop = new Set();
+  for (const [name, start] of Object.entries(starts)) {
+    if (!uses[name].source || uses[name].other) { continue; }
+    let depth = 0;
+    let k = start;
+    // The parameters first, whose defaults may hold braces, then the body.
+    for (; k < T.length; k++) { drop.add(k); if (T[k].v === '(') { depth++; } else if (T[k].v === ')' && !--depth) { break; } }
+    for (k++; k < T.length; k++) { drop.add(k); if (T[k].v === '{') { depth++; } else if (T[k].v === '}' && !--depth) { break; } }
+  }
+  return T.filter((t, k) => !drop.has(k));
+}
+
 // Names the source gives a value of its own: an object key (name: ...),
 // function and class names, anything assigned (name = ...), and method
 // shorthand (name(...) { ... } in an object or class).
@@ -170,10 +202,13 @@ function builtins() {
   } finally {
     process.emitWarning = warn;
   }
+  // What a generator is made of has no name on globalThis.
+  add((function* () {})());
+  add((async function* () {})());
   add(process);
   add(console);
   add(Buffer.prototype);
   return names;
 }
 
-module.exports = { tokens, declared, calls, builtins };
+module.exports = { tokens, withoutPageFunctions, declared, calls, builtins };
