@@ -34,6 +34,7 @@ function slice(start, end) {
   return j < 0 ? '' : gm.slice(i, j + end.length);
 }
 const onDeath = slice("mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
+const sharedBy = slice('function warriorsIn(killer, helpers) {', '\n}\n');
 const temporary = slice('function isTemporarySpawn(actorId) {', '\n}\n');
 
 const NPC = 0xff002001, HUMAN = 0xff000101;
@@ -44,7 +45,7 @@ function run(marker, kills) {
     mp: standInEngine({
       get: function (id, prop) {
         if (id === NPC) { return { profileId: -1, baseDesc: 'b:Skyrim.esm', thornswoodNpcCommanded: marker }[prop]; }
-        if (id === HUMAN) { return { profileId: 17 }[prop]; }
+        if (id === HUMAN) { return { profileId: 17, isOnline: true }[prop]; }
         throw new Error('no actor');
       },
       set: function () {}
@@ -60,7 +61,7 @@ function run(marker, kills) {
     __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'bulwark' } : null; } }
   };
   vm.createContext(box);
-  vm.runInContext(temporary + '\n' + onDeath, box);
+  vm.runInContext(temporary + '\n' + sharedBy + '\n' + onDeath, box);
   for (let i = 0; i < kills; i++) { box.mp.onDeath(NPC, HUMAN); }
   return credits;
 }

@@ -369,12 +369,21 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     const r = rig();
     const me = r.person(0x20);
     const b = r.npc(0x30, 'NordRace');
-    hitWith(r, me, b, DAGGER, { sneak: true });
-    hitWith(r, me, b, BATTLEAXE, { power: true });
-    hitWith(r, me, b, BOW, {});
-    hitWith(r, me, b, CROSSBOW, {});
+    // Each takes a fifth of their most health (Patrick, 27 December 2026).
+    hitWith(r, me, b, DAGGER, { sneak: true }, 0.8);
+    hitWith(r, me, b, BATTLEAXE, { power: true }, 0.6);
+    hitWith(r, me, b, BOW, {}, 0.4);
+    hitWith(r, me, b, CROSSBOW, {}, 0.2);
     yes('a sneak attack with a dagger, a power attack with a battleaxe, an arrow and a bolt each cut',
         wounds(r, me, 'cut').length === 4 && wounds(r, me, 'break').length === 0);
+  }
+  {
+    const r = rig();
+    const me = r.person(0x20);
+    const b = r.npc(0x30, 'NordRace');
+    hitWith(r, me, b, SWORD, { power: true }, 0.81);
+    hitWith(r, me, b, BOW, {}, 0.62);
+    yes('one that takes less than a fifth of their most health cuts nobody', wounds(r, me, 'cut').length === 0);
   }
   {
     const r = rig();

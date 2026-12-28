@@ -13194,7 +13194,7 @@
     kept from it any longer than the game's own recovery takes.
 
     The block between the markers is lifted out by
-    game/tests/test-9823-swing-cost.js.
+    game/tests/test-9823-swing-cost.js, which reads it by those markers.
   */
   // >>> swing cost: begin >>>
   // By the weapon's animation type: fists, sword, dagger, war axe, mace,

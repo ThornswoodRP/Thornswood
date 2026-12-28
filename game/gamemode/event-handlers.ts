@@ -218,7 +218,9 @@ function warriorsIn(killer, helpers) {
   return [killer].concat(helpers).filter(function (id, i, all) {
     if (!id || all.indexOf(id) !== i) { return false; }
     try {
-      if (!(Number(mp.get(id, 'profileId')) > 0) || !mp.get(id, 'isOnline')) { return false; }
+      if (!(Number(mp.get(id, 'profileId')) > 0)) { return false; }
+      // Whoever struck the last blow is here. A helper may have left since.
+      if (i > 0 && !mp.get(id, 'isOnline')) { return false; }
       const st = ch.stateOf(id);
       return !!st && st.prof === 'warrior' && !!st.half;
     } catch (e) {

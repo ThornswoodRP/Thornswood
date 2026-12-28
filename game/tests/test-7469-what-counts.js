@@ -28,14 +28,17 @@ function done() { console.log('\n' + pass + ' passed, ' + fail + ' failed'); pro
 
 {
   const ev = read('game/gamemode/event-handlers.ts');
-  const credited = ev.split('\n').filter((l) => /creditWork\(/.test(l) && /st\.half/.test(l));
+  const credited = ev.split('\n').filter((l) => /creditWork\(/.test(l) && /\.half/.test(l));
   const at = ev.indexOf("mp.onDeath = guard('onDeath'");
-  const line = ev.indexOf('creditWork(kid, st.half, killPieces(actorId))');
+  const line = ev.indexOf('creditWork(who, ch.stateOf(who).half, part)');
   yes('a warrior half is credited in one place, the death handler', credited.length === 1 && at >= 0 && line > at, JSON.stringify(credited));
   const before = ev.slice(at, line);
+  const from = ev.indexOf('function warriorsIn(killer, helpers) {');
+  const shared = ev.slice(from, ev.indexOf('\n}\n', from));
   // A tamed pet's death is not work either (#8109).
   yes('and only when a person killed something that is not a person, nor a pet',
-      /if \(!deadIsPerson && killerIsPerson && !deadIsPet\)/.test(before) && /st\.prof === 'warrior' && st\.half/.test(before));
+      /if \(npcDeath\) \{/.test(before) && /\(staffSpawned \|\| deadIsPet\) \? \[\]\s*: warriorsIn\(kid, /.test(before) &&
+      /Number\(mp\.get\(id, 'profileId'\)\) > 0/.test(shared) && /st\.prof === 'warrior' && !!st\.half/.test(shared));
   const other = fs.readdirSync(path.join(ROOT, 'game', 'gamemode')).filter((f) => /\.ts$/.test(f) && f !== 'event-handlers.ts')
     .filter((f) => /creditWork\([^)]*(bulwark|berserker)/.test(read('game/gamemode/' + f)));
   yes('nothing else credits Bulwark or Berserker (a block or a hit taken is not work)', !other.length, JSON.stringify(other));
