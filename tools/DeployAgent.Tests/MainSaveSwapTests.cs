@@ -1,0 +1,160 @@
+#nullable enable
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Thornswood.DeployAgent;
+using Xunit;
+
+namespace Thornswood.DeployAgent.Tests;
+
+// A real Main Deployment through the agent, using the stub signer, server, gate
+// and approved promotion. No automatic put-back on agent startup on Main.
+public sealed partial class AgentTests
+{
+    static readonly string MainSwap = SwapLine.Replace("-Server dev", "-Server main");
+
+    (Agent a, FakeGitHub gh, FakeServer s, Server srv, long id) MainSaveSwap(IGate gate)
+    {
+        var (a, gh, s, cfg) = MakeMain();
+        var (files, rec) = Build(ForkA);
+        Install(s, files, rec);
+        var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
+        settings["loadOrder"] = new JsonArray("Skyrim.esm", "Thornswood.esp");
+        File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
+        foreach (var n in new[] { "Skyrim.esm", "Thornswood.esp" })
+            File.WriteAllText(Path.Combine(s.Root, "data", n), "plugin " + n);
+        GiveScripts(s, cfg.Environments["main"], cfg);
+        File.WriteAllBytes(Path.Combine(cfg.CollectionStore, "7essxf-8", Eyes), EyesEsp);
+        gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), (Eyes, EyesEsp));
+        gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        BotRelease(gh, "build-75", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        a.Gate = gate;
+        return (a, gh, s, made!, Promoted(gh, "build-75", 75));
+    }
+
+    static long HeldMinutes(Server server)
+    {
+        using var doc = JsonDocument.Parse(Files.ReadShared(Hold9605(server)));
+        var h = doc.RootElement;
+        return (h.GetProperty("until").GetInt64() - h.GetProperty("set").GetInt64()) / 60;
+    }
+
+    sealed class MainGate(Func<Action<string>, Task<GateRun>> run) : IGate
+    {
+        public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
+        {
+            Assert.Equal(MainSwap, line);
+            return run(log);
+        }
+    }
+
+    [Fact]
+    public async Task MainHasAWholeWatchdogHoldWhenAskingWaitingAndStarting()
+    {
+        Server? srv = null;
+        var time = new List<long>();
+        var gate = new MainGate(log =>
+        {
+            time.Add(HeldMinutes(srv!));
+            foreach (var l in new[] { "waits its turn: the gate runs Build-Content", "its turn has come", $"gate run {SaveRun}: {MainSwap}" })
+            {
+                Hold.Set(srv!.Env.Watch, srv.Env.Task, "almost expired", "test", 1, _ => { });
+                log("  gate: " + l);
+                time.Add(HeldMinutes(srv));
+            }
+            return Task.FromResult(new GateRun(0, ["SWAP DONE on main"]));
+        });
+        var w = MainSaveSwap(gate);
+        srv = w.srv;
+        await w.a.Pass("main", default);
+        HasStates(w.gh, w.s, w.id, "in_progress,success");
+        Assert.Equal(new long[] { 120, 120, 120, 120 }, time);
+        Assert.True(w.s.Running);
+        Assert.False(Noted(w.s));
+        Assert.False(File.Exists(Hold9605(srv)));
+        Assert.Equal("// new gamemode\n", w.s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task ALongSilentWaitRenewsMainHoldAndEndsWithTheReply()
+    {
+        Server? srv = null;
+        var gate = new MainGate(async log =>
+        {
+            log("  gate: waits its turn: the gate runs Build-Content");
+            Hold.Set(srv!.Env.Watch, srv.Env.Task, "almost expired", "test", 1, _ => { });
+            // No further broker lines. Wait for an actual renewal.
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (HeldMinutes(srv) != 120) await Task.Delay(10, deadline.Token);
+            return new GateRun(0, ["SWAP DONE on main"]);
+        });
+        var w = MainSaveSwap(gate);
+        srv = w.srv;
+        srv.RenewSaveHoldEvery = TimeSpan.FromMilliseconds(20);
+        await w.a.Pass("main", default);
+        HasStates(w.gh, w.s, w.id, "in_progress,success");
+        Assert.False(File.Exists(Hold9605(srv)));
+    }
+
+    [Theory]
+    [InlineData("lost")]
+    [InlineData("lost after output")]
+    [InlineData("exception")]
+    public async Task NoBuildStartsOnMainWhenTheGateHasNotAnswered(string how)
+    {
+        var gate = new MainGate(log =>
+        {
+            log($"  gate: gate run {SaveRun}: {MainSwap}");
+            if (how == "exception") throw new IOException("the gate went away");
+            if (how == "lost after output") return Task.FromResult(new GateRun(0, ["SWAP DONE on main"], Ended: false));
+            return Task.FromResult(new GateRun(65, [], Ended: false));
+        });
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Contains("Main stays stopped", (string?)gh.Last(id)!["description"]);
+        Assert.False(s.Running);
+        Assert.False(Noted(s));
+        Assert.Equal(120L, HeldMinutes(srv));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.Equal("// old gamemode\r\n", File.ReadAllText(Path.Combine(prev, "gamemode.js")));
+
+        await a.Start(default);
+        var next = Promoted(gh, "build-75", 76);
+        await a.Pass("main", default);
+        HasStates(gh, s, next, "in_progress,error");
+        Assert.Contains("watchdog hold", (string?)gh.Last(next)!["description"]);
+        Assert.False(s.Running);
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+        Assert.True(File.Exists(Hold9605(srv)));
+    }
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("ended")]
+    [InlineData("no receipt")]
+    [InlineData("no hold")]
+    public async Task MainCanRestoreWhenTheGateNeverTookTheSwapOrHasAnswered(string how)
+    {
+        var gate = new FakeGate();
+        gate.Answers[MainSwap] = how switch
+        {
+            "refused" => new GateRun(65, ["busy"], Taken: false),
+            "ended" => new GateRun(65, ["STOP the swap was refused"]),
+            "no receipt" => new GateRun(0, []),
+            _ => new GateRun(0, ["SWAP DONE on main"]),
+        };
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        if (how == "no hold") srv.Env.Watch = Path.Combine(Temp(), "missing");
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        if (how == "no hold") Assert.Empty(gate.Asked);
+        else Assert.Single(gate.Asked, MainSwap);
+        Assert.True(s.Running);
+        Assert.Equal(1, ((FakeControl)srv.Control).Starts);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.False(File.Exists(Hold9605(srv)));
+        Assert.False(Noted(s));
+    }
+}

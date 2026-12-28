@@ -296,9 +296,11 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    of that plugin for an item of one kept, #9569), the saves are swapped
    here, with the server stopped and the new settings in: the gate's
    `Swap-ForgottenForms` rewrites every such item in the world and the
-   gamemode's registers, count for count. A swap that stops is a failed
-   start, so the old files go back (step 7). That is a one-time step for
-   revision 7's Glacier Water, and it goes once Dev and Main have run it.
+   gamemode's registers, count for count. This step goes away once Dev and
+   Main have converted revision 7's Glacier Water. If the gate refuses the
+   request or confirms the run failed, the old files go back (step 7).
+   Without a final answer, the server stays stopped
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 6. The start, then both ports from the box (UDP, and the resources port
    taking a connection) within 170 seconds (ServerReadyWait.ps1's wait),
    then `server.log` saying the new gamemode's git blob loaded, then the
@@ -309,7 +311,7 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    even that does not take it says **error**, keeps `.prev-<stamp>`, and the
    agent finishes it later
    ([A swap that did not end](#a-swap-that-did-not-end)).
-8. The hold is taken away on every way out, and the notice is moved on to
+8. The hold ends unless the gate may still be writing saves. The notice moves to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
 
@@ -349,8 +351,16 @@ If it never will, because the gate itself ended during the run, a put-back by
 hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
 way out: the agent then drops the note and leaves those files as they are.
 
-The live server gets no note: finishing restarts the server, and there that
-is Patrick's to say.
+On both servers the agent renews the two-hour watchdog hold when it asks
+the gate, while it waits, and when the gate begins. It renews every half
+hour even if the gate is silent.
+
+Main has no automatic recovery note. Only Patrick can approve a restart.
+If the agent cannot write the hold, it never requests the conversion. If
+the connection breaks after the request, the Deployment reports **error**.
+The agent leaves Main stopped, keeps the new files and the previous copy,
+and renews the hold for two hours. Another Deployment cannot replace that
+hold while it is active. Check the gate's record before restarting Main.
 
 ## The bot pass before each dev Deployment
 

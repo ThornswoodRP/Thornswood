@@ -120,6 +120,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        var held = MainSaveHold();
+        if (held != "") return new Outcome("error", held);
 
         var stamp = Swap.FreeStamp(Root, Now());
         var prevName = ".prev-" + stamp;
@@ -320,14 +322,36 @@ public sealed class Server(EnvConfig env, HttpClient http)
     // The longest hold there is, over the swap's own 30 minutes: the wait in
     // the gate's line has no end of its own, and a watchdog that started the
     // server then would have it write the same saves.
-    void SavesHold(string who, Action<string> log) => Hold.Set(env.Watch, env.Task, "the gate may still be swapping items in the saves", who, 120, log);
+    const string SaveReason = "the gate may still be swapping items in the saves";
+    bool SavesHold(string who, Action<string> log) => Hold.Set(env.Watch, env.Task, SaveReason, who, 120, log);
+
+    // Main has no automatic put-back. After a lost reply a second approved
+    // Deployment must not replace the hold and start either build (#10775).
+    string MainSaveHold()
+    {
+        if (!env.Approved || env.Watch == "") return "";
+        try
+        {
+            using var doc = JsonDocument.Parse(Files.ReadShared(Hold.FileFor(env.Watch, env.Task)));
+            var h = doc.RootElement;
+            if (h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
+                h.TryGetProperty("until", out var until) && until.GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                return "the gate may still be swapping items in the saves, so Main stays stopped under its watchdog hold";
+            return "";
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        {
+            return "the watchdog hold could not be read: " + e.Message;
+        }
+    }
 
     /// <summary>Writes in the note that the gate is about to be asked to swap
     /// items in the saves, and holds the watchdog back for it. "" when it is
     /// written; without it the gate is not asked.</summary>
     public string SavesBegin(string line, string who, Action<string> log)
     {
-        if (env.Approved) return "";
+        if (env.Approved) return SavesHold(who, log) ? "" : "the watchdog hold could not be written";
         try
         {
             var note = SwapNote.Read(Root) ?? throw new InvalidDataException("there is no " + SwapNote.Name);
@@ -345,9 +369,34 @@ public sealed class Server(EnvConfig env, HttpClient http)
     {
         var id = GateRunId.Match(said);
         var waits = said.StartsWith("  gate: waits its turn: ", StringComparison.Ordinal);
-        if (env.Approved || !(id.Success || waits)) return;
+        if (!(id.Success || waits || said == "  gate: its turn has come")) return;
         SavesHold(who, log);
         SavesNote(s => s.Run != "" ? s : s with { Waited = s.Waited || waits, Run = id.Success ? id.Groups[1].Value : "" }, log);
+    }
+
+    // The broker accepts callers while it is busy. Its connect timeout
+    // ends there, and it sends no more lines until this caller has a turn.
+    internal TimeSpan RenewSaveHoldEvery { get; set; } = TimeSpan.FromMinutes(30);
+
+    internal async Task<GateRun> RunSaveSwap(IGate gate, string line, string who, Action<string> log, CancellationToken ct)
+    {
+        // Only this call owns the hold while the gate is working. Serialize
+        // the timer and the pipe messages, which share the log and hold file.
+        var sync = new object();
+        void Heard(string said)
+        {
+            lock (sync) { SavesHeard(said, who, log); log(said); }
+        }
+        var answer = gate.Run(line, TimeSpan.FromMinutes(20), Heard, ct);
+        using var timer = new PeriodicTimer(RenewSaveHoldEvery);
+        while (!answer.IsCompleted)
+        {
+            var tick = timer.WaitForNextTickAsync().AsTask();
+            if (await Task.WhenAny(answer, tick) == answer) break;
+            if (!await tick) break;
+            lock (sync) SavesHold(who, log);
+        }
+        return await answer;
     }
 
     /// <summary>The gate answered, so nothing of that run goes on.</summary>
@@ -384,7 +433,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// waits for it, as for a swap (#10700).</summary>
     public async Task<string> FinishSwap(string who, Action<string> log, Quote quote)
     {
-        if (env.Approved || !File.Exists(Path.Join(Root, SwapNote.Name))) return "";
+        if (env.Approved) return MainSaveHold();
+        if (!File.Exists(Path.Join(Root, SwapNote.Name))) return "";
         Turn turn;
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { return e.Message; }
@@ -475,7 +525,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// game's scripts folder laid out for the server (ServerScripts, #8189),
     /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
     public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
-        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null)
+        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<(string Why, bool Uncertain)>>? beforeStart = null)
     {
         plugins ??= new Dictionary<string, string>();
         foreach (var n in ReloadFiles)
@@ -560,6 +610,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { TryDelete(stage); return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        var held = MainSaveHold();
+        if (held != "") { TryDelete(stage); return new Outcome("error", held); }
 
         // Said before it happens (#5784): in Discord through the bot and in
         // the game by a notice countdown, then the wait, then the stop. On 11
@@ -662,7 +714,21 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 // and the new settings are in (#9569, the one-time swap of a
                 // forgotten plugin's items): a reason here is a failed start,
                 // and the old files go back the same way.
-                if (beforeStart != null) why = await beforeStart(log, ct);
+                if (beforeStart != null)
+                {
+                    // Keep the hold even if the agent is interrupted in the
+                    // call. Main may start neither build on a lost reply.
+                    keepHold = env.Approved;
+                    var saves = await beforeStart(log, ct);
+                    if (env.Approved && saves.Uncertain)
+                    {
+                        SavesHold(who, log);
+                        log(saves.Why);
+                        return new Outcome("error", $"the gate did not confirm the save swap ended, so Main stays stopped and the previous files stay in {prevName}", Prev: prevName);
+                    }
+                    keepHold = false;
+                    why = saves.Why;
+                }
                 if (why == "") why = await StartAndCheck(port, resPort, newBlob, newHeld, log, quote, ct);
                 if (why == "") why = Forget();
             }
