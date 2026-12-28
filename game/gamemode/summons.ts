@@ -23,7 +23,8 @@
   (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
   spell, scroll or staff enchantment is read; the first that summons a
   creature places that creature beside its caster, as a server actor every
-  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  game near draws, for the effect's own duration and a twentieth more for
+  each of its caster's points in Conjuration (#9823). Thornswood-Last.esp turns
   every summoning effect of the load order into one that summons nothing in
   anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
   its creature, so the server's is the only one: an effect summons when its
@@ -209,18 +210,46 @@
     return { id: ref, why: '' };
   }
 
+  /*
+    How many times its effect's duration casterId's summon lasts: their
+    points in Conjuration (#9823, progression.ts summonLengthOf). A
+    character that cannot be read gives the effect's own time, and the log
+    says why.
+  */
+  function lengthOf(casterId) {
+    var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
+    if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
+    try { return P.summonLengthOf(C.stateOf(casterId)); }
+    catch (e) {
+      slog('the character of', hex(casterId), 'could not be read, so their summon lasts its own time:', e && e.message ? e.message : e);
+      return 1;
+    }
+  }
+
+  /*
+    THE WARDING (#10548, rituals.ts) keeps summons out of one building for a
+    day: a cast in there makes none, and one that stands or is led there goes.
+  */
+  var WARDED = 'The Warding holds over this building. Nothing summoned can stay here.';
+  function warded(actorId) {
+    var rituals = g.__thornswoodRituals;
+    return !!rituals && rituals.wardedAt(actorId) > 0;
+  }
+
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
     if (!isOnline(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
+    if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
     dismiss(casterId, 'its caster summoned again');
-    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    var seconds = summon.seconds * lengthOf(casterId);
+    var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
       slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
       return;
     }
-    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', seconds, 's');
   }
 
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
@@ -235,6 +264,8 @@
     }
     placed.set(ref, { id: ref, caster: casterId, owned: owned, until: Date.now() + lasts * 1000 });
     slog('the script of', hex(effectId), 'cast by', hex(casterId), 'on', hex(targetId), 'placed', hex(ref), 'for', lasts, 's');
+    // The next sweep sends it away.
+    if (owned && warded(ref)) { say(casterId, WARDED); }
   }
 
   function letGo(s, why) {
@@ -270,6 +301,13 @@
     return found;
   }
 
+  /** Whose summon this is, or 0 for anybody and anything else. */
+  function casterOf(actorId) {
+    var s = placed.get(actorId), owner = s && s.owned ? s.caster : 0;
+    byCaster.forEach(function (held, casterId) { if (held.id === actorId) { owner = casterId; } });
+    return owner;
+  }
+
   function casterGone(casterId) {
     if (!isOnline(casterId)) { return true; }
     try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
@@ -282,7 +320,8 @@
       catch (e) { placed.delete(s.id); slog(hex(s.id), 'of', hex(s.caster), 'is gone:', e); return; }
       if (deleted) { letGo(s, 'its effect ended'); return; }
       if (Date.now() >= s.until) { letGo(s, 'its time is up'); return; }
-      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
+      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); return; }
+      if (warded(s.id)) { letGo(s, 'a Warding holds there'); }
     });
   }
 
@@ -302,6 +341,7 @@
       if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
+      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); dismiss(casterId, 'a Warding holds there'); return; }
       var far = at.cell !== mine.cell ||
         Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
       if (!far) { return; }
@@ -319,7 +359,8 @@
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
   g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
-    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
+    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon,
+    casterOf: casterOf };
 })();
 
 /*

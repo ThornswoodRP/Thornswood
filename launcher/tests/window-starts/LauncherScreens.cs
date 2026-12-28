@@ -60,12 +60,9 @@ namespace Thornswood.Tests
             w.FindControl<Slider>("SldMusic").Value = 50;
             w.FindControl<CheckBox>("ChkCrashSnapshots").IsChecked = true;
             SetText("TxtNowPlaying", "Now playing: Thornswood theme · 0:12");
-            shell.GetMethod("FillDisplayChoices", Static).Invoke(null, new object[] { "1920x1080", 144 });
-            var display = w.FindControl<StackPanel>("DisplayModeRow");
-            foreach (var mode in new[] { "Borderless", "Fullscreen", "Windowed" })
-                display.Children.Add(new Button { Content = mode, Height = 30, Tag = mode == "Borderless" ? "on" : "off", Theme = (Avalonia.Styling.ControlTheme)w.FindResource("Segment") });
-            SetText("TxtDisplayNote", "Follows the screen: 2560x1440 at 144 Hz.");
-            SetText("TxtUpdateState", "Up to date, 1.3.220");
+            shell.GetMethod("WireDisplay", Static).Invoke(null, null);
+            FillDisplay(shell, "Borderless");
+            SetText("TxtUpdateState", "Up to date with Main, 1.3.220");
             void Fact(string rows, string label, string value, bool path) =>
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);
@@ -98,6 +95,7 @@ namespace Thornswood.Tests
                     // A page longer than the window, again at its end.
                     var scroll = w.FindControl<Control>(name).GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(v => v.Extent.Height > v.Viewport.Height + 1 && v.TemplatedParent == null);
                     if (scroll != null) { scroll.ScrollToEnd(); Save(w, destination, file + "-end"); }
+                    if (name == "PageSettings") foreach (string box in new[] { "BoxResolution", "BoxFrameLimit" }) Open(w, w.FindControl<ComboBox>(box), destination, file + "-" + box.Substring(3).ToLowerInvariant());
                     if (play) States(w, shell, destination);
                 }
             }
@@ -113,6 +111,36 @@ namespace Thornswood.Tests
             using var frame = w.CaptureRenderedFrame();
             if (frame == null) throw new InvalidOperationException("No launcher frame for " + name);
             frame.Save(Path.Combine(destination, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+
+        // The Display card for a 2560x1440 screen, in one of its modes.
+        static void FillDisplay(Type shell, string mode)
+        {
+            Type display = shell.Assembly.GetType("Thornswood.Display", true), size = display.GetNestedType("ScreenMode"), choice = display.GetNestedType("Choice");
+            object Of(int width, int height)
+            {
+                object s = Activator.CreateInstance(size);
+                size.GetField("Width").SetValue(s, width); size.GetField("Height").SetValue(s, height); size.GetField("Hz").SetValue(s, 144);
+                return s;
+            }
+            object c = Activator.CreateInstance(choice);
+            choice.GetField("Mode").SetValue(c, mode); choice.GetField("FrameLimit").SetValue(c, 144);
+            var modes = (System.Collections.IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(size));
+            foreach (var (width, height) in new[] { (2560, 1440), (1920, 1200), (1920, 1080), (1680, 1050), (1600, 900), (1440, 900), (1366, 768), (1280, 1024), (1280, 800), (1280, 720), (1024, 768), (800, 600) })
+                modes.Add(Of(width, height));
+            shell.GetMethod("FillDisplay", Static).Invoke(null, new object[] { c, Of(2560, 1440), modes });
+        }
+
+        // A dropdown open over the page it is on.
+        static void Open(MainWindow w, ComboBox box, string destination, string name)
+        {
+            box.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            w.UpdateLayout();
+            box.IsDropDownOpen = true;
+            Save(w, destination, name + "-open");
+            box.IsDropDownOpen = false;
+            Dispatcher.UIThread.RunJobs();
         }
 
         // Play held by three things, with both cards up, and Play once this PC

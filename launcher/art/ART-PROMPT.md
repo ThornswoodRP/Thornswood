@@ -34,8 +34,8 @@ Deliver exactly:
 
 The floor below which the build has to enlarge the picture is 4450 x 3005.
 Anything smaller is soft on every screen. The picture the build uses today,
-`thornswood-mainmenu-1535.png`, is 1535 x 1024, which is 8.5 times too few
-pixels.
+`mainmenu.png`, is 2233 x 1508, enlarged from a 1500 x 500
+banner by `scripts\dev\Build-Logo.py`, which is far too few pixels.
 
 The aspect is 77:52, which is 1.48077. It is NOT 3:2. The menu plane measured
 from `meshes\interface\logo\logo.nif` is drawn at 1.4807558229, and a 3:2 picture

@@ -83,12 +83,13 @@ const OURS = {
   'logo.png': 'the emblem, launcher\\logo.png',
   'logo-dev.png': 'the emblem the dev build shows instead, launcher\\logo-dev.png',
   'logo-192.png': 'the full sidebar emblem',
-  'launcher-banner.jpg': 'the full Thornswood site banner',
-  'launcher-banner.webp': 'the same backdrop moving, made from site/public/banner.mp4',
+  'launcher-banner.jpg': 'the Thornswood banner, the trees and the name',
+  'launcher-banner.webp': 'the same backdrop in the animated file the Play page plays',
   'app.ico': 'the icon',
   'app-dev.ico': 'the icon the dev build\'s shortcuts carry, launcher\\app-dev.ico',
   'Thornswood.ini': 'the key template, launcher',
   'client-build.json': 'the record of the client runtime',
+  'words-build.json': 'the record of the voice as words engine\'s files',
   'skyrim-files.json': 'the list of the pinned Skyrim build\'s own files, read from Steam\'s depot manifests',
   'ui-gone.json': 'the Daedric menu set and unused fork assets a refresh must not copy back'
 };

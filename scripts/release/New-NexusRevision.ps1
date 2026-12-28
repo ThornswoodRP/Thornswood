@@ -369,9 +369,9 @@
   With -Publish, for a collection that has no category: the collection whose
   category it is given first, since Nexus publishes no revision of a
   collection without one (#7193). The Dev collection made on 27 Nov 2026 had
-  none: -Slug <its slug> -Publish 1 -CategoryFrom 7essxf. A collection with
-  an empty summary or description, which Nexus refuses too ("Collection
-  metadata is missing"), takes the draft's own with no parameter.
+  none: -Slug <its slug> -Publish 1 -CategoryFrom 7essxf. The collection's
+  page takes the draft's summary and description with no parameter, where
+  they differ from its own (#4234).
 
 .PARAMETER Discard
   Throws this revision number away, which has to be the draft, as DISCARDING
@@ -695,15 +695,21 @@ if ($Publish) {
   $pjson = Join-Path (Join-Path $pscratch 'x') 'collection.json'
   if ($pr.Code -ne 0 -or -not (Test-Path -LiteralPath $pjson)) { Die ('Revision ' + $Publish + '''s archive holds no collection.json 7-Zip could take out: ' + $pr.Err.Trim()) }
   Test-ModPermissions $pnode.Source $pjson ('revision ' + $Publish)
-  # Nor of one with an empty summary or description ("Collection metadata is
-  # missing", #7193): a collection with none takes the draft's own.
+  # The collection's own page takes the draft's summary and description where
+  # they differ (#4234): publishing a revision does not change them, and Nexus
+  # publishes none while either is empty ("Collection metadata is missing",
+  # #7193).
   $details = [ordered]@{}
   if ($giveCat) { $details.category_id = $giveCat }
   $dinfo = (Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($pjson)) ('revision ' + $Publish + '''s collection.json') }).info
-  if (-not ([string](Get-NexusField $col 'summary')).Trim()) { $details.summary = [string]$dinfo.summary }
-  if (-not ([string](Get-NexusField $col 'description')).Trim()) { $details.description = [string]$dinfo.description }
-  if (($details.Contains('summary') -and -not $details.summary.Trim()) -or ($details.Contains('description') -and -not $details.description.Trim())) { Die ('Collection ' + $Slug + ' has an empty summary or description, and revision ' + $Publish + ' carries none to give it, so Nexus would not publish it.') }
-  foreach ($k in @('summary', 'description')) { if ($details.Contains($k)) { Say ('  ' + $Slug + ' has no ' + $k + '; it takes revision ' + $Publish + '''s (' + $details[$k].Length + ' characters)') } }
+  $pageNew = Get-NexusPageChanges ([string](Get-NexusField $col 'summary')) ([string](Get-NexusField $col 'description')) $dinfo
+  foreach ($k in @('summary', 'description')) {
+    if ($pageNew.Contains($k)) {
+      $details[$k] = $pageNew[$k]
+      Say ('  ' + $Slug + '''s page takes revision ' + $Publish + '''s ' + $k + ' (' + $details[$k].Length + ' characters)')
+    }
+    elseif (-not ([string](Get-NexusField $col $k)).Trim()) { Die ('Collection ' + $Slug + ' has an empty ' + $k + ', and revision ' + $Publish + ' carries none to give it, so Nexus would not publish it.') }
+  }
   $mut = 'mutation publishRevision($revisionId: ID!) { publishRevision(revisionId: $revisionId) { success } }'
   if ($WhatIf) {
     if ($details.Count) { Say ('  would send PATCH /v3/collections/' + $colId + '  {' + ((@($details.Keys) | ForEach-Object { '"' + $_ + '"' }) -join ',') + '}' + $(if ($giveCat) { ', category_id ' + $giveCat } else { '' })) 'Yellow' }

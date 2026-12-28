@@ -59,21 +59,26 @@ yes('the Main build still checks exact generated merchant role data',
 // pull_request_target, and each is held here to having nothing to give a pull
 // request: no permission, no checkout, no action, no secret, no token, and
 // nothing of the event pasted into a script.
+// It names no environment either (#9482), so the watch environment's secrets,
+// which only main may use, are out of its reach although its run is on main.
+// The names and the limits are in records/runner-isolation.json, which
+// Check-RunnerIsolation.ps1 holds the same files to (#5111).
+const target = JSON.parse(read(path.join(REPO, 'records', 'runner-isolation.json'))).pullRequestTarget;
+const found = (text, pattern) => new RegExp(pattern, 'im').test(text);
 const BELLS = ['pr-events.yml', 'pr-dropped.yml'];
+yes('the record allows pull_request_target to those two and no other', JSON.stringify(target.names) === JSON.stringify(BELLS));
+yes('  and gives all eight limits, each with a pattern', target.limits.length === 8 && target.limits.every(l => l.what && (l.must || l.never)));
 for (const f of BELLS) {
   const bell = read(path.join(WF, f));
-  yes(f + ' is on pull_request_target alone, with no permission, checkout, action, secret or token (#8339)',
-      JSON.stringify(triggers(bell)) === '["pull_request_target"]' && /\npermissions: \{\}\n/.test(bell) &&
-      !/\n\s+permissions:/.test(bell) && !/uses:|checkout|secrets\.|github\.token|GITHUB_TOKEN|GH_TOKEN/.test(code(bell)) &&
-      bell.split('run: |').slice(1).every(b => !/\$\{\{/.test(b)));
-  // #9482: and it names no environment, so the watch environment's secrets,
-  // which only main may use, are out of its reach although its run is on main.
-  yes('  ' + f + ' names no environment (#9482)', !/\n\s+environment:/.test(code(bell)));
+  yes(f + ' is on pull_request_target alone (#8339)', JSON.stringify(triggers(bell)) === '["pull_request_target"]');
+  for (const l of target.limits) {
+    yes('  ' + f + ' ' + l.what, (!l.must || found(bell, l.must)) && (!l.never || !found(bell, l.never)));
+  }
 }
 const others = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f => {
   const t = read(path.join(WF, f));
   const tr = triggers(t);
-  if (tr.indexOf('pull_request_target') >= 0) { return !BELLS.includes(f); }
+  if (tr.indexOf('pull_request_target') >= 0 || found(t, target.event)) { return !BELLS.includes(f); }
   if (tr.indexOf('pull_request') < 0 || !/thornswood-vps/.test(code(t))) { return false; }
   return true;
 });
@@ -153,8 +158,14 @@ yes('build-pr.yml is exactly what build.yml generates (run node scripts/dev/Buil
 // cancel an older run whose job waited for a runner. The older run held the
 // concurrency group and the new run sat pending behind it. !cancelled() lets
 // cancel-in-progress take the waiting job down with its run.
-yes('main\'s build does not use always(), so a newer run cancels it', code(build).indexOf('always()') < 0);
-yes('the pull request build does not use always() either', code(pr).indexOf('always()') < 0);
+// Only a job's own condition does that, four spaces in. The one step that
+// says always() reads the timings of a fetch the job's limit cut off (#10477).
+const jobAlways = (t) => /^    if:.*always\(\)/m.test(code(t));
+yes('no job of main\'s build uses always(), so a newer run cancels it', !!build && !jobAlways(build));
+yes('no job of the pull request build does either', !!pr && !jobAlways(pr));
+yes('  and a job that did would be caught', jobAlways(build.replace('\n  pick:\n', '\n  pick:\n    if: ${{ always() }}\n')));
+yes('one step alone says always(): the one that times the pick\'s fetch (#10477)', [build, pr].every((t) =>
+  code(t).split('always()').length === 2 && t.includes('\n      - name: Say where the fetch spent its time\n        if: ${{ always() }}\n')));
 // #3874: main's build traces the gate for the pull requests after it, so a
 // newer push to main waits for the build in progress rather than cancelling
 // it; a pull request's newer push still cancels its older run.

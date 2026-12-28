@@ -121,6 +121,203 @@ public sealed partial class AgentTests
         Assert.Equal(2, seen()!["loadOrder"]!.AsArray().Count);
     }
 
+    /// <summary>MakeOrder's dev, loading Improved Eyes already at the bytes of
+    /// the revision before, which the Release's record no longer names.</summary>
+    (Agent a, FakeGitHub gh, FakeServer s, BotPass bp, string store, Func<JsonObject?> seen) MakeStale()
+    {
+        var made = MakeOrder();
+        PutPlugin(made.s, Eyes, OldEyes);
+        var at = Path.Combine(made.s.Root, "server-settings.json");
+        var settings = JsonNode.Parse(File.ReadAllText(at))!.AsObject();
+        settings["loadOrder"]!.AsArray().Add((JsonNode)JsonValue.Create(Path.Combine(made.s.Root, "plugins").Replace('\\', '/') + "/" + Eyes)!);
+        File.WriteAllText(at, settings.ToJsonString());
+        return made;
+    }
+
+    static readonly byte[] OldEyes = B("plugin eyes of the revision before");
+
+    // #9605: the order is the same and a plugin in it is not. Only the gate's
+    // Deploy-DevGamemode, after the Deployment was in, sent such a plugin.
+    [Fact]
+    public async Task APluginTheRecordChangedGoesInWithTheReleaseThoughTheOrderIsTheSame()
+    {
+        var (a, gh, s, bp, _, seen) = MakeStale();
+        var order = OrderOf(s);
+        BotRelease(gh, "build-20", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-20\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(EyesEsp, File.ReadAllBytes(Path.Combine(bp.PluginDir, Eyes)));
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        Assert.Equal(order, OrderOf(s));
+        Assert.True(s.Running);
+        var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.Equal(OldEyes, File.ReadAllBytes(Path.Combine(prev, ServerPlugins.Dir, Eyes)));
+        Assert.Contains($"{Eyes} changed, 3 plugins, collection 7essxf revision 8", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+    }
+
+    [Fact]
+    public async Task AChangedPluginWhoseReleaseDoesNotLoadIsPutBackWithIt()
+    {
+        var (a, gh, s, _, _, _) = MakeStale();
+        var before = s.Read("server-settings.json");
+        BotRelease(gh, "build-21", "BROKEN gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-21\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains("swapped in", log);
+        Assert.Contains("the previous server build is back and answering", log);
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    // A store that lost the plugin is not a plugin of the game's own: Dev
+    // would keep the old one and the Deployment say success.
+    [Theory]
+    [InlineData("other bytes in the store")]
+    [InlineData("not in the store")]
+    [InlineData("no store")]
+    [InlineData("not in the store, and the commit lists the game's files")]
+    public async Task AChangedPluginTheStoreCannotGiveStopsTheDeployment(string how)
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        var before = s.Read("server-settings.json");
+        var at = Path.Combine(store, "7essxf-8", Eyes);
+        if (how == "other bytes in the store") File.WriteAllBytes(at, B("plugin other eyes"));
+        else if (how == "no store") Directory.Delete(Path.Combine(store, "7essxf-8"), true);
+        else File.Delete(at);
+        if (how.EndsWith("game's files", StringComparison.Ordinal)) gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
+        BotRelease(gh, "build-22", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-22\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+        Assert.Empty(Directory.GetDirectories(s.Root, ".prev-*"));
+    }
+
+    // The way back to an older Release whose revision's store is gone.
+    [Fact]
+    public async Task ADeployByTagWhoseStoreIsGoneStopsBeforeAnythingIsTouched()
+    {
+        var (a, gh, s, _, store, _) = MakeStale();
+        var before = s.Read("server-settings.json");
+        Directory.Delete(Path.Combine(store, "7essxf-8"), true);
+        BotRelease(gh, "build-24", "// older gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        var outc = await a.DeployTag("dev", "build-24", default);
+        Assert.Equal("failure", outc.State);
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", outc.Summary);
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    void TryDrafts(Agent a, FakeGitHub gh)
+    {
+        var http = new HttpClient(gh);
+        owned.Add(http);
+        a.DraftGh = new GitHub(FakeGitHub.Api, "O/R", new StaticToken(FakeGitHub.Writer), http);
+    }
+
+    // A draft's trial (#10109) is on what its Deployment to Dev will run, the
+    // changed plugin with it, so that Deployment plays no second pass.
+    [Fact]
+    public async Task ADraftIsTriedWithTheChangedPluginAndItsDeploymentPutsThatIn()
+    {
+        var (a, gh, s, bp, _, seen) = MakeStale();
+        TryDrafts(a, gh);
+        var before = s.Read("server-settings.json");
+        var id = Trial(gh, "build-25", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(EyesEsp, File.ReadAllBytes(Path.Combine(bp.PluginDir, Eyes)));
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+
+        gh.Publish("build-25");
+        var dep = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-25\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, dep, "in_progress,success");
+        Assert.Contains($"this copy is the one deployment-{id} passed on", s.Read(Path.Combine("data", $"deploy-{dep}.log")));
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task ADraftWhoseChangedPluginTheStoreLostFailsItsTrial()
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        TryDrafts(a, gh);
+        Directory.Delete(Path.Combine(store, "7essxf-8"), true);
+        var id = Trial(gh, "build-26", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    static byte[] GameList(params string[] names)
+    {
+        var files = new JsonObject();
+        foreach (var n in names) files["Data\\" + n] = new JsonObject { ["bytes"] = 1, ["sha1"] = Sha1(B(n)) };
+        return B(new JsonObject { ["files"] = files }.ToJsonString());
+    }
+
+    // The commit has no creation record here, and its list of the game's own
+    // files is read all the same.
+    [Fact]
+    public async Task AGameMasterAtOtherBytesIsLeftAndNamedInTheLog()
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var old = B("another build's Skyrim.esm");
+        PutPlugin(s, "Skyrim.esm", old);
+        gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
+        BotRelease(gh, "build-23", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp") });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-23\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Contains("Skyrim.esm on the server is not the record's bytes; it is one of the game's own files", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Equal(old, PluginOf(s, "Skyrim.esm"));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public void APluginAtOtherBytesIsStaleUnlessItIsTheGamesOwn()
+    {
+        var root = Temp();
+        var store = Temp();
+        Directory.CreateDirectory(Path.Combine(root, ServerPlugins.Dir));
+        Directory.CreateDirectory(Path.Combine(store, "7essxf-8"));
+        string[] order = ["Skyrim.esm", "Same.esp", Eyes, "Lost.esp", ServerPlugins.Content];
+        foreach (var n in order) File.WriteAllBytes(Path.Combine(root, ServerPlugins.Dir, n), n == "Same.esp" ? B("same") : B("old " + n));
+        File.WriteAllBytes(Path.Combine(store, "7essxf-8", "Same.esp"), B("same"));
+        File.WriteAllBytes(Path.Combine(store, "7essxf-8", Eyes), EyesEsp);
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("the game's")), ("Same.esp", B("same")), (Eyes, EyesEsp), ("Lost.esp", B("lost"))));
+        var game = ServerOrder.ReadGameOwn(GameList("Skyrim.esm"));
+        var log = new List<string>();
+        List<string> Ask(params string[] loads) => ServerOrder.Stale(root, loads, order, record, store, [ServerPlugins.Content], new Dictionary<string, ServerOrder.Creation>(), game, log.Add);
+        // Lost.esp is in no store and is not the game's, so it is not passed over.
+        Assert.Equal([Eyes, "Lost.esp"], Ask(order));
+        Assert.DoesNotContain(log, l => l.Contains("Lost.esp"));
+        Assert.Contains(log, l => l.Contains("Skyrim.esm on the server is not the record's bytes") && l.Contains("left as it is"));
+        // One the server does not load yet is added, not changed.
+        Assert.Empty(Ask("Skyrim.esm", "Same.esp"));
+    }
+
     [Theory]
     [InlineData("drop")]
     [InlineData("not in the store")]

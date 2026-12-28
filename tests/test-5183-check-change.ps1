@@ -208,6 +208,11 @@ exit [int]$env:STUB_REBUILD_CODE
     $r = Invoke-Check -extra @('-Body', $noNote) -token 't0ken'
     if (Get-Command dotnet -CommandType Application -ErrorAction SilentlyContinue) {
         Yes '-Body with no release note line fails as the check "Release note" would' ($r.Code -eq 1 -and $r.Text -match 'STOP  release note: there is no "Release note:" line')
+        # A clone has origin/main, so the change's files are written down for the note's pictures (#10155).
+        git -C $sr update-ref refs/remotes/origin/main HEAD
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path (Join-Path $sr 'site') 'public')
+        $r = Invoke-Check -extra @('-Body', $noNote) -token 't0ken'
+        Yes '  and in a clone that has origin/main, where it also reads what changed' ($r.Code -eq 1 -and $r.Text -match 'STOP  release note: there is no "Release note:" line' -and $r.Text -notmatch 'Cannot convert')
     } else {
         Yes '-Body with no .NET SDK here fails and names it' ($r.Code -eq 1 -and $r.Text -match 'FAIL  the release note: the \.NET 10 SDK is not on this machine')
     }

@@ -42,9 +42,9 @@
   g.__thornswoodCommandTools.register('setneeds', {
     command: command,
     help: [{ word: '/setneeds', role: 'playtester', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100>',
-      text: 'Set one of your needs for testing. Food, drink and rest are full at 100; temperature is comfortable at 50.' },
+      text: 'Set a need. 100 is full; 50 is a comfortable temperature.' },
       { word: '/setneeds', role: 'admin', syntax: '/setneeds <hunger|thirst|rest|temperature> <0..100> for <person>',
-        text: 'Set one need on another character for testing.' }]
+        text: 'Set theirs.' }]
   });
 })();
 // ==== end thornswood needs testing tools ====

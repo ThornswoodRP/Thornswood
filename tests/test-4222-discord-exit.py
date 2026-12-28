@@ -46,7 +46,7 @@ class ExitContract(unittest.TestCase):
                          utils=types.SimpleNamespace(get=lambda _items, **_kw: None),
                          LoginFailure=type('LoginFailure', (Exception,), {}),
                          PrivilegedIntentsRequired=type('IntentsRequired', (Exception,), {})),
-                     GUILD='', TOKEN=object(), AUDIT=audit, CHECK=check, GIVE=give, STAFF=['Staff'],
+                     GUILD='', TOKEN=object(), AUDIT=audit, CHECK=check, GIVE=give, PICTURES=False, STAFF=['Staff'],
                      ROLES_ONLY=roles_only, ONLY=only, WHOLE=True, RECORD_NOW=False, RECORD='', PRUNE=False, PLAN=[], KEEP=[], RETIRED=[],
                      RETIRED_CATEGORIES=[], made=[], kept=[], failed=[], check_docs=lambda: [],
                      plan_for=lambda _: [], audit=read_audit, ensure_roles=ensure_roles,
