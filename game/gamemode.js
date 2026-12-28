@@ -76736,10 +76736,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
-               // Take the cuffs off (#10365): sent by the look prompt's key
-               // on a cuffed person, never typed, and so deliberately NOT in
-               // PLAYER_WORDS. See takeOff in the cuffs block.
-               '/uncuff',
+               // Cuff and Uncuff (#10365): sent by the look prompt's key on a
+               // person, never typed, and so deliberately NOT in PLAYER_WORDS.
+               // See putOn and takeOff in the cuffs block.
+               '/cuff', '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
@@ -79772,13 +79772,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       return;
     }
 
-    // Take the cuffs off, from the look prompt's key on a cuffed person
-    // (#10365). The work and every check are in the cuffs block.
-    if (word === '/uncuff') {
+    // Cuff and Uncuff, from the look prompt's one key for both (#10365). The
+    // work and every check are in the cuffs block.
+    if (word === '/cuff' || word === '/uncuff') {
       if (!needCharacter()) { return; }
-      var cuffsOff = g.__thornswoodCuffs;
-      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
-      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
+      var cuffsKey = g.__thornswoodCuffs;
+      if (!cuffsKey || !cuffsKey.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      var cuffsOn = parseInt(String(parts[1] || ''), 16) || 0;
+      if (word === '/cuff') { cuffsKey.putOn(actorId, cuffsOn); } else { cuffsKey.takeOff(actorId, cuffsOn); }
       return;
     }
 
@@ -80713,15 +80714,22 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
   guards may put the Prisoner's Cuffs on somebody. All of it in the world:
   a press, an item and Skyrim's own animation, no command.
 
-  THE GESTURE IS THE ITEM, NOT A KEY OR A PRESS. A guard puts the cuffs on
-  the person in front of them by putting the Prisoner's Cuffs on from their
-  own pack (the inventory's Equip), facing that person within arm's reach.
+  ONE KEY, AND IT DOES BOTH (#10365, Patrick, 27 Dec 2026: uncuffing is on
+  whatever cuffing is on, and says Uncuff instead of Cuff). A guard looks at
+  somebody: the look prompt has Cuff when they could cuff them here (cu on
+  the near list, from mayCuff()) and Uncuff when that person is in cuffs (cf,
+  from canFree()), on the same key (LOOK_ACTIONS.Cuffs in the front plugin).
+  The key asks putOn() or takeOff(), whichever the prompt said, so a second
+  press before the prompt has changed never undoes the first.
   Not E on the person: E on a person already hands over a letter the presser
   carries for them (#1595, the front plugin's deliverPress), so one press
-  would have done two things. Not a look prompt key either: those send a
-  chat line (lookVerb), and no slash command is allowed here at all.
+  would have done two things.
 
-  HOW THE SERVER HEARS IT, two engines:
+  THE ITEM DOES THE SAME. Putting the Prisoner's Cuffs on from the pack (the
+  inventory's Equip, or a favourite), facing somebody within arm's reach,
+  cuffs them, and facing somebody in cuffs frees them.
+
+  HOW THE SERVER HEARS THE ITEM, two engines:
     - With the fork's onEquipItemAttempt (skymp#73, Codex's half of #2262,
       riding the #2060 pin bump; on only with the server setting
       equipItemAttemptEnabled): the pair going on the guard is asked about
@@ -80758,15 +80766,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
   #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
-  FREEING. The look prompt on a cuffed person has Take the cuffs off, for a
-  guard only (LOOK_ACTIONS in the front plugin, cf on the near list from
-  canFree()), and its key asks takeOff(): the cuffs come off the prisoner,
-  the idle ends and fighting comes back. It takes no pair, since the pair is
-  a made thing that putting it on uses up (#10365). WHICH guard: any guard
+  FREEING. For a guard only, by the key or the item (above), through
+  takeOff(): the cuffs come off the prisoner, the idle ends and fighting
+  comes back. It takes no pair, since the pair is a made thing that putting
+  it on uses up (#10365), so the key needs none in the pack. WHICH guard: any guard
   of any hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a
   hold, the hold that cuffed them or the one they stand in; being a guard is
   the whole of it, and the prisoner is told so as the cuffs go on. A pair
-  put on facing somebody already in cuffs does nothing and stays in the pack.
+  put on facing somebody already in cuffs frees them and stays in the pack.
 
   WHERE CUFFS COME FROM (#10365, Patrick, 23 Dec 2026: "a crafted item, not
   infinite and used up upon each use, and not given a free pair when you
@@ -80951,22 +80958,56 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     addItem(targetId, CUFFS_DESC, 1);
     write(targetId, true, hold);
     tell(casterId, 'You put the cuffs on them in the name of ' + town(hold) +
-                   ', and the pair is used up. To free them, look at them and use Take the cuffs off.');
+                   ', and the pair is used up. To free them, look at them and use Uncuff.');
     tell(targetId, 'A guard of ' + town(hold) + ' puts you in cuffs. Any guard of any hold can take them off.');
     clog(hex(casterId), '(profile ' + cp + ') cuffed', hex(targetId), '(profile ' + tp + ') for', hold);
     return true;
   }
 
-  /* May actorId take the cuffs off targetId? What the look prompt offers it on. */
-  function canFree(actorId, targetId) {
+  /* Whether targetId is in cuffs, off boundNow: the near list asks it of every pair. */
+  function isCuffed(targetId) {
     if (boundNow[targetId] === undefined) { boundNow[targetId] = !!cuffedBy(targetId); }
-    return boundNow[targetId] && !cuffedBy(actorId) && mayFree(pidOf(actorId));
+    return boundNow[targetId];
+  }
+
+  /* May actorId take the cuffs off targetId? What the look prompt offers Uncuff on. */
+  function canFree(actorId, targetId) {
+    return isCuffed(targetId) && !isCuffed(actorId) && mayFree(pidOf(actorId));
   }
 
   /*
-    Take the cuffs off, on the look prompt: actorId's key on targetId. Every
-    rule is asked again here. The pair is used up: it leaves the prisoner's
-    pack and nobody gets it. Answers whether they were freed.
+    Could actorId put cuffs on somebody where they stand: a guard who can bind
+    here, free, with a pair in the pack? What the look prompt offers Cuff on,
+    asked once a pass for each person with somebody free near them. pid is
+    theirs, which the pass has read already, and the office comes first, so
+    for somebody who is no guard nothing is read out of the engine.
+  */
+  function mayCuff(actorId, pid) {
+    return mayFree(pid) && !isCuffed(actorId) && !!bindingHold(pid, holdOfPlace(actorId)) && carried(actorId) > 0;
+  }
+
+  function withinReach(actorId, targetId) {
+    return distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH;
+  }
+
+  /*
+    Cuff, on the look prompt: actorId's key on targetId. Every rule is asked
+    again here and in bind(). Answers whether they were cuffed.
+  */
+  function putOn(actorId, targetId) {
+    if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
+    if (cuffedBy(targetId)) { tell(actorId, 'They are in cuffs already.'); return false; }
+    if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
+    if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to cuff them.'); return false; }
+    if (carried(actorId) < 1) { tell(actorId, 'You carry no Prisoner\'s Cuffs. A smith makes them.'); return false; }
+    bind(actorId, pidOf(actorId), targetId, pidOf(targetId));
+    return !!cuffedBy(targetId);
+  }
+
+  /*
+    Uncuff, on the look prompt: actorId's key on targetId. Every rule is
+    asked again here. The pair is used up: it leaves the prisoner's pack and
+    nobody gets it. Answers whether they were freed.
   */
   function takeOff(actorId, targetId) {
     if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
@@ -80975,10 +81016,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
     var cp = pidOf(actorId);
     if (!mayFree(cp)) { tell(actorId, notAGuard(on)); return false; }
-    if (!(distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH)) {
-      tell(actorId, 'Stand within arm\'s reach to take the cuffs off.');
-      return false;
-    }
+    if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
     tell(actorId, 'You take the cuffs off.');
@@ -81015,7 +81053,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     var tp = pidOf(targetId);
     var on = cuffedBy(targetId);
     if (!on) { return bind(actorId, cp, targetId, tp); }
-    tell(actorId, mayFree(cp) ? 'They are in cuffs already. To free them, look at them and use Take the cuffs off.' : notAGuard(on));
+    takeOff(actorId, targetId);
     return true;
   }
 
@@ -81264,7 +81302,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     used: used, facing: facing, mayEquip: mayEquip, equipped: equipped, mayFree: mayFree,
     useScript: useScript, USE_PROPERTY: USE_PROPERTY, equipBefore: equipBefore, REACH: REACH,
     mayLetGo: mayLetGo, cameIn: cameIn, wentOut: wentOut, cuffedBy: cuffedBy,
-    canFree: canFree, takeOff: takeOff,
+    canFree: canFree, takeOff: takeOff, isCuffed: isCuffed, mayCuff: mayCuff, putOn: putOn,
     bindingHold: bindingHold, ownerScript: ownerScript, neighborScript: neighborScript,
     CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY
   };
@@ -95908,12 +95946,13 @@ module.exports = {
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
-    // And whether it offers a guard "Take the cuffs off" (#10365).
+    // And whether it offers a guard Cuff or Uncuff (#10365).
     var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
       var dyeing = -1;   // asked once, and only with somebody near
+      var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
       var w = {};
@@ -95959,6 +95998,11 @@ module.exports = {
         if (them.down) { w[them.id.toString(16)].dn = 1; }
         // cf: they are in cuffs, and you are a guard who may take them off (#10365).
         if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
+        // cu: they are not, and you are a guard with a pair who can cuff here.
+        if (cuffs && cuffs.mayCuff && !cuffs.isCuffed(them.id)) {
+          if (cuffing < 0) { cuffing = cuffs.mayCuff(me.id, me.pid) ? 1 : 0; }
+          if (cuffing) { w[them.id.toString(16)].cu = 1; }
+        }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }

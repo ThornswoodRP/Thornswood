@@ -155,13 +155,14 @@ menu, and so do staff on Courts. A Jarl names and
 removes only their own hold's guards, themselves included.
 
 The Guard role is also what puts handcuffs on (#2573). A guard of a hold
-binds the person in front of them by putting on the Prisoner's Cuffs from
-their own pack, facing that person, in a place of that hold. Bound, they
+with Prisoner's Cuffs in their pack looks at somebody in a place of that
+hold and presses Cuff (T, or its key on Settings). Bound, that person
 cannot fight, draw a weapon or take the cuffs off, and they still walk,
 talk, open doors and use menus. They stay bound through a logout, a
-restart and a death, until any guard of any hold looks at them and uses
-Take the cuffs off (Shift+X, or its key on Settings), which takes no pair.
-Anybody else who puts the cuffs on is told only a hold's guards can.
+restart and a death, until any guard of any hold looks at them and presses
+the same key, which then says Uncuff and takes no pair (Patrick, 27 Dec
+2026). Putting the cuffs on from the pack, facing somebody, does the same as
+the key. Anybody else who does that is told only a hold's guards can.
 
 Cuffs are a made thing (Patrick, 23 Dec 2026, #10365). A smith forges a
 pair from two iron ingots and a leather strip, novice Edgewright work, and
