@@ -66,7 +66,8 @@ The price the game shows and the magicka it takes both go down
 
 Each one lasts 3 minutes, unless the spell already gave it longer. The
 time is on the spell's own text, and Conjuration in the skill tree adds
-to it (issue 10542).
+to it (issue 10542). A Flaming Familiar is an attack, so it still
+bursts within seconds.
 
 No Novice spell costs more than 50 magicka, half of what a new mage
 has. Conjure Familiar, Raise Zombie, Bound Sword and Oakflesh each cost

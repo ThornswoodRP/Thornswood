@@ -285,7 +285,7 @@
     var d = el('div', 'g-head'), text = el('div');
     var what = [cap(row.kind), row.town];
     if (row.people && row.people.length) what.push(row.people.length + (row.people.length === 1 ? ' person' : ' people'));
-    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
+    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^(Archmage|Master Wizard)/.test(row.role) ? 'the ' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
     if (row.frozen) what.push('frozen, the owner no longer holds Business Owner in Discord');
     add(text, el('div', 't', row.name), el('div', 's', what.filter(Boolean).join(' \u00b7 ')));
     add(d, logo(row, 44), text, el('span', 'g-sp'));

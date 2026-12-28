@@ -8,8 +8,9 @@ cost over 50. This runs its steps over made-up plugins:
 
   L1  a taught summons, raised dead and bound weapon last 180 seconds, each
       of their effects, and a Script effect that names a creature with them;
-      one that lasts longer already, one with no end and a fire effect beside
-      them keep their own length;
+      one that lasts longer already, one with no end, one whose text never
+      gives its length (Odin's Flaming Familiar, which bursts in six seconds)
+      and a fire effect beside them keep their own length;
   L2  a spell no tome teaches, or only a deleted one, is left alone;
   L3  a Novice spell over 50 magicka costs 50, whether its perk or its
       effects make it Novice; one under 50 and one of a higher rank keep
@@ -20,8 +21,10 @@ cost over 50. This runs its steps over made-up plugins:
   L5  the copy differs from its winner only in those two fields, with every
       form id in this plugin's numbering;
   L6  run over its own result, it finds nothing left to change;
-  L7  the prices the game works out are Skyrim's own (Conjure Familiar 107,
-      Flames 14).
+  L7  the prices the game works out are the ones in the load order's records,
+      read on 28 Dec 2026 (Conjure Familiar 107, Bound Sword 92, Bound Mace
+      96, Bound War Axe 94, Crying Eye 53);
+  L8  a text kept in the game's string tables is read from them.
 
 Read only, apart from its own temporary folder.
 """
@@ -76,13 +79,13 @@ def plugin_bytes(masters, groups, flags=0):
     return b'TES4' + struct.pack('<IIIIHH', len(head), flags, 0, 0, 44, 0) + head + b''.join(groups)
 
 
-def mgef(fid, archetype, base=1.0, level=0, assoc=0):
+def mgef(fid, archetype, base=1.0, level=0, assoc=0, text='It lasts <dur> seconds.'):
     b = bytearray(152)
     struct.pack_into('<f', b, 0x04, base)
     struct.pack_into('<I', b, 0x08, assoc)
     struct.pack_into('<I', b, 0x28, level)
     struct.pack_into('<I', b, 0x40, archetype)
-    return record(b'MGEF', fid, [sub(b'EDID', z('Effect%x' % fid)), sub(b'DATA', bytes(b))])
+    return record(b'MGEF', fid, [sub(b'EDID', z('Effect%x' % fid)), sub(b'DATA', bytes(b)), sub(b'DNAM', z(text))])
 
 
 def spel(fid, name, cost, effects, perk=0, flags=1, extra=()):
@@ -112,14 +115,15 @@ SPELLS = {   # name: (id, record)
     'Oakflesh': spel(0x109, 'Oakflesh', 103, [(0x14, 40, 60)], perk=0x50),
     'Flames': spel(0x10a, 'Flames', 14, [(0x14, 8, 0)]),
     'Costly': spel(0x10b, 'Costly', 300, [(0x17, 40, 60)]),
+    'Bomb': spel(0x10d, 'Bomb', 57, [(0x18, 0, 6)], perk=0x51),
     'Worked': spel(0x10c, 'Worked', 0, [(0x15, 0, 60)], perk=0x51, flags=0),
 }
-IDS = {name: 0x100 + i for i, name in enumerate(SPELLS)}
+IDS = {name: struct.unpack_from('<I', raw, 12)[0] for name, raw in SPELLS.items()}
 tmp = tempfile.mkdtemp(prefix='test-10542-learned-')
 groups = [
-    group(b'MGEF', [mgef(0x10, 18, 14.9, 0, 0x200), mgef(0x11, 18, 0.0, 0, 0x200), mgef(0x12, 22), mgef(0x13, 17),
+    group(b'MGEF', [mgef(0x10, 18, 14.9, 0, 0x200), mgef(0x11, 18, 0.0, 0, 0x200, ''), mgef(0x12, 22), mgef(0x13, 17),
                     mgef(0x14, 0), mgef(0x15, 18, 10.0, 25, 0x200), mgef(0x16, 1, 1.0, 25, 0x200),
-                    mgef(0x17, 0, 1.0, 25)]),
+                    mgef(0x17, 0, 1.0, 25), mgef(0x18, 18, 101.0, 25, 0x200, 'It bursts after <5> seconds.')]),
     group(b'NPC_', [record(b'NPC_', 0x200, [sub(b'EDID', z('Wolf'))])]),
     group(b'PERK', [record(b'PERK', 0x50, [sub(b'EDID', z('ConjurationNovice00'))]),
                     record(b'PERK', 0x51, [sub(b'EDID', z('ConjurationApprentice25'))])]),
@@ -147,7 +151,8 @@ def load(files):
 files = [('Master.esm', [], groups), ('Later.esp', ['Master.esm'], later)]
 plugins = load(files)
 win = blp.winners(plugins, WANT)
-rows = {blp.edid_of(plugins, r['entry']): r for r in blp.learned_spells(plugins, win, win)}
+NONE = lambda s, k: {}
+rows = {blp.edid_of(plugins, r['entry']): r for r in blp.learned_spells(plugins, win, win, NONE)}
 
 
 def lengths(row):
@@ -165,6 +170,7 @@ yes('L1 a Script effect that names a creature lasts 180', lengths(rows['Scripted
 yes('L1 the copy a later plugin wins is the one changed', lengths(rows['AtronachLater']) == [180] and
     rows['AtronachLater']['lasts'] == [90] and 'Atronach' not in rows)
 yes('L1 a thrall with no end and a summons of ten minutes are left', 'Thrall' not in rows and 'Long' not in rows)
+yes('L1 a familiar that bursts in six seconds is left', 'Bomb' not in rows)
 yes('L2 a spell no tome teaches is left', 'Untaught' not in rows)
 yes('L2 a spell only a deleted tome teaches is left', 'Forgotten' not in rows)
 yes('L3 a Novice spell over 50 costs 50, by its perk or by its effects',
@@ -193,10 +199,17 @@ for r in rows.values():
     made.append(blp.rec(b'SPEL', 0, r['entry'].fid & 0xFFFFFF, blp.pack_subrecords(r['pairs'])))
 again = load(files + [('Last.esp', ['Master.esm'], [group(b'SPEL', made)])])
 wins = blp.winners(again, WANT)
-yes('L6 nothing is left to change in its own result', blp.learned_spells(again, wins, wins) == [])
+yes('L6 nothing is left to change in its own result', blp.learned_spells(again, wins, wins, NONE) == [])
 
-yes('L7 Conjure Familiar is 107 and Flames 14, as in Skyrim',
-    blp.game_cost([(15.0, 0, 60)]) == 107 and blp.game_cost([(1.5, 8, 0)]) == 14)
+yes('L7 the prices are the ones in the records',
+    [blp.game_cost(x) for x in ([(15.0, 0, 60)], [(3.05, 0, 120)] * 2, [(3.15, 0, 120)] * 2, [(3.1, 0, 120)] * 2,
+                                [(0.1, 100, 30)])] == [107, 92, 96, 94, 53])
+
+src = plugins[0]
+src.localised = True
+yes('L8 a text in a string table is read from it',
+    blp.effect_text(src, {b'DNAM': struct.pack('<I', 7)}, lambda s, k: {7: b'<dur>'} if k == 'dlstrings' else {}) == b'<dur>')
+yes('L8 and an effect with no text has none', blp.effect_text(src, {b'DNAM': bytes(4)}, NONE) == b'')
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

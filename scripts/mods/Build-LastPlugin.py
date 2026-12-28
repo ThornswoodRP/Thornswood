@@ -368,7 +368,9 @@ WHAT IT PUTS IN THE PLUGIN
       with the Teaches Spell flag): those are the ones people learn. In
       each, an effect that summons a creature, raises the dead or binds a
       weapon and that ends before SUMMON_SECONDS lasts that long; one with
-      no end, or a later one, is left. A Novice spell (its half cost perk,
+      no end, or a later one, is left. So is a spell whose own text never
+      gives its length: Odin's Flaming Familiar runs at an enemy and
+      bursts within six seconds, an attack and not a companion. A Novice spell (its half cost perk,
       or failing that its effects' skill level, as spell-tomes.ts ranks
       it) that costs over NOVICE_COST is brought down to it. The game
       works a spell's price out from its effects' lengths unless the
@@ -2855,11 +2857,21 @@ def summon_override(plugins, entry, rn, strings):
 
 def game_cost(effects):
     """What the game charges for a spell without the Manual Cost flag, from
-    its effects' [(base cost, magnitude, seconds)]."""
-    return int(sum(base * (max(magnitude, 1.0) * (seconds or 10) / 10.0) ** 1.1 for base, magnitude, seconds in effects))
+    its effects' [(base cost, magnitude, seconds)]. Each effect is rounded
+    down by itself: Bound Sword's two of 46.9 make the 92 in its record."""
+    return sum(int(base * (max(magnitude, 1.0) * (seconds or 10) / 10.0) ** 1.1) for base, magnitude, seconds in effects)
 
 
-def learned_spells(plugins, win, spells):
+def effect_text(src, fields, strings):
+    """A magic effect's own words, from the plugin or its string tables."""
+    raw = fields.get(b'DNAM', b'')
+    if src.localised and len(raw) == 4:
+        sid = struct.unpack('<I', raw)[0]
+        raw = b''.join(strings(src, kind).get(sid) or b'' for kind in ('strings', 'dlstrings', 'ilstrings')) if sid else b''
+    return raw
+
+
+def learned_spells(plugins, win, spells, strings):
     """Every spell a tome teaches that item 15 changes, sorted by its id:
     [{entry, pairs (its own fields, changed), cost, was, lasts}], lasts being
     the seconds each lengthened effect had."""
@@ -2883,14 +2895,15 @@ def learned_spells(plugins, win, spells):
             raise SystemExit('STOP. %s has unexpected spell data. Nothing was written.' % what)
         spit = bytearray(pairs[at[0]][1])
         cost, flags = struct.unpack_from('<II', spit, 0)
-        priced, level, lasts, effect = [], 0, [], None
+        priced, level, short, says, effect = [], 0, [], False, None
         for i, (t, b) in enumerate(pairs):
             if t == b'EFID':
                 effect = win.get((b'MGEF', src.gid(struct.unpack('<I', b)[0])))
                 continue
             if t != b'EFIT' or effect is None:
                 continue
-            data = dict(subrecords(plugins[effect.pi].data(effect))).get(b'DATA', b'')
+            fields = dict(subrecords(plugins[effect.pi].data(effect)))
+            data = fields.get(b'DATA', b'')
             if len(b) != 12 or len(data) < MGEF_ARCHETYPE + 4:
                 raise SystemExit('STOP. %s has an effect this cannot read. Nothing was written.' % what)
             magnitude, area, seconds = struct.unpack('<fII', b)
@@ -2900,9 +2913,13 @@ def learned_spells(plugins, win, spells):
             summons = kind == SUMMON_CREATURE or (
                 kind == SCRIPT_EFFECT and named and (b'NPC_', plugins[effect.pi].gid(named)) in win)
             if (summons or kind in (BOUND_WEAPON, REANIMATE)) and 0 < seconds < SUMMON_SECONDS:
-                pairs[i] = (t, struct.pack('<fII', magnitude, area, SUMMON_SECONDS))
-                lasts.append(seconds)
+                short.append((i, magnitude, area, seconds))
+                says = says or b'<dur>' in effect_text(plugins[effect.pi], fields, strings)
             effect = None
+        lasts = []
+        for i, magnitude, area, seconds in short if says else ():
+            pairs[i] = (b'EFIT', struct.pack('<fII', magnitude, area, SUMMON_SECONDS))
+            lasts.append(seconds)
         was = cost if flags & SPELL_MANUAL_COST else game_cost(priced)
         perk = struct.unpack_from('<I', spit, 32)[0]
         perk = spells.get((b'PERK', src.gid(perk))) if perk else None
@@ -3474,7 +3491,7 @@ def build(data_dir, tables_dir=None):
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
     # 15. The spells a tome teaches (#10542).
-    learned = learned_spells(plugins, win, race_records)
+    learned = learned_spells(plugins, win, race_records, strings)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -5648,15 +5665,21 @@ def verify(data_dir, plugin_bytes, manifest):
     # ends too soon or that a new mage cannot cast (#10542).
     everything = {b'BOOK', b'MGEF', b'NPC_', b'SPEL', b'PERK'}
     before = winners(source_plugins, everything)
-    for row in learned_spells(source_plugins, before, before):
-        fid, flags, data, entry = learned_spell_override(
-            source_plugins, row, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+    read = {}
+
+    def words(src, kind):
+        if (src.name, kind) not in read:
+            read[(src.name, kind)] = string_table(data_dir, src.name, kind)
+        return read[(src.name, kind)]
+
+    for row in learned_spells(source_plugins, before, before, words):
+        fid, flags, data, entry = learned_spell_override(source_plugins, row, rn, words)
         made = [e for e in last.walk({b'SPEL'}) if e.fid == fid]
         if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
             fails.append('the learned spell %s must differ only in its length and price'
                          % desc_of(source_plugins[entry.pi].gid(entry.fid), canon))
     after = winners(plugins, everything)
-    left = learned_spells(plugins, after, after)
+    left = learned_spells(plugins, after, after, words)
     if left:
         fails.append('%d learned spells still end too soon or cost a new mage too much: %s'
                      % (len(left), ', '.join(desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon)

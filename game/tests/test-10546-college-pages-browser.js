@@ -49,6 +49,7 @@ const expression = C.readText + ';(' + (function (sources) {
   view([row()]);
   yes('the College is one page under Office', tabs() === 'College');
   menu.openTab('group-' + KEY + '-college');
+  yes('its head says who you are to it', words().indexOf('you are the Archmage') >= 0);
   yes('it says who the Archmage is, and has a line for each of the five schools', /ArchmageAda/.test(words()) && ['Alteration', 'Conjuration', 'Destruction', 'Illusion', 'Restoration'].every(line) && /Empty/.test(line('Illusion').textContent));
   on('Illusion', 'Name');
   field('Master Wizard of Illusion').value = '43'; press('Name them');
