@@ -109,7 +109,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-staff-front.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
@@ -748,7 +748,7 @@
     by the screen and then by this. Anything that is not one of the choices
     is 100, as Skyrim draws them now.
   */
-  const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
+  const TEXT_SIZE_CHOICES = [85, 100, 115, 130, 150];
   function textSizeOf(text) {
     const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
@@ -10389,7 +10389,10 @@
     SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it
     and says so ('menu:escape'), and for ESC_PASS_MS after it the key is let
     go, so the next Escape opens the System page (settings, quit) the game's own way.
-    The press that uses the pass ends it.
+    The press that uses the pass ends it. The menu's own button for it
+    ('menu:skyrim') is that same press, made here: it asks for the pass, and the
+    key goes down in the first update in which the page has let go of the
+    keyboard and Escape is off the list.
 
     Not while a panel of ours holds the keyboard (it has Escape itself), the
     cursor was handed over with F6, or the page has focus.
@@ -10404,8 +10407,11 @@
   // reversible camera lease. No network movement or actor rotation is sent.
   let portraitProfile = 0;
   let portraitAngle = Math.PI;
+  let portraitZoom = 1;        // 1 is the whole of them, 4 their face
   let portraitNative = false;
   let portraitStatus = '';
+  let portraitAsked = 0;       // when the page last asked for it: the camera is lent for PORTRAIT_LENT_MS
+  const PORTRAIT_LENT_MS = 4000;
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
   let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
@@ -10470,10 +10476,12 @@
     if(bits[1]==='open' && bits.length===7) {
       const hole=bits.slice(3).map(Number);
       if(!hole.every(n=>n>0&&n<1))return;
-      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitKept=false;sendPortraitPicture(profile);}
-      portraitHole=hole;
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitZoom=1;portraitKept=false;sendPortraitPicture(profile);}
+      portraitHole=hole; portraitAsked=Date.now();
     } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
       const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    } else if(bits[1]==='zoom' && bits.length===4 && profile===portraitProfile) {
+      const zoom=Number(bits[3]);if(zoom>=1&&zoom<=4)portraitZoom=zoom;
     }
   }
   sp.on('browserMessage',guard('portrait message',(event)=>{
@@ -10481,6 +10489,8 @@
     if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
   }));
   sp.on('update',guard('portrait camera',()=>{
+    // The page asks again each second (thornswood-menu-character.js). One that has stopped asking is gone, and what it borrowed goes back.
+    if(portraitProfile && Date.now()-portraitAsked>PORTRAIT_LENT_MS)stopPortrait();
     if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
       !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
       // menu:opened and the initial portrait open are delivered in one page turn;
@@ -10500,7 +10510,7 @@
     }
     if(portraitStatus==='unavailable')return;
     let state;
-    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole);portraitNative=state==='live'||state==='pending';}
+    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole,portraitZoom);portraitNative=state==='live'||state==='pending';}
     catch(err){
       log('Character portrait camera could not be shown:',err);
       try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
@@ -10509,8 +10519,8 @@
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
     if(state!=='live')darkenPortrait();
     else if(!portraitLights)lightPortrait();
-    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    // Kept once an opening, whole, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitZoom===1&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
   // The old world owns the lights, and this event has no VM to take them away with.
   sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));
@@ -10524,6 +10534,7 @@
   let escMenuIn = false;     // the menu page said ready
   let escMenuHas = false;    // and that it has a tab for this person
   let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escPressDue = false;   // the menu's button asked for Skyrim's menu
   let escKeyKept = null;
   let escKeySaid = false;
 
@@ -10538,6 +10549,11 @@
 
   sp.on('update', guard('esc menu key kept', () => {
     keepEscKey(((escMenuIn && escMenuHas) || skillsCreating) && !!T.ready && Date.now() >= escPassUntil);
+    if (!escPressDue) { return; }
+    if (Date.now() >= escPassUntil || busyMenuOpenNow()) { escPressDue = false; return; }
+    if (anyClaim() || manualFocusSince || sp.browser.isFocused()) { return; }
+    escPressDue = false;
+    sp.Input.tapKey(ESC);
   }));
 
   sp.on('browserMessage', guard('esc menu', (event) => {
@@ -10566,6 +10582,7 @@
     if (what === 'menu:switch') { switchAsked = true; return; }
     if (what === 'menu:whisper') { wantTyping(true, '/w '); return; }
     if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+    if (what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; escPressDue = true; return; }
   }));
 
   // From the key handler, for Escape: true when it opened the menu.
@@ -13018,6 +13035,8 @@
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
+  let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
+  let spellLengthKept = null;       // what the client was last told, null until a view has said
 
   /* Overcharge's other half: every fifth cast that holds, twice as long. */
   const OVERCHARGE = { every: 5, longer: 2 };
@@ -13029,6 +13048,9 @@
     if (!v || typeof v !== 'object') { return; }
     const view = (v.panel && typeof v.panel === 'object') ? v.panel : v;
     if (!Array.isArray(view.perks)) { return; }
+    const length = Number(view.spellLength);
+    const lengthNow = (isFinite(length) && length > 0) ? length : 1;
+    if (lengthNow !== spellLength) { spellLength = lengthNow; perksDirty = true; }
     const held = {};
     for (let i = 0; i < view.perks.length; i++) {
       const k = view.perks[i];
@@ -13125,6 +13147,29 @@
     }
   }
 
+  /* ALTERATION'S LENGTH (#9823). A point in Alteration makes your
+     Alteration spells that hold (one you cast and let go, with an effect
+     that lasts a time) hold a twentieth longer. Your own machine gives each
+     cast's effects their time, so the engine fork holds the number for your
+     character and school (setCastDurationSchool; 18 is Alteration's actor
+     value), on top of Overcharge's, and the cast says so to the server,
+     which answers everybody else's machine with the same (lengthOf in the
+     skill perks block). Told only when it changes; null at load, so a
+     reloaded plugin sets it whatever an earlier copy left. */
+  const ALTERATION = 18;
+  function spellLengthNow() {
+    if (spellLengthKept === spellLength) { return; }
+    spellLengthKept = spellLength;
+    try {
+      sp.setCastDurationSchool(0x14, ALTERATION, spellLength);
+      log('perks: your Alteration spells that hold hold ' + spellLength + ' times their own time');
+    } catch (e) {
+      /* Said once and not retried: the next view that changes the length
+         comes through here again. */
+      log('perks: could not set how long your Alteration spells hold:', e);
+    }
+  }
+
   // A hook script (#9057): it runs on the game's own thread and knows only
   // what update and the view put in hooksStorage.
   try {
@@ -13149,6 +13194,7 @@
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
+      spellLengthNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
@@ -13582,10 +13628,10 @@
   const COLOUR = 0xffffff;
   const NUMBER_SETTINGS = {
     // Look (thornswood-theme.js says what each is)
-    MenuTheme: [0, 3, 0], MenuTextSize: [12, 20, 13], MenuOpacity: [70, 100, 95], MenuCorners: [0, 16, 8],
-    MenuWidth: [900, 1600, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
-    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x1b1712], MenuInk: [0, COLOUR, 0xe4d8bd],
-    MenuGood: [0, COLOUR, 0x94c98a], MenuWarning: [0, COLOUR, 0xe59a77],
+    MenuTheme: [0, 4, 4], MenuTextSize: [12, 20, 15], MenuOpacity: [50, 100, 70], MenuCorners: [0, 16, 7], MenuHeight: [0, 2, 0],
+    MenuWidth: [900, 1840, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
+    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x14291d], MenuInk: [0, COLOUR, 0xe4d8bd],
+    MenuGood: [0, COLOUR, 0xa3d59a], MenuWarning: [0, COLOUR, 0xf0a58c],
     // Chat. A colour of -1 is the chat's own.
     ChatShow: [0, 1, 1], ChatFade: [0, CHAT_FADE_MOST, 10], ChatTimes: [0, 1, 0], ChatLines: [50, 500, 200],
     ChatOoc: [0, 1, 1], ChatGroups: [0, 1, 1], ChatStaff: [0, 1, 1],
@@ -13604,7 +13650,7 @@
   function menuLookSettings() {
     return {
       theme: setNumber('MenuTheme'), text: setNumber('MenuTextSize'), opacity: setNumber('MenuOpacity'),
-      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), font: setNumber('MenuFont'),
+      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), height: setNumber('MenuHeight'), font: setNumber('MenuFont'),
       head: setNumber('MenuHead'), off: setNumber('MenuLookOff'), accent: setNumber('MenuAccent'),
       background: setNumber('MenuBackground'), ink: setNumber('MenuInk'), good: setNumber('MenuGood'),
       warning: setNumber('MenuWarning')
@@ -13641,7 +13687,7 @@
     for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE,
       keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
       menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
       mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow

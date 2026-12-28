@@ -126,6 +126,18 @@ RECORDS[AREA] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(130, 1,
   { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(40, 0) }] };
 RECORDS[BREATH] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(0, 1, 2) },
   { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(50, 0) }] };
+// Alteration's length (#9823): an MGEF's skill is its DATA at 0x0C, as an
+// actor value (18 Alteration, 21 Illusion).
+function mgefSkill(flags, av, skill) { const x = mgefFlags(flags, av); bytes(skill, 0x0c, 4).slice(0x0c, 0x10).forEach(function (v, i) { x[0x0c + i] = v; }); return x; }
+const STONEFLESH = 0x5f9, MIXED = 0x5fa, MGEF_ALT = 0x7c5, MGEF_ILL = 0x7c6;
+RECORDS[MGEF_ALT] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefSkill(0, 39, 18) }] };
+RECORDS[MGEF_ILL] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefSkill(0, 9, 21) }] };
+RECORDS[STONEFLESH] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(60, 1, 0) },
+  { type: 'EFID', data: bytes(MGEF_ALT, 0) }, { type: 'EFIT', data: efit(60, 60) }] };
+// Two effects of two skills: no school, so it holds its own time.
+RECORDS[MIXED] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(60, 1, 0) },
+  { type: 'EFID', data: bytes(MGEF_ALT, 0) }, { type: 'EFIT', data: efit(60, 60) },
+  { type: 'EFID', data: bytes(MGEF_ILL, 0) }, { type: 'EFIT', data: efit(1, 30) }] };
 
 const mpFake = standInEngine({
   getActorRuntimeIdentity: function(id) {
@@ -602,6 +614,38 @@ yes('one that takes health, one held up, a power and one that lasts no time do n
     yes('it answers through spellCastDurationMult, only when the answer is more than the game\'s own, and refuses nothing',
       answered.join(',') === 'ff000006=2' && r === undefined);
   }
+}
+
+// Alteration's length (#9823): every cast of an Alteration spell that holds,
+// by somebody with points in Alteration, holds a twentieth longer a point,
+// here and on the caster's machine (setCastDurationSchool), and Overcharge's
+// fifth is twice that.
+{
+  const f32 = Math.fround;
+  yes('a spell whose every effect is of Alteration is of Alteration, and others are of no school',
+    K.schoolOf(STONEFLESH) === 18 && K.schoolOf(MIXED) === 0 && K.schoolOf(OAK) === 0 && K.schoolOf(0x999) === 0);
+  const ALTMAGE = actor(0xff00000f);
+  const am = filled([]); am.tree.alteration = 3;
+  states.set(ALTMAGE, am);
+  yes('three points in Alteration hold an Alteration spell 1.15 times as long for everybody',
+    near(K.cast(ALTMAGE, STONEFLESH, f32(1.15)), 1.15) && near(K.lengthOf(ALTMAGE, STONEFLESH), 1.15));
+  yes('another school, a spell of two schools and one that does not hold keep their own time',
+    K.cast(ALTMAGE, OAK, 1) === 1 && K.cast(ALTMAGE, MIXED, 1) === 1 && K.cast(ALTMAGE, BOLT, 1) === 1);
+  yes('no points in Alteration is the spell\'s own time', K.cast(NONE, STONEFLESH, 1) === 1);
+  // Another character, since who holds what is kept for a moment.
+  const ALTPOT = actor(0xff00000e);
+  const both = filled(['potency']); both.tree.alteration = 3;
+  states.set(ALTPOT, both);
+  const got = [];
+  for (let i = 0; i < 4; i++) { got.push(K.cast(ALTPOT, STONEFLESH, f32(1.15))); }
+  got.push(K.cast(ALTPOT, STONEFLESH, f32(2 * f32(1.15))));
+  yes('with Overcharge held too, the fifth asked for holds twice the Alteration length, and the rest the length',
+    got.slice(0, 4).every(function (x) { return near(x, 1.15); }) && near(got[4], 2.3) && K.state.holding[ALTPOT] === 0,
+    got.join(','));
+  const early = K.cast(ALTPOT, STONEFLESH, f32(2 * f32(1.15)));
+  yes('a cast that asks for Overcharge before the count holds only the Alteration length',
+    near(early, 1.15) && K.state.holding[ALTPOT] === 1);
+  states.delete(ALTMAGE); states.delete(ALTPOT);
 }
 
 // ---------------------------------------------------------- Spellbreaker --

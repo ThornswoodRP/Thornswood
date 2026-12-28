@@ -118,14 +118,17 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. Fifteen take points now. Dual wield, Mounted and
-Alteration take none yet and say why: what their point gives is a value the
-game does not set yet (attack speed with two weapons, a spell's length), and
-Mounted waits for fighting from the saddle. A point in Backstab is a tenth
+draws, with its words. Sixteen take points now. Dual wield and Mounted
+take none yet and say why: a point in Dual wield is attack speed with two
+weapons, which the game does not set yet, and Mounted waits for fighting
+from the saddle. A point in Backstab is a tenth
 more on every sneak attack, which the server counts in the hits it works
 out. A point in Conjuration makes a summon last a twentieth longer, which the
 server sets, since it makes every summon and sends it away when its time is
-up. Four of the eighteen perks are in the game:
+up. A point in Alteration makes an Alteration spell that holds (one cast
+and let go, with an effect that lasts a time) hold a twentieth longer: your
+own game gives its effects the longer time, and the server tells everybody
+else's the same. Four of the eighteen perks are in the game:
 Riposte (the next hit within two seconds of a blocked one deals 30% more),
 Shield Wall, Juggernaut (a cuirass and only heavy pieces) and Assassin (a
 dagger sneak attack deals triple the game's own, so nine times a plain hit;

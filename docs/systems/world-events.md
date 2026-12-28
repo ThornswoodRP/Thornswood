@@ -96,6 +96,10 @@ from `game/data/building-holds.json`:
   suggests the next war stage on the War stage card for staff to confirm
   ([The Thalmor](thalmor.md) says how). Switching an event off suggests
   nothing.
+- Members of one event never fight each other, whatever their kinds do in the
+  game: the ghosts of the uprising are bandits to it.
+- A member's body can be searched once, and holds what a body in a dungeon of
+  the event's tier holds.
 - Switched off, every member is taken out of the world, and its buildings and
   cities open at once.
 - The state is kept in `private/world-events.json`, so a restart keeps it. It

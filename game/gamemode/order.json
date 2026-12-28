@@ -68,6 +68,7 @@
     "emote-slots.ts",
     "staff-spells.ts",
     "groups.ts",
+    "faction-robes.ts",
     "office.ts",
     "courts.ts",
     "character-knowledge.ts",
