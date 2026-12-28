@@ -60830,20 +60830,47 @@ module.exports = {
   }
 
   /*
+    The rooms that had a tier in the build Main ran before these rules
+    (1.3.288) and that isDungeonRoom does not name. The step below reads it
+    and takes it along when it goes.
+  */
+  var OPEN_BEFORE = {
+    '15224:skyrim.esm': 1, '15233:skyrim.esm': 1, '1526a:skyrim.esm': 1, '15275:skyrim.esm': 1,
+    '15284:skyrim.esm': 1, '1ab5f:skyrim.esm': 1, '1ab60:skyrim.esm': 1, '1cdd9:skyrim.esm': 1,
+    '1db4e:skyrim.esm': 1, '1db9:dawnguard.esm': 1, '240000:thornswood-content.esp': 1,
+    '244000:thornswood-content.esp': 1, '248000:thornswood-content.esp': 1,
+    '298000:thornswood-content.esp': 1, '29c000:thornswood-content.esp': 1,
+    '2a0000:thornswood-content.esp': 1, '2c8000:thornswood-content.esp': 1,
+    '2c8001:thornswood-content.esp': 1, '2cc000:thornswood-content.esp': 1,
+    '2cc001:thornswood-content.esp': 1, '2d0000:thornswood-content.esp': 1,
+    '2d0001:thornswood-content.esp': 1, '2ec002:thornswood-content.esp': 1,
+    '2f0002:thornswood-content.esp': 1, '2f4002:thornswood-content.esp': 1,
+    '2f8002:thornswood-content.esp': 1, '308000:thornswood-content.esp': 1, '34864:skyrim.esm': 1,
+    '3486e:skyrim.esm': 1, '362d8:skyrim.esm': 1, '37d7:dawnguard.esm': 1, '5b88b:skyrim.esm': 1,
+    '65ab6:skyrim.esm': 1, '6daa0:skyrim.esm': 1
+  };
+
+  /*
     THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
-    them (steps.claimRules), and gone from the next release:
+    them, and gone from the next release. Its mark is steps.tierRooms, so it
+    runs once more where steps.claimRules stands: that build ran it before
+    Dawnstar Sanctuary and the Shrine of Mehrunes Dagon were dungeons, and
+    storage in those was still claimed (#10371):
       - a claim on a place nobody may hold ends, its doors unlock, and rent
         owed on it stays owed;
       - a chest claimed in a dungeon ends. One that was somebody's until now
         is given back what is in it; one the dungeon rule already opened to
-        everybody holds the dungeon's own loot, which stays;
+        everybody holds the dungeon's own loot, which stays. Which rooms that
+        rule had opened is read from OPEN_BEFORE and isDungeonRoom, never
+        from today's tier table: a room that got its tier after these rules
+        was still somebody's storage when they came;
       - a chest in or on the porch of a building somebody holds goes with the
         building, and what is in it goes back (houseTakesStorage).
     A jail somebody holds without being its Steward stays theirs until it
     lapses or is evicted, as a palace's claim did (#5969).
   */
   function claimRulesOnce() {
-    if (steps.claimRules) { return; }
+    if (steps.tierRooms) { return; }
     var ended = [];
     Object.keys(claims).forEach(function (b) {
       if (!nobodysPlace(b)) { return; }
@@ -60852,11 +60879,10 @@ module.exports = {
       delete claims[b];
       ended.push(b);
     });
-    var loot = g.__thornswoodDungeonLoot;
     Object.keys(storage).forEach(function (desc) {
       var c = storageHolder(desc);
       if (!c || !idOf(desc) || !inDungeon(idOf(desc), c.cell)) { return; }
-      if (!loot.tierOf(c.cell) && !isDungeonRoom(c.cell)) {
+      if (!OPEN_BEFORE[c.cell.toLowerCase()] && !isDungeonRoom(c.cell)) {
         storageBack(desc, c.label + ' is in a dungeon, which nobody claims now. What was in it is in your pack.');
         return;
       }
@@ -60864,8 +60890,8 @@ module.exports = {
       turnLock(desc, false);
     });
     Object.keys(claims).forEach(houseTakesStorage);
-    steps.claimRules = Date.now();
-    if (!save(true)) { delete steps.claimRules; return; }
+    steps.tierRooms = Date.now();
+    if (!save(true)) { delete steps.tierRooms; return; }
     ended.forEach(claimEnded);
     pushAll();
   }
