@@ -1727,6 +1727,8 @@
         "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/release/Read-JsonFile.ps1",
+        "scripts/vps/Delete-Person.ps1",
+        "scripts/vps/Rehearse-Person.js",
         "scripts/vps/Restore-Backup.ps1",
         "scripts/vps/Restore-Server.ps1",
         "scripts/vps/world.js"
@@ -1738,6 +1740,7 @@
         "ProfileId": "^[0-9]{1,10}$",
         "Reorder": "switch",
         "KeepWorldMove": "switch",
+        "Deletion": "switch",
         "Insert": "^cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml](,cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml])*$"
       },
       "out": "-Out"

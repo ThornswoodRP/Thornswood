@@ -187,15 +187,21 @@ function readOutMongo(settings) {
   return to;
 }
 
-// The living characters in root's world: [{ file, profileId, form }].
-function characters(root, settings) {
+// Runs read on the folder that holds root's saved forms, and returns what it
+// returns. A world in MongoDB is read out for it and removed again after.
+function withWorld(root, settings, read) {
   if (settings.databaseDriver === 'mongodb') {
     const dir = readOutMongo(settings);
-    try { return charactersIn(dir); } finally { fs.rmSync(path.dirname(dir), { recursive: true, force: true }); }
+    try { return read(dir); } finally { fs.rmSync(path.dirname(dir), { recursive: true, force: true }); }
   }
   // The engine's own setting names the folder: databaseName, "world" when
   // unset (DatabaseFactory.cpp in the fork).
-  return charactersIn(path.join(root, String(settings.databaseName || 'world'), 'changeForms'));
+  return read(path.join(root, String(settings.databaseName || 'world'), 'changeForms'));
+}
+
+// The living characters in root's world: [{ file, profileId, form }].
+function characters(root, settings) {
+  return withWorld(root, settings, charactersIn);
 }
 
 function charactersIn(dir) {
@@ -349,4 +355,4 @@ function compare(want, got) {
   return lines;
 }
 
-module.exports = { expected, compare, characters, descToId, slots, pluginPaths, isLight, masters, pick, loadsAsMaster, pluginsOf, canon, numbered, madeId, canonicalMade, canonicalEnchantment };
+module.exports = { expected, compare, characters, withWorld, descToId, slots, pluginPaths, isLight, masters, pick, loadsAsMaster, pluginsOf, canon, numbered, madeId, canonicalMade, canonicalEnchantment };
