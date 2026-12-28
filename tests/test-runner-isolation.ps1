@@ -172,6 +172,71 @@ try {
     $x = Run (Facts) $wfPr
     T ($x.Out -match 'RISK  workflow build-pr\.yml runs on') 'one job limited to this repository does not cover the job beside it'
 
+    # ---- pull_request_target (#5111) ----------------------------------------
+    # The record names two workflows that may use it and the limits each keeps
+    # to. The real two are read here as they are, then copies of them with one
+    # limit broken at a time, then other workflows on the event.
+    $x = Run (Now) ''
+    $bells = 'pr-events.yml', 'pr-dropped.yml'
+    foreach ($n in $bells) {
+        T ($x.Report -match ('\| workflow \| ' + [regex]::Escape($n) + ' pull_request_target \|[^\n]*\| used, named in the record and within its limits \| ok \|')) "the real $n may run on pull_request_target"
+    }
+    T ($x.Code -eq 0 -and $x.Out -match ', 0 risk') ('  and with the facts as they should be, the real workflows leave no risk at all' + $(if ($x.Code) { ': ' + $x.Out } else { '' }))
+    $wfT = Join-Path $scratch 'wftarget'; New-Item -ItemType Directory -Path $wfT | Out-Null
+    $real = @{}
+    foreach ($n in $bells) { $real[$n] = [IO.File]::ReadAllText((Join-Path (Join-Path $repo '.github') (Join-Path 'workflows' $n))) -replace "`r`n", "`n" }
+    $job = "    timeout-minutes: 2`n"; $step = "    steps:`n"; $envAt = "        env:`n"; $runAt = "        run: |`n"
+    $breaks = @(
+        @('runs on no other event', 'a second event', "  pull_request_target:`n", "  push:`n  pull_request_target:`n"),
+        @('runs on no other event', 'a second event after it', "permissions: {}`n", "  push:`npermissions: {}`n"),
+        @('has no permission', 'a permission for the whole file', "permissions: {}`n", "permissions: read-all`n"),
+        @('has no permission', 'no permissions line, so the default ones', "permissions: {}`n", ''),
+        @('has no permission', 'a permission for the job', $job, ($job + "    permissions:`n      contents: write`n")),
+        @('has no checkout', 'a checkout in its script', $runAt, ($runAt + "          git checkout main`n")),
+        @('runs no action', 'an action', $step, ($step + "      - uses: some/thing@v1`n")),
+        @('names no secret', 'a secret', $envAt, ($envAt + "          X: `${{ secrets.X }}`n")),
+        @('names no secret', 'a secret named in brackets', $envAt, ($envAt + "          X: `${{ secrets['X'] }}`n")),
+        @('names no token', 'the token of the run', $envAt, ($envAt + "          X: `${{ github.token }}`n")),
+        @('names no token', 'the whole github object, which holds it', $envAt, ($envAt + "          X: `${{ toJSON(github) }}`n")),
+        @('names no environment', 'an environment', $job, ($job + "    environment: watch`n")),
+        @('pastes nothing of the event into a script', 'the title in its script', $runAt, ($runAt + "          echo `${{ github.event.pull_request.title }}`n")),
+        @('pastes nothing of the event into a script', 'the title in a comment of its script', $runAt, ($runAt + "`n          # `${{ github.event.pull_request.title }}`n"))
+    )
+    foreach ($b in $breaks) {
+        $changed = $true
+        foreach ($n in $bells) {
+            $now = $real[$n].Replace($b[2], $b[3])
+            if ($now -ceq $real[$n]) { $changed = $false }
+            [IO.File]::WriteAllText((Join-Path $wfT $n), $now)
+        }
+        $x = Run (Now) $wfT
+        $only = @($bells | Where-Object { $x.Out -match ('RISK  workflow ' + [regex]::Escape($_) + ' pull_request_target: [^\n]*, found used: not true that it ' + [regex]::Escape($b[0]) + '\s*(\r?\n|$)') })
+        T ($changed -and $only.Count -eq 2) ('  with ' + $b[1] + ', each of the two is a risk for that alone' + $(if ($only.Count -ne 2) { ': ' + $x.Out } else { '' }))
+    }
+    # Windows line ends change nothing.
+    foreach ($n in $bells) { [IO.File]::WriteAllText((Join-Path $wfT $n), $real[$n].Replace("`n", "`r`n")) }
+    $x = Run (Now) $wfT
+    T ($x.Code -eq 0) '  and unchanged but for Windows line ends, neither is'
+    # The same harmless text under another name, however the event is written.
+    $third = $real['pr-dropped.yml']
+    $on = "on:`n  pull_request_target:`n    types: [closed]`n"
+    foreach ($o in @(
+            @('third.yml', $on, 'a third workflow'), @('third.yaml', $on, 'one ending in .yaml'), @('PR-Events.yml', $on, 'one whose name differs only in case'),
+            @('third.yml', "on: pull_request_target`n", 'one with the event on the same line'), @('third.yml', "on: [push, pull_request_target]`n", 'one with it in a list'),
+            @('third.yml', "on:`n  - pull_request_target`n", 'one with it in a list of lines'), @('third.yml', "`"on`":`n  `"pull_request_target`":`n", 'one with it in quotes'))) {
+        $wfO = Join-Path $scratch ('wfother-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $wfO | Out-Null
+        [IO.File]::WriteAllText((Join-Path $wfO $o[0]), $third.Replace($on, $o[1]))
+        $x = Run (Now) $wfO
+        T ($third.Contains($on) -and $x.Out -match ('RISK  workflow ' + [regex]::Escape($o[0]) + ' pull_request_target: [^\n]*, found used: the record does not name it')) ('  ' + $o[2] + ' is a risk, though it keeps to every limit')
+    }
+    # A record that names a workflow and gives no limits allows nothing.
+    $r3 = Get-Content (Join-Path $repo 'records\runner-isolation.json') -Raw | ConvertFrom-Json
+    $r3.pullRequestTarget.limits = @()
+    $rp3 = Join-Path $scratch 'rec3.json'; $r3 | ConvertTo-Json -Depth 6 | Set-Content $rp3 -Encoding utf8
+    $fp3 = Join-Path $scratch 'f3.json'; Now | ConvertTo-Json -Depth 8 | Set-Content $fp3 -Encoding utf8
+    $o = & $boxPs -NoProfile -ExecutionPolicy Bypass -File $check -Facts $fp3 -Record $rp3 -Workflows $wfT -Strict 2>&1 | Out-String
+    T ($LASTEXITCODE -eq 1 -and $o -match 'RISK  workflow pr-events\.yml pull_request_target: [^\n]*the record gives no limits') '  and a record with no limits allows neither of the two'
+
     # ---- the environments counted as main only (#3550) ---------------------
     $g = Facts
     $g.github.environments = @([ordered]@{ name = 'board'; policy = 'custom'; refs = @('branch:main') }, [ordered]@{ name = 'desk'; policy = 'any'; refs = @() })
