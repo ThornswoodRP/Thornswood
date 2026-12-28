@@ -218,6 +218,12 @@ rec = {}
 once([bad, good], rec)
 yes('a refusal on one post is logged and the next still gets its note',
     len(good.sends) == 1 and any('501' in line and '403' in line for line in logged))
+empty, good = Post(503, ['Main'], GOOD), Post(504, ['Main'], GOOD)
+empty.refuse = refusal(discord.NotFound, 404, 10008)
+logged.clear()
+once([empty, good], {})
+yes('a post whose first message was deleted is passed over with no line in the log (#10707)',
+    not empty.sends and len(good.sends) == 1 and not logged)
 once([bad], rec)
 yes('a post that is gone leaves the record', rec == {} and bot._state_read(bot.DIRECT_STATE) == {})
 
