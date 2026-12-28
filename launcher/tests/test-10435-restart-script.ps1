@@ -2,7 +2,7 @@
 # invocation only records the OS start time so there is no restart loop.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests/Launcher-Csc.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')
 $app = Join-Path (Split-Path -Parent $PSScriptRoot) app
 $source = [IO.File]::ReadAllText((Join-Path $app 'ShellOwnGame.cs'))
 $restart = [regex]::Match($source, '(?ms)^        static void RestartLauncher\(\)\s*\{.*?^        \}')
