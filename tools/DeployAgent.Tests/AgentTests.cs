@@ -25,6 +25,10 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<string> Downloaded = new();
     /// <summary>Tags with no published Release.</summary>
     public readonly List<string> BareTags = new();
+    /// <summary>The merge groups the merge queue holds, by their commits;
+    /// null for every queued merge a Deployment names.</summary>
+    public List<string>? QueueHeads { get; set; }
+    public int QueueReads;
     /// <summary>Workflow runs and their approvals (#5181), by run id.</summary>
     public readonly Dictionary<long, JsonObject> Runs = new();
     public readonly Dictionary<long, JsonArray> Approvals = new();
@@ -236,6 +240,17 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             // No list of Releases is served: GitHub's is one page in its own
             // order, so the agent finds the newest of a kind from the tags.
+            if (p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/")
+            {
+                Interlocked.Increment(ref QueueReads);
+                var heads = QueueHeads ?? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var q) ? q : "")
+                    .Where(c => c != "").Distinct().ToList();
+                return Json(HttpStatusCode.OK, new JsonArray(heads.Select((c, i) => (JsonNode)new JsonObject
+                {
+                    ["ref"] = $"refs/heads/gh-readonly-queue/main/pr-{i + 1}-{c}",
+                    ["object"] = new JsonObject { ["sha"] = c, ["type"] = "commit" },
+                }).ToArray()).ToJsonString());
+            }
             const string mr = "/repos/O/R/git/matching-refs/tags/";
             if (p.StartsWith(mr))
             {

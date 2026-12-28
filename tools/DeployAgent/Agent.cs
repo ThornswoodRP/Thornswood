@@ -903,8 +903,12 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// content put main's build behind every queued merge's asked before it,
     /// and on a busy evening no release got its content. Each ask for a
     /// queued merge or a hotfix is its own, since each merge group and each
-    /// hotfix (#9810) waits on its own commit's build. The oldest ask left
-    /// unanswered is applied, one a pass.</summary>
+    /// hotfix (#9810) waits on its own commit's build. An ask for a queued
+    /// merge the queue no longer holds is answered in the same pass, unbuilt:
+    /// its merge group is gone and nobody waits on it, and answering one a
+    /// pass made each cost the agent's whole wait between passes (#10713: five
+    /// such asks took 8:59 to 9:04 AM on 28 Dec while a release waited). The
+    /// oldest ask left unanswered is applied, one a pass.</summary>
     async Task PassContent(string env, CancellationToken ct)
     {
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 100, ct);
@@ -925,6 +929,20 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
             open.Remove(d);
             contentAnswered[d.Id] = true;
+        }
+        if (open.Count == 0) return;
+        var gone = open.Where(d => ContentBuild.QueuedCommit(d.Payload) != "").ToList();
+        if (gone.Count > 0)
+        {
+            var heads = await gh.QueueHeads(ct);
+            foreach (var d in gone.Where(d => !heads.Contains(ContentBuild.QueuedCommit(d.Payload))))
+            {
+                var c = ContentBuild.QueuedCommit(d.Payload);
+                await gh.SetStatus(d.Id, "inactive", $"not built: the merge queue no longer holds {Short(c)}, so its merge group waits on nothing", "", ct);
+                log($"{env}: deployment {d.Id} asks for the queued merge {Short(c)}, which the merge queue no longer holds; marked inactive, unbuilt");
+                open.Remove(d);
+                contentAnswered[d.Id] = true;
+            }
         }
         if (open.Count == 0) return;
         var place = newestMain?.Id ?? 0;

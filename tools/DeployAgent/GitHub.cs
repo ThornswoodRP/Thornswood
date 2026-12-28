@@ -240,7 +240,22 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return refs.Select(r => r.Name).Where(n => n.StartsWith("refs/tags/", StringComparison.Ordinal)).Select(n => n["refs/tags/".Length..]).ToList();
     }
 
-    sealed class Ref { [JsonPropertyName("ref")] public string Name { get; set; } = ""; }
+    /// <summary>The commits of the merge groups the merge queue holds now:
+    /// the heads of its branches under refs/heads/gh-readonly-queue/main/
+    /// (Contents: read), as the gate reads them (GateRules.ps1).</summary>
+    public async Task<HashSet<string>> QueueHeads(CancellationToken ct)
+    {
+        var refs = await Call<List<Ref>>(HttpMethod.Get, $"{RepoPath}/git/matching-refs/heads/gh-readonly-queue/main/", null, ct);
+        return refs.Where(r => r.Name.StartsWith("refs/heads/gh-readonly-queue/main/", StringComparison.Ordinal) && r.Object?.Sha is { Length: 40 })
+            .Select(r => r.Object!.Sha).ToHashSet(StringComparer.Ordinal);
+    }
+
+    sealed class Ref
+    {
+        [JsonPropertyName("ref")] public string Name { get; set; } = "";
+        [JsonPropertyName("object")] public RefObject? Object { get; set; }
+    }
+    sealed class RefObject { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
 
     /// <summary>Every draft Release whose tag starts with prefix (#5191: the
     /// content builds). A draft has no tag, so the tag lookup never finds one

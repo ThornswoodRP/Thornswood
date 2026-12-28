@@ -97,6 +97,14 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
     }
 
+    /// <summary>The queued merge's commit a Deployment to Content asks for,
+    /// or "" for any other ask and for a payload that does not read.</summary>
+    public static string QueuedCommit(JsonElement payload)
+    {
+        try { return Payload(payload).Queued; }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { return ""; }
+    }
+
     /// <summary>The key and the server a Deployment to Content asks for, and
     /// the queued merge's or the hotfix's commit when it asks for one (both ""
     /// for main's).</summary>

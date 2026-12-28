@@ -615,6 +615,11 @@ one drops it from the queue.
   queue's `gh-readonly-queue/main/` branches on GitHub. It lays the commit
   out in a worktree of the gate's checkout and runs main's own scripts over
   it, never the commit's.
+- An ask for a commit the queue no longer holds is never sent to the gate.
+  Each pass the agent reads the queue's branches once, when an unanswered
+  queued ask is left, and marks every such ask inactive at once, unbuilt
+  (#10713): answered one a pass, five of them cost five minutes while a
+  release waited.
 - Every tool of the commit, and Make-LastPlugin.py before each one, runs on
   the box as its limited account, never as its administrator: a one-shot
   task as `NT AUTHORITY\LOCAL SERVICE`, limited, with a SID of its own
