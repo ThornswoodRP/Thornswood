@@ -8,9 +8,12 @@
   THE BUILDING. The embassy roll names a warehouse in Solitude
   ("The Empire wanted the province and got a warehouse. This is that
   warehouse") and names none. EMBASSY_BUILDING is the answer suggested on
-  #1390, the Abandoned Warehouse: the one warehouse in Solitude that is
-  neither a shop nor a Free Skyrim Trading Company warehouse.
-  If Patrick names another building, that one line changes. The property block uses ordinary saved ownership there (#7071); the embassy
+  #1390, the Abandoned Warehouse, came from The Great City of Solitude,
+  which left the collection on 20 December 2026 (#9569), and Skyrim's own
+  Solitude has no free warehouse. Patrick, 23 December 2026, on his page
+  (q-9569-embassy-building, A): Proudspire Manor, the one house inside
+  Solitude's walls nobody lives in, claimed like any other house. The
+  property block uses ordinary saved ownership there (#7071); the embassy
   identity does not manufacture a claim after a reset. It is not a hold:
   nothing here makes a box, a board, a ledger or a mint, and Solitude's box
   and board stay Haafingar's.
@@ -62,8 +65,8 @@
   var ROLL_MOST = 20;     // embassy.md: 20 persons in service, no more
   var ARMED_MOST = 6;     // embassy.md: of those, 6 may be marked armed
 
-  // The Abandoned Warehouse in Solitude, the answer suggested on #1390.
-  var EMBASSY_BUILDING = 'e48e:The Great City of Solitude.esp';
+  // Proudspire Manor in Solitude, Patrick's page answer of 23 December 2026.
+  var EMBASSY_BUILDING = '16a06:Skyrim.esm';
 
   var ROLL_NAME = { embassy: 'the embassy roll', remnant: 'the Thalmor remnant roll' };
 
