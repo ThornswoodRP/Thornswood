@@ -42,7 +42,7 @@ E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
 names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
-gold its chests hold and how soon they fill again. It says how many other
+gold its chests hold. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
 named. Enter goes in through that door. Turn back, or Escape, leaves the
 door shut.
@@ -83,16 +83,44 @@ other door, with no panel.
 - It rests for half an hour at least, and then until its turn comes and
   nobody is inside. Then its enemies are back where they stood, and its
   chests are full, ready to pay again.
+- Nothing comes back before that (Patrick, 27 December 2026). While a
+  dungeon is open, what was killed in it stays dead and a chest pays once,
+  however long somebody stays inside.
 - Guild work that names a resting dungeon can be taken all the same. It
   says the place is quiet now, has no last day, and waits for its turn.
 
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one
 that was cleared stays as it was left. A place where nothing fights is a
-plain cave always. A dungeon an admin built and turned on keeps its own
+plain cave always. When the server starts, a resting place is looked over
+once, so what a release added to it rests with the others. A dungeon an
+admin built and turned on keeps its own
 cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
-Esc menu under Staff, Content, Dungeons.
+Esc menu under Staff, Content, Dungeons, the built ones too.
+
+An admin may close or open any of them there, built or not (Patrick,
+27 December 2026). It happens at once, whoever is inside: what fights is gone
+or back, and nobody is moved.
+
+- **Close Now** puts one to rest. A built one goes on its own cooldown, and a
+  reward nobody has taken yet goes with it.
+- **Open Now** opens one. For an hour no turn closes it to get back to 30.
+- **Shut Down** closes one until an admin opens that one again. No clock, no
+  turn, no Open All and no restart opens it. Another dungeon of its hold has
+  its place among the 30, and no guild work or rumour sends anybody there.
+  Work somebody already holds there waits. A Legend that is shut down gives
+  its place among the ten to the next in the line. Opened again, either is
+  open beside the others.
+- **Close All** closes every one, and none opens for half an hour. Then the
+  turns go on. A built one opens again after its own cooldown.
+- **Open All** opens every one that is not shut down, over the 30. After an
+  hour the turns bring it back to 30, a few at a time.
+- **Shut Down All** shuts every dungeon there is, and any that is built or
+  added while it is on. It holds over a restart. **Open Now** still opens one
+  of them. **Reopen All** ends it: the turns open 30 again within minutes, and
+  a built one after its own cooldown. One that was shut down by itself stays
+  shut.
 
 ## A pick of tiers
 
@@ -183,13 +211,11 @@ then moves on (Patrick, 6 and 10 December 2026, #8103). It counts per
 character, because a second character needs the same start the first
 one did.
 
-A run is a visit to one tier 1 place that pays. The first take from a
-chest there starts it. Every take from a chest or body in that place keeps
-it going until 30 minutes pass with nothing paying you there. Inside a run
-each chest pays you from one filling only, so waiting for a chest to fill
-again is not more of the same run. A chest in another tier 1 place starts another run. Once your three are used, a tier 1 chest
-or body pays you nothing and says so, and stays as it was for whoever
-comes next. Tier 2 and up pay as before.
+A run is one opening of one tier 1 place that pays you. The first take
+from a chest there starts it, and it goes on until that dungeon rests, so
+walking out and back in is the same run. A chest in another tier 1 place
+starts another run. Once your three are used, a tier 1 chest or body pays
+you nothing and says so, and stays as it was for whoever comes next. Tier 2 and up pay as before.
 
 The door panel of a tier 1 place says how many runs you have left,
 whether your run there is still going, or that they are used. You can
@@ -233,8 +259,8 @@ traders'.
 A container pays by the room it belongs to: the room of the person who
 opens it, save a place's chest that Skyrim stands outside, out in the
 world. Kilkreath's end chest is on the balcony in Tamriel, reached through
-Kilkreath Temple's second door, and pays as the Temple, its tier and its
-rest the Temple's, whoever opens it (#8628). It paid nothing before,
+Kilkreath Temple's second door, and pays as the Temple, its tier the
+Temple's and once each time the Temple opens, whoever opens it (#8628). It paid nothing before,
 because Tamriel has no tier. Another chest of the same kind out in the
 world still pays nothing.
 
@@ -245,19 +271,19 @@ person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.
 
 Pinewatch's cabin has one cupboard that pays five gold and a loaf of
-bread after the cabin bandit falls. The cupboard shares the usual reward
-cooldown with everyone who opens it.
+bread after the cabin bandit falls, once each time Pinewatch opens,
+whoever opens it.
 
 Opening a container shows what it holds as a list to take from: the
 gold, then each thing, each with its own Take, and Take all (Patrick, 13
 December 2026, #8989). What one person leaves stays in it for the next
-person until the place has rested. The pile is rolled the first time the
-container is opened after its rest, and kept on the server, not in the
-container; Skyrim's own container window does not open. Once the place
-has rested, the next person to open it gets a new pile, and whatever was
-left of the old one is gone. The rest is the population rest for that
-tier. A chest with nothing left in it says it is empty for now and how
-many minutes are left before it fills again (#8606). The end chest's
+person until the place rests. The pile is rolled the first time the
+container is opened after the place opened, and kept on the server, not in
+the container; Skyrim's own container window does not open. When the place
+opens again, the next person to open it gets a new pile, and whatever was
+left of the old one is gone. A chest has no time of its own. One with
+nothing left in it says it is empty and that it fills again the next time
+the dungeon opens (#8606). The end chest's
 list is headed End chest, and a take from it says it came from the end
 chest of the dungeon, so that it is never mistaken for an ordinary chest
 near it.
@@ -294,25 +320,25 @@ chest keeps the 100 to 250 gold tier 5 had before.
   urn or an ordinary chest (#8613). The tables keep the equipment for the
   final chest. A tier 5 end chest rolls the burial piece a second time.
 
-| Tier | Rest | Tome | Exclusive | Tomes |
-| --- | --- | --- | --- | --- |
-| 1 | 30 minutes | None | 5 in 100 | None |
-| 2 | 45 minutes | None | 9 in 100 | None |
-| 3 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
-| 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
-| 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
+| Tier | Tome | Exclusive | Tomes |
+| --- | --- | --- | --- |
+| 1 | None | 5 in 100 | None |
+| 2 | None | 9 in 100 | None |
+| 3 | 8 in 100 | 14 in 100 | novice, rarely master |
+| 4 | 13 in 100 | 22 in 100 | novice or master |
+| 5 | 20 in 100 | 30 in 100 | novice or master, half each |
 
 Only the end chest rolls for a tome and a dungeon exclusive, at its
 tier's chances, and it awards a dungeon exclusive if its rolls produce
 neither, which already gives tier 4 more than the designer's 1
-in 5 chance of a rare piece. An end chest uses the dungeon's own rest
-timer, just like every other chest there.
+in 5 chance of a rare piece. An end chest pays once each time the dungeon
+opens, just like every other chest there.
 
 From tier 2 up, the boss chest is the end chest, and it stays shut
 until the boss of its room is beaten. Whoever opens it is told so, and
-it pays nothing and starts no rest until the boss is down. How the boss
+it pays nothing until the boss is down. How the boss
 is beaten is up to them: by a fight, by stealth or by a trap. The boss
-comes back on its own return time, and once the chest has refilled it
+and the chest both come back when the dungeon opens again, and the chest
 waits for the boss again. The boss is the actor Skyrim marks as the
 place's boss, and the population cap never cuts it. A boss the world
 does not hold, such as one a quest would have switched on, does not
@@ -409,10 +435,13 @@ added to the table later waits its turn.
 - **Open.** Its door offers tier 5 as any other tier.
 - **Waiting.** Its door says its way in is sealed, and has no Enter. A
   death there clears nothing.
+- **Shut down.** Staff closed it for now, so the next in the line opens. It
+  is open again when they open it, beside the ten, and the next clear then
+  opens none in its place.
 - **Cleared.** It stays cleared, a restart too. Nothing that fights
-  stands up again in its tier 5 rooms, and a chest there that paid after
-  the clear does not fill again, so its champions still find what it
-  held, once. Its door still lets people in, and says when it was
+  stands up again in its tier 5 rooms, and its chests do not fill again.
+  One nobody had opened still pays, so its champions find what it held,
+  once. Its door still lets people in, and says when it was
   cleared.
 
 When a Legend is cleared or opens, everybody in the world is told.
@@ -710,26 +739,28 @@ In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
 5), a frost or lightning rune waits where Skyrim put one in the original
 room (#10158). Each game draws the mark only when the room has loaded.
 The server checks how close people are and sets off one blast for the group
-at the feet of the first person within 150 units. Each copy keeps the time
-in the dungeon rewards file, under entries.runes, and uses the rest below.
+at the feet of the first person within 150 units. It is set again when the
+dungeon opens again. The dungeon rewards file keeps which went off, under
+entries.runes.
 The original rooms keep Skyrim's own traps.
 
-A trap that is used up comes back when its room has rested (#8918). An oil
+A trap that is used up comes back by itself after some minutes (#8918). An oil
 pool burns down and goes out, and a hanging oil lamp an arrow brings down is
 gone. The server keeps them that way for everybody (#8582), so without this
 the first group through Bleak Falls Barrow would use its traps up for
 everybody after them, for good.
 
-The rest starts when the trap is set off, and it is the same rest the room's
-chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
-90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
-When the rest has passed, the pool or the lamp is whole again where Skyrim
-placed it, everybody near sees it come back, and its game script is told it
-was reset, as Skyrim tells it when a room resets. A restart does not shorten
-or lengthen the rest: the time it comes back is saved with it.
+The time starts when the trap is set off: 30 minutes in tier 1, 45 in tier
+2, 60 in tier 3, 90 in tier 4 and 120 in tier 5, and tier 1's in a room with
+no tier. It is the one thing in a dungeon with minutes of its own, because
+the engine mends a broken thing by time and not yet as its dungeon opens.
+Then the pool or the lamp is whole again where Skyrim placed it, everybody
+near sees it come back, and its game script is told it was reset, as Skyrim
+tells it when a room resets. A restart does not shorten or lengthen the
+time: it is saved with it.
 
-Anything else the game breaks the same way comes back by the same rest, such
-as a web somebody cut.
+Anything else the game breaks the same way comes back the same way, such as
+a web somebody cut.
 
 ## Werewolves
 

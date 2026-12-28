@@ -233,8 +233,10 @@ function build(src) {
     once the map is kept, because it reads this job when the job has ended.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
-  const map = fold('map', "needs.pick.outputs.trace == 'true' && needs.gate.result == 'success'",
-    "    needs: [pick, gate]\n    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && needs.gate.result == 'success' }}\n");
+  // Either platform's shares may be none, and their job skipped (#8975).
+  const traced = "needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped')";
+  const map = fold('map', traced,
+    "    needs: [pick, gate, gate-linux]\n    # Either platform's shares may be none, and their job skipped.\n    if: ${{ !cancelled() && " + traced + ' }}\n');
   const report = fold('report', "!cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped')",
     "    needs: [pick, gate, gate-linux]\n    if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}\n");
   body = body.replace(/\n*$/, '\n') + [
@@ -357,7 +359,9 @@ function build(src) {
     '',
   ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
-  if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
+  // A job's own condition, four spaces in. A step may use it: its job is
+  // running already, so it holds no runner back (#10477).
+  if (/^    if:.*always\(\)/m.test(code(body))) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =
     '# GENERATED from build.yml by scripts/dev/Build-PrWorkflow.js. Do not edit:\n' +
     '# change build.yml and run  node scripts/dev/Build-PrWorkflow.js\n' +

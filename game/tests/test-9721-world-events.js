@@ -5,7 +5,9 @@
 // Main and on Dev. While one is on its groups stand and what it locks cannot
 // be claimed; switched off, its members are taken out of the world and the
 // locks lift. A member killed stays gone until the event is switched off and
-// on again (game/gamemode/world-events.ts says how).
+// on again (game/gamemode/world-events.ts says how). #9737: the last member of
+// a run falling is a story beat, and the block asks the world stage to
+// propose the next war stage for staff to confirm; switching off asks nothing.
 //
 // Read only. Runs the real policy section and the real world events block
 // against stand-ins for the engine, the disk and the runtime, and reads the
@@ -334,6 +336,40 @@ const DOC = {
   yes('K10 a state file that will not read: nothing stood up, nothing locked, no switch, and the view says why',
       r.made.length === 0 && r.api.setOn(0, 'uprising', true) === false && r.api.claimRefusal('shack-1') === null &&
       /would not read/.test(r.api.view().error) && files[STATE] === '{not json');
+}
+
+// #9737: a run people cleared is a story beat, and the server proposes the next war stage.
+{
+  const files = withFile(DOC);
+  const s = server(files);
+  const beats = [];
+  s.ctx.__thornswoodWorldStage = { suggestAfter: b => { beats.push(b); return { ok: true }; } };
+  s.start();
+  const api = () => s.ctx.__thornswoodWorldEvents;
+  api().setOn(0, 'uprising', true);
+  const ids = Object.values(JSON.parse(files[STATE]).slots).map(h => parseInt(h, 16));
+  const fall = id => { s.mp.props.get(id).isDead = true; return api().memberFallen(id); };
+  fall(ids[0]); fall(ids[1]);
+  yes('C1 two of three fallen is not the end of it: nothing is proposed', ids.length === 3 && beats.length === 0);
+  fall(ids[2]);
+  yes('C2 the last member falls: the world stage is asked once, saying what people cleared',
+      beats.length === 1 && beats[0] === 'The undead uprising cleared' && s.logs.some(l => /uprising: cleared; the server proposes/.test(l)));
+  const st = JSON.parse(files[STATE]);
+  yes('C3 the event stays on and its dead stay dead: the proposal moves nothing here', st.events.uprising.on === true && st.dead.length === 3);
+  yes('C4 the same member coming back again asks nothing more', (api().memberFallen(ids[2]), beats.length === 1));
+  yes('C5 switching it off is staff\'s own act, not a beat, so it proposes nothing', api().setOn(st.revision, 'uprising', false) === true && beats.length === 1);
+  api().setOn(JSON.parse(files[STATE]).revision, 'uprising', true);
+  const ids2 = Object.values(JSON.parse(files[STATE]).slots).map(h => parseInt(h, 16));
+  ids2.forEach(fall);
+  yes('C6 a new run cleared again is a new beat', beats.length === 2);
+  delete s.ctx.__thornswoodWorldStage;
+  api().setOn(JSON.parse(files[STATE]).revision, 'uprising', false);
+  api().setOn(JSON.parse(files[STATE]).revision, 'uprising', true);
+  Object.values(JSON.parse(files[STATE]).slots).map(h => parseInt(h, 16)).forEach(fall);
+  yes('C7 with no world stage loaded the log says nothing was proposed', s.logs.some(l => /cleared, and the world stage is not loaded/.test(l)));
+  const code = BLOCK.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  yes('C8 the events block never moves or proposes a stage itself: it only asks suggestAfter',
+      !/setWorldStage|proposeWorldStage|confirmWorldStage/.test(code) && /suggestAfter\(/.test(code));
 }
 
 console.log(fail ? 'FAIL ' + fail + ' of ' + (pass + fail) : 'PASS all ' + pass);

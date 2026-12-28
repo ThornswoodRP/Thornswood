@@ -1604,6 +1604,7 @@ async function handle(req, res) {
       news: (feed.news || []).slice(0, 60).map((n) => ({
         date: n.date, title: n.title, body: n.body || '',
         details: asList(n.details), files: asList(n.files).length,
+        groups: (Array.isArray(n.groups) ? n.groups : []).map((g) => ({ area: String(g.area || ''), details: asList(g.details) })),
         images: (Array.isArray(n.images) ? n.images : []).filter(newsPictures.valid)
       }))
     });

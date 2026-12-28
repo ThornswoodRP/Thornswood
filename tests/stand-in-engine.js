@@ -68,7 +68,8 @@ const ENGINE = {
   getLoadedFormCount: none,
   getLocalizedString: asGiven,
   getPrometheusMetrics: noText,
-  getRealmClock: function () { return { realMs: Date.now(), gameMs: Date.now(), rate: 1 }; },
+  // one reading of the clock for both, as the engine takes it
+  getRealmClock: function () { const now = Date.now(); return { realMs: now, gameMs: now, rate: 1 }; },
   getServerSettings: function () { return {}; },
   getUnreadableChangeForms: empty,
   on: nothing,
@@ -94,7 +95,9 @@ const ENGINE = {
   kick: nothing,
   sendCustomPacket: nothing,
   setKnownNames: nothing,
+  setMemberRobes: nothing,
   setNamesKnownOnly: nothing,
+  setOwnRobes: nothing,
 
   // what is sent, kept to be read
   clearPacketHistory: nothing,
@@ -159,6 +162,8 @@ const ENGINE = {
   playNpcIdle: nothing,
   prepareNpcLoad: none,
   serverNpcAttack: no,
+  // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
+  serverNpcShoot: function () { return 0; },
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,

@@ -1,7 +1,7 @@
 // test-1633-help-panel.js
 //
-// The help in the game is a page of the Esc menu, and nothing tells people
-// to type a command (#1633).
+// The help in the game is a page of the Esc menu, and it names no command
+// but the ones that stay (#1633).
 //
 // Patrick, 4 October: "no more commands for things [people] do, only for dev
 // and staff commands; everything else takes buttons and GUI". /help was a
@@ -10,7 +10,9 @@
 // launcher's Controls page (on Settings in the game since #3126), and a Help
 // button on the P panel. And later the same day: /stuck, /helpme and /report stay commands (#1682), and
 // so do the ways of saying a line, /me, /do, /w, /s, /y and /ooc, and /roll
-// (#1639). Those are what the help names, and nothing else.
+// (#1639). On 23 December he asked for a full /help (#10369), which
+// game/tests/test-help.js holds. Those are what the help
+// names, and nothing else.
 //
 // What is held here, each half run where it can be:
 //
@@ -25,7 +27,7 @@
 //      names is one that stays.
 //   D. HELP ON THE P PANEL: it opens the help and puts itself down.
 //   E. THE SERVER. The list named to everybody is exactly the commands that
-//      stay; /help and a word nobody has say where the panel is; /where
+//      stay; a word nobody has is told /help lists theirs; /where
 //      answers dev and testers only.
 //   F. THE PAGES THAT SAY SO: the site's help (the launcher's Help page
 //      until #3146 cut it), Thornswood.ini, and
@@ -77,9 +79,10 @@ function arrayOf(name) {
   try { return m ? new Function('return ' + m[1])() : null; } catch (e) { return null; }
 }
 
-// The commands that stay, as Patrick decided them on 4 October, and /needs,
-// the needs bars as text, on 11 October (#2267).
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
+// The commands that stay, as Patrick decided them on 4 October, /needs, the
+// needs bars as text, on 11 October (#2267), and /help on 23 December, with
+// the newer ones it was to list (#10369).
+const STAY = ['/help', '/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/f', '/b', '/roll', '/needs', '/dungeons'];
 const PLAYER_WORDS = arrayOf('PLAYER_WORDS') || [];
 const WORDS = arrayOf('WORDS') || [];
 
@@ -278,7 +281,6 @@ attempt('C', function () {
   const unnamed = STAY.filter(function (w) { return named.indexOf(w) === -1; });
   yes('C4 and it names every one of them' + (unnamed.length ? ' (not: ' + unnamed.join(', ') + ')' : ''),
       unnamed.length === 0);
-  yes('C4 nobody is told to type /help', !/\/help\b(?!me)/.test(allText));
   yes('C5 the words: no em dash, and never the word the house rules forbid',
       allText.indexOf(String.fromCharCode(0x2014)) === -1 && !/\bplayers?\b/i.test(page));
 
@@ -319,8 +321,9 @@ attempt('C', function () {
       help.isOpen() && root.className === 'on esc-embedded themed' && /warrior's maneuvers/.test(body()) && asked === 0);
   help.close();
   yes('C9 and closing it is closing the menu', asked === 1 && help.isOpen());
-  const css = h.doc.head.querySelectorAll('style').map(function (s) { return s.textContent; }).join('\n');
-  yes('C9 like every panel, no :hover and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
+  // The theme's sheet has the one :hover every menu's buttons share (#10431).
+  const css = h.doc.head.querySelectorAll('style').filter(function (s) { return s.id !== 'ts-theme'; }).map(function (s) { return s.textContent; }).join('\n');
+  yes('C9 like every panel, no :hover of its own and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
 });
 
 // ================================================== D. Help on the panels
@@ -348,43 +351,15 @@ attempt('E', function () {
   const sorted = function (a) { return a.slice().sort().join(' '); };
   yes('E1 the list named to everybody is exactly the commands that stay (' + PLAYER_WORDS.join(' ') + ')',
       sorted(PLAYER_WORDS) === sorted(STAY));
-  yes('E1 /help, /where and /merchant are out of it, and still answered',
-      ['/help', '/where', '/merchant'].every(function (w) { return PLAYER_WORDS.indexOf(w) === -1 && WORDS.indexOf(w) !== -1; }));
+  yes('E1 /where and /merchant are out of it, and still answered',
+      ['/where', '/merchant'].every(function (w) { return PLAYER_WORDS.indexOf(w) === -1 && WORDS.indexOf(w) !== -1; }));
   yes('E1 the help panel names every word on the list', allText.length > 0 &&
       PLAYER_WORDS.every(function (w) { return allText.indexOf(w + ' ') !== -1 || allText.indexOf(w + ',') !== -1; }));
 
-  const helpLine = liftFrom(gm, 'function helpLine(profileId) {', '  ');
-  const helpBranch = between(gm, "    if (word === '/help' || word === '/commands') {", '\n    // Anything else beginning with a slash');
+  // What /help answers, run whole, is game/tests/test-help.js.
   const fallback = between(gm, "    toProfile(profileId, 'No command called ' + word", '\n');
-  yes('E2 helpLine, the /help branch and the reply to a word nobody has are in the gamemode',
-      !!helpLine && !!helpBranch && !!fallback);
-  function say(body, word, tester) {
-    const out = [];
-    const tools = { command: (_, name) => out.push(name) };
-    new Function('word', 'parts', 'toProfile', 'isPlaytester', 'roleOf', 'profileId', 'PLAYER_WORDS',
-      'commandTools', 'actorId', 'isAdmin', 'isStaff', 'cmd',
-      helpLine + '\n' + body)(
-      word, [word], function (p, t) { out.push(t); }, function () { return tester; },
-      function () { return 'playtester'; }, 7, PLAYER_WORDS, tools, 8,
-      function () { return false; }, function () { return false; }, {});
-    return out;
-  }
-  const plain = say(helpBranch, '/help', false)[0] || '';
-  yes('E2 /help says where the panel is: "' + plain.slice(0, 70) + '..."', /^Help is in the Esc menu: press Escape, then Help\./.test(plain));
-  const fishes = say(fallback, '/fish', false)[0] || '';
-  yes('E2 a word nobody has gets the same, after saying so', fishes === 'No command called /fish. ' + plain);
-  const said = (plain.match(/\/[a-z]+/g) || []);
-  yes('E2 and neither names a command to a person beyond the list',
-      said.length > 0 && said.every(function (w) { return PLAYER_WORDS.indexOf(w) !== -1; }));
-  const testerLines = say(helpBranch, '/help', true);
-  const tester = testerLines[0] || '';
-  yes('E2 a tester is told /tp, /give, /spawn and /where as well', /\/tp <place>/.test(tester) &&
-      /\/give and \/spawn/.test(tester) && /\/where says where you stand/.test(tester));
-  yes('E2 a tester also gets the command catalog', testerLines[1] === '/testhelp');
-  const lits = (gm.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').match(/'[^'\n]*\/help(?!me|-me)[^'\n]*'/g) || [])
-    .filter(function (l, i, all) { return all.indexOf(l) === i && l !== "'/help'"; });
-  yes('E3 no line in the gamemode tells anybody to type /help' + (lits.length ? ' (' + lits.join(', ') + ')' : ''),
-      lits.length === 0);
+  yes('E2 a word nobody has is said to be one, and /help lists theirs',
+      fallback === "    toProfile(profileId, 'No command called ' + word + '. /help lists yours.');");
 
   // /where: a dev's and a tester's tool, refused to everybody else.
   const where = between(gm, "    if (word === '/where') {", "\n    /*\n      Staff: /kick");
@@ -430,10 +405,11 @@ attempt('F', function () {
   const other = named.filter(function (w) { return STAY.indexOf(w) === -1; });
   yes('F1 the site help\'s keys, talking and staff sections name no command but the ones that stay' +
       (other.length ? ' (not: ' + other.join(', ') + ')' : ''), named.length >= 5 && other.length === 0);
-  yes('F1 and send people to Help in the Esc menu, not to /help',
-      /\*\*Escape\*\*, then Help, is the help in the game/.test(chat) && !/\/help\b(?!me)/.test(chat) && !/\bF7\b/.test(helpMd));
-  yes('F2 Thornswood.ini says what is still typed after /, and that the rest is staff\'s and dev\'s', /^; \/ooc\), \/roll, \/needs for the needs bars as text, and staff and dev$/m.test(ini) &&
-      /^; commands\. The game's skill tree/m.test(ini));
+  yes('F1 and send people to Help in the Esc menu for the rest',
+      /\*\*Escape\*\*, then Help, is the help in the game/.test(chat) && !/\bF7\b/.test(helpMd));
+  yes('F2 Thornswood.ini says / lists the commands you can type, and names none itself',
+      /^; Opens the chat with a slash already typed, and lists the commands you can$/m.test(ini) &&
+      /^; type\. The game's skill tree/m.test(ini) && !/^;.*\/(stuck|helpme|ooc)\b/m.test(ini));
 
   // docs/systems/commands.md, row by row: a row says "The list" where
   // people are told exactly when it stays a command.
@@ -450,10 +426,9 @@ attempt('F', function () {
   const missing = STAY.filter(function (w) { return words.indexOf('`' + w) === -1; });
   yes('F3 and between them they name every word on the list' + (missing.length ? ' (not: ' + missing.join(', ') + ')' : ''),
       missing.length === 0);
-  yes('F3 /where is with the testers\' commands now, and /help says where the panel is',
+  yes('F3 /where is with the testers\' commands now',
       !rows.some(function (r) { return /^\| `\/where`/.test(r[0]); }) &&
-      /^\| `\/where` \| Testers and dev/m.test(commandsMd) &&
-      rows.some(function (r) { return /^\| `\/help`, `\/commands`/.test(r[0]) && /^Nowhere\./.test(r[4]); }));
+      /^\| `\/where` \| Testers and dev/m.test(commandsMd));
 });
 
 console.log('');

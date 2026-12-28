@@ -20,5 +20,20 @@
     "about": "Environments whose deployment branch policy lets only main use them (Settings, Environments). A job in one of these runs only main's code (#3550), and scripts/vps/Check-RunnerIsolation.ps1 -Collect reads each one's policy from GitHub and says so when it lets in any other ref. Until #4033 the check also counted such a job as held to main on the signing runner; no runner of the box signs since #4013.",
     "names": ["board", "desk"]
   },
+  "pullRequestTarget": {
+    "about": "The only workflows that may run on pull_request_target, which starts main's copy of a workflow for anybody's pull request, and the limits each one keeps to (Patrick's answers are in docs/DECIDED.md, #9630 and #5111). This is the one statement of them: scripts/vps/Check-RunnerIsolation.ps1 and tests/test-1306-pr-workflow.js both read it. event finds a workflow that names the event outside a comment. Each limit is broken when its must pattern is not in the file or its never pattern is. Every pattern is read by .NET and by JavaScript, over the whole file with plain line ends, ignoring case, with ^ and $ at each line.",
+    "names": ["pr-events.yml", "pr-dropped.yml"],
+    "event": "^(?! *#)[^\\n]*\\bpull_request_target\\b",
+    "limits": [
+      { "what": "runs on no other event", "must": "^on:\\n  pull_request_target:\\n(?:(?: {4}[^\\n]*| {0,3}#[^\\n]*)?\\n)*(?=[^\\s#])" },
+      { "what": "has no permission", "must": "^permissions: *\\{\\} *$", "never": "^(?! *#)(?:[^\\n]+\\bpermissions\\b|permissions:(?! *\\{\\} *$))" },
+      { "what": "has no checkout", "never": "^(?! *#)[^\\n]*checkout" },
+      { "what": "runs no action", "never": "^(?! *#)[^\\n]*\\buses\\b" },
+      { "what": "names no secret", "never": "^(?! *#)[^\\n]*\\bsecrets\\b" },
+      { "what": "names no token", "never": "^(?! *#)[^\\n]*(?:token|\\bgithub *(?:\\[|\\)|\\}\\}))" },
+      { "what": "names no environment", "never": "^(?! *#)[^\\n]*\\benvironment\\b" },
+      { "what": "pastes nothing of the event into a script", "never": "^( *)(?:- +)?['\"]?run['\"]? *:(?:[^\\n]|\\n(?=\\n|\\1 ))*?\\$\\{\\{|^(?! *#)[^\\n]*[{,] *['\"]?run['\"]? *:" }
+    ]
+  },
   "intentional": []
 }

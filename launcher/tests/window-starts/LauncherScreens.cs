@@ -62,7 +62,7 @@ namespace Thornswood.Tests
             SetText("TxtNowPlaying", "Now playing: Thornswood theme · 0:12");
             shell.GetMethod("WireDisplay", Static).Invoke(null, null);
             FillDisplay(shell, "Borderless");
-            SetText("TxtUpdateState", "Up to date, 1.3.220");
+            SetText("TxtUpdateState", "Up to date with Main, 1.3.220");
             void Fact(string rows, string label, string value, bool path) =>
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);
@@ -73,7 +73,7 @@ namespace Thornswood.Tests
             Fact("DevBuildRows", "Copy", "Old copy, no longer updates", false);
             w.FindControl<CheckBox>("ChkVSync").IsChecked = true;
             DiagScreens.Populate(w, shell, false);
-            var news = new NewsItem[] { new NewsItem { date = "12-18-2026", title = "The fixes from our latest playtest", body = "Character creation, travel and game stability.", details = new[] { "Improved character appearance", "Fixed several dungeon encounters" } }, new NewsItem { date = "12-16-2026", title = "An update to the world", body = "The latest changes to the holds and their services." } };
+            var news = new NewsItem[] { new NewsItem { date = "12-18-2026", title = "Dungeons and characters", groups = new[] { new NewsGroup { Area = "Dungeons", Details = new[] { "The road camp no longer takes places away from the bandits inside the cave." } }, new NewsGroup { Area = "Characters", Details = new[] { "Pick Dance once on the wheel. It repeats until you move.", "Your hands stay bound when you speak in cuffs." } } } }, new NewsItem { date = "12-16-2026", title = "An update to the world", body = "The latest changes to the holds and their services." } };
             shell.GetMethod("DrawNews", Static)?.Invoke(null, new object[] { news, false, DateTime.MinValue });
             w.FindControl<Button>("BtnServerMain").Tag = "on";
             w.FindControl<Control>("RadioServerMain").IsVisible = true;

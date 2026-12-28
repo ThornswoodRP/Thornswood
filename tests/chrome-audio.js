@@ -79,7 +79,7 @@ async function evaluate(exe, expression, ms, seen) {
   fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
     '--no-default-browser-check', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0',
-    '--user-data-dir=' + dir, 'about:blank'],
+    '--user-data-dir=' + dir, '--no-startup-window'],
   { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   let browserWs = '';
@@ -108,9 +108,9 @@ async function evaluate(exe, expression, ms, seen) {
       if (chrome.exitCode !== null) { throw new Error('Chrome stopped (exit ' + chrome.exitCode + '). It said:\n' + said); }
       await sleep(50);
     }
-    const list = await (await fetch('http://' + new URL(browserWs).host + '/json/list')).json();
-    const page = list.find((t) => t.type === 'page');
-    if (!page) { throw new Error('Chrome has no page to run in'); }
+    // Chrome says it listens before it has opened the page it was started
+    // with, so this asks for one of its own and runs in that.
+    const page = await (await fetch('http://' + new URL(browserWs).host + '/json/new?about:blank', { method: 'PUT' })).json();
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no DevTools socket')); });
     // One thing waited for at a time: the answer to a call, by its id, or

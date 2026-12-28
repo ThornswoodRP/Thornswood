@@ -1039,6 +1039,29 @@
     return 'The spell stops the bleeding. The wound is still open.';
   }
 
+  /*
+    THE CIRCLE OF MENDING (#10548, rituals.ts) on one person inside it: every
+    disease is gone, every cut and bite is closed and nothing bleeds, and
+    somebody down is back on their feet. A break and a burn heal in their own
+    time, as they do after a healing spell. Answers a line, or ''.
+  */
+  function mend(actorId) {
+    var rec = read(actorId);
+    var did = [];
+    if (rec.ills.length) { rec.ills = []; did.push('cures your sickness'); }
+    var closed = false;
+    rec.wounds.forEach(function (w) {
+      if ((w.k === 'cut' || w.k === 'bite') && !w.closed) { w.closed = true; closed = true; }
+      if (w.bleed) { w.bleed = false; closed = true; }
+    });
+    if (closed) { did.push('closes your wounds'); }
+    if (did.length) { write(actorId, rec); redraw(actorId); }
+    if (standUp(actorId, 'the Circle of Mending')) { did.push('puts you back on your feet'); }
+    if (!did.length) { return ''; }
+    hlog(actorId.toString(16), 'was in the Circle of Mending:', did.join(', '));
+    return 'The Circle of Mending ' + (did.length > 1 ? did.slice(0, -1).join(', ') + ' and ' : '') + did[did.length - 1] + '.';
+  }
+
   function spellRank(source) {
     var P = g.__thornswoodProgression;
     var desc = (source && typeof source === 'object') ? String(source.desc || '') : String(source || '');
@@ -2811,7 +2834,7 @@
     stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
-    healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
+    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
     DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
