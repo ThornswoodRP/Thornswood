@@ -20,7 +20,10 @@ $steps=@($ast.ParamBlock.Parameters | Where-Object {$_.Name.VariablePath.UserPat
 Yes 'the installer takes -Step MoveLauncher' ($steps -ccontains 'MoveLauncher')
 
 # The lines every step after Stage runs, up to and with Verify's, as written.
-# exit would end this harness, so it is return here.
+# exit would end this harness, so it is return here. A Windows checkout ends
+# each line with a carriage return, which $ does not match past, so the
+# pattern takes it too: without it the real exit ended this harness after its
+# second check on the Windows gate, green (#10531).
 $lines=@($ast.EndBlock.Statements)
 $from=-1;$to=-1
 for($i=0;$i -lt $lines.Count;$i++){
@@ -29,7 +32,7 @@ for($i=0;$i -lt $lines.Count;$i++){
 }
 if($from -lt 0 -or $to -le $from){throw 'The shared checks and Verify were not found in Install-PionRelay.ps1.'}
 $body=($lines[$from..$to] | ForEach-Object {$_.Extent.Text}) -join "`n"
-$run=[scriptblock]::Create(($body -creplace '(?m)^ exit$',' return'))
+$run=[scriptblock]::Create(($body -creplace '(?m)^ exit(?=\r?$)',' return'))
 
 $scratch=Join-Path ([IO.Path]::GetTempPath()) ('tw-10428-'+[guid]::NewGuid().ToString('n'))
 $savedFiles=$env:ProgramFiles
