@@ -13,11 +13,13 @@ $got = [pscustomobject]@{ collection = '7essxf'; game = 'skyrimspecialedition'; 
     @{name='New.esm';master=$true}, @{name='New.esp';master=$false}, @{name='CBBE.esp';master=$false;enabled=$false}, @{name='Unused.esp';master=$false;enabled=$false}
 ) }
 $expected = @($script:CollectionBaseMasters) + @('New.esm', 'CBBE.esp', 'New.esp', 'Thornswood-Last.esp')
+$passed = 0
 function Refuses($label, $reason) {
     $why = ''
     try { $null = Get-PublishedCollectionOrderText $root $want $got 12 } catch { $why = $_.Exception.Message }
     if ($why -notlike "*$reason*") { throw "${label}: expected $reason, got $why" }
     Write-Host "PASS $label"
+    $script:passed++
 }
 try {
     Refuses 'missing server order stops the handoff' 'load-order.json'
@@ -52,6 +54,7 @@ try {
             Remove-Item -LiteralPath $dest
         }
         Write-Host "PASS $label"
+        $script:passed++
     }
     Snapshot 'the draft and the records use their own numbering' $true
     [IO.File]::WriteAllText($json, $raw + ' ')
@@ -92,6 +95,7 @@ try {
         }
     } finally { $env:GITHUB_STEP_SUMMARY = $summary; $env:REVISION = $prior }
     Write-Host 'PASS publication keeps its required artifact before a separately reported board failure'
+    $script:passed++
     # Exercise the two statements that retain the input and no other part
     # of the installer. In particular, there is no network or game folder.
     $Here = Join-Path $repo 'scripts/release'
@@ -150,26 +154,30 @@ try {
         $why = ''; try { & $stages } catch { $why = $_.Exception.Message }
         if ($why -notlike '*Could not keep its records*' -or $script:calls -ne 0 -or (Test-Path $env:GITHUB_OUTPUT)) { throw 'A broken receipt reached publish' }
         Write-Host 'PASS a changed draft never reaches publication'
+        $script:passed++
         [IO.File]::Copy($cj, $copy, $true)
         $resultCode = 1
         $why = ''; try { & $stages } catch { $why = $_.Exception.Message }
         if ($why -notlike '*-Publish 3 stopped*' -or $script:calls -ne 1 -or (Test-Path $env:GITHUB_OUTPUT)) { throw "Failed publish signalled a revision ($why)" }
         Write-Host 'PASS a failed publish leaves no signal'
+        $script:passed++
         $resultCode = 0
         & $stages
         if ($script:calls -ne 2 -or [IO.File]::ReadAllText($env:GITHUB_OUTPUT).Trim() -cne 'published=12') { throw 'Wrong published revision' }
         Write-Host 'PASS only a confirmed publish signals its record revision'
+        $script:passed++
     } finally { $env:GITHUB_OUTPUT = $outputBefore }
     $text = [IO.File]::ReadAllText((Join-Path $Out 'load-order.json'))
     $result = $text | ConvertFrom-Json
     if ($result.collection -ne '7essxf' -or $result.revision -ne 12 -or ($result.loadOrder -join '|') -cne ($expected -join '|')) { throw 'The handoff did not carry the new revision and canonical server order' }
     if ((Get-FileHash -LiteralPath $path).Hash -ne $before) { throw 'The handoff modified its source' }
-    Write-Host 'PASS revision 12 carries the server order, excluding the drop and the unused disabled plugin'
+    Write-Host 'PASS revision 12 carries the server order, excluding the drop and the unused disabled plugin'; $passed++
     # The rebuild consumes records after review, not the Vortex list or artifact directly.
     [IO.File]::WriteAllText($path, $text)
     [IO.File]::WriteAllText((Join-Path $records 'collection.json'), ($got | ConvertTo-Json -Depth 8))
     [IO.File]::WriteAllText((Join-Path $records 'collection-plugins.json'), ('{"version":1,"collection":"7essxf","revision":12,"plugins":[{"name":"Old.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}'))
     $build = Get-ThornswoodContentOrder -Repo $root
     if ($build.Revision -ne 12 -or $build.Moved -or ($build.Names -join '|') -cne ($expected -join '|')) { throw 'The rebuild would use a different order' }
-    Write-Host 'PASS the normal rebuild reader takes the same revision and order'
+    Write-Host 'PASS the normal rebuild reader takes the same revision and order'; $passed++
 } finally { Remove-Item -LiteralPath $root -Recurse -Force }
+Write-Host "$passed passed, 0 failed"
