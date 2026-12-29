@@ -189,7 +189,11 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     $chars = @($out | Where-Object { $_ -like 'CHARS|*' })
     Yes ('the survey counts the 3 characters in characters.json, and only there (' + ($chars -join ' ') + ')') ($chars.Count -eq 1 -and $chars[0] -eq 'CHARS|3')
     $items = @($out | Where-Object { $_ -like 'ITEM|*' })
-    Yes ('the survey lists the 19 things there that would go (' + $items.Count + ')') ($items.Count -eq 19 -and @($out | Where-Object { $_ -like '*|data\*' }).Count -eq 0)
+    $bookPath = Join-Path $Root 'private\written-books'
+    Yes 'the survey counts the written books folder once and finds its single book' (
+        @($items | Where-Object { ($_ -split '\|')[1] -eq $bookPath -and ($_ -split '\|')[3] -eq '1' }).Count -eq 1)
+    Yes ('the survey lists all 20 entries including the books (' + $items.Count + ')') (
+        $items.Count -eq 20 -and @($out | Where-Object { $_ -like '*|data\*' }).Count -eq 0)
 
     # ---- the stop, with a process running from the folder
     $node = (Get-Command node -ErrorAction SilentlyContinue)
@@ -217,7 +221,9 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     # ---- the move
     $stamp = '20261017-010000'
     $out = RunBox (Fill $move $stamp)
-    Yes 'the move says nothing failed, and moves the 19 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 20)
+    Yes 'the move succeeds for every surveyed entry plus the merchant ledger' (
+        @($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and
+        @($out | Where-Object { $_ -like 'moved*' }).Count -eq ($items.Count + 1))
     $P = Join-Path $Root 'private'
     $bookAside = Join-Path $P "written-books-before-$stamp\123456789012.json"
     Yes 'the books go aside with the world that holds them, their words unchanged' (
