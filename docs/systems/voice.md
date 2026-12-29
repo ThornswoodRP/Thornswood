@@ -15,7 +15,9 @@ Invisibility do not change these distances.
 | Yell | 5.3 metres | 30 metres | Amber |
 
 A yell is louder than a whisper at the same spot. Past the far
-number, the level is nothing.
+number, the level is nothing. When forwarding is on, the service sends
+audio only to listeners in the same cell closer than the Gone at distance.
+Captions and speaking marks keep their separate ranges.
 
 ## The mark above the head
 
@@ -137,10 +139,13 @@ does not lift a silence.
 
 The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
-line stays. It is on by default. Staff can disable captions through the service setting. The launcher uses Windows desktop speech recognition with the existing in-game push-to-talk microphone stream.
+line stays. It is on by default. Staff can disable captions through the service setting. The launcher makes the words itself, on
+your PC, from what the microphone takes while you hold the talk key.
+The first time you talk with it on, it downloads what it needs for that,
+about 83 MB, once. It knows English only.
 
 Settings has two switches for it on the Voice page, kept on your
-character. Both switches start on for a new character and your saved choice is retained. If Windows has no desktop recognizer for your installed languages, captions cannot be produced. The game
+character. Both switches start on for a new character and your saved choice is retained. The game
 tells the voice service both each time it connects and whenever you
 press one. Words never go in the chat box.
 
@@ -163,7 +168,7 @@ Staff can tune it without a release:
 `/health` on the voice service shows whether it is on, how many lines
 went out and how many were dropped, and each setting.
 
-Patrick's updated choice makes both caption switches start on. Speech recognition must stay on your PC, captions are never saved, they reach as far as voice, and a Voice or Text mute hides someone's words. The launcher recognizes bounded chunks locally in memory and sends only the resulting text to the voice relay.
+Patrick's updated choice makes both caption switches start on. Speech recognition must stay on your PC, captions are never saved, they reach as far as the speaking mark, and a Voice or Text mute hides someone's words. The launcher makes each phrase into words in memory with whisper.cpp (#7844) and sends only the text to the voice relay.
 
 ## Where this is
 

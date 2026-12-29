@@ -245,7 +245,7 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
     yes('and so does /api/gallery', !!(r.json && r.json.gallery.find((g) => g.name === A && g.srcset === item.srcset)));
     r = await ask('GET', '/gallery', { 'user-agent': 'Googlebot' });
     yes('and the /gallery page as served names it with its sizes',
-        r.body.indexOf('srcset="' + item.srcset.replace(/&/g, '&amp;') + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"') >= 0);
+        r.body.indexOf('srcset="' + item.srcset.replace(/&/g, '&amp;') + '" sizes="(max-width: 38em) calc(100vw - 2.5rem), 23rem"') >= 0);
 
     r = await copy(MEMBER_ID, A, 1600, jpg(1600, 800), 'image/jpeg');
     yes('once it is accepted the sender cannot send a copy (' + r.status + ')', r.status === 403);

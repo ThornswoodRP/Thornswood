@@ -48,9 +48,8 @@ const USAGE = {
 const MARK_METRES = { whisper: 7, local: 30, yell: 85 };
 
 /* Voice turned into words (#2475). A seventieth of a metre is a unit, as in
-   voice-server.js, so a caption reaches as far as the voice it came from:
-   7, 30 or 85 metres by the speaker's mode, the same distances the speaking
-   mark uses. */
+   voice-server.js. Captions use the speaking mark's reach of 7, 30 or
+   85 metres. Audio forwarding stops at the launcher's shorter cutoff. */
 const UNITS_PER_METRE = 70;
 const CAPTION_CHARS = 200;
 
@@ -86,6 +85,29 @@ function headOf(kind, words) {
   let s = String(words || '').replace(/\s+/g, ' ').trim();
   if (kind === 'ooc') s = '((' + ' ' + s + ' ))';
   return cut(s, FLOAT_CHARS);
+}
+
+/* WHAT SOMEBODY OF A WORLD EVENT SAYS (#10494), above their head: all of it,
+   a line at a time, in the same 80 characters. A person's line is cut there
+   because the rest stands in the box beside them. A story's words are longer,
+   and who says them is worth looking at, so the machine that draws them shows
+   the next piece when the one before has been read (thornswood-front.js).
+   Whole sentences stay together while they fit; a longer one breaks between
+   words. */
+function pieces(lines) {
+  const out = [];
+  for (const line of lines) {
+    let held = '';
+    for (const sentence of plainLine(line).split(/(?<=[.!?]) /)) {
+      if (held && held.length + 1 + sentence.length > FLOAT_CHARS) { out.push(held); held = ''; }
+      for (const word of sentence.split(' ')) {
+        if (held && held.length + 1 + word.length > FLOAT_CHARS) { out.push(held); held = ''; }
+        held = held ? held + ' ' + word : word;
+      }
+    }
+    if (held) out.push(held);
+  }
+  return out;
 }
 
 function floatLine(raw) {
@@ -174,14 +196,15 @@ function captionReach(mode) {
   return markMetres(mode) * UNITS_PER_METRE;
 }
 
-function sameCellWithin(a, b, reach) {
+function sameCellWithin(a, b, reach, includeEdge = true) {
   if (!a || !b) return false;
   if (String(a.cell) !== String(b.cell)) return false;
   if (!Array.isArray(a.pos) || !Array.isArray(b.pos)) return false;
   const dx = (Number(a.pos[0]) || 0) - (Number(b.pos[0]) || 0);
   const dy = (Number(a.pos[1]) || 0) - (Number(b.pos[1]) || 0);
   const dz = (Number(a.pos[2]) || 0) - (Number(b.pos[2]) || 0);
-  return dx * dx + dy * dy + dz * dz <= reach * reach;
+  const squared = dx * dx + dy * dy + dz * dz;
+  return includeEdge ? squared <= reach * reach : squared < reach * reach;
 }
 
 function markMetres(mode) {
@@ -209,6 +232,7 @@ module.exports = {
   FLOAT_CHARS: FLOAT_CHARS,
   FLOAT_MS: FLOAT_MS,
   floatLine: floatLine,
+  pieces: pieces,
   plainLine: plainLine,
   headOf: headOf,
   emoteHead: emoteHead,

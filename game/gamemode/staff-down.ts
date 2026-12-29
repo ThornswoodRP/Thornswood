@@ -77,7 +77,7 @@
   }
   function whereOf(actorId) {
     var f = g.__thornswoodPlaceName;
-    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')) || '')) || 'somewhere unknown'; }
     catch (e) { return 'somewhere unknown'; }
   }
   function hurt() {
@@ -104,7 +104,8 @@
       var a = all[i];
       var rec = null;
       try { rec = H.read(a); } catch (e) { rec = null; }
-      if (!rec || !rec.down) { continue; }
+      // A brawl is no question for staff: who is knocked out gets up alone.
+      if (!rec || !rec.down || rec.down.ko) { continue; }
       var pid = profileOf(a);
       if (!pid) { continue; }
       out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),
@@ -149,7 +150,7 @@
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, under Staff in the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -192,7 +193,7 @@
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, under Staff in the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }
@@ -206,9 +207,9 @@
 
     if (verb === 'up') {
       var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
-      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
-      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
+      var stood = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
+      if (!stood) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : ''));
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
       st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;

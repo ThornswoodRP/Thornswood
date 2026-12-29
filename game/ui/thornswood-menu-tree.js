@@ -12,13 +12,6 @@
   var el = K.el;
 
   var tab = 'Body', chosen = '';
-  var LETS = {
-    ride: 'Mount and ride any horse you may use', locks: 'Try any lock with a lockpick', rob: 'Take from somebody\'s pockets',
-    sneak: 'A hit nobody saw coming deals more', dual: 'A weapon in each hand', saddle: 'Swing and shoot while riding',
-    swim: 'No sinking in a full heavy set', bow: 'Two bows ready, swapped at once',
-    fisher_1: 'Fish at a fishing spot', fisher_2: 'Opens Sea Experience', fisher_3: 'A wider zone', fisher_4: 'A quarter more fishing XP',
-    fisher_5: 'Two fish on one catch in four', fisher_6: 'A wider zone still, and a slower fish', fisher_7: 'More chests, and gold on some catches', fisher_8: 'More rare fish, and gold for a perfect catch'
-  };
   /* The perks that wait, by the server's name for each. */
   var CLOCKS = {vitality: 'cheatdeath', capacity: 'archmagesvessel', efficiency: 'fontofmagic', vigor: 'secondwind'};
 
@@ -67,7 +60,7 @@
     var id = CLOCKS[skill.key], clock = id && (S.character.perkClocks || {})[id];
     if (!clock || skill.points < skill.cap) return null;
     if (Number(clock.until) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'ok', 'Running'), K.left(clock.until, ''));
-    if (Number(clock.ready) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'dim', 'Back in'), K.left(clock.ready, 'ready'));
+    if (Number(clock.ready) + (S.ahead || 0) > Date.now()) return K.line(el('span', 'dim', 'Back in'), K.left(clock.ready, 'Ready'));
     if (id !== 'fontofmagic') return el('div', 'ok', 'Ready');
     var use = K.press('Start it', function () { K.pick('perk ' + id); }, 'primary');
     use.disabled = K.picking();
@@ -93,11 +86,11 @@
     }
     does.appendChild(el('div', 'bright strong', p.name)); does.appendChild(el('div', 'dim', p.does));
     if (p.inGame === false) does.appendChild(el('div', 'faint', 'Not in the game yet'));
-    if (lockedBy(skill)) last = K.press('Go to Unlocks', function () { tab = 'Unlocks'; K.draw(true); });
+    if (lockedBy(skill)) last = K.button('Go to Unlocks', function () { tab = 'Unlocks'; K.draw(true); });
     else if (n >= most) last = el('span', 'ok', 'Full');
     else if (!(Number(S.character.points) > 0)) last = K.none('No points to spend');
     else if (skill.open) {
-      last = K.press('Spend a point', function () { K.pick('spend ' + skill.key); }, 'primary');
+      last = K.button('Spend a point', function () { K.pick('spend ' + skill.key); }, 'primary');
       last.disabled = K.picking();
     }
     var gate = K.tables().gates[skill.key];
@@ -129,18 +122,18 @@
     return K.table(['Unlock', 'Lets you', 'Needs', 'Cost', {end: true}], S.character.unlocks.map(function (u) {
       var last;
       if (u.owned) last = el('span', 'ok', 'Unlocked');
-      else if (u.blocked || !u.available) last = el('span', 'faint', u.blocked ? 'needs ' + u.blocked : u.reason || 'Not yet');
+      else if (u.blocked || !u.available) last = el('span', 'faint', u.blocked ? 'Needs ' + u.blocked : K.cap(u.reason || 'Not yet'));
       else {
         last = K.press('Unlock', function () { K.pick('unlock ' + u.id); }, 'primary');
         last.disabled = points < u.cost || K.picking();
       }
-      return [u.name, el('span', 'dim', LETS[u.id] || ''), el('span', 'dim', u.needs.map(nameOfUnlock).join(' and ')), u.given ? el('span', 'ok', 'free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
+      return [u.name, el('span', 'dim', K.cap(u.lets)), el('span', 'dim', u.needs.map(nameOfUnlock).join(' and ')), u.given ? el('span', 'ok', 'Free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
     }));
   }
   function view() {
     var c = S.character, from = c.pointOrigins, count = el('span', 'big count', Number(c.points) || 0);
     var said = ' to spend';
-    if (from && from.ranks !== null) said += ' \u00b7 ' + (from.creation + from.ranks) + ' earned \u00b7 ' + from.creation + ' at creation, ' + from.ranks + ' from ranks';
+    if (from && from.ranks !== null) said += ' \u00b7 ' + (from.creation + from.ranks) + ' earned';
     count.appendChild(el('span', 'dim', said));
     var branches = c.treeBranches, tabs = branches.map(function (b) { return b.name; }).concat(Array.isArray(c.unlocks) ? 'Unlocks' : []);
     if (tabs.indexOf(tab) < 0) tab = tabs[0];
@@ -155,10 +148,10 @@
     '.branch>.bar{min-height:0;margin:0 6px 6px}', '.branch-name{color:var(--bright);font:max(12px,calc(var(--size) + 4px)) var(--head)}',
     '.skill-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:7px 8px;border:1px solid transparent;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}',
     '.skill-row.on{border-color:var(--edge);background:var(--accsoft)}',
-    '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:12px}', '.skill-row.on .perk.dim{color:var(--text)}', '.skill-row.locked{opacity:.75}',
+    '.skill-row>span{min-width:0;overflow-wrap:anywhere}', '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:max(12px,calc(var(--size,15px) - 2px))}', '.skill-row.on .perk.dim{color:var(--text)}', '.skill-row.locked{opacity:.75}',
     '.ring{flex:none;width:40px;height:40px}', '.ring path{fill:none;stroke:rgba(127,127,127,.28);stroke-width:4;stroke-linecap:round}',
-    '.ring path.lit{stroke:var(--branch)}', '.ring text{fill:var(--faint);font:13px var(--head)}', '.ring text.some{fill:var(--bright)}',
-    '.skill-detail{box-sizing:border-box;flex:none;width:280px}', '.skill-detail table{margin:0}', '.strong{font-weight:600}'
+    '.ring path.lit{stroke:var(--branch)}', '.ring text{fill:var(--faint);font:max(12px,calc(var(--size,15px) - 1px)) var(--head)}', '.ring text.some{fill:var(--bright)}',
+    '.skill-detail{box-sizing:border-box;flex:none;width:280px}', '.skill-detail .sheet-name{font:max(14px,calc(var(--size) + 5px)) var(--head)}', '.skill-detail table{margin:0}', '.strong{font-weight:600}'
   ].map(function (r) { return '#' + K.ID + ' ' + r; }).join('\n'));
   K.page({
     name: 'skill tree', views: {'from:tree': view},

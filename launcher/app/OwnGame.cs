@@ -296,7 +296,7 @@ namespace Thornswood
         /// </summary>
         internal static void ReplaceName(string next, string path, bool clearReadOnly)
         {
-            int err = MoveOver(next, path);
+            int err = MoveOver(next, path, out string holders);
             if (err == 0) return;
             if (clearReadOnly && err == 5 && File.Exists(path))
             {
@@ -304,19 +304,33 @@ namespace Thornswood
                 if ((was & FileAttributes.ReadOnly) != 0)
                 {
                     File.SetAttributes(path, was & ~FileAttributes.ReadOnly);
-                    err = MoveOver(next, path);
+                    err = MoveOver(next, path, out holders);
                     if (err == 0) return;
                     File.SetAttributes(path, was);
                 }
             }
+            // The holder can leave between the final log and this error.
+            // Only a refusal without that log (a read-only file) needs a lookup here.
+            if (err == 32 || err == 5) holders ??= RenameHolders(next, path);
+            // Failure.Say reads the HRESULT. Use the rename's error, saved before the holder queries.
+            int hr = unchecked((int)0x80070000) | (err & 0xFFFF);
             throw new IOException(path + " could not be replaced by " + next + ": " +
                                   new System.ComponentModel.Win32Exception(err).Message +
-                                  (err == 32 || err == 5 ? " (" + HeldBy(path) + ")" : ""));
+                                  (holders == null ? "" : " (" + path + " held by " + holders + ")"), hr);
+        }
+
+        // A rename can fail because either file is held. A player who
+        // sends only the final error still needs the owner of the staged
+        // file, even when the destination does not exist yet (#8512).
+        static string RenameHolders(string next, string path)
+        {
+            return HeldBy(path) + "; " + next + " held by " + HeldBy(next);
         }
 
         /// <summary>One MoveFileEx over path, tried again while a lock refuses it. 0, or the last Win32 error.</summary>
-        static int MoveOver(string next, string path)
+        static int MoveOver(string next, string path, out string holders)
         {
+            holders = null;
             System.Diagnostics.Stopwatch held = null;
             for (int tries = 1; ; tries++)
             {
@@ -333,12 +347,13 @@ namespace Thornswood
                 if (held == null)
                 {
                     held = System.Diagnostics.Stopwatch.StartNew();
-                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + HeldBy(path) +
-                                     "; " + next + " held by " + HeldBy(next));
+                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + RenameHolders(next, path));
                 }
                 if (tries >= MoveTries)
                 {
-                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path));
+                    long elapsed = held.ElapsedMilliseconds;
+                    holders = RenameHolders(next, path);
+                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + elapsed + " ms, held by " + holders);
                     return err;
                 }
                 System.Threading.Thread.Sleep(40 * tries);
@@ -1416,10 +1431,16 @@ namespace Thornswood
         ///    after a pack deletes them, and so are the four Futura PT and
         ///    DIN Pro faces under UI that records\ui-gone.json now lists.
         ///    See Foreign, issue #1317.
+        /// 19: keep the collection's two Crash Logger symbol files. Earlier
+        ///    rules recorded their deployment but left them out as logs (#8723).
         ///
         /// Every number from 14 on also gets a line in RuleTouches below.
         /// </summary>
-        const int Rules = 18;
+        const int Rules = 19;
+
+        static readonly string[] CrashLoggerSymbols = {
+            @"Data\SKSE\Plugins\SkyrimSE.pdb", @"Data\SKSE\Plugins\CrashLogger.pdb"
+        };
 
         /// <summary>
         /// What each rule from 14 on can decide differently, as the start of
@@ -1443,6 +1464,7 @@ namespace Thornswood
             { 16, new string[] { "Data\\Platform\\UI\\" } },
             { 17, new string[] { "Data\\Platform\\Images\\", "Data\\Platform\\Fonts\\" } },
             { 18, new string[] { "Data\\Platform\\Fonts\\", "Data\\Platform\\UI\\" } },
+            { 19, CrashLoggerSymbols },
         };
 
         /// <summary>
@@ -1938,11 +1960,12 @@ namespace Thornswood
                 : FirstBuildWrong(cfg, game) ? Downloads(Downgrade.Downloaded(cfg)) : null;
             int byHand = 0;
             List<Found> all = WithPayload(Gather(src, left, pinned, ours, ref byHand));
+            Record initialRec = Staged(src);
 
             long copyBytes = 0, totalBytes = 0;
             foreach (Found f in all)
             {
-                if (SkipOf(f) != null) continue;
+                if (SkipOf(f, initialRec) != null) continue;
                 totalBytes += f.Size;
                 if (CopyOf(f, deployed)) copyBytes += f.Size;
             }
@@ -1960,7 +1983,7 @@ namespace Thornswood
             foreach (Found f in all)
             {
                 PlayProgress.Files(Phase, looked++, all.Count);
-                string skip = SkipOf(f);
+                string skip = SkipOf(f, initialRec);
                 if (skip != null) { left.Add(f.Rel + "  (" + skip + ")"); continue; }
 
                 bool copy = CopyOf(f, deployed);
@@ -2012,7 +2035,6 @@ namespace Thornswood
             Directory.Move(temp, Folder);
             // Vortex's record as the folder took it in, so the first refresh
             // after a Vortex deploy opens only what moved (VortexMoved).
-            Record initialRec = Staged(src);
             WriteVortexSeen(src, initialRec, failed, null, null);
             WriteModsSeen(src, initialRec);
             WriteMade(src, SumCopied(lines), 1, skyrimFrom);
@@ -2212,7 +2234,7 @@ namespace Thornswood
             foreach (Found f in all)
             {
                 PlayProgress.Files(Phase, looked++, all.Count);
-                string skip = Skip(f.Rel);
+                string skip = SkipOf(f, currentRec);
                 if (skip != null) { left.Add(f.Rel + "  (" + skip + ")"); continue; }
                 seen.Add(f.Rel);
 
@@ -4329,15 +4351,27 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Skip for a file Make brings in. Thornswood's own from Payload come
+        /// Skip for a file Make or Refresh brings in. Thornswood's own from Payload come
         /// from the build, so the client runtime among them is taken (it is
         /// left out only when it would come from the Steam copy), and the
         /// rest of Skip still applies: a session note or a log is not the
         /// folder's either way.
         /// </summary>
-        static string SkipOf(Found f)
+        static string SkipOf(Found f, Record mods)
         {
             if (f.Ours && ClientFile(f.Rel)) return null;
+            // A path on the list alone is not enough. When the mods folder
+            // is separate and a staged file is missing, Gather can still
+            // have a loose Steam file at that path. Check the source too.
+            if (!f.Ours && !f.Pinned && f.Rel.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (string rel in CrashLoggerSymbols)
+                {
+                    string staged;
+                    if (f.Rel.Equals(rel, StringComparison.OrdinalIgnoreCase) && mods.From.TryGetValue(rel, out staged) &&
+                        (f.From.Equals(staged, StringComparison.OrdinalIgnoreCase) || SameFile(f.From, staged))) return null;
+                }
+            }
             return Skip(f.Rel);
         }
 

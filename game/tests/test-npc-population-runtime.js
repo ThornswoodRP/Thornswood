@@ -26,17 +26,17 @@ const state={pos:[10,20,30],cellOrWorld:60,isHuman:false};
 // cut placement off at the record, so a catalogue row left out is simply not
 // configured.
 const f=fixture();assert.deepEqual(f.excluded,[]);
-assert.deepEqual(plain(f.policy.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:false});
+assert.deepEqual(plain(f.policy.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:false,kind:'animal',species:'',boss:false});
 // Row 11 (#2067): 1 a race that swims and cannot walk, kept below the depth it
 // was placed at; 2 an ambush placement.
 {
   const g=fixture();
   g.data.keep[0].push(3);
   const flagged=context.createNpcPopulation(g.api,g.data,['Skyrim.esm']);
-  assert.deepEqual(plain(flagged.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:true,ambush:true,top:30});
+  assert.deepEqual(plain(flagged.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:true,ambush:true,top:30,kind:'animal',species:'',boss:false});
   g.data.keep[0][11]=2;
   const ambush=context.createNpcPopulation(g.api,g.data,['Skyrim.esm']);
-  assert.deepEqual(plain(ambush.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:true});
+  assert.deepEqual(plain(ambush.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:true,kind:'animal',species:'',boss:false});
 }
 assert.equal(f.props.get('1:spawnDelay'),2700);assert.equal(f.policy.returnMinutes(1),45);
 assert.equal(f.policy.configure(2,state),null);assert.equal(f.policy.configure(3,state),null);
@@ -166,4 +166,23 @@ console.log('Commanded spawn persistence and habitat isolation checks passed');
   assert.deepEqual(plain(spawnFixture(true,true,false).markers),[{run:'run-now'}],'An unkept spawn names this run');
   assert.deepEqual(plain(spawnFixture(true,true,true).markers),[{keep:true}],'keep marks it kept');
   console.log('Temporary and kept spawn checks passed');
+}
+
+// A dungeon made for stealth (Patrick, 6 Dec 2026): in its rooms two
+// of three enemies walk a round of where others were placed.
+{
+  const t=fixture(),row=(id,x,over)=>Object.assign([id+':Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[x,0,0],1000,45,'enemy','dungeon',2,9,'den',0,'nord'],over);
+  t.data.keep=[row('1',0),row('2',500),row('3',900),row('4',1200),row('5',600),row('6',5000),row('7',100,{11:4}),row('8',50,{2:'3d:Skyrim.esm'}),row('9',400,{6:'trader'})];
+  const pol=context.createNpcPopulation(t.api,t.data,['Skyrim.esm'],null,{quiet:{'3c:skyrim.esm':true}});
+  const of=id=>plain(pol.configure(id,{...state,pos:[0,0,0]}));
+  assert.deepEqual(of(1).round,[[0,0,0],[500,0,0],[900,0,0]],
+    'From its own place to the nearest others, 300 apart and inside its home range');
+  assert.equal(of(3).round,undefined,'One in three keeps its ground');
+  assert.equal(of(6).round,undefined,'One with nobody inside its range has nowhere to walk to');
+  assert.equal(of(7).round,undefined,'A boss stays with its chest');
+  assert.equal(of(8).round,undefined,'Another room is as it was');
+  assert.equal(of(9).round,undefined,'And so is anybody who is no enemy');
+  const plainly=context.createNpcPopulation(t.api,t.data,['Skyrim.esm']);
+  assert.equal(plainly.configure(1,state).round,undefined,'No rooms named, no rounds');
+  console.log('Round checks passed');
 }

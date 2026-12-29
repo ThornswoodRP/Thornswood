@@ -115,7 +115,7 @@ if (off && closes) {
   yes('every name tag is destroyed', destroyed.sort().join(',') === '7,9');
   yes('  and the list of them is emptied', Object.keys(storage.idTextNickname).length === 0);
   yes('the character numbers and the marks over heads are cleared', numbers === 1 && overhead === 1);
-  yes('the needs bars go', js.includes("getElementById('ts-hud')") && js.includes('oldNeeds.remove()'));
+  yes('the needs bars go', js.includes("'ts-hud'") && js.includes('old.remove()'));
 }
 
 console.log('');

@@ -20,7 +20,9 @@ const vm = require('node:vm');
 const cp = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
-const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split('\r\n').join('\n');
+// The staff block and its readers are shipped as source. They need no
+// plugin tables, so a source-only edit must be checked before release (#10344).
+const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
 const BUILD = require(path.join(ROOT, 'scripts', 'dev', 'Build-StaffData.js'));
 
 let passed = 0, failed = 0;
@@ -41,8 +43,11 @@ function between(startText, endText, from) {
 }
 
 // ------------------------------------------------------------ the block
-const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-StaffData.js'), '--check'], { encoding: 'utf8' });
-yes('S1 Build-StaffData.js --check passes', built.status === 0, (built.stdout + built.stderr).trim());
+// A source edit can leave both the header and the joined file equally
+// stale. The normal build check must also compare them to the JSON.
+const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-Gamemode.js'), '--check'], { encoding: 'utf8' });
+yes('S1 the normal build checks the staff files before release',
+    built.status === 0 && built.stdout.includes('PASS STAFF_DATA matches'), (built.stdout + built.stderr).trim());
 
 const lines = gm.match(new RegExp(BUILD.BLOCK.source, 'gm')) || [];
 yes('S2 gamemode.js has exactly one STAFF_DATA block', lines.length === 1, 'found ' + lines.length);
@@ -64,9 +69,11 @@ function blockWith(changes) {
   };
   try { return BUILD.block(); } finally { fs.readFileSync = real; }
 }
-// A change of a file's first or last number, as staff would make it.
-function firstNumber(t) { return t.replace(/: \d+(?=[,\n])/, ': 987654'); }
-function lastNumber(t) { return t.replace(/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'); }
+// A change of a file's first or last number, as staff would make it, or of its
+// first or last words where a file holds no number (dungeon-people.json).
+function changed(t, number, words) { const to = t.replace(number[0], number[1]); return to === t ? t.replace(words[0], words[1]) : to; }
+function firstNumber(t) { return changed(t, [/: \d+(?=[,\n])/, ': 987654'], [/: "/, ': "987654 ']); }
+function lastNumber(t) { return changed(t, [/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'], [/^([\s\S]*: ")/, '$1987654 ']); }
 function merges(name, mine, theirs, both) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-2873-'));
   try {
@@ -108,7 +115,7 @@ gm.replace(/'data',\s*'([^']+\.json)'/g, function (m, name) { reads.add(name); r
 const loose = [...reads].filter(n => BUILD.FILES.indexOf(n) < 0 && !CARRIED_ELSEWHERE[n]);
 yes('S5 every game/data file the gamemode opens at run time is carried inside it', loose.length === 0, 'not carried: ' + loose.join(', '));
 BUILD.FILES.forEach(function (name) {
-  const re = new RegExp("STAFF_DATA\\['" + name.replace('.', '\\.') + "'\\]\\)\\)\\s*:\\s*JSON\\.parse\\(fs\\.readFileSync\\(path\\.join\\([^)]*'data', '" + name.replace('.', '\\.') + "'");
+  const re = new RegExp("STAFF_DATA\\['" + name.replace('.', '\\.') + "'\\]\\)\\)\\s*:\\s*JSON\\.parse\\((?:fs|require\\('fs'\\))\\.readFileSync\\((?:path|require\\('path'\\))\\.join\\([^)]*'data', '" + name.replace('.', '\\.') + "'");
   yes('S6 the ' + name + ' reader looks at STAFF_DATA before game/data', re.test(gm));
 });
 

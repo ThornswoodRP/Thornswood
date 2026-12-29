@@ -71,6 +71,19 @@
        Deployment to Main a success (closing) or to Dev (-Dev, its Release as
        -Build), from a checkout with main's whole history, with issues and
        actions write for the closes and the board read, and on nothing else.
+   18. a later merge done-on-merge says needs no test task does not take
+       away the test task an earlier merge left: the issue closes with it
+       once both merges are in the release, and a Dev one is written on a dev
+       release; a person's own no-task line still stands alone;
+   19. an issue somebody opened again (#10767): a done-on-merge comment or a
+       Fixed by line from before that closes nothing and is not named as a
+       card to move, one written after it does, an older test task does not
+       come back with it, and the workflows' own opening (a box step with no
+       output yet) changes nothing;
+   17. the comments and labels of all the issues are read 25 issues to a call,
+       so a release that carries hundreds of fixes closes them all within the
+       hour's calls; an issue GitHub does not hand back is a stop that names
+       it, and a refused read closes nothing;
    16. the box's deploy agent (tools\DeployAgent) is the only code here that
        posts a status on a Deployment (#9864): close-shipped.yml starts on the
        newest success and the script reads the newest status as the box's
@@ -131,13 +144,50 @@ function gh {
     if (($args -join ' ') -eq 'auth token') { $global:LASTEXITCODE = 0; return 'test-token' }
     $global:LASTEXITCODE = 1; return ('stand-in gh: not asked for: ' + ($args -join ' '))
 }
+# The GraphQL read of many issues, answered from the same table the REST paths
+# are in, in GraphQL's shape: a bot's login without [bot], and hasNextPage for
+# an issue whose first page is full. An issue in the refuse list comes back as
+# null beside an error, as GitHub answers for one it cannot read.
+function Answer-Issues($t, $asked) {
+    $repo = [ordered]@{}; $errors = @()
+    foreach ($m in [regex]::Matches($asked.query, 'i(\d+): issue\(number: (\d+)\)')) {
+        $n = $m.Groups[2].Value
+        $base = 'GET repos/' + $asked.variables.owner + '/' + $asked.variables.name + '/issues/' + $n
+        if (@($t.refuse) -contains $base) { $repo["i$n"] = $null; $errors += [pscustomobject]@{ message = "Could not resolve to an Issue with the number of $n." }; continue }
+        $page = $base + '/comments?per_page=100&page=1'
+        $cs = @(if ($t.answers.PSObject.Properties[$page]) { $t.answers.$page })
+        $labels = @(if ($t.answers.PSObject.Properties[$base]) { $t.answers.$base.labels })
+        $again = @(if ($t.answers.PSObject.Properties[$base] -and $t.answers.$base.PSObject.Properties['reopened']) { $t.answers.$base.reopened })
+        $repo["i$n"] = [pscustomobject]@{
+            timelineItems = [pscustomobject]@{ nodes = @($again | ForEach-Object {
+                [pscustomobject]@{ createdAt = $_.at; actor = [pscustomobject]@{ login = ([string]$_.who) -replace '\[bot\]$', ''; __typename = $(if (([string]$_.who).EndsWith('[bot]')) { 'Bot' } else { 'User' }) } }
+            }) }
+            labels = [pscustomobject]@{ nodes = $labels }
+            comments = [pscustomobject]@{
+                pageInfo = [pscustomobject]@{ hasNextPage = $cs.Count -ge 100 }
+                nodes = @($cs | ForEach-Object {
+                    $bot = ([string]$_.user.login).EndsWith('[bot]')
+                    [pscustomobject]@{
+                        databaseId = $(if ($_.PSObject.Properties['id']) { $_.id } else { $null }); createdAt = $_.created_at; body = $_.body
+                        authorAssociation = $(if ($_.PSObject.Properties['author_association']) { $_.author_association } else { 'NONE' })
+                        author = [pscustomobject]@{ login = ([string]$_.user.login) -replace '\[bot\]$', ''; __typename = $(if ($bot) { 'Bot' } else { 'User' }) }
+                    }
+                })
+            }
+        }
+    }
+    $a = [ordered]@{ data = [pscustomobject]@{ repository = [pscustomobject]$repo } }
+    if ($errors.Count) { $a.errors = $errors }
+    return [pscustomobject]$a
+}
 function Invoke-RestMethod {
     param([string]$Method = 'Get', [string]$Uri, [hashtable]$Headers, $Body, [string]$ContentType)
     $key = $Method.ToUpperInvariant() + ' ' + ($Uri -replace '^https://api\.github\.com/', '')
     $text = if ($Body -is [byte[]]) { [Text.Encoding]::UTF8.GetString($Body) } else { [string]$Body }
-    [IO.File]::AppendAllText($env:TS_CALLS, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
-    $t = Get-Content -LiteralPath $env:TS_ROUTES -Raw -Encoding UTF8 | ConvertFrom-Json
+    [IO.File]::AppendAllText($callsFile, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
+    $t = Get-Content -LiteralPath $routesFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if (@($t.refuse) -contains $key) { throw 'Response status code does not indicate success: 403 (Forbidden).' }
+    if ($key -eq 'POST graphql') { return (Answer-Issues $t ($text | ConvertFrom-Json)) }
     if ($t.answers.PSObject.Properties[$key]) { $v = $t.answers.$key; if ($v -is [array]) { return ,$v }; return $v }
     if ($Method -eq 'Get') { return ,@() }
     return [pscustomobject]@{}
@@ -148,20 +198,32 @@ function Invoke-RestMethod {
 function Run([string[]]$extra, [hashtable]$answers, [string[]]$refuse = @(), [string]$commit = $script:shipped, [string]$repoDir = $git) {
     Remove-Item -LiteralPath $calls -Force -ErrorAction SilentlyContinue
     [IO.File]::WriteAllText($routes, (@{ answers = $answers; refuse = $refuse } | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding($false)))
-    $runner = Join-Path $work 'run.ps1'
-    [IO.File]::WriteAllText($runner, $standIn + "& '" + $Script.Replace("'", "''") + "' @args`nexit `$LASTEXITCODE`n")
-    $keep = @{ TS_CALLS = $env:TS_CALLS; TS_ROUTES = $env:TS_ROUTES }
-    $env:TS_CALLS = $calls; $env:TS_ROUTES = $routes
+    # #6088: keep each case in a fresh PowerShell session so the stand-ins,
+    # exit status and script state cannot leak. A separate pwsh process per
+    # case put this test at 261 seconds of its 300 on a busy Windows runner.
+    $shell = [PowerShell]::Create()
     try {
-        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        try {
-            $out = & $pwsh.Source -NoProfile -NonInteractive -File $runner -Commit $commit -RepoDir $repoDir -BoardFile $script:boardFile -NoPause @extra 2>&1 | Out-String
-            $code = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $old }
-    } finally { $env:TS_CALLS = $keep.TS_CALLS; $env:TS_ROUTES = $keep.TS_ROUTES }
+        $shell.Runspace.SessionStateProxy.SetVariable('callsFile', $calls)
+        $shell.Runspace.SessionStateProxy.SetVariable('routesFile', $routes)
+        $null = $shell.AddScript($standIn).Invoke()
+        $shell.Commands.Clear()
+        $null = $shell.AddCommand($Script).AddParameter('Commit', $commit).AddParameter('RepoDir', $repoDir)
+        $null = $shell.AddParameter('BoardFile', $script:boardFile).AddParameter('NoPause')
+        for ($i = 0; $i -lt $extra.Count; $i++) {
+            $key = $extra[$i].TrimStart('-')
+            if ($i + 1 -lt $extra.Count -and $extra[$i + 1] -notlike '-*') {
+                $null = $shell.AddParameter($key, $extra[++$i])
+            } else { $null = $shell.AddParameter($key) }
+        }
+        $null = $shell.AddStatement().AddScript('$LASTEXITCODE')
+        $result = $shell.Invoke()
+        if ($shell.HadErrors) { throw ($shell.Streams.Error | Out-String) }
+        $code = $result[-1]
+        $out = $shell.Streams.Information | Out-String
+    } finally { $shell.Dispose() }
     $all = @()
     if (Test-Path -LiteralPath $calls) { $all = @(Get-Content -LiteralPath $calls -Encoding UTF8 | Where-Object { $_ }) }
-    return [pscustomobject]@{ Code = $code; Out = $out; Calls = $all; Writes = @($all | Where-Object { $_ -notmatch '^GET ' }) }
+    return [pscustomobject]@{ Code = $code; Out = $out; Calls = $all; Writes = @($all | Where-Object { $_ -notmatch '^(?:GET |POST graphql )' }) }
 }
 
 try {
@@ -314,6 +376,61 @@ try {
     Yes '  prints the command that runs it again' ($r.Out -match [regex]::Escape(".\scripts\release\Close-ShippedIssues.ps1 -Commit $script:shipped"))
     Yes '  and still closes the others' (@($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" -or $_ -like "PATCH repos/$Slug/issues/13 *" }).Count -eq 2)
 
+    # ---- 17: every issue's comments and labels in a few calls ------------------
+    $r = Run @() $answers
+    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
+    Yes ("17 the comments and labels of all the issues are read in one call, not one or two each ({0} reads)" -f $asks.Count) (
+        $asks.Count -eq 1 -and @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+ ' }).Count -eq 0 -and
+        @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+/comments' -and $_ -notmatch '/issues/13/' }).Count -eq 0)
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-many.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @(101..160 | ForEach-Object { Card $_ 'Merged' }) } | ConvertTo-Json -Depth 6))
+    $many = @{}; foreach ($n in 101..160) { $many[(Page $n)] = @((Robot $mergeA $n)) }
+    $r = Run @() $many
+    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
+    Yes ("17 sixty issues take three reads and all are closed ({0} reads, {1} calls)" -f $asks.Count, $r.Calls.Count) (
+        $r.Code -eq 0 -and $asks.Count -eq 3 -and @($r.Writes | Where-Object { $_ -match '^PATCH ' }).Count -eq 60 -and $r.Calls.Count -eq 125)
+    $script:boardFile = $keepBoard
+    $r = Run @() $answers @("GET repos/$Slug/issues/6")
+    Yes '17 an issue GitHub does not hand back is a stop that names it, and the others are closed' (
+        $r.Code -eq 1 -and $r.Out -match '#6: GitHub handed back nothing for issue 6' -and $r.Out -match 'Stopped, the lines above say why \(1\): #6' -and
+        @($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" }).Count -eq 1)
+    $r = Run @() $answers @('POST graphql')
+    Yes '17 a read GitHub refuses is a stop that closes nothing' ($r.Code -eq 1 -and $r.Writes.Count -eq 0 -and $r.Out -match "the issues' comments could not be read, so nothing was closed")
+
+    # ---- 18: a later merge that needs no test task keeps the one before it -----
+    function NoTask([string]$sha, [int]$pr) {
+        return [ordered]@{ user = @{ login = 'github-actions[bot]' }; body = ('Fixed by {0} (pull request #{1}).' -f $sha.Substring(0, 12), $pr) + "`n`nNo test task: nobody would notice this fix.`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"; created_at = '2026-10-22T14:00:00Z' }
+    }
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-18.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @(51..57 | ForEach-Object { Card $_ 'Merged' }) } | ConvertTo-Json -Depth 6))
+    $later = @{
+        (Page 51) = @((Robot $mergeA 3351), (NoTask $mergeA 3352), (NoTask $mergeA 3353))
+        (Page 52) = @((Robot $mergeA 3354), (NoTask $mergeB 3355))
+        (Page 53) = @((NoTask $mergeA 3356), (NoTask $mergeA 3357))
+        (Page 54) = @((Robot $mergeA 3358), (Hand $mergeA 3359 'No test task: nobody would notice this fix.'))
+        (Page 55) = @((Robot $mergeA 3360), (Person "Known issue: It broke again`nServer: Main"), (NoTask $mergeA 3361))
+        (Page 56) = @((Robot $mergeA 3362 'github-actions[bot]' $devBlock), (NoTask $mergeA 3363))
+        (Page 57) = @((Hand $mergeA 3364), (NoTask $mergeA 3365))
+    }
+    $r = Run @() $later
+    $wrote = { param($n) @($r.Writes | Where-Object { $_ -like "POST repos/$Slug/issues/$n/comments *" } | ForEach-Object { ($_.Substring($_.IndexOf('{')) | ConvertFrom-Json).body }) }
+    $shut = { param($n) @($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/$n *" -and $_ -match '"state":"closed"' }).Count -eq 1 }
+    $c = @(& $wrote 51)
+    Yes '18 a merge with a test task and two later ones with none: closed with the test task' ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -ceq $task -and (& $shut 51))
+    Yes '18 the later merge is not in the release: stays open, said' (@($r.Writes | Where-Object { $_ -match '/issues/52[ /]' }).Count -eq 0 -and $r.Out -match "#52: stays open, pull request #3355's merge")
+    Yes '18 only merges with no test task: closed with no comment' (@(& $wrote 53).Count -eq 0 -and (& $shut 53))
+    Yes '18 a person''s own no-task line after the test task stands: closed with no comment' (@(& $wrote 54).Count -eq 0 -and (& $shut 54))
+    $c = @(& $wrote 55)
+    Yes '18 a problem said again before the last merge does not keep it open' ($c.Count -eq 1 -and $c[0] -ceq $task -and (& $shut 55))
+    $c = @(& $wrote 57)
+    Yes '18 a person''s Fixed by line with a test task stands the same way' ($c.Count -eq 1 -and $c[0] -ceq $handTask -and (& $shut 57))
+    $r = Run @('-Dev', '-Build', '20261022-150000-dev') $later
+    $c = @(& $wrote 56)
+    Yes '18 on a dev release the Dev test task is written though a later merge has none' ($r.Code -eq 0 -and $r.Writes.Count -eq 1 -and $c.Count -eq 1 -and $c[0] -match '^Test task: Measure the anvil' -and $c[0] -match 'Build: dev release 20261022-150000-dev')
+    $script:boardFile = $keepBoard
+
     # ---- 9: a Fixed by line with neither a block nor the no-task line ----------
     $keepBoard = $script:boardFile
     $script:boardFile = Join-Path $work 'board-19.json'
@@ -331,7 +448,7 @@ try {
     $devPath = "GET repos/$Slug/deployments/8303890612"
     $statusPath = "$devPath/statuses?per_page=1"
     $mainBlock = "Test task: Check the bellows`nServer: Main`n1. Open the forge."
-    $mark = [pscustomobject]@{body = (Robot $mergeA 3330 'github-actions[bot]' $mainBlock).body; id = 444; user = @{login='github-actions[bot]'}}
+    $mark = [pscustomobject]@{body = (Robot $mergeA 3330 'github-actions[bot]' $mainBlock).body; id = 444; created_at = '2026-12-04T00:00:00Z'; user = @{login='github-actions[bot]'}}
     $answersDev = @{
         $devPath = @{environment='Dev'; sha=$script:shipped; payload=@{release='build-1.3.165'}}
         $statusPath = @(@{state='success'; creator=@{login='thornswood-box-admin[bot]'}})
@@ -351,7 +468,7 @@ try {
     $r = Run $devArgs $answersDev
     Yes 'an older merged PR with an unchanged sentinel still cannot retire the finding' ($r.Code -eq 0 -and $r.Writes.Count -eq 0)
     $answersDev["GET repos/$Slug/pulls/3330"].body = 'Refs #45'
-    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='Maintainer'};author_association='MEMBER';
+    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='Maintainer'};author_association='MEMBER'; created_at='2026-12-05T00:00:00Z';
         body="Known issue: The bellows still stick`nServer: Dev`n`nConfirmed on the shipped build."})
     $r = Run $devArgs $answersDev
     Yes 'a staff confirmation after the fix keeps the known issue open on Dev' (
@@ -359,7 +476,7 @@ try {
     $r = Run @() $answersDev
     Yes 'a staff confirmation after the fix also prevents Main closure' (
         $r.Code -eq 0 -and $r.Writes.Count -eq 0 -and $r.Out -match 'staff confirmed the known issue again')
-    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='github-actions[bot]'};
+    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='github-actions[bot]'}; created_at='2026-12-05T00:00:00Z';
         body="Dev deployment 8303890612 runs build-1.3.165 ($script:shipped). Main task prepared for fix comment 444.`n`n_Known issue handoff, .github/workflows/close-shipped.yml_"})
     $r = Run $devArgs $answersDev
     Yes 'a repeated receipt does not write a second Main preparation comment' ($r.Code -eq 0 -and $r.Writes.Count -eq 0)
@@ -475,6 +592,36 @@ try {
     $r = Run @('-Dev', '-Build', '20261101-020000-dev') @{ (Page 22) = @((Robot $mergeA 3330 'github-actions[bot]' $bare)) }
     $c22 = @($r.Writes | Where-Object { $_ -like "POST repos/$Slug/issues/22/comments *" })
     Yes '  a Dev block with no Build: line gets one under its Server line' ($c22.Count -eq 1 -and ($c22[0].Substring($c22[0].IndexOf('{')) | ConvertFrom-Json).body -ceq ("Test task: Measure the bellows`nServer: Dev`nBuild: dev release 20261101-020000-dev, from " + $script:shipped.Substring(0, 12) + "`n1. Read the log for bellows: lines."))
+    $script:boardFile = $keepBoard
+
+    # ---- 19: opened again (#10767) -------------------------------------------
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-again.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-12-24T18:00:00Z'; items = @(@(81..85 | ForEach-Object { Card $_ 'Merged' }) + @((Card 86 'Todo'))) } | ConvertTo-Json -Depth 6))
+    function Issue([int]$n) { return "GET repos/$Slug/issues/$n" }
+    function Again([string]$who = 'EvilPatrick06') { return [ordered]@{ labels = @(); reopened = @([ordered]@{ at = '2026-10-23T09:00:00Z'; who = $who }) } }
+    function Later($comment) { $comment.created_at = '2026-10-24T12:00:00Z'; return $comment }
+    $none19 = [ordered]@{ user = @{ login = 'github-actions[bot]' }; body = ('Fixed by {0} (pull request #3361).' -f $mergeA.Substring(0, 12)) + "`n`nNo test task: nobody would notice this fix.`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"; created_at = '' }
+    $again = @{
+        (Issue 81) = (Again); (Page 81) = @((Robot $mergeA 3360), (Person 'Reported again.'))
+        (Issue 82) = (Again); (Page 82) = @((Robot $mergeB 3360), (Later (Robot $mergeA 3361)))
+        (Issue 83) = (Again 'github-actions[bot]'); (Page 83) = @((Robot $mergeA 3360))
+        (Issue 84) = (Again); (Page 84) = @((Hand $mergeA))
+        (Issue 85) = (Again); (Page 85) = @((Robot $mergeA 3360), (Later $none19))
+        (Issue 86) = (Again); (Page 86) = @((Robot $mergeA 3360))
+        $doneSearch = [ordered]@{ total_count = 1; items = @([ordered]@{ number = 86 }) }
+    }
+    $r = Run @() $again
+    $w = $r.Writes
+    $shut = @($w | Where-Object { $_ -match '^PATCH ' } | ForEach-Object { [regex]::Match($_, '/issues/(\d+)').Groups[1].Value })
+    if ($r.Code) { Write-Host $r.Out }
+    Yes ("19 a run with issues opened again passes (exit {0})" -f $r.Code) ($r.Code -eq 0)
+    Yes '19 #81, opened again after its done-on-merge comment, and #84, after its Fixed by line: nothing written, said' (
+        @($w | Where-Object { $_ -match '/issues/8[14][ /]' }).Count -eq 0 -and $r.Out -match 'opened again after their last fix merged \(2\): #81 #84')
+    Yes ('19 #82, a later fix than the opening, #83, opened by the workflows, and #85 are closed, and nothing else (closed {0})' -f ($shut -join ', ')) (($shut -join ' ') -eq '82 83 85')
+    Yes '19 #85, its later fix needs no test task: the task from before the opening is not written' (@($w | Where-Object { $_ -like "POST repos/$Slug/issues/85/comments *" }).Count -eq 0)
+    Yes '19 #86, not in Merged and opened again: not named as a card to move' ($r.Out -notmatch '#86\b')
+    Yes '19 the read asks GitHub for the openings and each comment''s time' ((@($r.Calls | Where-Object { $_ -like 'POST graphql *' }) -join ' ') -match 'REOPENED_EVENT.*createdAt.*databaseId createdAt')
     $script:boardFile = $keepBoard
 
     # ---- 8: what stops before anything is read -------------------------------

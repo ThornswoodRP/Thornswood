@@ -12,7 +12,8 @@
   What this proves, against a stand-in gh (a function of that name wins over
   the program), so nothing leaves the machine:
     1. success from the agent ends 0, and so does inactive (a newer
-       Deployment of that environment was applied instead);
+       Deployment of that environment was applied instead), but with -Tried
+       inactive ends 1: it was never tried (#10109);
     2. failure ends 1 with the agent's own words;
     3. no status at all past the limit ends 1 and says the agent is not
        looking after that environment: the 9 Nov case;
@@ -57,9 +58,9 @@ function gh {
     if ($null -eq $a) { return '[]' }
     return (ConvertTo-Json -Compress -InputObject @([ordered]@{ state = $a[0]; description = $a[1]; creator = @{ login = 'thornswood-box-admin[bot]' } }))
 }
-function Run([long[]]$ids, [int]$minutes = 1) {
+function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried) {
     $global:TwAsks = @{}
-    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 *>&1 | ForEach-Object { "$_" }
+    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried *>&1 | ForEach-Object { "$_" }
     return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
 
@@ -69,6 +70,10 @@ Yes ('1. success from the agent ends 0 (exit ' + $r.Code + ')') ($r.Code -eq 0 -
 $global:TwPlan[2] = @(,@('inactive', 'not applied: deployment 9 came after it and is applied instead'))
 $r = Run @(2)
 Yes '   inactive (a newer one applied instead) ends 0 too' ($r.Code -eq 0 -and $r.Text -match 'a newer one of its environment was applied instead')
+$r = Run @(2) -Tried
+Yes '   but not where the Release had to be tried (-Tried): that one was passed over' ($r.Code -eq 1 -and $r.Text -match 'deployment 2: inactive .* so it was never tried: not applied: deployment 9')
+$r = Run @(1) -Tried
+Yes '   and a success there ends 0' ($r.Code -eq 0)
 
 $global:TwPlan[3] = @(,@('failure', 'not applied: the stage check refused gamemode.js'))
 $r = Run @(3)
@@ -79,6 +84,33 @@ $global:TwPlan[4] = @($null)
 $r = Run @(4) 0
 Yes '3. no status past the limit ends 1 (the 9 Nov case)' ($r.Code -eq 1 -and $r.Text -match 'deployment 4 has no status at all after 0 minutes')
 Yes '   and says the agent is not looking after that environment' ($r.Text -match 'not looking after its environment' -and $r.Text -match 'agent\.json')
+Yes '   and says the box had not started it, never that it failed (#9130)' ($r.Text -match 'deployment 4 has no status at all after 0 minutes: the box had not started it\.' -and $r.Text -match 'still busy with Deployments ahead of it' -and $r.Text -notmatch 'deployment 4: failure')
+$global:TwPlan[7] = @(,@('in_progress', 'building'))
+$r = Run @(7) 0
+Yes '   one the box began and had not ended says it had not finished it' ($r.Code -eq 1 -and $r.Text -match 'deployment 7 has only "in_progress" \(building\) after 0 minutes: the box had not finished it\.')
+
+# queue-content.yml's Step says these words in refused.txt, which the merge
+# group's pick stops with: every stream, so Write-Host's lines are in it, and
+# "failed" only for a Deployment that failed (#9130: a wait that ran out was
+# read as "the box's build (Deployment 8800928436) failed.").
+$qc = Get-Content -LiteralPath (Join-Path $Repo '.github/workflows/queue-content.yml') -Raw
+$stepText = [regex]::Match($qc, '(?ms)^( *)function Step\(.*?^\1\}').Value
+$stepOut = Join-Path ([IO.Path]::GetTempPath()) ('wait-step-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stepOut | Out-Null
+function Refused([scriptblock]$Run) {
+    $env:OUT = $stepOut; $env:QUEUED = 'q' * 40
+    Remove-Item -LiteralPath (Join-Path $stepOut 'refused.txt') -Force -ErrorAction SilentlyContinue
+    # The Step ends the step with exit 0 once refused.txt is written; a
+    # child pwsh keeps that exit from ending this harness.
+    $script = ". ([scriptblock]::Create(@'`n" + $stepText + "`n'@)); Step 'the box''s build (Deployment 42)' { " + $Run.ToString() + " }"
+    $null = & pwsh -NoProfile -Command $script *>&1
+    return (Get-Content -LiteralPath (Join-Path $stepOut 'refused.txt') -Raw -ErrorAction SilentlyContinue)
+}
+$said = Refused { Write-Host '::error::deployment 42 has no status at all after 50 minutes: the box had not started it.'; $global:LASTEXITCODE = 1 }
+Yes '7. a wait that ran out before the box began says so in refused.txt, with the wait''s own words' ([string]$said -match ': the box had not started the box''s build \(Deployment 42\) when the wait for it ended\. deployment 42 has no status at all after 50 minutes' -and [string]$said -notmatch 'failed\.')
+$said = Refused { Write-Host '::error::deployment 42: failure by thornswood-box-admin[bot]: not built: Build-Content ended with exit 1'; $global:LASTEXITCODE = 1 }
+Yes '   and a Deployment that failed is said to have failed, with the agent''s words' ([string]$said -match ': the box''s build \(Deployment 42\) failed\. deployment 42: failure by thornswood-box-admin\[bot\]: not built')
+Remove-Item -LiteralPath $stepOut -Recurse -Force -ErrorAction SilentlyContinue
 
 $global:TwPlan[5] = @($null, @('success', 'site build-1.3.4'))
 $global:TwPlan[6] = @($null, $null, @('success', 'bot build-1.3.4'))

@@ -9,6 +9,24 @@ using System.Threading;
 
 namespace Thornswood {
 static class TurnPermissionCases {
+    sealed class Trace {
+        readonly System.Diagnostics.Stopwatch elapsed = System.Diagnostics.Stopwatch.StartNew();
+        readonly List<string> lines = new List<string>();
+        public void Add(string line) {
+            lock (lines) lines.Add($"+{elapsed.ElapsedMilliseconds} ms {line}");
+        }
+        // The ICE reader can finish a refusal as soon as SendTo returns.
+        // A snapshot of that result must include the relay's reply.
+        public void Send(Socket socket, byte[] bytes, EndPoint to, string line) {
+            lock (lines) {
+                socket.SendTo(bytes, to);
+                lines.Add($"+{elapsed.ElapsedMilliseconds} ms {line}");
+            }
+        }
+        public string Snapshot() {
+            lock (lines) return string.Join(Environment.NewLine, lines);
+        }
+    }
     static int passed, failed;
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     static void Check(string name, bool ok) { Console.WriteLine((ok ? "PASS " : "FAIL ") + name); if (ok) passed++; else failed++; }
@@ -27,15 +45,17 @@ static class TurnPermissionCases {
     // most it grants on any Refresh, whatever was asked (RFC 8656 8.3).
     // firstDue: when the first refresh is due. cadence: the bound every later
     // refresh must keep after a refreshMax grant.
-    static void Run(uint allocated, uint refreshMax, long firstDue, long cadence) {
+    static void Run(uint allocated, uint refreshMax, long firstDue, long cadence, bool refuseAllocation = false, bool lastOnly = false) {
         long now = 1000000;
         Func<long> clock = () => Interlocked.Read(ref now);
         // Windows cannot route from VoiceIce's concrete default-source bind
         // to loopback. Use the same local interface, as test-1821 does: no
         // external endpoint or wildcard listener, and no production override.
         var local = (IPAddress)typeof(VoiceIce).GetMethod("DefaultLocal", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
-        using var relay = new Relay(allocated, refreshMax, clock, local);
+        var trace = new Trace();
+        using var relay = new Relay(allocated, refreshMax, clock, local, trace, refuseAllocation, lastOnly);
         using var ice = new VoiceIce(true, clock);
+        ice.Debug = line => trace.Add("VoiceIce: " + line.Replace(local.ToString(), "<fixture address>"));
         Check("fixture and native socket share the same concrete local address", ((IPAddress)typeof(VoiceIce).GetField("bound", Private).GetValue(ice)).Equals(local));
         // Retain the real reader, Allocate, Tick and authenticated TURN wire
         // paths; only stop the periodic timer so this clock has one owner.
@@ -43,11 +63,34 @@ static class TurnPermissionCases {
             ((Timer)typeof(VoiceIce).GetField("timer", Private).GetValue(ice)).Dispose(drained);
             if (!drained.WaitOne(3000)) throw new Exception("The periodic ICE timer did not drain.");
         }
-        using var gotRelay = new ManualResetEventSlim();
-        ice.OnCandidate = line => { if (line.Contains(" typ relay ")) gotRelay.Set(); };
+        bool gotRelay = false;
+        ice.OnCandidate = line => { if (line.Contains(" typ relay ")) gotRelay = true; };
         var server = new IceServer { Turn = true, Host = local.ToString(), Port = relay.Port, User = Relay.User, Pass = Relay.Password };
+        trace.Add("fixture called Gather");
         ice.Gather(new List<IceServer> { server });
-        if (!gotRelay.Wait(3000)) throw new Exception("The isolated relay did not allocate.");
+        // #10165. Allocate calls Gathered in finally, after OnCandidate or
+        // the reason it refused. Its lock publishes the callback's result.
+        // Only a stuck worker needs a guard: each of the two Ask rounds
+        // can use six seconds on top of waiting for a thread to run.
+        var gate = typeof(VoiceIce).GetField("gate", Private).GetValue(ice);
+        var gathered = typeof(VoiceIce).GetField("gathered", Private);
+        bool ended = SpinWait.SpinUntil(() => {
+            if (relay.Failure != null) return true;
+            lock (gate) return (bool)gathered.GetValue(ice);
+        }, TimeSpan.FromSeconds(30));
+        if (!ended || relay.Failure != null || !gotRelay) {
+            // Only a completed refusal can satisfy the wrapper's negative case.
+            string result = !ended ? "ICE gathering did not finish." : relay.Failure != null
+                ? "The isolated relay stopped reading." : "The isolated relay did not allocate.";
+            throw new Exception(result + Environment.NewLine +
+                "Relay Failure: " + (relay.Failure ?? "none recorded") + Environment.NewLine + trace.Snapshot());
+        }
+        if (refuseAllocation) throw new Exception("The fixture unexpectedly allocated.");
+        if (lastOnly) {
+            Check("the fourth copy of the same signed Allocate still yields a relay candidate",
+                relay.SignedAllocates == 4 && relay.AllocationAlive && relay.BadAuthentication == 0 && relay.Failure == null);
+            return;
+        }
         // Candidates arrive after Allocate. Equal timestamps hid the missed
         // renewal when the candidate throttle was also four minutes.
         const long permissionDelay = 1000;
@@ -107,8 +150,12 @@ static class TurnPermissionCases {
         Check(label + "all requests use fixture authentication", relay.BadAuthentication == 0 && relay.Failure == null);
     }
 
-    static int Main() {
+    static int Main(string[] args) {
         try {
+            if (args.Length == 1 && args[0] == "refuse-allocation") {
+                Run(600, 600, 240000, 240000, refuseAllocation: true);
+                return 0;
+            }
             // Normal grants keep the bounded four-minute cadence.
             Run(600, 600, 240000, 240000);
             Run(3600, 3600, 240000, 240000);
@@ -117,6 +164,9 @@ static class TurnPermissionCases {
             // A relay that grants 600 on Allocate and shortens every Refresh
             // to 120: only the Refresh answer says so.
             Run(600, 120, 240000, 60000);
+            // #10165. Let VoiceIce.Ask make its own last transmission
+            // (after 0.5 + 1 + 2 seconds), without a sleep in the test.
+            Run(600, 600, 240000, 240000, lastOnly: true);
         }
         catch (Exception ex) { Console.WriteLine("FAIL fixture: " + ex); failed++; }
         Console.WriteLine(passed + " passed, " + failed + " failed");
@@ -136,15 +186,20 @@ static class TurnPermissionCases {
         int permissions, refreshes, badAuthentication, lapsed;
         long expires, allocationExpires;
         public readonly int Port;
-        public string Failure;
+        public volatile string Failure;
+        readonly Trace trace;
+        readonly bool refuseAllocation, lastOnly;
+        int signedAllocates;
+        public int SignedAllocates => Volatile.Read(ref signedAllocates);
         public int Permissions => Volatile.Read(ref permissions);
         public int Refreshes => Volatile.Read(ref refreshes);
         public int BadAuthentication => Volatile.Read(ref badAuthentication);
         public int Lapsed => Volatile.Read(ref lapsed);
         public bool PermissionAlive => clock() < Interlocked.Read(ref expires) && AllocationAlive;
         public bool AllocationAlive => clock() < Interlocked.Read(ref allocationExpires);
-        public Relay(uint allocated, uint refreshMax, Func<long> clock, IPAddress local) {
+        public Relay(uint allocated, uint refreshMax, Func<long> clock, IPAddress local, Trace trace, bool refuseAllocation, bool lastOnly) {
             this.allocated = allocated; this.refreshMax = refreshMax; this.clock = clock; this.local = local;
+            this.trace = trace; this.refuseAllocation = refuseAllocation; this.lastOnly = lastOnly;
             socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             socket.Bind(new IPEndPoint(local, 0)); socket.ReceiveTimeout = 200;
             Port = ((IPEndPoint)socket.LocalEndPoint).Port;
@@ -153,20 +208,50 @@ static class TurnPermissionCases {
         void Read() {
             try {
                 var bytes = new byte[4096];
+                byte[] allocationTid = null;
                 while (!closed) {
                     EndPoint from = new IPEndPoint(IPAddress.Any, 0); int count;
                     try { count = socket.ReceiveFrom(bytes, ref from); }
                     catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut) { continue; }
                     var request = StunMessage.Parse(bytes.AsSpan(0, count));
-                    if (request == null || request.Class != StunMessage.Request) continue;
-                    bool authenticated = request.GetString(StunMessage.AttrUsername) == User;
+                    if (request == null || request.Class != StunMessage.Request) {
+                        trace.Add("relay ignored a datagram that was not a request");
+                        continue;
+                    }
+                    string username = request.GetString(StunMessage.AttrUsername);
+                    bool authenticated = username == User;
+                    string method = request.Method switch {
+                        StunMessage.Allocate => "Allocate",
+                        StunMessage.Refresh => "Refresh",
+                        StunMessage.CreatePermission => "CreatePermission",
+                        _ => "method " + request.Method
+                    };
+                    trace.Add("relay received " + method + " (" + (authenticated ? "with fixture username" :
+                        username == null ? "without credentials" : "with unexpected username") + ")");
                     var answer = new StunMessage { Method = request.Method, Class = authenticated ? StunMessage.Success : StunMessage.Error, Tid = request.Tid };
                     if (!authenticated) {
                         answer.Add(StunMessage.AttrErrorCode, new byte[] { 0, 0, 4, 1 });
                         answer.AddString(StunMessage.AttrRealm, Realm); answer.AddString(StunMessage.AttrNonce, Nonce);
                     } else {
-                        if (!request.IntegrityOk(key) || request.GetString(StunMessage.AttrNonce) != Nonce) { Interlocked.Increment(ref badAuthentication); continue; }
-                        if (request.Method != StunMessage.Allocate && Interlocked.Read(ref allocationExpires) > 0 && !AllocationAlive) {
+                        if (!request.IntegrityOk(key) || request.GetString(StunMessage.AttrNonce) != Nonce) {
+                            Interlocked.Increment(ref badAuthentication);
+                            trace.Add("relay dropped " + method + " (fixture authentication failed)");
+                            continue;
+                        }
+                        if (lastOnly && request.Method == StunMessage.Allocate) {
+                            allocationTid ??= request.Tid;
+                            if (!allocationTid.AsSpan().SequenceEqual(request.Tid))
+                                throw new Exception("Allocate changed transaction id between transmissions.");
+                            int copy = Interlocked.Increment(ref signedAllocates);
+                            if (copy < 4) {
+                                trace.Add("relay withheld reply to signed Allocate " + copy);
+                                continue;
+                            }
+                        }
+                        if (refuseAllocation && request.Method == StunMessage.Allocate) {
+                            answer.Class = StunMessage.Error;
+                            answer.Add(StunMessage.AttrErrorCode, new byte[] { 0, 0, 5, 0 });
+                        } else if (request.Method != StunMessage.Allocate && Interlocked.Read(ref allocationExpires) > 0 && !AllocationAlive) {
                             // The allocation expired: the relay has forgotten
                             // it and answers 437 Allocation Mismatch (RFC 8656 7).
                             Interlocked.Increment(ref lapsed);
@@ -188,9 +273,17 @@ static class TurnPermissionCases {
                             answer.AddUInt(StunMessage.AttrLifetime, granted);
                         }
                     }
-                    socket.SendTo(answer.Write(authenticated ? key : null, true), from);
+                    trace.Send(socket, answer.Write(authenticated ? key : null, true), from,
+                        "relay sent " + method + (answer.Class == StunMessage.Error
+                        ? " Error " + answer.ErrorCode() : " Success"));
                 }
-            } catch (Exception ex) { if (!closed) Failure = ex.GetType().Name; }
+            } catch (Exception ex) {
+                if (!closed) {
+                    string reason = ex is SocketException se ? "SocketException (" + se.SocketErrorCode + ")" : ex.GetType().Name;
+                    trace.Add("relay reader stopped: " + reason);
+                    Failure = reason;
+                }
+            }
         }
         public void Dispose() { closed = true; socket.Dispose(); if (!worker.Join(1000)) throw new Exception("The fixture relay did not stop."); }
     }

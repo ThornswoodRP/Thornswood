@@ -204,12 +204,12 @@
   are water produce, and every one of them was a row in the plant table, gated
   on the Gatherer. The salmon, the clams, the pearl oysters, the butchered
   horker on Solstheim and the slaughterfish egg nest. So the fisher's verb is
-  the water that was already there, and the sixteenth, the clam at Oar's Rest
-  whose produce is a fake coin worth nothing, is the one left out.
+  the water that was already there. The sixteenth held a fake coin and
+  left the load order with Oar's Rest (#10739).
 
   Nothing on those records says water. They are FLOR records like a flower is
   and their produce is an ALCH or an INGR like a flower's is, so they are named
-  one at a time in FISH_BY_EDITOR_ID below rather than found by a rule, and a
+  one at a time in FISH_RANK_BY_EDITOR_ID below rather than found by a rule, and a
   name in that list that no plugin carries stops the run.
 
   Read only. It touches nothing in the game folder and nothing on the VPS, and
@@ -381,9 +381,8 @@ $PRODUCE_NOT_GATHERED = @('KEYM')
 #
 # Matched on the produce being a MISC whose name ends in a bracketed count,
 # which on this build is exactly the 33 sacks and nothing else: every MISC
-# produce that is a real item, the clam's fake coin and the Ancestor Glade's
-# canticle bark, carries no count. They are reported by name every run and
-# listed in the json under 'unranked'.
+# produce that is a real item, such as the Ancestor Glade's canticle bark,
+# carries no count. The sacks appear in the unranked list.
 $PRODUCE_A_SCRIPT_MUST_OPEN = ' \(\d+\)$'
 #
 # OUR_STATIONS: the bases this server places in the world itself, read out of
@@ -406,55 +405,16 @@ $STATIONS_FILE = Join-Path $PSScriptRoot '..\..\game\data\stations.json'
 #
 # ------------------------------------------------------ the fish knobs ------
 #
-# FISH_BY_EDITOR_ID: the records that are water produce and therefore the
-# fisher's, named one at a time. These come out of the harvests table and go
-# into a table of their own, so the gatherer stops being handed the fisher's
-# work and the fisher stops walking past it.
-#
-# WHY THERE IS A RULE HERE AT ALL, AND WHY IT IS A LIST OF NAMES. Skyrim's own
-# fishing is a Creation Club system this build does not have, so the fisher's
-# verb looked like a thing somebody had to place records for. Measured in
-# game\data\harvests.json on 20 September: sixteen records already standing in
-# every river and on every shore are water produce, and every one of them was
-# in the plant table gated on the Gatherer. So the fisher's verb needs no new
-# record and no Creation Kit work at all.
-#
-# A rule written on the records themselves cannot find them. They are FLOR
-# records like a flower is, their produce is an ALCH or an INGR like a flower's
-# is, and nothing in a salmon's record says water. Naming sixteen is honest;
-# every rule tried against them took in meat racks and cheese wheels as well.
-# A name in this list that no plugin in the build carries is a failure and
-# stops the run, because a record that has been renamed out from under this is
-# exactly the quiet way the fisher would lose half their work again.
+# Each water record has one Fisher rank. The rank table is also the list
+# of records the plugins must supply. A missing catch stops the build.
+# A FLOR record can be a fish or a flower and both can yield an ingredient,
+# so we identify catches by editor ID.
 #
 # THE LAST FOUR ARE THE FREE CREATION CLUB FISHING PLUGIN'S (#9902), in the
 # load order since 22 December 2026: the brook bass that swim in the rivers
 # (288 placed), the juvenile mudcrabs on the shores (67) and the tripod
 # spiderfish in the cave water (118). By the food rule the two fish were a
 # Farmer's crops and the mudcrab a Gatherer's herb until they were named here.
-$FISH_BY_EDITOR_ID = @(
-    'FXAmbWaterSalmon01A', 'FXAmbWaterSalmon01B', 'FXAmbWaterSalmon02A', 'FXAmbWaterSalmon02B',
-    'DeadSalmon01', 'DeadSalmon02', 'DeadSalmon01NoNail', 'DeadSalmon02NoNail',
-    'Clam01', 'ClamThin01', 'ClamLarge01',
-    'DLC2PearlOysterLarge01', 'DLC2PearlOysterThin01',
-    'DLC2HorkerMeat01', 'SlaughterfishEggNest01',
-    'OR_Clam',
-    'ThornswoodFishHistcarp', 'ThornswoodFishRiverBetty',
-    'ThornswoodFishSlaughterfishScales', 'ThornswoodFishSilversidePerch',
-    'ThornswoodFishCyrodilicSpadetail', 'ThornswoodFishAbeceanLongfin',
-    'ccBGSSSE001_BucketfishFlora01A', 'ccBGSSSE001_BucketfishFlora01B',
-    'ccBGSSSE001_JuvenileMudcrabFlora', 'ccBGSSSE001_TripodfishFlora'
-)
-#
-# FISH_NOT_A_CATCH: the ones in that list that are water produce and still are
-# not a catch. OR_Clam is the clam at Oar's Rest, from OarsRest.esp, and what it
-# gives is OR_Clam's own MISC record, a Fake Dwemer Coin the record prices at 0
-# gold. It is a joke somebody put on a beach, not a thing a fisher works for. It
-# is reported by name every run and goes in the json's unranked list, the same
-# way the planter sacks and the coin purses do, rather than being dropped
-# without a trace.
-$FISH_NOT_A_CATCH = @('OR_Clam')
-#
 # FISH_RANK_BY_EDITOR_ID: which Fisher rank each record asks for. INVENTED, and
 # named one at a time rather than worked out, for the same reason the crops are.
 # The gold rule that ranks a plant cannot rank these: measured on 20 September,
@@ -589,8 +549,7 @@ $GAME_RANK_BY_EDITOR_ID = @{
 #   BYOHButterChurn  the churn in a HearthFires homestead. A churn is worked,
 #                    not picked, so it is a station and not a crop.
 # They are excluded and reported by name every run, and they go in the json's
-# unranked list, the same way the planter sacks, the coin purses and the clam at
-# Oar's Rest do, rather than being dropped without a trace.
+# unranked list along with the planter sacks and coin purses.
 #
 # THE CHURN IS THE FARMER'S, AND IT IS NOT THIS SCRIPT THAT SAYS SO. Counted over
 # game\data\recipes.json on 21 September, Butter is 46 of the Cook's inputs, the
@@ -1404,23 +1363,8 @@ foreach ($d in ($plants.Keys | Sort-Object)) {
     # The fisher's records come out here, before anything ranks them, so the
     # plant table never carries one. The case for the list and for every rank
     # in it is in the fish knobs at the top.
-    if ($FISH_BY_EDITOR_ID -contains [string]$p.Edid) {
+    if ($FISH_RANK_BY_EDITOR_ID.ContainsKey([string]$p.Edid)) {
         $fishSeen[[string]$p.Edid] = $true
-        if ($FISH_NOT_A_CATCH -contains [string]$p.Edid) {
-            $unranked[$d] = [ordered]@{
-                editorId    = $p.Edid
-                name        = $p.Full
-                produce     = $q.Desc
-                produceName = $q.Full
-                produceType = $q.Type
-                why         = 'it is water produce, so it is the fisher''s and not the gatherer''s, and it is named in FISH_NOT_A_CATCH at the top of this script as one that is not a catch either'
-            }
-            continue
-        }
-        if (-not $FISH_RANK_BY_EDITOR_ID.ContainsKey([string]$p.Edid)) {
-            Bad ("{0} is named as water produce and no rank is set for it in FISH_RANK_BY_EDITOR_ID" -f $p.Edid)
-            continue
-        }
         $fish[$d] = [pscustomobject]@{
             Produce = $q.Desc
             Name    = $q.Full
@@ -1571,8 +1515,7 @@ foreach ($r in $RANK_MAX_VALUE) {
     Note ("{0,-9} value up to {1,-10} {2} plants" -f $r.Rank, $r.Max, $perRank[[string]$r.Rank])
 }
 # What the records price at nothing, now that the sacks are out of the table:
-# white cap, imp stool and namira's rot, which really are worth nothing, the
-# fake coin in the clam at Oar's Rest and the canticle bark in the Ancestor
+# white cap, imp stool, namira's rot and the canticle bark in the Ancestor
 # Glade. They land on the first rung together and that is the right place for
 # them. This still reports them every run, because a produce record repriced to
 # 0 by a plugin later in the order is how a dear ingredient would quietly
@@ -1652,7 +1595,7 @@ Note ("{0,3} give a reagent and are the farmer's farmyard, in none of these tabl
 Write-Host ''
 Write-Host 'fish' -ForegroundColor Cyan
 $missingFish = New-Object 'System.Collections.Generic.List[string]'
-foreach ($e in $FISH_BY_EDITOR_ID) {
+foreach ($e in $FISH_RANK_BY_EDITOR_ID.Keys) {
     if (-not $fishSeen.ContainsKey([string]$e)) { $missingFish.Add([string]$e) }
 }
 if ($missingFish.Count -gt 0) {
@@ -1660,15 +1603,10 @@ if ($missingFish.Count -gt 0) {
     # note. Either the build lost a plugin or a record was renamed, and both of
     # those take work off the fisher quietly, which is the thing this list was
     # written to stop happening a second time.
-    Bad ("{0} of the records named in FISH_BY_EDITOR_ID are in no plugin in this build: {1}" -f `
+    Bad ("{0} of the records named in FISH_RANK_BY_EDITOR_ID are in no plugin in this build: {1}" -f `
         $missingFish.Count, ($missingFish -join ', '))
 } else {
-    Ok ("all {0} records named as water produce were found" -f $FISH_BY_EDITOR_ID.Count)
-}
-foreach ($e in $FISH_RANK_BY_EDITOR_ID.Keys) {
-    if (-not ($FISH_BY_EDITOR_ID -contains [string]$e)) {
-        Bad ("{0} has a Fisher rank set for it and is not named in FISH_BY_EDITOR_ID, so nothing reads that rank" -f $e)
-    }
+    Ok ("all {0} records named as water produce were found" -f $FISH_RANK_BY_EDITOR_ID.Count)
 }
 # AND THE RANK HAS TO BE ONE OF THE FOUR. Added 20 September, after a read of
 # fish() in game\gamemode.js showed that a rank it does not know used to take
@@ -1819,7 +1757,7 @@ foreach ($d in ($plants.Keys | Sort-Object)) {
     # only line standing between this pass and a salmon or a hanging pheasant
     # sown in a field is the routing above, and a crop these two lists would
     # have caught is a crop somebody widened the rule into by accident.
-    if ($FISH_BY_EDITOR_ID -contains [string]$p.Edid) { continue }
+    if ($FISH_RANK_BY_EDITOR_ID.ContainsKey([string]$p.Edid)) { continue }
     if ($GAME_BY_EDITOR_ID -contains [string]$p.Edid) { continue }
 
     $named = ($CROP_BY_EDITOR_ID -contains [string]$p.Edid)
@@ -2189,8 +2127,7 @@ $docLines.Add('  },')
 # the water produce, beside the harvests rather than inside them. A reader of
 # this file should be able to see at a glance which records are the fisher's,
 # and the gamemode reads this map into a table of its own.
-$docLines.Add('  "fishAre": ' + (JsonStr ('the records named in FISH_BY_EDITOR_ID at the top of the script, which are water produce and therefore the fisher''s work rather than the gatherer''s; ' +
-    'the ones named in FISH_NOT_A_CATCH are left out and are in the unranked list instead')) + ',')
+$docLines.Add('  "fishAre": ' + (JsonStr 'The Fisher gathers the water records listed in FISH_RANK_BY_EDITOR_ID.') + ',')
 $docLines.Add('  "fishRankedBy": ' + (JsonStr ('the Fisher rank named one at a time in FISH_RANK_BY_EDITOR_ID at the top of the script, ' +
     'because every one of these produce records is priced at 2 or 3 gold and the gold rule that ranks a plant puts all of them on one rung')) + ',')
 $docLines.Add('  "fishCount": ' + $fish.Count + ',')
@@ -2330,7 +2267,7 @@ $fishLines = New-Object 'System.Collections.Generic.List[string]'
 $fishLines.Add('/* Built by scripts\dev\Build-HarvestTable.ps1 out of the same records as the harvests.')
 $fishLines.Add('     ' + $fish.Count + ' water records, the same table as the fish map in game\data\harvests.json.')
 $fishLines.Add('     These are the fisher''s and not the gatherer''s, and they are named one at a time')
-$fishLines.Add('     in FISH_BY_EDITOR_ID at the top of the script because nothing in a salmon''s record')
+$fishLines.Add('     in FISH_RANK_BY_EDITOR_ID at the top of the script because nothing in a salmon''s record')
 $fishLines.Add('     says water. "from" is what stands in the world, "name" is what it gives.')
 $fishLines.Add('     The rank is named one at a time too: every one of these produce records is priced')
 $fishLines.Add('     at 2 or 3 gold, so the gold rule that ranks a plant puts all of them on one rung.')

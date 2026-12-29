@@ -51,7 +51,7 @@ namespace Thornswood
             {
                 string got = null, why = null;
                 try { got = Updater.MainLauncherVersion(cfg); }
-                catch (Exception ex) { why = Failure.Why("ShellNews", ex, "thornswood.net"); }
+                catch (Exception ex) { why = Failure.Why("ShellNews", ex, "GitHub"); }
                 Dispatcher.UIThread.Post(delegate { MainVersionRead(got, why); });
             });
         }
@@ -112,6 +112,35 @@ namespace Thornswood
             if (since == DateTime.MinValue) return false;
             return DateTime.TryParse(item.DateText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime at) &&
                 at.ToUniversalTime() > since.ToUniversalTime();
+        }
+
+        /// <summary>What changed, one line each, behind a small diamond.</summary>
+        static StackPanel NewsLines(string[] lines)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
+            foreach (string line in lines)
+            {
+                if (string.IsNullOrEmpty(line)) continue;
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
+                row.Margin = new Thickness(0, 0, 0, 4);
+
+                row.Children.Add(new Avalonia.Controls.Shapes.Path
+                {
+                    Data = StreamGeometry.Parse("M 3.5,0 L 7,3.5 L 3.5,7 L 0,3.5 Z"), Fill = Res("Accent"),
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 6, 0, 0)
+                });
+
+                var dt = new TextBlock();
+                dt.Text = line;
+                dt.FontSize = 12.5;
+                dt.Foreground = Res("Muted");
+                dt.TextWrapping = TextWrapping.Wrap;
+                Grid.SetColumn(dt, 1);
+                row.Children.Add(dt);
+
+                box.Children.Add(row);
+            }
+            return box;
         }
 
         // The fixture can supply released notes through the same renderer.
@@ -246,47 +275,26 @@ namespace Thornswood
                     sp.Children.Add(bd);
                 }
 
-                if (n.details != null && n.details.Length > 0)
+                if (n.groups != null)
                 {
-                    var box = new StackPanel();
-                    box.Margin = new Thickness(0, 7, 0, 0);
-                    for (int i = 0; i < n.details.Length; i++)
+                    foreach (NewsGroup g in n.groups)
                     {
-                        string line = n.details[i];
-                        if (string.IsNullOrEmpty(line)) continue;
-
-                        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
-                        row.Margin = new Thickness(0, 0, 0, 4);
-
-                        row.Children.Add(new Avalonia.Controls.Shapes.Path
-                        {
-                            Data = StreamGeometry.Parse("M 3.5,0 L 7,3.5 L 3.5,7 L 0,3.5 Z"), Fill = Res("Accent"),
-                            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 6, 0, 0)
-                        });
-
-                        var dt = new TextBlock();
-                        dt.Text = line;
-                        dt.FontSize = 12.5;
-                        dt.Foreground = Res("Muted");
-                        dt.TextWrapping = TextWrapping.Wrap;
-                        Grid.SetColumn(dt, 1);
-                        row.Children.Add(dt);
-
-                        box.Children.Add(row);
+                        if (g.Area.Length > 0)
+                            sp.Children.Add(new TextBlock { Text = g.Area, FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Res("Ink"), Margin = new Thickness(0, 12, 0, 0) });
+                        sp.Children.Add(NewsLines(g.Details));
                     }
-                    if (box.Children.Count > 0) sp.Children.Add(box);
                 }
+                else if (n.details != null && n.details.Length > 0) sp.Children.Add(NewsLines(n.details));
 
-                
                 var b = new Border();
                 b.Theme = Look("Slab");
                 b.Padding = new Thickness(0);
                 b.ClipToBounds = true;
                 sp.Margin = new Thickness(20, 16, 20, 18);
-                // The post's own picture as a strip over it; pressing it opens
-                // the whole picture. No strip while it loads, or if it cannot.
+                // The post's own pictures as a strip over it; pressing one opens
+                // the whole picture. None while it loads, or if it cannot.
                 var post = new StackPanel();
-                if (n.image != null) post.Children.Add(NewsPictures.Strip(n.image, Open));
+                if (n.images != null) post.Children.Add(NewsPictures.Strips(n.images, Open));
                 post.Children.Add(sp);
                 b.Child = post;
                 newsList.Children.Add(b);

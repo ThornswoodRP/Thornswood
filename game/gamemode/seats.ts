@@ -267,6 +267,13 @@
       if (!cap) { return 1; }
       return cap + extra - (total + held);
     }
+    // A staff seat nobody in the world or on the way holds. A staff role skips
+    // the line only into one of these: once they are all taken, a staff role
+    // in the line waits for a public seat in turn like anybody else (#10964).
+    function staffFree() {
+      if (!cap) { return 1; }
+      return extra - Math.min(staffIn + heldStaff, extra);
+    }
     function grant(pid, staff, why) {
       state.held[pid] = { at: now, staff: staff };
       held++;
@@ -280,7 +287,7 @@
     var rest = [];
     for (var f = 0; f < state.line.length; f++) {
       var w = state.line[f];
-      if (cap && anyFree() > 0 && holds(w.p) && proven(w.p)) {
+      if (cap && staffFree() > 0 && anyFree() > 0 && holds(w.p) && proven(w.p)) {
         grant(w.p, true, 'a staff role, ahead of the line');
         continue;
       }
@@ -318,7 +325,7 @@
         continue;
       }
       var reason = '';
-      if (staff && anyFree() > 0) {
+      if (staff && staffFree() > 0 && anyFree() > 0) {
         if (proven(pid)) {
           state.seated[pid] = now;
           delete state.waiting[pid];
@@ -556,11 +563,23 @@
     return state.line.length;
   }
 
+  /* The engine connection behind a character: its GUID, new for every connection (#1320). */
+  function guidOf(actorId) {
+    try { return String(mp.getUserGuid(mp.getUserByActor(actorId)) || ''); } catch (e) { return ''; }
+  }
+
+  /*
+    The session behind this character now, ended KICK_AFTER_MS from now. The
+    engine keeps one actor per character, so somebody back in through Join now
+    before then stands behind the same actor on a connection of their own, and
+    that is not the one being ended (#10162).
+  */
   function endLater(pid, actorId) {
+    var guid = guidOf(actorId);
     setTimeout(function () {
       var userId = -1;
       try { userId = mp.getUserByActor(actorId); } catch (e) { userId = -1; }
-      if (userId === undefined || userId === null || userId < 0) {
+      if (userId === undefined || userId === null || userId < 0 || guidOf(actorId) !== guid) {
         console.log('[thornswood] seats: profile ' + pid + ' left before the session was ended');
         return;
       }

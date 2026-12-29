@@ -20,13 +20,13 @@
                     'skills:pick <words>' | 'skills:quit'
 
   Of the server's view (character.ts) it reads creating, profession, class,
-  picks, placing, treeBranches, points, starter, towns, hallDoors and note.
+  picks, treeBranches, points, starter, towns, hallDoors and note.
 */
 (function () {
   if (window.thornswoodCreation) return;
   var K = window.thornswoodMenuKit, el = K.el, ID = 'ts-creation';
   var SPELLS = 2, ANSWER_MS = 30000, QUIT_MS = 6000;
-  var NAMES = {prof: 'Profession', spells: 'Spells', 'class': 'Class', tree: 'Skill tree', guides: 'Profession guides', review: 'Review'};
+  var NAMES = {prof: 'Profession', spells: 'Spells', 'class': 'Class', tree: 'Skill Tree', guides: 'Profession Guides', review: 'Review'};
 
   var mine = null, marks = fresh(), seeded = false;
   var step = 'prof', branch = '', guideAt = 'alchemist';
@@ -55,31 +55,22 @@
 
   // -- the skill points
   /* What the marked profession, half and class will place when they are sent, kept under each skill's most. */
-  function coming() {
-    var out = {}, table = mine.placing || {}, points = {};
-    skills(function (s) { points[s.key] = s; });
-    function add(where, key) {
-      var gives = table[where] && table[where][key] || {};
-      Object.keys(gives).forEach(function (k) {
-        var s = points[k];
-        if (s) out[k] = (out[k] || 0) + Math.min(gives[k], s.cap - s.points - (out[k] || 0));
-      });
-    }
-    if (!mine.profession && marks.profession && marks.subs.length === most()) {
-      add('professions', marks.profession);
-      marks.subs.forEach(function (k) { add(marks.profession === 'mage' ? 'schools' : 'halves', k); });
-    }
-    if (!mine['class'] && marks['class']) add('classes', marks['class']);
-    return out;
-  }
   function skills(each) {
     list(mine.treeBranches).forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { each(s, g, b); }); }); });
   }
   function free() { return Number(mine.points) || 0; }
-  function spent() { var n = 0; skills(function (s) { n += s.points - s.placed; }); return n; }
+  function bought() { return list(mine.unlocks).filter(function (u) { return u.owned && !u.given; }); }
+  function holds(id) { return list(mine.unlocks).some(function (u) { return u.id === id && u.owned; }); }
+  function spent() {
+    var n = 0;
+    skills(function (s) { n += s.points; });
+    bought().forEach(function (u) { n += u.cost; });
+    return n;
+  }
   function pointWords() {
     var out = [];
-    skills(function (s) { if (s.points > s.placed) out.push(s.name + ' ' + (s.points - s.placed)); });
+    skills(function (s) { if (s.points) out.push(s.name + ' ' + s.points); });
+    bought().forEach(function (u) { out.push(u.name); });
     return out.join(', ');
   }
 
@@ -145,7 +136,7 @@
     return b;
   }
   function laterChoice(what, clear) {
-    return choice('Choose later', ['Pick in the Esc menu'], later(what), function () {
+    return choice('Choose Later', ['Pick in the Esc menu'], later(what), function () {
       mark(function () { var on = !later(what); setLater(what, on); if (on) clear(); });
     }, 'later');
   }
@@ -168,7 +159,7 @@
   }
   function spellPage() {
     var keep = later('spells'), left = SPELLS - marks.spells.length;
-    return [K.line(K.heading('Novice spells'), null, K.dot('', left + ' spell point' + (left === 1 ? '' : 's') + ' left')),
+    return [K.line(K.heading('Novice spells'), K.box('tag', left + ' spell point' + (left === 1 ? '' : 's') + ' left', 'span')),
       K.beside.apply(null, subs().map(function (school) {
         return [K.sheet(K.halfName(school), '', novice(school).map(function (name) {
           var on = marks.spells.indexOf(name) >= 0, tick = el('input'), row = K.box('tick', [tick, name], 'label');
@@ -196,32 +187,62 @@
     tell('pick ' + (back ? 'refund ' : 'spend ') + skill);
     draw();
   }
+  function buy(id) {
+    placing = JSON.stringify([mine.points, 'unlock:' + id]);
+    tell('pick unlock ' + id);
+    draw();
+  }
+  /*
+    THE UNLOCKS, BESIDE THE BRANCHES (23 Dec 2026). A skill that needs an
+    unlock said "needs Pick locks" with nowhere on this page to buy it, and
+    Ride a horse could not be found at all. The unlocks are the server's
+    list, bought from the same 5 points, and taken back like a point.
+  */
+  var UNLOCKS = 'Unlocks';
+  function unlockPage() {
+    return K.table(['Unlock', 'Lets you', 'Cost', {end: true}], list(mine.unlocks).map(function (u) {
+      var last;
+      if (u.given) last = el('span', 'ok', 'Yours');
+      else if (u.owned) {
+        last = K.press('Take back', function () { put('unlock:' + u.id, true); });
+        last.disabled = !!placing;
+      } else if (u.blocked || !u.available) last = el('span', 'faint', u.blocked ? 'Needs ' + u.blocked : K.cap(u.reason || 'Not yet'));
+      else {
+        last = K.press('Unlock', function () { buy(u.id); }, 'primary');
+        last.disabled = free() < u.cost || !!placing;
+      }
+      return [el('b', '', u.name), el('span', 'dim', K.cap(u.lets)), u.given ? el('span', 'ok', 'Free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
+    }));
+  }
   function treePage() {
-    var branches = list(mine.treeBranches), at = branches.filter(function (b) { return b.name === branch; })[0] || branches[0], more = coming(), rows = [];
-    if (!at) return [K.none('Waiting for the server.')];
-    at.groups.forEach(function (g) {
+    var branches = list(mine.treeBranches), names = branches.map(function (b) { return b.name; }).concat(Array.isArray(mine.unlocks) ? UNLOCKS : []), rows = [];
+    var at = branches.filter(function (b) { return b.name === branch; })[0] || (branch === UNLOCKS && names.indexOf(UNLOCKS) >= 0 ? null : branches[0]);
+    if (!at && branch !== UNLOCKS) return [K.none('Waiting for the server.')];
+    if (at) at.groups.forEach(function (g) {
       rows.push([K.heading(g.name), '', '', '']);
       g.skills.forEach(function (s) {
-        var given = s.placed + (more[s.key] || 0), own = s.points - s.placed, pips = el('span', 'pips'), minus, plus;
-        for (var i = 0; i < s.cap; i++) pips.appendChild(el('i', i < given ? 'given' : i < given + own ? 'own' : ''));
+        var own = s.points, pips = el('span', 'pips'), minus, plus;
+        for (var i = 0; i < s.cap; i++) pips.appendChild(el('i', i < own ? 'own' : ''));
         minus = K.press('\u2212', function () { put(s.key, true); }); plus = K.press('+', function () { put(s.key, false); });
         minus.setAttribute('aria-label', 'Take a point back from ' + s.name); plus.setAttribute('aria-label', 'Put a point in ' + s.name);
-        minus.disabled = !own || !!placing; plus.disabled = !free() || !s.open || given + own >= s.cap || !!placing;
-        rows.push([el('b', '', s.name), el('span', 'dim', s.perPoint), [pips, ' ' + (given + own) + ' of ' + s.cap],
-          s.open || own || given >= s.cap ? [minus, plus] : el('span', 'faint', s.needs && s.needs.unlock ? 'needs ' + s.needs.name : s.needs && s.needs.school ? 'needs the school' : 'later')]);
+        minus.disabled = !own || !!placing; plus.disabled = !free() || !s.open || own >= s.cap || !!placing;
+        rows.push([el('b', '', s.name), el('span', 'dim', s.perPoint), [pips, ' ' + own + ' of ' + s.cap],
+          s.open || own ? [minus, plus] : s.needs && s.needs.unlock && !holds(s.needs.unlock) ? K.press('Needs ' + s.needs.name, function () { branch = UNLOCKS; draw(); })
+            : el('span', 'faint', s.needs && s.needs.school ? 'Needs the school' : K.cap(s.why || 'Later'))]);
       });
     });
     var all = K.press('Take all back', function () { put('all', true); });
     all.disabled = !spent() || !!placing;
-    return [K.line(K.chips(branches.map(function (b) { return [b.name, b.name]; }), at.name, function (n) { branch = n; draw(); }), null,
-      K.dot('', free() + ' of ' + (free() + spent()) + ' points left'), all), K.table(['Skill', 'One point', 'Points', {end: true}], rows)];
+    return [K.line(K.heading('Skill tree'), K.box('tag', free() + ' of ' + (free() + spent()) + ' points left', 'span'), all),
+      K.chips(names.map(function (n) { return [n, n]; }), at ? at.name : UNLOCKS, function (n) { branch = n; draw(); }),
+      at ? K.table(['Skill', 'One point', 'Points', {end: true}], rows) : unlockPage()];
   }
   function guidePage() {
     var rows = K.tables().profession.rows, row = rows.filter(function (r) { return r.key === guideAt; })[0], unit = row.pick ? 'School' : 'Half';
-    return [K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
+    return [K.heading('Profession guides'), K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
       K.table([unit, 'Makes', 'Starts with'], row.subs.map(function (s) {
         var given = starter('professions', row.pick ? row.key : s.key);
-        return [s.name, s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
+        return [el('b', '', s.name), s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
       }))];
   }
   function kit() {
@@ -237,11 +258,11 @@
   function toDoors() { tell('pick halldoor walk'); }
   function reviewRows() {
     return [['Profession', profWords(), 'prof'], isMage() && !later('profession') ? ['Spells', spellWords(), 'spells'] : null, ['Class', classWords(), 'class'],
-      ['Skill points', free() ? '' : pointWords(), 'tree'], ['Starting Location', doorWords(), '']].filter(Boolean);
+      ['Skill Points', free() ? '' : pointWords(), 'tree'], ['Starting Location', doorWords(), '']].filter(Boolean);
   }
   function reviewPage() {
     return [K.beside({wide: 1.4, parts: [K.heading('Review'), K.table(['', '', {end: true}], reviewRows().map(function (r) {
-      var words = r[1] || (r[2] ? 'not chosen yet' : 'the door you open');
+      var words = r[1] || (r[2] ? 'Not chosen yet' : 'The door you open');
       return [el('span', 'dim', r[0]), el('span', !r[1] && r[2] ? 'bad' : !r[1] || r[1] === 'Later' ? 'dim' : '', words),
         r[2] ? K.press('Change', function () { go(r[2]); }) : K.press(r[1] ? 'Another door' : 'Go to the doors', toDoors)];
     }))]}, [K.heading('You start with'), K.box('kit', kit().map(function (w) { return el('li', '', w); }), 'ul')])];
@@ -252,11 +273,11 @@
   function shutBox() { if (box) { box.remove(); box = null; } }
   function question(title, rows, words, run, look) {
     shutBox();
-    box = el('div', 'over');
+    box = el('div', 'menu-leave');
     var card = K.box('card', [el('div', 'name', title), rows.length ? K.pairs(rows) : null,
       K.line(null, K.press('Back', function () { shutBox(); draw(); }), K.press(words, run, look))]);
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
-    box.appendChild(card); root.appendChild(box);
+    K.over(box, card, root);
     card.querySelector('button').focus();
   }
   function ask() {
@@ -284,7 +305,7 @@
   // -- the panel
   function build() {
     if (root) return;
-    var style = el('style'), panel = el('div', 'panel'), head = el('h2', '', 'Character creation'), middle = el('div', 'middle');
+    var style = el('style'), panel = el('div', 'panel'), head = el('h2', '', 'Character Creation'), middle = el('div', 'middle');
     style.textContent = [window.thornswoodTheme.css('#' + ID), K.partCss('#' + ID), CSS].join('\n');
     document.head.appendChild(style);
     root = el('div'); root.id = ID;
@@ -309,13 +330,14 @@
     if (twin) twin.focus({preventScroll: true});
   }
   function draw() {
-    if (!root || !isOpen()) return;
+    if (!root || !isOpen() || K.pressed(root, draw)) return;
     keep(function () {
       var all = steps(), at = all.indexOf(step), missing, next, back, quit;
       if (at < 0) { step = all[at = 0]; }
       stepLine.textContent = 'Step ' + (at + 1) + ' of ' + all.length;
       fill(side, all.map(function (k) {
-        var b = el('button', k === step ? 'on' : '', NAMES[k]), words = sum(k);
+        var b = el('button', 'pictured' + (k === step ? ' on' : ''), NAMES[k]), words = sum(k);
+        window.thornswoodIcons.into(b, 'creation-' + k);
         if (words) b.appendChild(el('small', need(k) ? '' : 'ok', words));
         b.onclick = function () { go(k); };
         return b;
@@ -368,29 +390,30 @@
   }
 
   var CSS = [
-    '&{position:fixed;inset:0;z-index:2147483000;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%)}',
-    '&.on{display:grid;place-items:center}',
-    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(1120px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
-    '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--bright);font:400 19px var(--head)}',
-    '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font)}',
-    '& .middle{display:flex;gap:18px;flex:1;min-height:0;padding:16px 18px}',
-    '& .side{width:190px;overflow:auto}', '& .side button{overflow:hidden}',
-    '& .side small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}', '& .side .on small{color:var(--text)}',
-    '& .content{flex:1;min-width:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:14px}', '& .content>*{flex:none}',
-    '& .foot{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}',
-    '& .foot .tsbtn{min-height:30px;padding:0 13px}',
-    '& .bar h4{border:0;padding:0}', '& .tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:12px;white-space:nowrap}',
-    '& .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}',
-    '& .choice{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}',
-    '& .choice b{color:var(--bright);font-weight:600}', '& .choice small{color:var(--dim);font-size:12px}',
-    '& .choice.on{border-color:var(--acc);background:var(--accsoft)}', '& .choice.later{border-style:dashed}', '& .choice:disabled{cursor:default}',
-    '& .tick{display:flex;align-items:center;gap:8px;cursor:pointer}', '& .sheet-name{color:var(--acc);font-weight:600}',
+    '&{position:fixed;inset:0;z-index:2147483000;display:none;background:var(--veil)}',
+    '&.on{display:grid;place-items:center;place-content:center}',
+    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:4px 26px 0;border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
+    '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:14px 0 12px;border-bottom:1px solid var(--rowline);color:var(--bright);font:400 calc(var(--size,15px) + 11px) var(--head);letter-spacing:.03em}',
+    '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font);letter-spacing:0}',
+    // As large as the usual words of the character choice (Patrick, 27 Dec 2026, C of three sizes side by side); Font size and Menu size go on top.
+    '&>.panel>h2,&>.panel>.middle,&>.panel>.foot,& .menu-leave>.card{zoom:1.36}',
+    '& .middle{display:flex;gap:20px;flex:1;min-height:0}',
+    '& .side{box-sizing:border-box;width:max(200px,min(calc(var(--size)*15),33%));padding:14px 14px 14px 0;border-right:1px solid var(--rowline);overflow:hidden auto}',
+    '& .side button{flex:none;color:var(--bright);font:max(12px,calc(var(--size) + 2px))/1.4 var(--head)}', '& .side button:focus-visible{outline-offset:-2px}',
+    '& .side small{display:block;color:var(--dim);font:max(12px,calc(var(--size,15px) - 1.5px)) var(--font);overflow-wrap:anywhere}', '& .side .on small{color:var(--text)}', '& .side small.ok{color:var(--ok)}',
+    '& .content{flex:1;min-width:0;overflow:auto;padding:16px 4px 16px 2px;display:flex;flex-direction:column;gap:14px}', '& .content>*{flex:none}',
+    '& .foot{flex:none;display:flex;align-items:center;gap:8px;padding:10px 0 20px;border-top:1px solid var(--rowline)}',
+    '& .bar h4{flex:1}', '& .tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:max(12px,calc(var(--size,15px) - 2px));white-space:nowrap}',
+    '& .choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(calc(var(--size)*12.5),23%),1fr));gap:12px}',
+    '& .choice{display:flex;flex-direction:column;gap:4px;margin:0;padding:12px 14px 13px;border:1px solid var(--tileline);border-radius:var(--round);background:var(--tile);color:var(--text);font:inherit;line-height:1.35;text-align:left;overflow-wrap:anywhere;cursor:pointer}',
+    '& .choice b{color:var(--bright);font:400 max(12px,calc(var(--size) + 5px)) var(--head)}', '& .choice small{color:var(--dim);font-size:max(12px,calc(var(--size,15px) - .5px))}',
+    '& .choice.on{border-color:var(--acc);background:var(--lit);box-shadow:inset 0 0 0 1px var(--acc)}', '& .choice.later{border-style:dashed}', '& .choice:disabled{cursor:default}',
+    '& .tick{display:flex;align-items:center;gap:8px;cursor:pointer}', '& .sheet-name{color:var(--acc);font:600 var(--size) var(--font)}',
     '& td b{color:var(--bright);font-weight:600}', '& td h4{padding:10px 0 0;border:0}', '& td .bad{color:var(--bad)}',
     '& .pips{display:inline-flex;gap:3px;margin-right:4px;vertical-align:middle}', '& .pips i{box-sizing:border-box;width:12px;height:12px;border:1px solid var(--edge);border-radius:2px}',
-    '& .pips .given{background:var(--acc2)}', '& .pips .own{background:var(--acc)}',
+    '& .pips .own{background:var(--acc)}',
     '& .kit{margin:0;padding:0 0 0 18px}', '& .kit li{padding:2px 0}',
-    '& .over{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.5)}',
-    '& .over .card{width:480px;max-width:calc(100vw - 48px);gap:12px;padding:18px 20px;border-color:var(--edge);background:var(--bg1)}', '& .over .name{color:var(--bright);font:19px var(--head)}'
+    '& .menu-leave>.card{width:520px}'
   ].join('\n').split('&').join('#' + ID);
 
   window.thornswoodCreation = {open: open, close: function () { if (!creating()) down(); }, isOpen: isOpen, changed: changed};

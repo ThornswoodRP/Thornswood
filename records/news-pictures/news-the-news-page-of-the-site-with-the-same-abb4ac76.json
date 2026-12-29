@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-news-page-of-the-site-with-the-same-abb4ac76.webp",
+  "sha256": "abb4ac76c11fd119591b28ae3affccd04d1e3f84a9ff9aa1cb1ee97c1c43d628",
+  "what": "The News page of the site, with the same update",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

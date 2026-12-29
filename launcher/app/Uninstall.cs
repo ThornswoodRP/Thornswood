@@ -713,8 +713,12 @@ namespace Thornswood
                        Failure.Why("Uninstall.Finish, the farewell", ex) + ".";
             }
 
+            string folder = appToo ? AppFolder() : null;
+            // Velopack's small starter beside current\, which a person may
+            // have made a shortcut to. Its uninstall takes those too.
+            if (folder != null) Icons.Drop(Path.Combine(folder, Path.GetFileName(Icons.Exe)));
             string text = Script(targets, Process.GetCurrentProcess().Id, note,
-                                 appToo ? AppUninstaller() : null, InstallPlace.RecordFile);
+                                 appToo ? AppUninstaller() : null, InstallPlace.RecordFile, folder);
             string why;
             if (text == null)
             {
@@ -902,6 +906,9 @@ namespace Thornswood
         /// Thornswood was already installed, with the whole 1.3.20 install
         /// still in that folder. Velopack's own uninstall is what removes all
         /// three, and the handover script runs it once this launcher has gone.
+        ///
+        /// Null too when Velopack's entry is another install's: its uninstall
+        /// would take that entry away. AppFolder is what goes then.
         /// </summary>
         static string AppUninstaller()
         {
@@ -909,29 +916,70 @@ namespace Thornswood
             {
                 if (!Velo.Installed) return null;
                 string exe = Velo.Locator.UpdateExePath;
-                return string.IsNullOrEmpty(exe) ? null : exe;
+                return string.IsNullOrEmpty(exe) || EntryIsAnothers() ? null : exe;
             }
             catch (Exception ex) { Swallow.Note("Uninstall.AppUninstaller", ex); return null; }
         }
 
         /// <summary>
+        /// Velopack's folder for this launcher, for the handover script to
+        /// delete itself when Velopack's uninstall must not run, else null
+        /// (#10708). With two Thornswood launchers on one PC, Velopack's one
+        /// entry is the last one's that wrote it, and its uninstall, run from
+        /// the other, deleted that entry by name. The rest of what it does,
+        /// the folder and the shortcuts, is done here without it.
+        /// </summary>
+        static string AppFolder()
+        {
+            try
+            {
+                if (!Velo.Installed || string.IsNullOrEmpty(Velo.Locator.UpdateExePath) || !EntryIsAnothers()) return null;
+                return FencedAppFolder(Velo.Locator.RootAppDir, Environment.ProcessPath);
+            }
+            catch (Exception ex) { Swallow.Note("Uninstall.AppFolder", ex); return null; }
+        }
+
+        /// <summary>
+        /// The folder root, when the launcher at exe runs from the current
+        /// folder directly in it, which is the layout Velopack gives it. Null
+        /// for anything else, so the script is never told to delete a folder
+        /// that is not this launcher's.
+        /// </summary>
+        public static string FencedAppFolder(string root, string exe)
+        {
+            if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(exe) || !Path.IsPathFullyQualified(root)) return null;
+            string full = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (full.Length < 4) return null;
+            string from = Path.GetDirectoryName(Path.GetFullPath(exe));
+            return string.Equals(from, Path.Combine(full, "current"), StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+
+        static bool EntryIsAnothers()
+        {
+            var l = Velo.Locator;
+            // A launcher in a folder Velopack cannot write in is given an
+            // Update.exe in %LocalAppData%\{app id}, where an ordinary install
+            // lives, and Update.exe uninstalls the folder it is in.
+            string beside = Path.Combine(l.RootAppDir, "Update.exe");
+            if (!string.Equals(Path.GetFullPath(l.UpdateExePath), Path.GetFullPath(beside), StringComparison.OrdinalIgnoreCase)) return true;
+            // Unread, it may be another's, and is left.
+            try { return Register.VelopackEntryIsAnothers(l.AppId, beside); }
+            catch (Exception ex) { Swallow.Note("Uninstall.EntryIsAnothers", ex); return true; }
+        }
+
+        /// <summary>
         /// The handover script's text: wait for process waitFor to exit, delete
         /// the targets that are under Root, run Velopack's own uninstall when
-        /// updateExe names it, then run the farewell note, when there is one.
+        /// updateExe names it, or delete appFolder when that is given instead
+        /// (AppFolder), then run the farewell note, when there is one.
         /// Null when Root cannot be fenced, and then nothing is deleted at all.
         /// </summary>
-        public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null)
+        public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null, string appFolder = null)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("@echo off");
-            // cmd reads a .cmd file in the console's OEM code page, not in the
-            // one the file was written in. A user name or an install path with
-            // any character outside ASCII reached rmdir and del as different
-            // bytes, they matched nothing, and the uninstall said it was done
-            // having removed none of it. The script goes out as UTF-8 below,
-            // and this tells cmd to read it that way.
-            sb.AppendLine("chcp 65001 >nul");
-            sb.AppendLine("setlocal");
+            // Delayed expansion off whatever the PC sets (#6324) and the file
+            // read as the UTF-8 Finish writes it in: CmdFile.Head says why.
+            sb.Append(CmdFile.Head);
             sb.AppendLine(":wait");
             sb.AppendLine("tasklist /fi \"PID eq " + waitFor + "\" | find \"" + waitFor + "\" >nul 2>&1");
             sb.AppendLine("if not errorlevel 1 ( timeout /t 1 /nobreak >nul & goto wait )");
@@ -958,8 +1006,8 @@ namespace Thornswood
                 try { full = Path.GetFullPath(t); }
                 catch { continue; }
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-                sb.AppendLine("rmdir /s /q \"" + CmdPath(full) + "\" 2>nul");
-                sb.AppendLine("del /f /q \"" + CmdPath(full) + "\" 2>nul");
+                sb.AppendLine("rmdir /s /q \"" + CmdFile.Literal(full) + "\" 2>nul");
+                sb.AppendLine("del /f /q \"" + CmdFile.Literal(full) + "\" 2>nul");
             }
 
             // An empty _quarantine is just a folder with a worrying name.
@@ -969,7 +1017,7 @@ namespace Thornswood
             // put back or taken away, the folder itself is nothing. rmdir
             // without /s refuses a folder with anything at all in it, so this
             // takes the empty one and cannot touch the other.
-            sb.AppendLine("rmdir \"" + CmdPath(Path.Combine(Paths.Root, "_quarantine")) + "\" 2>nul");
+            sb.AppendLine("rmdir \"" + CmdFile.Literal(Path.Combine(Paths.Root, "_quarantine")) + "\" 2>nul");
 
             // Then the install folder, on the same rule and for the same
             // reason. It used to be tried only when both boxes said delete,
@@ -978,7 +1026,7 @@ namespace Thornswood
             // trying it always is safe: anything left keeps it, which is the
             // point, and an install that really did remove everything no longer
             // leaves an empty Thornswood behind.
-            sb.AppendLine("rmdir \"" + CmdPath(Paths.Root) + "\" 2>nul");
+            sb.AppendLine("rmdir \"" + CmdFile.Literal(Paths.Root) + "\" 2>nul");
 
             // Then the launcher itself: Velopack's uninstall takes its folder,
             // its shortcuts and its Installed apps entry (AppUninstaller). Run
@@ -992,35 +1040,25 @@ namespace Thornswood
             if (!string.IsNullOrEmpty(updateExe))
             {
                 if (!string.IsNullOrEmpty(rootRecord))
-                    sb.AppendLine("del /f /q \"" + CmdPath(rootRecord) + "\" 2>nul");
-                sb.AppendLine("if exist \"" + CmdPath(updateExe) + "\" call \"" + CmdPath(updateExe) + "\" --uninstall --silent");
+                    sb.AppendLine("del /f /q \"" + CmdFile.Literal(rootRecord) + "\" 2>nul");
+                sb.AppendLine("if exist \"" + CmdFile.Literal(updateExe) + "\" call \"" + CmdFile.Literal(updateExe) + "\" --uninstall --silent");
             }
+            // The record of Root is in this folder and goes with it.
+            else if (!string.IsNullOrEmpty(appFolder))
+                sb.AppendLine("rmdir /s /q \"" + CmdFile.Literal(appFolder) + "\" 2>nul");
 
             // Last, say what survived and why. An empty note is no note: cmd
             // reads del /f /q "" as every file in its working folder (#6382).
             if (!string.IsNullOrEmpty(note))
             {
-                sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -File \"" + CmdPath(note) + "\" >nul 2>&1");
-                sb.AppendLine("del /f /q \"" + CmdPath(note) + "\" >nul 2>&1");
+                sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -File \"" + CmdFile.Literal(note) + "\" >nul 2>&1");
+                sb.AppendLine("del /f /q \"" + CmdFile.Literal(note) + "\" >nul 2>&1");
             }
 
             sb.AppendLine("del /f /q \"%~f0\" >nul 2>&1");
             return sb.ToString();
         }
 
-        /// <summary>
-        /// A path as the handover script must write it (#4683). cmd expands
-        /// %...% in a .cmd file, inside quotes too, and setlocal does not stop
-        /// it: a path with one % reached rmdir and del with the sign dropped,
-        /// and one with two reached them with the part between read as a
-        /// variable, another folder than the one the fence above checked. In a
-        /// .cmd file %% is read as one %, so every path goes in with each %
-        /// doubled and reaches the delete exactly as it was checked.
-        /// </summary>
-        static string CmdPath(string path)
-        {
-            return path.Replace("%", "%%");
-        }
         /// <summary>
         /// The note that comes up once everything has been deleted, listing what
         /// is still in the install folder and why.

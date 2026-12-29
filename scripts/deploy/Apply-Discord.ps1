@@ -32,6 +32,11 @@
                                     every channel's overwrites (#3317), and
                                     who changed channels, permissions and
                                     roles in the last week (#6961)
+    .\Apply-Discord.ps1 -OnBox -Pictures
+                                   puts up the server's icon, banner and
+                                    invite background and the bot's picture
+                                    from bot\, and nothing else. -Check with
+                                    it says what is up now and stops
     .\Apply-Discord.ps1 -OnBox -Record
                                    writes this plan as the record and asks
                                     Discord nothing. Once, when there is no
@@ -116,6 +121,9 @@ param(
   # Touches nothing. Reads the live server and says where it differs from the
   # plan (#3317). Nothing else in the run happens.
   [switch]$Audit,
+  # Puts up the server's icon, banner and invite background and the bot's own
+  # picture (#10483), and does nothing else. Apply-Discord.py's PICTURES.
+  [switch]$Pictures,
   # Builds on the VPS with the token the bot holds there. Asks for nothing.
   [switch]$OnBox,
   # Only these categories and channels of the plan, and nothing else in the
@@ -143,6 +151,7 @@ foreach ($g in $gives) {
 # are the whole build's.
 if (($Posts -or $Only.Count) -and -not $Whole) { throw '-Posts and -Only go with -Whole. A run without it writes the posts whose words the plan changed, and nothing else. Nothing was sent.' }
 if ($Record -and ($Whole -or $Audit -or $gives.Count -or $Prune)) { throw '-Record writes the record and does nothing else. Nothing was sent.' }
+if ($Pictures -and (-not $OnBox -or $Whole -or $Audit -or $Record -or $gives.Count -or $Prune)) { throw '-Pictures goes with -OnBox, and -Check if wanted, and nothing else. Nothing was sent.' }
 # The record of what was applied is the box's, so a run that applies the
 # plan's changes, or starts the record, goes there.
 if (-not $OnBox -and -not ($Audit -or $gives.Count -or $Whole)) { throw 'The record of what was last applied is on the box, so this runs with -OnBox. Nothing was sent.' }
@@ -179,11 +188,13 @@ if ($OnBox) {
   $send = @('bot/Apply-Discord.py', 'bot/content.py', 'bot/trust.py', 'bot/staff-channel.txt',
     'bot/factions.json', 'site/data/site/join.md', 'site/data/site/rules.md',
     'lore/factions.md')
+  if ($Pictures) { $send += @('bot/server-icon-512.png', 'bot/server-banner-960x540.png', 'bot/invite-splash-1920x1080.jpg', 'bot/thornswood-bot-1024.png') }
   # The commit, never the working tree, so what ran is a commit anyone can name.
   $dirty = @(& git -C $Repo status --porcelain -- @send 2>$null)
   if ($LASTEXITCODE -ne 0) { throw 'git could not say whether the build''s files are committed. Nothing was sent.' }
   if ($dirty.Count) { throw ('Commit these first, nothing was sent: ' + (($dirty | ForEach-Object { "$_".Trim() }) -join ', ')) }
-  $commit = "$(& git -C $Repo rev-parse --short=12 HEAD)".Trim()
+  $commit = "$(& git -C $Repo rev-parse --verify HEAD)".Trim()
+  if ($LASTEXITCODE -ne 0 -or $commit -cnotmatch '^[a-f0-9]{40}$') { throw 'Cannot identify the Discord plan commit.' }
   $files = ''
   foreach ($rel in $send) {
     $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Repo $rel)))
@@ -201,6 +212,7 @@ if ($OnBox) {
   if ($Posts) { $flags += "`$env:DISCORD_POSTS = '1'`r`n" }
   if ($Check) { $flags += "`$env:DISCORD_CHECK = '1'`r`n" }
   if ($Audit) { $flags += "`$env:DISCORD_AUDIT = '1'`r`n" }
+  if ($Pictures) { $flags += "`$env:DISCORD_PICTURES = '1'`r`n" }
   if ($Only.Count) {
     $names = @($Only | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     foreach ($n in $names) { if ($n -notmatch '^[A-Za-z0-9 _-]+$') { throw ('-Only takes category and channel names from the plan, not: ' + $n) } }

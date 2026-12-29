@@ -134,7 +134,7 @@
     return { ok: true, said: 'A gift over ' + n + ' gold needs a Council yes.' };
   }
   if (typeof g.__thornswoodRelease === 'function') {
-    g.__thornswoodRelease('staff gifts', function (who) {
+    g.__thornswoodRelease('gifts', function (who) {
       if (error) { return { saved: false, counts: {} }; }
       var next = copy(), had = next.asks.length;
       next.asks = next.asks.filter(function (a) { return !who.profile(a.pid); });

@@ -237,12 +237,6 @@ namespace Thornswood
         // fetches it itself. Empty turns the picture off.
         [JsonInclude] public string PresenceImage = "https://thornswood.net/presence.png";
 
-        // Set the first time the launcher matches the game to this screen, so
-        // it never does it again and never argues with a choice made since.
-        // A plain bool is right here: absent means it has not happened, which
-        // is exactly what false means.
-        [JsonInclude] public bool DisplaySet = false;
-
         [JsonInclude] public bool KeepLauncherOpen = false;
 
         // A full crash snapshot (#2626, round seven R185). On by default,
@@ -252,10 +246,17 @@ namespace Thornswood
         [JsonInclude] public bool CrashSnapshots = true;
         [JsonInclude] public string CrashSnapshotFolder = "";
 
-        // Ticked, the launcher stops matching the game's resolution to the
-        // screen when you press Play. For anyone deliberately running the game
-        // at something other than what the monitor is set to.
+        // The Display card's choices (ShellDisplay.cs), written into the
+        // game's own files at every Play. Here and not only there: a refresh
+        // of the game folder puts the collection's file back over the game's.
+        // A blank mode is nobody having chosen yet, and then the other three
+        // are not read either. LockResolution is true when they picked a size,
+        // which is Resolution; false follows the screen. FrameLimit 0 is none.
+        [JsonInclude] public string DisplayMode = "";
         [JsonInclude] public bool LockResolution = false;
+        [JsonInclude] public string Resolution = "";
+        [JsonInclude] public int FrameLimit = 0;
+        [JsonInclude] public bool VSync = true;
 
         // The launcher's music: off, or a volume from 0 to 100. Asked for by
         // Patrick on 20 September, the day the dev test track went in
@@ -385,6 +386,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(SiteUrl)) SiteUrl = "https://thornswood.net";
             if (PresenceImage == null) PresenceImage = "https://thornswood.net/presence.png";
             if (VortexGame == null) VortexGame = "";
+            if (DisplayMode == null) DisplayMode = "";
         }
 
         public static Config Load(string path)
@@ -434,16 +436,24 @@ namespace Thornswood
         public static Action<Config> Saved;
     }
 
-    /// <summary>
-    /// One note on the News tab: one build Release's notes (ReleaseNews.cs,
-    /// #5187). Filled by the launcher from GitHub.
-    /// </summary>
+    /// <summary>A captioned screenshot of a note on the News tab.</summary>
     public sealed class NewsPicture
     {
         public string Url { get; set; } = "";
         public string Alt { get; set; } = "";
     }
 
+    /// <summary>The lines of a note about one area, under its heading (#10489).</summary>
+    public sealed class NewsGroup
+    {
+        public string Area { get; set; } = "";
+        public string[] Details { get; set; } = new string[0];
+    }
+
+    /// <summary>
+    /// One note on the News tab: a Main update's, or one build Release's
+    /// (ReleaseNews.cs, #5187, #10489). Filled by the launcher from GitHub.
+    /// </summary>
     public class NewsItem
     {
         // When the Release was published, M-d-yyyy h:mm tt in this machine's time.
@@ -453,7 +463,10 @@ namespace Thornswood
         // What changed in that release, one line each: the "- " lines of the
         // Release's notes.
         public string[] details = null;
-        public NewsPicture image = null;
+        // The same lines under their headings, when there is more than one.
+        public NewsGroup[] groups = null;
+        // The captioned screenshots among those lines, in order.
+        public NewsPicture[] images = null;
 
         // Which build this note came out on. Empty is a release main's
         // Deployment has reached, the build everybody plays. "dev" is one

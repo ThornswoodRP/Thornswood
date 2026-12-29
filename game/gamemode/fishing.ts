@@ -62,7 +62,6 @@ const FISHING_TUNING = {
   castMs: 3000,
   biteMinMs: 3000,
   biteMaxMs: 8000,
-  prepareMs: 15000,
   playMs: 60000
 };
 // The staff Fishing page (server-menu.ts) sets these for the next cast.
@@ -326,7 +325,8 @@ function createFishing(env) {
         '      var pc = sp.Game.getPlayer();',
         '      if (pc && (hold || !pc.isDead())) {',
         '        st.thornswoodFishingHeld = hold;',
-        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var held = sp.storage.thornswoodControlsHeld;',
+        '        if (!held || typeof held !== "object") { held = {}; }',
         '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
         '          if (!c) { return false; }',
         '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',
@@ -338,9 +338,12 @@ function createFishing(env) {
         '        sp.Game[hold ? "disablePlayerControls" : "enablePlayerControls"](f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], 0);',
         '      }',
         '    }',
-        '    if (!v || typeof v !== "object") { return; }',
-        '    if (st.thornswoodFishingAt === v.at) { return; }',
+        '    if (!v || typeof v !== "object") {',
+        '      if (!st.thornswoodFishingOpen) { return; }',
+        '      v = { open: false };',
+        '    } else if (st.thornswoodFishingAt === v.at) { return; }',
         '    st.thornswoodFishingAt = v.at;',
+        '    st.thornswoodFishingOpen = !!v.open;',
         '    var T = globalThis.Thornswood;',
         '    if (T && T.fishingView) { T.fishingView(v); }',
         '    var src = "(function(){try{" +',
@@ -422,14 +425,17 @@ function createFishing(env) {
     const token = (++serial).toString(16) + between(0x100000, 0xffffff).toString(16);
     const game = {
       seed: between(1, 0x7ffffffe), rare: rare,
-      barSize: env.skill(actorId, 'fisher_6') ? 0.31 : env.skill(actorId, 'fisher_3') ? 0.23 : 0.17,
+      barSize: env.skill(actorId, 'fisher_6') ? 0.34 : env.skill(actorId, 'fisher_3') ? 0.26 : 0.20,
       speed: (rare ? 1.5 : 1) * (env.skill(actorId, 'fisher_6') ? 0.8 : 1),
       treasure: chance(env.skill(actorId, 'fisher_7') ? T.chestPerkChance : T.chestChance)
         ? { position: between(15, 85) / 100, appearTick: between(50, 100) } : null
     };
     last[actorId] = ref;
-    casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: env.now(), timer: null };
-    arm(actorId, T.prepareMs, function () { close(actorId); });
+    // Standing the rod and loading its model are part of the wait for a bite.
+    const since = env.now();
+    const biteAt = since + T.castMs + between(T.biteMinMs, T.biteMaxMs);
+    casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: since, biteAt: biteAt, timer: null };
+    arm(actorId, T.castMs + T.biteMaxMs, function () { close(actorId); });
     show(actorId, { open: true, stage: 'waiting', token: token, rod: FISHING_ROD_FX[covers] || FISHING_ROD_FX[0], placed: ref >= MADE });
     return '';
   }
@@ -438,7 +444,7 @@ function createFishing(env) {
   function castOut(actorId, cast) {
     if (cast.phase !== 'preparing') return;
     cast.phase = 'waiting';
-    arm(actorId, T.castMs + between(T.biteMinMs, T.biteMaxMs), function () {
+    arm(actorId, Math.max(0, cast.biteAt - env.now()), function () {
       if (!able(actorId, cast.ref)) { close(actorId); return; }
       cast.phase = 'playing';
       cast.since = env.now();
@@ -591,7 +597,10 @@ try {
     mp: mp, idOf: idOf, log: log, now: function () { return Date.now(); }, random: Math.random,
     setTimeout: function (fn, ms) { return setTimeout(guard('fishing', fn), ms); }, clearTimeout: function (t) { clearTimeout(t); },
     spotBases: FISHING_SPOT_BASES.map(function (d) { return d.toLowerCase(); }),
-    managed: fishingSpots.managed,
+    managed: function (ref) {
+      const property = globalThis.__thornswoodProperty;
+      return fishingSpots.managed(ref) || !!(property && property.roomFishingSpot && property.roomFishingSpot(ref));
+    },
     online: function (actorId) { try { return mp.getUserByActor(actorId) >= 0; } catch (e) { return false; } },
     near: withinResourceReach, waitWord: waitWord,
     // Here, alive and not held down (the hurt block's pose). An actor nobody plays any more is not free.

@@ -1650,9 +1650,9 @@
       }
     },
     {
-      "id": "q-whiterun-tailor-white-fur-trimmings",
-      "name": "White fur and gilded trimmings",
-      "text": "The Tailor needs two white fur cloaks and two pairs of gilded wristguards for an outfitting parcel.",
+      "id": "q-whiterun-tailor-outfit-trade",
+      "name": "White Fur Cloak and Brown Fur Cloak",
+      "text": "The Tailor needs two white fur cloaks and two brown fur cloaks for an outfitting parcel.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -1717,17 +1717,28 @@
           }
         },
         {
-          "item": "e84c1:Skyrim.esm",
+          "item": "2884:Cloaks&Capes.esp",
           "count": 2,
           "recipe": {
-            "reference": "988:MoreCraftableEquipment.esp",
+            "reference": "2e05:Cloaks&Capes.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "expert",
-            "out": "e84c1:Skyrim.esm",
+            "out": "2884:Cloaks&Capes.esp",
             "makes": 1,
-            "bench": "6ce000:Update.esm",
+            "bench": "7866a:Skyrim.esm",
             "inputItems": [
+              {
+                "item": "3ad6d:Skyrim.esm",
+                "name": "Sabre Cat Pelt",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "hunter",
+                "producedAt": "advanced",
+                "suppliedBy": "hunter",
+                "suppliedAt": "advanced",
+                "hops": 0
+              },
               {
                 "item": "5ad9e:Skyrim.esm",
                 "name": "Gold Ingot",
@@ -1739,45 +1750,14 @@
                 "suppliedAt": "expert",
                 "hops": 1,
                 "suppliedVia": "RecipeIngotGold"
-              },
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
             "needs": [
               {
-                "asks": "function 543(0x0001ea59) == 1",
-                "function": 543,
-                "of": "0x0001ea59",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000934fb) == 1",
-                "function": 543,
-                "of": "0x000934fb",
-                "ofType": "",
+                "asks": "function 74(MCE_CraftingLoomEnabled) == 0",
+                "function": 74,
+                "of": "MCE_CraftingLoomEnabled",
+                "ofType": "GLOB",
                 "serverSees": false
               }
             ]
@@ -3617,9 +3597,9 @@
       }
     },
     {
-      "id": "q-solitude-tailor-novice-pack",
-      "name": "Red Robes and Archmage's Robes",
-      "text": "The Tailor in Haafingar needs a set of Red Robes and a set of Archmage's Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-tailor-novice-pack-trade",
+      "name": "Red Robes and Grey Robes",
+      "text": "The Tailor in Haafingar needs a set of Red Robes and a set of Grey Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -3665,14 +3645,14 @@
           }
         },
         {
-          "item": "826:MoreCraftableEquipment.esp",
+          "item": "10cff1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "996:MoreCraftableEquipment.esp",
+            "reference": "9a3:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "826:MoreCraftableEquipment.esp",
+            "out": "10cff1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -3680,7 +3660,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -3689,15 +3669,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -4272,9 +4244,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-expert-pack",
-      "name": "Glass Helmet and Mythic Dawn Robes",
-      "text": "The Enchanter in Haafingar needs two Glass Helmets and two sets of Mythic Dawn Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-enchanter-expert-pack-trade",
+      "name": "Glass Helmet and Red Robes",
+      "text": "The Enchanter in Haafingar needs two Glass Helmets and two sets of Red Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -4364,14 +4336,14 @@
           }
         },
         {
-          "item": "841:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "9b1:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "841:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -4388,15 +4360,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x000240b8) == 1",
-                "function": 543,
-                "of": "0x000240b8",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -6204,9 +6168,9 @@
       }
     },
     {
-      "id": "q-riften-tailor-novice-goods",
-      "name": "Fur-lined Boots and Leather Cape",
-      "text": "The Tailor in the Rift needs a pair of Fur-lined Boots and a Leather Cape for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-tailor-novice-goods-trade",
+      "name": "Clothes and Leather Cape",
+      "text": "The Tailor in the Rift needs a set of Clothes and a Leather Cape for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -6224,34 +6188,22 @@
       },
       "goods": [
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -6260,43 +6212,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
@@ -6597,9 +6513,9 @@
       }
     },
     {
-      "id": "q-riften-enchanter-novice-pack",
-      "name": "Leather Armor and Fur-Trimmed Cloak",
-      "text": "The Enchanter in the Rift needs a suit of Leather Armor and a Fur-Trimmed Cloak for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-enchanter-novice-pack-trade",
+      "name": "Leather Armor and Clothes",
+      "text": "The Enchanter in the Rift needs a set of Leather Armor and a set of Clothes for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -6657,34 +6573,22 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -6693,22 +6597,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -8802,9 +8691,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-novice-pack",
-      "name": "Psijic Boots and Temple Priest Hood",
-      "text": "The Tailor in the Reach needs a pair of Psijic Boots and a Temple Priest Hood for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-tailor-novice-pack-trade",
+      "name": "Red Robes and Green Robes",
+      "text": "The Tailor in the Reach needs a set of Red Robes and a set of Green Robes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -8822,34 +8711,22 @@
       },
       "goods": [
         {
-          "item": "65b9b:Skyrim.esm",
+          "item": "10cff2:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "9b9:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "65b9b:Skyrim.esm",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 2,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -8858,26 +8735,18 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
-          "item": "3b04e:Dragonborn.esm",
+          "item": "10cff0:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "965:MoreCraftableEquipment.esp",
+            "reference": "9a0:MoreCraftableEquipment.esp",
             "owner": "Tailor",
-            "half": "Haberdasher",
+            "half": "Liverywright",
             "rank": "novice",
-            "out": "3b04e:Dragonborn.esm",
+            "out": "10cff0:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -8885,7 +8754,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -8894,29 +8763,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 130(0x00013742) == 1",
-                "function": 130,
-                "of": "0x00013742",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 130(0x0008883d) == 1",
-                "function": 130,
-                "of": "0x0008883d",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 58(0x04016e02) >= 100",
-                "function": 58,
-                "of": "0x04016e02",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -8931,9 +8778,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-advanced-pack",
-      "name": "Wedding Wreath and Greybeard's Boots",
-      "text": "The Tailor in the Reach needs two Wedding Wreaths and a pair of Greybeard's Boots for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-tailor-advanced-pack-trade",
+      "name": "Wedding Wreath and Red Robes",
+      "text": "The Tailor in the Reach needs two Wedding Wreaths and a set of Red Robes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -8998,34 +8845,22 @@
           }
         },
         {
-          "item": "824:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "9c7:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "824:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 1,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -9034,15 +8869,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x000713dc) == 1",
-                "function": 543,
-                "of": "0x000713dc",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -9057,9 +8884,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-expert-pack",
-      "name": "Gilded Wristguards and Red Cowl",
-      "text": "The Tailor in the Reach needs two pairs of Gilded Wristguards and two Red Cowls for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-tailor-expert-pack-trade",
+      "name": "Snowy Sabre Fur Cloak and Red Cowl",
+      "text": "The Tailor in the Reach needs two snowy sabre fur cloaks and two Red Cowls for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -9077,17 +8904,28 @@
       },
       "goods": [
         {
-          "item": "e84c1:Skyrim.esm",
+          "item": "2885:Cloaks&Capes.esp",
           "count": 2,
           "recipe": {
-            "reference": "988:MoreCraftableEquipment.esp",
+            "reference": "2e06:Cloaks&Capes.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "expert",
-            "out": "e84c1:Skyrim.esm",
+            "out": "2885:Cloaks&Capes.esp",
             "makes": 1,
-            "bench": "6ce000:Update.esm",
+            "bench": "7866a:Skyrim.esm",
             "inputItems": [
+              {
+                "item": "3ad6e:Skyrim.esm",
+                "name": "Sabre Cat Snow Pelt",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "hunter",
+                "producedAt": "expert",
+                "suppliedBy": "hunter",
+                "suppliedAt": "expert",
+                "hops": 0
+              },
               {
                 "item": "5ad9e:Skyrim.esm",
                 "name": "Gold Ingot",
@@ -9099,45 +8937,14 @@
                 "suppliedAt": "expert",
                 "hops": 1,
                 "suppliedVia": "RecipeIngotGold"
-              },
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
             "needs": [
               {
-                "asks": "function 543(0x0001ea59) == 1",
-                "function": 543,
-                "of": "0x0001ea59",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000934fb) == 1",
-                "function": 543,
-                "of": "0x000934fb",
-                "ofType": "",
+                "asks": "function 74(MCE_CraftingLoomEnabled) == 0",
+                "function": 74,
+                "of": "MCE_CraftingLoomEnabled",
+                "ofType": "GLOB",
                 "serverSees": false
               }
             ]
@@ -9183,9 +8990,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-master-pack",
-      "name": "Gilded Wristguards and Snowy Sabre Fur Cloak",
-      "text": "The Tailor in the Reach needs three pairs of Gilded Wristguards and three snowy sabre Fur Cloaks for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-tailor-master-pack-trade",
+      "name": "Shaman Unarmored Cap and Snowy Sabre Fur Cloak",
+      "text": "The Tailor in the Reach needs three Shaman Unarmored Caps and three snowy sabre fur cloaks for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -9203,28 +9010,38 @@
       },
       "goods": [
         {
-          "item": "e84c1:Skyrim.esm",
+          "item": "82eb7:Hothtrooper44_ArmorCompilation.esp",
           "count": 3,
           "recipe": {
-            "reference": "988:MoreCraftableEquipment.esp",
+            "reference": "82ec1:Hothtrooper44_ArmorCompilation.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "expert",
-            "out": "e84c1:Skyrim.esm",
+            "out": "82eb7:Hothtrooper44_ArmorCompilation.esp",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "5ad9e:Skyrim.esm",
-                "name": "Gold Ingot",
+                "item": "3ad52:Skyrim.esm",
+                "name": "Bear Pelt",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "miner",
+                "producedBy": "hunter",
+                "producedAt": "expert",
+                "suppliedBy": "hunter",
                 "suppliedAt": "expert",
-                "hops": 1,
-                "suppliedVia": "RecipeIngotGold"
+                "hops": 0
+              },
+              {
+                "item": "3ad72:Skyrim.esm",
+                "name": "Troll Fat",
+                "type": "INGR",
+                "count": 2,
+                "producedBy": "hunter",
+                "producedAt": "advanced",
+                "suppliedBy": "hunter",
+                "suppliedAt": "advanced",
+                "hops": 0
               },
               {
                 "item": "db5d2:Skyrim.esm",
@@ -9237,36 +9054,9 @@
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001ea59) == 1",
-                "function": 543,
-                "of": "0x0001ea59",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000934fb) == 1",
-                "function": 543,
-                "of": "0x000934fb",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
@@ -9582,9 +9372,9 @@
       }
     },
     {
-      "id": "q-markarth-enchanter-expert-pack",
-      "name": "Gilded Wristguards and Steel Plate Helmet",
-      "text": "The Enchanter in the Reach needs two pairs of Gilded Wristguards and two Steel Plate Helmets for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-enchanter-expert-pack-trade",
+      "name": "Snowy Sabre Fur Cloak and Steel Plate Helmet",
+      "text": "The Enchanter in the Reach needs two snowy sabre fur cloaks and two Steel Plate Helmets for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -9602,17 +9392,28 @@
       },
       "goods": [
         {
-          "item": "e84c1:Skyrim.esm",
+          "item": "2885:Cloaks&Capes.esp",
           "count": 2,
           "recipe": {
-            "reference": "988:MoreCraftableEquipment.esp",
+            "reference": "2e06:Cloaks&Capes.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "expert",
-            "out": "e84c1:Skyrim.esm",
+            "out": "2885:Cloaks&Capes.esp",
             "makes": 1,
-            "bench": "6ce000:Update.esm",
+            "bench": "7866a:Skyrim.esm",
             "inputItems": [
+              {
+                "item": "3ad6e:Skyrim.esm",
+                "name": "Sabre Cat Snow Pelt",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "hunter",
+                "producedAt": "expert",
+                "suppliedBy": "hunter",
+                "suppliedAt": "expert",
+                "hops": 0
+              },
               {
                 "item": "5ad9e:Skyrim.esm",
                 "name": "Gold Ingot",
@@ -9624,45 +9425,14 @@
                 "suppliedAt": "expert",
                 "hops": 1,
                 "suppliedVia": "RecipeIngotGold"
-              },
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
             "needs": [
               {
-                "asks": "function 543(0x0001ea59) == 1",
-                "function": 543,
-                "of": "0x0001ea59",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000934fb) == 1",
-                "function": 543,
-                "of": "0x000934fb",
-                "ofType": "",
+                "asks": "function 74(MCE_CraftingLoomEnabled) == 0",
+                "function": 74,
+                "of": "MCE_CraftingLoomEnabled",
+                "ofType": "GLOB",
                 "serverSees": false
               }
             ]
@@ -11874,9 +11644,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-novice-pack",
-      "name": "Fur-lined Boots and Fur-Trimmed Cloak",
-      "text": "The Tailor in Eastmarch needs a pair of Fur-lined Boots and a Fur-Trimmed Cloak for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-tailor-novice-pack-trade",
+      "name": "Clothes and Boots for Eastmarch",
+      "text": "The Tailor in Eastmarch needs a set of Clothes and a pair of Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -11894,14 +11664,42 @@
       },
       "goods": [
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
+            "makes": 1,
+            "bench": "6ce000:Update.esm",
+            "inputItems": [
+              {
+                "item": "6ce001:Update.esm",
+                "name": "Thread",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "MCERecipeThreadTundraCotton"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "4223d:Skyrim.esm",
+          "count": 1,
+          "recipe": {
+            "reference": "98f:MoreCraftableEquipment.esp",
+            "owner": "Tailor",
+            "half": "Haberdasher",
+            "rank": "novice",
+            "out": "4223d:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -11921,107 +11719,16 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
-              }
-            ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
-          }
-        },
-        {
-          "item": "8698c:Skyrim.esm",
-          "count": 1,
-          "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
-            "owner": "Tailor",
-            "half": "Haberdasher",
-            "rank": "novice",
-            "out": "8698c:Skyrim.esm",
-            "makes": 1,
-            "bench": "6ce000:Update.esm",
-            "inputItems": [
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
                 "count": 1,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 5,
-                "producedBy": null,
-                "producedAt": null,
                 "suppliedBy": "gatherer",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -12036,9 +11743,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-advanced-pack",
-      "name": "Wedding Wreath and Fur-lined Boots",
-      "text": "The Tailor in Eastmarch needs two Wedding Wreaths and a pair of Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-tailor-advanced-pack-trade",
+      "name": "Wedding Wreath and Clothes",
+      "text": "The Tailor in Eastmarch needs two Wedding Wreaths and a set of Clothes for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -12103,34 +11810,22 @@
           }
         },
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -12139,43 +11834,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -12190,9 +11849,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-expert-pack",
-      "name": "Brown Fur Cloak and Fur-lined Boots",
-      "text": "The Tailor in Eastmarch needs two brown Fur Cloaks and two pairs of Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-tailor-expert-pack-trade",
+      "name": "Brown Fur Cloak and Clothes",
+      "text": "The Tailor in Eastmarch needs two brown fur cloaks and two sets of Clothes for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -12257,34 +11916,22 @@
           }
         },
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -12293,43 +11940,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -15041,9 +14652,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-novice-goods",
-      "name": "Fur-Trimmed Cloak and Archmage's Hood",
-      "text": "The Tailor in Hjaalmarch needs a Fur-Trimmed Cloak and an Archmage's Hood for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-tailor-novice-goods-trade",
+      "name": "Clothes and Red Robes",
+      "text": "The Tailor in Hjaalmarch needs a set of Clothes and a set of Red Robes for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -15061,34 +14672,22 @@
       },
       "goods": [
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -15097,33 +14696,18 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
-          "item": "828:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "995:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "828:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -15131,7 +14715,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -15140,15 +14724,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -15163,9 +14739,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-advanced-goods",
-      "name": "Wedding Wreath and Fur-Trimmed Cloak",
-      "text": "The Tailor in Hjaalmarch needs two Wedding Wreaths and a Fur-Trimmed Cloak for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-tailor-advanced-goods-trade",
+      "name": "Wedding Wreath and Shoes",
+      "text": "The Tailor in Hjaalmarch needs two Wedding Wreaths and a pair of Shoes for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -15230,14 +14806,14 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a0:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "920:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a0:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -15257,7 +14833,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 1,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -15266,22 +14842,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -15296,9 +14857,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-expert-goods",
-      "name": "Snowy Sabre Fur Cloak and Fur-Trimmed Cloak",
-      "text": "The Tailor in Hjaalmarch needs two snowy sabre Fur Cloaks and two Fur-Trimmed Cloaks for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-tailor-expert-goods-trade",
+      "name": "Snowy Sabre Fur Cloak and Clothes",
+      "text": "The Tailor in Hjaalmarch needs two snowy sabre fur cloaks and two sets of Clothes for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -15363,34 +14924,22 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -15399,22 +14948,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -15554,9 +15088,9 @@
       }
     },
     {
-      "id": "q-morthal-enchanter-novice-pack",
-      "name": "Fur-Trimmed Cloak and Stormcloak Helmet",
-      "text": "The Enchanter in Hjaalmarch needs a Fur-Trimmed Cloak and a Stormcloak Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-enchanter-novice-pack-trade",
+      "name": "Clothes and Stormcloak Helmet",
+      "text": "The Enchanter in Hjaalmarch needs a set of Clothes and a Stormcloak Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -15574,34 +15108,22 @@
       },
       "goods": [
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -15610,22 +15132,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
@@ -18172,9 +17679,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-novice-pack",
-      "name": "Fur-Trimmed Cloak and Ulfric's Boots",
-      "text": "The Tailor in the Pale needs a Fur-Trimmed Cloak and a pair of Ulfric's Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-tailor-novice-pack-trade",
+      "name": "Clothes and Boots for the Pale",
+      "text": "The Tailor in the Pale needs a set of Clothes and a pair of Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -18192,14 +17699,42 @@
       },
       "goods": [
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
+            "makes": 1,
+            "bench": "6ce000:Update.esm",
+            "inputItems": [
+              {
+                "item": "6ce001:Update.esm",
+                "name": "Thread",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "MCERecipeThreadTundraCotton"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "209a5:Skyrim.esm",
+          "count": 1,
+          "recipe": {
+            "reference": "96c:MoreCraftableEquipment.esp",
+            "owner": "Tailor",
+            "half": "Haberdasher",
+            "rank": "novice",
+            "out": "209a5:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -18219,7 +17754,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 1,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -18228,70 +17763,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
-          }
-        },
-        {
-          "item": "62311:Skyrim.esm",
-          "count": 1,
-          "recipe": {
-            "reference": "9e0:MoreCraftableEquipment.esp",
-            "owner": "Tailor",
-            "half": "Haberdasher",
-            "rank": "novice",
-            "out": "62311:Skyrim.esm",
-            "makes": 1,
-            "bench": "6ce000:Update.esm",
-            "inputItems": [
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 3,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
-              }
-            ],
-            "needs": [
-              {
-                "asks": "function 543(0x000d1444) == 1",
-                "function": 543,
-                "of": "0x000d1444",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -18306,9 +17778,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-advanced-pack",
-      "name": "Silver Ingot and Fur-lined Boots",
-      "text": "The Tailor in the Pale needs two Silver Ingots and a pair of Fur-lined Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-tailor-advanced-pack-trade",
+      "name": "Silver Ingot and Clothes",
+      "text": "The Tailor in the Pale needs two Silver Ingots and a set of Clothes for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -18353,34 +17825,22 @@
           }
         },
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -18389,43 +17849,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -18440,9 +17864,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-expert-pack",
-      "name": "Vale Sabre Fur Cloak and Fur-Trimmed Cloak",
-      "text": "The Tailor in the Pale needs two vale sabre Fur Cloaks and two Fur-Trimmed Cloaks for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-tailor-expert-pack-trade",
+      "name": "Vale Sabre Fur Cloak and Clothes",
+      "text": "The Tailor in the Pale needs two vale sabre fur cloaks and two sets of Clothes for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -18507,34 +17931,22 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -18543,22 +17955,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -21474,9 +20871,9 @@
       }
     },
     {
-      "id": "q-winterhold-tailor-expert-pack",
-      "name": "Snowy Sabre Fur Cloak and Archmage's Robes",
-      "text": "The Tailor in Winterhold needs two snowy sabre Fur Cloaks and two sets of Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-winterhold-tailor-expert-pack-trade",
+      "name": "Snowy Sabre Fur Cloak and Red Robes",
+      "text": "The Tailor in Winterhold needs two snowy sabre fur cloaks and two sets of Red Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -21541,14 +20938,14 @@
           }
         },
         {
-          "item": "826:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "996:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "826:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -21556,7 +20953,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -21565,15 +20962,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -21969,9 +21358,9 @@
       }
     },
     {
-      "id": "q-winterhold-enchanter-master-pack",
-      "name": "Stalhrim Shield and Archmage's Robes",
-      "text": "The Enchanter in Winterhold needs two Stalhrim Shields and two sets of Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-winterhold-enchanter-master-pack-trade",
+      "name": "Stalhrim Shield and Red Robes",
+      "text": "The Enchanter in Winterhold needs two Stalhrim Shields and two sets of Red Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -22055,14 +21444,14 @@
           }
         },
         {
-          "item": "826:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "996:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "826:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -22070,7 +21459,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -22079,15 +21468,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -24173,9 +23554,9 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-advanced-goods",
-      "name": "Silver Ingot and Fur-Trimmed Cloak",
-      "text": "The Tailor in Falkreath needs two Silver Ingots and a Fur-Trimmed Cloak for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-tailor-advanced-goods-trade",
+      "name": "Silver Ingot and Shoes",
+      "text": "The Tailor in Falkreath needs two Silver Ingots and a pair of Shoes for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -24220,14 +23601,14 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a0:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "920:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a0:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -24247,7 +23628,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 1,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -24256,22 +23637,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -24286,9 +23652,9 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-expert-goods",
-      "name": "Black Fur Cloak and Fur-Trimmed Cloak",
-      "text": "The Tailor in Falkreath needs two black Fur Cloaks and two Fur-Trimmed Cloaks for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-tailor-expert-goods-trade",
+      "name": "Black Fur Cloak and Clothes",
+      "text": "The Tailor in Falkreath needs two black fur cloaks and two sets of Clothes for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -24353,34 +23719,22 @@
           }
         },
         {
-          "item": "8698c:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "985:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "8698c:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -24389,22 +23743,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x000a34d7) == 1",
-                "function": 59,
-                "of": "0x000a34d7",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a34ce) == 1",
-                "function": 59,
-                "of": "0x000a34ce",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -24725,9 +24064,9 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-advanced-goods",
-      "name": "Scaled Boots and Fur-lined Boots",
-      "text": "The Enchanter in Falkreath needs two pairs of Scaled Boots and a pair of Fur-lined Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-enchanter-advanced-goods-trade",
+      "name": "Scaled Boots and Clothes",
+      "text": "The Enchanter in Falkreath needs two pairs of Scaled Boots and a set of Clothes for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -24817,34 +24156,22 @@
           }
         },
         {
-          "item": "5db7e:Skyrim.esm",
+          "item": "5b6a1:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "98a:MoreCraftableEquipment.esp",
+            "reference": "91f:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "novice",
-            "out": "5db7e:Skyrim.esm",
+            "out": "5b6a1:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 3,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -24853,43 +24180,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 59(0x00065bdf) == 1",
-                "function": 59,
-                "of": "0x00065bdf",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 59(0x000a2c86) == 1",
-                "function": 59,
-                "of": "0x000a2c86",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x0002610c) == 1",
-                "function": 543,
-                "of": "0x0002610c",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34d4) == 1",
-                "function": 543,
-                "of": "0x000a34d4",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000a34de) == 1",
-                "function": 543,
-                "of": "0x000a34de",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -27505,9 +26796,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-expert-pack",
-      "name": "Black Fur Cloak and Psijic Robes",
-      "text": "The Tailor in Solstheim needs two black Fur Cloaks and two sets of Psijic Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-ravenrock-tailor-expert-pack-trade",
+      "name": "Black Fur Cloak and Red Robes",
+      "text": "The Tailor in Solstheim needs two black fur cloaks and two sets of Red Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -27572,14 +26863,14 @@
           }
         },
         {
-          "item": "65b94:Skyrim.esm",
+          "item": "10cff2:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "9bc:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "65b94:Skyrim.esm",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -27587,7 +26878,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -27596,15 +26887,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         }
       ],
@@ -27619,9 +26902,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-master-pack",
-      "name": "Gilded Wristguards and Vale Sabre Fur Cloak",
-      "text": "The Tailor in Solstheim needs three pairs of Gilded Wristguards and three vale sabre Fur Cloaks for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-ravenrock-tailor-master-pack-trade",
+      "name": "White Fur Cloak and Vale Sabre Fur Cloak",
+      "text": "The Tailor in Solstheim needs three white fur cloaks and three vale sabre fur cloaks for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -27639,17 +26922,28 @@
       },
       "goods": [
         {
-          "item": "e84c1:Skyrim.esm",
+          "item": "1d8e:Cloaks&Capes.esp",
           "count": 3,
           "recipe": {
-            "reference": "988:MoreCraftableEquipment.esp",
+            "reference": "2e03:Cloaks&Capes.esp",
             "owner": "Tailor",
             "half": "Haberdasher",
             "rank": "expert",
-            "out": "e84c1:Skyrim.esm",
+            "out": "1d8e:Cloaks&Capes.esp",
             "makes": 1,
-            "bench": "6ce000:Update.esm",
+            "bench": "7866a:Skyrim.esm",
             "inputItems": [
+              {
+                "item": "3ad54:Skyrim.esm",
+                "name": "Snow Bear Pelt",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "hunter",
+                "producedAt": "expert",
+                "suppliedBy": "hunter",
+                "suppliedAt": "expert",
+                "hops": 0
+              },
               {
                 "item": "5ad9e:Skyrim.esm",
                 "name": "Gold Ingot",
@@ -27661,45 +26955,14 @@
                 "suppliedAt": "expert",
                 "hops": 1,
                 "suppliedVia": "RecipeIngotGold"
-              },
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
-              },
-              {
-                "item": "6ce001:Update.esm",
-                "name": "Thread",
-                "type": "MISC",
-                "count": 1,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "gatherer",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
             "needs": [
               {
-                "asks": "function 543(0x0001ea59) == 1",
-                "function": 543,
-                "of": "0x0001ea59",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 543(0x000934fb) == 1",
-                "function": 543,
-                "of": "0x000934fb",
-                "ofType": "",
+                "asks": "function 74(MCE_CraftingLoomEnabled) == 0",
+                "function": 74,
+                "of": "MCE_CraftingLoomEnabled",
+                "ofType": "GLOB",
                 "serverSees": false
               }
             ]
@@ -27764,9 +27027,9 @@
       }
     },
     {
-      "id": "q-ravenrock-enchanter-novice-pack",
-      "name": "Hooded Archmage's Robes and Boots",
-      "text": "The Enchanter in Solstheim needs a set of Hooded Archmage's Robes and a pair of Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-ravenrock-enchanter-novice-pack-trade",
+      "name": "Red Robes and Boots",
+      "text": "The Enchanter in Solstheim needs a set of Red Robes and a pair of Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -27784,14 +27047,14 @@
       },
       "goods": [
         {
-          "item": "827:MoreCraftableEquipment.esp",
+          "item": "10cff2:Skyrim.esm",
           "count": 1,
           "recipe": {
-            "reference": "997:MoreCraftableEquipment.esp",
+            "reference": "9a6:MoreCraftableEquipment.esp",
             "owner": "Tailor",
             "half": "Liverywright",
             "rank": "novice",
-            "out": "827:MoreCraftableEquipment.esp",
+            "out": "10cff2:Skyrim.esm",
             "makes": 1,
             "bench": "6ce000:Update.esm",
             "inputItems": [
@@ -27799,7 +27062,7 @@
                 "item": "6ce001:Update.esm",
                 "name": "Thread",
                 "type": "MISC",
-                "count": 5,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "gatherer",
@@ -27808,22 +27071,7 @@
                 "suppliedVia": "MCERecipeThreadTundraCotton"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 543(0x0001f258) == 1",
-                "function": 543,
-                "of": "0x0001f258",
-                "ofType": "",
-                "serverSees": false
-              },
-              {
-                "asks": "function 74(MCECraftHoodedRobes) == 1",
-                "function": 74,
-                "of": "MCECraftHoodedRobes",
-                "ofType": "GLOB",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {

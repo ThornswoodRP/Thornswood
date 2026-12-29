@@ -20,6 +20,8 @@ const ORES = path.join(ROOT, 'game', 'data', 'ores.json');
 const HUNTS = path.join(ROOT, 'game', 'data', 'hunts.json');
 const RACES = path.join(ROOT, 'game', 'data', 'races.json');
 const SOURCES = path.join(ROOT, 'game', 'data', 'item-sources.json');
+const STATS = path.join(ROOT, 'game', 'data', 'item-stats.json');
+const BALANCE = path.join(ROOT, 'game', 'data', 'craft-balance.json');
 const ROLES = path.join(ROOT, 'game', 'data', 'merchant-role-tables.json');
 
 function clean(s) {
@@ -60,6 +62,8 @@ const ores = JSON.parse(fs.readFileSync(ORES, 'utf8'));
 const hunts = JSON.parse(fs.readFileSync(HUNTS, 'utf8'));
 const races = JSON.parse(fs.readFileSync(RACES, 'utf8'));
 const sources = JSON.parse(fs.readFileSync(SOURCES, 'utf8'));
+const stats = JSON.parse(fs.readFileSync(STATS, 'utf8'));
+const balanceNotes = JSON.parse(fs.readFileSync(BALANCE, 'utf8'));
 const roles = JSON.parse(fs.readFileSync(ROLES, 'utf8'));
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -574,6 +578,15 @@ schools.forEach(function (school) {
   write('mage-' + school + '.md', lines.join('\n') + '\n');
   index.push('- [The ' + title + ' book](mage-' + school + '.md) (' + schoolOrder.reduce(function (n, r) { return n + (spellLists[school][r] || []).length; }, 0) + ' spells)');
 });
+
+// The crafting comparison (#4558): each crafted good beside the race,
+// company, faction and quest items of its kind, by what it takes and its
+// stats, with the reasons game/data/craft-balance.json gives its outliers.
+const CraftBalance = require('./CraftBalance.js');
+const balance = CraftBalance.compare(sources, stats, recipes, balanceNotes);
+write('craft-balance.md', CraftBalance.page(balance, sources, stats));
+index.push('- [Crafted goods against race, company, faction and quest items](craft-balance.md) (' +
+  balance.outliers.length + ' outliers, ' + balance.unexplained.length + ' not explained)');
 
 // The maker page is written above from this same content build (#6531).
 index.push('- [Who makes what the world hands out](../who-makes-it.md)');

@@ -141,6 +141,18 @@ def clip(p, name):
     return i
 
 
+def triggers(p, i, rows):
+    """The triggers clip i sets itself: (event id, seconds, from its end)."""
+    t = p.add('hkbClipTriggerArray', 32 + 32 * len(rows))
+    p.array(t, 16, 32, len(rows))
+    for k, (event, at, from_end) in enumerate(rows):
+        p.f32(t, 32 + 32 * k, at)
+        p.i32(t, 32 + 32 * k + 8, event)
+        p.byte(t, 32 + 32 * k + 24, 1 if from_end else 0)
+    p.pointer(i, 80, t)
+    return i
+
+
 def bindings(p, rows):
     """rows: (member path, variable index)."""
     i = p.add('hkbVariableBindingSet', 48 + 40 * len(rows))

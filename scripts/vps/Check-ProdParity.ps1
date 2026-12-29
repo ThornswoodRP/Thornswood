@@ -143,8 +143,12 @@ $f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($
     }
 
 # ---- tasks -----------------------------------------------------------------
+# A task a run makes and takes away again (#7303) is on the box only while
+# such a run is going: "comesAndGoes" says so. Missing, it is no row; there,
+# it is held to its account like any other.
 foreach ($e in $r.tasks) {
     $t = @($f.tasks | Where-Object name -eq $e.name) | Select-Object -First 1
+    if (-not $t -and $e.comesAndGoes) { continue }
     if (-not $t) { Row 'task' $e.name "as $($e.user)" 'missing' $false; continue }
     $userOk = ([string]$t.user) -match ('^(NT AUTHORITY\\)?' + [regex]::Escape($e.user) + '$')
     Row 'task' $e.name "as $($e.user)" "as $($t.user)" $userOk

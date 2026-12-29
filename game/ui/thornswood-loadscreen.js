@@ -122,15 +122,16 @@
       '#' + ID + ' video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
       '#' + ID + ' .shade{position:absolute;left:0;right:0;bottom:0;height:34%;',
       'background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.72) 100%)}',
-      '#' + ID + ' .hint{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(1100px,84vw);',
-      'text-align:center;font-size:clamp(18px,1.6vw,30px);line-height:1.4;',
+      '#' + ID + ' .hint{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(102vh,84vw);',
+      // By the screen's height, as every menu is: 30 pixels on 1080, 40 on 1440, ultrawide or not.
+      'text-align:center;font-size:max(18px,2.78vh);line-height:1.4;',
       'text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)}',
       '#' + ID + ' .hint:empty{display:none}'
       , '#' + ID + ' .lore{font-style:italic;color:#d8cba8}'
       , '#' + ID + ' .kc{display:inline-block;min-width:1.5em;padding:0 .35em;margin:0 .1em;border:1px solid rgba(228,217,191,.55);border-bottom-width:3px;border-radius:5px;',
       'background:rgba(20,16,10,.7);font:600 .82em "Segoe UI",sans-serif;line-height:1.45;vertical-align:.08em;text-shadow:none}'
       , '#' + ID + ' .ann{position:absolute;left:50%;bottom:calc(7% + 3.4em);transform:translateX(-50%);max-width:84vw;overflow:hidden;text-overflow:ellipsis;',
-      'font:600 15px "Segoe UI",sans-serif;letter-spacing:.06em;color:#e9d19b;background:rgba(0,0,0,.5);border:1px solid rgba(198,170,109,.45);padding:5px 14px;border-radius:4px;white-space:nowrap}',
+      'font:600 calc(15*var(--hud)) "Segoe UI",sans-serif;letter-spacing:.06em;color:#e9d19b;background:rgba(0,0,0,.5);border:1px solid rgba(198,170,109,.45);padding:5px 14px;border-radius:4px;white-space:nowrap}',
       '#' + ID + ' .ann:empty{display:none}'
     ].join('');
     (document.head || document.documentElement).appendChild(css);
@@ -190,17 +191,21 @@
     tell('up at ' + upAt);
   }
 
-  function hide() {
-    waiting = false;
-    if (!up) { return; }
-    up = false;
-    if (root) { root.className = ''; }
+  function stopMenuMusic() {
     // The menu theme carries through the first load into the world, then
     // belongs to the menu no longer. Later loading screens stay quiet.
     if (!menuMusicStopped && window.thornswoodSelect && window.thornswoodSelect.stopMusic) {
       window.thornswoodSelect.stopMusic();
       menuMusicStopped = true;
     }
+  }
+
+  function hide() {
+    waiting = false;
+    if (!up) { return; }
+    up = false;
+    if (root) { root.className = ''; }
+    stopMenuMusic();
     var played = 0;
     if (vid) {
       played = vid.currentTime - playedFrom;
@@ -224,7 +229,9 @@
     var s = document.getElementById('ts-select');
     if (!s || typeof MutationObserver !== 'function') { return; }
     new MutationObserver(function () {
-      if (waiting && !choiceUp() && window.skyrimPlatformLoading === true) { show(); }
+      if (choiceUp()) return;
+      if (window.skyrimPlatformLoading === true) { if (waiting) show(); }
+      else if (!up) stopMenuMusic();
     }).observe(s, { attributes: true, attributeFilter: ['class'] });
   }
 

@@ -668,14 +668,17 @@ function mineSalt(actorId, refrId) {
     if (step >= 2 && Math.random() < 0.12 * (step - 1)) {
       const rare = [ITEMS.fireSalts, ITEMS.frostSalts, ITEMS.voidSalts][randInt(0, 2)];
       if (addItem(actorId, rare, 1)) { economyGathered(actorId, rare, 1); }
-      extra = ' Something rarer came away with it.';
+      extra = 'Something rarer came away with it.';
     }
     const rank = creditWork(actorId, 'mine');
     const worn = wearTool(actorId, 'miner');
-    const saying = 'You work ' + yielded + ' salt from the seam.' + extra +
-                   (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
-    notify(actorId, saying);
-    say(actorId, saying);
+    // The salt is in the pack for them to see (#10733). What is said is what
+    // the pack does not show: something rarer, a new rank, a worn tool.
+    const saying = [extra, rank, worn].filter(Boolean).join(' ');
+    if (saying) {
+      notify(actorId, saying);
+      say(actorId, saying);
+    }
   });
   return '';
 }
@@ -965,9 +968,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
@@ -1473,10 +1476,9 @@ function depositBackMs(name) {
  * How many are left in this deposit right now, refilling it when its time is up.
  *
  * Reading is what refills it, the same choice the property lapse and the farm
- * claims made: there is no tick that would notice sooner and nothing in the
- * world changes until somebody asks.
+ * claims made. The rock itself comes back on the engine clock (#9001).
  */
-function depositLeft(refrId, backMs) {
+function depositLeft(refrId, backMs, striking = false) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
@@ -1485,18 +1487,41 @@ function depositLeft(refrId, backMs) {
   if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) {
+    if (striking) { showDepositStage(refrId, false); }
+    return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE;
+  }
   return 0;
+}
+
+/*
+  #9001. MineOreScript normally changes the rock with DamageObject and
+  ClearDestruction. We block that script and keep the count on the server.
+  Skyrim's 556 ore bases all have 100 health and one capped stage at half
+  health that ignores weapon damage. Script damage reaches that stage and
+  the engine sends it to people nearby and to anyone entering later.
+  The first strike after a refill also mends a rock if the saved state
+  outlasted its timer. Furniture and other bases with no stage ignore damage.
+*/
+function showDepositStage(refrId, empty) {
+  try {
+    const ref = { type: 'form', desc: mp.getDescFromId(refrId) };
+    mp.callPapyrusFunction('method', 'ObjectReference', empty ? 'DamageObject' : 'ClearDestruction',
+      ref, empty ? [100] : []);
+  } catch (e) {
+    log('could not show the seam at', refrId.toString(16), 'empty=' + empty, e);
+  }
 }
 
 /** Take one out, and stamp the moment it ran dry. */
 function takeFromDeposit(refrId, backMs) {
-  const left = depositLeft(refrId, backMs);
+  const left = depositLeft(refrId, backMs, true);
   if (left <= 0) { return 0; }
   const now = left - 1;
   try {
     mp.set(refrId, DEPOSIT_PROPERTY, { left: now, at: now === 0 ? Date.now() : 0 });
     delete DEPOSIT_UNWRITABLE[refrId];
+    if (now === 0) { showDepositStage(refrId, true); }
   } catch (e) {
     /*
       ONCE PER SEAM, NOT ONCE PER SWING, AND NEVER SILENTLY.

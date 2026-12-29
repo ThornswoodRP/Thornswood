@@ -10,7 +10,7 @@
 (function () {
   var K = window.thornswoodMenuKit;
   var el = K.el, GROUPS = [['dungeons', 'Dungeons'], ['wildlife', 'Wildlife'], ['towns', 'Towns']];
-  var STATUS = {ready: 'ready', draft: 'not open', checking: 'being checked', active: 'started', suspended: 'started, its people are out', complete: 'cleared', reward_pending: 'cleared, its reward is out', cooldown: 'cleared', faulted: 'stopped by a fault', failed: 'failed', cancelled: 'cancelled'};
+  var STATUS = {ready: 'Ready', draft: 'Not open', checking: 'Being checked', active: 'Started', suspended: 'Started, its people are out', complete: 'Cleared', reward_pending: 'Cleared, its reward is out', cooldown: 'Cleared', faulted: 'Stopped by a fault', failed: 'Failed', cancelled: 'Cancelled'};
   var picked = '', find = '', waiting = 0;
 
   function whole(words, low, high) { var n = Number(words); return String(words).trim() !== '' && Number.isInteger(n) && n >= low && n <= high ? n : null; }
@@ -64,8 +64,8 @@
     var n = r.dungeon, can = editable(r, d);
     var cap = n ? n.cap : capOf(r), alive = n ? n.alive : r.alive;
     return [r.place, n ? 'Dungeon' : who(r, 2),
-      can ? number(me, r, 'cap', 'Cap', cap, 50) : cap === null ? el('span', 'faint', 'none') : String(cap),
-      alive === null ? el('span', 'faint', 'nobody near') : String(alive),
+      can ? number(me, r, 'cap', 'Cap', cap, 50) : cap === null ? el('span', 'faint', 'None') : String(cap),
+      alive === null ? el('span', 'faint', 'Nobody near') : String(alive),
       n ? can ? [number(me, r, 'back', 'Back after at least', hours(n.backMin), 44), ' to ', number(me, r, 'to', 'Back after at most', hours(n.backMax), 44), ' h'] : hours(n.backMin) + ' to ' + hours(n.backMax) + ' h'
         : can ? [number(me, r, 'back', 'Back after', backOf(r), 50), ' min'] : r.protected ? '' : backOf(r) + ' min'];
   }
@@ -73,14 +73,14 @@
   function card(r, d, me) {
     var n = r.dungeon;
     function run(what) { return function () { me.send('dungeon ' + JSON.stringify([n.id, n.revision, n.runId, n.runRevision, what])); }; }
-    var go = d.canGo && (n ? n.canGo : r.setting && r.setting.canGo) ? K.press('Go to it', function () { me.send('goto ' + JSON.stringify(r.key)); }) : null;
+    var go = d.canGo && (n ? n.canGo : r.setting && r.setting.canGo) ? K.press('Go to it', function () { me.send('goto ' + JSON.stringify(r.key)); }) : '';
     if (n) {
       return K.sheet(n.name, 'dungeon, tier ' + n.tier, [
         K.pairs([['Now', STATUS[n.status] || n.status], ['Cap', n.cap + ', shared across its rooms'], ['Alive now', String(n.alive)],
-          ['Hunt targets', n.required ? n.defeated + ' of ' + n.required + ' killed' : 'none'],
-          n.cooldownEndsAt ? ['Back in', K.left(n.cooldownEndsAt, 'now')] : null]),
-        K.line(go, d.admin && n.fill ? n.filling ? el('span', 'dim', 'Filling\u2026') : K.press('Fill it now', run('fill')) : null,
-          d.admin && n.clear ? K.twice('Clear it', 'Press again: everything in it goes', run('clear')) : null)
+          ['Hunt targets', n.required ? n.defeated + ' of ' + n.required + ' killed' : 'None'],
+          n.cooldownEndsAt ? ['Back in', K.left(n.cooldownEndsAt, 'Now')] : null]),
+        K.line(go, d.admin && n.fill ? n.filling ? el('span', 'dim', 'Filling\u2026') : K.press('Fill it now', run('fill')) : '',
+          d.admin && n.clear ? K.twice('Clear it', 'Press again: everything in it goes', run('clear')) : '')
       ]);
     }
     var set = r.setting && (r.setting.value.cap !== null || r.setting.value.returnMinutes !== null);
@@ -89,7 +89,7 @@
         r.protected ? ['Traders and drivers', String(r.protected)] : null, set ? ['Set by staff', 'yes'] : null]),
       K.line(go, set && editable(r, d) ? K.twice('Back to as written', 'Press again', function () {
         me.send('save', {revision: d.spawns.revision, habitats: [[r.key, null]], dungeons: []});
-      }) : null)
+      }) : '')
     ]);
   }
 
@@ -104,7 +104,7 @@
     box.maxLength = 120;
     function turn(words, to) { var b = K.press(words, function () { ask(me, v.group, v.query, to); }); b.disabled = to < 0 || to >= v.total; return b; }
     K.show(
-      K.top(K.chips(GROUPS, v.group, function (g) { picked = ''; ask(me, g, find, 0); }), null, box, d.admin ? K.press('Save', function () { save(d, me); }, 'primary') : null),
+      K.line(K.chips(GROUPS, v.group, function (g) { picked = ''; ask(me, g, find, 0); }), null, box, d.admin ? K.button('Save', function () { save(d, me); }) : ''),
       K.beside({wide: 1.4, parts: [v.rows.length ? K.table(['Place', 'Kind', 'Cap', 'Alive now', 'Back after'], v.rows.map(function (r) {
         return {on: r === pick, cells: cells(r, d, me), pick: function () { picked = r.key; me.draw(); }};
       })) : K.none('Nothing by that'),

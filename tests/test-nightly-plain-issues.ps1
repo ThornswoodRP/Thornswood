@@ -126,6 +126,18 @@ Yes "the platform's line is not counted, and hides no length" ((RulesOf $f 'issu
 Yes "the platform's line hides no byline" ((RulesOf $f 'issue #14') -match 'byline')
 Yes 'a profile path with a name is named' ((RulesOf $f 'issue #4') -match 'personal path')
 Yes 'a Discord id is named' ((RulesOf $f 'issue #5') -match 'Discord id')
+# #11040. A commit can contain an entire id's worth of digits.
+$sha = '9b48e3f0e92391260991671673456f7321fdb1d9'
+$id = '123456789012345678'
+Yes 'a long run of digits in a real commit is left alone' ((Test-Plain "Head $sha" $true) -notcontains 'Discord id')
+Yes 'letters at either end join the digits to a longer word' ((Test-Plain ("a$id " + $id + 'F') $true) -notcontains 'Discord id')
+Yes 'a commit cannot hide an id beside it' ((Test-Plain "$sha <$id>" $true) -contains 'Discord id')
+Yes 'a user mention is named' ((Test-Plain "<@!$id>" $true) -contains 'Discord id')
+Yes 'a role mention is named' ((Test-Plain "<@&$id>" $true) -contains 'Discord id')
+Yes 'a link ending in a channel id is named' ((Test-Plain "https://discord.com/channels/@me/$id." $true) -contains 'Discord id')
+Yes 'the shortest and longest ids are named' ((Test-Plain '12345678901234567' $true) -contains 'Discord id' -and
+    (Test-Plain '12345678901234567890' $true) -contains 'Discord id')
+Yes 'other lengths and parts of versions are left alone' ((Test-Plain "1234567890123456 123456789012345678901 1.$id $id.2" $true) -notcontains 'Discord id')
 Yes 'a team issue longer than the plain shape is named' ((RulesOf $f 'issue #6') -match 'longer than the plain shape \(12 lines\)')
 Yes "a stranger's long report is not" ((RulesOf $f 'issue #7') -eq '')
 Yes 'a long staff notice is not (#5187)' ((RulesOf $f 'issue #15') -eq '')

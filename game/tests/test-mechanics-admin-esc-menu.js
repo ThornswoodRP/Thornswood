@@ -389,13 +389,17 @@ function menuPage() {
   p.api.setOffice({ stewardOf: [{ hold: 'whiterun', where: 'Whiterun' }], steward: true, staff: false, door: null, boards: [{ hold: 'whiterun', where: 'Whiterun' }] });
   yes('M3 an office gives it a tab, and the plugin is told', p.api.has() && p.told.indexOf('thornswood-front menu:has 1') >= 0);
   p.api.open();
-  yes('M4 it opens on the Office tab, asks for the view again, and says it is open',
-    p.api.isOpen() && p.tabs().join(',') === 'office' && p.sent.indexOf('/pick refresh') >= 0 &&
+  yes('M4 it opens on the Steward\'s Door page, asks for the view again, and says it is open',
+    p.api.isOpen() && p.tabs().join(',') === 'office-door,office-board' && p.sent.indexOf('/pick refresh') >= 0 &&
     p.told.indexOf('thornswood-front menu:opened') >= 0 && p.sent.indexOf('/menustaff view') < 0);
-  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move it here');
-  yes('M5 the Office tab is the Office page\'s cards: the steward\'s board button is there', !!board);
-  if(board)board.click();const set=p.doc.querySelectorAll('button').find(n=>n.textContent==='Enter · Set');if(set)set.click();
-  yes('M6 its buttons still ask twice and send the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
+  p.tab('office-board');
+  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move It Here');
+  yes('M5 the steward\'s board button is on Notice board', !!board);
+  if (board) board.click();
+  yes('M6 its first press sends nothing', !p.sent.some((l) => l.indexOf('/board move') === 0));
+  const set = p.doc.querySelectorAll('button').find((n) => /^Set It Here/.test(n.textContent));
+  if (set) set.click();
+  yes('M6 and Set it here sends the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
   p.key('Escape');
   yes('M7 Escape closes it and asks for Skyrim\'s menu on the next Escape',
     !p.api.isOpen() && p.told.indexOf('thornswood-front menu:closed') >= 0 && p.told.indexOf('thornswood-front menu:escape') >= 0);
@@ -407,20 +411,19 @@ function menuPage() {
   p.api.setOffice({ staff: true, door: null });
   p.api.setData(view);
   p.api.open();
-  yes('M8 staff get Office, XP, Rest and Fishing, in that order, and the view is asked for',
-    p.tabs().join(',') === 'office,gameplay,exhaustion,fishing' && p.sent.indexOf('/menustaff view') >= 0);
+  yes('M8 staff get XP, Needs and Fishing, in that order, and the view is asked for',
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing' && p.sent.indexOf('/menustaff view') >= 0);
   p.tab('gameplay');
-  const boxes = p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number');
+  const boxes = p.doc.querySelectorAll('input').filter((n) => n.type === 'number');
   yes('M9 the XP tab draws a named number field for every setting',
     !!view && boxes.length === view.pages.gameplay.fields.length && boxes.every((n) => !!n.getAttribute('aria-label')));
-  const miner = boxes.find((n) => /^Miner XP/.test(n.getAttribute('aria-label')));
+  const miner = boxes.find((n) => /^Miner\b/.test(n.getAttribute('aria-label')));
   miner.value = '1.5';
   if (miner.oninput) miner.oninput();
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
   const line = p.sent.filter((l) => /^\/menustaff save /.test(l)).pop() || '';
-  yes('M10 Save sends one line with the tab, the session, the revision and every value',
-    line.indexOf('/menustaff save gameplay ' + view.session + ' ' + view.revision + ' ') === 0 && / xp\.miner=1\.5( |$)/.test(line) &&
-    line.split(' ').length === 5 + view.pages.gameplay.fields.length);
+  yes('M10 Save sends one line with the tab, the session, the revision and what changed',
+    line.indexOf('/menustaff save gameplay ' + view.session + ' ' + view.revision + ' ') === 0 && / xp\.miner=1\.5$/.test(line) && line.split(' ').length === 6);
   if (r) {
     const words = line.split(' ').slice(1);
     r.M.command(words, STAFF, ACTOR[STAFF], 'Name2');
@@ -434,7 +437,7 @@ function menuPage() {
   p.tab('fishing');
   yes('M13 the Fishing tab says when the server has no fishing rules, with nothing to type',
     /no fishing rules to set/.test(p.doc.querySelector('.body').textContent) &&
-    p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
+    p.doc.querySelectorAll('input').filter((n) => n.type === 'number').length === 0);
 }
 if (r0) {
   const p = menuPage();
@@ -454,41 +457,58 @@ if (r0) {
   yes('K2 it hands the view\'s officePage to the menu as it comes', /menu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the old Office page has its page in the menu',
-    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
-      .every((n) => new RegExp('function ' + n + '\\(').test(menu)) &&
+    ['tools: {world: view}', 'tools: {ships: routesView, carts: ridesView}', 'tools: {company: view}', 'tools: {down: clockView}', "views: {'office-door': page}", "views: {'office-board': page}"]
+      .every((n) => menu.includes(n)) &&
     ['down', 'claims', 'rents', 'progression', 'give', 'boards'].every((n) => menu.includes("K.staffPage('" + n + "',")));
 }
 
 // The actual portrait bridge: update-only native calls, identity and focus
 // checks, safe release when the page or world no longer owns the portrait.
-{
+const portrait=(async()=>{
   const front=read('game/plugins/thornswood-front.js');
   const block=slice(front,'  // >>> character portrait: begin >>>','  // <<< character portrait: end <<<');
+  const helpers=front.slice(front.indexOf('  function previewLightRef(light) {'),front.indexOf('  function clearPreviewLight() {'));
   const events={},calls=[],js=[],holes=[],saves=[];
   let settled=false;
-  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
+  // The lights the portrait stands in: placed switched off, moved, then switched on in an update of their own.
+  const lights=[],soon=[],lightLog=[];
+  let moveFails=false,slowOn=false;
+  const lightRef=n=>({getFormID:()=>100+n.n,moveTo:(who,x,y,z)=>{n.at=[Math.round(x),Math.round(y),z];return moveFails?Promise.reject(Error('no')):Promise.resolve();},
+    enableNoWait:()=>{n.on=true;},disableNoWait:()=>{n.on=false;},isDisabled:()=>!n.on||slowOn,delete:()=>{n.gone=true;return Promise.resolve();}});
+  const me={getAngleZ:()=>90,getHeight:()=>70,placeAtMe:(base,count,keep,off)=>{const n={n:lights.length,on:!off,gone:false};lights.push(n);return lightRef(n);}};
+  const sp={once:(name,fn)=>soon.push(fn),ObjectReference:{from:f=>f},Game:{getPlayer:()=>me,getFormFromFile:(id,file)=>id===0x803&&file==='RaceMenu.esp'?{}:null,getFormEx:id=>lights[id-100]&&!lights[id-100].gone?lightRef(lights[id-100]):null},on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
   let focused=false,busy='',selection=false;
   const kept={};
   const T={ready:true,hasFocus:()=>focused,js:s=>js.push(s)};
-  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require',block);
-  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}));
+  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require','log',helpers+block);
+  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}),(...a)=>lightLog.push(a));
+  const settle=async()=>{await new Promise(ok=>setImmediate(ok));soon.splice(0).forEach(f=>f());};
   const msg=text=>events.browserMessage[0]({arguments:['thornswood-front',text]});
   const tick=()=>events.update[0]();
   msg('menu:portrait open 42 0.16 0.52 0.2 0.45');tick();yes('portrait refuses a different character number',calls.length===0);
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
+  yes('portrait lights nothing before the character shows',lights.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
-  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
-  yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
+  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45,1]');
+  yes('portrait puts one light before them and one behind, at their own height',JSON.stringify(lights.map(l=>l.at))==='[[60,0,70],[-60,0,70]]'&&lights.every(l=>!l.on));
+  tick();yes('portrait keeps no picture before the lights are on',saves.length===0);
+  slowOn=true;await settle();tick();yes('nor while the game has yet to switch them on',saves.length===0&&lights.every(l=>l.on));
+  slowOn=false;tick();yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
   settled=true;tick();tick();tick();yes('portrait keeps one picture an opening',saves.length===2&&saves[1]===41);
   yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
+  msg('menu:portrait zoom 41 2.500');tick();yes('portrait comes as close as the wheel asked',holes.at(-1)[4]===2.5);
+  msg('menu:portrait zoom 41 9');msg('menu:portrait zoom 42 1.5');tick();yes('and no closer than the face, nor for another character',holes.at(-1)[4]===2.5);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
+  yes('portrait takes its lights away with it, and made no more than two',lights.length===2&&lights.every(l=>l.gone&&!l.on));
   kept['Data/Platform/thornswood-portrait-41.jpg']='ab';
-  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
+  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);yes('and leaves the lights of the old world alone',lights.length===4&&!lights[2].gone);await settle();yes('which a late move cannot switch on in the new one',!lights[2].on&&!lights[3].on);
   { const before=calls.length;msg('menu:portrait open 41');msg('menu:portrait open 41 0.16 2 0.2 0.45');tick();yes('portrait wants a hole that is on the screen',calls.length===before); }
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
-}
+  moveFails=true;const shots=saves.length;msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();await settle();tick();
+  yes('portrait still shows and keeps them when a light cannot be placed, and says so',saves.length===shots+1&&lights.slice(-2).every(l=>l.gone)&&lightLog.filter(l=>/could not position a light/.test(l[0])).length===2);
+})();
 
 // ------------------------------------------------------------ F: the front plugin
 {
@@ -498,10 +518,11 @@ if (r0) {
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
-    const h = { on: {}, blocked: [], js: [], claims: [], said: [], focused: false, claim: false, busy: '' };
+    const h = { on: {}, blocked: [], js: [], claims: [], said: [], taps: [], focused: false, claim: false, busy: '' };
     const sp = {
       on: (n, f) => { (h.on[n] = h.on[n] || []).push(f); },
       setMenuOpenKeyBlocked: (ev, code, on) => h.blocked.push([ev, code, on]),
+      Input: { tapKey: (code) => h.taps.push(code) },
       browser: { isFocused: () => h.focused }
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
@@ -527,7 +548,15 @@ if (r0) {
       press({ code: 1, userEventName: 'Pause' }) === false && h.js.length === 1);
     tick();
     yes('F9 and only that one: the one after opens the menu again', lastBlock()[2] === true && press({ code: 1, userEventName: 'Pause' }) === true);
-    msg('menu:skyrim'); now += 6000; tick();
+    msg('menu:skyrim'); h.claim = true; tick();
+    yes('F10 "Skyrim\'s Menu" waits until our menu has let the keyboard go', lastBlock()[2] === false && h.taps.length === 0);
+    h.claim = false; tick(); tick();
+    yes('F10 then presses Escape once, and that press is the game\'s', h.taps.join() === '1' && press({ code: 1, userEventName: 'Pause' }) === false);
+    tick();
+    yes('F10 and the next Escape is ours again', lastBlock()[2] === true && h.taps.length === 1);
+    msg('menu:skyrim'); h.busy = 'InventoryMenu'; tick(); h.busy = ''; tick();
+    yes('F10 nothing is pressed when one of the game\'s menus came up first', h.taps.length === 1);
+    now += 6000; tick();
     yes('F10 a pass not used in five seconds runs out', lastBlock()[2] === true);
     h.claim = true;
     yes('F11 not while a panel of ours holds the keyboard', press({ code: 1, userEventName: 'Pause' }) === false);
@@ -541,5 +570,8 @@ if (r0) {
   }
 }
 
-console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+process.exitCode = 1; // until the portrait's checks have run to their end
+portrait.then(() => {
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+});

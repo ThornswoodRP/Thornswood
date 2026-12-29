@@ -20,10 +20,10 @@
     A  Bob opens the tier 1 chest: its list goes up (#8989) and he takes
        all of it. The gold is inside the tier's span and the goods go into
        his pack, not the chest, and he is told what he took. The ledger
-       holds the return.
+       holds what paid.
     B  It pays once: Aldis opening it gets nothing, and neither does Bob
-       again; each is told when it fills again (#8606). After the tier's
-       30 minutes of rest it pays again.
+       again, a day on in the same opening too; each is told when it fills
+       again (#8606). Once the cave opens again it pays again.
     C  What does not pay: a barrel, a burnt body, a chest in a city, a chest
        somebody placed, and a chest opened from more than 400 units away.
     D  A tier 3 chest can hold a novice tome and a dungeon exclusive. The
@@ -37,11 +37,10 @@
        life is a new roll. A person's body is not searched. A draugr out in
        the world, where no table drop applies, carries bone meal, never the
        mixed pile's food (#8604).
-    F  A restart: the chest's rest and the searched body are as they were.
+    F  A restart: the emptied chest and the searched body are as they were.
     G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
-       run and a second chest there keeps it. The first chest, full again,
-       does not pay her twice on that run. Two more visits, each after
-       the cave's 30 minutes, are runs two and three. The fourth pays her
+       run and a second chest there keeps it, hours later too. The next two
+       times the cave opens are runs two and three. The fourth pays her
        nothing, says why, and leaves the chest for Aldis, who is paid. A
        tier 1 body is nothing for her too, and stays for Aldis. The door
        panel says how many runs are left. Tier 2 still pays her, and a
@@ -73,7 +72,7 @@ const BURNT = cont('35d8e:Skyrim.esm', 'TreasBurntCorpse01');
 const BOSS = cont('3ac15:Skyrim.esm', 'TreasDraugrBossChest');
 
 const CAVE = '1382e:Skyrim.esm';           // tier 1
-const T2 = '151fb:Skyrim.esm';             // tier 2
+const T2 = '15290:Skyrim.esm';             // tier 2: Duskglow Crevice, whose skeevers have no boss
 const T3 = '151fc:Skyrim.esm';             // tier 3
 const T4 = '142ed:Dragonborn.esm';         // tier 4
 const CITY = '1a26f:Skyrim.esm';
@@ -116,9 +115,9 @@ ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, res
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
 // A dungeon rests on its own clock (#9570), which test-9570-dungeon-rest.js
-// drives over this same world. This scenario is the loot of active places
-// over hours, so after each boot the rest block is stopped, as a reload
-// stops it.
+// drives over this same world. This scenario is the loot of active places,
+// so after each boot the rest block is stopped, as a reload stops it, and
+// reopen() below says a place opened, as that block does.
 function stopRest() {
   const rest = w.box().__thornswoodDungeonRest;
   if (rest && rest.shutdown) rest.shutdown();
@@ -130,8 +129,16 @@ w.run(30000);
 
 const L = w.box().__thornswoodDungeonLoot;
 const GOLD = w.idOf('f:Skyrim.esm');
+/* A place opens again, as dungeon-rest.ts says it to the loot. */
+function reopen(cell) { return w.box().__thornswoodDungeonLoot.opened({ [cell.toLowerCase()]: true }); }
 function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
-function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
+function ledger() {
+  const fs = require('fs'), path = require('path');
+  const source = fs.readFileSync(w.SRC, 'utf8');
+  const ctx = {require};
+  require('vm').runInNewContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'), source.indexOf('// NPC MERCHANT PURSES END')), ctx);
+  return ctx.createPrivateEconomyLedger(fs, path, {privDir:path.join(w.dir,'private'), dataDir:path.join(w.dir,'data')}, 'dungeon-rewards', []).load();
+}
 /*
   A press, and when the list of what it holds went up (#8989), its Take all,
   which the list's button sends as /loot all.
@@ -162,20 +169,20 @@ yes('A1 Bob opens the tier 1 chest: 4 gold, inside the designer\'s 2 to 5, and t
     a1.gold === 4 && a1.got > 4 && /^You take 4 gold and .* from the chest\./.test(a1.line));
 yes('A1 the chest itself holds nothing', (w.row(C1).inventory.entries || []).length === 0);
 const entry = (ledger() || { entries: {} }).entries['3a100:Skyrim.esm'];
-yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.stringify(entry || {}).slice(0, 100) + ')',
+yes('A2 the ledger holds what paid: its time, tier, gold and goods (' + JSON.stringify(entry || {}).slice(0, 100) + ')',
     !!entry && entry.tier === 1 && entry.gold === 4 && entry.actor === BOB && entry.items.length > 0);
 
-// ----------------------------------------------------------- B. it rests --
+// ----------------------------------------------------------- B. it pays once --
 const b1 = open(C1, ALDIS);
-yes('B1 Aldis opening it gets nothing, and is told it fills again in 30 minutes (#8606) (' + b1.line + ')',
-    b1.got === 0 && b1.line === 'This chest is empty for now. It fills again in 30 minutes.');
+yes('B1 Aldis opening it gets nothing, and is told when it fills again (#8606) (' + b1.line + ')',
+    b1.got === 0 && b1.line === 'This chest is empty. It fills again the next time this dungeon opens.');
 const b2 = open(C1, BOB);
-yes('B1 nor Bob again, told the same (' + b2.line + ')', b2.got === 0 && /^This chest is empty for now\. It fills again in 30 minutes\.$/.test(b2.line));
-w.run(29 * 60 * 1000);
-yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
-w.run(60 * 1000 + 1000);
+yes('B1 nor Bob again, told the same (' + b2.line + ')', b2.got === 0 && b2.line === b1.line);
+w.run(3 * 60 * 60 * 1000);
+yes('B2 three hours on in the same opening it is still empty', open(C1, ALDIS).got === 0);
+yes('B2 the cave opens again', reopen(CAVE) === true);
 const b3 = open(C1, ALDIS);
-yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 4 && /^You take .* from the chest\./.test(b3.line));
+yes('B2 and it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 4 && /^You take .* from the chest\./.test(b3.line));
 
 stand(BOB, PINEWATCH, [-1900, -446, 384]);
 stand(ALDIS, PINEWATCH, [-1920, -446, 384]);
@@ -191,7 +198,6 @@ stand(BOB, CAVE, [40, 0, 0]);
 stand(ALDIS, CAVE, [40, 40, 0]);
 
 // ------------------------------------------------------ C. what does not pay --
-w.run(31 * 60 * 1000);
 yes('C1 a barrel does not pay', open(BAR, BOB).got === 0);
 yes('C2 a burnt body, an urn by its record\'s name, does not pay', open(URN, BOB).got === 0);
 yes('C3 a chest somebody placed does not pay', open(PLACED, BOB).got === 0);
@@ -277,6 +283,7 @@ yes('E6 a draugr outside a dungeon whose every roll missed carries bone meal, no
 // ------------------------------------------------------------- F. restart --
 stand(BOB, CAVE, [40, 0, 0]);
 w.run(5 * 60 * 1000);
+reopen(CAVE);
 yes('F0 the tier 1 chest was opened again before the restart', open(C1, BOB).gold > 0);
 const kept = JSON.stringify(ledger());
 const r = w.restart();
@@ -285,7 +292,7 @@ stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 yes('F1 the ledger is as it was', JSON.stringify(ledger()) === kept);
-yes('F2 the chest still rests', open(C1, BOB).got === 0);
+yes('F2 the chest is still empty', open(C1, BOB).got === 0);
 m = w.heard(ALDIS).length;
 search(BANDIT, ALDIS);
 yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length === 0);
@@ -294,38 +301,34 @@ yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length ==
 const E8103 = w.box().__thornswoodDungeonEntry;
 const runsOf = function (a) { const r = ledger().entries['runs:' + (a >>> 0).toString(16)]; return r ? r.runs : []; };
 stand(CARA, CAVE, [40, -40, 0]);
-yes('G0 the door says the designer\'s chest and end chest gold for the tier (#8854) (' + E8103.view(CAVE, CARA, '').chests + ')',
-    /^Its chests hold 2 to 5 gold and supplies, the end chest 5 to 10 gold and a piece of low quality gear, and each fills again 30 minutes after it is opened\.$/.test(E8103.view(CAVE, CARA, '').chests));
-yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, CARA, '').note + ')',
-    /^You have 3 of 3 tier 1 runs left\./.test(E8103.view(CAVE, CARA, '').note));
-w.run(31 * 60 * 1000);
+yes('G0 the door leaves chest contents and timing private', !('chests' in E8103.view(CAVE, CARA, '')));
+yes('G0 the door gives a new character three runs', E8103.view(CAVE, CARA, '').runsLeft === 3);
+reopen(CAVE);
 w.dice(0.5);
 const g1 = open(C1, CARA);
-w.run(20 * 60 * 1000);
+w.run(2 * 60 * 60 * 1000);
 const g1b = open(C1B, CARA);
-yes('G1 her first cave chest pays and starts a run, and a second chest there 20 minutes later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
-    g1.gold === 4 && g1b.gold === 4 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
-yes('G1 the door says her run is still going', /^Your run here is still going for 30 minutes .* 2 of 3 tier 1 runs left after it\./.test(E8103.view(CAVE, CARA, '').note));
-w.run(11 * 60 * 1000);
+yes('G1 her first cave chest pays and starts a run, and a second chest there two hours later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
+    g1.gold === 4 && g1b.gold === 4 && runsOf(CARA).length === 1 && runsOf(CARA)[0].over === false);
+yes('G1 the door shows two runs left without a chest timer', E8103.view(CAVE, CARA, '').runsLeft === 2 && !E8103.view(CAVE, CARA, '').note);
 const g1c = open(C1, CARA);
-yes('G1 the first chest, full again 31 minutes on, does not pay her twice on one run (' + g1c.line + ')',
-    g1c.got === 0 && g1c.line === 'This chest already paid you on this run.' && runsOf(CARA).length === 1);
-w.run(31 * 60 * 1000);
+yes('G1 the first chest does not pay her twice (' + g1c.line + ')', g1c.got === 0 && runsOf(CARA).length === 1);
+reopen(CAVE);
+yes('G2 the run is over as the cave opens again', runsOf(CARA)[0].over === true);
 const g2 = open(C1, CARA);
-w.run(31 * 60 * 1000);
+reopen(CAVE);
 const g3 = open(C1, CARA);
-yes('G2 two more visits after the cave\'s 30 minutes are runs two and three', g2.gold === 4 && g3.gold === 4 && runsOf(CARA).length === 3);
-w.run(31 * 60 * 1000);
-const restBefore = ledger().entries['3a100:Skyrim.esm'].at;
+yes('G2 the next two times the cave opens are runs two and three', g2.gold === 4 && g3.gold === 4 && runsOf(CARA).length === 3);
+reopen(CAVE);
 const g4 = open(C1, CARA);
 yes('G3 the fourth pays her nothing and says why (' + g4.line + ')',
     g4.got === 0 && /used your three tier 1 runs/.test(g4.line) && runsOf(CARA).length === 3);
-yes('G3 and the chest is left as it was', ledger().entries['3a100:Skyrim.esm'].at === restBefore);
+yes('G3 and the chest is left as it was', !ledger().entries['3a100:Skyrim.esm']);
 stand(ALDIS, CAVE, [40, 40, 0]);
 const g5 = open(C1, ALDIS);
 yes('G4 Aldis, who has runs left, is paid by it', g5.gold === 4);
-yes('G5 the door tells her they are used (' + E8103.view(CAVE, CARA, '').note + ')',
-    /used your three tier 1 runs/.test(E8103.view(CAVE, CARA, '').note) && E8103.view(T2, CARA, '').note === '');
+yes('G5 the count reaches zero and a higher tier alone has no counter',
+    E8103.view(CAVE, CARA, '').runsLeft === 0 && E8103.view(T2, CARA, '').runsLeft === null);
 w.respawn(DRAUGR);
 w.moveTo(DRAUGR, CAVE, [0, 260, 0]);
 w.dice(0.01);
@@ -344,6 +347,7 @@ search(DRAUGR, ALDIS);
 yes('G6 and stays for Aldis, who has runs left', w.count(ALDIS, GOLD) - gold === 1 && ledger().entries['1006ac:Skyrim.esm'].taken === true);
 w.dice(0.99);
 stand(CARA, T2, [40, 0, 0]);
+reopen(T2);
 const g7 = open(B2, CARA);
 yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 20);
 w.dice(null);
@@ -352,7 +356,7 @@ stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 stand(CARA, CAVE, [40, -40, 0]);
-w.run(31 * 60 * 1000);
+reopen(CAVE);
 yes('G8 a restart does not give a run back', open(C1B, CARA).got === 0 && runsOf(CARA).length === 3);
 
 // ------------------------------------------------------------- Z. clean --

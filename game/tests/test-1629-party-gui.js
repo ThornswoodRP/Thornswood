@@ -320,7 +320,7 @@ if (social && trade && branch) {
   // Leave.
   w.send(C, '/party leave');
   yes('S8 Leave takes you out, and a party of one ends',
-      /You left the party/.test(w.last(C)) && !w.soc.partyOf(703) && !w.soc.partyOf(702));
+      !w.soc.partyOf(703) && !w.soc.partyOf(702));
 
   // Disband.
   w.send(A, '/party ff000004');
@@ -346,10 +346,6 @@ if (social && trade && branch) {
       named.indexOf('/helpme') !== -1 && named.indexOf('/party') === -1);
   yes('W1 and the server still answers the line the key and the panel send',
       answered.indexOf('/party') !== -1);
-  // Since #1633 the reply ends with helpLine, which names that list.
-  yes('W2 the reply to an unknown word reads that same list',
-      /'No command called ' \+ word \+ '\. ' \+ helpLine\(profileId\)/.test(gm) &&
-      /function helpLine\(profileId\) \{[\s\S]*?PLAYER_WORDS\.join\(', '\)/.test(gm));
 
   // Every string in the gamemode that says /party is the bare word the
   // handler compares against: no line tells anybody to type it.

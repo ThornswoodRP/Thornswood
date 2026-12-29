@@ -19,12 +19,18 @@ import urllib.request
 #                           joins.json-before-restore-<stamp> copies a
 #                           restore sets aside, which it deletes at 30 days
 #   welcome-posts.json      message links for welcome posts, keyed by message ID
+#   legacy-welcome-deletions.json  account IDs from deletion requests, each
+#                           with the cutoff for the ready-time search for a
+#                           welcome card that has no saved link (#5014)
 #   open-tickets.json       which thread is each person's open ticket
 #   commands-synced.json    the slash commands it last registered
 #   trouble-posts.json      which message is which row of the site's trouble
 #   report-posts.json       message IDs for copies of site inbox rows
 #   prayer-posts.json       message IDs for copies of shrine prayers
 #   moderation-posts.json   message IDs for copies of moderation log lines
+#   report-copies-looked.json, moderation-copies-looked.json
+#                           which sources have had their copies from before
+#                           #6803 looked for once (#4308)
 #   deletion-requests.json  put there by Delete-Person.ps1; read and removed
 #                           at the next start
 #   news-said.json          which release notes it has posted
@@ -42,6 +48,9 @@ import urllib.request
 #                           issue (#8937), read by Read-PostFiles.ps1
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
+#   direct-tasks.json       the bot's note on each test task a person posted
+#                           themselves, while the post is up (#8829)
+#   office-roles.json       which Discord role is which hold's seat or office
 #   test-marks.json         which test task marks it has written on the board
 #   staff-messages.txt      the watchdog's messages it has said
 #   staff-unsaid.txt        what it did with each ask to take one back

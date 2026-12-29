@@ -215,6 +215,47 @@ if (HURT_SRC && DYING_SRC) {
       !r.rec(ME).down && r.downProp(ME).down === undefined);
   }
 
+  // -------------------------------------- knocked out by a fist (#9823) --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    const staff = [];
+    r.G.__thornswoodStaffDown = { putDown: function (id) { staff.push(id); } };
+    r.G.__thornswoodBlows = { byFists: function (id, by) { return id === ME && by === HELPER; } };
+    const died = r.hitToNothing(ME, HELPER);
+    const down = r.rec(ME).down;
+    yes('N1 a fist that would bring somebody down knocks them out for 30 seconds', died === false && !!down &&
+      down.ko === true && down.until === r.clock.now + 30000 && r.actors[ME].health > 0);
+    yes('N1 they are told so, and nothing of a temple', r.lines(ME).length === 1 &&
+      /^You are knocked out\. You get up by yourself in 30 seconds\.$/.test(r.lines(ME)[0]));
+    yes('N1 staff are not asked about it', staff.length === 0);
+    yes('N1 people see Knocked out, and their own machine knows which it is', r.rec(ME).show[0] === 'Knocked out' &&
+      r.downProp(ME).down === true && r.downProp(ME).ko === true);
+    r.minutes(29 / 60);
+    r.H.tick();
+    yes('N2 after 29 seconds they still lie there', !!r.rec(ME).down);
+    r.minutes(1 / 60);
+    r.H.tick();
+    yes('N2 after 30 they get up by themselves, at a tenth of their health', !r.rec(ME).down &&
+      r.actors[ME].health === 0.1 && r.downProp(ME).down === false);
+    yes('N2 ...and nobody woke at a temple', r.deaths.length === 0 && !r.actors[ME].dead);
+    r.hitToNothing(ME, WOLF);
+    yes('N3 anything else after it brings them down as ever, for the whole minute', !!r.rec(ME).down &&
+      !r.rec(ME).down.ko && r.rec(ME).down.until === r.clock.now + 60000);
+  }
+  {
+    // The bandage is for wounds; a hand up still works on somebody knocked out.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = { [BANDAGE]: 1 };
+    r.G.__thornswoodBlows = { byFists: function () { return true; } };
+    r.hitToNothing(ME, HELPER);
+    const t = r.H.treat(HELPER, ME, 'bandage');
+    yes('N4 somebody may get them up sooner', t.ok === true && !r.rec(ME).down && r.actors[ME].health === 0.25);
+  }
+
   // No bleed while down.
   {
     const r = rig();
@@ -267,7 +308,7 @@ if (HURT_SRC && DYING_SRC) {
       return set(id, key, value);
     };
     yes('S7 an ignored health write preserves the original down and never reports a recovery',
-      r.H.standUp(ME, 'a healing spell') === '' && r.downProp(ME).down === true &&
+      r.H.standUp(ME, 'a healing spell') === false && r.downProp(ME).down === true &&
       r.rec(ME).down?.until === down.until);
     const treatment = r.H.treat(HELPER, ME, 'bandage');
     yes('S7 failed stabilization keeps the bandage and countdown',
@@ -320,8 +361,8 @@ if (HURT_SRC && DYING_SRC) {
     r.hitToNothing(ME, 0);
     r.H.hit(ME, HELPER, { desc: 'heal-other' });
     yes('S3 a healing spell landing on them stands them up at a quarter', !r.rec(ME).down &&
-      r.actors[ME].health === 0.25 && r.downProp(ME).down === false &&
-      r.lines(ME).indexOf('You are back on your feet, still hurt.') !== -1);
+      r.actors[ME].health === 0.25 && r.downProp(ME).down === false);
+    yes('S3 and nobody is told what they can see (#10733)', !r.lines(ME).some(function (l) { return /back on your feet/.test(l); }));
   }
   {
     const r = rig();
@@ -330,7 +371,7 @@ if (HURT_SRC && DYING_SRC) {
     yes('S4 a stew that heals is food, not a potion, and does not stand them up',
       r.H.swallowed(ME, STEW) === '' && !!r.rec(ME).down);
     const line = r.H.swallowed(ME, POTION);
-    yes('S4 a healing potion stands them up at a quarter', line === 'You are back on your feet, still hurt.' &&
+    yes('S4 a healing potion stands them up at a quarter, and says nothing', line === '' &&
       !r.rec(ME).down && r.actors[ME].health === 0.25);
     yes('S4 a healing potion when nobody is down says nothing here', r.H.swallowed(ME, POTION) === '');
   }
@@ -347,7 +388,7 @@ if (HURT_SRC && DYING_SRC) {
     r.H.brewed(ME, BREW, [RESTORE]);
     const line = r.H.swallowed(ME, BREW);
     yes('S6 a healing potion brewed at a lab stands them up at a quarter',
-      line === 'You are back on your feet, still hurt.' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
+      line === '' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
       r.downProp(ME).down === false);
     r.hitToNothing(ME, 0);
     r.H.brewed(ME, BREW, [0x3eb16]);
@@ -418,7 +459,7 @@ if (HURT_SRC && DYING_SRC) {
   function client(storage) {
     const log = [];
     const sp = {
-      storage: storage || {},
+      storage: require('../../tests/fixtures/engine-storage')(storage),
       printConsole: function (s) { log.push('console ' + s); },
       Game: {
         getPlayer: function () { return pc; },

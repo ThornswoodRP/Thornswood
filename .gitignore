@@ -56,6 +56,8 @@ bot/joins.json
 bot/joins.json.tmp
 bot/welcome-posts.json
 bot/welcome-posts.json.tmp
+bot/legacy-welcome-deletions.json
+bot/legacy-welcome-deletions.json.tmp
 
 # The bot's heartbeat for the watchdog (#449), rewritten every minute by
 # whichever bot is running; a copy here is some other run's.
@@ -186,6 +188,7 @@ bot/data/
 /game/data/waters.json
 /game/plugins/thornswood-table-placed-waters.js
 /game/plugins/thornswood-table-wet-rooms.js
+/game/data/ground.json
 /game/data/weather.json
 /game/data/worldspaces.json
 /game/data/own-worlds.json
@@ -207,7 +210,10 @@ bot/data/
 /game/data/building-holds.json
 /game/data/town-cells.json
 /game/data/climate-cells.json
+/game/data/places.json
 /game/data/palaces.json
+/game/data/dungeon-places.json
+/game/data/hold-places.json
 /game/data/woodworking-benches.json
 /game/data/market-stalls.json
 /game/plugins/thornswood-table-stall-spots.js
@@ -217,6 +223,7 @@ bot/data/
 /game/data/merchant-scarce-geodes.json
 /game/data/merchant-scarce-harvest.json
 /game/data/item-sources.json
+/game/data/item-stats.json
 /game/ui/thornswood-profession-guides.js
 /docs/systems/lists/
 /docs/systems/who-makes-it.md

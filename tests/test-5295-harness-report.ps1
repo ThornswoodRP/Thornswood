@@ -41,7 +41,11 @@
        one job, hands GITHUB_STEP_SUMMARY to -Summary by name. No runner
        script reads the page from the environment by itself, since harnesses
        that run these against stand-ins run inside a real run, and their
-       stand-in checks must stay off its page.
+       stand-in checks must stay off its page;
+   10. a failing check of a harness named in -Unjudged is no failure in the
+       share's report, the merged one, the summary or the -Failed list: it is
+       counted as not judged, and its harness is listed apart by name. One
+       that left a process running, or was not run, still fails (#11039).
 
   Writes only into a scratch folder under TEMP, which it removes.
 #>
@@ -255,9 +259,55 @@ try {
     $said9 += @(Say-Ended 'the runner' 0 '' 6>&1)
     Yes '   and one that ends 0 or 1 says nothing more' ($said9.Count -eq 0 -and $script:fail -eq $failWas)
 
+    # ---- 10. a harness named in -Unjudged (#11039) --------------------------------
+    # The runner's own report functions, taken out of it as they are written, so
+    # this is held where the runner itself cannot run, and the real merge.
+    foreach ($n in 'Checks-Of', 'Xml-Text', 'Write-Report') {
+        $fn = $ast.Find({ param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true)
+        . ([scriptblock]::Create($fn.Extent.Text))
+    }
+    function Ended([string]$name, [int]$code, [string]$said, [string[]]$left = @()) {
+        [pscustomobject]@{ Name = $name; Code = $code; TimedOut = $false; Secs = 1; Said = $said; Clock = 300; Left = @($left); NewSkips = @() }
+    }
+    $notJudged = @('test-old-build.js', 'test-old-throws.js', 'test-old-leaves.js', 'test-old-passes.js', 'test-old-late.js')
+    $Report = Join-Path $work 'unjudged\share.xml'
+    $said10 = @(Write-Report @(
+        (Ended 'test-real.js' 1 "PASS  one`nFAIL  a real fault"),
+        (Ended 'test-old-build.js' 1 "PASS  one`nSKIP  no game here`nFAIL  no HOLD_PLACE.json`nFAIL  nor its rows"),
+        (Ended 'test-old-throws.js' 1 'it stopped'),
+        (Ended 'test-old-leaves.js' 1 'FAIL  an old table' @('node')),
+        (Ended 'test-old-passes.js' 0 'PASS  all of it')) @('test-old-late.js') 6>&1 | ForEach-Object { "$_" }) -join "`n"
+    $doc = Load $Report
+    $u = Suite $doc 'test-old-build.js'
+    Yes ('10. a FAIL line of a harness that is not judged is no failure in the share''s report (' + ((Cases $u) -join ' / ') + ')') ([int]$u.GetAttribute('failures') -eq 0 -and @($u.SelectNodes('testcase[failure]')).Count -eq 0)
+    Yes '   but is marked not judged, its PASS and SKIP lines as before' (@($u.SelectNodes('testcase[@notjudged="true"]')).Count -eq 2 -and @($u.SelectNodes('testcase')).Count -eq 4 -and @($u.SelectNodes('testcase[skipped]')).Count -eq [int]$u.GetAttribute('skipped'))
+    $u = Suite $doc 'test-old-throws.js'
+    Yes '   nor is one that ended with no FAIL line' ([int]$u.GetAttribute('failures') -eq 0 -and @($u.SelectNodes('testcase[@notjudged="true"]')).Count -eq 1)
+    $u = Suite $doc 'test-old-leaves.js'
+    Yes ('   one that left a process running still fails, for that alone (' + ((Cases $u) -join ' / ') + ')') ([int]$u.GetAttribute('failures') -eq 1 -and @(Cases $u | Where-Object { $_ -match '^FAIL the harness left 1 process' }).Count -eq 1)
+    Yes '   as does one that was not run, out of time' ([int](Suite $doc 'test-old-late.js').GetAttribute('failures') -eq 1)
+    Yes ('   and the report counts three failures and four not judged (' + $said10 + ')') ([int]$doc.DocumentElement.GetAttribute('failures') -eq 3 -and $said10 -match ', 3 failed, 1 skipped, 4 not judged, in ')
+
+    $page10 = Join-Path $work 'unjudged.md'
+    $list10 = Join-Path $work 'unjudged-failed.md'
+    $m = Merge @('-Path', $Report, '-Expect', '1', '-Summary', $page10, '-Failed', $list10)
+    $md = $(if (Test-Path -LiteralPath $page10) { [IO.File]::ReadAllText($page10) } else { '' })
+    $fl = $(if (Test-Path -LiteralPath $list10) { [IO.File]::ReadAllText($list10) } else { '' })
+    Yes "10. the merge counts them apart from the failures (exit $($m.Code))" ($m.Code -eq 0 -and $md -match '(?m)^\d+ checks in 6 harnesses: 3 failed, 1 skipped, 4 not judged\.\s*$' -and $md -match '(?m)^6 harnesses: 3 failed, 1 passed, 0 passed with parts skipped, 0 ran nothing but skips, 2 not judged\.\s*$')
+    $apart = [regex]::Match($md, '(?ms)^### Not judged here\s*$(.*?)(?=^##|\z)').Groups[1].Value
+    Yes '   and lists each by name with how many of its checks failed' ($apart -match '(?m)^- `test-old-build\.js`: 2\s*$' -and $apart -match '(?m)^- `test-old-throws\.js`: 1\s*$' -and $apart -match '(?m)^- `test-old-leaves\.js`: 1, and it is in the failed list too\s*$' -and $apart -notmatch 'test-real|test-old-passes|test-old-late')
+    $heads = @([regex]::Matches($fl, '(?m)^### (\S+)\s*$') | ForEach-Object { $_.Groups[1].Value })
+    Yes ('   the failed list for the nightly''s comment names only what failed (' + ($heads -join ', ') + ')') (($heads -join ',') -eq 'test-real.js,test-old-leaves.js,test-old-late.js' -and $fl -notmatch 'HOLD_PLACE|an old table')
+    Yes '   and says how many more are not judged' ($fl -match '(?m)^3 harness\(es\) failed checks over a content build')
+
+    $Report = Join-Path $work 'unjudged-only\share.xml'
+    $null = Write-Report @((Ended 'test-old-build.js' 1 'FAIL  no HOLD_PLACE.json')) @() 6>&1
+    $null = Merge @('-Path', $Report, '-Summary', (Join-Path $work 'only.md'), '-Failed', $list10)
+    Yes '   and it stays empty when nothing that is judged failed' ((Test-Path -LiteralPath $list10) -and -not [IO.File]::ReadAllText($list10).Trim())
+
     # ---- 8. the workflows -------------------------------------------------------
     $wf = Join-Path $repo '.github\workflows'
-    foreach ($pair in @(@('build.yml', 'Run-Gate', 'gate-report', 'report', 'Gate report', 'needs.pick.outputs.shares'), @('build-pr.yml', 'Run-Gate', 'gate-report', 'report', 'Gate report', 'needs.pick.outputs.shares'), @('nightly.yml', 'Nightly-Harnesses', 'harness-report', 'harness-report', 'Harness report', 'needs.shares.outputs.count'))) {
+    foreach ($pair in @(@('build.yml', 'Run-Gate', 'gate-report', 'report', 'Gate report', 'needs.pick.outputs.shares'), @('build-pr.yml', 'Run-Gate', 'gate-report', 'result', 'Build check result', 'needs.pick.outputs.shares'), @('nightly.yml', 'Nightly-Harnesses', 'harness-report', 'harness-report', 'Harness report', 'needs.shares.outputs.count'))) {
         $k, $runs, $art, $job, $name, $expect = $pair
         $y = [IO.File]::ReadAllText((Join-Path $wf $k))
         Yes "8. $k's shares each write a report" ($y -match ('(?m)^\s+\.\\scripts\\dev\\' + $runs + '\.ps1 -Shard .* -Report \(Join-Path \$env:RUNNER_TEMP ''' + $art + '\\share\.xml''\)( @traced)?\s*$'))

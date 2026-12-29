@@ -16,6 +16,8 @@
   It never deletes anything unless DISCORD_PRUNE=1 is set, and even then only
   inside the categories it made and only names it knows it no longer wants.
   The names in KEEP are never deleted, whatever any other list in here says.
+  One more thing goes without it: a role left under a name the plan renamed
+  (ROLE_WAS), beside the one with the new name, and only while nobody holds it.
 
   It wants a bot token. Put it in the environment rather than on the command
   line, so it does not sit in your shell history:
@@ -229,7 +231,7 @@ ONLY = [n.strip() for n in os.environ.get('DISCORD_ONLY', '').split(',') if n.st
 AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 
 # GIVING A STAFF RANK (#3317). Patrick named who holds the council's new
-# ranks: Djinn is Co-Owner, he is Lead Dev and Blade is Lead Content Creator.
+# ranks: Djinn is Co-Owner, he is Lead Dev and Mira-Mira is Lead Content Creator.
 # The role list in Discord is the only place that is said, and nothing but a
 # hand in Server Settings gave a role before this, so the build gives one by
 # name, the same way every time:
@@ -245,6 +247,24 @@ AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 GIVE = [tuple(p.strip() for p in e.split('=', 1)) if '=' in e else (e.strip(), '')
         for e in os.environ.get('DISCORD_GIVE', '').split(';') if e.strip()]
 GUILD  = os.environ.get('DISCORD_GUILD', '').strip()   # optional server id
+
+# THE SERVER'S AND THE BOT'S PICTURES (#10483). Until 27 Dec 2026 each was put
+# up by hand, so a new logo reached Discord only when somebody remembered.
+# scripts/dev/Build-Logo.py makes all four from the artist's drawings, and
+#
+#     .\Apply-Discord.ps1 -OnBox -Pictures
+#
+# puts them up and does nothing else. It says the address of each picture that
+# is up before it changes it, so the old one can be kept, and with -Check it
+# says that and stops. A banner and an invite background need the server's
+# boosts, so one Discord does not offer is said and left alone.
+PICTURES = os.environ.get('DISCORD_PICTURES', '') == '1'
+# (what, file, the guild's own name for it, the feature it needs)
+GUILD_PICTURES = [('server icon', 'server-icon-512.png', 'icon', None),
+                  ('server banner', 'server-banner-960x540.png', 'banner', 'BANNER'),
+                  ('invite background', 'invite-splash-1920x1080.jpg', 'splash', 'INVITE_SPLASH')]
+BOT_PICTURE = 'thornswood-bot-1024.png'
+
 WEBHOOK_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            'news-webhook.txt')
 
@@ -411,6 +431,20 @@ ROLES.append((CLANKER, 0x00E5FF, True, NONE))
 # jail; since #3317 it is one of HOLDS as well.
 OFFICE_HOLDS = list(HOLDS)
 
+# What a hold's seat is called where it is not Jarl. Raven Rock is Dunmer and
+# is led by a councilor (The Infamous Storyteller, 23 Dec 2026). The same in
+# bot_holds.py, site/lib/members.js and the gamemode's property.ts.
+SEAT_TITLES = {'Raven Rock': 'Councilor'}
+
+
+def seat_title(hold):
+    return SEAT_TITLES.get(hold, 'Jarl')
+
+
+def jarl_role(hold):
+    return seat_title(hold) + ' of ' + hold
+
+
 # THE HIGH KING (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B): a
 # seat people apply for in #apply-for-a-seat, like a Jarl's, and the head of
 # the Kingdom of Skyrim category. Shown first in the seats of the world,
@@ -419,8 +453,8 @@ HIGH_KING = 'High King'
 ROLES.append((HIGH_KING, 0xF0D27A, True, NONE))
 
 for _h in OFFICE_HOLDS:
-    ROLES.append(('Jarl of ' + _h, 0xE0C56A, True, NONE))
-JARLS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS)
+    ROLES.append((jarl_role(_h), 0xE0C56A, True, NONE))
+JARLS = tuple(jarl_role(_h) for _h in OFFICE_HOLDS)
 
 # THE FACTION LEADERS (#3317, Patrick, 22 Oct, page card q-3317-faction-roles,
 # A): one "<faction> Leader" role per named faction, shown in its own group
@@ -887,9 +921,10 @@ PLAN = [
    # read: the audit prints each of its posts in full (#7523), so the
    # Storyteller's laws can be brought into the formatted posts and the laws
    # index from the live server, without anybody pasting them.
-   # index: under -Posts the bot keeps one post of its own at the top of the
-   # forum, with that title, listing every other post by its tags (Patrick,
-   # 29 Nov, A on the Discord organization cards, #7535; law_index_text).
+   # index: the bot keeps one post of its own with that title, listing every
+   # other post by its tags (Patrick, 29 Nov, A on the Discord organization
+   # cards, #7535; law_index_text). It is the forum's one pinned post: a
+   # post pinned there by hand is unpinned and kept (Patrick, 25 Dec 2026).
    dict(kind='forum', name='lawspeakers-saga', mode='open', read=True,
         index='Index of the laws',
         topic='this forum is for IC documents, namely laws and lore',
@@ -958,15 +993,15 @@ PLAN = [
  # HOLD_STAFF sees every hold.
  (_h, [
    dict(kind='text', name=hold_slug(_h) + '-announcements', mode='holdread',
-        hold=_h, topic='What the Jarl and the court of %s want every citizen '
-                       'to know. In character.' % _h),
+        hold=_h, topic='What the %s and the court of %s want every citizen '
+                       'to know. In character.' % (seat_title(_h), _h)),
    dict(kind='text', name=hold_slug(_h), key='HOLD_' + hold_slug(_h).upper().replace('-', '_'),
         mode='hold', hold=_h, topic=C.HOLD_TOPICS[hold_slug(_h)],
         was=(('The Holds', hold_slug(_h)),)),
    dict(kind='text', name=hold_slug(_h) + '-court', mode='holdcourt', hold=_h,
-        topic='The Jarl, the Steward and the court of %s. In character.' % _h),
+        topic='The %s, the Steward and the court of %s. In character.' % (seat_title(_h), _h)),
    dict(kind='text', name=hold_slug(_h) + '-guard', mode='holdguard', hold=_h,
-        topic='The Jarl and the guards of %s. In character.' % _h),
+        topic='The %s and the guards of %s. In character.' % (seat_title(_h), _h)),
    # The court's voice room (Patrick, 22 Oct), for the same people as
    # #<hold>-court.
    dict(kind='voice', name=_h + ' Court', mode='holdcourt', hold=_h),
@@ -1263,10 +1298,11 @@ KEEP = (
     'Kingdom of Skyrim',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
-    # never-delete list). Nothing in this script deletes a role today; these
-    # are named so that nothing added later ever may. A role holds who is in
+    # never-delete list). The only role this script deletes is an empty one
+    # under a name the plan renamed (drop_old_role); these are named so that
+    # nothing ever takes one of them. A role holds who is in
     # an office, and deleting one empties that office in the game as well.
-    [HIGH_KING] + ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
+    [HIGH_KING] + list(JARLS) + ['Citizen of ' + _h for _h in HOLDS] +
     OFFICE_ROLES + list(FACTION_LEADERS) + list(FACTION_MEMBERS) + FACTION_OFFICE_ROLES
 )
 
@@ -1678,7 +1714,7 @@ def hold_roles(hold):
     """(Jarl, Court, Steward, Guard, Citizen) of a hold, by name."""
     if hold not in HOLDS:
         raise ValueError('a hold mode needs hold= one of %s' % ', '.join(HOLDS))
-    return ('Jarl of ' + hold, hold + ' Court', 'Steward of ' + hold,
+    return (jarl_role(hold), hold + ' Court', 'Steward of ' + hold,
             'Guard of ' + hold, 'Citizen of ' + hold)
 
 
@@ -1899,7 +1935,11 @@ async def keep_everyone(guild):
 # under these names and renamed, so everybody holding it keeps it and the
 # server never has two. Lead GM is how the lead gamemaster role was spelled
 # by hand once (the Live smoke lock of 1 October named both).
+# "Councilor of Raven Rock" was renamed by hand before the plan said it, and
+# the bot, which looked for the old name, made an empty "Jarl of Raven Rock"
+# beside it on 15 Dec 2026: drop_old_role takes that one off.
 ROLE_WAS = {
+    'Councilor of Raven Rock': ('Jarl of Raven Rock',),
     'Lead Gamemaster': ('Lead GM',),
     'Free Skyrim Trading Company': ('Trading Company',),
 }
@@ -1926,6 +1966,30 @@ async def rename_role(have, name):
     return None
 
 
+async def drop_old_role(have, name):
+    """The server holds name and a name it used to have (ROLE_WAS) as two
+       roles: the old one goes, once nobody holds it. While somebody does, it
+       stays and the run says so, because deleting it takes their role."""
+    for old in ROLE_WAS.get(name, ()):
+        role = have.get(old)
+        # The one renamed this run is still in have under its old name.
+        if role is None or role is have.get(name):
+            continue
+        what = 'role %s, which is %s now' % (old, name)
+        holders = len(getattr(role, 'members', None) or [])
+        if holders:
+            failed.append('%s was not removed, because it is held by %d. Give them %s and take it off them first'
+                          % (what, holders, name))
+        elif CHECK:
+            say('would remove', what)
+        else:
+            try:
+                await role.delete(reason='Thornswood setup, renamed by the plan')
+                say('removed', what)
+            except discord.HTTPException as e:
+                failed.append('%s was not removed (%s)' % (what, refused(e)))
+
+
 async def ensure_roles(guild):
     have = {r.name: r for r in guild.roles}
     out = {}
@@ -1940,6 +2004,7 @@ async def ensure_roles(guild):
             kept.append('role ' + name)
             if not ONLY:
                 await keep_role(have[name], hoist, perms)
+                await drop_old_role(have, name)
             continue
         if ONLY:
             continue
@@ -2440,7 +2505,7 @@ async def find_changelog(channel):
     for t in getattr(channel, 'threads', None) or []:
         if t.name == CHANGELOG:
             return t
-    async for t in channel.archived_threads(limit=100):
+    async for t in channel.archived_threads(limit=None):
         if t.name == CHANGELOG:
             return t
     return None
@@ -2928,10 +2993,35 @@ async def _forum_threads(forum):
     return list(seen.values())
 
 
+def _pinned(thread):
+    """Whether a forum post is pinned to the top of its forum."""
+    return bool(getattr(getattr(thread, 'flags', None), 'pinned', False))
+
+
+async def index_drift(forum, title, me_id):
+    """For the audit: what is wrong with a forum's index post and its pin
+       (#7535). Reads only."""
+    try:
+        threads = await _forum_threads(forum)
+    except discord.HTTPException as e:
+        return ['its posts could not be listed (%s)' % refused(e)]
+    mine = next((t for t in threads if t.owner_id == me_id and t.name == title), None)
+    out = []
+    if mine is None:
+        out.append('it has no index post "%s"; a build makes it' % title)
+    elif not _pinned(mine):
+        out.append('its index post is not pinned; a build pins it')
+    out += ['"%s" is pinned; the plan pins the index post' % t.name
+            for t in threads if t is not mine and _pinned(t)]
+    return out
+
+
 async def write_index(forum, title, write=None):
     """The forum's index post (#7535): found by its title among the bot's
        own posts, made when missing, its messages rewritten to
-       law_index_text and the post pinned to the top. write is whether this
+       law_index_text and the post pinned to the top. A forum holds one
+       pinned post, so any other post's pin comes off first, and that post
+       is otherwise left as it is. write is whether this
        run writes it: a run of the plan's changes always does (#9736), and
        a whole run or a run of named channels only under -Posts, like their
        read only posts (write None). Under -Check a run that would write it
@@ -2954,9 +3044,13 @@ async def write_index(forum, title, write=None):
         return
     me = forum.guild.me.id
     doing = 'its posts could not be listed'
+    after = 'the index is as it was until the next run that writes it'
     try:
         threads = await _forum_threads(forum)
         mine = next((t for t in threads if t.owner_id == me and t.name == title), None)
+        # The posts whose pin has to come off for the index to have it.
+        holders = ([] if mine is not None and _pinned(mine)
+                   else [t for t in threads if t is not mine and _pinned(t)])
         tags = [t.name for t in (getattr(forum, 'available_tags', None) or [])]
         chunks = law_index_text(
             title, tags,
@@ -2971,8 +3065,12 @@ async def write_index(forum, title, write=None):
                          if m.author.id == me]
                 differs = ([(w.content or '') for w in words] != chunks
                            or getattr(mine, 'archived', False)
-                           or not getattr(getattr(mine, 'flags', None), 'pinned', False))
+                           or not _pinned(mine))
             say('would write' if differs else 'same', '#%s: its index post' % forum.name)
+            for t in holders:
+                say('would unpin', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if mine is None or not _pinned(mine):
+                say('would pin', '#%s: its index post' % forum.name)
             return
         if mine is None:
             doing = 'the index post could not be made'
@@ -3003,13 +3101,22 @@ async def write_index(forum, title, write=None):
             except discord.NotFound:
                 pass  # gone already, which is what this wanted
             changed = True
-        if not getattr(getattr(mine, 'flags', None), 'pinned', False):
+        if not _pinned(mine):
+            after = 'the index is written but not pinned'
+            for t in holders:
+                doing = 'the pin could not be taken off "%s"' % t.name
+                await t.edit(pinned=False)
+                # Said at once, so the output has it whatever comes next.
+                say('unpinned', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if holders:
+                after = ('the pin is already off %s, so nothing is pinned there until '
+                         'a run pins the index' % ', '.join('"%s"' % t.name for t in holders))
             doing = 'the index post could not be pinned'
             await mine.edit(pinned=True)
+            say('pinned', '#%s: its index post' % forum.name)
             changed = True
     except discord.HTTPException as e:
-        failed.append('#%s: %s (%s); the index is as it was until the next run that writes it'
-                      % (forum.name, doing, refused(e)))
+        failed.append('#%s: %s (%s); %s' % (forum.name, doing, refused(e), after))
         return
     say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
 
@@ -3426,6 +3533,38 @@ async def give(guild):
     return len(failed)
 
 
+def picture_bytes(name):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f:
+        return f.read()
+
+
+async def put_pictures(guild, me):
+    """The three pictures of the server and the bot's own (PICTURES)."""
+    for what, name, field, feature in GUILD_PICTURES:
+        up = getattr(guild, field, None)
+        say('up now', '%s: %s' % (what, up.url if up else 'none'))
+        if feature and feature not in guild.features:
+            say('note', 'the server has no %s now: it needs more boosts' % what)
+            continue
+        if CHECK:
+            say('would', 'put %s up as the %s' % (name, what))
+            continue
+        try:
+            await guild.edit(reason='Thornswood pictures', **{field: picture_bytes(name)})
+            say('put up', what)
+        except (discord.HTTPException, ValueError) as e:
+            failed.append('could not put up the %s (%s)' % (what, refused(e)))
+    say('up now', "the bot's picture: %s" % me.display_avatar.url)
+    if CHECK:
+        say('would', "put %s up as the bot's picture" % BOT_PICTURE)
+        return
+    try:
+        await me.edit(avatar=picture_bytes(BOT_PICTURE))
+        say('put up', "the bot's picture")
+    except (discord.HTTPException, ValueError) as e:
+        failed.append("could not put up the bot's picture (%s)" % refused(e))
+
+
 # DISCORD'S ONBOARDING STAYS OFF (#3317). Patrick picked the bot giving
 # Member over Discord's onboarding (q-3317-member-gate, A), and since 12 Nov
 # 2026 it is for a reaction to the rules in #rules, which says 18 or over and
@@ -3746,7 +3885,7 @@ ROLE_DOES = {
     'Patreon': 'Supports Thornswood on Patreon; Patreon gives and takes it.',
 }
 for _h in OFFICE_HOLDS:
-    ROLE_DOES['Jarl of ' + _h] = 'The seat of %s. Applied for on its own application.' % _h
+    ROLE_DOES[jarl_role(_h)] = 'The seat of %s. Applied for on its own application.' % _h
 for _f, _n in zip(FACTIONS, FACTION_LEADERS):
     ROLE_DOES[_n] = 'Leads %s. Applied for as Faction Leader.' % _f
 for _f, _n in zip(FACTIONS, FACTION_MEMBERS):
@@ -3997,7 +4136,7 @@ async def post_texts(guild, names):
             continue
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:
@@ -4028,7 +4167,7 @@ async def picture_places(guild):
     for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:
@@ -4231,6 +4370,7 @@ async def audit(guild):
     ours = set()
     docs = []
     topics = []
+    indexes = []
     for catname, specs in PLAN:
         cat = discord.utils.get(guild.categories, name=catname) if catname else None
         if catname and cat is None:
@@ -4256,6 +4396,8 @@ async def audit(guild):
                 continue
             if spec.get('post') and spec.get('key') not in C.DRAFTS:
                 docs.append((ch, spec['key']))
+            if spec.get('index'):
+                indexes.append((ch, spec['index']))
             if kind != 'voice':
                 topics.append((ch, spec))
             # A member's own overwrite is kept by the build, so it is not a
@@ -4300,6 +4442,12 @@ async def audit(guild):
             off('#%s, %s' % (ch.name, d))
         # What the bot keeps there sits under the words (26 Nov 2026).
         for d in await kept_drift(ch, getattr(me, "id", None)):
+            off('#%s, %s' % (ch.name, d))
+
+    # A forum's index post, and the forum's one pin on it (#7535).
+    print('\n  Index posts', flush=True)
+    for ch, title in indexes:
+        for d in await index_drift(ch, title, getattr(me, 'id', None)):
             off('#%s, %s' % (ch.name, d))
 
     # The sidebar's order (#3317, keep_order).
@@ -4933,10 +5081,11 @@ async def change_roles(guild, old, new):
         if o is None and r is None:
             r = await rename_role(have, name)
         if r is not None:
-            out[name] = r
+            have[name] = out[name] = r
         if o is None:
             if r is not None:
                 await keep_role(r, hoist, perms)
+                await drop_old_role(have, name)
                 continue
             if name in NOT_MADE:
                 say('note', 'there is no ' + name + ' role, and Discord, Patreon '
@@ -5264,6 +5413,15 @@ async def apply_changes(guild):
         print('\n  -Check: nothing was changed, and the record was not moved on.')
     elif changes:
         write_record(RECORD, new)
+        # Only a successful application of changed posts on the default
+        # server counts. A dry run or recording the plan is not a deploy.
+        if not GUILD and re.fullmatch('[0-9a-f]{40}', COMMIT):
+            import datetime
+            receipt = os.path.join(os.path.dirname(RECORD), 'applied-plan.json')
+            with open(receipt + '.new', 'w', encoding='utf-8') as out:
+                json.dump({'commit': COMMIT, 'deployedUtc': datetime.datetime.now(
+                    datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}, out)
+            os.replace(receipt + '.new', receipt)
         print('\n  The record now holds this plan.')
     print('')
 
@@ -5391,6 +5549,11 @@ async def on_ready():
 
         if GIVE:
             await give(guild)
+            completed = True
+            return
+
+        if PICTURES:
+            await put_pictures(guild, client.user)
             completed = True
             return
 
@@ -5678,7 +5841,7 @@ if __name__ == '__main__':
         print('  The record at %s now holds this plan%s. Discord was asked nothing.'
               % (RECORD, (', commit ' + COMMIT) if COMMIT else ''))
         sys.exit(0)
-    if not (AUDIT or GIVE or WHOLE or ROLES_ONLY or ONLY):
+    if not (AUDIT or GIVE or PICTURES or WHOLE or ROLES_ONLY or ONLY):
         if not RECORD:
             sys.exit('No record. A run applies only what the plan changed since the '
                      'record of the last run, so it needs DISCORD_RECORD, the path of '

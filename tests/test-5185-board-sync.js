@@ -46,6 +46,9 @@ const FORK = 'ThornswoodRP/skymp';
 // ---- 1. the rules -----------------------------------------------------------
 yes('Refs, Closes, Fixes, Resolves and Part of name issues, each of a list',
     same(S.namedIn('Faster boards (Refs #5191, #5196)\nCloses #12 and #13. Fixes #14 & #15\nresolved #16\nPart of #17', HERE, HERE), [12, 13, 14, 15, 16, 17, 5191, 5196]));
+yes('a list with a comma and then and or & names every number in it (#10651)',
+    same(S.namedIn('Refs #101, #102, and #103\nCloses #7, #8, & #9', HERE, HERE), [7, 8, 9, 101, 102, 103]));
+yes('  and a list does not run past its last number into the next sentence', same(S.namedIn('Refs #1, and see #2', HERE, HERE), [1]));
 yes('a test task names its issue', same(S.namedIn('Test task for #40: Forge lists what you can make\nServer: Main', HERE, HERE), [40]));
 yes('a bare #N with no keyword names nothing (a mention is not the work)', same(S.namedIn('Like #12 said, see #13', HERE, HERE), []));
 yes('owner/name#N names an issue here from the engine fork', same(S.namedIn('Refs ThornswoodRP/Thornswood#77', HERE, FORK), [77]));
@@ -62,6 +65,11 @@ yes('  named in the title only, too', st({}, [pr(1, { title: 'Faster (Refs #10)'
 yes('an open pull request that names another issue does not', st({}, [pr(1, { body: 'Refs #11' })]) === 'Todo');
 yes('a merged pull request with its test task makes it Merged, never Done while it is open (#6878)',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' })]) === 'Merged');
+const none = body => pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\n' + body });
+yes('  one that says it needs no test task too, so finished work with its claim off is not Todo again',
+    st({}, [none('No test task for #10: nobody would notice this fix.')]) === 'Merged');
+yes('  but not when that line is in an HTML comment or a fenced block, or about another issue',
+    ['<!--\nNo test task for #10: x\n-->', '```\nNo test task for #10: x\n```', 'No test task for #11: x', 'More to come on #10: x'].every(b => st({}, [none(b)]) === 'Todo'));
 yes('  and once the main release closes it, Done', st({ state: 'closed' }, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' })]) === 'Done');
 yes('  but not while another pull request naming it is open',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' }), pr(2)]) === 'In Progress');
@@ -73,6 +81,14 @@ yes('an open engine fork pull request naming it makes it In Progress',
     st({}, [pr(3, { repo: FORK, body: 'Refs ThornswoodRP/Thornswood#10' })]) === 'In Progress');
 yes('  but a merged fork pull request\'s test task is not this repository\'s Done',
     st({}, [pr(3, { repo: FORK, state: 'closed', merged: true, body: 'Refs ThornswoodRP/Thornswood#10\nTest task for #10: x' })]) === 'Todo');
+const fixed = at => pr(1, { state: 'closed', merged: true, mergedAt: at, body: 'Refs #10\n\nTest task for #10: Forge works' });
+const again = '2026-12-20T18:05:11Z';
+yes('an issue opened again after its fix merged is not Merged by that fix (#10767)',
+    st({ reopened: again }, [fixed('2026-12-10T15:54:00Z')]) === 'Todo' && st({ reopened: again, labels: ['claimed: Claude'] }, [fixed('2026-12-10T15:54:00Z')]) === 'In Progress');
+yes('  a fix merged after that makes it Merged', st({ reopened: again }, [fixed('2026-12-10T15:54:00Z'), Object.assign(fixed('2026-12-23T10:33:00Z'), { number: 2 })]) === 'Merged');
+yes('  the last opening counts, and the workflows\' own does not (a box step with no output yet)',
+    S.reopenedAt([{ event: 'reopened', created_at: again, actor: { login: 'EvilPatrick06' } }, { event: 'closed', created_at: '2026-12-24T18:06:00Z' },
+      { event: 'reopened', created_at: '2026-12-28T17:37:00Z', actor: { login: 'thornswood-bramble[bot]' } }, { event: 'reopened', created_at: '2026-12-28T18:00:00Z', actor: { login: 'github-actions[bot]' } }]) === '2026-12-28T17:37:00Z' && S.reopenedAt([]) === '');
 yes('it says why', /pull request #1 names it and is open/.test(S.statusFor({ repo: HERE, number: 10, state: 'open', labels: [] }, [pr(1)]).why));
 
 yes('an order: label asks for its number, a decimal too', S.orderFor(['area: bot', 'order: 52.5']).order === 52.5 && S.orderFor([]).order === null);
@@ -152,6 +168,7 @@ function github(o) {
       return answer(200, Object.assign({ node_id: 'I_' + m[1] }, i));
     }
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/pulls\/(\d+)$/.exec(p))) { return answer(200, (o.pulls || {})[m[1]]); }
+    if (/^repos\/ThornswoodRP\/Thornswood\/issues\?state=all&sort=updated&direction=desc&since=2026-12-23T20%3A00%3A00Z&per_page=100$/.test(p)) { return answer(200, o.changed || []); }
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/issues\?state=open&per_page=100(&page=(\d+))?$/.exec(p))) {
       const page = Number(m[2] || 1);
       const all = o.open || [];
@@ -227,6 +244,12 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   });
   yes('a merged pull request with its test task: Merged', fieldWrite(r.writes, 10).body.fields[0].value === 's2');
 
+  r = await go(['--issues', '10'], { issues: { 10: issue(10) }, timelines: { 10: [
+    xref(56, { state: 'closed', body: 'Refs #10\n\nTest task for #10: Forge works', pull_request: { merged_at: '2026-12-10T15:54:00Z' } }),
+    { event: 'reopened', created_at: '2026-12-20T18:05:11Z', actor: { login: 'EvilPatrick06' } },
+  ] } });
+  yes('  and once somebody opened the issue again after that merge: Todo (#10767)', fieldWrite(r.writes, 10).body.fields[0].value === 's0');
+
   // #7313: PR #7009 named #2351, a deleted issue, and its board run went red.
   r = await go(['--pull', '57'], {
     pulls: { 57: { number: 57, state: 'open', merged_at: null, title: 'x', body: 'Refs #10, #2351 and #64274' } },
@@ -248,6 +271,18 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       [1, 3, 4, 5].every(n => fieldWrite(r.writes, n)) && !fieldWrite(r.writes, 2) && !r.reads.some(p => /issues\/2$/.test(p)));
   yes('  each read again at its turn: one the list had open, closed since, goes to Done, not back to Todo',
       [1, 3, 4, 5].every(n => r.reads.indexOf('repos/ThornswoodRP/Thornswood/issues/' + n) >= 0) && fieldWrite(r.writes, 5).body.fields[0].value === 's3');
+
+  // One run for many issue events (23 Dec 2026: 110 closes were 220 runs).
+  r = await go(['--issues', '10', '--since', '2026-12-23T20:00:00Z'], {
+    issues: { 7: issue(7, { state: 'closed' }), 10: issue(10, { state: 'closed' }), 12: issue(12, { labels: [{ name: 'claimed: Wisp' }] }) },
+    changed: [issue(12), issue(10), issue(55, { pull_request: {} }), issue(7)],
+  });
+  yes('--since: the event\'s issue and every issue changed since, closed ones too, each once, never a pull request: ' + r.lines[0],
+      r.code === 0 && /^2 more issues changed since/.test(r.lines[0]) && fieldWrite(r.writes, 10).body.fields[0].value === 's3' &&
+      fieldWrite(r.writes, 7).body.fields[0].value === 's3' && fieldWrite(r.writes, 12).body.fields[0].value === 's1' &&
+      r.reads.filter(p => /\/issues\/10$/.test(p)).length === 1 && !r.reads.some(p => /issues\/55$/.test(p)));
+  r = await go(['--issues', '10', '--since', 'yesterday'], {});
+  yes('  a time that is none is refused before anything is read', r.code === 2 && r.reads.length === 0);
 
   r = await go(['--issues', '10', '--dry-run'], { issues: { 10: issue(10, { type: null }) } });
   yes('a dry run reads and says, and writes nothing: ' + r.lines[0], r.code === 0 && r.writes.length === 0 && /nothing written/.test(r.lines[0]) && /type Task/.test(r.lines[0]));
@@ -322,6 +357,13 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       /\n    types: \[opened, reopened, closed, labeled, unlabeled\]\n/.test(board) && /\n    workflows: \[Pull request changed\]\n    types: \[completed\]\n/.test(board));
   yes('  only on main, and only for the labels the board reads', /github\.ref == 'refs\/heads\/main'/.test(board) &&
       /startsWith\(github\.event\.label\.name, 'claimed:'\)/.test(board) && /startsWith\(github\.event\.label\.name, 'order:'\)/.test(board) && !/P0/.test(board));
+  yes('  issue events share one line, each run doing all since the last that finished; a pull request keeps its own',
+      /group: board-\$\{\{ [^\n]*github\.event_name == 'issues' && 'issues' \|\| github\.event_name == 'workflow_run' && github\.event\.workflow_run\.display_title/.test(board) &&
+      !/github\.event\.issue\.number \|\|/.test(board) && /\n      cancel-in-progress: false\n/.test(board) &&
+      /runs\?event=issues&status=success&per_page=1" --jq '\.workflow_runs\[0\]\.created_at \/\/ ""'/.test(board) &&
+      /--issues "\$ISSUE" \$\{SINCE:\+--since "\$SINCE"\} ;;/.test(board));
+  yes('    and a label the board does not read is out of that line',
+      /endsWith\(github\.event\.action, 'labeled'\) && !startsWith\(github\.event\.label\.name, 'claimed:'\) && !startsWith\(github\.event\.label\.name, 'order:'\) && github\.run_id \|\|/.test(board));
   yes('  in the board environment, with the board App\'s token and only these permissions', /\n    environment: board\n/.test(board) &&
       /client-id: \$\{\{ vars\.BOARD_APP_CLIENT_ID \}\}/.test(board) && /private-key: \$\{\{ secrets\.BOARD_APP_KEY \}\}/.test(board) &&
       /permission-organization-projects: write\n          permission-issues: write\n          permission-pull-requests: read\n/.test(board));
@@ -436,12 +478,22 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
     { number: 6040, title: 'Check in game: second step', body: 'Step 4584-look-prompt-log#1 of deploy/after.', labels: ['check: in game'] },
     { number: 5798, title: 'The install window says Thornswood runs from its own folder', body: '', labels: [] },
     { number: 5528, title: 'Staff notice from claude', body: 'x', labels: ['notice: staff'] },
+    { number: 6041, title: 'Check in game: third', body: 'The step file deploy/after/4600-after-fish-log.json, Step 4600-after-fish-log#1 of deploy/after.', labels: ['check: in game'] },
   ];
   const ex = (n, t, b, l) => D.exactRepeat({ number: n, title: t, body: b || '', labels: l || [] }, EX);
   yes('#6111 is a repeat of #6039: it names the same step file',
       (ex(6111, 'Dev check: front log lines after one mining swing', 'The step file deploy/after/4549-after-mining-log.json asks for them.') || {}).number === 6039);
   yes('  another step of the same file is not', ex(6200, 'Check in game: a later step', 'Step 4584-look-prompt-log#2 of deploy/after.') === null);
   yes('  the same step again is', (ex(6201, 'Check in game: again', 'Step 4584-look-prompt-log#1 of deploy/after.') || {}).number === 6040);
+  // #10650: an issue that names a step file and one of its steps asks for
+  // that step only, so another step of the file is still not a repeat.
+  yes('  an older issue naming a file and its step 1 does not take a new one about step 2 (#10650)',
+      ex(6203, 'Check in game: fish step two', 'Step 4600-after-fish-log#2 of deploy/after.') === null);
+  yes('  while one about its step 1 is a repeat of it', (ex(6204, 'Check in game: fish again', 'Step 4600-after-fish-log#1 of deploy/after.') || {}).number === 6041);
+  yes('  and one naming the file with no step matches it, whichever step it gave',
+      (ex(6205, 'Fish log check', 'The step file deploy/after/4600-after-fish-log.json asks for it.') || {}).number === 6041);
+  yes('  a new issue naming the file and its step 2 is not a repeat of it either',
+      ex(6206, 'Fish log, step two', 'deploy/after/4600-after-fish-log.json, Step 4600-after-fish-log#2 of deploy/after.') === null);
   yes('#5799 is a repeat of #5798: the same title, read without case or punctuation',
       (ex(5799, 'The install window says thornswood runs from its own folder.') || {}).number === 5798);
   yes('  an older issue is never closed for a newer one', ex(5700, EX[2].title) === null);

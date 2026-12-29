@@ -134,7 +134,7 @@ namespace Thornswood
     {
         public string Kind = "", Problem, WhatWill, Text, MoveTo;
         public bool Fixable, Blocking;
-        public static Issue Of(string kind, string problem, string fixDoes, string whatWill, bool blocking)
+        public static Issue Of(string kind, string problem, string fixDoes, string whatWill, bool blocking, bool inVortex = false)
         {
             string then = fixDoes ?? whatWill;
             return new Issue { Kind = kind, Problem = problem, Fixable = fixDoes != null, WhatWill = whatWill, Blocking = blocking, Text = then == null ? problem : problem + " " + then };

@@ -25,13 +25,13 @@ sits in the launcher.
 
   SharpSRTP-LICENSE.txt
     Byte for byte LICENSE in https://github.com/jimm98y/SharpSRTP at commit
-    4a7015bc, the commit SharpSRTP 0.6.0's nuspec names (MIT), quoted in
+    342c74c9, the commit SharpSRTP 0.7.0's nuspec names (MIT), quoted in
     THIRD-PARTY.md under "SharpSRTP licence". Covers the DTLS-SRTP code
     compiled into the launcher for voice (#4823).
 
   SharpDTLS-LICENSE.txt
-    LICENSE in https://github.com/jimm98y/SharpDTLS at commit
-    2d9ce3c5, the commit named by SharpDTLS 0.0.2 (MIT). SharpSRTP
+    Byte for byte LICENSE in https://github.com/jimm98y/SharpDTLS at commit
+    d99c5bf7, the commit named by SharpDTLS 0.1.0 (MIT). SharpSRTP
     brings in this DTLS library.
 
   BouncyCastle-LICENSE.txt
@@ -42,9 +42,9 @@ sits in the launcher.
 
   dotnet-LICENSE.txt
     Byte for byte LICENSE.TXT in the Microsoft.NETCore.App.Runtime.NativeAOT.win-x64
-    10.0.15 package (MIT, the .NET Foundation). Covers the .NET runtime and
+    10.0.16 package (MIT, the .NET Foundation). Covers the .NET runtime and
     libraries compiled into Thornswood.exe, and
-    System.Security.Cryptography.ProtectedData 11.0.0, whose package names
+    System.Security.Cryptography.ProtectedData 11.0.1, whose package names
     the same licence.
 
   dotnet-THIRD-PARTY-NOTICES.txt
@@ -53,8 +53,8 @@ sits in the launcher.
 
   Avalonia-LICENSE.txt
     Byte for byte licence.md in https://github.com/AvaloniaUI/Avalonia at
-    commit 5d9e6d1b, the commit the Avalonia 12.2.0 packages name (MIT).
-    Covers Avalonia and the rest of its 12.2.0 packages the launcher restores
+    commit 544998ee, the commit the Avalonia 12.2.2 packages name (MIT).
+    Covers Avalonia and the rest of its 12.2.2 packages the launcher restores
     (Desktop, Win32, Skia, HarfBuzz, the Fluent theme and the others),
     compiled into the launcher.
 
@@ -107,7 +107,7 @@ sits in the launcher.
 
   NLayer-LICENSE.txt
     Byte for byte LICENSE in https://github.com/naudio/NLayer at commit
-    cdd16ea2, the commit NLayer 3.0.1's nuspec names (MIT), quoted in
+    491a8517, the commit NLayer 3.1.1's nuspec names (MIT), quoted in
     THIRD-PARTY.md under "NLayer licence". The MP3 decoder for the menu
     theme, compiled into the launcher.
 

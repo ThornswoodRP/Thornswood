@@ -86,19 +86,26 @@ const TICK = 20000;
 */
 function world(opts) {
   opts = opts || {};
-  const clock = { now: 1790000000000 };
+  // Nine at night on the UTC clock the server keeps its night by (#8318), so
+  // somebody out in the world has the night's cold to feel.
+  const clock = { now: Date.UTC(2026, 8, 21, 21, 0, 0) };
   const props = {};
   const made = {};
   const guarded = {};
   const said = [];
   const online = [];
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       const p = props[id] || {};
+      if (key === 'profileId') { return id; }
       if (key === 'worldOrCellDesc') { return p.worldOrCellDesc || 'a5a5:Skyrim.esm'; }
+      if (key === 'pos') { return [1000, 1000, 0]; }
       return p[key] === undefined ? undefined : JSON.parse(JSON.stringify(p[key]));
     },
     set: function (id, key, v) {
@@ -107,24 +114,25 @@ function world(opts) {
     }
   });
   const FakeDate = { now: function () { return clock.now; } };
-  const g = {};
+  // A needs line goes out to a profile, for whoever hid the bars (#10760).
+  const g = { __thornswoodToProfile: function (pid, line) { said.push([pid, line]); } };
 
   if (opts.chargen !== false) {
     const chargenOf = new Function('mp', 'CHARGEN_PROPERTY', CHARGEN_OF + '\nreturn chargenOf;')(
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
-                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'savePicks', 'picksOf',
+                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'savePicks', 'picksOf', 'heldTown',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => false, () => null);
+      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => false, () => null, () => null);
   }
 
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES', 'GROUND',
     NEEDS_BLOCK + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
@@ -133,7 +141,9 @@ function world(opts) {
     function (id, line) { said.push([id, line]); },
     // The load order's worldspaces (#7805): the rig's one world, a5a5,
     // where somebody out in the world stands; the hall is a room.
-    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']));
+    // Its one cell of land, where everybody stands, is all snow (#8318).
+    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']),
+    { snow: { 'a5a5:Skyrim.esm': { '0|0': 1 } }, water: { worlds: {}, cells: {}, rooms: {} }, placed: {} });
 
   return {
     api: api, mp: mp, clock: clock, made: made, said: said, g: g,
@@ -439,13 +449,10 @@ if (TELL) {
       /window\.thornswoodNet\.typed\(text\);/.test(bridge) &&
       /var h = held\.shift\(\); window\.thornswoodNet\.typed\(h\.text, \{ since: h\.at \}\);/.test(bridge));
   // The panels are somebody pressing a button, which is theirs, so they keep the notice.
-  const panels = ['thornswood-journal.js', 'thornswood-party.js', 'thornswood-trade.js'];
+  const panels = ['thornswood-party.js', 'thornswood-trade.js'];
   // Read as every say call the panel makes passing the line and nothing
-  // after it, which is what keeps the notice. Since #2155 (#2135) the
-  // journal calls it through a name of its own (n.say(line), n being
-  // window.thornswoodNet) to compare the queue before and after, so the
-  // whole call is not spelled out the same way in every panel any more.
-  yes('3 and the journal, party and trade buttons still say so when they are queued',
+  // after it, which is what keeps the notice.
+  yes('3 and the party and trade buttons still say so when they are queued',
       panels.every(function (f) {
         const calls = read(path.join(REPO_DIR, 'game', 'ui', f)).match(/\.say\([^)]*\)/g) || [];
         return calls.length > 0 && calls.every(function (c) { return c === '.say(line)'; });

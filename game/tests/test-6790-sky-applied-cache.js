@@ -1,13 +1,9 @@
 'use strict';
 // Queued place reports -> the whole gamemode's actual registered owner script.
 // The registration recorder observes makeProperty without replacing its behavior.
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
-// The stand-in reads gamemode-tables beside this file, just as the server does.
-const gm = path.join(__dirname, '../.test-6790-' + crypto.randomBytes(8).toString('hex') + '.js');
-const source = fs.readFileSync(process.env.GM || path.join(__dirname, '../gamemode.js'), 'utf8');
-fs.writeFileSync(gm, "'use strict';\n" + 'globalThis.__test6790Properties = {};\n' +
+const before = "'use strict';\n" + 'globalThis.__test6790Properties = {};\n' +
   'var __test6790MakeProperty = mp.makeProperty;\n' +
   'mp.makeProperty = function(name, options) {\n' +
   '  globalThis.__test6790Properties[name] = options;\n' +
@@ -17,10 +13,10 @@ fs.writeFileSync(gm, "'use strict';\n" + 'globalThis.__test6790Properties = {};\
   'mp.set = function(actor, name, value) {\n' +
   '  if (name === "thornswoodSky" && globalThis.__testSkyWrite) { globalThis.__testSkyWrite(actor, value); }\n' +
   '  return __test6790Set.apply(this, arguments);\n' +
-  '};\n' + source);
+  '};\n';
 let w, finished = false;
 try {
-  w = standIn.world({ name: '6790-sky-applied', gm, settings: { thornswoodServer: 'main' } });
+  w = standIn.world({ name: '6790-sky-applied', before, settings: { thornswoodServer: 'main' } });
   const a = w.person(0xff006790, { profileId: 1000, name: 'Brenna', cell: '3c:Skyrim.esm', pos: [0, 0, 0] });
   const b = w.person(0xff006791, { profileId: 1001, name: 'Corvin', cell: '3c:Skyrim.esm', pos: [20, 0, 0] });
   yes('the whole gamemode loads', w.boot());
@@ -186,6 +182,64 @@ try {
     yes('a new empty-sky owner payload releases again without repeating the release on every frame',
       reconnect.releases() === 2 && reconnect.calls.length === afterTheRelease);
 
+    // The real map listeners and the real weather owner share a client global.
+    // Use the reported plugin index here, independently of the server order.
+    const front = require('fs').readFileSync(require('path').join(__dirname, '../plugins/thornswood-front.js'), 'utf8');
+    const from = front.indexOf("  // ------------------------------------------------- the map's calendar --");
+    const to = front.indexOf("  // ------------------------------------------------ end the map's calendar --", from);
+    const client = {}, events = {}, applied = [], names = [];
+    let mapForm = null, refuseForce = false;
+    const sp = {
+      on(ev, f) { (events[ev] ||= []).push(f); },
+      Game: {
+        getModByName(file) { return file === 'Cathedral Weathers.esp' ? 0x1e : 255; },
+        getLightModByName() { return 0xffff; },
+        getFormEx(id) { return { id }; }
+      },
+      DefaultObjectManager: { from(f) { return f.id === 0x31 ? {
+        getForm(key) { names.push(key); return key === 'WMWE' ? mapForm : null; }
+      } : null; } },
+      Weather: {
+        from(f) { return f && { forceActive(override) {
+          if (refuseForce || !override) throw Error('force failed');
+          applied.push(f.id);
+        } }; },
+        releaseOverride() { applied.push('release'); }
+      }
+    };
+    const ctx = { sp, state: {} };
+    const update = new Function('ctx', 'globalThis', def.updateOwner);
+    new Function('globalThis', 'sp', 'guard', 'T', front.slice(from, to))(client, sp, (_, f) => f, { js() {} });
+    const menu = (ev, name = 'MapMenu') => (events[ev] || []).forEach(f => f({ name }));
+    const show = v => { ctx.value = v; update(ctx, client); };
+    const rainy = { desc: '88a:Cathedral Weathers.esp', at: 1 };
+    const foggy = { desc: '817:Cathedral Weathers.esp', at: 2 };
+    const own = { desc: '', at: 3 };
+    const rain = 0x1e00088a, fog = 0x1e000817, atlas = 0xa6858;
+    show(rainy);
+    menu('menuOpen', 'InventoryMenu'); show(rainy);
+    yes('a different menu leaves the shared weather alone', applied.length === 1 && applied[0] === rain);
+    menu('menuOpen'); show(foggy);
+    yes('no regional force on the map while its default object is unavailable', applied.length === 1 && names[0] === 'WMWE');
+    mapForm = { id: atlas }; refuseForce = true; show(foggy);
+    refuseForce = false; show(foggy);
+    for (let i = 0; i < 100; ++i) show(foggy);
+    yes('the map gets its own weather once after a failed force', applied.length === 2 && applied[1] === atlas && names.length === 3);
+    yes('the place reporter still has the fog over the character', client.thornswoodOpenMap?.skyId === fog);
+    menu('menuClose', 'InventoryMenu'); show(rainy);
+    yes('a new regional sky changes exposure without covering the map', client.thornswoodOpenMap?.skyId === rain && applied.length === 2);
+    menu('menuClose'); refuseForce = true; show(rainy);
+    refuseForce = false; show(rainy); show(rainy);
+    yes('even the original sky is applied once after closing and a refused restore', !client.thornswoodOpenMap && applied.length === 3 && applied[2] === rain);
+    menu('menuOpen'); show(rainy); show(foggy); menu('menuClose'); show(foggy);
+    yes('a second visit restores the newest sky, not the sky at entry', applied.slice(3).join() === [atlas, fog].join());
+    menu('menuOpen'); show(foggy); menu('menuClose'); show(own); show(own);
+    yes('leaving for a world with its own sky releases the override exactly once', applied.slice(5).join() === [atlas, 'release'].join());
+    menu('menuOpen'); show(own); menu('menuClose'); show(own);
+    yes('a world with no shared sky keeps its native map and weather', applied.length === 7);
+    menu('menuOpen'); show(foggy); menu('preLoadGame'); show(rainy);
+    yes('a native load clears a map even when the old menu sends no close', !client.thornswoodOpenMap && applied.slice(7).join() === [atlas, rain].join());
+
     // A native publication can also fail before the owner sees the value.
     const logStart = w.log.length;
     let rejectActor = a, refuse = true, writes = 0;
@@ -230,5 +284,4 @@ try {
   finished = true;
 } finally {
   if (w && !finished) w.done();
-  fs.unlinkSync(gm);
 }

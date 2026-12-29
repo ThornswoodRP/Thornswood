@@ -151,7 +151,7 @@ async function sweep(world, opts) {
   const wf = read('.github/workflows/auto-merge.yml');
   const job = (wf.split(/\n  parked:\n/)[1] || '').split(/\n  [a-z-]+:\n/)[0];
   yes('5 auto-merge.yml has the parked job', job.length > 0);
-  yes('5 it runs after every pull request build and every push to main', /workflow_run:\n    workflows: \["Build check \(pull requests\)"\]\n    types: \[completed\]/.test(wf) && /push:\n    branches: \[main\]/.test(wf));
+  yes('5 it runs after every pull request build and every push to main', /workflow_run:\n    workflows: \["Build check \(pull requests\)"[^\]]*\]\n    types: \[completed\]/.test(wf) && /push:\n    branches: \[main\]/.test(wf));
   yes('5 its token may run builds again and read pull requests, nothing more', /permissions:\n      actions: write\n      contents: read\n      pull-requests: read\n/.test(job) && !/write/.test(job.replace('actions: write', '')));
   yes('5 it runs main\'s own script with no credential kept', /ref: main/.test(job) && /persist-credentials: false/.test(job) && /node scripts\/ops\/Rerun-Parked\.js/.test(job));
   yes('5 with the run\'s own token, not the pin robot\'s', /GH_TOKEN: \$\{\{ github\.token \}\}/.test(job) && !/environment:/.test(job) && !/create-github-app-token/.test(job));

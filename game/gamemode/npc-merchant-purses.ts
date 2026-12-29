@@ -24,7 +24,69 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
+  const digest=value=>require('crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const checksum=doc=>doc.bodyJournal===undefined ? digest([doc.version,doc.entries]) : digest([doc.version,doc.entries,doc.bodyJournal]);
+  // The existing private marker travels with the snapshot on backups and wipes.
+  // Its legacy first byte is followed by one synced line per death or stand.
+  const journal=name==='dungeon-rewards' && !engine && typeof durableWriter!=='function';
+  let size=1,base='',tip='',blocked=false;
+  function replace(target,bytes) {
+    const tmp=target+'.tmp';
+    fs.writeFileSync(tmp,bytes);
+    const fd=fs.openSync(tmp,'r+');
+    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    fs.renameSync(tmp,target);
+  }
+  function resetJournal() {
+    blocked=true;
+    replace(marker,'1');
+    size=1;
+    tip='';
+    blocked=false;
+  }
+  function replay(doc) {
+    const raw=fs.readFileSync(marker);
+    const bytes=raw.toString('utf8');
+    base=doc.sha256;
+    size=raw.length;
+    tip='';
+    if(bytes==='1') return;
+    if(!bytes.startsWith('1\n') || !bytes.endsWith('\n')) throw new Error('Incomplete dungeon journal');
+    const lines=bytes.slice(2,-1).split('\n');
+    // A crash after installing the snapshot can leave its already applied
+    // journal in place. Never replay that over a paid or cleared body.
+    const last=JSON.parse(lines[lines.length-1]);
+    if(doc.bodyJournal && doc.bodyJournal===last.hash) {
+      resetJournal();
+      return;
+    }
+    for(const line of lines) {
+      const {key,body,hash}=JSON.parse(line);
+      // A world event's enemy is named by its slot (#10494), an outdoor camp's by its spot (#9587).
+      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]|camp:[a-z0-9-]{1,80})$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+         hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
+      if(body===null) delete doc.entries[key];
+      else doc.entries[key]=body;
+      tip=hash;
+    }
+  }
+  function saveBody(key,body) {
+    checkPrivate();
+    if(!base || blocked || !fs.existsSync(file)) throw new Error('Dungeon ledger unavailable');
+    const hash=digest([tip || base,key,body]);
+    const line=(size===1?'\n':'')+JSON.stringify({key,body,hash})+'\n';
+    const fd=fs.openSync(marker,'r+');
+    try {
+      if(fs.fstatSync(fd).size!==size) throw new Error('Dungeon journal changed');
+      blocked=true;
+      const written=fs.writeSync(fd,line,size,'utf8');
+      if(written!==require('buffer').Buffer.byteLength(line)) throw new Error('Incomplete dungeon write');
+      fs.fsyncSync(fd);
+      size+=written;
+      tip=hash;
+      blocked=false;
+    } finally {fs.closeSync(fd);}
+  }
   const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
@@ -34,18 +96,27 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    if(blocked) throw new Error('Dungeon journal needs recovery');
+    const snapshot={version:doc.version,entries:doc.entries};
+    if(journal) snapshot.bodyJournal=tip || null;
+    const hash=checksum(snapshot);
+    const bytes=JSON.stringify({...snapshot,sha256:hash});
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
       return true;
     }
     fs.mkdirSync(dir,{recursive:true});
-    const tmp=file+'.tmp';
-    fs.writeFileSync(tmp,bytes);
-    const fd=fs.openSync(tmp,'r+');
-    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-    fs.renameSync(tmp,file);
+    replace(file,bytes);
+    if(journal) {
+      base=hash;
+      // The snapshot is now committed. A failed rotation must not tell
+      // the caller that payment failed and leave the old balance live.
+      if(tip) {
+        try { resetJournal(); }
+        catch(error) { console.log('[dungeon] journal needs recovery on restart: '+error); }
+      }
+    }
     return true;
   }
   function load() {
@@ -57,6 +128,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         throw new Error('Merchant initialization manifest is required');
       const entries=Object.create(null);
       for(const reference of references) entries[reference]=null;
+      if(journal) {
+        fs.mkdirSync(dir,{recursive:true});
+        replace(marker,'1');
+      }
       save({version:1,entries});
     }
     const stored=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -70,7 +145,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     // Made with 'wx', so the file system says whether it was there: no look
     // first and write after, which another start could slip between
     // (CodeQL js/file-system-race, alerts 190 and 191).
-    if(name!=='merchant') {
+    if(journal && stored.bodyJournal!==undefined && !fs.existsSync(marker)) throw new Error('Missing dungeon journal');
+    if(name!=='merchant' && stored.bodyJournal===undefined) {
       let fd=-1;
       try {fd=fs.openSync(marker,'wx');}
       catch(e) {if(!e || e.code!=='EEXIST') throw e;}
@@ -78,9 +154,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         try {fs.writeSync(fd,'1'); fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
       }
     }
+    if(journal) replay(doc);
     return doc;
   }
-  return {load,save,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
+  return {load,save,saveBody:journal ? saveBody : undefined,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
 }
 function npcMerchantManifest(data) {
   const kept=data.keep.filter(row=>row[6]==='trader');
@@ -192,6 +269,10 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     if(joined) ledger=Object.assign({},ledger,{entries});
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger
+  const letGo=letGoOfRevision7Traders(ledger);
+  ledger=letGo.ledger;
+  // END ONE-TIME #9569
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -200,6 +281,59 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger, and saves it once
+  // The let-go is written once, after every kept entry has read, so the next
+  // start reads a ledger with the 160 and never comes here again.
+  if(letGo.gone.length) {
+    const acknowledgement=storage.save(ledger);
+    if(storage.durable===true && acknowledgement!==true) throw new Error('Durable merchant save acknowledgement is missing');
+    // TEMPORARY #9569: says once on the first start of revision 7 how many traders the ledger let go
+    console.log('[merchants] revision 7: the ledger let go of '+letGo.gone.length+' traders of the mods the collection dropped, none of them holding anything of a character\'s');
+    // END TEMPORARY #9569
+  }
+  // A STEP RUN ONCE FOR REVISION 7 (#9569). DELETE IN THE NEXT RELEASE, with
+  // its call above and tests/test-9569-ledger-let-go.js.
+  // Revision 7 took 97 traders out of the guild's history
+  // (game/data/merchant-roster.json, #10739), every one of them placed by a
+  // mod the collection dropped, and the saved ledgers of Main and Dev still
+  // have an entry for each, so the count above refused them and the server
+  // did not start. Measured on both servers on 29 Dec 2026: 88 of the 97 are
+  // null and 9 hold the starting purse of 250 with no stock, no supply wait,
+  // no commission and no trade under way. Such an entry goes here, once: one
+  // the history no longer names, whose plugin is one revision 7 dropped, and
+  // in which nothing names a character (a trade under way, a supply wait, a
+  // commission promise or its cooling down, a quest giver's work). Its purse
+  // and stock are the trader's own and go with the trader. Any other entry
+  // the history does not name, and any of these that names a character, is
+  // still refused, by name, below or here.
+  function letGoOfRevision7Traders(saved) {
+    const dropped=new Set(['anotheroakwood.esp','arena - markarth side.esp','jks skyrim.esp','north keep.esp',
+      'oarsrest.esp','populated cities towns villages legendary.esp','riften expansion.esp','skyrimsewers.esp',
+      'solitude arena.esp','the great city of solitude.esp','windhelmsse.esp','aaagranitehill.esp']);
+    const rows=book=>!!book && typeof book==='object' && Object.keys(book).length>0;
+    const entries=Object.assign({},saved.entries),gone=[];
+    for(const reference of Object.keys(entries)) {
+      if(references.has(reference)) continue;
+      const at=reference.indexOf(':');
+      if(at<1 || !dropped.has(reference.slice(at+1).toLowerCase())) continue;
+      const state=entries[reference];
+      if(state!==null) {
+        if(!state || typeof state!=='object' || Array.isArray(state) || state.reference!==reference)
+          throw new Error('Saved merchant ledger entry '+reference+' cannot be verified');
+        const names=[];
+        if(state.pending!==undefined && state.pending!==null) names.push('a trade under way');
+        if(rows(state.supply)) names.push('a supply wait');
+        if(state.commissions!==undefined && (rows(state.commissions && state.commissions.held) || rows(state.commissions && state.commissions.cool)))
+          names.push('a commission');
+        if(state.giver!==undefined && state.giver!==null) names.push('quest work');
+        if(names.length) throw new Error('Saved merchant ledger entry '+reference+' is of a mod revision 7 dropped but holds '+names.join(', ')+' of a character, so it cannot go');
+      }
+      delete entries[reference];
+      gone.push(reference);
+    }
+    return {ledger:gone.length ? Object.assign({},saved,{entries}) : saved,gone};
+  }
+  // END ONE-TIME #9569
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
   }
@@ -375,8 +509,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   // A trader holding something of theirs while a trade with somebody else
   // is still waiting is not changed at all: that trade's saved snapshots
   // and terms are what the trader's state is checked against, so taking
-  // the row out of the state alone would stop every trade. The part says so
-  // and waits for the next start, by when that trade has settled.
+  // the row out of the state alone would stop every trade. The release
+  // list keeps this part open until that trade settles.
   // Every changed entry goes out in one acknowledged save, as
   // compareAndCommit's are, before the ledger in memory changes; a save
   // that fails revokes this service, as a failed commit does.
@@ -402,19 +536,15 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   // A trader's own copy, asked of the world. The guild's history names every
   // trader it ever had, and one it no longer places is switched off in the
-  // plugins, so the engine never makes them and says so in its own words
-  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
-  // have no copy to let go: only prepareState and commitState write one, onto
+  // plugins, so the engine never makes them. hasForm says which those are; a
+  // get for one throws, and every throw is an error in the server's log, 197
+  // of them at each deletion until #10195. They have no copy to let go: only
+  // prepareState and commitState write one, onto
   // an active trader in the world, and a trader who comes back is given the
-  // ledger's by prepareState before anybody trades with them (#9884). Any
-  // other refusal is thrown on, and stops the part.
+  // ledger's by prepareState before anybody trades with them (#9884). A
+  // refusal of either call is thrown on, and stops the part.
   function worldCopy(id) {
-    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
-    try {return {inWorld:true,copy:api.get(id,property)};}
-    catch(error) {
-      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
-      throw error;
-    }
+    return api.hasForm(id) ? {inWorld:true,copy:api.get(id,property)} : {inWorld:false,copy:undefined};
   }
   function release(who) {
     return mutate(()=>{
@@ -426,10 +556,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         const row=JSON.parse(JSON.parse(key)[0]);
         return !!(who.profile(row[2]) || (!row[1] && theirs(row[0],0)));
       };
-      // Whether a trader's saved copy still names them: a supply wait, a
-      // commission promise or one cooling down, or a trade waiting on them.
+      // A supply wait, a commission promise or one cooling down.
       // A key that does not read names nobody.
-      const names=copy=>{
+      const snapshotNames=copy=>{
         if(!copy || typeof copy!=='object') return false;
         const supply=copy.supply && typeof copy.supply==='object' ? Object.keys(copy.supply) : [];
         if(supply.some(k=>{
@@ -438,12 +567,16 @@ function createNpcMerchantPurses(api,data,storage,engine) {
           return Array.isArray(owner) && owner.length===3 && theirs(owner[0],owner[1]);
         })) return true;
         const books=copy.commissions && typeof copy.commissions==='object' ? copy.commissions : {};
-        if(['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
+        return ['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
           try {return promisedTo(k);} catch(error) {return false;}
-        }))) return true;
-        const pending=copy.pending;
-        return !!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+        }));
       };
+      // Paying a commission prunes expired cooldowns, but the credit still
+      // needs the previous book to verify its terms. Check both snapshots
+      // in the ledger and in a trader's copy that may lag behind it (#5042).
+      const tradeWith=pending=>!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+      const pendingNames=pending=>!!(pending && (snapshotNames(pending.previous) || snapshotNames(pending.next)));
+      const names=copy=>!!(copy && (snapshotNames(copy) || tradeWith(copy.pending) || pendingNames(copy.pending)));
       const next=JSON.parse(JSON.stringify(ledger)),changed=[];
       let busy=0;
       for(const [id,identity] of catalogue) {
@@ -462,10 +595,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
             }
           }
         }
-        const pending=state.pending;
-        const trade=!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
-        if(!trade && !rows) continue;
-        if(pending && !trade) {busy++;continue;}
+        const trade=tradeWith(state.pending);
+        if(!trade && !rows && !pendingNames(state.pending)) continue;
+        if(state.pending && !trade) {busy++;continue;}
         if(trade) {state.pending=null;counts.trades++;}
         if(!valid(state,identity)) throw new Error('Merchant state cannot be verified');
         const revision=state.revision || 0;

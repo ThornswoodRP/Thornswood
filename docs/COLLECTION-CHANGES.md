@@ -7,6 +7,20 @@ merging it drafts the revision on Nexus, holds the draft to the record and
 publishes it (#5189). Nobody works out a `New-NexusRevision.ps1` line by hand
 any more.
 
+## Contents
+
+- [What the record holds](#what-the-record-holds)
+- [Adding a mod](#adding-a-mod)
+- [A mod with an installer](#a-mod-with-an-installer)
+- [Taking a mod out](#taking-a-mod-out)
+- [Moving a mod to a new file](#moving-a-mod-to-a-new-file)
+- [Changing the order or a rule](#changing-the-order-or-a-rule)
+- [Two mods that put the same file](#two-mods-that-put-the-same-file)
+- [What the check holds](#what-the-check-holds)
+- [What the merge does](#what-the-merge-does)
+- [After the publish](#after-the-publish)
+- [Not done by the record yet](#not-done-by-the-record-yet)
+
 ## What the record holds
 
 - `mods`: one line per Nexus file the collection installs, in modId then
@@ -18,6 +32,10 @@ any more.
   below). `dropPatch` is only for a
   file that moves and leaves patches of its old file behind
   (`New-NexusRevision.ps1 -DropPatch`).
+  `deployAfter` is only for a file that puts a file another mod of the
+  collection puts too: the fileIds of those mods, in order, whose copies
+  this file's copies replace, as a mod rule "after" in Vortex says. See
+  "Two mods that put the same file" below.
 - `plugins`: every plugin of the collection in its load order: `name`,
   `master` and `light` (what the game reads it as), `masters` (what its
   header names), `after` (the collection's load-after rule for it), and
@@ -135,9 +153,18 @@ under `dropPatch` any patch of the old file that has to go with it. A mod the
 collection carries as more than one file can move one of them the same way:
 the files both keep are matched, so the publisher knows which file moves and
 names it (`New-NexusRevision.ps1 -Mod <mod>:<its file id now>`, #9569).
-The publisher gives the moved archive a fresh Vortex reference tag and moves
-its tagged ordering references with it. Keeping the old tag would let Vortex
-accept the old download before it checks the changed file id or hash.
+
+### A fresh tag for every mod that changes
+
+Vortex writes an entry's reference tag on the mod it installs from it, and
+looks for the entry's mod by that tag first. So the publisher gives a mod it
+keeps a new tag, and moves its tagged ordering references with it, whenever
+the revision changes what that mod installs: its file, its file list, its
+installer answers or its patches (#10138). Keeping the tag over a new file
+would let Vortex accept the old download (#6449). Keeping it over a new file
+list leaves two copies with one tag in Vortex, the old one switched off, and
+Vortex then calls the whole collection incomplete although every mod is
+installed and on.
 
 ### Repairing a published reference tag
 
@@ -183,6 +210,20 @@ Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
 plugin the servers load that moves to another place. Changing those indices
 requires a migration that preserves existing characters and saved data.
+
+## Two mods that put the same file
+
+Where two mods put the same file, Vortex keeps the copy of the one that
+deploys last, and a mod rule says which that is. Without one, which copy is
+kept depends on Vortex's own state, so the lay-out of the draft stops and
+names each pair. Give the mod whose copies should be kept a `deployAfter`
+with the other's fileId. A mod meant to patch another deploys after it, as
+its page says; for a pair where either copy would do something different,
+the choice is Patrick's. The publish adds the rule to the revision
+(`New-NexusRevision.ps1 -ModRule`), and the draft is held to it. The record
+also names every rule the published revision has, and a publish does not
+take a rule out: one the record leaves out stops it before anything is
+drafted.
 
 ## What the check holds
 
@@ -256,14 +297,25 @@ number), and a dev launcher holds an install to Dev's and opens Dev's page.
 
 ## After the publish
 
-The records follow the new revision in a pull request of their own:
+The records follow the new revision in a pull request of their own, which
+`.github/workflows/collection-published.yml` opens when the publish ends
+(#9937). `scripts/release/New-PublishedRecords.ps1` moves them together, from
+the run's `collection-record` artifact, and says what each is made from:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
-`dropped`), `collection-permissions.json`, `collection-published.json`
-(the published revision's own `collection.json`, which the check of the
-next change runs on; `scripts/release/New-CollectionPublished.ps1` makes it
-from the artifact), the Last plugin's recipe, and the
-record's `revision`, in 7essxf's numbers. The run's `collection-record`
-artifact holds what they are made from. The Last plugin is built again on the box, which has the
+`dropped`), `collection-permissions.json`, `collection-page.json`,
+`collection-modlist.wabbajack`, `collection-published.json` (the published
+revision's own `collection.json`, which the check of the next change runs
+on), `load-order.json`, the record's `revision`, in 7essxf's numbers, and the
+two pages that name the newest revision. A change merged since and not yet
+published stays in the record. Read the collection page's text again in that
+pull request, and say on [COLLECTION-REVISIONS.md](COLLECTION-REVISIONS.md)
+why the revision was made: the job gives only its counts.
+
+That pull request merges on Patrick's Main card. It changes
+`records/collection.json`, so its merge publishes a change the record already
+holds past the new revision, and the pull request says when there is one.
+
+The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.
 
 On a tester's machine, the launcher's collection card opens Vortex straight
@@ -275,6 +327,5 @@ the card comes down by itself and Scan and Fix run (#5200).
 
 - Switching a plugin's light flag, or switching a plugin off: the draft is
   not made from these, so the merge discards a draft that would need them.
-- The records that follow a publish and the box rebuild of the Last plugin
-  are not started by the publish yet. The rebuild issue it files says what
-  to run.
+- The box rebuild of the Last plugin is not started by the publish yet. The
+  rebuild issue it files says what to run.

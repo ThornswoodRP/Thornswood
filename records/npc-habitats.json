@@ -2,36 +2,6 @@
   "version": 1,
   "places": [
     {
-      "form": "12c7f:SkyrimSewers.esp",
-      "recordType": "LCTN",
-      "habitat": "sewer",
-      "reason": "Authored Solitude sewer network; generic Dungeon location shared by its nine recorded rooms."
-    },
-    {
-      "form": "460a7:SkyrimSewers.esp",
-      "recordType": "LCTN",
-      "habitat": "sewer",
-      "reason": "Authored Windhelm sewer network; generic Dungeon location shared by its eleven recorded rooms."
-    },
-    {
-      "form": "460a6:SkyrimSewers.esp",
-      "recordType": "LCTN",
-      "habitat": "sewer",
-      "reason": "Authored Whiterun sewer network; generic Dungeon location shared by its seven recorded rooms."
-    },
-    {
-      "form": "4f1ce:SkyrimSewers.esp",
-      "recordType": "LCTN",
-      "habitat": "sewer",
-      "reason": "Authored Markarth sewer network; generic Dungeon location shared by its four recorded rooms."
-    },
-    {
-      "form": "760b:AnotherOakwood.esp",
-      "recordType": "LCTN",
-      "habitat": "sewer",
-      "reason": "Authored Oakwood sewer; generic Dungeon and AnimalDen keywords lack the sewer subtype."
-    },
-    {
       "form": "3b871:Skyrim.esm",
       "recordType": "LCTN",
       "habitat": "sewer",
@@ -54,18 +24,6 @@
       "recordType": "CELL",
       "habitat": "sewer",
       "reason": "Esbern vault in the Ratway complex; separate authored cell, currently no retained inhabitants."
-    },
-    {
-      "form": "5e1f9:SkyrimSewers.esp",
-      "recordType": "CELL",
-      "habitat": "sewer",
-      "reason": "Sungard sewer room points to the surface military-fort location and encounter zone."
-    },
-    {
-      "form": "5f496:SkyrimSewers.esp",
-      "recordType": "CELL",
-      "habitat": "sewer",
-      "reason": "Greenwall sewer room points to the surface military-fort location and encounter zone."
     },
     {
       "form": "a013b:Skyrim.esm",
@@ -412,13 +370,6 @@
       "location": "19269:Skyrim.esm"
     },
     {
-      "form": "d842d:WindhelmSSE.esp",
-      "recordType": "CELL",
-      "habitat": "cave",
-      "reason": "Existing cave encounter room, with LocSetCave, LocSetCaveIce, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
-      "location": "39fe09:WindhelmSSE.esp"
-    },
-    {
       "form": "152a7:Skyrim.esm",
       "recordType": "CELL",
       "habitat": "cave",
@@ -454,13 +405,6 @@
       "location": "192bc:Skyrim.esm"
     },
     {
-      "form": "17da81:WindhelmSSE.esp",
-      "recordType": "CELL",
-      "habitat": "cave",
-      "reason": "Existing cave encounter room, with LocSetCave, LocSetCaveIce, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
-      "location": "39fe09:WindhelmSSE.esp"
-    },
-    {
       "form": "15230:Skyrim.esm",
       "recordType": "CELL",
       "habitat": "cave",
@@ -473,13 +417,6 @@
       "habitat": "cave",
       "reason": "Existing cave encounter room, with LocSetCave, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
       "location": "19292:Skyrim.esm"
-    },
-    {
-      "form": "40a8ec:WindhelmSSE.esp",
-      "recordType": "CELL",
-      "habitat": "cave",
-      "reason": "Existing cave encounter room, with LocSetCave, LocSetCaveIce, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
-      "location": "39fe09:WindhelmSSE.esp"
     },
     {
       "form": "152b7:Skyrim.esm",
@@ -661,6 +598,25 @@
       "habitat": "cave",
       "reason": "Existing cave encounter room, with LocSetCave, LocTypeAnimalDen, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
       "location": "19157:Skyrim.esm"
+    },
+    {
+      "form": "151f9:Skyrim.esm",
+      "recordType": "CELL",
+      "habitat": "dungeon",
+      "reason": "The White River Watch cave is a Tier 1 encounter (#9578). Its seven bandits have their own room budget apart from the camp outside.",
+      "location": "192c5:Skyrim.esm"
+    },
+    {
+      "form": "18eeb:Skyrim.esm",
+      "recordType": "LCTN",
+      "habitat": "abandoned",
+      "reason": "Bleakwind Basin is an abandoned camp in the designer's list (#9582), so its giants are gone. The mammoth stays: the hunters' mammoth work counts on it."
+    },
+    {
+      "form": "1929a:Skyrim.esm",
+      "recordType": "LCTN",
+      "habitat": "abandoned",
+      "reason": "Secunda's Kiss is an abandoned giant's camp in the designer's list (#9582), so its giants are gone."
     }
   ]
 }

@@ -18,7 +18,8 @@
 // WHAT DECIDES THE STATUS, in this order:
 //   Done         the issue is closed, and only then
 //   Merged       a merged pull request of this repository carries its test
-//                task ("Test task for #N:"), so its fix is on main and the
+//                task ("Test task for #N:"), or says it needs none ("No test
+//                task for #N:"), so its fix is on main and the
 //                issue stays open until a main release closes it with that
 //                test task (docs/guide/the-board.md), unless another pull
 //                request naming it is open. Not Done: while the board's
@@ -27,7 +28,12 @@
 //                issue put in Done is closed a second later, as the board
 //                App (#6878, Patrick's A on 26 Nov 2026; the sync was turned
 //                off that day). Merged is no issue status, so it stays open
-//                either way.
+//                either way. Once somebody opens the issue again, a pull
+//                request that merged before that counts no more: its fix did
+//                not hold, and until 28 Dec 2026 its test task still put the
+//                issue in Merged, so the next main release closed it again
+//                with nothing fixed (#10767: #8546, #8589 and #8609 on 24
+//                Dec). The next fix's merge puts it in Merged.
 //   In Progress  an open pull request of this repository names it (Closes,
 //                Fixes, Resolves, Refs or Part of #N, or its test task), in
 //                its title or body, draft or not; or it carries a claimed:
@@ -56,6 +62,10 @@
 //
 // HOW IT IS RUN.
 //   node scripts/ops/Sync-Board.js --issues 12,34       those issues
+//   node scripts/ops/Sync-Board.js --issues 12 --since 2026-12-23T20:00:00Z
+//                                                        those, and every issue changed since
+//                                                        then, open or closed: what one run
+//                                                        does for many issue events
 //   node scripts/ops/Sync-Board.js --pull 56             the issues pull request 56 names
 //   node scripts/ops/Sync-Board.js --all                 every open issue (a closed one
 //                                                        is put in Done by its closed event)
@@ -94,7 +104,10 @@ function namedIn(text, repo, from) {
   const t = String(text || '');
   const self = !repo || !from || String(repo).toLowerCase() === String(from).toLowerCase();
   const ref = '(?:[\\w.-]+\\/[\\w.-]+)?#\\d+';
-  const kw = new RegExp('\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part\\s+of)\\b[\\s:]*(' + ref + '(?:\\s*(?:,|and|&|\\/)?\\s*' + ref + ')*)', 'gi');
+  // Between two numbers: a comma, and, &, a slash, or a comma and then and
+  // or & ("#1, #2, and #3"), which the bot's own check reads as a list too
+  // (#10651).
+  const kw = new RegExp('\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part\\s+of)\\b[\\s:]*(' + ref + '(?:\\s*(?:,\\s*(?:and\\b|&)?|and\\b|&|\\/)?\\s*' + ref + ')*)', 'gi');
   let m;
   while ((m = kw.exec(t)) !== null) {
     for (const one of m[1].match(new RegExp(ref, 'g')) || []) {
@@ -103,7 +116,7 @@ function namedIn(text, repo, from) {
       if (where ? (repo && where.toLowerCase() === String(repo).toLowerCase()) : self) { out.add(Number(one.slice(at + 1))); }
     }
   }
-  if (self) { for (const n of tasksIn(t)) { out.add(n); } }
+  if (self) { for (const n of tasksIn(t)) { out.add(n); } for (const n of noTasksIn(t)) { out.add(n); } }
   return out;
 }
 
@@ -117,10 +130,26 @@ function tasksIn(text) {
   return out;
 }
 
+// The issues a body says it finishes with no test task ("No test task for
+// #N: <why>"), outside HTML comments and fenced blocks, as done-on-merge.yml
+// reads it.
+function noTasksIn(text) {
+  const out = new Set();
+  let fenced = false;
+  for (const l of String(text || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?(-->|$)/g, '').split('\n')) {
+    if (/^\s*(```|~~~)/.test(l)) { fenced = !fenced; continue; }
+    const m = fenced ? null : /^\s*No test task for #(\d+)\s*:/i.exec(l);
+    if (m) { out.add(Number(m[1])); }
+  }
+  return out;
+}
+
 /*
   statusFor(issue, pulls) -> { status, why }
-  issue: { repo, number, state, labels: [names] }
-  pulls: [{ repo, number, state: 'open'|'closed', merged: bool, title, body }],
+  issue: { repo, number, state, labels: [names], reopened: when somebody last
+         opened it again, or '' }
+  pulls: [{ repo, number, state: 'open'|'closed', merged: bool, mergedAt, title,
+         body }],
          the pull requests of the organization on the issue's timeline
 */
 function statusFor(issue, pulls) {
@@ -130,8 +159,11 @@ function statusFor(issue, pulls) {
   const name = p => (p.repo && issue.repo && p.repo.toLowerCase() !== issue.repo.toLowerCase() ? p.repo : '') + '#' + p.number;
   const open = naming.filter(p => p.state === 'open');
   if (open.length) { return { status: 'In Progress', why: 'pull request ' + open.map(name).join(', ') + ' names it and is open' }; }
-  const shipped = naming.filter(p => p.merged && (!p.repo || !issue.repo || p.repo.toLowerCase() === issue.repo.toLowerCase()) && tasksIn(p.body).has(n));
-  if (shipped.length) { return { status: 'Merged', why: 'pull request ' + name(shipped[0]) + ' merged with its test task, so it waits on a main Ship' }; }
+  // GitHub's times are all of one form (2026-12-20T18:05:11Z), so they compare
+  // as text.
+  const spent = p => !!(issue.reopened && p.mergedAt && p.mergedAt <= issue.reopened);
+  const shipped = naming.filter(p => p.merged && !spent(p) && (!p.repo || !issue.repo || p.repo.toLowerCase() === issue.repo.toLowerCase()) && (tasksIn(p.body).has(n) || noTasksIn(p.body).has(n)));
+  if (shipped.length) { return { status: 'Merged', why: 'pull request ' + name(shipped[0]) + ' merged and finishes it, so it waits on a main release' }; }
   const claim = (issue.labels || []).find(l => /^claimed:/i.test(l));
   if (claim) { return { status: 'In Progress', why: 'it carries ' + claim }; }
   return { status: 'Todo', why: 'no open pull request names it and nobody has claimed it' };
@@ -166,6 +198,18 @@ function typeFor(labels) {
   return 'Task';
 }
 
+// When somebody last opened the issue again, from its timeline, or ''. The
+// workflows' own opening says nothing about the fix: Box-Step.js opens an
+// issue whose box step has no output yet, and its merge still stands.
+function reopenedAt(events) {
+  let last = '';
+  for (const e of events || []) {
+    if (!e || e.event !== 'reopened' || (e.actor && e.actor.login === 'github-actions[bot]')) { continue; }
+    if (String(e.created_at || '') > last) { last = String(e.created_at); }
+  }
+  return last;
+}
+
 // The pull requests on an issue's timeline from a repository of the same
 // owner (Thornswood's own, and the engine fork's), one each.
 function pullsOnTimeline(events, repo) {
@@ -182,6 +226,7 @@ function pullsOnTimeline(events, repo) {
       number: Number(s.number),
       state: String(s.state || '').toLowerCase(),
       merged: !!(s.pull_request && s.pull_request.merged_at),
+      mergedAt: String((s.pull_request && s.pull_request.merged_at) || ''),
       title: String(s.title || ''),
       body: String(s.body || ''),
     });
@@ -300,7 +345,7 @@ async function syncIssue(gh, o, issue, board, fresh) {
   const events = await gh.all('repos/' + o.repo + '/issues/' + n + '/timeline');
   let pulls = pullsOnTimeline(events, o.repo);
   if (fresh) { pulls = pulls.filter(p => !(p.number === fresh.number && String(p.repo).toLowerCase() === String(fresh.repo).toLowerCase())).concat([fresh]); }
-  const s = statusFor({ repo: o.repo, number: n, state: issue.state, labels: labels }, pulls);
+  const s = statusFor({ repo: o.repo, number: n, state: issue.state, labels: labels, reopened: reopenedAt(events) }, pulls);
   const ask = orderFor(labels);
   const typeNow = issue.type && issue.type.name ? String(issue.type.name) : '';
   const parts = ['#' + n + ': ' + s.status + ' (' + s.why + ')'];
@@ -432,10 +477,27 @@ async function run(argv, env, fetchImpl, say) {
   if (issues !== null) {
     numbers = issues.split(/[\s,]+/).filter(Boolean).map(Number);
     if (!numbers.length || numbers.some(x => !Number.isInteger(x) || x <= 0)) { say('--issues takes issue numbers, by commas'); return 2; }
+    // Every issue changed since the last run of an issue event that put its
+    // cards right (board.yml reads when that was), so one run does the work
+    // of every event that came while another ran, and of every run that was
+    // refused, cancelled or failed since. The state=all is what puts a card
+    // of a closed issue in Done. Newest first: an issue that changes
+    // while the pages are read moves to the front, so none slips past.
+    const since = arg('--since');
+    if (since !== null) {
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(since)) { say('--since takes a time such as 2026-12-23T20:00:00Z'); return 2; }
+      const changed = [];
+      for (const i of await gh.all('repos/' + o.repo + '/issues?state=all&sort=updated&direction=desc&since=' + encodeURIComponent(since))) {
+        const n = Number(i.number);
+        if (!i.pull_request && numbers.indexOf(n) < 0 && changed.indexOf(n) < 0) { changed.push(n); }
+      }
+      numbers = numbers.concat(changed.sort((a, b) => a - b));
+      say(changed.length + ' more issue' + (changed.length === 1 ? '' : 's') + ' changed since ' + since);
+    }
   } else if (pull !== null) {
     if (!/^\d+$/.test(pull)) { say('--pull takes one pull request number'); return 2; }
     const pr = (await gh.call('GET', 'repos/' + o.repo + '/pulls/' + pull)).data;
-    fresh = { repo: o.repo, number: Number(pr.number), state: String(pr.state || '').toLowerCase(), merged: !!pr.merged_at, title: String(pr.title || ''), body: String(pr.body || '') };
+    fresh = { repo: o.repo, number: Number(pr.number), state: String(pr.state || '').toLowerCase(), merged: !!pr.merged_at, mergedAt: String(pr.merged_at || ''), title: String(pr.title || ''), body: String(pr.body || '') };
     numbers = Array.from(namedIn(String(pr.title || '') + '\n' + String(pr.body || ''), o.repo, o.repo)).sort((a, b) => a - b);
     // An edit that took a name out: the names before the edit come from the
     // workflow (EARLIER_ISSUES), since GitHub keeps no old body to ask.
@@ -493,4 +555,4 @@ async function run(argv, env, fetchImpl, say) {
 if (require.main === module) {
   run(process.argv.slice(2), process.env).then((code) => { process.exitCode = code; }, e => { console.log('stopped: ' + (e && e.message || e)); process.exitCode = 1; });
 }
-module.exports = { namedIn, tasksIn, statusFor, orderFor, numberOf, typeFor, pullsOnTimeline, readBoard, syncIssue, copyOrder, run, client, STATUSES, FILED_ORDER };
+module.exports = { namedIn, tasksIn, noTasksIn, statusFor, orderFor, numberOf, typeFor, reopenedAt, pullsOnTimeline, readBoard, syncIssue, copyOrder, run, client, STATUSES, FILED_ORDER };

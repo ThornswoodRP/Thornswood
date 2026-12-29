@@ -205,9 +205,14 @@ def _filed_read():
     try:
         with open(PROBLEMS_FILED, encoding='utf-8') as f:
             got = json.load(f)
-        return got if isinstance(got, dict) else {}
     except FileNotFoundError:
         return {}
+    # A record that reads but is not an object (null, a list) is one that
+    # will not read, not an empty one: empty would file every problem again
+    # (#10954). watch_problems says it once and looks again each round.
+    if not isinstance(got, dict):
+        raise ValueError('%s holds %s, not an object' % (PROBLEMS_FILED, type(got).__name__))
+    return got
 
 
 def _filed_write(filed):

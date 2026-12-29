@@ -155,10 +155,6 @@
     delete watching[aActor]; delete watching[bActor];
     trades.push(t);
     push(t);
-    try {
-      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
-      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
-    } catch (e) { }
     return '';
   }
 
@@ -606,6 +602,17 @@
     return { price: cuts.price, worker: cuts.worker, gone: cuts.gone, seller: cuts.seller };
   }
 
+  // Why there is no sale at this price: the seller's share cannot pay the
+  // company's freight (#4627), or '' when that is not the reason.
+  function saleShort(t) {
+    var pr = g.__thornswoodProperty;
+    var price = t.sale === t.a ? t.goldA : t.goldB;
+    if (!(price > 0) || !pr || typeof pr.saleCuts !== 'function') { return ''; }
+    var cuts = null;
+    try { cuts = pr.saleCuts(price); } catch (e) { return ''; }
+    return cuts && typeof cuts.why === 'string' ? cuts.why : '';
+  }
+
   function sameSaleCuts(a, b) {
     return !!a && !!b && a.price === b.price && a.worker === b.worker && a.gone === b.gone && a.seller === b.seller;
   }
@@ -635,7 +642,7 @@
         unconfirm(t, cuts); push(t);
         if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return seenBy(actorId, t.sale) + ' has put up no gold for it.'; }
         return cuts ? 'The company payout changed. Read the trade and press Agree again.'
-          : 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.';
+          : (saleShort(t) || 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.');
       }
     }
     if (okOf(t, actorId)) { return 'You have already agreed.'; }
@@ -644,11 +651,7 @@
     // may invalidate approvals, but it is not activity that keeps a trade open.
     if (!(t.okA && t.okB)) { t.at = Date.now(); }
     push(t);
-    var them = other(t, actorId);
-    if (!(t.okA && t.okB)) {
-      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
-      return '';
-    }
+    if (!(t.okA && t.okB)) { return ''; }
     return swap(t, actorId);
   }
 
@@ -723,6 +726,14 @@
     var whatB = describe(t.offerB, t.goldB);
     tlog(nameOf(t.a), 'and', nameOf(t.b), 'traded:', whatA, 'for', whatB);
     ledger('trade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
+    // A one-of-a-kind thing changed hands: a faction's relic may be back with it (dungeon-loot.ts, traded).
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.traded) {
+      try {
+        loot.traded(t.a, t.b, t.offerA.map(function (row) { return row.id; }));
+        loot.traded(t.b, t.a, t.offerB.map(function (row) { return row.id; }));
+      } catch (e) { tlog('the one-of-a-kind things in this trade could not be followed:', String((e && e.message) || e)); }
+    }
     recordReceipts(t);
     close(t, '', true);
     return '';
@@ -763,7 +774,7 @@
     var cuts = currentSaleCuts(t);
     if (!cuts || !sameSaleCuts(cuts, t.saleCuts)) {
       unconfirm(t, cuts); push(t);
-      return 'The company payout changed or is unavailable. Read the trade and press Agree again.';
+      return saleShort(t) || 'The company payout changed or is unavailable. Read the trade and press Agree again.';
     }
     var cost = cuts.price - cuts.worker;
     if (!saleById(seller, worker, things, cuts.seller, cost)) {
@@ -842,17 +853,12 @@
     var gone = withoutPairs((sellerInv.entries || []).slice(), pairs);
     var paid = withoutPairs((workerInv.entries || []).slice(), [[GOLD, cost]]);
     if (!gone || !paid || !(share >= 0) || !(cost >= share)) { return false; }
-    // Canonical terms may leave the seller zero. Credit no coins in that
-    // case, preserving existing coin metadata and never creating count 0.
-    var landed = share === 0;
-    for (var k = 0; share > 0 && k < gone.length; k++) {
-      if (gone[k] && gone[k].baseId === GOLD && !gone[k].worn) {
-        gone[k] = { baseId: GOLD, count: (gone[k].count || 1) + share };
-        landed = true;
-        break;
-      }
-    }
-    if (!landed) { gone.push({ baseId: GOLD, count: share }); }
+    // Canonical terms may leave the seller zero: then no coins, and never a
+    // stack of 0. The share is plain coin, so it goes onto a plain gold stack
+    // or one of its own, the way land() puts any piece down, and a stack that
+    // carries something (whose stolen coin it is, #9080) keeps it and stays
+    // apart (#10654).
+    if (share > 0) { land(gone, { baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
     return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
@@ -915,7 +921,9 @@
     Being worn belongs to whoever wears it, so a piece arrives not worn.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
 
   /* One stack to the engine: the same base and extra, worn the same way. */
   function sameStack(a, b) {
@@ -1023,11 +1031,13 @@
       var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
       var health = value('health'), enchantment = value('enchantmentId');
       if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
-      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      // One somebody made at a bench is in no plugin, so it has no name to read.
+      var ownMake = function (id) { return Number(id) >= 0xff000000; };
+      if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
-      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
     } catch (e) { tlog('Could not read item details', String(e)); }
     return out;

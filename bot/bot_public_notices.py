@@ -15,10 +15,9 @@ import discord
 
 from bot_base import CONTEXT, DATA_DIR
 from bot_core import _int_env, _state_read, _state_write, client, log
-from bot_github import github_token, pass_failure
+from bot_github import github_labelled, github_token, pass_failure
 from bot_task_text import strip_footer
 from bot_post_rules import github_say
-from bot_roadmap import github_labelled
 from bot_notices import (NOTICE_KEEP, NOTICE_MAX_AGE, NOTICE_PER_HOUR,
                          STAFF_TAKE_BACK_LABEL, _github_get_cached, _github_time,
                          github_close, notice_sender, notices_this_hour)
@@ -36,7 +35,7 @@ from bot_restarts import announcements_channel
 # The body is the notice. A line holding only <!-- next message --> starts
 # another message, so one issue can be a flyer's text in several parts, each
 # under Discord's 2,000 characters. A message may start with one picture
-# line, ![its description](https://thornswood.net/news-<name>.png), a
+# line, [its description](https://thornswood.net/news-<name>.png), a
 # picture the site serves (docs/NEWS-PICTURES.md has the names): the bot
 # fetches it and sends it as a file with that description, which Discord
 # reads out to screen readers, and the message's words under it. Until the
@@ -84,8 +83,10 @@ PUBLIC_MESSAGES_MAX = 10
 PUBLIC_DESCRIPTION_MAX = 1024
 PUBLIC_PICTURE_BYTES = 8 * 1024 * 1024
 NEXT_MESSAGE = re.compile(r'^[ \t]*<!--\s*next message\s*-->[ \t]*$', re.M | re.I)
+# With or without a "!" in front: a cloud session's way to GitHub takes it off
+# (#10144).
 PICTURE_LINE = re.compile(
-    r'!\[([^\]\r\n]+)\]\((https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp)))\)')
+    r'!?\[([^\]\r\n]+)\]\((https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp)))\)')
 PICTURE_TYPES = ('image/png', 'image/jpeg', 'image/webp')
 
 
@@ -126,12 +127,12 @@ def notice_messages(body):
             continue
         first, _, rest = part.partition('\n')
         picture = None
-        if first.strip().startswith('!['):
-            m = PICTURE_LINE.fullmatch(first.strip())
+        m = PICTURE_LINE.fullmatch(first.strip())
+        if m or first.strip().startswith('!['):
             description = m.group(1).strip() if m else ''
             if not m or not description:
                 problems.append('Message %d starts with a picture line that is not '
-                                '![its description](https://thornswood.net/news-<name>.png).'
+                                '[its description](https://thornswood.net/news-<name>.png).'
                                 % n)
                 continue
             if len(description) > PUBLIC_DESCRIPTION_MAX:
@@ -140,7 +141,7 @@ def notice_messages(body):
                                 % (n, len(description), PUBLIC_DESCRIPTION_MAX))
             picture = {'url': m.group(2), 'name': m.group(3), 'description': description}
             part = rest.strip()
-        if PICTURE_LINE.search(part):
+        if any(PICTURE_LINE.fullmatch(line.strip()) for line in part.split('\n')):
             problems.append('Message %d has a picture line below its first line; '
                             'a picture goes on the first line of its message.' % n)
         if len(part) > PUBLIC_MESSAGE_MAX:
@@ -254,6 +255,10 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
     said = state.setdefault('said', {})
     refused = state.setdefault('refused', {})
     unsaid = state.setdefault('unsaid', {})
+    # A taken-back notice's issue still to close, with its reason (#10957).
+    # The notices loop skips taken-back issues, so the close is this list's,
+    # tried each pass until GitHub takes it.
+    to_close = state.setdefault('to_close', {})
     out_said, out_back, out_refused = [], [], []
 
     async def finish(num, rec):
@@ -293,15 +298,30 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
             words = ('The bot has no notice from this issue to take back, so '
                      'nothing was done.')
         unsaid[key] = result
+        if result == 'withheld':
+            to_close[key] = 'not_planned'
+        elif rec and not rec.get('closed'):
+            # Said, but its close had failed: it closes as a said one would.
+            to_close[key] = 'completed'
         save(state)
         out_back.append(num)
         try:
             comment(num, words)
-            if result == 'withheld':
-                close(num, 'not_planned')
         except Exception as e:
-            log('public notices: took back #%s (%s), and the comment or close failed: %s'
+            log('public notices: took back #%s (%s), and the comment failed: %s'
                 % (num, result, pass_failure(e)))
+
+    for key in sorted(to_close, key=int):
+        try:
+            close(int(key), to_close[key])
+        except Exception as e:
+            log('public notices: #%s was taken back, and its close failed: %s'
+                % (key, pass_failure(e)))
+            continue
+        to_close.pop(key, None)
+        if isinstance(said.get(key), dict):
+            said[key]['closed'] = True
+        save(state)
 
     for num in sorted(notices):
         key = str(num)
@@ -339,7 +359,9 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
     for key in [k for k, r in said.items()
                 if isinstance(r, dict) and r.get('closed') and now - (r.get('at') or 0) > NOTICE_KEEP]:
         said.pop(key, None)
-        unsaid.pop(key, None)
+    # A take-back's own record stays when its notice's goes: the issue keeps
+    # both labels, and the take-back list reads closed issues too, so without
+    # it the bot answered the take-back again a month later (#10957).
     return out_said, out_back, out_refused
 
 

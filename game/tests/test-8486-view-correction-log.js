@@ -56,7 +56,7 @@ function note(n, what, extra) {
 
 if (notes && count) {
   const lines = [];
-  const sp = { storage: {} };
+  const sp = { storage: require('../../tests/fixtures/engine-storage')() };
   const read = new Function('sp', 'log',
     'let lastViewCorrection = 0;\nlet lastViewCorrectionList = null;\nlet lastViewCorrectionCount = 0;\n' +
     notes + count + '\nreturn { notes: logViewCorrections, count: logViewCorrectionCount };')(sp, function () {

@@ -181,7 +181,8 @@ function standingWith(open, roleIds) {
   yes('the downloads page follows the one switch',
       /Apply in Discord, then five steps/.test(downloadsPage(false)) && !/Join the Discord, then/.test(downloadsPage(false)) &&
       /Join the Discord, then five steps/.test(downloadsPage(true)) && !/Apply in Discord/.test(downloadsPage(true)) &&
-      !/alpha|Apply/.test(read('site/public/home.js')));
+      // The front page's chip for an empty world says it too, by the same switch.
+      !/alpha|Apply/.test(read('site/public/home.js').replace("d.open === true ? 'come into the Discord and play!' : 'apply to be an alpha playtester in the Discord!'", '')));
 
   // ---------------------------------------- what somebody not in is told --
   cfgBox.open = false;
@@ -244,7 +245,7 @@ function standingWith(open, roleIds) {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  const ticket = between(src, "if (route === '/api/ticket' && req.method === 'POST') {", "if (route === '/api/roadmap'");
+  const ticket = between(src, "if (route === '/api/ticket' && req.method === 'POST') {", "if (route === '/api/releases'");
   yes('/api/ticket writes the rules answer after the ticket is saved',
       ticket.indexOf('noteRules(RULES_OK, o.discordId, o.rules, o.by, Date.now())') >
       ticket.indexOf('putJson(INBOX, trimInbox(list))'));

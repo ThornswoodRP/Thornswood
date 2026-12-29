@@ -20,9 +20,8 @@
     if (kind==='tree') {
       var returned=0;
       Object.keys(s.tree || {}).forEach(function(key) {
-        var keep=Number((s.placed||{})[key])||0;
-        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
-        if (keep) s.tree[key]=keep; else delete s.tree[key];
+        returned+=Math.max(0,Number(s.tree[key]||0));
+        delete s.tree[key];
       });
       Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
       var creationRefund=0;
@@ -199,7 +198,7 @@
     Object.keys(T.tree).forEach(function (attr) {
       Object.keys(T.tree[attr].skills).forEach(function (key) {
         var k = T.tree[attr].skills[key];
-        tree.push({ key: key, name: k.name, group: T.tree[attr].name, points: Number((s.tree || {})[key]) || 0, placed: P.placedIn(s, key) });
+        tree.push({ key: key, name: k.name, group: T.tree[attr].name, points: Number((s.tree || {})[key]) || 0 });
         perks.push({ name: (named[k.perk] && named[k.perk].name) || k.perk, has: held.indexOf(k.perk) >= 0, skill: key, from: k.name });
       });
     });
@@ -256,12 +255,12 @@
     } else if (a.what === 'skill') {
       var skill = view(actorId).tree.filter(function (k) { return k.key === key; })[0], cap = P.TABLE.limits.skillCap;
       if (!skill) { return { ok: false, said: 'There is no such skill.' }; }
-      if (!whole(n, skill.placed, cap)) { return { ok: false, said: skill.name + ' takes ' + skill.placed + ' to ' + cap + ' points.' }; }
+      if (!whole(n, 0, cap)) { return { ok: false, said: skill.name + ' takes 0 to ' + cap + ' points.' }; }
       if (n === skill.points) { return { ok: false, said: skill.name + ' has ' + n + ' already.' }; }
       s.tree = Object.assign({}, s.tree);
       if (n) { s.tree[key] = n; } else { delete s.tree[key]; }
       // No more of it can be handed back at creation than is there.
-      if (s.creationSpent && s.creationSpent[key] > n - skill.placed) { s.creationSpent[key] = n - skill.placed; }
+      if (s.creationSpent && s.creationSpent[key] > n) { s.creationSpent[key] = n; }
       note = skill.name + ' from ' + skill.points + ' to ' + n; told = 'Staff changed your skill tree: ' + note + '.';
     } else { return { ok: false, said: 'There is no such change.' }; }
     C.writeState(actorId, s, true);
@@ -273,18 +272,18 @@
   var tools = g.__thornswoodCommandTools;
   if (tools && tools.register) {
     tools.register('progression', { command: command, help: [{ word: '/rankup', role: 'playtester',
-      syntax: '/rankup class|profession [school]', text: 'Advance your current class or profession by one rank.' },
+      syntax: '/rankup class|profession [school]', text: 'Go up one rank.' },
       { word: '/rankup', role: 'admin', syntax: '/rankup class|profession [school] for <person>',
-        text: 'Advance another character\'s current class or profession by one rank.' },
-      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your gathering class at Novice.' },
+        text: 'Take them up one rank.' },
+      { word: '/setclass', role: 'playtester', syntax: '/setclass <class>', text: 'Change your class, at Novice.' },
       { word: '/setclass', role: 'admin', syntax: '/setclass <class> for <person>',
-        text: 'Change another character\'s gathering class at Novice.' },
+        text: 'Change theirs.' },
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
-        text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
+        text: 'Change your profession, at Novice.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+        text: 'Change theirs.' },
       {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
-        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
+        text:'Give back a free change, or tree points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====

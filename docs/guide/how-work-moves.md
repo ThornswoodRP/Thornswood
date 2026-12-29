@@ -96,7 +96,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
-  timed out; let go for a failed check or a conflict, it is its owner's, and
+  timed out. One let go for a failed check that main fails too without it
+  goes back when main passes that check again (#10376, main-failures.yml).
+  Let go for its own failed check or a conflict, it is its owner's, and
   the owner's push with the fix puts it back on. The
   queue (#5296, the redesign's part 5) checks it once more on the newest
   main, with the whole gate, and squash-merges it. The Desk may cancel
@@ -201,7 +203,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
     by itself in both repositories (the setting "Automatically delete head
     branches", on here since 25 Sep and on the fork since 5 Oct); delete it
     by hand if it was not. A pull request closed without merging gets its
-    branch deleted the same minute.
+    branch deleted too, by `drop-branch.yml` (#10168), unless something was
+    pushed to it since or another open pull request uses it. GitHub keeps the
+    commits, and "Restore branch" on the closed pull request brings it back.
+    The fork's `thornswood-drop-branch.yml` does the same there.
+  - A branch pushed only to measure something, never to merge, is named
+    `measure/<issue>-<what>`. When the last run of `harnesses.yml` on it has
+    ended, `drop-branch.yml` deletes it. Its log holds the result: put that on
+    the issue, with any code worth keeping, since GitHub keeps no copy of a
+    branch that never had a pull request. Push it again for another run.
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.
@@ -211,7 +221,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
     worktree and local branch whose pull request merged or was closed and
     whose branch GitHub deleted, once nothing in it is uncommitted and it
     has been quiet three days (#8915). It keeps and names a worktree with
-    changes; those are still yours to finish or drop.
+    changes, one git cannot read (#10393), and any worktree or branch with a
+    commit GitHub does not have (#10779). For a fetched engine or vcpkg,
+    it checks the submodule too, down to the last nested checkout. It keeps
+    the worktree if a pin differs, a stash or private commit remains, or it
+    cannot verify the history against GitHub (#10931). Older engine
+    worktrees may borrow vcpkg objects from the primary checkout. The
+    report checks the origin and borrowed path, then verifies those
+    commits against Microsoft's public history. The local log names
+    the exact folder. Machine paths stay out of the public report.
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.
@@ -237,6 +255,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
     a held pull request and does not count it; any other pull request open
     more than two days turns the night red. A word in the title is not the
     mark: the nightly reads the label only.
+  - A pull request that waits for another one, or for an issue, says so in a
+    line of its body: `Waits for: #7836`, with several set apart by commas and
+    the engine's written `ThornswoodRP/skymp#468`. Every morning
+    `quiet-pulls.yml` (#10168) hands on each open pull request with nothing on
+    it for two days, to its own thread or to one that takes it over. It leaves
+    one that waits alone, and hands it on the day the last thing it waits for
+    is closed. So nobody has to remember a hold, and one nobody works on is
+    finished or closed before main has moved too far for it to merge.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
     Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,
@@ -287,8 +313,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the ratings Thornswood-Last.esp gives
   - Check the attack timing reader
   - Check the cell flag reader
+  - Check the plugin places reader
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader

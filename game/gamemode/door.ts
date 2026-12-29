@@ -195,11 +195,12 @@
       // The factions each profile's account is in, by its member, Officer or
       // Leader role (#8110): faction name -> profiles. For the tier 5
       // dungeons only a faction may fight for, and the base its winner keeps.
-      var factionIds = {};
+      var factionIds = {}, factionNames = [];
       var fp = doc.factionProfiles;
       if (fp && typeof fp === 'object' && !Array.isArray(fp)) {
         for (var fn in fp) {
           if (!Object.prototype.hasOwnProperty.call(fp, fn) || !/^[^\n]{1,96}$/.test(fn) || !Array.isArray(fp[fn])) continue;
+          factionNames.push(fn);
           for (var fq = 0; fq < fp[fn].length; fq++) {
             var fid = Number(fp[fn][fq]);
             if (!fid) continue;
@@ -244,20 +245,14 @@
       }
       var accounts = {};
       var ownerFacts = {};
-      // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, and account -> its character slots, for the starting
-      // purse, paid to as many of the account's characters as it has slots
-      // (#4670, #8982).
+      // Include forgotten profiles when looking up account relationships.
       var kin = {};
-      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
-          var many = Number(person.slots);
-          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) {
@@ -292,7 +287,7 @@
         }
       }
       var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
-      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, factionNames: factionNames.sort(), companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -433,6 +428,11 @@
     if (!passProved(n) || !l || !l.factionIds || !l.factionIds[n]) return [];
     return l.factionIds[n].slice();
   };
+  /* The name of every faction the site read, for staff to pick from (#10494). */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFactionNames = function () {
+    var l = load();
+    return l && l.factionNames ? l.factionNames.slice() : [];
+  };
 
   /*
     THE HOLD OFFICES OF A PROFILE (#2551). Patrick, 15 Oct: a Jarl's hold
@@ -523,18 +523,6 @@
     }
     return staff ? 'staff' : '';
   };
-  /*
-    How many character slots the account a profile is on has (#8982), as the
-    site counts them from its roles, or null when the list names no account
-    or no count for it.
-  */
-  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
-    var l = load();
-    var n = Number(profileId) || 0;
-    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
-    var many = l.slots[l.accounts[n]];
-    return many > 0 ? many : null;
-  };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
     var out = [];
@@ -617,7 +605,12 @@
     takes a line again.
   */
   var logFailed = '';
+  // Each note on one line (#10052): the door notes the site's answers, an
+  // error and up to 120 characters of a reply that is not JSON, so a line
+  // break or other control character in them is a space here, or the rest
+  // would read as an entry of its own in door.log and on the console.
   function note(line) {
+    line = String(line).replace(/[\u0000-\u001f\u007f]/g, ' ');
     var stamp = new Date().toISOString();
     console.log('[thornswood door] ' + line);
     try {
@@ -881,24 +874,27 @@
     var stale = (had.offices && typeof had.offices === 'object') ? had.offices : {};
     for (var fo in fresh) if (Object.prototype.hasOwnProperty.call(fresh, fo) && !failed[Number(fo)]) offices[fo] = fresh[fo];
     for (var so in stale) if (Object.prototype.hasOwnProperty.call(stale, so) && failed[Number(so)]) offices[so] = stale[so];
-    // The faction Leader roles (#3317) are a map by role: a profile that could
-    // not be checked keeps the Leader roles it had in the file, and no other.
-    var leaders = {};
-    var freshLead = (doc.factionLeaderProfiles && typeof doc.factionLeaderProfiles === 'object') ? doc.factionLeaderProfiles : {};
-    var staleLead = (had.factionLeaderProfiles && typeof had.factionLeaderProfiles === 'object') ? had.factionLeaderProfiles : {};
-    function lead(from, keep) {
-      for (var role in from) {
-        if (!Object.prototype.hasOwnProperty.call(from, role) || !Array.isArray(from[role])) continue;
-        for (var lp = 0; lp < from[role].length; lp++) {
-          var pid = Number(from[role][lp]);
-          if (!pid || !!failed[pid] !== keep) continue;
-          if (!leaders[role]) leaders[role] = [];
-          if (leaders[role].indexOf(pid) === -1) leaders[role].push(pid);
+    // The faction Leader roles (#3317) and the factions themselves (#8110,
+    // #11002) are maps by name: a profile that could not be checked keeps
+    // the names it had in the file, and no other.
+    function byName(key) {
+      var out = {};
+      function take(from, keep) {
+        if (!from || typeof from !== 'object' || Array.isArray(from)) return;
+        for (var role in from) {
+          if (!Object.prototype.hasOwnProperty.call(from, role) || !Array.isArray(from[role])) continue;
+          for (var lp = 0; lp < from[role].length; lp++) {
+            var pid = Number(from[role][lp]);
+            if (!pid || !!failed[pid] !== keep) continue;
+            if (!out[role]) out[role] = [];
+            if (out[role].indexOf(pid) === -1) out[role].push(pid);
+          }
         }
       }
+      take(doc[key], false);
+      take(had[key], true);
+      return out;
     }
-    lead(freshLead, false);
-    lead(staleLead, true);
     return {
       profiles: merged(doc.profiles, had.profiles),
       devProfiles: merged(doc.devProfiles, had.devProfiles),
@@ -906,7 +902,8 @@
       offices: offices,
       staffRoleProfiles: merged(doc.staffRoleProfiles, had.staffRoleProfiles),
       businessOwnerProfiles: merged(doc.businessOwnerProfiles, had.businessOwnerProfiles),
-      factionLeaderProfiles: leaders,
+      factionLeaderProfiles: byName('factionLeaderProfiles'),
+      factionProfiles: byName('factionProfiles'),
       devRoleProfiles: merged(doc.devRoleProfiles, had.devRoleProfiles),
       companyProfiles: merged(doc.companyProfiles, had.companyProfiles),
       priorityProfiles: merged(doc.priorityProfiles, had.priorityProfiles),
@@ -1062,6 +1059,7 @@
             doc.staffRoleProfiles = kept.staffRoleProfiles;
             doc.businessOwnerProfiles = kept.businessOwnerProfiles;
             doc.factionLeaderProfiles = kept.factionLeaderProfiles;
+            doc.factionProfiles = kept.factionProfiles;
             doc.devRoleProfiles = kept.devRoleProfiles;
             doc.companyProfiles = kept.companyProfiles;
             doc.priorityProfiles = kept.priorityProfiles;
@@ -1110,6 +1108,11 @@
               // account that holds it: that faction's book is theirs (#3317).
               factionLeaderProfiles: (doc.factionLeaderProfiles && typeof doc.factionLeaderProfiles === 'object' &&
                                       !Array.isArray(doc.factionLeaderProfiles)) ? doc.factionLeaderProfiles : {},
+              // Every faction's members by its member, Officer or Leader role
+              // (#8110), which load() reads. Without this line the first
+              // answer from the site left nobody in any faction (#11002).
+              factionProfiles: (doc.factionProfiles && typeof doc.factionProfiles === 'object' &&
+                                !Array.isArray(doc.factionProfiles)) ? doc.factionProfiles : {},
               devRoleProfiles: Array.isArray(doc.devRoleProfiles) ? doc.devRoleProfiles : [],
               // The Free Skyrim Trading Company's role (#1393), for a
               // company sale. Without this line the door read a list it
@@ -1135,9 +1138,14 @@
             }, null, 2));
             readAt = 0;                       // make the next tick re-read it
             listAt = Date.now();
-            note('list refreshed from the site, ' + doc.profiles.length + ' profiles, ' +
-                 (Array.isArray(doc.devProfiles) ? doc.devProfiles.length : 0) + ' dev, ' +
-                 (Array.isArray(doc.adminProfiles) ? doc.adminProfiles.length : 0) + ' admin');
+            // Said when the numbers are not what they were (#10742), not every
+            // five minutes. A refresh that fails says so where it fails.
+            var size = function (list) { return Array.isArray(list) ? list.length : 0; };
+            var counts = [size(doc.profiles), size(doc.devProfiles), size(doc.adminProfiles)].join('/');
+            if (counts !== [size(had.profiles), size(had.devProfiles), size(had.adminProfiles)].join('/')) {
+              note('list refreshed from the site, ' + size(doc.profiles) + ' profiles, ' +
+                   size(doc.devProfiles) + ' dev, ' + size(doc.adminProfiles) + ' admin');
+            }
             /*
               The roles may have changed, so whoever keeps which character
               holds an office (the property block, #2551) reads them now: a

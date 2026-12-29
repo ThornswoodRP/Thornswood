@@ -69,7 +69,9 @@ Getting help stays a command too. Decided by Patrick later on 4 Oct:
 "change it to except the /stuck and the ones for getting help from
 GMs". `/stuck`, and the lines that reach staff, `/helpme` (and
 `/help-me`) and `/report`, are typed in the chat, and the help in the
-game, the launcher's Help and the site name them.
+game, the launcher's Help and the site name them. `/help` lists every
+command a person can type, and the chat box suggests them as one is typed
+(Patrick, 23 Dec, #10369).
 
 Talking stays a command as well. Decided by Patrick later on 4 Oct,
 about the ways of saying a line and the dice (#1639): "Allow those
@@ -166,6 +168,10 @@ A season changes the odds of the sky. Winter is not all snow. Winter
 cools a quarter faster under the sky, and a harvest gives a quarter
 more in summer and a quarter less in winter.
 
+[Combat](systems/combat.md). What a hit takes, what each kind of weapon is
+good at, the stamina of a swing, a perfect block, and what knocks you off
+your feet.
+
 [Injury](systems/injury.md). Cuts, breaks, burns, bites, and going down
 before a death. Lasting harm is part of this, not a separate switch.
 
@@ -192,6 +198,10 @@ Worn gear loses 1% a hit. At 0%, a worn piece can break.
 [Spoilage](systems/spoilage.md). Raw food keeps a real week, a dish
 two, salted or smoked food never. A pack spoils only while its owner
 is online. A cook salts or smokes raw meat and fish on a panel.
+
+[Crafting balance](systems/crafting-balance.md). Every race, company
+and faction piece set beside the crafted goods of its kind, by what it
+takes and its stats, with each outlier changed or explained.
 
 [Cut items](systems/cut-items.md). What leaves the open book, and the
 references kept so a row can come back. The recipe file is not
@@ -236,6 +246,9 @@ are on the school pages above.
 
 [The Thalmor](systems/thalmor.md). A hostile life, not a profession.
 Patrols on the roads. No coin from them.
+
+[World events](systems/world-events.md). The undead uprising and the six
+held cities, each off until an admin switches it on in Staff World.
 
 [The Imperial Embassy](systems/embassy.md). One house in Solitude.
 20 on the roll, 6 of them armed, and only inside the walls.
@@ -352,8 +365,7 @@ The quest pages behind it:
   the gold of a kill scene is counted.
 
 [Free Skyrim Trading Company](systems/trading-company.md). Hauls between
-holds. The hauler is paid out of the box. The company keeps 10%. It is not
-the East Empire Company.
+holds. The hauler is paid out of the box. The company keeps 10%.
 
 [Carriages and ferries](systems/carriages.md). How you travel with fast
 travel off. A fade, not a ride that has to stay in sync.

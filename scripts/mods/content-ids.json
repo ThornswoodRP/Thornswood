@@ -1,7 +1,9 @@
 {
  "about": "The form ids of Thornswood-Content.esp that were picked by hand, by the name of what carries each: an object id in the plugin's own numbering. scripts/mods/content_ids.py reads it and says what the names are. It takes no new number: a new record's id is own_id('its editor id'), worked out from the name. A row is added only when an editor id changes, with the id the record already had, and none is ever changed or taken out, so no number is given twice. The ids of the pull requests that were open on 22 December 2026 are here too.",
  "ranges": {
-  "creation cellar placements": ["2a100", "2a2ff"]
+  "creation cellar placements": ["2a100", "2a2ff"],
+  "own room falkreath-hall": ["5fc000", "600000"],
+  "own room falkreath-catacombs": ["5f8000", "5fc000"]
  },
  "ids": {
   "ThornswoodMessageBoard": "593b",

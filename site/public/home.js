@@ -1,47 +1,8 @@
 
-/*
-  The hero video starts once the page has loaded, not as this script runs
-  (#2777). It is 3.3 MB, and asked for at once it shared a phone's connection
-  with the still under it, the picture the page opens on, which then took 3.4
-  to 6.8 seconds to show. The still has the line to itself until it is in,
-  and the video paints over it when it plays.
-
-  It never starts for somebody who has asked their system for less motion:
-  there is no autoplay attribute, so nothing plays that this does not start,
-  and the still is what stays. Nor once somebody has pressed the button
-  before the page loaded, which is their answer.
-
-  Nothing here throws: matchMedia is asked only where it exists (narrow()
-  below asks it unguarded), so no try is needed (#2736).
-*/
-var m = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-
-var bannerVideo = document.querySelector('video.art'), bannerMotion = document.getElementById('bannerMotion');
-if (bannerVideo && bannerMotion) {
-  var bannerAsked = false;
-  bannerMotion.hidden = false;
-  function motionLabel() {
-    bannerMotion.setAttribute('aria-label', bannerVideo.paused ? 'Play background animation' : 'Pause background animation');
-    bannerMotion.innerHTML = '<span aria-hidden="true">' + (bannerVideo.paused ? '&#9654;' : '&#10074;&#10074;') + '</span>';
-  }
-  bannerVideo.addEventListener('play', motionLabel);
-  bannerVideo.addEventListener('pause', motionLabel);
-  bannerMotion.addEventListener('click', function () {
-    bannerAsked = true;
-    if (bannerVideo.paused) bannerVideo.play().catch(motionLabel);
-    else bannerVideo.pause();
-  });
-  if (!(m && m.matches)) {
-    window.addEventListener('load', function () {
-      if (!bannerAsked) bannerVideo.play().catch(motionLabel);
-    });
-  }
-  motionLabel();
-}
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1240px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:85em)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -64,7 +25,7 @@ Array.prototype.forEach.call(nav.querySelectorAll('a'), function(a){ a.onclick =
   to a file rather than a deploy.
 */
 var PAGES = { '/world':1, '/rules':1, '/join':1, '/credits':1,
-              '/classes':1, '/known':1, '/help':1,
+              '/classes':1, '/known':1, '/help':1, '/roadmap':1,
               '/privacy':1, '/terms':1, '/cookies':1 };
 var here = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
 // The pages the site gates itself, sending the age gate or the page by the
@@ -258,7 +219,7 @@ function keepUp(url, first, draw) {
 }
 
 /* A page the server sent with its content keeps it (#4446). The server
-   writes /news, /roadmap and /gallery into #pagebody (publicPageBody in
+   writes /news and /gallery into #pagebody (publicPageBody in
    site/lib/public.js), and this script still asks the API on those pages to
    draw them again. That ask used to end, on a dropped connection, a timeout
    or the request limit, in show() putting "Could not load it." over the
@@ -396,11 +357,6 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       jumpToHash();
     })
     .catch(function () { show('<h1>Not here</h1><p>That page does not exist yet.</p>'); });
-} else if (here === '/roadmap') {
-  request('/api/roadmap').then(function (r) { return r.json(); }).then(function (b) {
-    drawRoadmap(b);
-    keepUp('/api/roadmap', b, drawRoadmap);
-  }).catch(function () { pageFailed('Roadmap'); });
 } else if (here === '/news') {
   request('/api/releases').then(function (r) { return r.json(); }).then(function (d) {
     drawNews(d);
@@ -477,7 +433,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           : '<button class="pic" type="button" tabindex="-1" aria-hidden="true" data-galopen="' + at + '"><img src="' + esc(g.url) + '"' +
             // Its smaller copies (#3218). A card is a column of a grid at
             // least 230 wide: one column on a phone, then about a third.
-            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"' : '') +
+            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 38em) calc(100vw - 2.5rem), 23rem"' : '') +
             ' alt="' + description + '" loading="lazy"></button>') +
           '<div class="cap"><span class="grow">' + (g.alt ? '<b>' + esc(g.alt) + '</b>' : '') + (g.by ? 'By ' + esc(g.by) : '') + '</span>' +
           '<button class="lnk" type="button"' + open + '>Open</button></div></div>';
@@ -562,6 +518,13 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       previewUrls = [];
     }
 
+    // A file's size, to one place under ten.
+    function fmtSize(n) {
+      if (n < 1024) return n + ' B';
+      var big = n >= 1024 * 1024, v = n / (big ? 1024 * 1024 : 1024);
+      return (v < 10 ? v.toFixed(1) : Math.round(v)) + (big ? ' MB' : ' KB');
+    }
+
     function showPicked() {
       if (!nameEl) return;
       if (!picked.length) nameEl.textContent = 'No file chosen';
@@ -593,6 +556,9 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         var nm = document.createElement('span');
         nm.textContent = file.name || 'picture';
         thumb.appendChild(nm);
+        var size = document.createElement('small');
+        size.textContent = fmtSize(file.size);
+        thumb.appendChild(size);
 
         /* What the picture shows (#4575): required, one box for each
            picture, since it is that picture's alt text once staff put it
@@ -711,7 +677,11 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           var sent, alt = alts[i];
           preparePicture(list[i++]).then(function (file) {
             sent = file;
-            var q = '/api/gallery/submit?name=' + encodeURIComponent(file.name) +
+            // Only its kind (#7890): the picture's own file name, such as a
+            // phone's IMG_20261130_154212.jpg, says when it was taken, and the
+            // site would put it in the saved file and the public link.
+            var ext = (/\.[A-Za-z0-9]{1,10}$/.exec(file.name || '') || ['.png'])[0].toLowerCase();
+            var q = '/api/gallery/submit?name=' + encodeURIComponent('shot' + ext) +
             '&alt=' + encodeURIComponent(alt) + '&credit=1' +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
@@ -1011,22 +981,37 @@ function pickLoreLine(lore, pick) {
 }
 // ==== end thornswood lore pick ====
 
-/* The chips under the painting: whether Main is up, how many are in it, and
-   when it is full how many wait for a seat (#481), from /api/public. */
+/* The chips under the painting, from /api/public: whether Main is up, and how
+   many are in it out of every seat, the staff seats too (Patrick, 12 Oct: "of
+   30"). Full comes before every seat is taken, since the last ones are kept
+   for the staff roles, so it says how many those are and how many wait
+   (#481). With nobody in, Patrick's own line says how to get in (#884). */
 function paintStatus(d) {
   var dot = document.getElementById('dot'), t = document.getElementById('livetext');
   var n = document.getElementById('figOnline'), full = document.getElementById('figFull');
+  var empty = document.getElementById('figEmpty');
   if (!dot || !t) return;
-  var s = d.status || {};
+  var s = d.status || {}, on = s.online || 0, max = s.max > 0 ? s.max : 0;
   dot.className = s.up ? 'dot on' : 'dot';
   t.textContent = s.up ? 'Main online' : 'Main offline';
   if (n) {
-    n.textContent = String(s.online || 0);
-    document.getElementById('figOnlineWrap').hidden = !s.up;
+    n.textContent = max >= on && max ? on + ' of ' + max : String(on);
+    document.getElementById('figOnlineWrap').hidden = !s.up || !on;
   }
   if (full) {
-    full.hidden = !(s.up && (s.full === true || (s.max > 0 && s.online >= s.max)));
-    full.textContent = 'Full' + (s.line > 0 ? ', ' + s.line + ' waiting' : '');
+    full.hidden = !(s.up && (s.full === true || (max && on >= max)));
+    full.textContent = 'Full' + (max > on ? ', ' + (max - on) + (max - on === 1 ? ' seat' : ' seats') + ' kept for staff' : '') +
+      (s.line > 0 ? ', ' + s.line + ' waiting' : '');
+  }
+  if (empty) {
+    empty.hidden = !s.up || on > 0;
+    // The one switch (#428), the same wording /join has under it. Built from
+    // nodes, not markup.
+    empty.textContent = 'The world is open, ';
+    var apply = document.createElement('a');
+    apply.href = '/join';
+    apply.textContent = d.open === true ? 'come into the Discord and play!' : 'apply to be an alpha playtester in the Discord!';
+    empty.appendChild(apply);
   }
 }
 
@@ -1036,39 +1021,10 @@ function statusUnknown() {
   var t = document.getElementById('livetext'), dot = document.getElementById('dot');
   if (t) t.textContent = 'Main: no answer';
   if (dot) dot.className = 'dot';
-  ['figOnlineWrap', 'figFull'].forEach(function (id) {
+  ['figOnlineWrap', 'figFull', 'figEmpty'].forEach(function (id) {
     var chip = document.getElementById(id);
     if (chip) chip.hidden = true;
   });
-}
-function drawRoadmap(b) {
-  var out = '<h1>Roadmap</h1>', any = false;
-  // Every section is drawn, in its order, none filtered by name (#2560: a
-  // Done filter here once kept finished work off the page). Which lanes
-  // there are is the bot's to say, and since 26 Oct it writes no Done.
-  // roadmapBody in site/lib/written.js writes the same page.
-  (b.sections || []).forEach(function (sec) {
-    var cols = sec.columns || [], rows = sec.rows || [];
-    if (!rows.length) return;
-    any = true;
-    out += '<section class="lane"><h2>' + esc(sec.name) + '</h2><div class="rows">';
-    rows.forEach(function (r) {
-      var c = r.cells || {};
-      var title = cols[0] ? (c[cols[0].id] || '') : '';
-      var rest = cols.slice(1).map(function (col) { return c[col.id]; })
-                     .filter(Boolean).join(' \u00b7 ');
-      out += '<div class="r"><b>' + esc(title) + '</b>' +
-             (rest ? '<span>' + esc(rest) + '</span>' : '') + '</div>';
-    });
-    out += '</div></section>';
-  });
-  // Built from the issue board by the bot (#3140): a roadmap it could not
-  // read is said, never drawn as an empty one, and an empty one is said in
-  // the server's words, so the page says the same however it was drawn (#4446).
-  if (b.unread) out += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
-  else if (!any) out += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
-  if (b.at) out += '<p class="faint">Read from the issue board ' + esc(b.at) + '.</p>';
-  show(out);
 }
 /* A release's day as people say it, "16 Dec 2026", or "16 Dec" on the front
    page. The date comes as "12-16-2026 1:05 PM" (news.js); anything else is
@@ -1084,17 +1040,13 @@ function drawNews(d) {
   out += '<div id="newsAll">';
   if (!(d.news || []).length) out += '<p>No release notes are available yet.</p>';
   (d.news || []).forEach(function (n) {
-    /* An entry whose details were written as one line came through as a
-       string, .map threw on it, and because the catch below sits on the same
-       chain as this render, the page said it could not load when it had
-       loaded fine. Take a list or a line. */
-    var det = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
+    /* Without the helper the lines are one plain list. */
+    var pictures = window.ThornswoodNewsPictures, det = [].concat(n.details || []);
     out += '<article class="rel"><div class="when">' + esc(newsDay(n.date, true)) + '</div><div>' +
            '<h2>' + esc(n.title || '') + '</h2>' +
            (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
-           (det.length ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.html(n.image)
-             : (n.image && typeof n.image.alt === 'string' ? '<p>' + esc(n.image.alt) + '</p>' : '')) + '</div></article>';
+           (pictures ? pictures.lines(n) + pictures.list(n.images)
+             : '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
   });
   show(out + '</div>');
 }
@@ -1201,12 +1153,12 @@ function startSlideshow(show, dots, shots, reduce) {
   });
   // A picture's smaller copies (#3218) are set with its address, so
   // neither is fetched early. The band is the page's width less its
-  // margins, at most 984.
+  // margins, at most 75.5rem, and steps up with the page on a wide window.
   function fetchFrame(n) {
     var img = frames[n];
     if (!img || img.getAttribute('src')) return;
     if (shots[n].srcset) {
-      img.sizes = '(max-width: 1040px) calc(100vw - 38px), 984px';
+      img.sizes = '(max-width: 80em) calc(100vw - 2.5rem), (min-width: 140em) 94.5rem, (min-width: 108em) 85rem, 75.5rem';
       img.srcset = shots[n].srcset;
     }
     img.src = shots[n].url;

@@ -24,7 +24,12 @@
     - a claim on the jail building never turns a cell;
     - the people at the door hear it, and the server log records who did it;
     - onActivate refuses nothing itself: the engine does;
-    - all of it survives a restart.
+    - all of it survives a restart;
+    - a cell with a loose grate is one cell (#10363): its gate and its grate
+      turn together from either of them and from the Office, and the Office
+      lists it once;
+    - a cell a guard locks is an Apprentice lock (#10364), set before it is
+      locked.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
@@ -32,6 +37,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -176,6 +182,7 @@ function boot() {
   const online = PEOPLE.map(function (p) { return p.a; });
   const logged = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -193,6 +200,12 @@ function boot() {
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
+    callPapyrusFunction: function (kind, cls, name, self, args) {
+      if (kind !== 'method' || cls !== 'ObjectReference' || name !== 'SetLockLevel') { throw new Error('not asked for here: ' + name); }
+      const d = doors[idOf(self.desc)];
+      d.level = args[0];
+      d.levelBeforeLock = d.isLocked !== true;
+    },
     getDescFromId: function (id) { return descOf(id); },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
@@ -206,6 +219,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     // The Guard of Whiterun and Guard of Riften roles (#2551).
     __thornswoodOffices: function (pid) {
@@ -281,23 +295,20 @@ yes('P2 and a claim on the locked jail building turns no cell', !lockedHere(CELL
 
 open(GUARD_W, CELL);
 const explicitlyLocked = word(GUARD_W, '/lock', [hex(CELL)]);
-yes('P6 the guard locks the cell on the server, for everyone: "' + explicitlyLocked.mine + '"',
+yes('P6 the guard locks the cell on the server, for everyone, and the chat says nothing: "' + explicitlyLocked.mine + '"',
     W.cellLocked(CELL) && lockedHere(CELL) &&
-    explicitlyLocked.mine === 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.');
+    !explicitlyLocked.mine);
 yes('P7 and it is no latch: a cell shuts people in', doors[idOf(CELL)].lockLatch === undefined);
 yes('P8 /stuck in the jail now stays put for the prisoner, and not for the guard',
     W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun && W.lockedJailHere(GUARD_W.a, GUARD_W.pid) === null);
 r = word(GUARD_W, '/unlock', [hex(CELL)]);
-yes('U1 the guard unlocks the cell: "' + r.mine + '"', r.mine === 'You unlock the cell. It opens for anybody now.' &&
+yes('U1 the guard unlocks the cell: "' + r.mine + '"', !r.mine &&
     W.cellLocked(CELL) === false && !lockedHere(CELL));
 yes('U3 the line says Lock now', lineOf(GUARD_W).x === 'lock');
 r = word(GUARD_W, '/lock', [hex(CELL)]);
 yes('L1 the guard locks it again: "' + r.mine + '"',
-    /^You lock the cell, for everyone\./.test(r.mine) && W.cellLocked(CELL) === true && lockedHere(CELL));
-yes('L4 the people at the door hear it, and somebody across the city does not',
-    (r.by[PRISONER.pid] || []).join(' ') === 'The cell door is locked.' &&
-    (r.by[GUARD_R.pid] || []).join(' ') === 'The cell door is locked.' && !r.by[FAR.pid] &&
-    (r.by[GUARD_W.pid] || []).length === 1);
+    !r.mine && W.cellLocked(CELL) === true && lockedHere(CELL));
+yes('L4 and nobody\'s chat says it, the people at the door included', Object.keys(r.by).length === 0);
 yes('L5 the server log says which guard of which hold turned which cell', S.logged.some(function (l) {
   return l.indexOf('law: a guard of whiterun (Hrongar, profile 101) locked cell door ' + CELL + ' in Dragonsreach Dungeon') >= 0;
 }));
@@ -310,7 +321,7 @@ ln = lineOf(GUARD_W);
 yes('L7 a guard looking at a locked cell from outside it gets the cell on the lock key',
     !!ln && ln.x === 'unlock' && ln.n === 'the cell' && ln.d[0] === CELL);
 r = word(GUARD_W, '/unlock', [hex(CELL)]);
-yes('L8 and unlocks it from there', !lockedHere(CELL) && /You unlock the cell/.test(r.mine));
+yes('L8 and unlocks it from there', !lockedHere(CELL) && !r.mine);
 word(GUARD_W, '/lock', [hex(CELL)]);
 
 // A pick opens it for everybody (the engine's), and /stuck sees that.
@@ -331,15 +342,15 @@ yes('S1 after a restart the cell is still locked and the guards are still guards
 const saved = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
 yes('S2 the register on disk is the one cell a guard turned and who holds the offices, and the old guards and seat are gone (#2551)',
     saved.cells[CELL] === true && Object.keys(saved.cells).length === 1 && !saved.guards && !saved.jarls &&
-    Object.keys(saved).join() === 'cells,held,cellTimes,cellBy,cellIn' && saved.cellTimes[CELL]===clock.t && saved.held['guard:whiterun']['p:101'].pid === 101);
+    Object.keys(saved).join() === 'cells,held,cellBy,cellIn' && saved.held['guard:whiterun']['p:101'].pid === 101);
 S.refs[idOf(CELL)]={worldOrCellDesc:DUNGEON,pos:[100,100,0]};
 let officeLock=word(GUARD_W,'/jailoffice',['unlock',hex(CELL)]);
 yes('office lock control allows a nearby own-hold guard without opening the door first',officeLock.handled===true&&!W.cellLocked(CELL));
 S.refs[GUARD_W.a].pos=[10000,10000,0];
 yes('the same menu refuses a far guard',/Too far/.test(word(GUARD_W,'/jailoffice',['lock',hex(CELL)]).mine)&&!W.cellLocked(CELL));
 /*
-  THE JAIL LEDGER on the Office page: who locked a cell, how long ago, and who
-  is in it. The door stands square to the world, so the cell is behind it, away
+  THE JAIL LEDGER on the Office page: who locked a cell and who is in it. A
+  lock has no time on it. The door stands square to the world, so the cell is behind it, away
   from the guard who locks it: here the guard stands south of it and Lucan north.
 */
 const doorAt = idOf(CELL);
@@ -353,10 +364,10 @@ const ledger = function () {
   return W.officeView(GUARD_W.a, GUARD_W.pid).jails[0].cells.filter(function (c) { return c.id === hex(CELL); })[0];
 };
 word(GUARD_W, '/jailoffice', ['lock', hex(CELL)]);
-clock.t += 5 * 60000;
+clock.t += 90 * 86400000;
 let cell = ledger();
-yes('J1 the ledger says who locked it, when, and how far off the guard is (' + JSON.stringify(cell) + ')',
-    cell.locked && cell.by === GUARD_W.name && cell.lockedAt === clock.t - 5 * 60000 && cell.metres === 1 && cell.canLock);
+yes('J1 the ledger says who locked it and how far off the guard is, and no time (' + JSON.stringify(cell) + ')',
+    cell.locked && cell.by === GUARD_W.name && !Object.keys(cell).some(function (k) { return /At$|time/i.test(k); }) && cell.metres === 1 && cell.canLock);
 yes('J2 and who is behind the door, not who stands in front of it', cell.in.join() === PRISONER.name);
 S.refs[PRISONER.a].pos = [120, 5000, 0];
 yes('J3 somebody who got out is not in it', ledger().in.length === 0);
@@ -366,9 +377,67 @@ S = boot();
 W = S.W;
 S.refs[GUARD_W.a].pos = [100, 20, 0];
 S.online.splice(S.online.indexOf(PRISONER.a), 1);
-yes('J5 and the ledger is the same after a restart', ledger().by === GUARD_W.name && ledger().in.join() === PRISONER.name);
+yes('J5 and the ledger is the same after a restart, ninety days on (Patrick, 28 Dec: a lock stays until somebody opens it)', W.cellLocked(CELL) && ledger().locked && ledger().by === GUARD_W.name && ledger().in.join() === PRISONER.name);
 word(GUARD_W, '/jailoffice', ['unlock', hex(CELL)]);
-yes('J6 an open cell names nobody', !ledger().locked && ledger().by === '' && ledger().in.length === 0 && ledger().lockedAt === 0);
+yes('J6 an open cell names nobody', !ledger().locked && ledger().by === '' && ledger().in.length === 0);
+// ------------------------------------------------ the loose grates (#10363)
+const GRATES = { 'a577d:Skyrim.esm': 'a7618:Skyrim.esm', '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' };
+yes('G1 each grate and its gate are doors of one jail', Object.keys(GRATES).every(function (d) {
+  return JAIL_DOOR[d] && JAIL_DOOR[d] === JAIL_DOOR[GRATES[d]];
+}));
+const GRATE = 'a577d:Skyrim.esm', GATE = GRATES[GRATE];
+// Where the plugins place them: the gate faces along X, the grate behind it.
+doors[idOf(GATE)] = { worldOrCellDesc: DUNGEON, pos: [412, -512, -120], angle: [0, 0, 90], isLocked: false };
+doors[idOf(GRATE)] = { worldOrCellDesc: DUNGEON, pos: [796, -516, -252], angle: [0, 0, 90], isLocked: false };
+S.refs[GUARD_W.a].pos = [340, -512, -200];
+S.refs[PRISONER.a].pos = [760, -516, -240];
+S.online.push(PRISONER.a);
+const both = function (on) { return lockedHere(GATE) === on && lockedHere(GRATE) === on; };
+const row = function (d) {
+  return W.officeView(GUARD_W.a, GUARD_W.pid).jails[0].cells.filter(function (c) { return c.id === hex(d); })[0];
+};
+open(GUARD_W, GATE);
+r = word(GUARD_W, '/lock', [hex(GATE)]);
+yes('G2 locking the gate locks the grate with it: "' + r.mine + '"', both(true) && !r.mine);
+yes('G3 both are Apprentice locks, set before they were locked (#10364)', [GATE, GRATE].every(function (d) {
+  return doors[idOf(d)].level === 25 && doors[idOf(d)].levelBeforeLock;
+}));
+yes('G4 the Office lists the cell once, by its gate, with who is in it, somebody at the grate too',
+    row(GATE).locked && row(GATE).in.join() === PRISONER.name && !row(GRATE));
+yes('G5 /stuck stays put in it', W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun);
+doors[idOf(GRATE)].isLocked = false;   // picked, from inside
+yes('G6 the grate picked open, the cell is not locked any more', !row(GATE).locked && lockedHere(GATE) &&
+    W.lockedJailHere(PRISONER.a, PRISONER.pid) === null);
+open(GUARD_W, GRATE);
+yes('G7 at the open grate the lock key says Lock', lineOf(GUARD_W).x === 'lock' && lineOf(GUARD_W).n === 'the cell');
+word(GUARD_W, '/lock', [hex(GRATE)]);
+yes('G8 and locks the whole cell again, kept by its gate', both(true) && row(GATE).locked && row(GATE).in.join() === PRISONER.name);
+word(GUARD_W, '/unlock', [hex(GRATE)]);
+yes('G9 unlocking at the grate unlocks the gate too', both(false) && !row(GATE).locked);
+word(GUARD_W, '/jailoffice', ['lock', hex(GATE)]);
+yes('G10 the Office locks both', both(true));
+word(GUARD_W, '/jailoffice', ['unlock', hex(GATE)]);
+yes('G11 and unlocks both', both(false));
+const kept = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
+yes('G12 the register names the cell by its gate alone', GATE in kept.cells && !(GRATE in kept.cells));
+
+// ------------------ the cells locked while their door stood open (#10717)
+word(GUARD_W, '/jailoffice', ['lock', hex(GATE)]);
+doors[idOf(CELL2)].isLocked = false;
+const turned = [];
+[GATE, GRATE, CELL2].forEach(function (d) {
+  let shut = doors[idOf(d)].isLocked;
+  doors[idOf(d)].isOpen = true;
+  Object.defineProperty(doors[idOf(d)], 'isLocked', {
+    get: function () { return shut; }, set: function (on) { turned.push(d + ' ' + on); shut = on; }
+  });
+});
+doors[idOf(GRATE)].isOpen = false;
+inDir(function () { W.shutCellsOnce(); });
+yes('K1 a cell kept as open and locked is locked again, and no other door is turned (' + turned.join(', ') + ')',
+    turned.join() === GATE + ' true');
+inDir(function () { W.shutCellsOnce(); });
+yes('K2 the step runs once', turned.length === 1 && W.steps().shutCells > 0);
 yes('S3 property.json was not touched by any of it', !JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).guards);
 
 done();

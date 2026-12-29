@@ -85,7 +85,10 @@ function build() {
     // build got there first, that one is used and this one is dropped.
     fs.mkdirSync(path.dirname(root), { recursive: true });
     const work = root + '.building-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+    // -p:EnableSourceControlManagerQueries=false: no question to git about the
+    // checkout the project sits in (#5292, tests\Launcher-Csc.ps1 says why).
     const r = cp.spawnSync(dotnet, ['build', PROJ, '-c', 'Release', '-nologo', '-v', 'q', '--disable-build-servers',
+      '-p:EnableSourceControlManagerQueries=false',
       '-o', path.join(work, 'out'), '-p:VoiceDriverObj=' + path.join(work, 'obj') + path.sep],
     { encoding: 'utf8', env: Object.assign({}, process.env, { DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' }) });
     if (r.status !== 0 || !fs.existsSync(path.join(work, 'out', 'VoiceDriver.dll'))) {
@@ -109,6 +112,7 @@ function start(opts) {
   const args = [b.dll, '--clock', opts.clock || 'real', '--wire', opts.wire || 'ws', '--log', log];
   if (opts.jitter !== undefined) { args.push('--jitter', String(opts.jitter)); }
   if (opts.tone !== undefined) { args.push('--tone', String(opts.tone)); }
+  if (opts.words !== undefined) { args.push('--words', String(opts.words)); }
   const child = cp.spawn(b.dotnet, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   let err = '';
   child.stderr.on('data', (d) => { err += d; });
@@ -206,6 +210,33 @@ function siteThatSaysYes() {
   });
 }
 
+/* A STUN server on 127.0.0.1 that answers a Binding request with the address
+   it came from, as RFC 8489 has it (#10572). The voice service lists it as
+   its STUN, so a launcher a harness runs asks for its own address here and
+   never asks stun.l.google.com, which a machine with no way out cannot even
+   name, and which a harness should not depend on anyway. */
+function stunHere() {
+  return new Promise((ok) => {
+    const u = require('dgram').createSocket('udp4');
+    u.on('message', (b, from) => {
+      if (b.length < 20 || b.readUInt16BE(0) !== 0x0001 || b.readUInt32BE(4) !== 0x2112A442) { return; }
+      const a = Buffer.alloc(12);
+      a.writeUInt16BE(0x0020, 0);   // XOR-MAPPED-ADDRESS
+      a.writeUInt16BE(8, 2);
+      a.writeUInt8(0x01, 5);        // IPv4
+      a.writeUInt16BE(from.port ^ 0x2112, 6);
+      const ip = from.address.split('.').map(Number);
+      for (let i = 0; i < 4; i++) { a.writeUInt8(ip[i] ^ b[4 + i], 8 + i); }
+      const head = Buffer.alloc(20);
+      head.writeUInt16BE(0x0101, 0); // Binding success
+      head.writeUInt16BE(a.length, 2);
+      b.copy(head, 4, 4, 20);        // the magic cookie and the request's transaction id
+      u.send(Buffer.concat([head, a]), from.port, from.address);
+    });
+    u.bind(0, '127.0.0.1', () => { u.unref(); ok({ url: 'stun:127.0.0.1:' + u.address().port, close: () => { try { u.close(); } catch (e) { } } }); });
+  });
+}
+
 async function service(opts) {
   opts = opts || {};
   const server = opts.server || process.env.VOICE || path.join(REPO, 'voice', 'voice-server.js');
@@ -213,6 +244,7 @@ async function service(opts) {
   fs.copyFileSync(server, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(REPO, 'voice', 'headlines.js'), path.join(dir, 'headlines.js'));
   const site = await siteThatSaysYes();
+  const stun = await stunHere();
   let out = '';
   const srv = cp.spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
@@ -220,7 +252,8 @@ async function service(opts) {
       THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: site.url,
-      THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
+      THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
+      THORNSWOOD_STUN_URL: stun.url
     }, opts.env || {})
   });
   srv.stdout.on('data', (d) => { out += d; });
@@ -277,6 +310,7 @@ async function service(opts) {
       clearInterval(feeding);
       return new Promise((ok) => {
         site.server.close();
+        stun.close();
         const rm = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* a file the service still held; the temp folder keeps it */ } ok(); };
         if (srv.exitCode !== null) { rm(); return; }
         srv.once('exit', rm);
@@ -326,7 +360,19 @@ async function room(list) {
     const l = await start({ clock: 'real', wire: 'fake', tone: list[i].tone, name: list[i].name });
     members.push({ l: l, peer: i + 1, n: 0, opts: list[i] });
   }
-  function sayTo(m, msg) { return m.n ? m.l.send({ do: 'say', n: m.n, msg: msg }) : Promise.resolve(); }
+  // Every roster the service sends carries its ICE list. A session keeps
+  // the list it starts with, the public STUN, until a roster hands it one, so
+  // a launcher's first roster here carries this room's STUN on 127.0.0.1
+  // unless the harness names a list itself (#10572). Later rosters go as the
+  // harness says them, so a roster with no list still tests keeping one.
+  const stun = await stunHere();
+  function sayTo(m, msg) {
+    if (msg && msg.t === 'peers') {
+      if (!m.toldIce && !('iceServers' in msg)) { msg = Object.assign({ iceServers: [{ urls: stun.url }] }, msg); }
+      m.toldIce = true;
+    }
+    return m.n ? m.l.send({ do: 'say', n: m.n, msg: msg }) : Promise.resolve();
+  }
   // Set as quit begins. Until then a command to a driver is answered before
   // anything written after it, so one sent here always settles; after it, a
   // candidate passed on to a launcher that has already quit would wait on a
@@ -361,7 +407,7 @@ async function room(list) {
     rows: function () { return members.map((m) => ({ peer: m.peer, profileId: m.opts.profileId, name: m.opts.name || '', mode: m.opts.mode || 'local' })); },
     say: function (i, msg) { return sayTo(members[i], msg); },
     all: function (msg) { return Promise.all(members.map((m) => sayTo(m, msg))); },
-    quit: async function () { closing = true; for (const m of members) { await m.l.quit(); } }
+    quit: async function () { closing = true; for (const m of members) { await m.l.quit(); } stun.close(); }
   };
 }
 

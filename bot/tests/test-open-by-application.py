@@ -100,8 +100,26 @@ for said in ('yes', 'Yes', 'y', 'yep I have read them', 'I accept', 'i agree',
              'Accepted', 'of course', 'ok', 'I do', "I've read and accept them"):
     yes('"%s" reads as accepting the rules' % said, bot.accepted_rules(said))
 for said in ('', '   ', 'no', 'No.', 'n', 'nope', 'not yet', "I don't", 'i do not',
-             "haven't read them", 'dont care', 'maybe later', 'what rules'):
+             "haven't read them", 'dont care', 'maybe later', 'what rules',
+             # A no word that is not first, beside a yes word (#10641).
+             "I haven't read them yet", 'I have not read them', "I've not read them",
+             'I havent yet', 'ok no', 'yes but I have not read the hold rules', 'I didn\u2019t',
+             # "yet" says not yet, after the yes words "i have" and "ye" (#10952).
+             'I have yet to read them', 'yet to read them'):
     yes('"%s" does not' % said, not bot.accepted_rules(said))
+
+# The age question (#166, #10641): a number under 18 and a no word are a no
+# wherever they are, and every age-like answer of 18 and up with no no word
+# is a yes.
+for said in ('yes', 'Yes I am', '27', 'im 34', "I'm 18", '18+', 'over 18', 'yep, 21',
+             'of course', 'born in 2001, so 25', "I'm eighteen", 'im twenty five'):
+    yes('"%s" reads as 18 or over' % said, bot.said_yes(said))
+for said in ('', 'no', 'n', 'nope', 'im 16', "I'm 16", 'my brother is 30, im 16', 'born in 2009',
+             "no, I'm not 18", 'not 18 yet', "I'm not 18 until March", 'no, under 21',
+             'nah 19 next year', 'I am a minor', 'not yet',
+             # An age under 18 in words, and "yet" (#10952).
+             "I'm sixteen", 'im seventeen', 'i am fifteen', 'Thirteen', 'yet to turn eighteen'):
+    yes('"%s" does not' % said, not bot.said_yes(said))
 
 
 # ---------------------------------------------------- 3. the record, run --
@@ -257,7 +275,7 @@ try:
     yes('and is not flagged about the rules', 'accept the rules they said' not in text)
     yes('and is not flagged at all', 'CHECK THIS ONE' not in text)
     yes('the site gets the answer with the ticket, against the Discord id',
-        pushed is not None and len(pushed) == 6 and pushed[4] == 501
+        pushed is not None and len(pushed) == 7 and pushed[4] == 501
         and pushed[5] == {'said': 'Yes, I accept them', 'yes': True})
 
     text, pushed = apply(502, 'Bea', ['yes', 'no'] + rest)

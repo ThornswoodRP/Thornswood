@@ -1016,9 +1016,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The game has closed. minutes is how long it ran; why is "quit" when
-        /// the person closed it and "update" when the launcher closed it for a
-        /// release. Make the body before either the session or characters change.
+        /// The game has closed. minutes is how long it ran. A known Windows
+        /// exception is "crash" even if Crash Logger wrote nothing (#9556).
+        /// Keep "update" for releases and "quit" for other exits.
+        /// Make the body before either the session or characters change.
         /// </summary>
         public static string SessionEndBody(int profileId, double minutes, string why)
         {
@@ -1027,7 +1028,7 @@ namespace Thornswood
             if (session.Length == 0) session = Guid.NewGuid().ToString("N");
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
-            string reason = why == "update" ? "update" : "quit";
+            string reason = why == "update" || why == "crash" ? why : "quit";
             return Head(session, profileId) + PlayedJson() +
                    ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
                    ",\"why\":\"" + reason + "\"}";
@@ -1081,14 +1082,6 @@ namespace Thornswood
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
                     new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id)) },
-                    // The game's outfit checks, every step of each, and what
-                    // a check that failed was waiting for (#7628). Their lines
-                    // are in skyrim-platform.log and the front's log too, but
-                    // those go by their tail, and in a session of half an
-                    // hour the login is gone from both (#6723). A few
-                    // kilobytes, so it goes third, ahead of every log a set
-                    // too big for the site would leave out first.
-                    new string[] { "thornswood-outfit.log",      Path.Combine(plat, "thornswood-outfit.log") },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
@@ -1142,13 +1135,18 @@ namespace Thornswood
                 sb.Append(",\"issues\":").Append(IssuesJson());
                 sb.Append(",\"checks\":").Append(ChecksJson());
                 sb.Append(",\"logs\":{");
+                // Send writes UTF-8 and the site limits the bytes it receives.
+                // Count the escaped fields and reserve the two closing braces.
+                int bytes = Encoding.UTF8.GetByteCount(sb.ToString()) + 2;
                 int n = 0;
                 foreach (string one in logs)
                 {
                     // Keep the other logs when this one would exceed the upload limit.
-                    if (sb.Length + one.Length + 3 > LogBodyMax) continue;
+                    int cost = Encoding.UTF8.GetByteCount(one) + (n > 0 ? 1 : 0);
+                    if (bytes + cost > LogBodyMax) continue;
                     if (n > 0) sb.Append(",");
                     sb.Append(one);
+                    bytes += cost;
                     n++;
                 }
                 sb.Append("}}");
@@ -1310,10 +1308,9 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The most one set of logs may come to. The site reads a body of at
-        /// most 1 MB and 64 KB (server.js, /api/play/logs: SLOG_ALL plus
-        /// 64 KB) and drops the connection past that, and it keeps no more
-        /// than 1 MB of logs from a set anyway.
+        /// The launcher's limit for the full JSON request in UTF-8 bytes.
+        /// /api/play/logs in site/lib/serve.js allows another 64 KiB for
+        /// metadata. Beyond that the site rejects the entire set (#9556).
         /// </summary>
         const int LogBodyMax = 1024 * 1024;
 

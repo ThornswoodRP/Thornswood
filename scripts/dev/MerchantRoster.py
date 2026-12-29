@@ -49,6 +49,13 @@ def is_townsperson(source):
                              (source['role'] == 'trader' and source.get('reason') == TOWNSPERSON_KEPT))
 
 
+def as_catalogued(source):
+    """What the catalogue says of a reference, for a refusal to name it."""
+    if not source:
+        return 'the catalogue has nobody at that reference'
+    return 'the catalogue has base %s as %s (%s)' % (source['base'], source['role'], source.get('reason'))
+
+
 def apply_roster(rows, policy):
     if (not isinstance(policy, dict) or set(policy) != {'version', 'worldMode', 'history', 'merchants'} or
             type(policy['version']) is not int or policy['version'] != 1 or policy['worldMode'] != 'existing'):
@@ -71,11 +78,14 @@ def apply_roster(rows, policy):
         source = by_ref.get(reference)
         fits = source and (reference in townspeople or (source['role'] == 'trader' and not is_townsperson(source)))
         if reference in historical or not fits or source['base'] != base:
-            raise ValueError('Historical merchant identity disagrees with source records')
+            raise ValueError('Historical merchant identity disagrees with source records: %s of base %s, %s' % (
+                reference, base, 'named twice in the history' if reference in historical else as_catalogued(source)))
         historical[reference] = base
     census = {row['ref'] for row in rows if row['role'] == 'trader' and not is_townsperson(row)} | townspeople
     if set(historical) != census:
-        raise ValueError('Historical merchant manifest differs from the source trader census')
+        raise ValueError('Historical merchant manifest differs from the source trader census: ' + ', '.join(
+            '%s of base %s sells and is not in the history' % (ref, by_ref[ref]['base'])
+            for ref in sorted(census - set(historical))))
     assignments, coverage = {}, set()
     for merchant in selected:
         if (not isinstance(merchant, dict) or set(merchant) != MERCHANT_FIELDS or
@@ -90,7 +100,8 @@ def apply_roster(rows, policy):
                 merchant['base'] != historical[reference] or source['hold'] != merchant['hold'] or
                 hold not in BOOK_HOLDS or BOOK_HOLDS[hold] != merchant['hold'] or role not in ROLES or
                 (hold, role) in coverage):
-            raise ValueError('Guild role, hold or retained identity disagrees with its source')
+            raise ValueError('Guild role, hold or retained identity disagrees with its source: %s, the %s of %s, %s' % (
+                reference, role, hold, as_catalogued(source)))
         assignments[reference] = role
         coverage.add((hold, role))
     if coverage != {(hold, role) for hold in BOOK_HOLDS for role in ROLES}:

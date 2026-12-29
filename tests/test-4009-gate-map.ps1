@@ -33,8 +33,9 @@
        queue run that failed or is not the queue's; a listing GitHub will
        not give is said and the other read; Affected-Harnesses.js compose
        makes the map from the shares' traces and the map the pick read; and
-       build.yml traces the queue's Windows shares, keeping the map in a job
-       that never fails the run.
+       build.yml traces the queue's Windows shares, and since #8975 its Linux
+       shares with eBPF the same way, keeping the map in a job that never
+       fails the run.
 
   Writes only its scratch folder, in the system's temp folder, and deletes it.
 #>
@@ -357,23 +358,48 @@ Yes '  stops, reads only a share that passed, and keeps the traces, every step c
     $after -match "(?ms)- name: Stop the trace\n        id: stop\n        if: \$\{\{ !cancelled\(\) && steps\.trace\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
     $after -match "(?ms)- name: Read the trace\n        id: read\n        if: \$\{\{ !cancelled\(\) && steps\.gate\.outcome == 'success' && steps\.stop\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
     $after -match "(?ms)if: \$\{\{ !cancelled\(\) && steps\.read\.outcome == 'success' \}\}\n        continue-on-error: true\n.*?name: gate-trace-\$\{\{ matrix\.shard \}\}\n")
-Yes '  the job "map" waits for the shares, runs only when they passed under the trace, and never fails the run' (
-    $mapJobB -match "(?m)^    needs: \[pick, gate\]\n    if: \$\{\{ !cancelled\(\) && needs\.pick\.outputs\.trace == 'true' && needs\.gate\.result == 'success' \}\}$" -and
+# #8975: the Linux shares trace the same way, with eBPF.
+$gateLinuxJob = [regex]::Match($b, '(?ms)^  gate-linux:\n.*?(?=^  \S)').Value
+$lTrace = [regex]::Match($gateLinuxJob, '(?ms)- name: Start the trace[^\n]*\n.*?(?=\n      - name)').Value
+Yes 'a Linux share traces only when the pick says so, with eBPF, checking the trace first, and a trace that fails costs no verdict (#8975)' (
+    $lTrace -match "(?m)^        id: trace\n        if: \$\{\{ needs\.pick\.outputs\.trace == 'true' \}\}\n        continue-on-error: true$" -and
+    $lTrace.Contains('Trace-Gate-Linux.ps1 -Mode selftest') -and $lTrace.IndexOf('-Mode selftest') -lt $lTrace.IndexOf('-Mode start'))
+Yes '  its gate step writes a start log only under a trace that started' ($gateLinuxJob.Contains('TRACE: ${{ steps.trace.outcome }}') -and
+    $gateLinuxJob -match "-Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report \(Join-Path \`$env:RUNNER_TEMP 'gate-report/share\.xml'\) @traced\n")
+$lAfter = $gateLinuxJob.Substring([Math]::Max(0, $gateLinuxJob.IndexOf("        id: gate`n")))
+Yes '  stops, reads only a share that passed, and keeps the traces as the Linux share''s, every step continuing on error' (
+    $lAfter -match "(?ms)- name: Stop the trace\n        id: stop\n        if: \$\{\{ !cancelled\(\) && steps\.trace\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
+    $lAfter -match "(?ms)- name: Read the trace\n        id: read\n        if: \$\{\{ !cancelled\(\) && steps\.gate\.outcome == 'success' && steps\.stop\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
+    $lAfter -match "(?ms)if: \$\{\{ !cancelled\(\) && steps\.read\.outcome == 'success' \}\}\n        continue-on-error: true\n.*?name: gate-trace-linux-\$\{\{ matrix\.shard \}\}\n")
+Yes '  and the job "map" takes every Linux share''s traces too, keeping no map when one kept none' ($mapJobB.Contains('LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}') -and $mapJobB.Contains("Name = 'gate-trace-linux-'"))
+Yes '  the job "map" waits for the Windows and Linux shares, runs only when those that ran passed under the trace, and never fails the run' (
+    $mapJobB -match "(?m)^    needs: \[pick, gate, gate-linux\]\n(    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.pick\.outputs\.trace == 'true' && \(needs\.gate\.result == 'success' \|\| needs\.gate\.result == 'skipped'\) && \(needs\.gate-linux\.result == 'success' \|\| needs\.gate-linux\.result == 'skipped'\) \}\}$" -and
     $mapJobB -match '(?m)^    continue-on-error: true$' -and -not ($mapJobB -match '(?m)\bexit 1\b') -and -not $mapJobB.Contains('github.token'))
 Yes '  joins the shares'' traces and composes them with the map the pick read, kept as gate-map' (
     $mapJobB.Contains('pattern: gate-trace-*') -and $mapJobB.Contains('name: gate-map-base') -and
     $mapJobB.IndexOf('Affected-Harnesses.js join') -gt 0 -and $mapJobB.IndexOf('Affected-Harnesses.js join') -lt $mapJobB.IndexOf('Affected-Harnesses.js compose') -and
     $mapJobB -match "(?ms)if: \$\{\{ steps\.compose\.outputs\.kept == 'true' \}\}\n.*?name: gate-map\n")
 $prw = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo '.github') 'workflows') 'build-pr.yml')).Replace("`r`n", "`n")
-# build-pr.yml's map job is build.yml's with one step first: a queue build
-# whose group the queue let go stops there (#8906). The job still continues
-# on error, so that step's stop never fails the run.
-$mapJobP = [regex]::Match($prw, '(?ms)^  map:\n.*?(?=^  \S)').Value
-$queueStep = [regex]::Match($mapJobP, '(?ms)^      # A group the queue let go stops its build \(#8906, Build-PrWorkflow\.js\)\.\n.*?(?=^      # The traced tree)').Value
-Yes '  and build-pr.yml has the same job, with the step that stops a group the queue let go first' (
-    $queueStep.Contains('- name: The merge queue still holds this group') -and
-    $mapJobP.Replace($queueStep, '') -eq $mapJobB -and
-    $mapJobP -match '(?m)^    continue-on-error: true$')
+# build-pr.yml has the map job's steps in its last job, after the verdict,
+# each under the job's own condition and continuing on error, so the queue's
+# build waits for one runner at its end and not two (Build-PrWorkflow.js).
+$resultJob = [regex]::Match($prw, '(?ms)^  result:\n.*\z').Value
+$stepsOf = { param($text) @([regex]::Matches($text, '(?m)(?:^ {6}#.*\n)*^ {6}- name: .*\n(?:^ {8}.*\n)*') | ForEach-Object { $_.Value }) }
+$bareOf = { param($step) $step -replace '(?m)^ {8}(if|continue-on-error): .*\n', '' }
+$when = "needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped')"
+$wantSteps = @(& $stepsOf $mapJobB)
+$hasSteps = @(& $stepsOf $resultJob)
+$verdictAt = [array]::FindIndex([string[]]$hasSteps, [Predicate[string]] { param($s) $s.Contains('- name: The tree checks, bot harnesses, launcher build and gate passed') })
+$wrong = @(foreach ($s in $wantSteps) {
+    $bare = & $bareOf $s
+    $at = [array]::FindIndex([string[]]$hasSteps, [Predicate[string]] { param($h) (& $bareOf $h) -eq $bare })
+    $own = [regex]::Match($s, '(?m)^ {8}if: \$\{\{ (.+) \}\}$').Groups[1].Value
+    $cond = '        if: ${{ ' + $when + $(if ($own) { ' && ' + $own }) + " }}`n        continue-on-error: true`n"
+    if ($at -le $verdictAt -or -not $hasSteps[$at].Contains($cond)) { ([regex]::Match($s, '- name: (.*)').Groups[1].Value) }
+})
+if ($wrong.Count) { Write-Host ('  not as build.yml has them: ' + ($wrong -join ', ')) }
+Yes ('  and build-pr.yml keeps it in its last job, all ' + $wantSteps.Count + ' steps after the verdict, each on the same condition and costing no verdict') (
+    $wantSteps.Count -eq 6 -and $verdictAt -ge 0 -and -not $wrong.Count -and $prw -notmatch '(?m)^  map:$')
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

@@ -94,7 +94,7 @@ yes('and has one answer for who the hub opens for at all',
     /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
 async function hubAsStaff() {
   const hub = await hubPage({ path: '/hub', me: { member: false, dev: true, admin: false, name: 'Lydia' },
-    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' } }).ready();
+    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin', roadmap: 'admin' } }).ready();
   const tabs = hub.all('a.tab').map((t) => t.textContent.trim()), tiles = hub.all('a.tile').map((t) => t.querySelector('b').textContent.trim());
   yes('staff who are not an admin get Home\'s tiles, for the staff pages and no admin one (' + tiles.join(', ') + ')',
       tiles.length === 2 && tiles.every((t) => /^(Gallery|Live) *staff$/.test(t)));
@@ -104,7 +104,7 @@ async function hubAsStaff() {
       /Signed in as Lydia *staff/.test(hub.text('whoami')) && !!hub.id('out'));
   const admin = await hubPage({ path: '/hub' }).ready();
   yes('an admin\'s pages say which level they are too', ['staff', 'admin'].every((l) =>
-      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 7);
+      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 8);
 }
 yes('nothing in the hub page says admin where the server said staff',
     !/S\.level\[k\] === 'admin' \? '<span/.test(HUB) &&
@@ -186,7 +186,7 @@ function stub() {
     // site asks for with a bot token set.
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
     if (where === '/api/v10/guilds/' + GUILD + '/roles') return ROLES;
-    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000') return MEMBERS;
+    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000&after=0') return MEMBERS;
     return null;
   }
   function fake(a, b, c) {
@@ -540,7 +540,9 @@ const asJson = { 'content-type': 'application/json' };
     r = await liveAsk('dev','give');
     yes('Main policy does not affect the independent Dev legacy route', r.status===200);
     r = await liveAsk('main','heal');
-    yes('explicit progression grant allows the site request, subject to game authority', r.status===200);
+    yes('an explicit progression grant does not open the admin-only heal to a staff role (#11010)', r.status===403);
+    r = await liveAsk('main','look');
+    yes('a staff role keeps its default staff actions beside its saved choices', r.status===200);
     r = await liveAsk('main','give',OWNER_ID);
     yes('Council retains access', r.status===200);
     r = await liveAsk('main','give',TESTER_ID);
@@ -562,10 +564,10 @@ const asJson = { 'content-type': 'application/json' };
     r = await turn('main',snapshot);
     const corrupt = {...snapshot,revision:2,roles:roles.concat([{name:'Playtester',tier:'admin',council:true}])};
     r = await turn('main',corrupt);
-    r = await liveAsk('main','heal');
+    r = await liveAsk('main','look');
     yes('malformed or escalated policy closes access rather than reviving legacy rights', r.status===403);
     r = await turn('main',snapshot);
-    r = await liveAsk('main','heal');
+    r = await liveAsk('main','look');
     yes('a valid authoritative heartbeat restores access', r.status===200);
     r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
     r = await liveAsk('main','heal');
@@ -655,6 +657,11 @@ const asJson = { 'content-type': 'application/json' };
     await wait(1100);
     r=await askLedger('dev',{byProfileId:7004,q:'Iron Ingot',days:7,kind:'sale'});
     yes('item-name search combines with time and category filters',r.status===200 && r.json.rows.length===1 && r.json.rows[0].gold===28);
+    // A theft is a kind of row (#9080), so the game's Trade log can pick it like any other.
+    await pushLedger('dev',29,false,'theft',Date.now(),[{n:'Gold Ring',desc:'0003b9b8:Skyrim.esm',c:1}]);
+    await wait(1100);
+    r=await askLedger('dev',{byProfileId:7004,days:1,kind:'theft'});
+    yes('the game\'s Trade log can pick thefts',r.status===200 && r.json.rows.length===1 && r.json.rows[0].kind==='theft' && r.json.rows[0].gold===29);
     r = await turn('main',{...snapshot,revision:5,overrides:{Loremaster:{trade:true}}});
     r = await askLedger('main',{byProfileId:7002,limit:1});
     yes('Council trade grant allows a lower staff rank, and the page sees more matches',r.status===200 && r.json.rows.length===1 && r.json.more===true);

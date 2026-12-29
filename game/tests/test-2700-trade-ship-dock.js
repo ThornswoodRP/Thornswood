@@ -67,10 +67,15 @@ const ROUTES = {
     { from: 'windhelm', to: 'solitude', minutes: 120 }
   ]
 };
-/* The Trading Company's rule as #2687 has it: mayCharter(who, terms), who { company, staff }. */
-function companyRule(log) {
+/*
+  The Trading Company's rule as #2687 has it: mayCharter(who, terms), who
+  { company, staff }; and freightFor(), the freight on one load in gold
+  (#4627), 0 unless the harness sets one.
+*/
+function companyRule(log, freight) {
   return {
     terms: function () { return { charter: 'company' }; },
+    freightFor: function () { if (freight === 'broken') { throw new Error('terms refused'); } return freight || 0; },
     mayCharter: function (who, terms) {
       if (log) { log.push({ who: who, terms: terms }); }
       if (terms.charter === 'anyone') { return true; }
@@ -219,6 +224,10 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
+      // What social.ts knows (#7476): only yourself, unless the rig makes two friends.
+      __thornswoodSocial: {
+        nameSeenBy: function (viewer, other) { return viewer === other || (opt.friends || []).indexOf(other) >= 0 ? store[other].appearance.name : 'Stranger'; }
+      },
       mp: standInEngine({
         // The engine's pack entry converter (#6245): this fake keeps no load order.
         ...PACK_IDS,
@@ -234,7 +243,7 @@ try {
         makeProperty: function () { }
       })
     };
-    if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
+    if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls, opt.freight); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }
     // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
     if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
@@ -272,6 +281,12 @@ try {
   const w = start(d1, { calls: calls2 });
   yes('W1 E on a port\'s crate opens the dock, never the container', w.press(ACT.a, CRATE.solitude) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'dock' && w.view(ACT.a).port.key === 'solitude');
+  yes('W1b who a load can be for is named as the charterer knows them: Stranger, until they are friends (#7476)',
+      JSON.stringify(w.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Stranger","Stranger"]');
+  const wFriend = start(server('friends', text), { friends: [ACT.b] });
+  wFriend.press(ACT.a, CRATE.solitude);
+  yes('W1c and a friend by their name, the staff member still Stranger',
+      JSON.stringify(wFriend.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Onund","Stranger"]');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
   w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
@@ -280,6 +295,7 @@ try {
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
   yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
       line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
+  yes('W4b and the loader reads the line as for Stranger, not her name (#7476)', w.view(ACT.a).holds[0].lines[0].forName === 'Stranger');
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
   w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);
@@ -292,7 +308,7 @@ try {
   w.say(ACT.b, '/ship sail ship-1 windhelm');
   yes('W7 without the Trading Company\'s charter nobody sails, and is told why', /Only those the Trading Company charters/.test(w.view(ACT.b).note) && !w.disk().cargo.holds['ship-1'].sailing);
   yes('W8 and sees what is aboard, who it is for only where it concerns them, and no pack to load', w.view(ACT.b).holds[0].lines.length === 2 &&
-      w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
+      w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[0].byName === 'Stranger' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
       w.view(ACT.b).pack.length === 0 && JSON.stringify(w.pack(ACT.b)) === bBefore);
 
   for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 1 ' + ACT.a.toString(16)); }
@@ -374,6 +390,17 @@ try {
   w3.press(ACT.a, CRATE.solitude);
   w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + ACT.b.toString(16));
   yes('W27 with no Trading Company rule running nobody loads, the pack untouched', /not running/.test(w3.view(ACT.a).note) && count(w3.pack(ACT.a), IRON) === 40);
+
+  // A pack of more stacks than the old list held (#10884): every one is
+  // offered to load, the last as much as the first.
+  const wm = start(server('many-stacks', text));
+  const many = [];
+  for (let i = 0; i < 250; i++) { many.push({ baseId: 0x10000 + i, count: 1 }); }
+  wm.store[ACT.a].inventory.entries = many.concat([{ baseId: GOLD, count: 5 }]);
+  wm.press(ACT.a, CRATE.solitude);
+  const offered = wm.view(ACT.a).pack || [];
+  yes('W27b a pack of 250 stacks offers all 250 to load, the last one too (' + offered.length + ') (#10884)',
+      offered.length === 250 && offered.some(function (p) { return p.base === '100f9%3ASkyrim.esm'; }));
 
   // A restart after the ship was due.
   const r9 = T.adoptRoutes(T.openRegister(null), ROUTES);
@@ -488,9 +515,8 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /ship is a word, and not one a player is told to type', WORDS.indexOf('/ship') >= 0 && !!PW && PW[1].indexOf("'/ship'") < 0);
   yes('R3 the word reaches the dock', /if \(word === '\/ship'\) \{[\s\S]{0,400}shipsApi\.command\(parts, actorId, profileId(?:,\s*cmd)?\)/.test(gm));
-  const skills = require('../../tests/fixtures/esc-menu').source();
-  yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /ships: function \(wrap\) \{ wrap\.appendChild\(officeShips\(\)\); \}/.test(skills) &&
-      /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
+  // Staff's Ports and routes page and its buttons: test-esc-staff-look-browser.js.
+  yes('R4 the server tells staff\'s menu whether the ships are on', /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
   yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) &&
       /'ship:closed'\) \{ T\.claimFocus\('ship', false\)/.test(front));
@@ -500,6 +526,43 @@ try {
   const unpConfirm = wx.ts.command(['/ship', 'confirm', 'abc'], ACT.staff, PID[ACT.staff], { proven: false });
   const unpAdd = wx.ts.command(['/ship', 'add', 'windhelm'], ACT.staff, PID[ACT.staff], { proven: false });
   yes('R6 draft, confirm and add are refused when unproven', unpDraft === unprovenMsg && unpConfirm === unprovenMsg && unpAdd === unprovenMsg);
+
+  // ================================================================== F
+  // #4627, Patrick, 22 Dec 2026: freight on a load from the loader, and on a
+  // sail from the charterer once for each load aboard. The gold leaves the
+  // server: it is in no pack, hold or register afterwards.
+  let rf = T.adoptRoutes(T.openRegister(null), ROUTES);
+  rf.ships.open(rf.state, 'ship-1', 'solitude');
+  const wf = start(server('freight', T.saveRegister(rf)), { freight: 7 });
+  wf.press(ACT.a, CRATE.solitude);
+  yes('F1 the dock says what the freight is, on a load and on each route', wf.view(ACT.a).freight === 7 && wf.view(ACT.a).holds[0].sail.every(function (r) { return r.freight === 0; }));
+  wf.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
+  yes('F2 a load takes the freight from the loader in the same pack write, and says so (' + wf.view(ACT.a).note + ')',
+      count(wf.pack(ACT.a), IRON) === 30 && count(wf.pack(ACT.a), GOLD) === 93 && wf.disk().cargo.holds['ship-1'].lines['1'].aboard === 10 &&
+      /The freight was 7 gold/.test(wf.view(ACT.a).note));
+  wf.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 5 ' + ACT.a.toString(16));
+  yes('F3 the route\'s freight is the freight for each load aboard', wf.view(ACT.a).holds[0].sail[0].freight === 14 && count(wf.pack(ACT.a), GOLD) === 86);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 13; } });
+  wf.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F4 a charterer without the freight for every load aboard does not sail, and keeps every coin (' + wf.view(ACT.a).note + ')',
+      /The freight is 14 gold, and you do not carry that much/.test(wf.view(ACT.a).note) && !wf.disk().cargo.holds['ship-1'].sailing && count(wf.pack(ACT.a), GOLD) === 13);
+  const salt5 = count(wf.pack(ACT.a), SALT);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 6; } });
+  wf.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 1 ' + ACT.a.toString(16));
+  yes('F5 a load without the freight takes nothing (' + wf.view(ACT.a).note + ')', /The freight is 7 gold/.test(wf.view(ACT.a).note) &&
+      count(wf.pack(ACT.a), SALT) === salt5 && count(wf.pack(ACT.a), GOLD) === 6 && Object.keys(wf.disk().cargo.holds['ship-1'].lines).length === 2);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 20; } });
+  wf.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F6 with it, the ship sails once the pack is saved without 14 gold, and the charterer is told (' + wf.view(ACT.a).note + ')',
+      !!wf.disk().cargo.holds['ship-1'].sailing && wf.disk().cargo.holds['ship-1'].sailing.to === 'windhelm' && count(wf.pack(ACT.a), GOLD) === 6 &&
+      /The freight was 14 gold for 2 load\(s\) aboard/.test(wf.view(ACT.a).note));
+  const wb = start(server('freight-broken', T.saveRegister(rf)), { freight: 'broken' });
+  wb.press(ACT.a, CRATE.solitude);
+  const packB = JSON.stringify(wb.pack(ACT.a));
+  wb.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
+  wb.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F7 terms the server cannot read stop loading and sailing, said why, and take nothing',
+      /freight could not be read/.test(wb.view(ACT.a).note) && JSON.stringify(wb.pack(ACT.a)) === packB && !wb.disk().cargo.holds['ship-1'].sailing);
 
   // ================================================================== U
   const u = spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-TradeCargoGamemode.js'), '--check'], { encoding: 'utf8' });

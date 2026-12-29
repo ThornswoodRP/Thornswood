@@ -339,6 +339,68 @@ $w.engineRuns = @([pscustomobject]@{ id = 93; status = 'completed'; conclusion =
 $s = Step $w
 Yes 'red: the newest record of the head ended red, which is said and never started again' ($s.Step -eq 'red' -and $s.Run -eq 93)
 
+# ---- 3b. a merge that can cure a red pin (#10179) -----------------------------
+$PinHead = '6666666666666666666666666666666666666666'
+$Base = '7777777777777777777777777777777777777777'
+$M1 = '8888888888888888888888888888888888888888'
+$M2 = '9999999999999999999999999999999999999999'
+function New-Red {
+    return @{
+        prs = @([pscustomobject]@{ number = 42 }); mergeable = $true; asked = (New-Object System.Collections.Generic.List[string])
+        check = [pscustomobject]@{ id = 500; name = 'Build check result'; status = 'completed'; conclusion = 'failure'; details_url = 'https://github.com/ThornswoodRP/Thornswood/actions/runs/600/job/500' }
+        jobs = @([pscustomobject]@{ id = 501; name = 'Gate harnesses (2 of 4, what the change reaches)'; conclusion = 'failure' }, [pscustomobject]@{ id = 502; name = 'Gate harnesses (1 of 4, what the change reaches)'; conclusion = 'success' }, [pscustomobject]@{ id = 500; name = 'Build check result'; conclusion = 'failure' })
+        notes = @([pscustomobject]@{ path = 'tests/test-temp-folder.ps1'; annotation_level = 'failure' }, [pscustomobject]@{ path = '.github'; annotation_level = 'failure' }, [pscustomobject]@{ path = 'tests/test-other.ps1'; annotation_level = 'warning' })
+        queue = @{ $Base = 610; $M1 = 611; $M2 = 612 }; ran = @{ 610 = @('tests/test-a.js'); 611 = @('tests/test-a.js'); 612 = @('tests/test-temp-folder.ps1', 'tests/test-a.js') }; files = @{}
+    }
+}
+function Cure($w, [string[]]$commits = @($M1, $M2)) {
+    $get = {
+        param([string]$path)
+        $w.asked.Add($path)
+        if ($path -eq 'repos/ThornswoodRP/Thornswood/pulls?state=open&head=ThornswoodRP%3Aengine-pin%2Fnext') { return , @($w.prs) }
+        if ($path -eq 'repos/ThornswoodRP/Thornswood/pulls/42') { return [pscustomobject]@{ number = 42; mergeable = $w.mergeable } }
+        if ($path -eq 'repos/ThornswoodRP/Thornswood/branches/engine-pin%2Fnext') { return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $PinHead; parents = @([pscustomobject]@{ sha = $Base }) } } }
+        if ($path -like "repos/ThornswoodRP/Thornswood/commits/$PinHead/check-runs*") { return [pscustomobject]@{ check_runs = @($w.check | Where-Object { $_ }) } }
+        if ($path -like 'repos/ThornswoodRP/Thornswood/actions/runs/600/jobs*') { return [pscustomobject]@{ jobs = @($w.jobs) } }
+        if ($path -like 'repos/ThornswoodRP/Thornswood/check-runs/501/annotations*') { return , @($w.notes) }
+        if ($path -match '/actions/workflows/build-pr\.yml/runs\?event=merge_group&status=success&head_sha=([0-9a-f]{40})$') {
+            $sha = $Matches[1]
+            return [pscustomobject]@{ workflow_runs = @(if ($w.queue[$sha]) { [pscustomobject]@{ id = $w.queue[$sha]; head_sha = $sha } }) }
+        }
+        if ($path -match '^repos/ThornswoodRP/Thornswood/commits/([0-9a-f]{40})$') { return [pscustomobject]@{ files = @($w.files[$Matches[1]] | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ filename = $_ } }) } }
+        throw "the stand-in has no answer for $path"
+    }.GetNewClosure()
+    $ran = { param([long]$run) return $w.ran[[int]$run] }.GetNewClosure()
+    return (Get-EnginePinCure $commits $get $ran)
+}
+$w = New-Red; $c = Cure $w
+Yes 'cured: a merge whose queue build passed the harness the pin is red on starts a look, and says which (#10179)' ($c.Wake -and $c.Why -match 'test-temp-folder' -and $c.Why -match '999999999999')
+Yes '  a merge that did not run it starts none' (-not (Cure (New-Red) @($M1)).Wake)
+Yes '  nor does a push with no commit to ask about' (-not (Cure (New-Red) @()).Wake)
+$w = New-Red; $w.check.conclusion = 'success'; $c = Cure $w
+Yes '  a green pin is left alone, without reading a build' (-not $c.Wake -and @($w.asked | Where-Object { $_ -match '/actions/' }).Count -eq 0)
+$w = New-Red; $w.check.status = 'in_progress'; $w.check.conclusion = $null
+Yes '  a pin whose check still runs is left alone' (-not (Cure $w).Wake)
+$w = New-Red; $w.check = $null
+Yes '  a pin with no check yet is left alone' (-not (Cure $w).Wake)
+$w = New-Red; $w.prs = @(); $c = Cure $w
+Yes '  no pull request is open from the branch: one read and no look' (-not $c.Wake -and $w.asked.Count -eq 1)
+$w = New-Red; $w.mergeable = $false; $w.check.conclusion = 'success'
+Yes '  a pin that conflicts with main is looked at' ((Cure $w).Wake)
+$w = New-Red; $w.ran[610] = @('tests/test-temp-folder.ps1')
+Yes '  the main it was made on passed the harness: the pin is at fault, and a merge that only ran it starts none' (-not (Cure $w).Wake)
+$w.files[$M2] = @('tests/test-temp-folder.ps1')
+Yes '    but one that changes the harness itself does' ((Cure $w).Wake)
+$w = New-Red; $w.notes = @([pscustomobject]@{ path = '.github'; annotation_level = 'failure' }); $c = Cure $w
+Yes '  red on no harness: main passes what every queue build runs, so no look' (-not $c.Wake -and $c.Why -match 'no gate harness')
+$w = New-Red; $w.queue.Remove($M2)
+Yes '  a commit with no queue build says nothing' (-not (Cure $w).Wake)
+$rep = Join-Path ([IO.Path]::GetTempPath()) ('test-5148-report-' + [Guid]::NewGuid().ToString('N').Substring(0, 10) + '.xml')
+try {
+    [IO.File]::WriteAllText($rep, '<testsuites name="harnesses"><testsuite name="test-temp-folder.ps1"><testcase name="a"/><testcase name="b"><skipped/></testcase></testsuite><testsuite name="launcher/tests/test-b.ps1"><testcase name="a"/></testsuite><testsuite name="test-c.ps1"><testcase name="a"><skipped/></testcase></testsuite><testsuite name="test-d.ps1"><testcase name="a"/><testcase name="b"><failure>x</failure></testcase></testsuite></testsuites>')
+    Yes '  a gate report gives the harnesses that passed by path, without one that only skipped or failed' ((@(Read-EnginePinReport $rep) -join '|') -ceq 'tests/test-temp-folder.ps1|launcher/tests/test-b.ps1')
+} finally { Remove-Item -LiteralPath $rep -Force -ErrorAction SilentlyContinue }
+
 # ---- 4. the notes -------------------------------------------------------------
 $fake = {
     param([string]$path)
@@ -373,16 +435,16 @@ Yes 'the release note is the fork pull requests'' own lines, and one with no lin
 $script:body81 = "Refs Thornswood #1649.`n`nRelease note: none"
 $n = Get-EnginePinNotes $P $H $fake
 Yes '  a fork pull request that says none adds nothing and is not named' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up." -and @($n.NoNote).Count -eq 0)
-$script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake."
+$script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake.`n`nNews area: Combat"
 $n = Get-EnginePinNotes $P $H $fake
 # #8338: the pin is one pull request with one note, in the shape every note
 # has: one title and "- " lines. A second note's headline is a title, never
 # one of the lines (#8158 at bcd68cd had two titles as "- " lines).
-Yes '  #8338: two notes make one, the first headline over every note''s own lines, no second title' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: two notes make one of every note''s own lines, titled by their area and with no headline among them; one about something else names it' ($n.ReleaseNote -eq "Changes to combat`n- The screen stays dark until the picture is up.`n- [Combat] A worn piece is never drunk by mistake." -and $n.NewsArea -eq 'Other')
 Yes '  #8338: and the pin''s note passes the rules every pull request''s note is held to' (@([Thornswood.ReleaseNotes.PrNote]::Problems("Release note: " + $n.ReleaseNote)).Count -eq 0 -and [Thornswood.ReleaseNotes.PrNote]::Read("Release note: " + $n.ReleaseNote).Text -eq $n.ReleaseNote)
 $script:body81 = "Release note: The screen stays dark`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake."
 $n = Get-EnginePinNotes $P $H $fake
-Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "Changes to the game`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
 
 # #8338: a test task ends where done-on-merge.yml and bot/pr_tasks.py end it
 # (#8127): at the pull request's own lines, and after a blank line at any line
@@ -572,6 +634,7 @@ if ($parseErrors.Count -eq 0 -and $emit.Count -eq 5) {
         $formatted -match '(?m)^No test task for #6255: nobody would notice this fix\.$' -and $formatted -match '(?m)^More to come on #7100: the server half\.$' -and
         $formatted.IndexOf('Refs #7100') -lt $formatted.IndexOf('No test task for #6255') -and $formatted.IndexOf('More to come on #7100') -lt $formatted.IndexOf('Test task for #3130'))
 }
+Yes '  the pin body names the news area under the note (#10489)' ($pin -match "\`$body\.Add\('News area: ' \+ \`$notes\.NewsArea\)")
 Yes '  the pin body writes the joined note, none, or names the fork pull requests with no line' ($pin -match "'Release note: ' \+ \`$nl\[0\]" -and $pin -match "'Release note: none'" -and $pin -match 'carry no "Release note:" line')
 Yes '  a heading ends the last Test task before the ticked parts, so the Test tasks check does not read them as steps' ($pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -gt $pin.IndexOf('foreach ($t in $notes.TestTasks)') -and $pin.IndexOf('foreach ($t in $notes.TestTasks)') -gt 0 -and $pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -lt $pin.IndexOf("`$body.Add('- [x] The live server build"))
 
@@ -588,12 +651,71 @@ $eng0 = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine.yml'))
 Yes '  engine.yml starts a look when a record run on main ends (plan part 8)' ($eng0 -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
 $asideWf = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine-pin-aside.yml')).Replace("`r`n", "`n")
 $aside = (@($asideWf -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
-Yes '  a pull request that moves engine/skymp closed or dequeued starts a filtered wake (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed, dequeued\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n(?!    )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
+Yes '  a pull request that moves engine/skymp closed or dequeued starts a filtered wake (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed, dequeued\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n  delete:\n(?! )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
 Yes '    the wake reads own-repo closes of another pull request and open dequeues of the rolling pin' (
     $aside.Contains('github.event.pull_request.head.repo.full_name == github.repository') -and
     $aside.Contains("github.event.action == 'closed' && github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next'") -and
     $aside.Contains("github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next'"))
-Yes '    it checks out and runs nothing from the pull request, and its token may only start a workflow' ($aside -notmatch 'actions/checkout|github\.event\.pull_request\.(head\.sha|title|body)' -and $aside -match '(?m)^permissions: \{\}$' -and $aside -match '(?m)^    permissions:\n      actions: write\n(?!      )')
+Yes '    it checks out and runs nothing from the pull request, and its token may only read pull requests and start a workflow' ($aside -notmatch 'actions/checkout|github\.event\.pull_request\.(head\.sha|title|body)' -and $aside -match '(?m)^permissions: \{\}$' -and $aside -match '(?m)^    permissions:\n      actions: write\n      pull-requests: read\n(?!      )')
+# #8796: GitHub holds the dequeued run for approval when the queue itself drops
+# the pin, so the queue's branch being deleted wakes it too. The step is run
+# here as the file has it, with a stand-in for gh that writes down each call.
+Yes '    a branch of main''s merge queue being deleted wakes it too, and its name reaches the script through the environment alone (#8796)' (
+    $aside.Contains("github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'gh-readonly-queue/main/pr-')") -and
+    $aside.Contains("QUEUE_BRANCH: `${{ github.event_name == 'delete' && github.event.ref || '' }}") -and
+    ($aside -split '(?m)^        run: \|\n')[-1] -notmatch '\$\{\{')
+$wakeStep = (@(($aside -split '(?m)^        run: \|\n')[-1] -split "`n") | ForEach-Object { $_ -replace '^ {10}', '' }) -join "`n"
+$wakeDir = Join-Path ([IO.Path]::GetTempPath()) ('test-8796-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
+$null = New-Item -ItemType Directory -Path $wakeDir
+try {
+    $wakeFile = Join-Path $wakeDir 'wake.ps1'
+    $standIn = @'
+function gh {
+    Write-Host ('GH ' + ($args[0..1] -join ' '))
+    $global:LASTEXITCODE = 0
+    if ($args[0] -eq 'api') {
+        if ($env:WAKE_SAID -eq 'refused') { $global:LASTEXITCODE = 1; return }
+        return $env:WAKE_SAID
+    }
+}
+'@
+    [IO.File]::WriteAllText($wakeFile, $standIn + "`n" + $wakeStep)
+    function Invoke-Wake([string]$branch, [string]$said) {
+        $env:GITHUB_REPOSITORY = 'o/r'; $env:QUEUE_BRANCH = $branch; $env:WAKE_SAID = $said
+        $out = (@(& pwsh -NoProfile -File $wakeFile 2>&1) | ForEach-Object { [string]$_ }) -join "`n"
+        return [pscustomobject]@{ Code = $LASTEXITCODE; Asked = $out.Contains('GH api repos/o/r/pulls/9454'); Woke = $out.Contains('GH workflow run'); Out = $out }
+    }
+    $kept = @{}
+    foreach ($n in 'GITHUB_REPOSITORY', 'QUEUE_BRANCH', 'WAKE_SAID') { $kept[$n] = [Environment]::GetEnvironmentVariable($n) }
+    try {
+        $queueBranch = 'gh-readonly-queue/main/pr-9454-' + ('a' * 40)
+        $w = Invoke-Wake $queueBranch 'open o/r engine-pin/next'
+        Yes '    the queue dropping the open rolling pin starts a look' ($w.Code -eq 0 -and $w.Asked -and $w.Woke)
+        $w = Invoke-Wake $queueBranch 'closed o/r engine-pin/next'
+        Yes '    a pin that merged or was closed starts none' ($w.Code -eq 0 -and $w.Asked -and -not $w.Woke)
+        $w = Invoke-Wake $queueBranch 'open o/r magpie/1-x'
+        Yes '    nor does another pull request the queue let go' ($w.Code -eq 0 -and $w.Asked -and -not $w.Woke)
+        $w = Invoke-Wake $queueBranch 'open x/r engine-pin/next'
+        Yes '    nor a branch of that name in another repository' ($w.Code -eq 0 -and $w.Asked -and -not $w.Woke)
+        $w = Invoke-Wake $queueBranch 'refused'
+        Yes '    a pull request GitHub does not answer for is red, not passed over' ($w.Code -eq 1 -and $w.Asked -and -not $w.Woke)
+        $w = Invoke-Wake 'gh-readonly-queue/main/pr-x' 'open o/r engine-pin/next'
+        Yes '    and so is a queue branch that names no pull request' ($w.Code -eq 1 -and -not $w.Asked -and -not $w.Woke)
+        $w = Invoke-Wake '' ''
+        Yes '    a close or a person''s dequeue starts a look without asking' ($w.Code -eq 0 -and -not $w.Asked -and $w.Woke)
+    } finally {
+        foreach ($n in $kept.Keys) { [Environment]::SetEnvironmentVariable($n, $kept[$n]) }
+    }
+} finally {
+    Remove-Item -LiteralPath $wakeDir -Recurse -Force
+}
+$curedWf = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine-pin-cured.yml')).Replace("`r`n", "`n")
+$cured = (@($curedWf -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
+Yes '  every push to main, and the end of the pin''s own build check, ask whether main cured it (engine-pin-cured.yml, #10179)' (
+    $cured -match '(?m)^on:\n  push:\n    branches: \[main\]\n  workflow_run:\n    workflows: \[''Build check \(pull requests\)''\]\n    types: \[completed\]\n    branches: \[engine-pin/next\]\n(?! )' -and
+    $cured -match 'Get-EnginePinCure ' -and $cured -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
+Yes '    it runs main''s scripts, never the branch''s, and may write nothing but the start of a workflow' (
+    $cured -match '(?m)^          ref: main$' -and @([regex]::Matches($cured, 'actions/checkout@')).Count -eq 1 -and @([regex]::Matches($cured, '(?m)^\s+\S+: write$')).Count -eq 1 -and $cured -match '(?m)^      actions: write$' -and $cured -notmatch 'secrets\.|concurrency:')
 Yes '  one look at a time, never cancelling the one before' ($code -match '(?m)^  group: engine-pin\n  cancel-in-progress: false')
 Yes '  the workflow''s own token reads only' ($code -match '(?m)^permissions:\n  contents: read\n(?!  )')
 Yes '  four jobs, look, open, make and push' ($look -and $open -and $make -and $push)

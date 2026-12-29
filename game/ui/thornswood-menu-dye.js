@@ -14,7 +14,7 @@
   function view() {
     var v = S.character.hairDye || {}, who = S.front, now = v.colours && v.colours.current;
     var made = v.colours && v.colours.made;
-    var head = K.line(now ? K.stat([K.swatch(now.colour), 'Your hair: ' + now.name]) : null,
+    var head = K.line(now ? K.stat([K.swatch(now.colour), 'Your hair: ' + now.name]) : '',
       v.steeping ? K.stat([v.steeping.name + ' steeping \u00b7', K.left(v.steeping.until, 'ready')]) : null,
       null, who ? K.stat('In front of you: ' + who.name) : null);
     var heads = ['Dye', 'Colour', 'Carried', 'Your hair'].concat(who ? who.name : []);
@@ -23,7 +23,7 @@
       var row = [d.name, [K.swatch(d.colour), colour], 'x' + d.count, K.press('Dye my hair', function () {
         K.ask(d.washTo ? 'Wash your hair back to ' + made.name + '?' : 'Dye your hair ' + colour + '?', 'One ' + d.name + ' is used up.', 'Dye my hair', function () { K.net('/hairdye self ' + d.id); });
       })];
-      if (who) row.push(offered === who.id + ' ' + d.id ? el('span', 'dim', 'offered') : K.press('Offer to dye', function () {
+      if (who) row.push(offered === who.id + ' ' + d.id ? el('span', 'dim', 'Offered') : K.press('Offer to dye', function () {
         if (K.net('/hairdye offer ' + who.id + ' ' + d.id)) offered = who.id + ' ' + d.id;
         K.draw(true);
       }));

@@ -13,8 +13,9 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
+ORES = 'game/data/ores.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
-          'game/data/items.json', 'game/data/cut-items.json')
+          'game/data/items.json', 'game/data/cut-items.json', ORES)
 ROLES = ('Smith', 'Carpenter', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 # The guild trader who buys and sells a class's bench work (classWork rows).
 CLASS_TRADER = {'woodcutter': 'Carpenter'}
@@ -43,10 +44,33 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def input_bundle():
-    contents = {name: (ROOT / name).read_bytes() for name in INPUTS}
+def built_from(name):
+    """Where the laid catalogue's own copy of an input is. A build of other
+    inputs leaves this checkout's cut decisions alone (#9974) and puts its own
+    under temp/content-decided (Get-ContentBuild.ps1). The catalogue was made
+    from those, so a check of it reads those: until #10368, a change to the cut
+    list stopped every pull request's tree checks as stale evidence."""
+    own = ROOT / 'temp/content-decided' / name
+    return own if own.is_file() else ROOT / name
+
+
+def input_bundle(where=lambda name: ROOT / name):
+    contents = {name: where(name).read_bytes() for name in INPUTS}
     return ([json.loads(contents[name].decode('utf-8')) for name in INPUTS],
             {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()})
+
+
+def pinned(stored, inputs, hashes):
+    """The inputs and hashes a catalogue is checked by: the ones it was built from.
+
+    A catalogue built before the ore table was an input (#4862) names no hash
+    for it, and was derived as if nothing were mined. It is checked that way,
+    every other input held to its hash as before. The next content build pins
+    the ore table like the rest.
+    """
+    if ORES in stored:
+        return inputs, hashes
+    return [*inputs[:-1], None], {name: digest for name, digest in hashes.items() if name != ORES}
 
 
 def source_hashes_match(stored, current):
@@ -79,11 +103,30 @@ def resources(harvests, hunts, items):
             yield items[key], 'station:' + key
 
 
-def record_of(records, desc, expected=None):
+def mined(ores):
+    """Every ore a seam on the ore table gives at some rank.
+
+    Mining is a public source (#4862): Gold Ore stays in the world when the
+    Immersive Weapons breakdowns that also give it are cut, because a gold
+    seam gives it. None is a catalogue built before the ore table was read.
+    """
+    if ores is None:
+        return set()
+    return {row['ore'] for row in ores.get('ores', {}).values()
+            if any(pair[1] > 0 for pair in row.get('yield', []))}
+
+
+def plugin_of(desc):
+    """The plugin a static item identity names, or ValueError."""
     match = re.fullmatch(r'([0-9a-f]{1,6}):([^:/\\]+\.(?:esm|esp|esl))', desc, re.I) if isinstance(desc, str) else None
     if (not match or not int(match[1], 16) or match[1] != format(int(match[1], 16), 'x') or
             int(match[1], 16) == 15 and match[2].lower() == 'skyrim.esm'):
         raise ValueError('Invalid static item identity or currency: ' + str(desc))
+    return match[2]
+
+
+def record_of(records, desc, expected=None):
+    plugin_of(desc)
     row = records.get(desc)
     if not isinstance(row, dict) or row.get('type') not in ITEM_TYPES:
         raise ValueError('Unresolved item record: ' + desc)
@@ -97,8 +140,27 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def derive(recipes, harvests, hunts, items, cuts, records, rewards=None):
+def cut_rows(cuts, active):
+    """The cut rows of plugins the load order has (#10822).
+
+    game/data/cut-items.json keeps every decision made, also for a plugin the
+    collection has since dropped (records/collection-dropped.json), so the
+    decision is there if the plugin comes back. A row of a plugin the load
+    order does not have names a record nothing can hand out, so it is neither
+    looked up nor excluded. A row of a plugin the order has is held to its
+    record as before.
+    """
+    return [row for row in cuts['items'] if plugin_of(row['id']).lower() in active]
+
+
+def active_of(catalogue):
+    """The plugins a role catalogue was built from, lower case."""
+    return {source['name'].lower() for source in catalogue['loadOrder']}
+
+
+def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None, *, active):
     owned = recipes['recipes']
+    cuts = {**cuts, 'items': cut_rows(cuts, active)}
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
     if set(rows) & cut_references:
@@ -110,6 +172,8 @@ def derive(recipes, harvests, hunts, items, cuts, records, rewards=None):
                           if key not in cut_references and row.get('benchName') in
                           ('CraftingSmelter', 'CraftingTanningRack') and
                           row.get('book') != 'cut' and not row.get('roll'))
+    # A cut breakdown does not take away an ore a seam still gives (#4862).
+    public_outputs.update(mined(ores))
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **owned}
     excluded = set()
     for cut in cuts['items']:
@@ -278,10 +342,11 @@ def generate(inputs, data, input_hashes):
                                         None if own.is_file() else source['sha256'])
         proof.append({'name': name, 'sha256': actual, 'repository': own.is_file()})
         records.update(parsed)
-    recipes, harvests, hunts, items, cuts = inputs
+    recipes, harvests, hunts, items, cuts, _ = inputs
     needed = {item for item, _ in resources(harvests, hunts, items)}
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **recipes['recipes']}
-    needed.update(row['id'] for row in cuts['items'] if row['id'] not in recipe_index)
+    active = {source['name'].lower() for source in order}
+    needed.update(row['id'] for row in cut_rows(cuts, active) if row['id'] not in recipe_index)
     for row in recipes['recipes'].values():
         if public(row):
             needed.add(row['out'])
@@ -290,7 +355,7 @@ def generate(inputs, data, input_hashes):
                   row['type'] == 'SLGM' and row['edid'].lower() in SOUL_GEMS)
     needed.update(GUILD_REWARDS)
     selected = {item: records[item] for item in sorted(needed) if item in records}
-    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS))
+    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS), active=active)
     return {'version': 1, 'active': False, 'builtBy': 'scripts/dev/Build-MerchantRoleTables.py',
             'sources': input_hashes, 'loadOrder': proof, 'guildRewards': rewards_of(GUILD_REWARDS),
             'records': selected, 'tables': tables, 'evidence': evidence,
@@ -352,13 +417,15 @@ def main():
     parser.add_argument('--check', action='store_true', help='Validate committed data without reading installed files')
     parser.add_argument('--data', type=Path, default=Path('C:/Thornswood/Game/Data'))
     args = parser.parse_args()
-    inputs, input_hashes = input_bundle()
+    inputs, input_hashes = input_bundle(built_from) if args.check else input_bundle()
     if args.check:
         payload = load(OUT)
-        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], input_hashes):
+        data, hashes = pinned(payload.get('sources', {}), inputs, input_hashes)
+        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], hashes):
             raise ValueError('Role-table source evidence is stale')
         validate_provenance(payload)
-        tables, evidence = derive(*inputs, payload['records'], built_rewards(payload))
+        active = active_of(payload)
+        tables, evidence = derive(*data, payload['records'], built_rewards(payload), active=active)
         if tables != payload['tables'] or evidence != payload['evidence']:
             raise ValueError('Role tables differ from their measured sources')
         if payload['counts'] != {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}:

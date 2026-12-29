@@ -22,11 +22,16 @@ It does two jobs with the same code:
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
   waiting behind it (#5190). The update check waits until no environment is
-  part way through one, so a restart never cuts an apply short.
+  part way through one, so a restart never cuts an apply short. A stop of
+  the service before a swap has touched anything ends that Deployment there,
+  and the next start says error on it. From then on the stop waits until the
+  new files run or the old ones are back, and the Deployment has its answer
+  (#10700).
 
 ## Contents
 
 - [What this first slice does, and what it does not](#what-this-first-slice-does-and-what-it-does-not)
+- [A changed plugin](#a-changed-plugin)
 - [After a dev Deployment](#after-a-dev-deployment)
 - [Deploying a Release by its tag, and rolling back](#deploying-a-release-by-its-tag-and-rolling-back)
 - [How a change reaches dev](#how-a-change-reaches-dev)
@@ -54,10 +59,10 @@ build** (the engine).
 | --- | --- |
 | Dev gamemode | Applied by the agent: a merge that changes `game/gamemode.js` makes a signed Release and a Deployment, and the agent reloads the dev server's gamemode with nobody dropped. The gate's `Deploy-Release` verb puts in any such Release by its tag. |
 | Dev engine (the server build) | Applied by the agent (#5219): every Release carries the server build its commit records, and when dev runs another one the agent stops dev, swaps in the build and the gamemode together and starts it under a hold. So a merged engine pin reaches dev with no Publish-Server and no Deploy-DevGamemode. See "A new server build" below. |
-| Dev plugins and load order | Moved by the agent after a dev Deployment (#5180): when the Deployment's commit changed what the order is made from since the agent last moved it (`records/collection.json`, `records/collection-plugins.json`, `records/collection-dropped.json` or `records/load-order.json`, what the box's content build reads its order from, #6209; our own plugins, Thornswood-Content.esp and Thornswood-Last.esp, are the Release's and go in with it, #6175), the agent asks the gate for `Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows -At <the Deployment's commit>`, the tested move a person runs with Box-Run, which sends nothing of the gamemode (#6166). See "After a dev Deployment" below. Settings flags (`-RequirePass`, `-Npcs` and the like) stay a person's Deploy-DevGamemode run. |
-| Server load order | Applied with every server Deployment (#6209): the order is the plugin list of the Release's own NPC catalogue (`NPC_POPULATION_DATA.json` in its tables), which the gamemode holds the server's `loadOrder` to name for name, or starts no NPC runtime. When the server loads another, the new order goes into `server-settings.json` in the same stop, swap and start as the Release's plugins, and the bot pass runs on that order first. A plugin the order adds is taken at the bytes the Release commit's `records/collection-plugins.json` names (read from GitHub at that commit), from the server's `plugins` folder when it is there already and otherwise from the box's store of that revision (`C:\Thornswood-Deploys\collection\<slug>-<revision>`, which `Deploy-DevGamemode -LoadOrder -FromRecord` fills). A plugin the server loads that the order leaves out goes only when the Release commit's `records/collection-dropped.json` names it, with why its forms can go, for the revision that commit's `records/collection-plugins.json` is (the rule the gate's `Deploy-DevGamemode -LoadOrder -FromRecord` and `Deploy-Server` hold to), or when it is one the build the server runs added since this Release, by the two commits' own records: the way back to an older Release (#10059). An order that leaves out any other, or adds one that is neither on the server nor in the store at the record's bytes, stops the Deployment before anything is touched. Until 27 Nov 2026 every drop stopped it, so revision 13's first Release, without McmRecorder.esp, could reach neither server. A plugin dropped that way is also written into the settings' `forgetPlugins`, the engine's word that its forms can go, so a save that still names one of them loads without it; without that, main's server stopped at its first start on build-1.3.136 (27 Nov 2026) on a saved head part named 827:McmRecorder.esp, and the agent put the previous build back. The names stay in `forgetPlugins`, and one the order loads again leaves it. Before this, on 15 Nov 2026, build-1.3.72's catalogue named collection revision 8's 107 plugins while dev ran revision 7's 106, and the bot pass refused it at merchants. |
+| Changes to installed plugins | Dev and Main check plugins already in the load order against the Release commit's `records/collection-plugins.json` and `records/creation-plugins.json` (#9605, #10491). See "A changed plugin" below. Settings flags (`-RequirePass`, `-Npcs` and the like) stay a person's Deploy-DevGamemode run. |
+| Server load order | Applied with every server Deployment (#6209): the order is the plugin list of the Release's own NPC catalogue (`NPC_POPULATION_DATA.json` in its tables), which the gamemode holds the server's `loadOrder` to name for name, or starts no NPC runtime. When the server loads another, the new order goes into `server-settings.json` in the same stop, swap and start as the Release's plugins, and the bot pass runs on that order first. A plugin the order adds is taken at the bytes the Release commit's `records/collection-plugins.json` names (read from GitHub at that commit), from the server's `plugins` folder when it is there already and otherwise from the box's store of that revision (`C:\Thornswood-Deploys\collection\<slug>-<revision>`, which the box's content build of that revision fills, before a Release of it exists). A plugin the server loads that the order leaves out goes only when the Release commit's `records/collection-dropped.json` names it, with why its forms can go, for the revision that commit's `records/collection-plugins.json` is (the rule the gate's `Deploy-DevGamemode -LoadOrder -FromRecord` and `Deploy-Server` hold to), or when it is one the build the server runs added since this Release, by the two commits' own records: the way back to an older Release (#10059). An order that leaves out any other, or adds one that is neither on the server nor in the store at the record's bytes, stops the Deployment before anything is touched. Until 27 Nov 2026 every drop stopped it, so revision 13's first Release, without McmRecorder.esp, could reach neither server. A plugin dropped that way is also written into the settings' `forgetPlugins`, the engine's word that its forms can go, so a save that still names one of them loads without it; without that, main's server stopped at its first start on build-1.3.136 (27 Nov 2026) on a saved head part named 827:McmRecorder.esp, and the agent put the previous build back. The names stay in `forgetPlugins`, and one the order loads again leaves it. Before this, on 15 Nov 2026, build-1.3.72's catalogue named collection revision 8's 107 plugins while dev ran revision 7's 106, and the bot pass refused it at merchants. |
 | Server plugins | Applied with every server Deployment (#6175): the Release's game files carry `Thornswood-Content.esp` and `Thornswood-Last.recipe` from the box's content build, and when the server's `plugins\Thornswood-Content.esp` or `plugins\Thornswood-Last.esp` is not that Release's, the agent puts in the Release's content plugin and the Last plugin it makes from the Release's recipe, out of the server's other plugins, the plugins the same Release's load order adds (#10056) and the string tables of `C:\Thornswood-GameData` (the launcher's own `LastPlugin.cs`, compiled in), by a stop, swap and start that keeps the server build when the Release records the one the server runs. A recipe the server's plugins cannot make stops the Deployment before anything is touched. Before this, on 15 Nov 2026, main took build-1.3.69's box-built tables over its committed plugins, and every launcher on it refused Play. |
-| The game's scripts | Applied with every server Deployment (#5035, #8189): the engine reads the game's and the mods' compiled scripts from the folders its `scriptFolders` setting names, and the agent lays `<data>\game-scripts` out from the box's script pack (`papyrus-scripts.zip` in `C:\Thornswood-GameData`, `scripts\mods\New-ScriptPack.py`) on the load order the server runs after the Deployment: one script per name, the archives in the order of the plugins they belong to with a later one winning and the loose files over all of them, the rule of `Audit-PapyrusEvents.py`'s `script_index`. A stamp in the folder names the pack's sha256 and the order, so a Deployment that changes neither leaves it alone; one that changes either puts the new folder in, and the settings naming it, by the same stop, swap and start as the plugins, with the bot pass on it first. No pack on the box stops the Deployment before anything is touched. Before this, the dev server logged 923 "not found in the script storage" lines for 45 of Skyrim's own scripts in the three days to 6 Dec 2026. |
+| The game's scripts | Applied with every server Deployment (#5035, #8189): the engine reads the game's and the mods' compiled scripts from the folders its `scriptFolders` setting names, and the agent lays `<data>\game-scripts` out from the box's script pack in two parts (`scripts\mods\New-ScriptPack.py`, #9908): the game's own, `papyrus-scripts-base.zip` in `C:\Thornswood-GameData`, and that of the collection revision the Release's commit records, `scripts\papyrus-scripts-collection.zip` in the box's store of that revision, made from the revision's own mods when the store is filled (an archive in both is the collection's), on the load order the server runs after the Deployment: one script per name, the archives in the order of the plugins they belong to with a later one winning and the loose files over all of them, the rule of `Audit-PapyrusEvents.py`'s `script_index`. A stamp in the folder names the two parts' sha256 and the order, so a Deployment that changes none of them leaves it alone; one that changes any puts the new folder in, and the settings naming it, by the same stop, swap and start as the plugins, with the bot pass on it first. No base part on the box, or no part in the store of the recorded revision, stops the Deployment before anything is touched, and a record of the commit that cannot be read is an error. Until 23 Dec 2026 the pack was one file a PC made and sent by hand, which no collection change remade, so dev ran the pack of 26 Oct through every revision after it (#10103). Before this, the dev server logged 923 "not found in the script storage" lines for 45 of Skyrim's own scripts in the three days to 6 Dec 2026. |
 | Main | Applied by the agent once `Install-DeployAgent -Main` has run (#5181): the same Release dev ran, after Patrick approves its promotion on GitHub. See "Main" below. |
 | Site, Discord bot | Applied by the agent (#5190, #5187): a merge that changes either makes a Deployment to **Site** or **Discord bot** with the Release's `site.zip` or `discord.zip`, and the agent swaps it in the way Deploy-Docs and Install-Bot -CodeOnly do. See "The site, the Discord bot and voice" below. |
 | Voice | Applied with its server's Deployment: dev voice with dev's (#5187), live voice with main's (#5610). Voice has no Deployment of its own, because the gamemode pushes positions to it, so a promotion puts on live the voice dev ran with that Release. |
@@ -66,8 +71,9 @@ build** (the engine).
 | Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
 | Launcher and game files | Not the agent's job: every Release carries them (the signed launcher, the game files and the Velopack packages of both, #5179), attested, and each launcher takes its channel's from GitHub (#5608); the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
+| Bot pass before a Release is published | A merge's Release that changes a part dev runs is tried the same way while it is still a draft, by a Deployment to **Trial** (#10109). merge-release.yml publishes it only on that Deployment's success. See "Tried before it is published" below. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
-| Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and opens one issue labelled `parity` for each row to review that has no open issue by the same title. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
+| Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and keeps one issue labelled `parity` that lists every row to review: opened when there is none, put right when the rows change, closed when none is left. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
 
 The old way keeps working beside the agent until the agent has proved itself
 on dev. Both take the server folders' turn (#3247), so they never put files
@@ -75,46 +81,44 @@ in at the same time, and the agent's put-back folder has the same shape as
 Deploy-DevGamemode's, so `Deploy-DevGamemode.ps1 -PutBack` puts back what
 the agent put in.
 
+## A changed plugin
+
+A collection revision can change a plugin without changing its name, size
+or position in the load order. On Dev and on an approved Main promotion,
+the agent compares the installed collection plugins with the SHA-256 hashes
+recorded at the Release commit. It stages changed files from that revision's
+store. If the store is missing a replacement or its hash differs, the agent
+stops before touching the running server.
+
+On Dev the bot pass runs against the staged plugins. Both servers install
+them with the Release in one restart and restore the previous files if the
+Release fails to load. One of the game's own files, by the Release
+commit's `records/skyrim-files.json`, is in no collection store though the
+record lists it, so it is left, and the log says so. A deploy by tag
+(`Deploy-Release`) takes the same path with the older Release's records and
+its revision's store. So does a draft's trial ("Tried before it is published"):
+its copy of dev gets the changed plugins too, and a store that cannot give one
+fails the trial, so that Release is not published.
+
+Until 27 Dec 2026 a changed plugin went in after the Deployment, by the gate's
+`Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly` (#6166), with no bot
+pass on it.
+
 ## After a dev Deployment
 
-Two steps run through the deploy gate once the service has put a dev
+The parity check runs through the deploy gate once the service has put a dev
 Deployment in. The gate runs main's own scripts with the verbs main's
 `verbs.json` allows, one verb at a time, so the agent can ask for nothing a
 person at Box-Run could not, and a verb already running is waited for by the
-connect (up to 50 minutes) rather than tried again. Only the service takes
-these steps: a deploy by tag can itself be running inside a gate verb, and
-would then wait on itself.
-
-**The load order and plugins.** The agent keeps, in
-`C:\Thornswood-Agent\state\load-order-dev.json`, the commit whose records it
-last moved dev's order to. When the Deployment's commit is another one, it
-asks GitHub to compare the two. When the compare names one of the files the
-order is made from, or GitHub cannot say in full (no record yet, a compare
-over 300 files, a commit GitHub does not know), it runs
-`Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows -At <the
-Deployment's commit>`: the order the box's content build of that commit
-reads (`records/load-order.json`, held to the revision the record
-names, #6209), the same one the Release's catalogue names, so on a Deployment
-the agent has already put in it is the order already in; the
-collection's plugins from the box's store of the revision
-`records/collection-plugins.json` names, each held to its sha256, and a drop
-only where `records/collection-dropped.json` allows it. `-OrderOnly` sends
-no gamemode.js, stamp or tables, none of our own plugins (it neither sends
-Thornswood-Content.esp nor makes Thornswood-Last.esp) and writes no deploy
-record, so the Release's stay as the agent put them in; a moved order is a restart, and an
-order already in stops nothing. The gate runs main as it is then, so `-At`
-holds main's records of the order to the Deployment's: when any file the
-order is made from differs between the two, it says `NOT THIS COMMIT'S
-ORDER`, sends nothing, and the Deployment fails saying the plugins are not
-this Release's. When the move ends with anything but 0, the Deployment fails
-with the gamemode in and says the plugins are not. Either way the record is
-not moved, so the next Deployment moves them. Until #6166 (15 Nov 2026) the
-step ran the whole dev deploy at main's tip, which put main's gamemode and
-the committed tables over the Release's.
+connect rather than tried again. Only the service takes this step: a deploy by
+tag can itself be running inside a gate verb, and would then wait on itself.
 
 **The parity check.** After the status is set, the agent asks the gate for
-`Check-ProdParity`, reads each `REVIEW` row and opens an issue labelled
-`parity` for it, unless an open issue has the same title. The token for this
+`Check-ProdParity`, reads each `REVIEW` row and keeps one open issue labelled
+`parity`, "The box is not as records/prod-parity.json says", listing them. It
+opens it when there is none, puts its list right when the rows changed, and
+closes it with a "Box step output:" comment when no row is left. Until
+23 Dec 2026 each row got an issue of its own, which nothing closed. The token for this
 is minted apart from the service's own, asking only **Issues: write**, so an
 App without it costs only the filing: the log says the rows were not filed
 and the Deployment stays a success. Addresses are taken out of every gate
@@ -166,10 +170,13 @@ promoted or older than main. A deploy by tag asks the App for
    ([New-SignedManifest.ps1](../scripts/release/New-SignedManifest.ps1)),
    makes a catalog over the manifest and signs it with ThornswoodRelease
    ([Sign-OnRunner.ps1](../scripts/release/Sign-OnRunner.ps1)), then
-   publishes the Release `build-<date>.<n>` from a draft (Releases here
-   are immutable once published) and makes a Deployment to the environment
-   **Dev** naming it. A merge that changed none of the parts publishes
-   nothing; the workflow's header says how a change is told.
+   puts every file on a draft Release `build-1.3.<n>` and has the agent try
+   that draft on a copy of dev
+   ([Tried before it is published](#tried-before-it-is-published)). Only
+   then does it publish the draft (Releases here are immutable once
+   published) and make a Deployment to the environment **Dev** naming it. A
+   merge that changed none of the parts publishes nothing; the workflow's
+   header says how a change is told.
 3. Within a minute the agent sees the Deployment, marks it in progress, and
    downloads `manifest.json` and `manifest.cat`. The catalog has to pass
    `launcher\app\Signature.cs`, the same check every installed launcher
@@ -197,7 +204,8 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and dev needs `Deploy-DevGamemode.ps1 -PutBack`.
+   **error**, and the agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
@@ -283,6 +291,14 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    does any fork file the new record does not list, so the folder holds one
    build. The `gamemode-tables` folder, when the Release carries it, goes
    aside and in whole, and step 6 waits for its tree id as well.
+   When the new order puts a plugin into `forgetPlugins` for the first time
+   and its row in `records/collection-dropped.json` has `becomes` (an item
+   of that plugin for an item of one kept, #9569), the saves are swapped
+   here, with the server stopped and the new settings in: the gate's
+   `Swap-ForgottenForms` rewrites every such item in the world and the
+   gamemode's registers, count for count. A swap that stops is a failed
+   start, so the old files go back (step 7). That is a one-time step for
+   revision 7's Glacier Water, and it goes once Dev and Main have run it.
 6. The start, then both ports from the box (UDP, and the resources port
    taking a connection) within 170 seconds (ServerReadyWait.ps1's wait),
    then `server.log` saying the new gamemode's git blob loaded, then the
@@ -290,8 +306,9 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and dev
-   needs `Publish-Server -PutBack`.
+   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
+   agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
@@ -304,6 +321,36 @@ When several Deployments are waiting, only the newest is applied, and the
 older ones are marked inactive. The newest is the state dev should be in, and
 putting in the ones before it first would only put in what is about to be
 replaced.
+
+### A swap that did not end
+
+Before a reload or a server build swap moves its first file on dev, the agent
+writes `.agent-swap.json` in the server's folder: each file and folder it is
+about to replace, whether it was there before, and which `.prev-<stamp>`
+holds the old one. It removes that note once the server answers on one whole
+set of files, the new one or the old one. A note still there means a put-back
+that failed or an agent that ended part way (#9605).
+
+The agent finishes from it as it starts, and before the next Release is
+tried or goes in: the server stopped, every old file back in its place, and
+the old server started and asked the same way. The folder itself says how far
+the swap got, so this can be cut short and run again. While it cannot be
+finished, the next Deployment says **error** and why, and nothing goes in. A
+`.prev-` or `.undone-` folder with a later stamp means somebody put files in
+by hand since, and then the note is dropped and those files stay.
+
+The one-time swap of items in the saves (step 5) is the gate's run and goes
+on when the agent ends, so the note also says that it was asked for, until
+the gate has answered. With no answer, nothing is put back and the server
+stays stopped, the watchdog held back for up to two hours, until the gate's
+own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
+never began. When the record does not say, the next Deployment says so.
+If it never will, because the gate itself ended during the run, a put-back by
+hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
+way out: the agent then drops the note and leaves those files as they are.
+
+The live server gets no note: finishing restarts the server, and there that
+is Patrick's to say.
 
 ## The bot pass before each dev Deployment
 
@@ -336,9 +383,14 @@ a copy of dev that nobody plays on:
 3. It starts the task **Thornswood Bot Pass**, which runs
    [Bot-Pass.js](../scripts/bot/Bot-Pass.js) from the same Release. The
    task runs as LOCAL SERVICE, Limited, with a SID of its own and rights in
-   `C:\Thornswood-BotPass` only, at below normal priority, the way the game
-   servers run (ServiceAccount.ps1). The agent never runs node or loads the
-   engine itself; it reads the result the task writes.
+   `C:\Thornswood-BotPass` only, the way the game servers run
+   (ServiceAccount.ps1). It is registered at priority 4, so its disk and
+   memory priority are normal, and Bot-Pass.js lowers its own processor
+   priority to below normal, which the copy and its voice service take on.
+   Until #10762 it was at 7, where Windows holds the disk back too, and a
+   content build beside it could keep the copy's saves past their deadline.
+   The agent never runs node or loads the engine itself; it reads the result
+   the task writes.
 4. Bot-Pass.js starts a copy of the voice service in `run\voice` on the
    copy's voice port (the Release's own `voice-server.js` and
    `headlines.js`, which the bot part carries), with a site of its own on
@@ -369,20 +421,26 @@ a copy of dev that nobody plays on:
    server's lines about its NPCs and traders), **jail** (the bot is a Guard of Falkreath: the copy's door has
    no site, so the pass writes the role into the copy's own
    `private\allowed.json` the way the site's answer lands, and the bot
-   takes the office over the relay as the Office tab does; it goes through
+   takes the office over the relay as Hold it here does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
-   cell's lock, and Unlock, Lock and Unlock again are each answered,
-   written to `private\law.json` and followed by the line at the door),
-   **saved**
-   (the world on disk holds the character by name), **restart**
-   (the copy is stopped and started again and loads again), **loads
+   cell's lock, and Unlock, Lock and Unlock again are each followed by the
+   line at the door, with `private\law.json` saying so once that line is
+   there; Windows refuses to replace a file somebody has open, so it is not
+   read before, #10942), **saved** (the copy is stopped, and the world on
+   disk then holds the character by name), **restart**
+   (the copy is started again and loads again), **loads
    back** (a second bot logs in as the same profile and gets the same
-   character, where it was saved, with no race menu) and **kept** (still
+   character, where it was saved, with no race menu), **kept** (still
    in the jail, the cell door offers it Lock, so the office and the cell as
    the guard left it came back rather than as the game ships it; it walks
    out of the barracks and the stables' door still offers it Unlock, so the
-   claim and its lock came back with the restart). A FAIL at new, face,
-   home or saved ends with what the gamemode's creation said about the bot,
+   claim and its lock came back with the restart) and **towns** (a new
+   character is made for each of the other eight towns, by its door in the
+   creation cellar, and starts there: the engine sends it to that town's
+   start spot and loads the cells around it with their scripts, and
+   `/needs` is answered from there. A server that ends there is named with
+   the town, #10230). A FAIL at new, face,
+   home, saved or towns ends with what the gamemode's creation said about the bot,
    one at claim, keys, jail or kept with the property block's last lines, one
    at stations with the character block's,
    and one at relay with what the gamemode said of the pass and the voice
@@ -420,6 +478,44 @@ a copy of dev that nobody plays on:
    kept as `unnamed`). The newest 30 stay, and of a log past 8 MiB its end.
    `Install-DeployAgent -Status` lists them and `-Status -KeptPass <name>` prints
    one.
+
+### Tried before it is published
+
+Issue #10109. Until 23 Dec 2026 the pass above was the first time any server
+ran with a new Release, and it came once the Release was out: build-1.3.273's
+server ended before its gamemode loaded, dev refused it, and by then the
+Release was published for good and the site and the Discord bot had taken it.
+So a merge's Release is tried first:
+
+- `merge-release.yml` puts the whole signed Release on a draft and makes a
+  Deployment to **Trial** that names it by its tag and the draft's id. A
+  merge that changed only the site or the bot has nothing to try.
+- The agent answers it in dev's own turn, before dev's Deployments. It reads
+  the draft with the token the content build's drafts are put up with, since
+  GitHub shows a draft only to a token that may write Contents, holds it to
+  its signature, manifest and commit as it does any Release, and plays the
+  bot pass above on a copy of dev made for it. Nothing goes in, whatever the
+  pass says. A draft can only be tried: whatever goes on a server is read by
+  its tag, which a draft does not have.
+- On success the workflow makes the tag, publishes that same draft and asks
+  Dev for it. Anything else fails the run with the agent's own words, and the
+  draft is deleted: no tag, no Release, no Deployment to anywhere.
+- A box with no bot pass set up answers a trial with a failure, so with
+  `-NoBotPass` no merge's Release that changes dev goes out.
+
+**A pass is not played twice.** The Deployment to Dev comes a minute or two
+after the trial. The agent makes its copy again, and when that copy is the one
+that passed, file for file by sha256 (the engine, the gamemode and its tables,
+the settings, the data folder, every plugin and archive, and the bot), it
+takes that pass's answer and puts the Release in. When any file is another,
+because dev was changed in between or this is another Release, the log names
+the files that differ and the pass is played. Left out of that comparison are
+the copy's own ports and password, dev's merchant ledger, and what a running
+server writes in its data folder (who is on, for one). What last passed is
+kept in `C:\Thornswood-Agent\state\bot-pass-passed-dev.json`, where the bot
+pass's own task cannot write.
+
+### The bot the pass runs
 
 The bot pass rides in the gamemode Release as a part of its own, `bot`
 (merge-release.yml, `New-SignedManifest.ps1 -BotFiles`), so the bot that
@@ -508,11 +604,19 @@ release runs on GitHub, which has no game data, so it takes them from a
   each file's sha256).
 - A Deployment to **Content** carries `{"content": "<key>", "server": "dev"}`.
   The agent asks the gate for `Build-Content -Server dev`, which builds main
-  as it is, or takes the kept build with the same inputs. It holds the kept
+  as it is, or takes the kept build with the same inputs, the merge queue's
+  included ("A merge the queue holds", below). It holds the kept
   build in `C:\Thornswood-ContentBuilds\<server>\<key>` to its
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
   made again.
+- Uploads get 100 seconds to connect and write the first block. Each
+  completed write gives the next block or the final reply another 100
+  seconds. A moving upload can therefore take longer than 100 seconds.
+  The deployment log names each asset and its size. A stall reports how
+  many bytes the agent wrote, which does not prove GitHub accepted them.
+  A metadata request still has a single 100-second deadline. On timeout
+  the log gives its HTTP method and path without query parameters.
 - When main moved past the Deployment's commit, the build is of main's
   newest, and its draft is named by what was built; the status says so.
 - The newest 16 drafts of each server are kept.
@@ -545,7 +649,8 @@ with `.github/actions/lay-content`, where GitHub's own download step takes
 it, never with the script's own download (#6359). A pull request
 whose content inputs are not that build's leaves out the content checks that
 read an input it changed, since they would hold its new sources to the old
-tables; the merge release runs them.
+tables; the merge queue's run of that pull request runs them over the box's
+build of the merge itself (A merge the queue holds, below).
 
 ### A merge the queue holds
 
@@ -560,6 +665,11 @@ one drops it from the queue.
   queue's `gh-readonly-queue/main/` branches on GitHub. It lays the commit
   out in a worktree of the gate's checkout and runs main's own scripts over
   it, never the commit's.
+- An ask for a commit the queue no longer holds is never sent to the gate.
+  Each pass the agent reads the queue's branches once, when an unanswered
+  queued ask is left, and marks every such ask inactive at once, unbuilt
+  (#10713): answered one a pass, five of them cost five minutes while a
+  release waited.
 - Every tool of the commit, and Make-LastPlugin.py before each one, runs on
   the box as its limited account, never as its administrator: a one-shot
   task as `NT AUTHORITY\LOCAL SERVICE`, limited, with a SID of its own
@@ -575,8 +685,31 @@ one drops it from the queue.
   newest 8 kept. Two merges with the same inputs share one build: the box
   answers the second ask with the build it keeps for that key, whose record
   names the first merge, and the agent holds it to the key alone (#9629).
-  No release takes it: the merge release builds the merge
-  again once it is on main, and it ignores the success of a queued ask.
+  The merge release ignores the success of a queued ask, and never reads
+  this draft.
+- Before putting up the build, the agent checks again that a branch under
+  `gh-readonly-queue/main/` points to the exact merge the queue asked for.
+  The draft targets that merge even when the build came from an earlier one.
+  If the queue let go of the merge, the Deployment ends `inactive` and the
+  box keeps the build. A 403 creating the draft stays in the log. It ends
+  the Deployment in error unless a fresh check confirms the merge left
+  the queue. No other upload error gets that exception (#10693).
+- Once the merge is on main, its release takes that build when the key is the
+  same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
+  build as ever, and `Build-Content -Server dev`, finding none kept for main,
+  copies the queue's finished build of that key to
+  `C:\Thornswood-ContentBuilds\dev\<key>` and builds nothing. Every file is
+  held to the sha256 its `build.json` names, before the copy and after it. A
+  build of another key, one not finished, or one with a file missing or
+  changed is not taken, and main's is built as before. The agent puts it on
+  main's own draft, and the content checks run over it as over any build.
+  Its `build.json` names main's commit as `commit`, the queued merge it was
+  built from as `queuedCommit`, and keeps `queued`, `limited` and the time
+  it was `built`, which is before the merge landed. The gate runs one build
+  at a time, so no queued build is removed while it is copied, and once it is
+  copied the queue's draft and folder can go. The live server's builds and a
+  hotfix's are made as they were. A `-Limited` measurement is not held to a
+  build taken this way, since the limited account made both, and says so.
 - Each queued ask is built, oldest first, since each merge group waits on
   its own commit. The newest ask for main still stands for every older ask
   for main, and takes the place in the line of the oldest of them, so more
@@ -592,9 +725,45 @@ one drops it from the queue.
   draft. It keeps the two files as the artifact
   `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
   no build.
+- Every merge the newest kept build is not of waits for its build, also one
+  that changes no content input itself (#9629): over an older build the
+  gate leaves out each content check that reads an input changed since.
+  Such a merge has its base's key, so its build is its base's: the draft is
+  there, or the ask is answered with the build the box keeps for that key.
+- The merge group's pick lays that artifact over the merge, held to the
+  merge's own content key (`.github/actions/lay-content` with `queued`), and
+  every content check runs over it: the pick adds each one the change does
+  not reach, since git holds nothing the build writes and so shows no change
+  in it (#9629). A `refused.txt`, or no artifact
+  within 50 minutes, fails the pick, so a merge the box built nothing for
+  drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
-  how the limited run is measured on the box.
+  how the limited run is measured on the box. The gate runs it as it runs a
+  station trial (#7624): at its first turn it lets every content build a
+  release or a merge group was waiting for go first, then it runs to its
+  end, and builds asked after that wait behind it (#10833).
+
+### What the gate reads of the asks
+
+The gate lets a content build that a release or a merge group waits for go
+before a trial, so it has to know which asks have no answer and which merges
+the queue holds. It signs in to nothing, and GitHub gives an unsigned box 60
+calls an hour, which a trial that waited its turn used up (#10818). So the
+service, which is signed in, keeps them in
+`C:\Thornswood-Agent\state\content-asks.json`:
+
+- `read`, when the read of GitHub it holds began (UTC), and `everySeconds`,
+  how often it is read (`pollSeconds`), so its reader can tell an old one.
+- `heads`, the commits of the merge groups the queue holds.
+- `asks`, the newest 100 Deployments to Content, newest first, each with its
+  `id`, `task`, `payload` and whether it is `answered`.
+
+A loop of its own reads it, from the service's start, so a long build or a
+deploy never holds it up. When GitHub does not answer, the file stays as it
+was with its own time, and the agent's log says so. The agent is the one that
+answers these asks, and it writes each answer in the file before it asks the
+gate for the build. Only SYSTEM and Administrators may write in that folder.
 
 ### A hotfix's content
 
@@ -619,9 +788,13 @@ SYSTEM, Administrators and the bot's account read. The bot
 the dev server runs in #staff-news, a main release in #updates (#news until
 28 Nov 2026), each by its id. A build only the site or the bot runs is
 neither server's news; its site and bot changes are said in #updates as Main
-Server changes. A post has the notes of every build since the one that server
-ran before, so a build dev refused is in the next dev post, and notes too
-long for a post go with it as a text file. One deployed over a day ago is
+Server changes, one post a day in the evening. A dev post has the notes of
+every build since the one that server ran before, so a build dev refused is in
+the next one, and notes too long for a post go with it as a text file. Main's
+post is the update's one note, the Release `main-news-1.3.<n>` that
+main-news.yml writes once Main runs the build (#10489), and the bot waits for
+it: the number of changes in each area, with every one in the file. What only
+staff can use goes to #staff-news instead. One deployed over a day ago is
 written down without a post. A rollback by tag is not news and leaves none.
 
 ## Restart notices
@@ -688,7 +861,10 @@ byte for byte, held to the same signature.
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
    to **Dev** that ended in success (for a hotfix, one to **Hotfix**, below),
-   then waits in the **Main** environment.
+   then waits in the **Main** environment. One waits at a time: a newer
+   build's promotion cancels the older one unless Patrick has answered it.
+   The issue labelled `notice: main approval` always says which one waits,
+   what it changes and where to approve it.
 3. Patrick approves it on the run ("Review deployments"). A rejection ends
    it and nothing reaches main.
 4. The approved job first puts out main's launcher package, when the
@@ -699,10 +875,11 @@ byte for byte, held to the same signature.
    (the header of promote-main.yml, "MAIN'S LAUNCHER"). Then it makes a
    Deployment to **Main** naming the Release and its run. The agent holds it to that run before anything is touched: the
    Deployment was made by GitHub Actions; the run is `promote-main.yml` on
-   main, started by hand; its wait on Main was approved and not rejected; it
+   main, started by hand, for that same Release; its wait on Main was approved and not rejected; it
    made no Main Deployment before (`state\main-runs.txt`); and dev applied
    that Release. A Deployment made any other way says why it was not
-   applied.
+   applied. GitHub also makes one of its own for the run that waits; it names
+   no Release and no run, and the agent writes nothing on it.
 5. The agent then puts the Release on `C:\Thornswood-Server` the way it does
    on dev: a reload when the live server runs the server build the Release
    records, otherwise a stop, swap and start under a hold. It refuses a
@@ -760,9 +937,10 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   it on the installation. Until then every pass says GitHub gave it no token,
   and nothing is applied. For the parity check's issues it mints a second
   token asking only **Issues: write** (the App holds it), kept apart so the
-  service's own token never carries it. For the content build's draft
-  Releases it mints a third, asking only **Contents: write** (#5191), in
-  the same way.
+  service's own token never carries it. For draft Releases it mints a
+  third, asking only **Contents: write**, in the same way: the content
+  build's, which it puts up (#5191), and a merge's, which it reads to try
+  (#10109).
 - It asks the deploy gate's broker for two verbs after a dev Deployment
   (above), over the pipe the broker lets SYSTEM open. The broker holds each
   line to main's `verbs.json`, as it does a person's.

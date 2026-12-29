@@ -86,9 +86,9 @@ mends to 120% with it.
 | Armour | 5% more of that piece's armour rating |
 | Clothing, robes, cloaks, capes | The higher condition, and no buff |
 
-Below 100%, a worn piece does less (Patrick, 13 December 2026, #8611): a
+Below 100%, a worn piece does less (Patrick, 22 December 2026, #8611): a
 weapon loses damage and armour loses armour rating, evenly, down to a
-quarter less at 0%. From 100% up to just under 120% a piece works as
+maximum loss of 15% at 0%. From 100% up to just under 120% a piece works as
 plain. Clothing, robes, cloaks and capes lose nothing. How fast gear wears
 and when it can break stay as below.
 
@@ -96,12 +96,12 @@ and when it can break stay as below.
 | --- | --- |
 | 120% | 105% |
 | 100% to 119% | 100% |
-| 85% | 96.25% |
-| 50% | 87.5% |
-| 0% | 75% |
+| 85% | 97.75% |
+| 50% | 92.5% |
+| 0% | 85% |
 
 A crude or masterwork piece's 10% less or more is on top of this, so a
-masterwork sword at 50% does 96.25% of a plain sound one. The engine works
+masterwork sword at 50% does 101.75% of a plain sound one. The engine works
 both out from the condition in the piece's name when the hit lands.
 
 ## Wear

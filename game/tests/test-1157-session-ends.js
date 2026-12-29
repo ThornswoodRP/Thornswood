@@ -52,7 +52,8 @@ function capCloses(text) {
   return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
 const chatJs = read('game/ui/thornswood-chat.js');
-const page = read('game/ui/thornswood-select.js');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const page = read('game/ui/thornswood-theme.js') + '\n' + read('game/ui/thornswood-select.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -377,7 +378,7 @@ function game() {
               net: { up: true, created: 0, destroyed: 0, answered: 0 } };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
-    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
+    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', ADDRESS: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 4242, menuAgain: null, relogAt: 5,
     maneuverRows: [], maneuversToPage: function () {},
@@ -395,7 +396,7 @@ function game() {
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Game: {
         getPlayer: function () {
           return { getPositionX: function () { return 0; }, getPositionY: function () { return 0; },
@@ -533,7 +534,7 @@ function pageRun(list) {
   try { vm.runInContext(page, box); } catch (e) { threw = String(e && e.stack || e); }
   const holder = made.filter(function (n) { return n.kids['.ended']; })[0];
   return { threw: threw, sent: sent, ended: holder ? holder.kids['.ended'] : null,
-           cards: made.filter(function (n) { return typeof n.onclick === 'function' && typeof n.onmousedown === 'function'; }) };
+           plays: made.filter(function (n) { return n.className === 'btn2 main' && typeof n.onclick === 'function'; }) };
 }
 
 {
@@ -543,9 +544,9 @@ function pageRun(list) {
   yes('the sentence is over the slots', !!P.ended && P.ended.textContent === SENTENCE && P.ended.style.display === 'block');
   yes('and the page says so to the front log',
       P.sent.some(function (m) { return m[0] === 'thornswood-front' && /^select:ended: /.test(String(m[1])); }));
-  const card = P.cards[0];
-  yes('a character to click is drawn', !!card);
-  if (card) { card.onclick(); }
+  const play = P.plays[0];
+  yes('a character\'s Play button is drawn', !!play);
+  if (play) { play.onclick(); }
   yes('a pick takes the sentence away', !!P.ended && P.ended.style.display === 'none');
   const Q = pageRun({ characters: [{ profileId: 4242, name: 'Bjorn', slot: 1 }], intro: false });
   yes('with no end the page shows no sentence', !Q.threw && (!Q.ended || Q.ended.style.display !== 'block'));

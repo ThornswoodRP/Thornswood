@@ -352,6 +352,13 @@ const TOWN_BY_KEY = (function () {
   return m;
 })();
 
+/*
+  A HELD CITY IS NOT A START (#9722). Patrick, 21 Dec, on q-uprising-starts:
+  while a world event holds a city, its door in the creation cellar is shut
+  and says the city is held, and freeing the city opens it. heldTown
+  (respawn-resolution.ts) answers which event holds a town.
+*/
+
 /** The town list as the panel shows it: key and name, in the table's order. */
 function townsForPanel() {
   const out = [];
@@ -359,7 +366,7 @@ function townsForPanel() {
     const t = PASSAGES[desc];
     // The start spot is what a pick leads to since #2622, and the hold is
     // what the panel shows under the town, the same name the welcome says.
-    if (t && t.start) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
+    if (t && t.start && !heldTown(t.key)) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
   }
   return out;
 }
@@ -487,6 +494,12 @@ function activateInHall(refrId, actorId, baseDesc) {
   const a = mp.get(actorId, 'pos');
   const b = mp.get(refrId, 'pos');
   if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+    // A held city's door stays shut (#9722).
+    const held = heldTown(door.town);
+    if (held) {
+      say(actorId, 'This door is shut: ' + held + '. Pick another door until it is freed.');
+      return true;
+    }
     const state = chargenOf(actorId);
     state.doorTown = door.town;
     state.doorChoice = (state.doorChoice || 0) + 1;
@@ -766,6 +779,13 @@ function arriveAt(actorId, townKey) {
     log('chargen', actorId.toString(16), 'no such town', townKey, '- staying in the hall');
     return false;
   }
+  // The pick may have been made before the city was taken (#9722).
+  const held = heldTown(entry.key);
+  if (held) {
+    log('chargen', actorId.toString(16), entry.key, 'is held by', held, '- staying in the hall');
+    say(actorId, entry.town + ' is held: ' + held + '. Pick another town until it is freed.');
+    return false;
+  }
   /*
     A NEW CHARACTER ARRIVES AT THE TOWN'S START SPOT, NOT IN ITS INN (#2622).
     Djinn, 17 October: inns are the busiest rooms in the game, so a stranger
@@ -970,6 +990,9 @@ globalThis.__thornswoodChargen = {
       log('chargen', actorId.toString(16), 'could not be dressed:', e);
     }
   },
+  // Whether a cell is the room new characters are made in, which nobody may
+  // hold (the property block, nobodysPlace).
+  isHall: function (cell) { return String(cell || '').toLowerCase() === HALL.desc.toLowerCase(); },
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
@@ -979,6 +1002,7 @@ globalThis.__thornswoodChargen = {
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
+  heldBy: heldTown,
   isChoosing: function (actorId) {
     const st = chargenOf(actorId);
     return !!(st && st.stage === 'choosing');
@@ -1412,6 +1436,20 @@ function chargenTick() {
       } catch (e) {
         log('logout', id.toString(16), 'could not clear what the cuffs knew of them:', e);
       }
+      // A dungeon made for one person waits for them a while (dungeon-entry.ts, wentOut).
+      try {
+        const doorOf = globalThis.__thornswoodDungeonEntry;
+        if (doorOf && doorOf.wentOut) { doorOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon door:', e);
+      }
+      // Who left with a one-of-a-kind thing (dungeon-loot.ts, wentOut).
+      try {
+        const lootOf = globalThis.__thornswoodDungeonLoot;
+        if (lootOf && lootOf.wentOut) { lootOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon chests:', e);
+      }
     }
   }
 
@@ -1534,31 +1572,12 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not clear the last picked plant:', e);
       }
 
-      // Their own profession, said back to them as they arrive, which proves
-      // the route from the server to the person's own screen (issue #509).
-      try {
-        const c = globalThis.__thornswoodCharacter;
-        const P = globalThis.__thornswoodProgression;
-        const s = c && c.stateOf ? c.stateOf(actorId) : null;
-        const prof = s && s.prof && P && P.has(P.TABLE.professions, s.prof)
-          ? P.TABLE.professions[s.prof] : null;
-        if (prof) {
-          const line = 'Your profession: ' + prof.name +
-                 (s.half && c.nameOf ? ', ' + c.nameOf(s.half) : '') + '.';
-          notify(actorId, line);
-          say(actorId, line);
-        }
-      } catch (e) {
-        log('login', actorId.toString(16), 'could not say the profession:', e);
-      }
-
-      // A guard is issued their Prisoner's Cuffs as they arrive, and a new
-      // session looks at their pair afresh (#2573, cameIn()).
+      // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
         if (cuffsHere && cuffsHere.cameIn) { cuffsHere.cameIn(actorId); }
       } catch (e) {
-        log('login', actorId.toString(16), 'could not issue the cuffs:', e);
+        log('login', actorId.toString(16), 'could not start the cuffs afresh for them:', e);
       }
 
       /*

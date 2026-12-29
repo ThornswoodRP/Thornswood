@@ -99,22 +99,98 @@
   function disabled(condition) {
     return condition ? ' disabled' : '';
   }
-  var css = `#ts-furniture{position:fixed;inset:0;display:none;z-index:2147483000;color:#d7cbb4;font:16px 'Palatino Linotype',Georgia,serif;pointer-events:none}
-#ts-furniture.on{display:grid;grid-template-rows:auto auto 1fr auto;background:linear-gradient(#0004,transparent 22%,transparent 80%,#0005)}
-#ts-furniture .wood{background:linear-gradient(120deg,#231a10f5,#14120ff0);border:1px solid #856239;box-shadow:0 4px 14px #0007;pointer-events:auto}
-#ts-furniture .top,#ts-furniture .tools,#ts-furniture .foot{display:flex;align-items:center;gap:12px;padding:9px 20px;margin:0 14px}
-#ts-furniture .top{margin-top:14px;min-height:64px}#ts-furniture .top h1{font-size:25px;margin:3px 0;color:#f1e3c0}#ts-furniture .sub,#ts-furniture h2{color:#d7bd86;letter-spacing:.1em;text-transform:uppercase;font-size:13px;margin:0 0 8px}#ts-furniture .sp{flex:1}
-#ts-furniture .tools{margin-top:4px;flex-wrap:wrap}#ts-furniture .work{position:relative;display:grid;grid-template-columns:minmax(205px,23%) minmax(150px,1fr) minmax(240px,25%);gap:8px;margin:5px 14px;min-height:0;pointer-events:none}
-#ts-furniture .side{overflow:auto;padding:13px;min-width:0}#ts-furniture .foot{margin-bottom:14px;font-size:14px;min-height:30px;color:#cdbd9d;flex-wrap:wrap}#ts-furniture .world{position:relative;pointer-events:auto;overflow:hidden;min-height:100px;touch-action:none;cursor:crosshair}
-#ts-furniture .world .cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:29px;color:#ecd39e;text-shadow:0 1px 4px #000;pointer-events:none}#ts-furniture .hint{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;background:#120e0bdb;padding:7px 12px;text-align:center;color:#f0dfb3;border:1px solid #99754b;pointer-events:none}
-#ts-furniture button,#ts-furniture input,#ts-furniture select{font:inherit;color:#e4d5b4;background:#1e1914;border:1px solid #806540;padding:7px 10px;border-radius:3px;box-sizing:border-box}#ts-furniture button{cursor:pointer}#ts-furniture button:hover:not(:disabled),#ts-furniture button.on{background:#705431;color:#fff1cb}#ts-furniture button.main{background:#bd9c5b;color:#1b130b;font-weight:bold}#ts-furniture button.bad{color:#e0a494}#ts-furniture button:disabled{opacity:.45;cursor:default}#ts-furniture input,#ts-furniture select{width:100%;margin:5px 0;min-width:0}#ts-furniture .row{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid #745c394f}#ts-furniture .row .nm{flex:1;min-width:0}#ts-furniture .cat{display:flex;width:100%;text-align:left;align-items:center;gap:7px;margin-bottom:5px}#ts-furniture small,#ts-furniture .dim{color:#b7aa92;font-size:13px}#ts-furniture .cat .nm{flex:1}#ts-furniture .tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px}#ts-furniture .tabs button{font-size:12px;padding:5px 7px}#ts-furniture .xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#ts-furniture .xyz input{padding:6px 4px;font-size:14px}#ts-furniture .wide{display:block;width:100%;margin-top:9px}#ts-furniture .meter{width:65px;height:6px;display:inline-block;border:1px solid #83643f;margin-right:6px}#ts-furniture .meter i{display:block;height:100%;background:#d1ad69}#ts-furniture .near{color:#ecbe70}#ts-furniture .badge{color:#e5c990;border:1px solid #735a32;padding:6px 9px}#ts-furniture .clock{display:block;font-size:13px;color:#c4ac80}#ts-furniture .marker{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;background:#1b130ddc;font-size:13px;max-width:140px;white-space:nowrap}
-#ts-furniture.camera .work{grid-template-columns:1fr}#ts-furniture.camera .side{display:none}#ts-furniture.camera .world{grid-column:1}#ts-furniture.camera .tools{display:none}#ts-furniture .roadworld{pointer-events:none}#ts-furniture .note{color:#e0bd79}
-#ts-furniture .sy{font:22px 'Segoe UI Symbol','Segoe UI',sans-serif;color:#d8b878;width:28px;text-align:center;flex-shrink:0}#ts-furniture .row .sy{font-size:17px;width:22px}#ts-furniture .marker .sy{font-size:14px;width:auto;margin-right:5px}
-#ts-furniture .cat{min-height:52px}#ts-furniture .cat small,#ts-furniture .row small{display:block}#ts-furniture .row.on{background:#d8b8781f}#ts-furniture .row .nm button{all:unset;cursor:pointer;display:block;width:100%}#ts-furniture .row .nm button:focus-visible{outline:2px solid #ecd39e}
-#ts-furniture .full{color:#e0a494}#ts-furniture .div{width:1px;height:22px;background:#806540}#ts-furniture kbd{border:1px solid #806540;border-radius:3px;padding:0 4px;font:600 12px 'Segoe UI',sans-serif;color:#f1e3c0}
-#ts-furniture .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-bottom:12px}#ts-furniture .set{display:flex;gap:6px;align-items:center}
-#ts-furniture .ask{position:fixed;inset:0;display:grid;place-items:center;background:#0009;pointer-events:auto}#ts-furniture .ask>div{width:min(460px,92vw);max-height:80vh;overflow:auto;padding:18px 20px}#ts-furniture .ask h2{font-size:19px;letter-spacing:0;text-transform:none;color:#f1e3c0}#ts-furniture .ask .end{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-#ts-furniture .lay{display:flex;justify-content:space-between;width:100%;text-align:left;margin-top:6px}`;
+  /*
+    The room is in view behind it, so it is boxes at the edges of the screen
+    and no .panel in the middle. The whole of it is laid out in a menu's own
+    pixels and drawn as large as the menus are (thornswood-scale.js); its look
+    is thornswood-theme.js's.
+  */
+  function size(more) {
+    return 'max(12px,calc(var(--size) + ' + more + 'px))';
+  }
+  var css = [
+    '{position:fixed;left:0;top:0;width:var(--sw,100vw);height:var(--sh,100vh);transform:scale(var(--one,1));transform-origin:0 0;box-sizing:border-box;padding:26px;display:none;z-index:2147483000;color:var(--text);font:var(--size)/1.4 var(--font);pointer-events:none}',
+    '.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:34px}',
+    ' .wood{position:relative;box-sizing:border-box;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 10px 34px rgba(0,0,0,.5);pointer-events:auto}',
+    ' .top, .tools, .foot{display:flex;align-items:center;gap:12px;padding:10px 20px}',
+    ' .top{min-height:58px}',
+    ' .top h1{margin:0;color:var(--bright);font:400 ' + size(8) + '/1.25 var(--head)}',
+    ' .sub{color:var(--dim);font-size:' + size(-1) + '}',
+    ' h2{margin:0 0 8px;padding:0 0 6px;border-bottom:1px solid var(--line2);color:var(--acc);font:400 ' + size(2) + '/1.4 var(--head)}',
+    ' .sp{flex:1}',
+    ' .tools{flex-wrap:wrap;border-top:1px solid var(--rowline)}',
+    ' .work{position:relative;display:grid;grid-template-columns:minmax(230px,23%) minmax(150px,1fr) minmax(250px,25%);gap:34px;min-height:0;pointer-events:none}',
+    ' .side{display:flex;min-width:0;min-height:0}',
+    ' .pane{flex:1;min-width:0;overflow:auto;padding:16px}',
+    ' .foot{flex-wrap:wrap;color:var(--dim);font-size:' + size(-1) + '}',
+    ' .world{position:relative;pointer-events:auto;min-height:100px;touch-action:none;cursor:crosshair}',
+    // Where the game looks: the middle of the screen, whatever is open round it.
+    ' .cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:29px;color:#ecd39e;text-shadow:0 1px 4px #000;pointer-events:none}',
+    ' .hint{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:100%;padding:8px 14px;border-radius:var(--round);background:var(--win);color:var(--bright);text-align:center;pointer-events:none}',
+    ' button, input, select{box-sizing:border-box;border-radius:var(--round);font:' + size(-0.5) + '/1.4 var(--font);color:var(--bright)}',
+    ' button{margin:0;padding:5px 12px;border:1px solid var(--btnline);background:var(--btn);cursor:pointer}',
+    ' button:hover:not(:disabled){background:var(--btnover)}',
+    ' button.on, button.main{border-color:var(--mainline);background:linear-gradient(180deg,var(--main1),var(--main2));color:var(--main-ink)}',
+    ' button.main{font-weight:600}',
+    ' button.bad{border-color:var(--badline);background:var(--btnbad);color:var(--bad)}',
+    ' button:disabled{opacity:.5;cursor:default}',
+    ' button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    ' input, select{width:100%;min-width:0;margin:5px 0;padding:5px 9px;border:1px solid var(--line);background:var(--field)}',
+    ' select option{background:var(--field);color:var(--bright)}',
+    ' input::placeholder{color:var(--faint)}',
+    ' label{color:var(--dim)}',
+    ' .row{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--line2)}',
+    ' .row .nm{flex:1;min-width:0}',
+    ' .row .nm button{all:unset;display:block;width:100%;cursor:pointer}',
+    ' .row .nm button:focus-visible{outline:2px solid var(--acc)}',
+    ' .row.on{background:var(--accsoft)}',
+    ' small, .dim{color:var(--dim);font-size:' + size(-1) + '}',
+    ' .cat{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:6px;border-color:var(--tileline);background:var(--tile);text-align:left}',
+    ' .cat.on{border-color:var(--acc);background:var(--lit);color:var(--bright)}',
+    ' .cat .nm{flex:1}',
+    ' .cat small, .row small{display:block}',
+    ' .tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}',
+    ' .tabs button{padding:4px 10px;border-color:transparent;border-radius:999px;background:none;color:var(--dim)}',
+    ' .tabs button.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
+    ' .xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
+    ' .wide{display:block;width:100%;margin-top:9px}',
+    ' .meter{display:inline-block;width:80px;height:6px;margin-right:6px;overflow:hidden;border-radius:9px;background:rgba(127,127,127,.28);vertical-align:middle}',
+    ' .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}',
+    ' .near{color:var(--acc)}',
+    ' .full{color:var(--bad)}',
+    ' .badge{padding:4px 11px;border:1px solid var(--line);border-radius:999px;color:var(--acc)}',
+    ' .note{color:var(--dim)}',
+    '.camera .work{grid-template-columns:1fr}',
+    '.camera .side, #ts-furniture.camera .tools{display:none}',
+    ' .roadworld{pointer-events:none}',
+    ' .sy{flex-shrink:0;width:28px;color:var(--acc);font:22px "Segoe UI Symbol","Segoe UI",sans-serif;text-align:center}',
+    ' .row .sy{width:22px;font-size:17px}',
+    ' .div{width:1px;height:22px;background:var(--line)}',
+    ' kbd{padding:0 5px;border:1px solid var(--btnline);border-radius:4px;background:var(--btn);color:var(--bright);font:600 ' + size(-3) + ' var(--font)}',
+    ' .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-bottom:12px}',
+    ' .set{display:flex;gap:6px;align-items:center}',
+    ' .ask{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--over);pointer-events:auto}',
+    ' .ask>div{width:460px;max-width:calc(100% - 72px);padding:24px 26px;background:var(--bg1)}',
+    ' .ask h2{padding:0;border:0;color:var(--bright);font-size:' + size(4) + '}',
+    ' .ask .list{max-height:calc(var(--sh,100vh) * .6);overflow:auto}',
+    ' .ask .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}',
+    ' .lay{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}',
+    ' ::-webkit-scrollbar{width:10px;height:10px}',
+    ' ::-webkit-scrollbar-track{background:transparent}',
+    ' ::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:6px;background:var(--edge);background-clip:padding-box}'
+  ].map(function (line) {
+    var at = line.indexOf('{');
+    return line.slice(0, at).split(',').map(function (part) {
+      return part.trim().charAt(0) === '#' ? part : '#ts-furniture' + part;
+    }).join(',') + line.slice(at);
+  }).join('\n');
+  // The thorns every menu has, round each of its boxes.
+  function thorns() {
+    if (!window.thornswoodThorns) return;
+    root.querySelectorAll('.wood').forEach(function (box) {
+      window.thornswoodThorns.put(box, { size: 0.4, foot: false });
+    });
+  }
   function build() {
     if (root) return;
     var style = document.createElement('style');
@@ -145,7 +221,7 @@
         ['placed', road ? 'Nearby' : 'Placed'],
       ];
     if (!road) tabs.push(['removed', 'Removed']);
-    if (data.owner) tabs.push(['who', 'Who may place']);
+    if (data.owner) tabs.push(['who', 'Who May Place']);
     if (data.staff) tabs.push(['staff', 'Building']);
     if (
       !tabs.some(function (t) {
@@ -197,7 +273,7 @@
     if (tab === 'selection') {
       inspector =
         '<h2>' +
-        esc(r ? r.name : p ? p.name : 'Nothing chosen') +
+        esc(r ? r.name : p ? p.name : 'Nothing Chosen') +
         '</h2>' +
         (p && !r && p.holds ? '<p class="dim">Holds ' + holding(p.holds) + '</p>' : '') +
         '<div class="xyz">' +
@@ -237,10 +313,10 @@
         '</select></label><button class="wide main" data-act="apply"' +
         disabled(inactive || !r || (!road && (!target || !previewReady)) || (!moving && full)) +
         '>' +
-        (moving ? 'Apply move' : 'Place') +
+        (moving ? 'Apply Move' : 'Place') +
         '</button><button class="wide" data-act="cancel"' +
         disabled(!r) +
-        '>Cancel preview</button>' +
+        '>Cancel Preview</button>' +
         (p && !r
           ? '<button class="wide" data-act="move" data-id="' +
             esc(p.id) +
@@ -255,7 +331,7 @@
     } else if (tab === 'placed') {
       inspector =
         '<h2>' +
-        (road ? 'Bedrolls nearby' : 'Placed') +
+        (road ? 'Bedrolls Nearby' : 'Placed') +
         ' <small>' +
         (road ? all().length : data.here + ' of ' + data.cap) +
         '</small></h2><input data-placed-search aria-label="Find a placed piece" placeholder="Find a piece" value="' +
@@ -310,11 +386,11 @@
         (originalTarget
           ? '<button class="wide bad" data-act="removeoriginal" data-id="' +
             esc(originalTarget) +
-            '">Remove the one you chose</button>'
+            '">Remove the One You Chose</button>'
           : '');
     } else if (tab === 'who') {
       inspector =
-        '<h2>Who may place</h2>' +
+        '<h2>Who May Place</h2>' +
         (Object.keys(data.grants || {})
           .map(function (id) {
             return (
@@ -349,7 +425,7 @@
           : '') +
         '<label>Bedrolls last (hours)<span class="set"><input data-hours aria-label="Bedrolls last, in hours" type="number" min="1" max="720" value="' +
         data.bedrollHours +
-        '"><button data-act="hours">Set</button></span></label><h2>Bedrolls on the road</h2>' +
+        '"><button data-act="hours">Set</button></span></label><h2>Bedrolls on the Road</h2>' +
         ((data.rolls || [])
           .map(function (b) {
             return (
@@ -369,7 +445,7 @@
           .join('') || '<p class="dim">None.</p>');
     }
     var markup =
-      '<header class="wood top"><div><div class="sub">Arrange furniture</div><h1 id="ts-furniture-dialog-title">' +
+      '<div class="wood"><header class="top"><div><div class="sub">Arrange furniture</div><h1 id="ts-furniture-dialog-title">' +
       esc(data.n || 'Bedrolls on the road') +
       '</h1></div><span class="sp"></span><span class="badge">' +
       esc(
@@ -396,11 +472,11 @@
         : '') +
       '<span class="note">' +
       esc(data.busy ? 'Saving pack…' : data.note || data.why || 'All changes saved') +
-      '</span><button data-act="close">Finish editing</button></header><nav class="wood tools"><button data-act="mode" data-id="select" class="' +
+      '</span><button data-act="close">Finish Editing</button></header><nav class="tools"><button data-act="mode" data-id="select" class="' +
       (mode === 'select' ? 'on' : '') +
       '">Select</button><button data-act="mode" data-id="pick" class="' +
       (mode === 'pick' ? 'on' : '') +
-      '">Pick up mode</button><button data-act="move" data-id="' +
+      '">Pick Up Mode</button><button data-act="move" data-id="' +
       esc(selected) +
       '"' +
       disabled(!p || !p.move || inactive) +
@@ -416,9 +492,9 @@
       (data.owner
         ? '<span class="div"></span><button data-act="saving"' +
           disabled(inactive) +
-          '>Save layout</button><button data-act="layouts">Saved layouts</button>'
+          '>Save Layout</button><button data-act="layouts">Saved Layouts</button>'
         : '') +
-      '<span class="sp"></span><button data-act="refresh">Refresh</button></nav><main class="work"><aside class="wood side"><h2>In your pack · ' +
+      '<span class="sp"></span><button data-act="refresh">Refresh</button></nav></div><main class="work"><aside class="wood side"><div class="pane"><h2>In Your Pack · ' +
       total +
       '</h2><input data-search aria-label="Find a piece" placeholder="Find a piece" value="' +
       esc(query) +
@@ -431,9 +507,9 @@
       '</select>' +
       (cat ||
         '<p class="dim">' + (rows.length ? 'Nothing matches.' : 'You carry no furniture.') + '</p>') +
-      '</aside><section class="world ' +
+      '</div></aside><section class="world ' +
       (road ? 'roadworld' : '') +
-      '"><div class="cross">+</div><div class="hint">' +
+      '"><div class="hint">' +
       esc(
         status ||
           (full && r && !moving
@@ -448,7 +524,7 @@
                     ? 'Click the floor, or Place'
                     : 'Choose a piece, or look at one in the room'),
       ) +
-      '</div></section><aside class="wood side"><div class="tabs">' +
+      '</div></section><aside class="wood side"><div class="pane"><div class="tabs">' +
       tabs
         .map(function (t) {
           return (
@@ -464,7 +540,7 @@
         .join('') +
       '</div>' +
       inspector +
-      '</aside></main><footer class="wood foot">' +
+      '</div></aside></main><div class="cross">+</div><footer class="wood foot">' +
       (!road
         ? '<span><kbd>F7</kbd> ' +
           (camera ? 'Back to the catalogue' : 'Camera') +
@@ -472,7 +548,7 @@
         : '<span><kbd>U</kbd> Move · <kbd>X</kbd> Pick up</span>') +
       '<span class="sp"></span>' +
       (!road
-        ? '<button data-act="camera">' + (camera ? 'Open catalogue' : 'Switch to camera') + '</button>'
+        ? '<button data-act="camera">' + (camera ? 'Open Catalogue' : 'Switch to Camera') + '</button>'
         : '') +
       '</footer>' +
       question();
@@ -480,6 +556,7 @@
     var focusOutside=focusBefore && !root.contains(focusBefore);
     if (window.thornswoodDialog) window.thornswoodDialog.patch(root, markup, data.generation || 'road');
     else root.innerHTML=markup;
+    thorns();
     if(focusOutside && document.activeElement!==focusBefore && typeof focusBefore.focus==='function')focusBefore.focus();
     countdown();
   }
@@ -494,7 +571,8 @@
       yes = 'Save';
     } else if (ask.kind === 'layouts') {
       body =
-        (data.layouts || [])
+        '<div class="list">' +
+        ((data.layouts || [])
           .map(function (l) {
             return (
               '<div class="row"><button class="lay' +
@@ -512,8 +590,9 @@
               '">Delete</button></div>'
             );
           })
-          .join('') || '<p class="dim">None saved.</p>';
-      yes = 'Load this layout';
+          .join('') || '<p class="dim">None saved.</p>') +
+        '</div>';
+      yes = 'Load This Layout';
       off = !layout || data.busy;
     } else body = '<p>' + esc(ask.text) + '</p>';
     return (
@@ -660,11 +739,11 @@
         return;
       }
       case 'saving':
-        put({ kind: 'save', title: 'Save layout' });
+        put({ kind: 'save', title: 'Save Layout' });
         return;
       case 'layouts':
         layout = '';
-        put({ kind: 'layouts', title: 'Saved layouts' });
+        put({ kind: 'layouts', title: 'Saved Layouts' });
         return;
       case 'layout':
         layout = id;

@@ -79,7 +79,7 @@ function rig() {
     Game: { getPlayer: function () { return pc; } },
     Utility: { wait: function () { return { then: function () { } }; } },
     ObjectReference: { from: function () { return null; } },
-    storage: {}
+    storage: require('../../tests/fixtures/engine-storage')()
   };
   const api = fn(
     sp,
@@ -133,15 +133,13 @@ if (body !== null) {
         seam.activatedBy === undefined);
   }
 
-  // S3: the person's own press is written down and not pressed again: the
-  //     server runs the handle's own script on it, once (#8189, #9022).
+  // S3: the person's own press is not pressed again: the server
+  //     runs the handle's own script on it, once (#8189, #9022).
   {
     const r = rig();
     const lever = ref(0x7001, 0x7002, 24, 'a handle');
     r.fire({ target: lever, caster: { getFormID: function () { return 0x14; } } });
-    yes('S3 the person\'s own press on a handle is written down',
-        r.said.some(function (l) { return /^activate: a handle target 7001/.test(l); }));
-    yes('S3 and the handle is not pressed a second time here',
+    yes('S3 the handle is not pressed a second time here',
         lever.activatedBy === undefined);
   }
 

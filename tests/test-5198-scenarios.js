@@ -66,6 +66,7 @@ const PART_OF = {
 const NOT_HERE = {
   'body.md': 'not in the server: the page says so',
   'cut-items.md': 'items the last plugin takes out of the game; no server step',
+  'crafting-balance.md': 'how crafted goods are weighed against race, company and faction pieces, a page Write-SystemLists.js fills from the tables; no server step',
   'discord.md': 'the Discord bot (bot/), which has harnesses of its own',
   'people.md': 'the index of the People table; each row is its own system here',
   'station-placement.md': 'where the content plugin stands the stations; no server step',

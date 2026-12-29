@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-3-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -160,6 +160,19 @@ function nameFor(reader, speaker) {
   for as long as it kept sending. So reading stops past OWNS_REPLY_MAX, and
   the whole exchange has OWNS_WAIT_MS from the moment it is asked; either is
   unchecked, like anything else unexpected here.
+
+  The reason says when the deadline was due and when it was given up, both
+  counted from the moment of asking by this service's own clock (#9962). A
+  /token answered at 9.5 s instead of 3 s on a busy machine could not say
+  whether the deadline was wrong or this process was not run in time; a
+  timer given up well after it was due is the second.
+
+  One clock says both, performance.now(), and it alone decides that the time
+  is up; the timer only wakes this to look. node counts a timer in whole
+  milliseconds, so one of 3000 ends up to a millisecond short (499.02 ms was
+  the shortest of 9,000 timers of 500, measured 27 Dec 2026), and beside
+  Date.now() the exchange was given up before it was due. A wake that comes
+  short waits for what is left.
 */
 const OWNS_REPLY_MAX = 64 * 1024;
 const OWNS_WAIT_MS = 3000;
@@ -168,6 +181,8 @@ function owns(ticket, profileId, then) {
   const mod = /^https:/i.test(SITE) ? require('https') : require('http');
 
   const payload = JSON.stringify({ ticket: ticket, profileId: profileId });
+  const asked = performance.now();
+  const due = asked + OWNS_WAIT_MS;
   let done = false;
   let late = null;
   const finish = (v, why) => { if (!done) { done = true; clearTimeout(late); then(v, why || ''); } };
@@ -212,10 +227,14 @@ function owns(ticket, profileId, then) {
     });
   } catch (e) { finish('unchecked', 'could not start the ownership request'); return; }
 
-  late = setTimeout(() => {
-    finish('unchecked', 'ownership request reached its deadline');
+  const look = () => {
+    const now = performance.now();
+    if (now < due) { late = setTimeout(look, due - now); return; }
+    finish('unchecked', 'ownership request reached its deadline (due at ' + OWNS_WAIT_MS +
+                        ' ms, given up at ' + Math.floor(OWNS_WAIT_MS + now - due) + ' ms)');
     req2.destroy();
-  }, OWNS_WAIT_MS);
+  };
+  look();
   req2.on('error', () => finish('unchecked', 'ownership request failed in transit'));
   req2.write(payload);
   req2.end();
@@ -1123,8 +1142,8 @@ function tellMode(me, now) {
     - a voice place on both sides, and a connection that carries voice
       (not a game page whose launcher holds the audio, #1925);
     - each on the other's roster (hears, #5516);
-    - the same cell, within the speaker's mode reach: 7, 30 or 85 metres,
-      the reach captions and the speaking marks use (headlines.captionReach);
+    - the same cell, strictly inside the launcher's audible distance for
+      the speaker's mode. Captions and speaking marks reach farther (#10143);
     - a listener who has not muted the speaker's voice (/voicemute, #4605).
   Nothing goes from a speaker staff have silenced. A listener's launcher
   still sets the level and the direction from the positions, as before; it
@@ -1147,10 +1166,15 @@ const AUDIO_REFILL_MS = 18;
 const audioLimit = limiter(AUDIO_BURST, AUDIO_REFILL_MS);
 const audioCounts = { in: 0, out: 0, silenced: 0, tooFast: 0, bad: 0, backed: 0, nobody: 0 };
 
+// VoiceSession.LevelFor returns zero at Quiet, including the edge itself.
+// test-4665-voice-forward reads the launcher's table and checks both sides.
+const AUDIO_METRES = { whisper: 1.7, local: 6, yell: 30 };
+
 /* The connections a packet from me goes to, now. */
 function audioTargets(me) {
   const pid = Number(me.profileId) || 0;
-  const reach = headlines.captionReach(voiceOf(pid).mode);
+  const mode = voiceOf(pid).mode;
+  const reach = (AUDIO_METRES[mode] || AUDIO_METRES.local) * UNITS_PER_METRE;
   const to = [];
   for (const [, p] of peers) {
     const them = Number(p.profileId) || 0;
@@ -1158,7 +1182,7 @@ function audioTargets(me) {
     if (!hasVoice(p) || p.voice === false) continue;
     if (!hears(p, me) || !hears(me, p)) continue;
     if (voiceBlocked(them, pid)) continue;
-    if (!inSpeech(pid, them, reach)) continue;
+    if (!inSpeech(pid, them, reach, false)) continue;
     to.push(p);
   }
   return to;
@@ -1394,12 +1418,13 @@ const pingTimer = setInterval(() => {
   const tick = performance.now();
   pingLoopLag = Math.max(0, Math.round(tick - pingTickAt - PING_EVERY));
   pingTickAt = tick;
-  const now = Date.now();
+  // Use the same elapsed clock as the socket's receive and close records.
+  // A correction to the system clock says nothing about a peer (#6494).
   for (const s of live) {
-    if (now - s.heard > SILENT_AFTER) {
+    if (tick - s.rxAt > SILENT_AFTER) {
       closedSilent++;
       console.log('[voice] closed a connection that answered nothing for ' +
-                  Math.round((now - s.heard) / 1000) + ' s. It can reconnect.');
+                  Math.round((tick - s.rxAt) / 1000) + ' s. It can reconnect.');
       s.close('silent');
       continue;
     }
@@ -1587,12 +1612,11 @@ class Sock {
     this.latest = null;
     // When the log last said this one is behind. See sendLossy.
     this.saidBehind = 0;
-    // When anything last arrived from the other end: a pong, a message, a
-    // ping of its own. See SILENT_AFTER.
-    this.heard = Date.now();
     // One bounded record at close answers whether heartbeats were written,
     // received, or held behind a queue. Never store endpoints or payloads.
     this.startedAt = performance.now();
+    // Every received chunk resets the silence deadline, including a
+    // control frame or a fragment of a message. See feed and SILENT_AFTER.
     this.rxAt = this.startedAt;
     this.txAt = this.startedAt;
     this.peer = 0;
@@ -1607,10 +1631,7 @@ class Sock {
     live.add(this);
 
     socket.on('drain', () => { this.backed = false; this.flushLatest(); });
-    socket.on('data', (d) => {
-      this.heard = Date.now();
-      this.feed(d);
-    });
+    socket.on('data', (d) => this.feed(d));
     /*
       The other end has shut its side without a close frame: a process
       killed, a tab gone, a raw socket ended. The HTTP server hands the
@@ -2359,13 +2380,13 @@ function actorOf(profileId) {
 
 /* Same cell, then a straight line. The speaker is always inside their own
    reach, so they see the line above their own head. */
-function inSpeech(aPid, bPid, reach) {
+function inSpeech(aPid, bPid, reach, includeEdge = true) {
   if (Number(aPid) && Number(aPid) === Number(bPid)) return true;
   const now = Date.now();
   const a = positions.get(Number(aPid) || 0);
   const b = positions.get(Number(bPid) || 0);
   if (!a || !b || now - a.at > STALE_MS || now - b.at > STALE_MS) return false;
-  return headlines.sameCellWithin(a, b, reach);
+  return headlines.sameCellWithin(a, b, reach, includeEdge);
 }
 
 function snapshot() {
@@ -3085,7 +3106,11 @@ if (TURN_MODE === 'MISCONFIGURED') {
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
-const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
+// THORNSWOOD_STUN_URL names other STUN servers instead, comma separated
+// (#10572): a harness names its own on 127.0.0.1, so a launcher it runs asks
+// no server outside this machine for its address.
+const STUN_URLS = String(process.env.THORNSWOOD_STUN_URL || '').split(',').map((s) => s.trim()).filter(Boolean);
+const STUN = (STUN_URLS.length ? STUN_URLS : ['stun:stun.l.google.com:19302']).map((u) => ({ urls: u }));
 
 function iceServers() {
   const list = STUN.slice();
@@ -3362,13 +3387,42 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll', 'needs'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
           if (to && Number(p.profileId) !== to) continue;
           p.ws.send(out);
         }
+      }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+
+  /*
+    Somebody of a world event speaks (#10494): { actor, name, lines, to }.
+    Patrick, 28 Dec 2026: their talk goes in the text chat and above their
+    head, the way people's does. The gamemode says who is near enough to hear.
+    From 0, as only this service sends, and with an actor, which tells the page
+    it is somebody's line and not a notice. The first line carries what stands
+    above the head (headlines.pieces).
+  */
+  if (req.method === 'POST' && route === '/speak') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 20000, (doc) => {
+      const actor = Number(doc.actor) || 0;
+      const name = headlines.plainLine(doc.name);
+      const lines = (Array.isArray(doc.lines) ? doc.lines : []).map(headlines.plainLine).filter(Boolean);
+      const to = new Set((Array.isArray(doc.to) ? doc.to : []).map(Number));
+      if (!actor || !name || !lines.length) { res.writeHead(400).end('need actor, name and lines'); return; }
+      const at = Date.now();
+      const heads = headlines.pieces(lines);
+      for (const [, p] of peers) {
+        if (!to.has(Number(p.profileId))) continue;
+        lines.forEach((text, n) => p.ws.send({
+          t: 'chat', from: 0, profileId: 0, actor: actor, name: name, text: text, ...(n ? {} : { heads: heads }), at: at
+        }));
       }
       res.writeHead(204).end();
     });

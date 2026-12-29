@@ -317,7 +317,7 @@ function code(s) {
   yes('the same room and somewhere else are told apart',
       other >= 0 && dist > other);
   yes('somebody in another place gets no distance and no arrow',
-      other >= 0 && /elsewhere<\/span><\/span>'\);\s*continue;/.test(strip.slice(other, dist)) &&
+      other >= 0 && /Elsewhere<\/span><\/span>'\);\s*continue;/.test(strip.slice(other, dist)) &&
       !/arrowFor|reads|metres/.test(strip.slice(other, dist).replace(/\/\*[\s\S]*?\*\//g, '')));
   // #4474: and in words, not by colour alone.
   yes('the same room says so in words beside the distance, not only in green',

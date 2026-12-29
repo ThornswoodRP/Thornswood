@@ -75,7 +75,8 @@ const SERVER_CPP = 'skymp5-server/cpp';
 const BOUNTY_NATIVES = ['ModCrimeGold', 'PayCrimeGold', 'PlayerPayCrimeGold', 'SendAssaultAlarm',
   'SendPlayerToJail', 'SendStealAlarm', 'SendTrespassAlarm', 'SetCrimeGold', 'SetCrimeGoldViolent'];
 // Where a native is registered: a script class by AddMethod or AddStatic,
-// which IPapyrusClass.h hands to RegisterFunction, and the gamemode's own.
+// which IPapyrusClass.h hands to RegisterFunction, a script class that calls
+// RegisterFunction itself (registeredDirectly), and the gamemode's own.
 const REGISTERS = ['AddMethod(', 'AddStatic(', 'RegisterFunction('];
 const REGISTER_FILES = {
   helper: 'skymp5-server/cpp/server_guest_lib/script_classes/IPapyrusClass.h',
@@ -369,18 +370,9 @@ function readServer(src) {
   src.read(sending.filter(function (f) { return /\.cpp$/.test(f); }));
   sending.forEach(function (file) {
     if (!/\.cpp$/.test(file)) { return; }
-    const body = stripComments(src.show(file));
-    const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
-    let m;
-    while ((m = re.exec(body)) !== null) {
-      const arg = firstArg(body, m.index + m[0].length);
-      const names = (arg || '').match(/"([A-Za-z]+)"/g) || [];
-      if (names.length) {
-        names.forEach(function (s) { sends.push(s.replace(/"/g, '')); });
-      } else if (!(path.basename(file) === 'PapyrusEventEvent.cpp' && arg === 'form')) {
-        unread.push(path.basename(file) + ' ' + arg);
-      }
-    }
+    const read = papyrusSends(stripComments(src.show(file)), path.basename(file));
+    read.names.forEach(function (n) { sends.push(n); });
+    read.unread.forEach(function (n) { unread.push(n); });
   });
   if (unread.length) {
     throw new Error('a SendPapyrusEvent call sends a name this cannot read: ' + unread.join('; '));
@@ -522,6 +514,76 @@ function readServer(src) {
   };
 }
 
+// The for loops that go over a list of names written out in the loop: the
+// variable each gives its name to, the names, and where its body is.
+function writtenLoops(code, file) {
+  const loops = [];
+  const head = /\bfor\s*\(([^(){};:]*):\s*\{([^{}]*)\}\s*\)\s*\{/g;
+  let m;
+  while ((m = head.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    const body = braceBody(code, open);
+    if (body === null) { throw new Error(file + ': a loop over names does not close'); }
+    // A list with anything in it but written out names is not a list of names.
+    const items = m[2].trim().replace(/,$/, '').split(',').map(function (n) { return /^"([^"\\]+)"$/.exec(n.trim()); });
+    if (items.indexOf(null) >= 0) { continue; }
+    loops.push({
+      variable: m[1].trim().split(/[\s*&]+/).pop(), names: items.map(function (n) { return n[1]; }),
+      from: open, to: open + body.length,
+    });
+  }
+  return loops;
+}
+// The names a variable has at one place in the code: those of the innermost
+// such loop round it that has the variable, or null.
+function namesOf(loops, variable, at) {
+  const from = loops.filter(function (l) { return l.variable === variable && at > l.from && at < l.to; }).pop();
+  return from ? from.names : null;
+}
+
+// The names one C++ file's SendPapyrusEvent calls send an event under, and
+// the calls whose name this cannot read. A name is written out in the call,
+// or it is the variable of a loop over written out names, as WorldState.cpp
+// sends OnInit and OnReset to what it puts back (fork #504). The one call
+// allowed neither is the hand-off to the scripts in PapyrusEventEvent.cpp,
+// which takes the form first and the name second.
+function papyrusSends(code, base) {
+  const names = [], unread = [], loops = writtenLoops(code, base);
+  const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const arg = firstArg(code, m.index + m[0].length);
+    const written = ((arg || '').match(/"([A-Za-z]+)"/g) || []).map(function (s) { return s.replace(/"/g, ''); });
+    const found = written.length ? written : namesOf(loops, arg, m.index);
+    if (found) { found.forEach(function (n) { names.push(n); }); }
+    else if (!(base === 'PapyrusEventEvent.cpp' && arg === 'form')) { unread.push(base + ' ' + arg); }
+  }
+  return { names: names, unread: unread };
+}
+
+// The names a script class hands to RegisterFunction itself, as PapyrusActor.cpp
+// does for the CritStage properties (fork #450). The name is written out in the
+// call, or it is the variable of a loop over written out names round the call.
+// Any other name stops the reader.
+function registeredDirectly(code, file) {
+  const loops = writtenLoops(code, file);
+  const names = [];
+  const call = /\bRegisterFunction\s*\(/g;
+  let m;
+  while ((m = call.exec(code)) !== null) {
+    const start = m.index + m[0].length;
+    const script = firstArg(code, start);
+    const comma = script === null ? -1 : code.indexOf(',', code.indexOf(script, start) + script.length);
+    const name = comma < 0 ? null : firstArg(code, comma + 1);
+    const written = /^"([^"\\]+)"$/.exec(name || '');
+    if (written) { names.push(written[1]); continue; }
+    const from = namesOf(loops, name, m.index);
+    if (!from) { throw new Error(file + ': a script function is registered under a name this cannot read'); }
+    from.forEach(function (n) { names.push(n); });
+  }
+  return names;
+}
+
 // Which of BOUNTY_NATIVES the server has registered. A registration whose name
 // is not written out, or one made somewhere new, stops the reader.
 function readBountyNatives(src) {
@@ -532,14 +594,15 @@ function readBountyNatives(src) {
   files.forEach(function (file) {
     if (file === REGISTER_FILES.helper) { return; }
     const code = stripComments(src.show(file));
-    if (/\bRegisterFunction\s*\(/.test(code) && file !== REGISTER_FILES.addon) {
-      throw new Error(file + ': registers a script function in a way this does not know');
+    if (file !== REGISTER_FILES.addon) {
+      registeredDirectly(code, file).forEach(function (n) { registered.push(n.toLowerCase()); });
     }
     const re = /\bAdd(?:Method|Static)\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,/g;
     const calls = (code.match(/\bAdd(?:Method|Static)\s*\(/g) || []).length;
     let m, read = 0;
     while ((m = re.exec(code)) !== null) {
-      const name = /^"(\w+)"$/.exec(m[2]);
+      // A property is registered as "get Value", with a space in it.
+      const name = /^"([^"\\]+)"$/.exec(m[2]);
       if (!name) { break; }
       read++;
       registered.push(name[1].toLowerCase());
@@ -716,7 +779,7 @@ function main(argv) {
     if (was.length) {
       console.log('What changed in the list:');
       was.forEach(function (d) { console.log('  ' + d); });
-      console.log('Rerun py scripts\\dev\\Audit-PapyrusEvents.py and put what it says on issue #503.');
+      console.log('Rerun py scripts\\dev\\Audit-PapyrusEvents.py and put what it says on the issue this record is written for.');
     } else {
       console.log('The list itself is the same; only readAt moved.');
     }
@@ -738,7 +801,7 @@ function main(argv) {
 module.exports = {
   RECORD: RECORD, FILES: FILES, pinOf: pinOf, forkDir: forkDir, hasCommit: hasCommit,
   readList: readList, readRecord: readRecord, differences: differences, archivesWriters: archivesWriters,
-  stripComments: stripComments, fingerprint: fingerprint, build: build,
+  stripComments: stripComments, papyrusSends: papyrusSends, fingerprint: fingerprint, build: build,
 };
 
 if (require.main === module) { process.exitCode = main(process.argv); }

@@ -61,7 +61,7 @@
     var showing = wait === null ? clockOf(data.leave) : wait;
     var rewards = K.box('card quest-rules', [K.line(el('span', '', 'Kill rewards'),
       K.chips([['new', 'New takers only'], ['live', 'Everyone, live']], data.mode, function (m) { if (m !== data.mode) send('set', ['mode', m]); }), null,
-      el('span', '', 'Wait after leaving work'), duration('Wait after leaving work', showing, function (v) { wait = v; }), el('span', 'faint', 'hours:minutes'),
+      el('span', '', 'Wait after leaving work'), duration('Wait after leaving work', showing, function (v) { wait = v; }), el('span', 'faint', 'Hours:minutes'),
       K.press('Save', function () {
         var seconds = secondsOf(wait === null ? showing : wait);
         if (seconds < 0 || seconds > 604800) return said('Write the wait as hours:minutes, up to 168:00.', 'no');
@@ -73,7 +73,7 @@
     var q = words.trim().toLowerCase();
     var rows = data.rows.filter(function (r) { return fits(r, filter) && (!q || [r.name, r.by, r.who].join(' ').toLowerCase().indexOf(q) >= 0); });
     K.show(rewards,
-      K.top(chips, null, K.search('Find a quest', words, function (t) { words = t; again(); }), K.toggle('Guild quests on', data.on, function (on) { send('set', ['all', on ? 'on' : 'off']); }),
+      K.line(chips, null, K.search('Find a quest', words, function (t) { words = t; again(); }), K.toggle('Guild quests on', data.on, function (on) { send('set', ['all', on ? 'on' : 'off']); }),
         el('span', 'dim', data.on ? 'Guild quests on' : 'Guild quests off'), K.press('New quest', function () { start(null); }, 'primary')),
       data.broken ? el('div', 'said no', data.broken) : '',
       rows.length ? K.table(['Quest', 'Given by', 'Kind', 'For', 'Pays', 'Again after', {end: true}], rows.map(function (r) {
@@ -133,7 +133,7 @@
     }
     return [duration('Wait, ' + n, step.time !== undefined ? step.time : clockOf(step.minutes * 60), function (v) {
       step.time = v; step.minutes = Math.floor(secondsOf(v) / 60); wake();
-    }), ' ', el('span', 'faint', 'hours:minutes')];
+    }), ' ', el('span', 'faint', 'Hours:minutes')];
   }
   var BLANK = { talk: {who: '', name: ''}, send: {who: '', name: ''}, bring: {item: '', name: '', count: 1}, use: {item: '', name: ''}, kill: {name: '', count: 1, here: false}, go: {name: ''}, wait: {minutes: 60} };
   function blank(does) { var s = JSON.parse(JSON.stringify(BLANK[does])); s.do = does; s.mark = true; return s; }
@@ -173,7 +173,7 @@
     saveButton = K.press('Save', function () { send('save', sent()); }, 'primary');
     saveButton.disabled = !changed();
     var old = !!quest.id;
-    K.show(K.top(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name || 'New quest'),
+    K.show(K.line(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name || 'New quest'),
       quest.waits ? K.dot('gold', 'Waits for Council') : '', quest.waits && data.council && !changed() ? K.press('Council yes', function () { send('yes', [quest.id, quest.rev]); }, 'primary') : '', null,
       old ? [el('span', 'dim', quest.on ? 'Offered' : 'Off'), K.toggle('Offered', quest.on, function (on) {
         if (changed()) return said('Save the quest first.', 'no');
@@ -211,7 +211,7 @@
   /* A job from the game's files: read, turned off, and a kill job's pay changed. */
   function fixed() {
     var gold = quest.gold, gate = data.gates.filter(function (g) { return g.key === quest.gateKey; })[0];
-    K.show(K.top(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name), null,
+    K.show(K.line(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name), null,
       el('span', 'dim', quest.on ? 'Offered' : 'Off'), K.toggle('Offered', quest.on, function (on) { send('on', [quest.id, 0, on]); }),
       K.press('Copy to a new quest', function () { start(quest); })),
     K.beside({wide: 1.5, parts: [
@@ -258,7 +258,7 @@
     '.quest-fields td:first-child{width:110px;color:var(--dim)}', '.quest-fields td{height:auto;padding:5px 10px 5px 0;border:0}', '.quest-fields textarea{min-height:76px}',
     '.quest-fields input{width:100%}', '.quest-fields .choice input{width:calc(100% - 16px)}',
     '.quest-step{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line2)}',
-    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:12px}',
+    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '.quest-what{flex:1;min-width:0}', '.quest-reward{margin-bottom:6px}'
   ].map(function (rule) { return '#' + K.ID + ' ' + rule; }).join('\n'));
 

@@ -61,7 +61,12 @@ function Facts { $x = [ordered]@{
         @{ proto = 'udp'; address = '0.0.0.0'; port = 7787; process = 'node' }, @{ proto = 'tcp'; address = '0.0.0.0'; port = 7788; process = 'node' },
         @{ proto = 'udp'; address = '0.0.0.0'; port = 443; process = 'caddy' }, @{ proto = 'tcp'; address = '0.0.0.0'; port = 135; process = 'svchost' },
         @{ proto = 'tcp'; address = '::'; port = 445; process = 'System' }, @{ proto = 'udp'; address = '0.0.0.0'; port = 123; process = 'svchost' },
-        @{ proto = 'udp'; address = '0.0.0.0'; port = 5353; process = 'svchost' }, @{ proto = 'udp'; address = '::'; port = 5355; process = 'svchost' })
+        @{ proto = 'udp'; address = '0.0.0.0'; port = 5353; process = 'svchost' }, @{ proto = 'udp'; address = '::'; port = 5355; process = 'svchost' },
+        @{ proto = 'tcp'; address = '::'; port = 44789; process = 'caddy' },
+        # #10224: on the box's own addresses, as the box has them.
+        @{ proto = 'tcp'; address = '203.0.113.5'; port = 139; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 137; process = 'System' },
+        @{ proto = 'udp'; address = '203.0.113.5'; port = 138; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 3478; process = 'thornswood-turn' },
+        @{ proto = 'udp'; address = '203.0.113.5'; port = 3479; process = 'thornswood-turn' })
     tasks = @(
         @{ name = 'Thornswood Server'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Server'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Voice'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Voice'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
@@ -70,12 +75,15 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Load'; user = 'SYSTEM'; triggers = @('Time') }, @{ name = 'Thornswood Disk History'; user = 'SYSTEM'; triggers = @('Daily') },
         @{ name = 'Thornswood Runner Logs'; user = 'SYSTEM'; triggers = @('Daily') }, @{ name = 'Thornswood Bridge'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Gate'; user = 'SYSTEM'; triggers = @('Boot') }, @{ name = 'Thornswood Tunnel'; user = 'LOCAL SERVICE'; triggers = @('Event') },
-        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') })
+        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') },
+        @{ name = 'Thornswood Dev TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Main TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
+        @{ name = 'Thornswood Send Backups'; user = 'SYSTEM'; triggers = @('Event') },
+        @{ name = 'Thornswood Mongo'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Signal'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
     files = [ordered]@{
-        'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
+        'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-DevSignal\runtime\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile.signal'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
         'C:\Thornswood-Voice\voice-server.js' = (RepoSha 'voice/voice-server.js'); 'C:\Thornswood-Voice-Dev\voice-server.js' = (RepoSha 'voice/voice-server.js') }
     certStore = 'C:\Thornswood-Caddy\data'
     certs = @(@{ subject = 'CN=thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' },
@@ -223,6 +231,42 @@ try {
     T ($x.Out -match ('REVIEW  listener udp ' + ($pol.roles.main.maxPort + 1) + ': expected not listed in the record, found public thornswood-turn')) 'the relay on a udp port past its range is still a port nobody wrote down'
     T ($x.Out -match ('REVIEW  listener tcp ' + ($pol.roles.dev.minPort + 4) + ': expected not listed in the record')) 'a tcp port with a relay port''s number is not in the udp range'
 
+    # #10224: the relay's own two ports, tasks and firewall rules, by the names
+    # and ports the relay policy and Install-PionRelay.ps1 give them.
+    $rt = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json
+    $pion = Get-Content (Join-Path $repo 'scripts\turn\Install-PionRelay.ps1') -Raw
+    T ($pion.Contains('$ruleName=''Thornswood-''+$Role+''-TURN-UDP''')) 'Install-PionRelay.ps1 names its rule Thornswood-<role>-TURN-UDP'
+    $tr = Facts
+    foreach ($role in 'dev', 'main') {
+        $q = $pol.roles.$role
+        T (@($rt.listeners | Where-Object { $_.proto -eq 'udp' -and $_.port -eq $q.udpPort -and $_.process -eq 'thornswood-turn' -and $_.why }).Count -eq 1) "the record lists the $role relay's port, udp $($q.udpPort), as the relay policy has it"
+        T (@($rt.tasks | Where-Object { $_.name -eq $q.taskName -and $_.user -eq 'LOCAL SERVICE' -and $_.why }).Count -eq 1) "  and its task, $($q.taskName), as LOCAL SERVICE"
+        $tr.inboundRules += @{ name = "Thornswood-$role-TURN-UDP"; displayName = "Thornswood-$role-TURN-UDP"; protocol = 'UDP'; ports = @([string]$q.udpPort, "$($q.minPort)-$($q.maxPort)"); remote = @('Any') }
+    }
+    $x = Run $tr ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'a box with both relays'' firewall rules on has nothing to review'
+    $tr = Facts; ($tr.listeners | Where-Object { $_.port -eq $pol.roles.main.udpPort }).process = 'node'
+    $x = Run $tr ''
+    T ($x.Out -match ('REVIEW  listener udp ' + $pol.roles.main.udpPort + ': expected any thornswood-turn, found address node')) 'another program on the main relay''s port is caught'
+
+    # #7303: a limited content run makes its task and takes it away again, so
+    # the check finds it only while one is going. Facts, above, has no run
+    # going, and a box that matches the record has nothing to review.
+    $lt = 'Thornswood Limited Build'
+    $onBox = Get-Content (Join-Path $repo 'scripts\mods\OnBox.ps1') -Raw
+    T ($onBox.Contains("`$ThornswoodLimitedTask = '$lt'") -and $onBox.Contains("-UserId 'NT AUTHORITY\LOCAL SERVICE'")) 'OnBox.ps1 still makes the limited run''s task by the record''s name, as LOCAL SERVICE'
+    T (@((Facts).tasks | Where-Object { $_.name -eq $lt }).Count -eq 0) 'the box with nothing to review has no limited run going'
+    $g = Facts; $g.tasks += @{ name = $lt; user = 'LOCAL SERVICE'; triggers = @() }
+    $x = Run $g ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'with a limited run going its task gives no row either'
+    $g = Facts; $g.tasks += @{ name = $lt; user = 'SYSTEM'; triggers = @() }
+    $x = Run $g ''
+    T ($x.Code -eq 1 -and $x.Out -match "REVIEW  task ${lt}: expected as LOCAL SERVICE, found as SYSTEM") 'a limited run''s task as another account is caught'
+    T (@((Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json).tasks | Where-Object { $_.comesAndGoes }).name -join ',' -eq $lt) 'no other task may be missing'
+    $g = Facts; $g.tasks = @($g.tasks | Where-Object { $_.name -ne 'Thornswood Mongo' })
+    $x = Run $g ''
+    T ($x.Out -match 'REVIEW  task Thornswood Mongo: expected as LOCAL SERVICE, found missing') 'a task that stays, gone, is still caught'
+
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
     $m.files.'C:\Thornswood-Docs\lib\serve.js' = ('0' * 64)
@@ -342,7 +386,7 @@ try {
     # of the check in a repository of its own, with two commits: the one
     # deployed, and one after it that changes voice-server.js.
     $dr = Join-Path $scratch 'deployed-repo'
-    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
+    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'scripts/deploy/Caddyfile.signal', 'site/server.js', 'voice/voice-server.js') {
         $to = Join-Path $dr $rel; New-Item -ItemType Directory -Path (Split-Path -Parent $to) -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $rel) -Destination $to
     }

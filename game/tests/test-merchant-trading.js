@@ -960,5 +960,30 @@ finalCase('what staff put in a trader is made new, what they take is gone, and o
   assert.equal(change(now().revision,{counts:[[0,0]]}).moved[0].count,-7);assert.equal(now().stock.length,0);
   assert.equal(JSON.stringify(b.world.inv[10]),pack,'nobody\'s pack is touched');
 });
+finalCase('somebody who gives work and trades nothing has a panel of their work alone (#9578)',()=>{
+  const b=service({on:true},250),said=[];
+  b.world.actors[3]={pos:[100,0,0],cell:'whiterun',profileId:0,isHuman:false};
+  b.deps.isTrader=id=>id===1;
+  b.deps.giver=id=>id===3?{reference:'3:Skyrim.esm',name:'Army Lieutenant',role:'Army',place:'White River Watch',hold:'Whiterun'}:null;
+  b.deps.quests=()=>({describe:(who,ref)=>ref===3?[{id:'oath',state:'available',canTake:true}]:[],capture:()=>({}),
+    act:(who,verb,id,argument,ref,held,alive)=>{said.push([verb,id,ref,alive()]);return {ok:true};}});
+  const api=trading.createMerchantTrading(b.deps);if(api.start)api.start();
+  const view=api.activate(10,3).view;
+  assert.equal(view.workOnly,true);assert.equal(view.trader,'Army Lieutenant');assert.equal(view.purse,null);
+  assert.equal(view.offers.length+view.supply.length+view.kept.length,0);assert.equal(view.canTrade,false);
+  assert.equal(view.quests.map(q=>q.id).join(),'oath');
+  assert.equal(api.questRole(3),'Army');assert.equal(api.questHold(3),'Whiterun');
+  assert.equal(typeof api.questAdmission(10,3),'function','their work is taken in a conversation, as a trader\'s is');
+  const word=(...parts)=>api.command({actorId:10,profileId:7,parts:['/merchant',...parts]});
+  const pack=JSON.stringify(b.world.inv[10]);
+  for(const verb of ['buy','sell','supply'])assert.match(word(verb,'1','Iron','Ingot').text,/trade nothing/);
+  assert.equal(JSON.stringify(b.world.inv[10]),pack);
+  assert.equal(word('quest','take','oath').view.workOnly,true);assert.deepEqual(said,[['take','oath',3,true]]);
+  assert.equal(api.recover().length,0,'an unchanged panel is not sent again');
+  b.world.actors[10].pos=[5000,0,0];
+  assert.equal(api.recover()[0].view.open,false,'it shuts when its person walks away');
+  assert.equal(word('e','2').view,null,'nobody else opens one');
+  b.world.actors[10].pos=[0,0,0];assert.equal(word('e','3').view.workOnly,true);
+});
 assert.deepEqual(finalFailures,[]);
 console.log('PASS merchant trading quotes, stock, depletion, supply, reach and native gate');

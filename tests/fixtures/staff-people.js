@@ -29,6 +29,11 @@ module.exports = function (now) {
       if (kind === 'storage') { out.rows = [{id: 's1', name: 'Barrel', where: 'Whiterun, The Drunken Huntsman', hold: 'whiterun', by: 'Imani Saadia', pid: 2077, items: 23, seen: now - H, at: now - DAY}]; if (pick.look) out.more = {id: 's1', looked: true, items: [{name: 'Bread', count: 23}]}; }
       if (kind === 'farms') out.rows = [{pid: 2077, name: 'Imani Saadia', label: 'Pelagia Farm', cell: 'c', pos: [0, 0], seen: now, lapses: now + 12 * DAY, plots: 2, hold: 'whiterun',
         sown: [{id: 11, crop: 'Cabbage', at: now - 3 * H, left: 130, by: 'Imani Saadia'}, {id: 12, crop: 'Leek', at: now - 9 * H, left: 0, by: 'Corvus Aldaine'}]}];
+      // What Falkreath took as it fell (#10494).
+      if (kind === 'lost') { out.rows = [{id: '4', name: 'Lod\u2019s House, Falkreath', kind: 'property', by: 'Selene Varo', pid: 1993, from: 'Falkreath', hold: 'falkreath', at: now - DAY, things: 258, given: null, returned: null},
+        {id: '3', name: 'a farm, Pale farm', kind: 'farm', by: 'Imani Saadia', pid: 2077, from: 'Falkreath', hold: '', at: now - DAY, things: 0, given: null, returned: null},
+        {id: '2', name: 'What they carried', kind: 'pack', by: 'Kesh', pid: 1931, from: '', died: true, hold: '', at: now - 2 * DAY, things: 12, given: null, returned: null}];
+        if (pick.id) out.more = {id: pick.id, chests: pick.id === '4' ? [{name: 'Chest', items: [{name: 'Gold', count: 257}, {name: 'Oathkeeper', count: 1}]}] : []}; }
       return out;
     },
     rents: function () { return {stalls: stalls, rows: [
@@ -39,7 +44,7 @@ module.exports = function (now) {
       lanes: [{key: 'gatherer', name: 'Gatherer', kind: 'class', rank: 'advanced', work: 142, need: 250}, {key: 'blightbrewer', name: 'Blightbrewer', kind: 'profession', rank: 'advanced', work: 61, need: 250},
         {key: 'hearthcook', name: 'Hearthcook', kind: 'secondary', rank: 'novice', work: 0, need: 0}],
       perks: [{name: 'Master Chemist', has: false, skill: ''}, {name: 'Second Wind', has: true, skill: 'vigor', from: 'Vigor'}, {name: 'Cheat Death', has: false, skill: 'vitality', from: 'Vitality'}],
-      tree: [{key: 'vitality', name: 'Vitality', group: 'Health', points: 2, placed: 1}, {key: 'vigor', name: 'Vigor', group: 'Stamina', points: 5, placed: 0}],
+      tree: [{key: 'vitality', name: 'Vitality', group: 'Health', points: 2}, {key: 'vigor', name: 'Vigor', group: 'Stamina', points: 5}],
       cap: 5, points: 1, mage: false, spellPoints: 0, semester: 0, changed: {class: 1, profession: 0}, ranks: ['novice', 'advanced', 'expert', 'master'],
       classes: halves(['hunter', 'gatherer', 'miner']), professions: [{key: 'alchemist', name: 'Alchemist', halves: halves(['blightbrewer', 'physicker'])}, {key: 'mage', name: 'Mage', halves: halves(['destruction', 'restoration'])}],
       secondaries: halves(['platewright', 'edgewright']),

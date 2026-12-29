@@ -29,8 +29,8 @@
   }
   function nth(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
   function result(e) {
-    if (e.state === 'cancelled') return el('span', 'faint', 'cancelled');
-    return e.came ? 'you came' + (e.finished ? ' ' + nth(e.finished) : '') : '';
+    if (e.state === 'cancelled') return el('span', 'faint', 'Cancelled');
+    return e.came ? 'You came' + (e.finished ? ' ' + nth(e.finished) : '') : '';
   }
   function isPast(e) { return e.state === 'done' || e.state === 'cancelled'; }
   function running(e) { return e.state === 'open' && e.when <= Date.now(); }
@@ -77,7 +77,9 @@
     return [K.search('Find an item', query, function (q) {
       query = q; clearTimeout(asked); asked = setTimeout(function () { send(['items', query.trim()]); }, 300);
     })].concat(found.map(function (row) {
-      return K.box('', K.press(row.name, function () { form.item = {desc: row.desc, name: row.name}; query = ''; draw(true); }));
+      var pick = K.press('', function () { form.item = {desc: row.desc, name: row.name}; query = ''; draw(true); });
+      pick.textContent = row.name;
+      return K.box('', pick);
     }));
   }
   function formCard() {
@@ -88,7 +90,7 @@
       host.value = form.group; host.onchange = function () { form.group = host.value; };
     }
     var held = form.id && form.paid;
-    return K.sheet(form.id ? 'Edit event' : 'New event', '', [K.pairs([
+    return K.sheet(form.id ? 'Edit Event' : 'New Event', '', [K.pairs([
       form.staff && !form.id ? null : ['By', form.id ? form.host : host || (hosts[0] || {}).name || ''],
       form.staff || form.id ? null : ['Shown to', K.chips([['all', 'Everybody'], ['group', 'Only the group']], form.only ? 'group' : 'all', function (k) { form.only = k === 'group'; draw(true); })],
       ['Name', field('title', 'Name', 'text', 70)],
@@ -100,7 +102,7 @@
       form.staff ? ['Item each', itemRow()] : held ? null : ['From your pack', K.box('', (function () { var s = el('span', '', K.number(form.gold * form.places) + ' gold'); s.setAttribute('data-total', ''); return s; })(), 'span')]
     ]), K.line(K.press(form.id ? 'Save' : form.staff ? 'Put it up' : 'Send to staff', submit, 'primary'), K.press('Cancel', function () { form = null; draw(true); }))]);
   }
-  function newEvent(staff) { return K.press('New event', function () { form = blank(staff); draw(true); }, staff ? '' : 'primary'); }
+  function newEvent(staff) { return K.button('New event', function () { form = blank(staff); draw(true); }, staff ? '' : 'primary'); }
 
   /* An event starts and ends with the page open, so it is drawn again at the next of those. */
   var turn = 0;
@@ -116,7 +118,7 @@
   function details(e) {
     return K.pairs([['By', e.host],
       ['Where', [e.place, ' ', e.spot ? K.markButton('Mark on map', spotOf(e), 'map') : '']],
-      ['What', e.details], ['Rewards', rewards(e)], ['Going', K.number(e.count) + (e.gold || e.item ? ' of ' + e.places : '')]]);
+      ['What', e.details], ['Rewards', K.cap(rewards(e))], ['Going', K.number(e.count) + (e.gold || e.item ? ' of ' + e.places : '')]]);
   }
   function eventsView() {
     var data = S.events;
@@ -130,7 +132,7 @@
       at.mine && at.state === 'pending' ? K.press('Edit', function () { form = editing(at, false); draw(true); }) : null,
       at.mine && (at.state === 'pending' || at.state === 'open') ? K.twice('Cancel the event', 'Press again to cancel', function () { act('cancel', at); }) : null)])] : null;
     K.show(data.error ? K.none(data.error) : null, data.hosts.length ? K.line(null, newEvent(false)) : null, K.beside(
-      {wide: 1.2, parts: [K.heading('Coming'), coming.length ? K.table(['Event', 'By', 'When', {end: true}], coming.map(function (e) {
+      {wide: 1.2, parts: [K.heading('Coming'), coming.length ? K.table(['Event', 'By', 'When', ''], coming.map(function (e) {
         var can = e.state !== 'open' ? stateDot(e) : e.joined ? K.press('Going', function () { act('withdraw', e); }, 'primary') : K.press('Sign up', function () { act('signup', e); });
         if (e.state === 'open' && !e.joined && e.count >= e.places) can = K.none('full');
         return {cells: [e.title, e.host, whenWords(e.when), can], on: e === at, pick: pick(e)};
@@ -150,7 +152,7 @@
       return [box, m.name + ' #' + m.pid, place];
     });
     var n = Object.keys(came).length;
-    return K.sheet('Who came', e.title, [ticks.length ? K.table(['', 'Who', 'Finished'], ticks) : K.none('Nobody signed up'), K.pairs([['Each gets', rewards(e)]]),
+    return K.sheet('Who Came', e.title, [ticks.length ? K.table(['', 'Who', 'Finished'], ticks) : K.none('Nobody signed up'), K.pairs([['Each gets', K.cap(rewards(e))]]),
       K.line(K.press('Give the rewards', function () {
         var list = Object.keys(came).map(function (pid) { return [Number(pid), Math.floor(Number(came[pid])) || 0]; });
         K.ask('Give the rewards?', n + (n === 1 ? ' person gets ' : ' people get ') + rewards(e) + '.', 'Give', function () { act('reward', e, list); came = null; });
@@ -173,10 +175,10 @@
     }
     var side = form ? formCard() : at && came ? cameCard(at) : at ? K.sheet(at.title, whenWords(at.when), [stateDot(at), K.pairs([
       ['By', at.host], ['Where', [at.place, ' ', at.spot ? K.press('Go to', function () { K.close(''); act('goto', at); }) : '']], ['Runs', hour(at.when) + ' to ' + hour(at.until)], ['What', at.details],
-      ['Rewards', [rewards(at), at.staff || !at.gold ? '' : K.dot('ok', 'paid by the host')]],
-      at.group ? ['Shown to', at.only ? 'only the group' : 'everybody'] : null,
+      ['Rewards', [K.cap(rewards(at)), at.staff || !at.gold ? '' : K.dot('ok', 'paid by the host')]],
+      at.group ? ['Shown to', at.only ? 'Only the group' : 'Everybody'] : null,
       at.only ? null : ['Announced', 'on Discord and in the game, the day before and 10 minutes before'], ['Sign-ups', at.count + ' of ' + at.places]]),
-    at.members.length ? K.table(['Who', ''], at.members.map(function (m) { return [m.name + ' #' + m.pid, m.came ? m.place ? 'came ' + nth(m.place) : 'came' : '']; })) : null, K.line(can)]) : null;
+    at.members.length ? K.table(['Who', ''], at.members.map(function (m) { return [m.name + ' #' + m.pid, m.came ? m.place ? 'Came ' + nth(m.place) : 'Came' : '']; })) : null, K.line(can)]) : null;
     K.show(data.error ? K.none(data.error) : null, K.line(K.chips([['coming', 'Coming, ' + lists.coming.length], ['running', 'Running, ' + lists.running.length], ['past', 'Past']], show,
       function (k) { show = k; form = came = null; draw(true); }), null, newEvent(true)),
     K.beside({wide: 1.2, parts: [rows.length ? K.table(['Event', 'When', 'Where', 'Signed up'], rows.map(function (e) {

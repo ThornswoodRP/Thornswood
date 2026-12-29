@@ -109,7 +109,7 @@ $Pushes = @{}
 # Every write of the jobs in nightly.yml and the release workflows, each
 # measured from the job's own steps (#4162, read on main 0412fe8). A job of
 # these workflows not named holds no write.
-$Scope = @('nightly.yml', 'merge-release.yml', 'hotfix.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'deploy-agent.yml')
+$Scope = @('nightly.yml', 'merge-release.yml', 'hotfix.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'drop-branch.yml', 'deploy-agent.yml')
 $Writes = [ordered]@{
     # Nightly-Issue.ps1 opens, comments on and closes "Nightly checks failed".
     'nightly.yml/board'           = @('issues')
@@ -142,6 +142,8 @@ $Writes = [ordered]@{
     'promote-main.yml/notice'     = @('actions')
     # promote-on-dev.yml, started once a hotfix is decided (#9810).
     'promote-main.yml/next'       = @('actions')
+    # New-MainNews.ps1: a Release with no files for each Main update (contents).
+    'main-news.yml/news'          = @('contents')
     # Promote-Waits.ps1 opens, comments on and closes the "notice: main
     # approval" issue, and makes that label the first time (issues); it
     # comments on, reopens or opens the standing draft pull request with that
@@ -155,6 +157,8 @@ $Writes = [ordered]@{
     # Set-Ref.ps1 makes and deletes refs and drafts (contents); the step
     # after it dispatches release-files.yml (actions).
     'git-ref.yml/ref'             = @('actions', 'contents')
+    # Drop-Branch.js deletes a finished branch (contents).
+    'drop-branch.yml/drop'        = @('contents')
     # gh release create/upload/edit agent-v<n> (contents); Sign-OnRunner.ps1's
     # federated sign-in (id-token).
     'deploy-agent.yml/release'    = @('contents', 'id-token')

@@ -137,13 +137,33 @@ function exactRepeat(issue, open) {
   for (const o of older) {
     if (mine && sameTitle(o.title) === mine) return { number: o.number, title: o.title, why: 'it has the same title' };
   }
+  const mineSteps = stepsByFile(steps);
   for (const o of older) {
-    for (const a of steps) {
-      const b = stepsOf(o.body).find(x => x.file === a.file && (a.step === null || x.step === null || a.step === x.step));
-      if (b) return { number: o.number, title: o.title, why: `it asks for the same deploy/after step, ${a.file}` };
+    const theirs = stepsByFile(stepsOf(o.body));
+    for (const [file, nums] of mineSteps) {
+      const other = theirs.get(file);
+      if (!other) continue;
+      if (nums.size === 0 || other.size === 0 || [...nums].some(n => other.has(n))) {
+        return { number: o.number, title: o.title, why: `it asks for the same deploy/after step, ${file}` };
+      }
     }
   }
   return null;
+}
+
+// The steps an issue names, read as a whole per step file (#10650): file ->
+// the step numbers it gives for that file, empty when it names the file with
+// no number. An issue that names deploy/after/x.json and also "Step x#1 of
+// deploy/after" asks for step 1 of x, not for every step of it, so two issues
+// repeat only where both give a number and it is the same one, or one of them
+// gives no number at all.
+function stepsByFile(steps) {
+  const out = new Map();
+  for (const s of steps) {
+    if (!out.has(s.file)) out.set(s.file, new Set());
+    if (s.step !== null) out.get(s.file).add(s.step);
+  }
+  return out;
 }
 
 function closeCommentFor(rep) {

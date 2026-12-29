@@ -16,10 +16,9 @@ leaves.
 
 Every character is handed 40 gold, once, the first time they are in
 the world. That is enough for a meal and a bed on the first evening.
-It is not a wage, and it is not paid again on a later login. An
-account is paid for as many characters as it has character slots, and
-a forgotten character still counts, so forgetting one and making the
-next does not pay again.
+Logging back in does not pay again. Forgotten or deleted characters
+do not count against a new character. Remaking characters for gold is
+against the rules.
 
 The record is the base game's gold, form `0xF`.
 
@@ -128,7 +127,7 @@ See [Property](property.md) for the box, and
 The 40, the mark that stops a second purse, and trade between two
 people are in the server. The containers that start empty are in the
 server settings, and the coin and purses that no longer lie on the
-floor are switched off in Thornswood-Last.esp. A dungeon chest pays its tier's gold on that place's rest.
+floor are switched off in Thornswood-Last.esp. A dungeon chest pays its tier's gold once each time its dungeon opens.
 A guild trader's 250 is in: the merchant ledger opens each trader with it
 the first time the server stands them up, and only then. A scene quest creates its gold when it is finished, and that
 gold is not taken from a trader's purse. Rank is not for sale. A weapon, armour or clothing in a chest or

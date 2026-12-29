@@ -32,8 +32,7 @@ Advanced in it.
 
 ## What you are handed
 
-The half places 1 in Toughness (+10 poison and +10 disease
-resistance), on top of the carpenter's Endurance and Burden.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## Where this is
 

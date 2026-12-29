@@ -37,6 +37,7 @@ or the build check goes red.
 - [Concentus, SharpSRTP and BouncyCastle, inside the launcher](#concentus-sharpsrtp-and-bouncycastle-inside-the-launcher)
 - [NLayer, inside the launcher](#nlayer-inside-the-launcher)
 - [The voice's HRTF panner and its impulse responses, inside the launcher](#the-voices-hrtf-panner-and-its-impulse-responses-inside-the-launcher)
+- [The voice as words engine, downloaded by the launcher](#the-voice-as-words-engine-downloaded-by-the-launcher)
 - [zlib 1.3, translated into C# inside the launcher](#zlib-13-translated-into-c-inside-the-launcher)
 - [The SkyMP client runtime, built from the fork](#the-skymp-client-runtime-built-from-the-fork)
 - [From upstream SkyMP, not built here](#from-upstream-skymp-not-built-here)
@@ -108,8 +109,10 @@ compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
 everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
 `launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
-an animated WebP made from `site/public/banner.mp4`), `app.ico`,
-`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
+as a still and as an animated WebP), `app.ico`,
+`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `words-build.json`, the
+record of the files the voice as words engine is downloaded as ("The voice as
+words engine, downloaded by the launcher", below), `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
 menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
@@ -117,10 +120,11 @@ build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
 (`launcher\app\InstallWindow.cs`, #4824) is the launcher's own, with its
-emblem. Djinn made the emblems, the icons, the header strip and
-its video for Thornswood, and the rest of Thornswood's art too (the site's
-pictures, the main menu backdrop's picture, the start screen's scrolls and
-the Discord pictures), under the contributor terms in `LICENSE` (Patrick,
+emblem. [@zahara_savanna](https://www.instagram.com/zahara_savanna/),
+Thornswood's Lead Content Creator, drew the logo and the
+three banners (`launcher\art`, #10483), and `scripts\dev\Build-Logo.py` makes
+the emblems, the icons, the backdrops and the Discord pictures from them.
+Djinn made the rest of Thornswood's art, under the contributor terms in `LICENSE` (Patrick,
 15 Oct 2026, #2177). `records\asset-provenance.json` has each file.
 
 ## .NET, Avalonia, SkiaSharp and Velopack, inside the launcher
@@ -138,12 +142,12 @@ names the ones in the first table, and the others come with them.
 
 | Package | Version | What the launcher uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
-| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
-| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
-| System.Security.Cryptography.ProtectedData | 11.0.0 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `2645d1106c62c9fb0147e8b9ec7472689aa7a804c5e6560d957dacf31f5bb37e` |
-| Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
-| Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
-| Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.16 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `3c07afb2bfe5057887dae91609d26bb9896479b9ee124a3643b583da035e2ac6` |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.16 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `cf244d7d2c70fde200a1e16168af1b562829284a0c20b0e62e249d31b97ae030` |
+| System.Security.Cryptography.ProtectedData | 11.0.1 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `0048f4590d6b83d5ba844bbfb70f0debb58816b9e9d1d674e68c0cd9e088059f` |
+| Avalonia | 12.2.2 | The window, its controls and the compiled markup | MIT | `0c1621de2595c8306dda1854beb8468dd12456a02b1f06b9f3403cb74c52b9f0` |
+| Avalonia.Desktop | 12.2.2 | Picks the Windows platform at start | MIT | `ec102a4f2bc082283b16a207a87f9efc152897373e506976262e867bfb346a6e` |
+| Avalonia.Themes.Fluent | 12.2.2 | The controls' base look (App.axaml) | MIT | `70e53395ee82ae27dec4e6762eea99e95d09b7c721775fa29a0463238816e5ca` |
 | Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
@@ -151,14 +155,14 @@ Brought in by those:
 
 | Package | Version | What it is | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
-| Avalonia.Win32 | 12.2.0 | Avalonia on Windows | MIT | `9a537aa56e12a33b794d8d90eac2e265b8a550e8a96db147370a8e59e035dc09` |
-| Avalonia.Skia | 12.2.0 | Avalonia's drawing, on Skia | MIT | `9504320faee2cb384ed9bd7829df266e2eda15f75d6b7f417c90cd40a54a308a` |
-| Avalonia.HarfBuzz | 12.2.0 | Avalonia's text shaping, on HarfBuzz | MIT | `e7bbe69d823cc810574ae696ff00cee5b2228109e8685f32627433783c7970fa` |
-| Avalonia.Remote.Protocol | 12.2.0 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `75157323a54fba079474d4aac70e19f162f9c6020ea673e44fd7a7c68af22f53` |
-| Avalonia.FreeDesktop | 12.2.0 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `24a831bfe5595f152bbce01d490bd274dc1754df9e8c58a89cd10ce28e960b32` |
-| Avalonia.FreeDesktop.AtSpi | 12.2.0 | Accessibility on Linux, the same | MIT | `1ea8f162047ccc7222e73459dbdbaf493c743a7d6b0347d1df07151c3f96c118` |
-| Avalonia.X11 | 12.2.0 | Avalonia on X11, the same | MIT | `d4f5ea0f77ff7a2b1e5e25cc425052dc70782c4cff62b29706ab4fda3d47b9f4` |
-| Avalonia.Native | 12.2.0 | Avalonia on macOS, the same | MIT | `cde8dff7b0370af19a7f3232c7ba3e085487b977a97db952ff32dfb74259c8fe` |
+| Avalonia.Win32 | 12.2.2 | Avalonia on Windows | MIT | `fcab2f7428108330fbde610c9fe01cd161ff91f3ccf598878857c880602cc0c4` |
+| Avalonia.Skia | 12.2.2 | Avalonia's drawing, on Skia | MIT | `84aba338c243c84446eb3711bf9c20a77ab34072c0c8e22889952c29f8762731` |
+| Avalonia.HarfBuzz | 12.2.2 | Avalonia's text shaping, on HarfBuzz | MIT | `e09e1aea5ef7879c1aab8bd31ac71ce533fffc57fbab980c6c09f73eeff5c88e` |
+| Avalonia.Remote.Protocol | 12.2.2 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `01e2754493c48864e5e3a1c8bc445df80e4c32cb28d13f754ce7362f42e0c5f1` |
+| Avalonia.FreeDesktop | 12.2.2 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `8efa48c403bc4d6c6df5e487047cdd58c249189a947ecaf3348401e2897c1977` |
+| Avalonia.FreeDesktop.AtSpi | 12.2.2 | Accessibility on Linux, the same | MIT | `40c58fad90a0dd050275d8124f0c31e09abed8cdcc05c96332b421b43e5d731f` |
+| Avalonia.X11 | 12.2.2 | Avalonia on X11, the same | MIT | `131efbb96ecaa636a3952e78ff8bec22b2fba593df29b9b12943f03d9a783454` |
+| Avalonia.Native | 12.2.2 | Avalonia on macOS, the same | MIT | `b35cbaa88286b5e41d47a135ae275c33f38567ca3b3fdf982ee2abeb7872b70c` |
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | ANGLE, OpenGL ES on Direct3D, which Avalonia draws through on Windows (`av_libglesv2.dll`) | ANGLE's three-clause BSD licence, the package's `LICENSE` file | `76d67901097e9173d155efc4c2b7d2c8e3122f2c2e0415028eb0c88478a386f9` |
 | SkiaSharp | 3.119.4 | Skia for .NET: Avalonia's drawing, the header strip's WebP frames (Art.cs) and the gallery's smaller copies (Gallery.cs) | MIT | `e32a449d31945c0b9d169eb5bc676e1e3f589aab69888e49d703fdc1c384c176` |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | Skia itself, built for Windows (`libSkiaSharp.dll`) | MIT, with Skia's three-clause BSD licence and the others in its `THIRD-PARTY-NOTICES.txt` | `5a5698b1b4e1fdc9ffe9868df6874db5fa69f21a4de76ba71a01a542e9b43391` |
@@ -167,10 +171,19 @@ Brought in by those:
 | MicroCom.Runtime | 0.11.7 | The COM calls Avalonia makes on Windows | MIT | `5b9c78efe19f4670c324e9df1201b6ef8dce34f30786f7d776578565b6b46ae4` |
 | Tmds.DBus.Protocol | 0.94.1 | D-Bus, for Avalonia on Linux; the launcher never calls it | MIT, its repository's `COPYING` | `4f71d06ac40e725ffbcf1b79853dd93218695a84f23d36fafc85f477a4c9580f` |
 
-Avalonia.BuildServices 12.0.0 and Microsoft.NET.ILLink.Tasks 10.0.15 run
-during the build only; nothing of either goes into the exe.
+Launchers built with .NET 10.0.15 carry these two instead,
+from https://github.com/dotnet/dotnet at commit
+`8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`.
 
-Three of these are native libraries that go beside `Thornswood.exe` as files
+| Package | Version | sha256 of the .nupkg |
+| --- | --- | --- |
+| Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
+
+Avalonia.BuildServices 12.0.0 and Microsoft.NET.ILLink.Tasks 10.0.16
+(previously 10.0.15) run only during the build.
+
+Three of the launcher packages provide native libraries that go beside `Thornswood.exe` as files
 of their own, in the folder Build-Launcher.ps1 publishes and in every
 Velopack package of it, each signed for Thornswood by the build before it is
 packed (VeloPackage.cs refuses an update with a program in it that
@@ -205,13 +218,13 @@ whose text the file carries.
 The sources from the packages’ nuspec files:
 
 - .NET (the runtime packages), by Microsoft and the .NET Foundation:
-  https://github.com/dotnet/dotnet at commit `8e0f8ed2` (in full,
-  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.0 is from
-  the same repository at commit `297acf93` (in full,
-  `297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f`).
-- Avalonia (every Avalonia package at 12.2.0), by the AvaloniaUI project:
-  https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b` (in full,
-  `5d9e6d1b0e87337f74f233bead580db186412357`). Its ANGLE build:
+  https://github.com/dotnet/dotnet at commit `70751fcf` (in full,
+  `70751fcf866e05a69b085a8d9e233b5da81aef80`). ProtectedData 11.0.1 is from
+  the same repository at commit `d203efbc` (in full,
+  `d203efbcc95e6e682202de9bfe890a1bfd20a3f9`).
+- Avalonia (every Avalonia package at 12.2.2), by the AvaloniaUI project:
+  https://github.com/AvaloniaUI/Avalonia at commit `544998ee` (in full,
+  `544998eebf83ef4682b3201b40118a5554f9a69d`). Its ANGLE build:
   https://github.com/AvaloniaUI/angle at commit `1c898059` (in full,
   `1c89805903c1482166356d3b950d474973180e61`).
 - SkiaSharp 3.119.4, by Microsoft: https://github.com/mono/SkiaSharp at
@@ -238,11 +251,14 @@ Skia and ANGLE ask for theirs with every binary copy, so the licences of
 and MicroCom are reproduced in full at the end of this file and on the
 public credits page. Avalonia's package carries no licence file; its text is
 `licence.md` at the commit above. Velopack's and MicroCom's are `LICENSE` at
-theirs. The .NET runtime packages and the two SkiaSharp native packages also
-carry a `THIRD-PARTY-NOTICES` file for the code inside them that others wrote
-(the .NET one is 1418 lines, sha256 `6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21`;
-SkiaSharp's and HarfBuzzSharp's are the same 2716 lines, sha256
-`21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5`).
+theirs. The .NET runtime, SkiaSharp and HarfBuzzSharp also carry
+third-party notices. The 10.0.16 runtime adds ICU to the .NET notices.
+
+| File in installer\licences | Source package | Version | Lines | sha256 of the file |
+| --- | --- | --- | --- | --- |
+| dotnet-THIRD-PARTY-NOTICES.txt | Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.16 | 1524 | `30223b42688d7bd349b4dcf0008ee14b4f2364a6a7fc504ee2e4276f873c7e20` |
+| SkiaSharp-THIRD-PARTY-NOTICES.txt | SkiaSharp.NativeAssets.Win32 and HarfBuzzSharp.NativeAssets.Win32 | See above | 2716 | `21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5` |
+
 Tmds.DBus.Protocol's package carries no licence file; its text is `COPYING`
 at its commit (MIT).
 
@@ -267,8 +283,8 @@ needs no WebView2 Runtime on the machine.
 | Package | Version | What voice uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
 | Concentus | 2.2.3 | Opus, the voice codec, written in C# | Opus's three-clause BSD licence, the package's `LICENSE` file | `48a1a1201fac2d277c3bb7f2c1be360b4183b8cc02b9d0c99bda6a93b6492907` |
-| SharpSRTP | 0.6.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `e90c6b2649ed71f6e0f09c6ee62bb7e4b9c260b187133af06a70f8bf5d42fc28` |
-| SharpDTLS | 0.0.2 | A DTLS dependency of SharpSRTP | MIT | `b257e9af8939e7ce7175b8aa2b79d564df28c4b2f78ec7fec87b49b24e867a68` |
+| SharpSRTP | 0.7.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `88c16e007d5c05245db14b5b9f9ff3a3ecb1d531e09cce5181da807ce46d15cb` |
+| SharpDTLS | 0.1.0 | A DTLS dependency of SharpSRTP | MIT | `4e4e3a5b77d2216ca7867547dc3b2445e54a69f49ed3e330855284ad4b6cd23a` |
 | BouncyCastle.Cryptography | 2.7.0 | The DTLS and cipher code SharpSRTP is built on | MIT | `f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241` |
 
 The build takes these assemblies out of them:
@@ -276,8 +292,8 @@ The build takes these assemblies out of them:
 | File | Where it sits in the package | sha256 |
 |---|---|---|
 | `Concentus.dll` | `lib\net8.0` | `67e934432758c6418de02463cd2a582f788efd460f2aaa60d5ee08c706fd7915` |
-| `SharpSRTP.dll` | `lib\net10.0` | `5bed555309453dccec0398b7499f3bc158001d2fe515d556ab06aa2ccfe040e5` |
-| `SharpDTLS.dll` | `lib\net10.0` | `8d93adf1c2d00d53b89a4c6b502ee8b309d283c4f31a955d9d2994f55e8bcb87` |
+| `SharpSRTP.dll` | `lib\net10.0` | `8d1b178c974fa8d87cc8279959df2fc25597990e21849100a2061cae58d91035` |
+| `SharpDTLS.dll` | `lib\net10.0` | `728aefb370d7e4d688d7680f6ba6a1dd3582df277a8b1bb0e42d44a9f422b35c` |
 | `BouncyCastle.Cryptography.dll` | `lib\net6.0` | `ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5` |
 
 The sources from the packages’ nuspec files:
@@ -290,9 +306,9 @@ The sources from the packages’ nuspec files:
   `VoicePeer.cs` and `VoiceSession.cs` turn off Concentus's search for a
   native Opus on the machine, so the launcher runs no Opus but this one.
 - SharpSRTP, by Lukas Volf: https://github.com/jimm98y/SharpSRTP at commit
-  `4a7015bc` (in full, `4a7015bc8b1fa198bf0f25a4f46651d0022af899`).
+  `342c74c9` (in full, `342c74c95b6d1b6e4d087057adde783a4f7c9e7d`).
 - SharpDTLS, by Lukas Volf: https://github.com/jimm98y/SharpDTLS at commit
-  `2d9ce3c5` (in full, `2d9ce3c5a849f3d79fdce5545a31af9c6a996e58`).
+  `d99c5bf7` (in full, `d99c5bf78abe47057dc639df72e1c980ec142a9a`).
 - BouncyCastle.Cryptography, by the Legion of the Bouncy Castle:
   https://github.com/bcgit/bc-csharp at commit `4007498b` (in full,
   `4007498b13582d90ee1eda5d9920c324428b98b3`). SharpSRTP and SharpDTLS require
@@ -309,22 +325,20 @@ credits page, and the installer puts each beside `SOURCE CODE.txt`.
 NLayer, the MP3 decoder the launcher plays its menu theme with (MenuMusic.cs,
 since #3207, so the theme plays from the launcher's own process and the
 Windows Volume Mixer lists it as the launcher). Since the launcher moved to
-.NET 10 (#4823) it is the NuGet package `NLayer` 3.0.1, which
+.NET 10 (#4823) it is the NuGet package `NLayer` 3.1.1, which
 `launcher\app\Thornswood.csproj` references and the native build compiles
 into `Thornswood.exe` with the launcher's own code. No copy of it is kept in
 the repository and no file of it goes beside the exe.
 
 | File | Where it sits in the package | sha256 |
 |---|---|---|
-| `NLayer.dll` | `lib\net8.0` | `44a481f08d0437b135c78e102fdaac25abe122203af87ac63528fca859f7a498` |
+| `NLayer.dll` | `lib\net8.0` | `9e2b12c347fdf7c4388301ff47f9241583d5acdd24b093f0a88b26be7bfd0efa` |
 
-Version 3.0.1 (file version 3.0.1.0), as nuget.org serves it (the .nupkg's
+Version 3.1.1 (file version 3.1.1.0), as nuget.org serves it (the .nupkg's
 sha256 is
-`72086b1a15203d291b895fcef80ed40b669cdd34f978d5082874b466be074545`). From
-26 October 2026 the launcher embedded the `netstandard2.0` file of 3.0.0, the
-version before it. Its source is
-https://github.com/naudio/NLayer at commit `cdd16ea2` (in full,
-`cdd16ea2a389b30f99d5797ad7b09224ab29e01a`), the commit the package's nuspec
+`85b661c911d9e855768f9b3a57c5b104eb9c662c9c976b017859de28b34d0819`). Its source is
+https://github.com/naudio/NLayer at commit `491a8517` (in full,
+`491a8517a7406caf39fc28c4410eff21b9e6ab78`), the commit the package's nuspec
 and the file's own product version name. By Mark Heath, Andrew Ward and
 contributors.
 
@@ -378,6 +392,28 @@ quote them. Every text is reproduced in full at the end of this file and on
 the public credits page, and goes with the install as
 `Chromium-HRTF-LICENSE.txt` and `IRCAM-Listen-HRTF.txt`.
 
+## The voice as words engine, downloaded by the launcher
+
+The words over somebody's head when they talk are made on their own PC by
+whisper.cpp (#7844). None of it is in the installer or in `Thornswood.exe`.
+The first time somebody holds the talk key with their voice as words on, the
+launcher downloads the files `records\words-build.json` lists from this
+repository's Release `words-122a737cc0e3`, holds each to its size and sha256,
+and keeps them in `Profile\Words` (`launcher\app\VoiceWordsEngine.cs`).
+`.github\workflows\words.yml` builds that Release from what
+`launcher\words\upstream.json` pins.
+
+| What | Version | Licence | Which files | Its notice in the download |
+|---|---|---|---|---|
+| whisper.cpp and ggml, by Georgi Gerganov and the ggml authors, https://github.com/ggml-org/whisper.cpp | 1.9.6, commit `96ec4d9823e9d0211944172da35f9f29134af990` | MIT | every DLL in `thornswood-words.zip`; `thornswood-words.dll` is Thornswood's own way into them (`launcher\words\thornswood-words.c`) | `whisper.cpp-MIT.txt` |
+| FUTO's English base model for short audio (ACFT), https://huggingface.co/futo-org/acft-whisper-base.en | commit `cf5dc919c1511a194dbdd3577e770dbaaf07e470` | Apache-2.0 | `ggml-base.en-acft-q8_0.bin`, as FUTO publishes it, sha256 `e9b4b7b81b8a28769e8aa9962aa39bb9f21b622cf6a63982e93f065ed5caf1c8` | `whisper-model-FUTO-Apache-2.0.txt` and `whisper-model-card.md` |
+| OpenAI's Whisper, the model FUTO's is fine-tuned from, https://github.com/openai/whisper | the base English model | MIT | the same file | `whisper-model-OpenAI-MIT.txt` |
+
+Each licence asks for its text to go with every copy. The texts are
+`words-licences.zip` on the same Release. The launcher downloads it with the
+engine, unpacks it into the `licences` folder beside the engine, and uses no
+engine that has no such folder.
+
 ## zlib 1.3, translated into C# inside the launcher
 
 `launcher\app\FromGameDeflate.cs` is `deflate.c` and `trees.c` of zlib 1.3
@@ -430,10 +466,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `6fd909f0` (in full, `6fd909f0712807ba6055ad61ae8cdf99d3c0a3b3`). That
+commit `cbaf91b2` (in full, `cbaf91b290b535a5d9733f2c6ac0538c531e1941`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...6fd909f0.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...cbaf91b2.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -711,11 +747,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,672,783 bytes, from commit
-`6fd909f0`, the commit the client record names.
-Its build.js is 2,441,338
+67 files, 8,681,151 bytes, from commit
+`cbaf91b2`, the commit the client record names.
+Its build.js is 2,449,706
 bytes, sha256
-`aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
+`4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -1138,9 +1174,9 @@ no licence this file can name.
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
   it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
-  travel clothes and More Craftable Equipment's executioner) that shipped as
-  ours until 14 Dec 2026 are built in the ship root now with the rest of the
-  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  travel clothes and More Craftable Equipment's executioner) are still the
+  ones releases name (#10680). The ship root's build of all the outfits is to
+  take their place ("Built here from other people's work" below, #10582). The 18 Bosmer
   armour morphs left in the release after 17 Oct (#2454). What each mod's page
   permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
@@ -1169,8 +1205,9 @@ Every one of them is made from somebody else's work. The body and outfit
 authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
 yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
 yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
-Craftable Equipment go out under their own open licences. The files made from
-Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Craftable Equipment go out under their own open licences, which cannot cover
+the part of the Executioner's Robes that looks to be Bethesda's (#7876). The
+files made from Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
 Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
 decision as owner, with no leave from Bethesda, and only in the launcher's
 packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
@@ -1241,7 +1278,8 @@ from the collection's Vortex deployment record of 21 October.
   armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
   over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
   Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
-  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  over Nexus SE 21305 by Franklin Zunge and thetrader, which the collection
+  installs as Nexus SE 5063 by FranklinZunge); Immersive Armours
   (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
   Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
   BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
@@ -1375,13 +1413,15 @@ says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
 way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
 the sliders Papyrus adds other than Height (#7087), and with each color slider
-in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+in one category (#8018, #9531). Its list of extra face sliders, `human.ini` in
+the same archive, is made the same way without the lines that name no shape
+and the one that is there twice (#10406). `$ShipMadeFromMods` keeps both out of
 packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
 both install) with one line added, which sets its loot menu's columns to
-weight only. QuickLoot IE is "Released under the GPL-3.0-or-later license", by
+weight only, and its own log set to warnings and errors only (#10741). QuickLoot IE is "Released under the GPL-3.0-or-later license", by
 its page, and its 4.1.0 changelog says "Changed the project license to
 GPL-3.0-or-later". That lets a changed copy go out under the same licence when
 it says what was changed and when; the file says both in its first lines, and
@@ -1440,6 +1480,11 @@ and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
   right is Thornswood's only: the theme is not under the licence that
   covers Thornswood's art, and nobody else may copy, change, share or use it,
   even for free, from this repository, from a pack or from the installer.
+- `Data\Platform\UI\thornswood-thorns.webp` (in the repo as
+  `game\ui\thornswood-thorns.webp`) is the thorn border round the character
+  select menu. Credit: D'ren, who gave it for that menu on 25 December 2026.
+  Patrick says D'ren agreed to it going out, 27 December 2026. It is not under
+  the licence that covers Thornswood's art.
 
 ## On the site
 
@@ -1593,16 +1638,16 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `6fd909f0712807ba6055ad61ae8cdf99d3c0a3b3` on the public fork. The
+  name `cbaf91b290b535a5d9733f2c6ac0538c531e1941` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...6fd909f0. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...cbaf91b2. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `83308f84dab68732dc469ac8a0606a237cecd50dd57f1303e7bcde4fa20b0222`, built
-  2026-12-23T11:49:25Z. This is the recorded next release, not a deployment
-  claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
+  is `27cad3299f05ad2932dde5718a4d4ff0f422941cd43be6914bf24439472c8652`, built
+  2026-12-29T11:58:59Z. This is the recorded next release, not a deployment
+  claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1679,11 +1724,11 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/6fd909f0712807ba6055ad61ae8cdf99d3c0a3b3
+https://github.com/ThornswoodRP/skymp/tree/cbaf91b290b535a5d9733f2c6ac0538c531e1941
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
+https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
@@ -1882,7 +1927,7 @@ redistributed to you under the same terms of the general Opus license dictated a
 ## SharpSRTP licence
 
 The text of `LICENSE` in https://github.com/jimm98y/SharpSRTP at commit
-`4a7015bc`, the commit SharpSRTP 0.6.0's nuspec names.
+`342c74c9`, the commit SharpSRTP 0.7.0's nuspec names.
 
 ```
 MIT License
@@ -1910,7 +1955,8 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The text of `LICENSE` in https://github.com/jimm98y/SharpDTLS at commit
+`d99c5bf7`, the commit SharpDTLS 0.1.0's nuspec names.
 
 ```text
 MIT License
@@ -1961,7 +2007,7 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 ## NLayer licence
 
-The text of `LICENSE` in https://github.com/naudio/NLayer at commit `cdd16ea2`.
+The text of `LICENSE` in https://github.com/naudio/NLayer at commit `491a8517`.
 
 ```
 MIT License
@@ -2108,7 +2154,7 @@ development."
 
 ## .NET licence
 
-The text of `LICENSE.TXT` in Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 10.0.15, as the package carries it; the other .NET packages above name the same licence.
+The text of `LICENSE.TXT` in Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 10.0.16, unchanged from 10.0.15, as the package carries it; the other .NET packages above name the same licence.
 
 ```
 The MIT License (MIT)
@@ -2138,7 +2184,7 @@ SOFTWARE.
 
 ## Avalonia licence
 
-The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b`, the commit every Avalonia 12.2.0 package names.
+The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `544998ee`, the commit every Avalonia 12.2.2 package names.
 
 ```
 The MIT License (MIT)
@@ -2429,4 +2475,4 @@ litigation is filed.
 
 ## Pion native Windows relay, operator-only
 
-The operator-only Windows relay builds official Pion TURN v5.1.3 (MIT), source `f00fda475f1eb3eaa20daac3cd1c0f6a101b9db8`, with the SHA256-pinned official Go toolchain. Supplier source/module checksum pins are in `records/turn/pion-windows.json`; the transitive modules and their checksum-database hashes are locked in `tools/turn-relay/go.mod` and `go.sum`. Pion modules use MIT licences; Go and golang.org/x modules use BSD-3-Clause. Source/module licence files remain in the retained module cache and must accompany any separate redistribution. This package is not a launcher, mod or game dependency and contains no coturn/OpenSSL/DB/admin runtime. See [Windows TURN operations](docs/WINDOWS-TURN.md) for the narrowly permitted network mode and measured capacity/acceptance limits.
+The operator-only Windows relay builds official Pion TURN v5.1.5 (MIT), source `be6a4fb7f9a29849108738bfb3fb8ee03873060d`, with the SHA256-pinned official Go toolchain. Supplier source/module checksum pins are in `records/turn/pion-windows.json`; the transitive modules and their checksum-database hashes are locked in `tools/turn-relay/go.mod` and `go.sum`. Pion modules use MIT licences; Go and golang.org/x modules use BSD-3-Clause. Source/module licence files remain in the retained module cache and must accompany any separate redistribution. This package is not a launcher, mod or game dependency and contains no coturn/OpenSSL/DB/admin runtime. See [Windows TURN operations](docs/WINDOWS-TURN.md) for the narrowly permitted network mode and measured capacity/acceptance limits.

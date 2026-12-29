@@ -29,8 +29,9 @@
 //     kept through a gamemode loaded again; the inventory line says Lay a
 //     bedroll down;
 //   - a wipe takes the register with the world (Wipe-Saves.ps1);
-//   - on a machine with the game, every base is the kind its row says and a
-//     container base neither respawns nor carries contents.
+//   - each base in the built Content plugin and in the available game files
+//     (THORNSWOOD_DATA) is the kind its row says. A container base neither
+//     respawns nor carries contents.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..');
@@ -188,6 +189,8 @@ function world() {
     t: 1000000, logs: [], lines: {}, shows: {}, book: null, nextRef: 0xff000001,
     refs: {}, actors: {}, claims: {}, deeds: {}, masters: {}, keys: {}, online: [], refuse: '', throwPlace: false,
     staff: {}, staffLog: [], arrangeLog: [],
+    // Who knows whose name, by profile, each way (#7476): nobody, until a check makes two friends.
+    friends: {},
     // Out of doors is Tamriel; its town is the square of ground at 0..4096 (#8129).
     outdoors: { '3c:Skyrim.esm': true },
     townAt: function (w, pos) { return w === '3c:Skyrim.esm' && pos[0] >= 0 && pos[0] < 4096 && pos[1] >= 0 && pos[1] < 4096; },
@@ -219,6 +222,8 @@ function world() {
     whereIs: function (w) { return 'near ' + w; },
     who: function (id) { return 'p' + id; },
     nameOfPerson: function (id) { return 'n' + id; },
+    nameSeenBy: function (v, id) { return W.api.knowsProfile(v, W.actors[id] ? W.actors[id].pid : 0) ? 'n' + id : 'Stranger'; },
+    knowsProfile: function (v, pid) { return !!(W.actors[v] && (W.friends[W.actors[v].pid] || []).indexOf(Number(pid)) >= 0); },
     profileOf: function (id) { return W.actors[id] ? W.actors[id].pid : 0; },
     isOutdoors: function (d) { return !!W.outdoors[d]; },
     inTown: function (w, pos) { return W.townAt(w, pos); },
@@ -682,7 +687,15 @@ const B1 = 'b1:Skyrim.esm';
   actor(W,0x15,2,B1,[110,110,0],0,{[CHAIR]:1});
   const F=create(W.api), action=(id,verb,...args)=>F.command(id,['edit',verb,'1:1',...args]);
   F.command(0x14, ['open']);
+  const near = JSON.stringify((W.shows[0x14] || {}).nearby);
+  yes('the holder reads a guest they do not know as Stranger under Nearby, not by name (' + near + ')', near === '[{"id":2,"name":"Stranger"}]');
   yes('owner can grant nearby characters furniture rights', action(0x14,'grant','2')==='' && F.lineFor(0x15).may);
+  F.command(0x14, ['open']);
+  yes('and the list of who may place reads her as Stranger too', JSON.stringify(W.shows[0x14].grants) === '{"2":"Stranger"}');
+  W.friends[1] = [2];
+  F.command(0x14, ['open']);
+  yes('once they are friends it names her', JSON.stringify(W.shows[0x14].grants) === '{"2":"n21"}');
+  W.friends[1] = [];
   F.command(0x15,['open']);
   yes('guest cannot grant further edit rights', /Only the holder/.test(action(0x15,'grant','3')));
   yes('editor rejects out-of-room-radius positions', /valid position/.test(action(0x14,'place','chair','99999','0','0','0')));
@@ -732,54 +745,99 @@ const B1 = 'b1:Skyrim.esm';
   yes('this harness runs in both workflows (it is not in tests/gate-excluded.txt, #3009)', !/^test-2679-furniture\.js\s/m.test(read('tests/gate-excluded.txt')));
 }
 
-// ------------------------------------ on a machine with the game: the bases
-{
-  const esm = 'C:\\Thornswood\\Game\\Data\\Skyrim.esm';
-  if (!fs.existsSync(esm)) {
-    console.log('SKIP  no ' + esm + ' here, so the bases are not read');
-  } else {
-    const buf = fs.readFileSync(esm);
-    const want = {};
-    doc.pieces.forEach(function (r) { want[parseInt(r.base, 16)] = r; });
-    const found = {};
-    const hs = buf.readUInt32LE(4);
-    let p = 24 + hs;
-    while (p + 24 <= buf.length) {
-      const size = buf.readUInt32LE(p + 4);
-      const label = buf.toString('ascii', p + 8, p + 12);
-      if (buf.toString('ascii', p, p + 4) === 'GRUP' && ['FURN', 'CONT', 'STAT'].indexOf(label) >= 0) {
-        let q = p + 24;
-        while (q < p + size) {
-          const tag = buf.toString('ascii', q, q + 4), ds = buf.readUInt32LE(q + 4);
-          if (tag === 'GRUP') { q += ds; continue; }
-          const flags = buf.readUInt32LE(q + 8), fid = buf.readUInt32LE(q + 12) & 0xffffff;
-          if (want[fid]) {
-            const rec = { type: tag, cnto: false, respawn: false, compressed: !!(flags & 0x40000) };
-            if (!rec.compressed) {
-              let s = q + 24;
-              while (s < q + 24 + ds) {
-                const st = buf.toString('ascii', s, s + 4), sl = buf.readUInt16LE(s + 4);
-                if (st === 'CNTO') { rec.cnto = true; }
-                if (st === 'DATA' && tag === 'CONT' && (buf[s + 6] & 0x02)) { rec.respawn = true; }
-                s += 6 + sl;
-              }
-            }
-            found[fid] = rec;
+// ------------------------------------------------------------- the bases
+const { pluginPath } = require('../scripts/dev/OwnPlugins.js');
+const { readPlugins, walk, gid, body, subs } = require('../scripts/dev/Measure-NewSeams.js');
+
+// #9835 added pieces from other plugins. The number before the colon is
+// local to that file. Read one file at a time and resolve the record's high
+// byte against its masters before matching the full descriptor (#10024).
+function checkBases(pieces, load, check, skip) {
+  const byPlugin = new Map();
+  for (const row of pieces) {
+    const name = row.base.split(':')[1];
+    if (!byPlugin.has(name)) { byPlugin.set(name, []); }
+    byPlugin.get(name).push(row);
+  }
+  for (const [name, rows] of byPlugin) {
+    const plugin = load(name);
+    if (!plugin) { skip(name, rows.length); continue; }
+    const { buf, start, masters } = plugin;
+    const wanted = new Set(rows.map(r => r.base));
+    const found = new Map();
+    walk(plugin, start, buf.length, {}, {
+      group: c => ['FURN', 'CONT', 'STAT'].includes(c.top),
+      record(type, offset) {
+        const id = buf.readUInt32LE(offset + 12);
+        const base = gid(plugin, id);
+        if (!wanted.has(base) || (id >>> 24) > masters.length || (buf.readUInt32LE(offset + 8) & 0x20)) { return; }
+        let safe = true;
+        if (type === 'CONT') {
+          for (const [tag, data] of subs(body(buf, offset))) {
+            if (tag === 'CNTO' || (tag === 'DATA' && (data[0] & 2))) { safe = false; }
           }
-          q += 24 + ds;
         }
-      }
-      p += buf.toString('ascii', p, p + 4) === 'GRUP' ? size : 24 + size;
-    }
-    doc.pieces.forEach(function (r) {
-      const f = found[parseInt(r.base, 16)];
-      yes(r.key + ': ' + r.base + ' is a ' + r.type + ' in Skyrim.esm', !!f && f.type === r.type);
-      if (r.type === 'CONT') {
-        yes(r.key + ': the container neither respawns nor carries contents', !!f && !f.compressed && !f.cnto && !f.respawn);
+        found.set(base, { type, safe });
       }
     });
+    for (const r of rows) {
+      const f = found.get(r.base);
+      check(r.key + ': ' + r.base + ' is a ' + r.type, !!f && f.type === r.type);
+      if (r.type === 'CONT') {
+        check(r.key + ': the container neither respawns nor carries contents', !!f && f.type === 'CONT' && f.safe);
+      }
+    }
   }
 }
+
+// #10024. Two files can both own object 801. An override in the second
+// file still belongs to its master, even when it has the type we want.
+{
+  function group(type, id, field, flag) {
+    const buf = Buffer.alloc(field ? 59 : 48);
+    buf.write('GRUP'); buf.writeUInt32LE(buf.length, 4); buf.write(type, 8);
+    buf.write(type, 24); buf.writeUInt32LE(buf.length - 48, 28); buf.writeUInt32LE(id, 36);
+    if (field) { buf.write(field, 48); buf.writeUInt16LE(5, 52); buf[54] = flag; }
+    return buf;
+  }
+  function file(name, masters, groups) {
+    const header = Buffer.alloc(24);
+    header.write('TES4');
+    return { name, masters, buf: Buffer.concat([header, ...groups]), start: 24 };
+  }
+  const files = {
+    'Skyrim.esm': file('Skyrim.esm', [], [group('FURN', 0x801)]),
+    'Other.esp': file('Other.esp', ['Skyrim.esm'], [
+      group('STAT', 0x1000801), group('STAT', 0x802),
+      group('CONT', 0x1000803, 'DATA', 0), group('CONT', 0x1000804, 'DATA', 2),
+      group('CONT', 0x1000805, 'CNTO', 1)
+    ])
+  };
+  function trial(...rows) {
+    const seen = [];
+    checkBases(rows.map(([base, type]) => ({ key: base, base, type })), name => files[name],
+      (_, ok) => seen.push(ok ? 'pass' : 'fail'), (name, count) => seen.push('skip ' + count + ' in ' + name));
+    return seen.join(', ');
+  }
+  yes('a chair and a static with the same number are found in their own files',
+      trial(['801:Skyrim.esm', 'FURN'], ['801:Other.esp', 'STAT']) === 'pass, pass');
+  yes('a record in the wrong file, an override and a wrong type all fail',
+      trial(['801:Other.esp', 'FURN'], ['802:Other.esp', 'STAT'], ['801:Skyrim.esm', 'STAT']) === 'fail, fail, fail');
+  yes('a missing plugin skips only its own rows and a missing base in a present file still fails',
+      trial(['801:Absent.esp', 'STAT'], ['802:Absent.esp', 'FURN'], ['812:Other.esp', 'STAT']) === 'skip 2 in Absent.esp, fail');
+  yes('only the empty container that never refills is safe',
+      trial(['803:Other.esp', 'CONT'], ['804:Other.esp', 'CONT'], ['805:Other.esp', 'CONT']) === 'pass, pass, pass, fail, pass, fail');
+}
+
+// The laid Content plugin is available even on a runner with no game.
+// A PC can have just the masters. A file present but unreadable must fail.
+const data = process.env.THORNSWOOD_DATA || 'C:\\Thornswood\\Game\\Data';
+checkBases(doc.pieces, name => {
+  if (!/^[\w.-]+\.es[mp]$/i.test(name)) { throw new Error('Bad furniture plugin name'); }
+  const file = pluginPath(data, name);
+  if (!fs.statSync(file, { throwIfNoEntry: false })) { return null; }
+  return readPlugins(path.dirname(file), [{ name, sha256: null }])[0];
+}, yes, (name, count) => console.log('SKIP  no ' + name + ' here, so ' + count + ' furniture base(s) are not read'));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

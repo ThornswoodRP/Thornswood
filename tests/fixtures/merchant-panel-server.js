@@ -36,7 +36,7 @@ http.createServer((req,res)=>{
     data.quests=[
       {id:'wolf',name:'A wolf',kind:'kill',count:1,kills:0,gold:25,hours:3,state:'available',locations:'White River Watch',canTake:true},
       {id:'camp',name:'The camp',kind:'kill',count:3,kills:2,gold:45,hours:6,state:'open',locations:'Halted Stream Camp',canReturn:false,canAbandon:true},
-      {id:'giant',name:'A giant',kind:'kill',count:1,kills:1,gold:100,hours:18,state:'open',locations:'Bleakwind Basin',canReturn:true,canAbandon:true},
+      {id:'giant',name:'A giant',kind:'kill',count:1,kills:1,gold:100,hours:18,state:'open',locations:'Guldun Rock',canReturn:true,canAbandon:true},
       {id:'bear',name:'A bear',kind:'kill',count:1,kills:0,gold:50,hours:8,state:'open',locations:'Pinepeak Cavern',canReturn:false,canAbandon:true,recovery:true}
     ];
   }

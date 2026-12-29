@@ -57,6 +57,9 @@
     eat       MpActor::OnEquip: an ALCH or INGR record in the pack fires
               onEatItem, which alone may set eatItemScale (EatItemScaleBinding);
               then one leaves the pack whatever the handler answered.
+    poison    ActionListener::OnPoisonWeapon: a poison in the pack put on the
+              weapon in hand. The bottle leaves the pack, the poison goes on
+              the weapon, then onWeaponPoisoned, whose answer changes nothing.
     read      MpActor::OnEquip of a book in the pack: onReadBook, then, unless
               it answered false, a spell tome teaches its spell and is spent
               (ReadBookEvent::OnFireSuccess).
@@ -64,6 +67,8 @@
               GetNthSpell, excluding inherited entries. getActorLearnedSpells
               returns the full change form list used by atomic knowledge CAS.
     death     MpActor: onDying, then onDeath, then onRespawn after the delay.
+    quests    PapyrusQuest IsStageDone and SetStage: which stages are done,
+              until putRoomsBack puts the quest back.
     animate   ActionListener: an animation the client sends for its own
               character is kept as lastAnimEvent (OnUpdateAnimation); a
               movement that is not Standing clears it (OnUpdateMovement), and
@@ -141,15 +146,19 @@ function realmClock(now) {
    cpp/server_guest_lib/MpActor.cpp (runtime-bound getter/dead-enable refusal),
    cpp/addon/ScampServer.cpp GetNpcAIState (NPC safety flags).
    This models that compiled addon, not availability in an older engine pin. */
-const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOutput', 'craftStock', 'craftWork',
+const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'blowDamage', 'craftOutput', 'craftStock', 'craftWork',
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
   'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // #9823: HitModsBinding, what the tree's perks do to a hit, in memory only.
+  'hitMods',
   // #9062: IsLockedBinding and LockLatchBinding, booleans
   // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
   // over a restart. A latch takes only on a door that teleports.
-  'isLocked', 'lockLatch'];
+  'isLocked', 'lockLatch',
+  // OwnerBinding (ThornswoodRP/skymp#369, Thornswood #9080): who owns a reference, as the gamemode says.
+  'owner'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -268,13 +277,16 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    before    code run in front of the gamemode, in its scope: what a harness
+              watches the engine with. Never a changed copy of gamemode.js in
+              game/, which every harness that reads that folder would meet (#10125)
     tables    { NAME: value } gamemode tables this world holds in place of the
               build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
   const SRC = path.resolve(opts.gm || process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
-  const gmText = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+  const gmText = (opts.before || '') + fs.readFileSync(SRC, 'utf8').split(CR).join('');
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
@@ -313,9 +325,12 @@ function world(opts) {
     The gamemode's tables (#5191, #5427): the server reads them from
     <root>\gamemode-tables as it loads, the folder Swap.ps1 moves in beside
     gamemode.js, so the stand-in's root has the same folder, copied from the
-    one beside the gamemode it runs.
+    one beside the gamemode it runs. The files themselves, also when that
+    folder is a junction to the repository's own: copied as a link, a harness's
+    tables below would be written into the repository, and Windows refuses the
+    link to an ordinary account (EPERM).
   */
-  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }
@@ -636,6 +651,7 @@ function world(opts) {
   let craftWorkFor = null;       // the actor inside its own onCraftWork
   let craftOutputFor = null;
   let eatScaleFor = null;        // the actor inside its own onEatItem
+  let openBlow = null;           // what a blow takes, inside its own onBlow
 
   w.record = function (desc, type, extra) {
     const id = w.idOf(desc) >>> 0;
@@ -705,7 +721,7 @@ function world(opts) {
       out.thornswoodChargen = { stage: 'done', at: 1, destination: r.town || 'whiterun' };
       out.thornswoodPurse = 1;   // the forty gold every character is handed once, already in the pack
       out.thornswoodCharacter = Object.assign({ v: 1, cls: r.cls || null, prof: prof, half: half, schools: [],
-        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {}, placed: {} }, r.character || {});
+        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {}, settled: { took: 0, gave: 0 } }, r.character || {});
     }
     delete r.profileId; delete r.name; delete r.cell; delete r.pos; delete r.angle; delete r.inventory;
     delete r.finished; delete r.town; delete r.prof; delete r.half; delete r.rank; delete r.cls; delete r.character;
@@ -793,16 +809,18 @@ function world(opts) {
       else observations.delete(owner);
       return true;
     },
+    // ScampServer::HasForm: whether the world holds a form, with nothing thrown for one it does not.
+    hasForm: function (id) { return store.has(id >>> 0); },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
       if (k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
       if (BUILT_IN.indexOf(k) < 0) {
-        if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+        if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
         return customGet(id, k);
       }
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       switch (k) {
         case 'locationalData': return { cellOrWorldDesc: row.worldOrCellDesc, pos: copy(row.pos), rot: copy(row.angle) };
         case 'isOnline': return online.indexOf(id) >= 0;
@@ -814,10 +832,15 @@ function world(opts) {
         case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
+        case 'blowDamage': return openBlow && openBlow.target === id ? openBlow.damage : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
         // ValueAddsBinding (#8416): what was written, {} for none.
         case 'valueAdds': return copy(row.valueAdds || {});
+        // OwnerBinding::Get (#9080): what was set, null when nothing was.
+        case 'owner': return row.owner === undefined ? null : row.owner;
+        // HitModsBinding (#9823): what was written, {} for none.
+        case 'hitMods': return copy(row.hitMods || {});
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
         default: return copy(row[k]);
       }
@@ -826,7 +849,7 @@ function world(opts) {
       godModeFormId(id, k);
       id = id >>> 0;
       const row = store.get(id);
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       saw(id, 'set', k, copy(v));
       if (BUILT_IN.indexOf(k) < 0) {
         if (k.indexOf(PRIVATE) !== 0 && !made.has(k)) { throw new Error('Property \'' + k + '\' doesn\'t exist'); }
@@ -872,6 +895,11 @@ function world(opts) {
           if (v && v.count !== undefined) { craftOutputFor.out.count = v.count >>> 0; }
           if (v && v.name === null) { delete craftOutputFor.out.name; } else if (v && v.name !== undefined) { craftOutputFor.out.name = String(v.name); }
           return;
+        case 'blowDamage':
+          // BlowDamageBinding (#10527, #10530): only inside its own onBlow, a finite number of 0 or more.
+          if (!openBlow || openBlow.target !== id) { fault('blowDamage set on ' + id.toString(16) + ' outside its own onBlow'); return; }
+          if (typeof v !== 'number' || !isFinite(v) || v < 0) { throw new Error('blowDamage'); }
+          openBlow.damage = v; return;
         case 'eatItemScale': {
           // EatItemScaleBinding: outside its own onEatItem the engine warns and does nothing.
           if (!eatScaleFor || eatScaleFor.actor !== id) { fault('eatItemScale set on ' + id.toString(16) + ' outside its own onEatItem'); return; }
@@ -896,7 +924,39 @@ function world(opts) {
           row.valueAdds = out;
           return;
         }
-        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        case 'owner':
+          // OwnerBinding::Set (#9080): null or undefined gives the load
+          // order's owner back; anything else is read as a uint32
+          // (NapiHelper::ExtractUInt32), which refuses what is not a number.
+          if (v === null || v === undefined) { delete row.owner; return; }
+          if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 0xffffffff) { throw new Error('newValue must be a uint32 integer'); }
+          row.owner = v >>> 0;
+          return;
+        case 'hitMods': {
+          // HitModsBinding::Set (#9823, HitMods::FromNames): an object of
+          // these names to numbers, written whole; another name, a number
+          // that is not finite or one under 0 is refused with a throw, and
+          // the actor keeps what it had.
+          if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('hitMods must be an object'); }
+          const NAMES = ['sneakAttackMult', 'daggerSneakAttackMult', 'heavySetIncomingMult', 'blockStopsShots',
+            'afterBlockMult', 'afterBlockSeconds', 'swordCriticalChance', 'bluntArmourMult', 'bowArmourMult'];
+          const out = {};
+          for (const name of Object.keys(v)) {
+            const n = v[name];
+            if (NAMES.indexOf(name) < 0 || typeof n !== 'number' || !isFinite(n) || n < 0) {
+              throw new Error('hitMods: not a name the engine has, or not a finite number of 0 or more: ' + name);
+            }
+            out[name] = n;
+          }
+          row.hitMods = out;
+          return;
+        }
+        // IsOpenBinding::Set -> MpObjectReference::SetOpen.
+        case 'isOpen':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row.isOpen = v;
+          return;
+        case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
@@ -907,6 +967,12 @@ function world(opts) {
           row.percentages = p;
           return;
         }
+        case 'isDead':
+          // MpActor::SetIsDead(false) goes through Respawn, so onRespawn may
+          // refuse it, and it stands up where it lies (kShouldTeleport).
+          if (!v && row.isDead) { w.respawn(id, true); return; }
+          row.isDead = !!v;
+          return;
         default: row[k] = copy(v);
       }
     },
@@ -923,7 +989,13 @@ function world(opts) {
     },
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
-    getIdFromDesc: function (d) { return w.idOf(d); },
+    // LoadOrder::FindByFileName compares the plugin's name letter for letter, so a
+    // descriptor somebody lower-cased names nothing here either.
+    getIdFromDesc: function (d) {
+      const file = String(d).split(':').slice(1).join(':');
+      if (file && !SLOTS.some(function (x) { return x.file === file; })) { throw new Error(file + ' not found in loaded files'); }
+      return w.idOf(d);
+    },
     // StableIds over an inventory (#6245): an id a plugin owns as its
     // descriptor and back. A brewed bottle's id stays the number it is,
     // since this world has one load order and nothing to work it out again.
@@ -1020,8 +1092,23 @@ function world(opts) {
       actorRow(id).serverControlled = on;
     },
     setNpcDifficultyTier: function (id, tier) {
-      if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
+      if (!Number.isInteger(tier) || tier < 0 || tier > 5) { throw new Error('tier must be an integer from 0 to 5'); }
       actorRow(id).difficultyTier = tier;
+    },
+    // MpActor::SetNpcCombatStats: a server owned NPC's only, null for its own.
+    setNpcCombatStats: function (id, json) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.profileId >= 0) { throw new Error('Combat stats require a server owned NPC'); }
+      const stats = json === null || json === undefined ? null : JSON.parse(json);
+      for (const k of ['healthMultiplier', 'damageMultiplier']) {
+        if (stats && stats[k] !== undefined && !(stats[k] >= 0.1 && stats[k] <= 100)) { throw new Error(k + ' must be 0.1 to 100'); }
+      }
+      row.npcCombatStats = stats;
+    },
+    // MpActor::SetRisen (Thornswood #10494).
+    setRisen: function (id, on) {
+      if (typeof on !== 'boolean') { throw new Error('risen must be boolean'); }
+      actorRow(id).risen = on;
     },
     // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
     // above its walk the games are sent a run.
@@ -1225,6 +1312,14 @@ function world(opts) {
       }
       return out;
     },
+    // WorldState::PutRoomsBack refuses while somebody is near. It keeps the rooms asked for: no script runs here.
+    putRoomsBack: function (rooms, quests) {
+      const near = online.find(function (a) { const r = store.get(a); return r && rooms.indexOf(String(r.worldOrCellDesc).toLowerCase()) >= 0; });
+      if (near) { throw new Error('Somebody is near ' + near.toString(16) + ', so its room is not put back'); }
+      saw(0, 'putRoomsBack', '', rooms.slice());
+      (quests || []).forEach(function (q) { saw(0, 'questPutBack', '', q); delete stagesDone[w.idOf(q)]; });
+      return rooms.length;
+    },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
     // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
@@ -1251,18 +1346,35 @@ function world(opts) {
       return id;
     },
     kick: function (u) { const a = impl.getUserActor(u); if (a) { w.leave(a); saw(a, 'kicked', '', null); } },
+    // A blow's own balance and a wound somebody else opened (skymp 511,
+    // #9823): ScampServer::StaggerNpc, StandStill and DamageActor, which
+    // hurts as `by`'s doing and answers whether there was anybody to hurt.
+    staggerNpc: function (id) { const row = store.get(id >>> 0); if (!row || row.isDead || row.profileId > 0) { return false; } saw(id >>> 0, 'stagger', '', true); return true; },
+    setEnabled: function (id, on) { const row = store.get(id >>> 0); if (row) { row.isDisabled = !on; } saw(id >>> 0, 'enabled', '', !!on); },
+    standStill: function (id) { saw(id >>> 0, 'stand still', '', true); },
+    damageActor: function (id, points, by) {
+      const row = store.get(id >>> 0);
+      if (!row || row.isDead) { return false; }
+      w.hurtBy(id, Math.max(0, Number(points) || 0), by);
+      return true;
+    },
     callPapyrusFunction: function (kind, cls, fn, self, args) { return papyrus(kind, cls, fn, self, args || []); },
     clear: function () { },
     getLocalizedString: function (s) { return String(s); }
   };
 
+  const stagesDone = {};   // a quest's stages that are done, by its id: { stage: true }
   function selfId(self) { return self && self.desc !== undefined ? w.idOf(self.desc) : 0; }
   function papyrus(kind, cls, fn, self, args) {
     const key = kind + ' ' + cls + '.' + fn;
     if (key === 'global Debug.Notification') { w.notified.push(String(args[0])); return undefined; }
     const id = selfId(self);
     const row = store.get(id);
+    // A quest's stages, which putRoomsBack takes back with it (PapyrusQuest.cpp).
+    if (key === 'method Quest.IsStageDone') { return !!(stagesDone[id] || {})[args[0]]; }
+    if (key === 'method Quest.SetStage') { (stagesDone[id] = stagesDone[id] || {})[args[0]] = true; return true; }
     if (kind === 'method' && cls === 'ObjectReference' && row) {
+      // The press alone, which nothing here answers: no script runs.
       switch (fn) {
         case 'SetAngle': row.angle = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
         case 'SetPosition': row.pos = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
@@ -1275,9 +1387,14 @@ function world(opts) {
         }
         // MpObjectReference::SetDisplayName keeps the name on the change form, and every listener is told.
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
+        // MpObjectReference::GetLockLevel and SetLockLevel: one level for both halves of a load door.
+        case 'GetLockLevel': return Number(row.lockLevel) || 0;
+        case 'SetLockLevel': row.lockLevel = Number(args[0]); if (row.teleport && store.has(row.teleport.door >>> 0)) { store.get(row.teleport.door >>> 0).lockLevel = row.lockLevel; } return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;
+        // PapyrusObjectReference::Activate presses it for that actor, through onActivate again.
+        case 'Activate': saw(id, 'pressedByScript', '', selfId(args[0])); w.activate(id, selfId(args[0])); return undefined;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];
@@ -1375,8 +1492,10 @@ function world(opts) {
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
-    function request(o, cb) {
+    // request(options, cb), and request(url, options, cb), whose options say the method.
+    function request(o, cb, last) {
       if (typeof o === 'string') { o = new URL(o); }
+      if (typeof last === 'function') { o = { hostname: o.hostname, path: o.pathname + o.search, method: (cb || {}).method }; cb = last; }
       let failed = null;
       const r = {
         on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
@@ -1440,7 +1559,22 @@ function world(opts) {
       if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
     });
   }
+  /*
+    A world that is done is over (#10087). done() takes the process back to
+    the folder the harness started in, which is the checkout's root when a
+    harness runs from there, and deletes this world's folder; the gamemode
+    writes its logs by relative names, so anything of it that ran after that
+    would write into the checkout. A harness whose gamemode did not load ends
+    its checks with t.done(w), and every use of the world after that (a boot,
+    a restart, a reload, the clock, an event or the server object) stops the
+    harness here, saying why, instead of running the gamemode there.
+  */
+  let over = '';
+  function alive(what) {
+    if (over) { throw new Error('the stand-in world is done (' + over + '), so it cannot ' + what); }
+  }
   function boot() {
+    alive('boot');
     declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
@@ -1470,7 +1604,11 @@ function world(opts) {
     }
     function clear(t) { timers.delete(t); }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
-    const box = {
+    // Give the gamemode its own ordinary global object. Over the two
+    // days of #7738 the same timers read globals millions of times. Going
+    // through the extra proxy on each read cost 52 seconds on Windows.
+    const box = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+    Object.assign(box, {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
       setInterval: function (fn, ms) {
@@ -1486,9 +1624,7 @@ function world(opts) {
       clearImmediate: clear,
       queueMicrotask: queueMicrotask,
       Date: FakeDate, URL: URL, URLSearchParams: URLSearchParams, TextEncoder: TextEncoder, TextDecoder: TextDecoder
-    };
-    box.globalThis = box;
-    vm.createContext(box);
+    });
     /*
       The dice (w.dice) go in before the gamemode loads, so a block that keeps
       Math.random itself (the durability block's api.random) rolls them too.
@@ -1534,6 +1670,7 @@ function world(opts) {
   }
   /* The clock moved on by ms, every timer due in it run in order. */
   w.run = function (ms) {
+    alive('run its clock');
     const end = clock + (ms || 0);
     for (;;) {
       const timers = proc.timers;
@@ -1574,21 +1711,23 @@ function world(opts) {
   w.boot = function () { boot(); return w.loaded(); };
   w.loaded = function () { return proc && !proc.err; };
   w.loadError = function () { return proc && proc.err ? (proc.err.stack || String(proc.err)) : ''; };
-  w.box = function () { return proc.box; };
+  w.box = function () { alive('hand out its gamemode\'s scope'); return proc.box; };
   w.timers = function () { return Array.from(proc.timers, t => ({ every: t.every || 0, at: t.at })); };
-  w.mp = function () { return proc.box.mp; };
+  w.mp = function () { alive('hand out its server object'); return proc.box.mp; };
   w.propertyDefinition = function (name) { return copy(propertyDefinitions.get(name)); };
   /* The gamemode deployed again while the server runs: same process, same mp. */
   w.reload = function () {
     // gamemodeLoad.ts clears the native registrations before reloading.
+    alive('reload');
     made = new Set(); madeVisible = new Set(); madeNeighbors = new Set(); propertyDefinitions = new Map();
     proc.err = null; load(); return w.loaded();
   };
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
+    alive('restart');
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
-    // valueAdds is kept in the server's memory only (#8416).
-    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
+    // valueAdds and hitMods are kept in the server's memory only (#8416, #9823).
+    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; delete row.hitMods; }
     const was = online.slice();
     online = [];
     observations.clear();
@@ -1599,6 +1738,7 @@ function world(opts) {
   // ------------------------------------------------------------ events --
   /* One event, as OnMpApiEvent hands it over. Answers true when allowed. */
   function fire(name, args, extra) {
+    alive('send ' + name);
     const f = proc.box.mp[name];
     saw(0, 'event', name, copy(args));
     if (typeof f !== 'function') { return true; }
@@ -1618,6 +1758,7 @@ function world(opts) {
 
   /* A person comes in through the login (thornswoodLogin.ts). Answers whether they were handed over. */
   w.arrive = function (actorId) {
+    alive('let somebody in');
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row) { throw new Error('no such character ' + actorId.toString(16)); }
@@ -1646,11 +1787,16 @@ function world(opts) {
   };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
+    // The fork's spawn.ts asks the gamemode first whether the character stays
+    // in the world (#9823). w.leave answers what it said.
+    const asks = proc && proc.box && proc.box.__thornswoodSpawn;
+    const stays = !!(asks && typeof asks.leaving === 'function' && asks.leaving(actorId) === true);
     online = online.filter(function (a) { return a !== actorId; });
     observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
+    return stays;
   };
   /* A line from their game, through the voice service, then the poll's two seconds. */
   /*
@@ -1703,6 +1849,11 @@ function world(opts) {
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
     return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
+  };
+  /* The last thing somebody of a world event said that they heard (POST /speak): { name, lines, actor }, or null. */
+  w.spokenTo = function (actorId) {
+    const pid = store.get(actorId >>> 0).profileId;
+    return w.toVoice.filter(function (s) { return s.path === '/speak' && s.body.to.indexOf(pid) >= 0; }).map(function (s) { return s.body; }).pop() || null;
   };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 
@@ -1913,6 +2064,22 @@ function world(opts) {
     return { sent: true, allowed: allowed, scale: scale, taken: taken };
   };
   /*
+    A poison put on the weapon in hand (ActionListener::OnPoisonWeapon,
+    #10529): the bottle has to be in the pack and the weapon worn with no
+    poison on it. One bottle leaves the pack, the poison is on the weapon, and
+    onWeaponPoisoned says so afterwards.
+  */
+  w.poison = function (actorId, poisonId, weaponId) {
+    actorId = actorId >>> 0; poisonId = poisonId >>> 0; weaponId = weaponId >>> 0;
+    if (w.count(actorId, poisonId) < 1) { return { sent: false, why: 'not in the pack' }; }
+    const blade = store.get(actorId).inventory.entries.find(function (e) { return e.baseId === weaponId && (e.worn || e.wornLeft) && !e.poisonId; });
+    if (!blade) { return { sent: false, why: 'no such weapon in hand without a poison' }; }
+    moveItems(actorId, 0, poisonId, 1, '');
+    blade.poisonId = poisonId; blade.poisonCount = 1;
+    fire('onWeaponPoisoned', [actorId, poisonId, weaponId]);
+    return { sent: true };
+  };
+  /*
     A book read (MpActor::OnEquip, ReadBook): only one in the pack is read.
     onReadBook goes first; false keeps the book and the spell (the client is
     told to RemoveSpell, OnFireBlocked). Otherwise, for a book whose DATA
@@ -1994,9 +2161,11 @@ function world(opts) {
   /*
     A blow (ActionListener::OnWeaponHit): the server decides a block, sends
     OnHit to the target (akAggressor, akSource, akProjectile, abPowerAttack,
-    abSneakAttack, abBashAttack, abHitBlocked), then works out the damage and
-    writes health in the same call. opts: { power, sneak, bash, blocked,
-    damage } with damage in health points. A source of 0 is a fist or a claw.
+    abSneakAttack, abBashAttack, abHitBlocked), works out the damage, asks
+    onBlow what lands (BlowEvent, #10530) and writes health in the same call.
+    opts: { power, sneak, bash, blocked, perfect, spell, gallop, stamina, damage, stopped } with damage
+    and stopped (what a block kept off) in health points. A source of 0 is a
+    fist or a claw.
   */
   w.hit = function (targetId, aggressorId, source, opts) {
     opts = opts || {};
@@ -2004,7 +2173,21 @@ function world(opts) {
     fire('onPapyrusEvent:OnHit', [targetId, { type: 'form', desc: w.descOf(aggressorId >>> 0) },
       source ? { type: 'espm', desc: typeof source === 'string' ? source : w.descOf(source) } : null, null,
       !!opts.power, !!opts.sneak, !!opts.bash, !!opts.blocked]);
-    if (opts.damage) { w.hurtBy(targetId, opts.damage, aggressorId >>> 0); }
+    if (!opts.damage && !opts.stopped) { return; }
+    const row = store.get(targetId);
+    if (!row || row.isDead) { return; }
+    const from = typeof source === 'string' ? proc.box.mp.getIdFromDesc(source) : (source || 0);
+    openBlow = { target: targetId, damage: opts.damage || 0 };
+    fire('onBlow', [targetId, aggressorId >>> 0, from, {
+      damage: opts.damage || 0, stopped: opts.stopped || 0,
+      health: Number((row.percentages || { health: 1 }).health) * maxHealthOf(row),
+      stamina: opts.stamina === undefined ? 100 : opts.stamina,
+      power: !!opts.power, bash: !!opts.bash, sneak: !!opts.sneak, blocked: !!opts.blocked,
+      perfect: !!opts.perfect, spell: !!opts.spell, gallop: !!opts.gallop
+    }]);
+    const lands = openBlow.damage;
+    openBlow = null;
+    if (lands > 0) { w.hurtBy(targetId, lands, aggressorId >>> 0); }
   };
   /*
     The dice: while a scenario holds them at a number, every Math.random in
@@ -2032,7 +2215,7 @@ function world(opts) {
     or a placed reference's own place in the plugin (GetEditorLocationalData),
     wherever it fell.
   */
-  w.respawn = function (actorId) {
+  w.respawn = function (actorId, whereItLies) {
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row.isDead) { return; }
@@ -2042,6 +2225,7 @@ function world(opts) {
     runtimeIds.delete(actorId);
     // SendAndSetDeathState: the respawn percentages, full unless written.
     row.percentages = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.respawnPercentages || {});
+    if (whereItLies) { return; }
     const sp = row.spawnPoint;
     const placed = records.get(actorId);
     if ((row.profileId || actorId >= 0xff000000) && sp && sp.cellOrWorldDesc && Array.isArray(sp.pos)) {
@@ -2060,6 +2244,7 @@ function world(opts) {
   /* Lines the gamemode logged that match re. */
   w.logged = function (re) { return w.log.filter(function (l) { return re.test(l); }); };
   w.done = function () {
+    if (!over) { over = w.loaded() ? 'its checks ended' : 'its gamemode did not load'; }
     process.chdir(START);
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   };

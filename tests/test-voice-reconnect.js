@@ -244,6 +244,73 @@ async function launcherHalf() {
   await r.advance(2400);
   yes('once let in, a later loss is retried within two seconds again, and the token\'s fetch', r.dials().length === n + 1);
 
+  // #6494. A WebSocket upgrade alone does not mean our join was accepted.
+  // Simulate a delayed handshake, then a server which never says welcome.
+  const unjoined = await launcher();
+  await unjoined.configure('first');
+  const waiting = unjoined.last().n;
+  await unjoined.advance(50000);
+  await unjoined.send({do:'admit', n:waiting});
+  await unjoined.advance(50000);
+  yes('the join gets the full silence window after opening even on a late handshake',
+      unjoined.open(waiting) && unjoined.sent(waiting).length === 1 &&
+      unjoined.sent(waiting)[0].t === 'join');
+  yes('the launcher waits for welcome before reporting a connection',
+      !unjoined.host('status').includes('connected'));
+  await unjoined.send({do:'say', n:waiting, msg:{t:'pong'}});
+  for (const invalid of [0, -1, '42', 1.5, 2147483648]) {
+    await unjoined.send({do:'say', n:waiting, msg:{t:'welcome', peer:invalid}});
+  }
+  yes('a welcome without a valid peer cannot claim that the launcher joined',
+      !unjoined.host('status').includes('connected') && unjoined.sent(waiting).length === 1);
+  await unjoined.advance(25000);
+  const missed = unjoined.host('debug').filter(s=>s.startsWith('{"event":"voice_socket_closed"'))
+    .map(JSON.parse);
+  yes('even a stray pong cannot keep a join without a welcome open forever',
+      unjoined.closed(waiting) && missed.length === 1 && missed[0].peer === 0 &&
+      missed[0].reason === 'no_welcome' && missed[0].pingQueued === 0);
+  await unjoined.advance(2500);
+  yes('a missing welcome takes the usual backoff and a fresh token',
+      unjoined.dials().length === 2 && /^fresh-/.test(unjoined.last().protocols[1]));
+  if (unjoined.dials().length === 2) {
+    await unjoined.admit(unjoined.last().n, 31);
+    await unjoined.advance(25000);
+    yes('the replacement signals connected once and begins heartbeat after welcome',
+        unjoined.host('status').filter(s=>s==='connected').length === 1 &&
+        unjoined.sent(unjoined.last().n).some(m=>m.t==='ping'));
+  }
+
+  const slow = await launcher();
+  await slow.configure('late-welcome');
+  const late = slow.last().n;
+  await slow.send({do:'admit', n:late});
+  await slow.advance(69000);
+  await slow.send({do:'say', n:late, msg:{t:'welcome', peer:44, profileId:7}});
+  await slow.send({do:'say', n:late, msg:{t:'welcome', peer:45, profileId:7}});
+  await slow.advance(25000);
+  yes('welcome ends the join deadline and starts a full heartbeat window',
+      slow.open(late) && slow.sent(late).some(m=>m.t==='ping') &&
+      slow.host('status').filter(s=>s==='connected').length === 1);
+
+  // A receive fault after join is a separate event from missing the welcome,
+  // losing the heartbeat, receiving a close frame, or failing to write.
+  const dropped = await launcher();
+  await dropped.configure('private-join-token');
+  const peer = dropped.last().n;
+  await dropped.admit(peer, 58);
+  await dropped.advance(25000);
+  await dropped.send({ do:'interrupt-read', n:peer });
+  const reports = dropped.host('debug').filter(s=>s.startsWith('{"event":"voice_socket_closed"'))
+    .map(JSON.parse);
+  yes('a premature end is recorded once with a receive error and no message body',
+      reports.length === 1 && reports[0].reason === 'receive' &&
+      reports[0].error === 'ConnectionClosedPrematurely' && reports[0].sendState === 'complete' &&
+      reports[0].unwritten === 0 && reports[0].pingQueued === 1 && reports[0].peer === 58 &&
+      !JSON.stringify(reports).includes('private-join-token'));
+  await dropped.advance(2500);
+  yes('an interrupted read retires the socket at once and reconnects with a fresh token',
+      dropped.closed(peer) && dropped.dials().length === 2 && /^fresh-/.test(dropped.last().protocols[1]));
+
   /*
     #519. Joined, and then nothing: the socket has gone half open. The
     session pings every twenty five seconds, and seventy seconds of silence
@@ -323,7 +390,7 @@ function chatPage() {
     setTimeout: c.setTimeout, clearTimeout: c.clear,
     setInterval: c.setInterval, clearInterval: c.clear,
     console: console, Math: Math, Number: Number, String: String, JSON: JSON,
-    Date: { now: c.now }, Object: Object, Array: Array, isFinite: isFinite, parseInt: parseInt
+    Date: { now: c.now }, performance: { now: c.now }, Object: Object, Array: Array, isFinite: isFinite, parseInt: parseInt
   };
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);

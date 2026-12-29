@@ -80,9 +80,14 @@ const ROOT = path.resolve(arg('--root', path.join(__dirname, '..', '..')));
 const OUT = path.join(ROOT, 'game', 'data', 'item-sources.json');
 const CHECK = args.indexOf('--check') >= 0;
 
+// The parts of game/gamemode this step reads, in order.json's order: the
+// dungeon loot and custom quests blocks, TOOLS, WARRIOR_SPOILS, RACKS_BY_HAND,
+// FISHING_CATCHES and FISHING_PLUGIN, startingSeeds and waterItems.
+const GAMEMODE_READ = ['the-three-starting-tools.ts', 'event-handlers.ts', 'scripted-activators.ts', 'fishing.ts', 'progression.ts', 'dungeon-loot.ts', 'needs.ts', 'custom-quests.ts'];
 const INPUTS = [
   'game/data/recipes.json',
   'game/data/cut-items.json',
+  'game/data/last-plugin-policy.json',
   'game/data/food-groups.json',
   'game/data/cooked-dishes.json',
   'game/data/hair-dyes.json',
@@ -100,9 +105,8 @@ const INPUTS = [
   'game/data/merchant-role-tables.json',
   'game/gamemode-tables/ITEM_NAMES.json',
   'game/gamemode-tables/ADMIN_ITEMS.json',
-  'game/gamemode-tables/ADMIN_ACTORS.json',
-  'game/gamemode'
-];
+  'game/gamemode-tables/ADMIN_ACTORS.json'
+].concat(GAMEMODE_READ.map(function (p) { return 'game/gamemode/' + p; }));
 const KINDS = ['crafted', 'race', 'company', 'faction', 'quest', 'gathered', 'found', 'start'];
 const GOLD = 'f:skyrim.esm';
 
@@ -122,7 +126,12 @@ function main() {
   // The text is what the parts in game/gamemode build, the file the server
   // runs, made in memory: no game/gamemode.js on disk is needed (#5348).
   const SOURCE = require(path.join(ROOT, 'scripts', 'dev', 'gamemode-source.js'));
-  const GM = SOURCE.build(path.join(ROOT, 'game', 'gamemode')).split('\r').join('');
+  // ONLY THESE PARTS (#11023), in order.json's order, so a search from the
+  // dungeon loot or custom quests marker finds what it found in the whole
+  // gamemode. content-tables.json names the same parts as this step's uses,
+  // and the content key takes no other part. A table that moves to another
+  // part is not found, and the step stops by name.
+  const GM = SOURCE.buildParts(path.join(ROOT, 'game', 'gamemode'), GAMEMODE_READ).split('\r').join('');
 
   function literalAfter(marker, from, scope) {
     const at = GM.indexOf(marker, from || 0);
@@ -158,6 +167,7 @@ function main() {
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
   const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
+  const dungeonPlaceGoods = literalAfter('var PLACE_GOODS = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
   // A rare seam's flawless gem (#4674): the swing that rolls it gives it in
@@ -258,6 +268,10 @@ function main() {
   // reference in it only takes that recipe out; the item stays where another
   // live recipe makes it.
   const cutRecipes = {};
+  // The runner can rebuild this list from the last published recipe
+  // table before the new plugin build has removed the hidden rows (#9133).
+  const policy = json('game/data/last-plugin-policy.json');
+  for (const row of policy.recipesHidden.recipes) cutRecipes[row.recipe] = true;
   const cutItems = {};
   cuts.items.forEach(function (c) {
     if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id] || (recipes.classWork || {})[c.id]) {
@@ -476,6 +490,13 @@ function main() {
   dungeonExclusive.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon exclusive', tier: x.tier });
+  });
+  // What only a place's own list pays (#9578).
+  dungeonPlaceGoods.forEach(function (x) {
+    low(x.desc, x.name);
+    add(x.desc, { kind: 'found', table: 'dungeon place goods' });
+    // A part of a body anybody may search is gathered by whoever brings it down (#9579).
+    if (x.off) { add(x.desc, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode/dungeon-loot.ts PLACE_GOODS, off ' + x.off + ' killed in a dungeon' }); }
   });
   // One of a kind (#8114): made once, by its place's end chest at its tier.
   dungeonUniques.forEach(function (x) {

@@ -2,7 +2,7 @@
 /*
   test-5969-palace-claim.js
 
-  Scenario: systems/property.md, "City entrances".
+  Scenario: systems/property.md, "City entrances, palaces and jails".
 
   #5969. Patrick, 7 December 2026: "make the palace exteriors and interiors
   claimable by a steward only in the same manner as the City entrances and
@@ -144,10 +144,17 @@ w.activate(placed[DRAGONSREACH], BRILL);
 yes('C1 Whiterun\'s Steward is offered Claim from outside', w.row(BRILL).thornswoodDoorLine.x === 'claim');
 w.activate(w.idOf(INSIDE), BRILL);
 yes('C2 and from inside', w.row(BRILL).thornswoodDoorLine.x === 'claim');
-yes('C3 the Office page offers no Grant at a palace', !((P().officeView(BRILL, 2000) || {}).door || {}).grant);
+w.activate(placed[DRAGONSREACH], BALGRUUF);
+w.say(BALGRUUF, '/office grant 1000');
+yes('C3 the Jarl gives the palace to nobody (' + last(BALGRUUF) + ')',
+    !P().holderOf(DRAGONSREACH) && /Only the Steward of Whiterun gives a palace\./.test(last(BALGRUUF)));
+w.activate(placed[QUARTERS], BRILL);
 w.say(BRILL, '/office grant 1000');
-yes('C4 an unclaimed palace is not granted (' + last(BRILL) + ')',
-    !P().holderOf(DRAGONSREACH) && /The steward must claim a palace before its deed can be handed over\./.test(last(BRILL)));
+yes('C4 the Steward gives the unheld Jarl\'s Quarters to Hulda in one press (#9586) (' + last(BRILL) + ')',
+    (P().holderOf(QUARTERS) || {}).by === 1000);
+w.say(BRILL, '/evict');
+yes('C4 and evicts them again (' + last(BRILL) + ')', !P().holderOf(QUARTERS));
+w.activate(placed[DRAGONSREACH], BRILL);
 w.say(BRILL, '/claim');
 yes('C5 Brill claims Dragonsreach (' + last(BRILL) + ')', (P().holderOf(DRAGONSREACH) || {}).by === 2000);
 w.activate(placed[QUARTERS], BRILL);

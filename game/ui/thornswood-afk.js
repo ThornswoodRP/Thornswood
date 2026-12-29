@@ -17,8 +17,11 @@
   pressed. Enter or Space press it too.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodAfk = { ask(secs), close(), isOpen(), left() }
+    window.thornswoodAfk = { ask(secs), close(), isOpen(), left(), idle(since) }
     window.THORNSWOOD_AFK_ASK = secs  asks as soon as this file is in
+    idle(since)  the clock in the corner, counting from since; 0 hides it.
+                 The front sends a time only once somebody is idle (#10160).
+    window.THORNSWOOD_AFK_IDLE = since  the same, for before this file is in
     page -> plugin  'afk:shown' | 'afk:here'
 */
 (function () {
@@ -37,33 +40,38 @@
 
   var css = [
     '#ts-afk{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;',
-    'background:rgba(0,0,0,.55);font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;',
+    'background:var(--over);font-family:var(--font);color:var(--text);',
     'user-select:none;pointer-events:auto}',
     '#ts-afk.gone{display:none}',
-    '#ts-afk .box{width:560px;max-width:92vw;padding:30px 36px 28px;text-align:center;background:rgba(9,8,6,.96);',
-    'border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px;',
+    '#ts-afk .box{position:relative;box-sizing:border-box;width:560px;max-width:92vw;padding:30px 36px 28px;text-align:center;border-radius:12px;background:var(--win);',
     'box-shadow:0 30px 90px rgba(0,0,0,.8)}',
-    '#ts-afk .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:#c6aa6d;margin-bottom:10px}',
-    '#ts-afk .title{font-size:36px;color:#f6e9c8;line-height:1.1}',
-    '#ts-afk .left{font-size:18px;color:#e9d19b;margin:16px 0 0}',
+    '#ts-afk .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:var(--acc);margin-bottom:10px}',
+    '#ts-afk .title{font-family:var(--head);font-size:36px;color:var(--bright);line-height:1.1}',
+    '#ts-afk .left{font-size:18px;color:var(--acc);margin:16px 0 0}',
     '#ts-afk .ring{display:block;width:96px;height:96px;margin:18px auto 0}',
-    '#ts-afk .ring-track{fill:none;stroke:rgba(198,170,109,.2);stroke-width:3}',
-    '#ts-afk .ring-value{fill:none;stroke:#e9d19b;stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .2s linear}',
-    '#ts-afk .ring-number{fill:#f6e9c8;font-size:12px}',
+    '#ts-afk .ring-track{fill:none;stroke:var(--line);stroke-width:3}',
+    '#ts-afk .ring-value{fill:none;stroke:var(--acc);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .2s linear}',
+    '#ts-afk .ring-number{fill:var(--bright);font-size:12px}',
     '#ts-afk .bell{display:inline-block;margin-left:8px;font-size:18px;letter-spacing:0}',
     '#ts-afk .bell.ringing{animation:ts-afk-bell .5s ease-in-out 4}',
     '@keyframes ts-afk-bell{25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}',
     '#ts-afk-idle{position:fixed;right:20px;top:18px;z-index:2147482900;padding:4px 9px;border-radius:4px;',
-    'font:16px Georgia,serif;color:#efe4cc;background:rgba(12,10,8,.76);text-shadow:0 1px 3px #000;pointer-events:none}',
+    'font:16px Georgia,serif;color:#f4b38e;background:rgba(12,10,8,.76);text-shadow:0 1px 3px #000;pointer-events:none}',
     '#ts-afk-idle.gone{display:none}',
-    '#ts-afk-idle.away{color:#f4b38e}',
     '#ts-afk .spoken{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;',
     'clip:rect(0,0,0,0);white-space:nowrap;border:0}',
-    '#ts-afk .here{margin-top:22px;border:1px solid rgba(198,170,109,.6);padding:12px 30px;font-size:18px;',
-    'letter-spacing:.2em;text-transform:uppercase;color:#f6e9c8;background:rgba(198,170,109,.14);font-family:inherit;cursor:pointer}',
-    '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:rgba(198,170,109,.3);outline:2px solid #e9d19b;outline-offset:2px}',
+    '#ts-afk .here{margin-top:22px;border:1px solid var(--btnline);border-radius:6px;padding:9px 26px;font-size:18px;',
+    'color:var(--bright);background:var(--btn);font-family:inherit;cursor:pointer}',
+    '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:var(--btnover);outline:2px solid var(--acc);outline-offset:2px}',
     '@media(prefers-reduced-motion:reduce){#ts-afk .bell.ringing{animation:none}#ts-afk .ring-value{transition:none}}'
-  ].join('');
+  /*
+    The box is no .panel, so nothing scales it: its pixels are the menus' own,
+    --one, and those of the line in the corner are --hud, as for all that lies
+    on the world (thornswood-scale.js).
+  */
+  ].join('').replace(/[^{}]+\{[^{}]*\}/g, function (rule) {
+    return rule.replace(/([\d.]+)px/g, rule.indexOf('#ts-afk-idle') < 0 ? 'calc($1px*var(--one,1))' : 'calc($1*var(--hud))');
+  });
 
   function mount() {
     if (root) { return; }
@@ -84,7 +92,7 @@
       '<text class="ring-number" x="20" y="21" text-anchor="middle" dominant-baseline="middle"></text></svg>' +
       '<div class="left"></div>' +
       '<div class="spoken" id="ts-afk-status" role="status" aria-live="polite" aria-atomic="true"></div>' +
-      '<button class="here" type="button">I am still here</button></div>';
+      '<button class="here" type="button">I Am Still Here</button></div>';
     document.body.appendChild(root);
     badge = document.createElement('div');
     badge.id = 'ts-afk-idle';
@@ -102,10 +110,9 @@
   function drawIdle() {
     if (idleAt === null) { badge.className = 'gone'; return; }
     var seconds = Math.max(0, Math.floor((Date.now() - idleAt) / 1000));
-    var label = 'Idle ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + (seconds >= 300 ? ' · AFK' : '');
-    var kind = seconds >= 300 ? 'away' : '';
+    var label = 'Idle ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' · AFK';
     if (badge.textContent !== label) { badge.textContent = label; }
-    if (badge.className !== kind) { badge.className = kind; }
+    if (badge.className) { badge.className = ''; }
   }
 
   function idle(since) {
@@ -171,6 +178,10 @@
     until = Date.now() + duration * 1000;
     announced = null;
     root.className = '';
+    if (window.thornswoodThorns) {
+      var hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud')) || 1;
+      window.thornswoodThorns.put(root.querySelector('.box'), { size: 0.45 * hud });
+    }
     elHere.focus();
     elBell.className = 'bell ringing';
     chime();

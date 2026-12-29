@@ -519,7 +519,8 @@ Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/con
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
 const VERSION = '@@V@@';
-if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
+// Six seconds, as a busy machine takes to get there: Deploy-Docs says why by what it does, not by when.
+if (VERSION.indexOf('will-not-start') >= 0) { setTimeout(function () { console.error('this site will not start'); process.exitCode = 1; }, 6000); return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
 setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
@@ -529,8 +530,17 @@ const http = require('http'), fs = require('fs');
 const BUILD = '@@V@@';
 if (BUILD.indexOf('will-not-start') >= 0) { console.error('this voice will not start'); process.exitCode = 1; return; }
 const port = Number(process.env.THORNSWOOD_VOICE_PORT);
+// An open port alone must not make the new service pass. Make the first
+// health read on the replacement say that the build is not ready yet.
+let warming = BUILD === 'voice-v2';
 const voice = http.createServer(function (q, r) {
-  if (q.url === '/health') { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ build: BUILD, bind: process.env.THORNSWOOD_VOICE_BIND, auth: process.env.THORNSWOOD_VOICE_AUTH, chatRange: 0, turn: '' })); return; }
+  if (q.url === '/health') {
+    const build = warming ? 'starting' : BUILD;
+    warming = false;
+    r.writeHead(200, { 'content-type': 'application/json' });
+    r.end(JSON.stringify({ build, bind: process.env.THORNSWOOD_VOICE_BIND, auth: process.env.THORNSWOOD_VOICE_AUTH, chatRange: 0, turn: '' }));
+    return;
+  }
   // /token as the real service answers a ticket nobody holds (#4467): 403
   // ticket when it has a site to ask, 503 when it has none.
   if (q.method === 'POST' && q.url === '/token') {
@@ -834,8 +844,11 @@ if ($Part -eq 'SiteVoice') {
     # ==================================================== the voice service
     $voiceRoot = Join-Path $box 'Thornswood-Voice'
     $voicePort = PickPort
+    # Exercise the installer's own readiness deadline on start and on
+    # rollback. A shorter test-only deadline rolled back a good build on
+    # a busy Windows worker before it could answer (#10886).
     $voice = @{ VpsHost = '127.0.0.1'; VpsUser = 'nobody'; Root = $voiceRoot; Port = $voicePort; Site = 'https://thornswood.invalid'; Bind = '0.0.0.0'
-                ChatRange = 'off'; TurnUrl = ''; TaskName = ($TaskPrefix + ' Voice'); NoPause = $true; Wait = 10 }
+                ChatRange = 'off'; TurnUrl = ''; TaskName = ($TaskPrefix + ' Voice'); NoPause = $true }
     function Build { $h = Http $voicePort '/health'; if ($h) { try { return [string]($h | ConvertFrom-Json).build } catch { } }; return '' }
 
     Voice 'voice-v1'
@@ -848,6 +861,8 @@ if ($Part -eq 'SiteVoice') {
     $r = Deploy 'Install-Voice.ps1' $voice.Clone()
     $failed = $script:fail
     Yes 'Install-Voice: a good install is SWAP OK and the new build answers' ($r.Ok -and $r.Said -match 'SWAP OK' -and (WaitFor { (Build) -eq 'voice-v2' }))
+    Yes '  the installer waited for voice-v2 before it reported success' (
+        $r.Said -match "PASS: voice is up on $voicePort running voice-v2\b")
     $prev = @(Kept $voiceRoot '.prev-*')
     Yes '  and the old voice-server.js is kept in .prev' ($prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'voice-server.js')) -match 'voice-v1')
     if ($script:fail -gt $failed) { Show }
@@ -968,7 +983,7 @@ if ($Part -eq 'SiteVoice') {
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
     # The site's data\for-bot and data\from-bot, which Install-Bot waits for
     # before it sends the bot (#1102, and #3140 for from-bot, where the bot
-    # writes the site's known issues and roadmap): a site that has not made
+    # writes the site's known issues): a site that has not made
     # one yet is refused below.
     $siteForBot = Join-Path $box 'Thornswood-Docs'
     $null = [IO.Directory]::CreateDirectory((Join-Path $siteForBot 'data\for-bot'))

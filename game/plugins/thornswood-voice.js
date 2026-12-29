@@ -194,8 +194,9 @@ try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = 
 
 function log() {
   const line = '[voice] ' + Array.prototype.slice.call(arguments).join(' ');
+  // Written once (#10741): in the console's own log only when this file can't be written.
+  if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); return; } catch (e) { fsm = null; } }
   try { sp.printConsole(line); } catch (e) { }
-  if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); } catch (e) { fsm = null; } }
 }
 
 function guard(name, fn) {
@@ -446,7 +447,10 @@ let pttHeld = false;
 // The lock. Talking is the key held OR the lock on, so letting go of V while
 // it is locked leaves the microphone open, and the lock key is what shuts it.
 let voiceLocked = !voiceSet.push;
-function observing() { return !!(sp.storage && sp.storage.thornswoodObservationActive); }
+// Compared with true: the engine's storage answers a key nobody has set with a
+// function (the fork's storageProxy.js), and the client sets this one only when
+// somebody starts to watch.
+function observing() { return !!sp.storage && sp.storage.thornswoodObservationActive === true; }
 function talkingNow() { return !observing() && (pttHeld || voiceLocked); }
 /*
   Staff watching somebody (thornswood-front.js, the watch strip) only look:

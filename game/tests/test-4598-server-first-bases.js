@@ -86,11 +86,14 @@ if (firstBlock && blocksLine) {
     cut('const GEIRMUND_EXIT_LEVER =', ';') + '\n' +
     cut('const HARMUGSTAHL_LEVERS =', ';') + '\n' +
     cut('const PILLAR_PUZZLE_PULLS =', ';') + '\n' +
+    cut('const DRAGON_CLAWS =', '\n};') + '\n' +
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, SAWS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
+  // Every dragon claw people take where it lies (#8742, #8492).
+  const CLAWS = Object.values(new Function(cut('const DRAGON_CLAWS =', '\n};') + '\nreturn DRAGON_CLAWS;')()).map((c) => idOf(c.base));
   const SUPPLIES = new Function(cut('const FISHING_SPOT_BASES =', ';') + '\nreturn FISHING_SPOT_BASES;')();
-  const want = BLOCKS.concat(SAWS, SUPPLIES).map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xff1]);
+  const want = BLOCKS.concat(SAWS, SUPPLIES).map(idOf).filter(Boolean).concat([0x1001, 0x1002], CLAWS);
   yes('S1 the list is every loaded chopping block, sawmill, vein and set of fishing supplies, and no hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);

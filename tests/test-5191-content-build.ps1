@@ -55,6 +55,12 @@
       -Queued with -Stations, stop before any tool runs. -Limited builds
       main as the limited account, kept apart, and says whether it MATCHES
       the administrator's build of the key.
+  17. The dev server's build of main takes the queue's finished build of the
+      same key (#7624) and runs no tool. Its record names main's commit and
+      the queued merge that built it. Another key, a file off its sha256, a
+      file missing, a build not finished or naming no files, and the main
+      server's build are built as before; and -Limited is not held to a build
+      the limited account made.
   15. -Hotfix (#9810) builds the live build plus a fix main has: its commit
       is worked out again from main's own commits, fetched back to the live
       build's and no further, then built as main is in a checkout of its own
@@ -177,11 +183,28 @@ try {
     function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '', [string]$Branch = '') {
         foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-        $more = @(); if ($Stations) { $more += '-Stations' }; if ($WithoutLast) { $more += '-WithoutLast' }
-        if ($Queued) { $more += @('-Queued', $Queued) }; if ($Limited) { $more += '-Limited' }; if ($Hotfix) { $more += @('-Hotfix', $Hotfix) }
-        if ($Branch) { $more += @('-Branch', $Branch) }
-        $o = @(& pwsh -NoProfile -File $build -Server $Server -Out $out -Cache $cache -Keep $Keep -Runner $runner -Store $store @more 2>&1 | ForEach-Object { "$_" })
-        $code = $LASTEXITCODE
+        # Give each checkout its own session without launching pwsh for
+        # every case. Keep progress, STOP lines and the script exit code.
+        $params = @{ Server = $Server; Out = $out; Cache = $cache; Keep = $Keep; Runner = $runner; Store = $store }
+        foreach ($name in 'Stations', 'WithoutLast', 'Queued', 'Limited', 'Hotfix', 'Branch') {
+            if ($PSBoundParameters.ContainsKey($name)) { $params[$name] = $PSBoundParameters[$name] }
+        }
+        $shell = [PowerShell]::Create()
+        try {
+            $null = $shell.AddScript('param($file,$options)
+                try { & $file @options 6>&1 2>&1 }
+                catch [System.Management.Automation.ParameterBindingException] {
+                    # The retired -WithoutLast switch is refused at binding.
+                    $_.Exception.Message
+                    return 1
+                }
+                $LASTEXITCODE
+            ').AddArgument($build).AddArgument($params)
+            $result = $shell.Invoke()
+            if ($shell.Streams.Error.Count) { throw ($shell.Streams.Error | Out-String) }
+            $code = $result[-1]
+            $o = @($result | Select-Object -SkipLast 1 | ForEach-Object { "$_" })
+        } finally { $shell.Dispose() }
         $asked = $(if (Test-Path -LiteralPath $calls) { @(Get-Content -LiteralPath $calls) } else { @() })
         $script:stores = $(if (Test-Path -LiteralPath ($calls + '.store')) { @(Get-Content -LiteralPath ($calls + '.store')) } else { @() })
         $script:froms = $(if (Test-Path -LiteralPath ($calls + '.from')) { @(Get-Content -LiteralPath ($calls + '.from')) } else { @() })
@@ -258,7 +281,7 @@ try {
     # ---- 12. the measurement is the build now -------------------------------
     Fresh $v2
     $r12 = Run -WithoutLast
-    Yes '12 -WithoutLast is not a switch any more, and stops before any tool runs' ($r12.Code -ne 0 -and $r12.Calls.Count -eq 0)
+    Yes '12 -WithoutLast is not a switch any more, and stops before any tool runs' ($r12.Code -ne 0 -and $r12.Text -match 'WithoutLast' -and $r12.Calls.Count -eq 0)
 
     # ---- 5. a failing tool, and an uncommitted change -----------------------
     Fresh $v2
@@ -442,6 +465,96 @@ try {
     Fresh $main14
     $r14f = Run -Limited
     Yes '14   with the administrator''s build kept, the same files MATCH it' ($r14e.Code -eq 0 -and $r14f.Code -eq 0 -and $r14f.Key -eq $r14e.Key -and $r14f.Text -match 'MATCHES the administrator''s build')
+    Fresh $rev4
+
+    # ---- 17. the queue's build of the same inputs (#7624) --------------------
+    # A queued merge is built, then lands: the release's build of main has the
+    # same key, so it takes the finished build and runs no tool.
+    function Queue17([string]$Source) {
+        Fresh $main14
+        Put 'game/data/source.json' $Source
+        TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', ('queued ' + $Source)) | Out-Null
+        $sha = (TGit @('rev-parse', 'HEAD')) -join ''
+        TGit @('push', '-q', '-f', 'origin', ('HEAD:refs/heads/gh-readonly-queue/main/pr-17-' + $main14)) | Out-Null
+        return $sha
+    }
+    function Kept17([string]$Home17, [string]$Key) { return (Join-Path (Join-Path $cache $Home17) $Key) }
+    $q17 = Queue17 '{"v":17}'
+    Fresh $main14
+    $b17 = Run -Queued $q17
+    # What lands may be another commit of the same inputs: the queue made the
+    # group again, or a merge that changes no input came after it.
+    Fresh $q17
+    Put 'tests/test-x.js' '// landed'
+    TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'landed') | Out-Null
+    $land17 = (TGit @('rev-parse', 'HEAD')) -join ''
+    $r17 = Run
+    if ($r17.Code -ne 0) { Write-Host $r17.Text }
+    Yes '17 a release whose inputs the queue built already runs no tool, and is REUSED under the same key' (
+        $b17.Code -eq 0 -and $b17.Calls.Count -eq 3 -and $r17.Code -eq 0 -and $r17.Key -eq $b17.Key -and $r17.Calls.Count -eq 0 -and ($r17.Lines -contains "REUSED $($b17.Key)"))
+    Yes '17   it names main''s commit, which a checkout of main holds, and says which queued merge built it' (
+        ($r17.Lines -contains "FROM $land17") -and $r17.Text -match "the merge queue's build of $q17")
+    $at17 = Join-Path (Kept17 'dev' $b17.Key) 'build.json'
+    $rec17 = if (Test-Path -LiteralPath $at17) { [IO.File]::ReadAllText($at17) | ConvertFrom-Json } else { $null }
+    $was17 = [IO.File]::ReadAllText((Join-Path (Kept17 'queue-dev' $b17.Key) 'build.json')) | ConvertFrom-Json
+    Yes '17   and so does the record kept for main: built for the queue, limited, when, and from which commit' (
+        $rec17 -and $rec17.commit -eq $land17 -and $rec17.queuedCommit -eq $q17 -and $rec17.queued -eq $true -and $rec17.limited -eq $true -and $rec17.built -eq $was17.built)
+    Yes '17   every file is the queue''s, at its sha256, kept for main and handed back' (
+        $rec17 -and (($rec17.files | ConvertTo-Json -Compress) -ceq ($was17.files | ConvertTo-Json -Compress)) -and
+        -not @($rec17.files.PSObject.Properties | Where-Object { (Sha (Join-Path (Kept17 'dev' $b17.Key) ('files/' + $_.Name))) -ne $_.Value -or (Sha (Join-Path $out $_.Name)) -ne $_.Value }).Count)
+    Yes '17   the queue''s own build stays as it was' ($was17.commit -eq $q17 -and -not $was17.PSObject.Properties['queuedCommit'])
+    Remove-Item -LiteralPath (Kept17 'queue-dev' $b17.Key) -Recurse -Force
+    Fresh $land17
+    $r17b = Run
+    Yes '17   and once taken it is main''s: the queue''s can go' ($r17b.Code -eq 0 -and $r17b.Key -eq $b17.Key -and $r17b.Calls.Count -eq 0)
+    Fresh $land17
+    $r17c = Run -Limited
+    Yes '17 -Limited is never held to a build the limited account made itself' ($r17c.Code -eq 0 -and $r17c.Text -match 'no administrator''s build of' -and $r17c.Text -notmatch 'MATCHES|DIFFERS')
+
+    # Another key: the release builds its own.
+    $q17d = Queue17 '{"v":18}'
+    Fresh $main14
+    $b17d = Run -Queued $q17d
+    Fresh $q17d
+    Put 'game/data/source.json' '{"v":19}'
+    TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'another input') | Out-Null
+    $r17d = Run
+    Yes '17 a release of other inputs builds its own' ($r17d.Code -eq 0 -and $r17d.Key -ne $b17d.Key -and $r17d.Calls.Count -eq 3 -and ($r17d.Lines -contains "BUILT $($r17d.Key)") -and
+        [IO.File]::ReadAllText((Join-Path $out 'game/content/Thornswood-Content.esp')) -eq 'plugin for dev from {"v":19}')
+    # Off by one file, short of one, not finished, naming no files, or
+    # recorded for another key: never taken.
+    $dir17 = Kept17 'queue-dev' $b17d.Key
+    $good17 = Join-Path $root 'good17'
+    Copy-Item -LiteralPath $dir17 -Destination $good17 -Recurse
+    foreach ($case in @(
+            @('a file that is not its sha256', { [IO.File]::WriteAllText((Join-Path $dir17 'files/game/data/x.json'), 'tampered') }),
+            @('a file missing', { Remove-Item -LiteralPath (Join-Path $dir17 'files/game/data/x.json') }),
+            @('no build.json, as a build that stopped part way', { Remove-Item -LiteralPath (Join-Path $dir17 'build.json') }),
+            @('only its .part folder', { Move-Item -LiteralPath $dir17 -Destination ($dir17 + '.part') }),
+            @('a build.json naming no files', { $p = Join-Path $dir17 'build.json'; $j = [IO.File]::ReadAllText($p) | ConvertFrom-Json; $j.files = [pscustomobject]@{}; [IO.File]::WriteAllText($p, ($j | ConvertTo-Json -Depth 4)) }),
+            @('a build.json for another key', { $p = Join-Path $dir17 'build.json'; [IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p).Replace($b17d.Key, ('e' * 64))) }))) {
+        foreach ($d in @($dir17, ($dir17 + '.part'), (Kept17 'dev' $b17d.Key))) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
+        Copy-Item -LiteralPath $good17 -Destination $dir17 -Recurse
+        & $case[1]
+        Fresh $q17d
+        $r = Run
+        Yes "17 a queued build with $($case[0]) is not taken: the release builds its own" ($r.Code -eq 0 -and $r.Key -eq $b17d.Key -and $r.Calls.Count -eq 3 -and ($r.Lines -contains "BUILT $($b17d.Key)"))
+    }
+    if (Test-Path -LiteralPath $dir17) { Remove-Item -LiteralPath $dir17 -Recurse -Force }
+    Copy-Item -LiteralPath $good17 -Destination $dir17 -Recurse
+    # A kept build of main's own that is not whole is replaced by the queue's.
+    [IO.File]::WriteAllText((Join-Path (Kept17 'dev' $b17d.Key) 'files/game/data/x.json'), 'tampered')
+    Fresh $q17d
+    $r17e = Run -Keep 1
+    Yes '17 a build kept for main that is not whole gives way to the queue''s whole one' ($r17e.Code -eq 0 -and $r17e.Calls.Count -eq 0 -and ($r17e.Lines -contains "REUSED $($b17d.Key)") -and
+        [IO.File]::ReadAllText((Join-Path (Kept17 'dev' $b17d.Key) 'files/game/data/x.json')) -eq 'table of plugin for dev from {"v":18}')
+    Yes '17   and only the newest -Keep builds stay then too' ((@(Get-ChildItem -LiteralPath (Join-Path $cache 'dev') -Directory | ForEach-Object { $_.Name }) -join ',') -eq $b17d.Key)
+    # Dev only: the main server's build is made as it always was.
+    Fresh $main14
+    $b17m = Run -Server main -Queued $q17d
+    Fresh $q17d
+    $r17m = Run -Server main
+    Yes '17 the main server''s build is never the queue''s' ($b17m.Code -eq 0 -and $r17m.Code -eq 0 -and $r17m.Key -eq $b17m.Key -and $r17m.Calls.Count -eq 3)
     Fresh $rev4
 
     # ---- 16. a branch's station builder (#7190) ------------------------------

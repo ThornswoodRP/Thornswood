@@ -188,16 +188,17 @@ function b64u(text) { return Buffer.from(text).toString('base64').replace(/\+/g,
 function fakePass(p, n) { return 'jp1.' + b64u(JSON.stringify({ p: p, i: T0 + n })) + '.mac' + n; }
 const PASS = 'Data/Platform/thornswood-pass.txt';
 const KEY = 'Data/Platform/thornswood-pass-key.txt';
-const PASS_BLOCK = lift('  const PASS_FILE = ', '  }));');
-yes('the join pass sender is where this expects it', !!PASS_BLOCK);
-if (READER && PASS_PROFILE && PASS_BLOCK) {
+const PASS_BLOCK = lift('  const PASS_FILE = ', "join pass to the server'); }\n  }));");
+const PASS_CONNECTION = lift('  function connectionInStorage() {', '\n  }\n');
+yes('the join pass sender is where this expects it', !!PASS_BLOCK && !!PASS_CONNECTION);
+if (READER && PASS_PROFILE && PASS_BLOCK && PASS_CONNECTION) {
   const block = PASS_BLOCK;
   const d = disk();
   const f = { sent: [], now: T0, handler: null };
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: {}, readFileInBackground: d.readFileInBackground },
+    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: require('../../tests/fixtures/engine-storage')(), readFileInBackground: d.readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return d.fs; },
     readText: function () { d.syncReads++; return ''; },
@@ -205,7 +206,7 @@ if (READER && PASS_PROFILE && PASS_BLOCK) {
     log: function () { }
   };
   vm.createContext(box);
-  vm.runInContext(READER + PASS_PROFILE + block, box, { filename: 'thornswood-front.js (join pass)' });
+  vm.runInContext(READER + PASS_PROFILE + PASS_CONNECTION + block, box, { filename: 'thornswood-front.js (join pass)' });
   // A frame: the loop's turn, then the update handlers.
   const frame = function (ms) { f.now += ms || 16; d.turn(); f.handler(); };
 

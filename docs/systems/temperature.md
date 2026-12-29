@@ -166,27 +166,25 @@ is night, and it is snowing.
 
 ## Storms on the road
 
-A blizzard or a heavy storm makes travel 15% slower while you are out
-in it with no roof over you. That is 15 off a speed of 100, on top of
-anything the cold already takes. Under a roof it stops at once.
+A blizzard or a heavy storm slows travel by 15% on foot and on horseback.
+On foot, that takes 15 off a speed of 100, on top of anything the cold
+already takes. A horse feels only the storm. People nearby see the same
+slower pace as the rider. The horse returns to its usual speed when the
+storm passes, when it reaches shelter under a roof or tent, or when the
+rider gets off.
 
-The cold and the wet are the lines above: a blizzard is snow, falling
-snow and the wind; a heavy storm is rain. The right gear is what keeps
-those out, the same as any other weather. No coat takes away the
-slowdown, because that is the storm and not the cold.
+The right clothes protect you from the cold and wet. Even in a warm
+coat, the storm still slows you down.
 
-A storm is a rainy or snowy weather whose record is named a storm.
-The weather record has no storm mark of its own, and its wind and kind
-cannot tell one: in this load order a heavy storm and overcast rain
-both blow at 85 and both are rain. The names can: `SkyrimStormRain`
-and `SkyrimStormSnow` are storms, and `SkyrimOvercastRain` and
-`SkyrimOvercastSnow` are not. Of the skies the season rolls, the
-storms are Cathedral's storm rain and its three storm snows, so about
-half of rain and over half of snow is a storm. The Body page in the Esc menu says
-so when you are in one. The slowdown is on the person, and that covers
-all travel there is: nobody can ride a horse here (a press on a horse
-goes to the server, which answers it with nothing), so you cross a
-storm on foot.
+The weather table checks the name of each rain or snow record for
+`Storm`. Wind alone would give the wrong answer. In this load order,
+heavy rain and overcast rain both have a wind speed of 85. The table
+marks `SkyrimStormRain` and `SkyrimStormSnow` as storms and leaves
+`SkyrimOvercastRain` and `SkyrimOvercastSnow` unmarked.
+
+Cathedral's storm rain and three snowstorms account for about half
+the rain and over half the snow the season rolls. The Body page in
+the Esc menu tells you when a storm is slowing you down.
 
 ## The season and the sky
 

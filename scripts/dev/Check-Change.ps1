@@ -204,8 +204,20 @@ try {
                 # taken by the next build of the same user, here another
                 # harness's restore, which then fails when the runner kills
                 # what test-5183 left.
-                & $dotnet.Source run --project (Join-Path (Join-Path $Repo 'tools') 'ReleaseNotes') --verbosity quiet --disable-build-servers -- pr --body-file (Resolve-Path -LiteralPath $Body).Path
+                $with = @('pr', '--body-file', (Resolve-Path -LiteralPath $Body).Path)
+                # What the change is against main, for the note's pictures.
+                $changed = @(& git -C $Repo diff --name-only --diff-filter=d origin/main...HEAD 2>$null | Where-Object { $_ })
+                # Not $list: PowerShell takes that for the -List switch.
+                $pictureFiles = $null
+                if ($LASTEXITCODE -eq 0) {
+                    $pictureFiles = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('check-change-note-' + [Guid]::NewGuid().ToString('N'))
+                    $null = New-Item -ItemType Directory -Path $pictureFiles
+                    [IO.File]::WriteAllLines((Join-Path $pictureFiles 'files.txt'), [string[]]$changed)
+                    $with += @('--files-from', (Join-Path $pictureFiles 'files.txt'), '--root', $Repo)
+                } else { Say 'SKIP  the note''s pictures: there is no origin/main here to compare with' }
+                & $dotnet.Source run --project (Join-Path (Join-Path $Repo 'tools') 'ReleaseNotes') --verbosity quiet --disable-build-servers -- @with
                 if ($LASTEXITCODE -ne 0) { $code = 1 }
+                if ($pictureFiles) { Remove-Item -LiteralPath $pictureFiles -Recurse -Force -ErrorAction SilentlyContinue }
             }
             $py = $null
             foreach ($c in 'python3.12', 'python3', 'python') { if (Get-Command $c -ErrorAction SilentlyContinue) { $py = $c; break } }

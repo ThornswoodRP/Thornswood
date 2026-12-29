@@ -392,6 +392,10 @@ try:
             list(receipts) == [bot.copy_key('prayer-1')] and
             len(prayer_room.messages) == 1 and
             'Guide my steps.' in next(iter(prayer_room.messages.values())).content)
+        yes('a prayer for nobody who dropped out says nothing of it', bot.dropped_lines({'said': 'x'}) == '')
+        lost = bot.dropped_lines({'dropped': [{'name': 'Kesh', 'event': 'A held city', 'at': 1798000000000}, 'broken']})
+        yes('one for somebody who did says who, when and where staff give them back',
+            lost.startswith('\nKesh dropped out <t:1798000000:f> and died for good in A held city.') and 'World events' in lost)
     finally:
         (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client) = saved
 

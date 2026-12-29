@@ -171,9 +171,9 @@ function Get-ThornswoodGateNamedCommit($Request) {
 }
 
 # What a Build-Content line is to the others in the gate's line (#10053):
-#   trial    -Stations, a measurement somebody asks for by hand, which no
-#            release waits for
-#   queued   -Queued, the build a merge group's checks read
+#   trial    -Stations, or -Limited alone (#7624), a measurement somebody
+#            asks for by hand, which no release waits for
+#   queued   -Queued, the build a merge group's checks wait for (#9130)
 #   release  any other, main's build or a hotfix's, which a release waits for
 # and '' for a line that is no Build-Content, or is no line at all. It only
 # orders callers: whether a line may run is Test-ThornswoodGateRequest's.
@@ -182,28 +182,94 @@ function Get-ThornswoodGateContentPart([string]$Line) {
     if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
     if ($words -ccontains '-Stations') { return 'trial' }
     if ($words -ccontains '-Queued') { return 'queued' }
+    if ($words -ccontains '-Limited') { return 'trial' }
     return 'release'
 }
 
-# The Deployments to Content a release may be waiting for, out of GitHub's
-# list of them, newest first as GitHub gives it: the newest ask for main's
-# build, which stands for every older one, and the newest hotfix's. They are
-# told apart as the deploy agent does (tools/DeployAgent, ContentBuild.Payload
-# and Agent.PassContent). An ask the agent would refuse without building is
-# none: no build comes of it.
-function Get-ThornswoodGateReleaseAsks($Deployments) {
+# The commit a -Queued Build-Content line names, or '' for any other line.
+function Get-ThornswoodGateQueuedCommit([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    $at = [Array]::IndexOf([string[]]$words, '-Queued')
+    if ($at -lt 0 -or $at + 1 -ge $words.Count -or $words[$at + 1] -cnotmatch '^[0-9a-f]{40}$') { return '' }
+    return $words[$at + 1]
+}
+
+# Whether a Build-Content line in the gate's line goes before a trial that
+# has yet to let what waits go first (#10053, #9130): a release's build, or
+# the build of a merge the queue holds now, $Heads. A queued merge's build
+# whose group has left the queue is refused unbuilt, so it holds nothing up.
+function Test-ThornswoodGateGoesBeforeTrial([string]$Line, [string[]]$Heads = @()) {
+    $part = Get-ThornswoodGateContentPart $Line
+    if ($part -ceq 'release') { return $true }
+    return ($part -ceq 'queued' -and $Heads -ccontains (Get-ThornswoodGateQueuedCommit $Line))
+}
+
+# Which build a content Deployment asks for or a Build-Content line runs, as
+# one word, so an ask the deploy agent has taken can be found among the
+# callers in line (#10833): q:<commit> for a queued merge's, h:<commit> for a
+# hotfix's, m:<server> for main's (the deploy agent's line for main's build
+# names no commit: it builds main as it is). '' for anything else.
+function Get-ThornswoodGateBuildKey($Ask) {
+    $p = $Ask.payload
+    if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { return '' } }
+    if (-not $p) { return '' }
+    if ($p.queued) { return ('q:' + [string]$p.queued) }
+    if ($p.hotfix -is [bool] -and $p.hotfix) { return ('h:' + [string]$p.commit) }
+    return ('m:' + [string]$p.server)
+}
+function Get-ThornswoodGateLineKey([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
+    $q = Get-ThornswoodGateQueuedCommit $Line
+    if ($q) { return ('q:' + $q) }
+    $at = [Array]::IndexOf([string[]]$words, '-Hotfix')
+    if ($at -ge 0 -and $at + 1 -lt $words.Count) { return ('h:' + $words[$at + 1]) }
+    $at = [Array]::IndexOf([string[]]$words, '-Server')
+    $server = if ($at -ge 0 -and $at + 1 -lt $words.Count) { $words[$at + 1] } else { 'dev' }
+    return ('m:' + $server)
+}
+
+# Whether GitHub's newest status of a Deployment, out of its statuses as
+# GitHub lists them (newest first), says the ask has ended: success, failure,
+# error or inactive. No status, or queued, pending or in_progress, has not.
+function Test-ThornswoodGateAskEnded($Statuses) {
+    $newest = @($Statuses | Where-Object { $_ -and $_.state }) | Select-Object -First 1
+    return ($null -ne $newest -and [string]$newest.state -cin 'success', 'failure', 'error', 'inactive')
+}
+
+# The heads of the merge queue's branches, out of GitHub's list of the refs
+# under refs/heads/gh-readonly-queue/main/ (git/matching-refs): each is the
+# commit of one merge group the queue holds.
+function Get-ThornswoodGateQueueHeads($Refs) {
+    return @($Refs | Where-Object { $_ -and [string]$_.ref -clike 'refs/heads/gh-readonly-queue/main/*' -and [string]$_.object.sha -cmatch '^[0-9a-f]{40}$' } | ForEach-Object { [string]$_.object.sha })
+}
+
+# The Deployments to Content a release or a merge group may be waiting for,
+# out of GitHub's list of them, newest first as GitHub gives it: the newest
+# ask for main's build, which stands for every older one, the newest
+# hotfix's, and the newest ask for each merge the queue holds now (#9130),
+# $QueueHeads. They are told apart as the deploy agent does
+# (tools/DeployAgent, ContentBuild.Payload and Agent.PassContent). An ask the
+# agent would refuse without building is none: no build comes of it, and the
+# agent refuses a queued merge's once its group has left the queue.
+function Get-ThornswoodGateReleaseAsks($Deployments, [string[]]$QueueHeads = @()) {
     $main = $null
     $hotfix = $null
+    $queued = [ordered]@{}
     foreach ($d in @($Deployments | Where-Object { $_ })) {
         $p = $d.payload
         if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
-        if ($p -and $p.queued) { continue }
         $builds = $p -and ([string]$d.task -in '', 'deploy') -and [string]$p.content -cmatch '^[0-9a-f]{64}$' -and [string]$p.server -cin 'dev', 'main'
+        if ($p -and $p.queued) {
+            $q = [string]$p.queued
+            if ($builds -and $QueueHeads -ccontains $q -and -not $queued.Contains($q)) { $queued[$q] = $d }
+            continue
+        }
         $ask = if ($builds) { $d } else { $false }
         if ($p -and $p.hotfix -is [bool] -and $p.hotfix) { if ($null -eq $hotfix) { $hotfix = $ask } }
         elseif ($null -eq $main) { $main = $ask }
     }
-    return @($main, $hotfix | Where-Object { $_ })
+    return @(@($main, $hotfix | Where-Object { $_ }) + @($queued.Values))
 }
 
 # The words as one Windows command line. No word from a line may hold a

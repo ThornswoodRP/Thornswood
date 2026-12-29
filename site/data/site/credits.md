@@ -32,6 +32,9 @@ The names could not be read just now.
 
 ## Thornswood's own work
 
+**The logo and the banners** were drawn for Thornswood by
+[@zahara_savanna](https://www.instagram.com/zahara_savanna/) on Instagram.
+
 Thornswood's own code (the launcher, the installer, the overlays, the
 gamemode, the code behind this site, the bot and the voice service) is under
 the MIT licence. Its own lore, art, music and game content are under
@@ -42,6 +45,9 @@ Thornswood's with all rights reserved. The theme music is its composer's,
 with all rights reserved: it is licensed to Thornswood alone and is not under
 that licence. What other people made keeps its own licence, as the rest of
 this page says.
+
+The thorn border round the character select menu, and the look of that menu:
+D'ren.
 
 <a id='source'></a>
 
@@ -60,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`6fd909f0`](https://github.com/ThornswoodRP/skymp/tree/6fd909f0712807ba6055ad61ae8cdf99d3c0a3b3).
+[`cbaf91b2`](https://github.com/ThornswoodRP/skymp/tree/cbaf91b290b535a5d9733f2c6ac0538c531e1941).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...6fd909f0)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...cbaf91b2)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -71,16 +77,14 @@ The server's engine goes to our test server first, then to the main server.
 Each server records which commit it runs, and this page names it here once
 that record can be read.
 
-The six client files are built from the commit named by the feed a person
-got them from (`clientRuntime.forkCommit` in that channel's `version.json`).
-That is not always the commit above. The dev feed moves when main does, and
-the public feed moves on the next Ship of that channel. Both commits are on
-the same public branch:
+The six client files come with the installer. When a release changes
+only the server, the installer can stay on an earlier build. The links
+below open the source for each installer.
 
-| Channel | Feed | The six client files are built from |
+| Channel | Installer | Source for the six client files |
 |---|---|---|
-| Public | `feed/version.json` | the commit that feed names |
-| Dev | `feed-dev/version.json` | the commit that feed names |
+| Public | `Thornswood-Setup.exe` | Checking the release record |
+| Dev | `Thornswood-Dev-Setup.exe` | Checking the release record |
 
 | File | Built from | Licence |
 |---|---|---|
@@ -140,20 +144,20 @@ shows every line of it.
 **The launcher** carries four libraries for proximity voice: Concentus
 2.2.3, by Logan Stromberg, the Opus codec written in C# from the Opus
 reference library by Xiph.Org and its contributors, under the Opus BSD
-licence; SharpSRTP 0.6.0, by Lukas Volf, which encrypts each call, under the
-MIT licence; SharpDTLS 0.0.2, also by Lukas Volf, a DTLS dependency of
+licence; SharpSRTP 0.7.0, by Lukas Volf, which encrypts each call, under the
+MIT licence; SharpDTLS 0.1.0, also by Lukas Volf, a DTLS dependency of
 SharpSRTP under the MIT licence; and BouncyCastle 2.7.0, by the Legion of the Bouncy Castle, the
 cryptography SharpSRTP is built on, under the MIT licence. Their licences are
 at the bottom of this page, and their sources are on GitHub:
 [Concentus](https://github.com/lostromb/concentus) at commit `9edc8dcd`,
-[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `4a7015bc`,
-[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `2d9ce3c5` and
+[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `342c74c9`,
+[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `d99c5bf7` and
 [BouncyCastle](https://github.com/bcgit/bc-csharp) at commit `4007498b`.
-It also carries NLayer 3.0.1, by Mark
+It also carries NLayer 3.1.1, by Mark
 Heath, Andrew Ward and contributors, the MP3 decoder it plays its menu theme
 with, under the MIT licence, which is at the bottom of this page too. Its
 source is [on GitHub](https://github.com/naudio/NLayer), at commit
-`cdd16ea2`. And it carries zlib's compressor, from zlib 1.3 by Jean-loup
+`491a8517`. And it carries zlib's compressor, from zlib 1.3 by Jean-loup
 Gailly and Mark Adler, under the zlib licence. It is translated into C# so
 that the main menu the launcher makes from your game comes out the same on
 every machine.
@@ -167,9 +171,18 @@ by IRCAM (Institut de Recherche et Coordination Acoustique/Musique), which
 is public and available for any use. The notices and terms are at the bottom
 of this page.
 
+The words over your head when you talk are made on your own PC by
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.6, by Georgi
+Gerganov and the ggml authors, under the MIT licence. It listens with
+[FUTO's English model for short audio](https://huggingface.co/futo-org/acft-whisper-base.en),
+under the Apache 2.0 licence, which FUTO made from
+[OpenAI's Whisper](https://github.com/openai/whisper), under the MIT licence.
+The launcher downloads both the first time you talk with your voice as words
+on, with their licences beside them.
+
 **The launcher is built on** .NET 10 by Microsoft and the .NET Foundation,
 compiled into it so you need nothing installed, under the MIT licence;
-Avalonia 12.2.0, by the AvaloniaUI project, its window and controls, under
+Avalonia 12.2.2, by the AvaloniaUI project, its window and controls, under
 the MIT licence; SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, by Microsoft,
 under the MIT licence, with Google's Skia, which draws everything, and
 HarfBuzz, which shapes the text, under their own licences, and ANGLE, which
@@ -177,8 +190,8 @@ Avalonia draws through on Windows, under the BSD licence; MicroCom, by
 Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
-on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
-[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `5d9e6d1b` and
+on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `70751fcf`,
+[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `544998ee` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits
 `f568ac94` and `2888c737`, [Skia](https://github.com/google/skia),
@@ -247,7 +260,8 @@ it is for, and nothing else of SkyHUD's comes with it.
 
 **QuickLoot IE's settings**, `Data\SKSE\Plugins\QuickLootIE.json`, are
 QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
-its loot menu shows weight and no gold value. QuickLoot IE is released under
+its loot menu shows weight and no gold value, and its own log set to warnings
+and errors only. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
 
 **TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions
@@ -361,7 +375,7 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The MIT licence in the SharpDTLS source at commit `d99c5bf7`.
 
 ```text
 MIT License

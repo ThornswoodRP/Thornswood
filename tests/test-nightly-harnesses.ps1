@@ -22,7 +22,8 @@
        lasting change at the checkout's root fails the share and keeps the
        evidence. A failure of one named in -Unjudged (#8873) is a warning,
        not a failed harness: it still runs and the start log keeps its exit,
-       the run is green if nothing else failed, and a name that is no
+       the run is green if nothing else failed, its report and the run's
+       page say not judged and not failed (#11039), and a name that is no
        harness is refused;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
@@ -184,6 +185,10 @@ try {
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
     Yes '  what one left running is killed and named, as a failure (#6056)' ($r.Said -match '::error file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
+    # #10868: a name alone does not say what started it.
+    $what = '  and what it was started as is said, with what started it (#10868)'
+    if ($OnWindows) { Yes $what ($r.Said -match '(?m)^left running by test-4-leaves\.js: \d+ node\.exe, started by \d+, which has ended \(.*setInterval') }
+    else { Write-Host "SKIP$what`: Windows only, where the runner asks Windows for it" }
     $left = $(if (Test-Path -LiteralPath $leftPid) { [int]([IO.File]::ReadAllText($leftPid)) } else { 0 })
     # Off Windows a killed process whose parent ended stays in /proc as a
     # zombie (state Z) until init collects it, so that counts as ended.
@@ -264,6 +269,17 @@ try {
     $of = [int]$o['count']
     $shards = @(($o['list'] | ConvertFrom-Json) | ForEach-Object { [string]$_ })
     Yes ("  and its list, run here, is the shares 1 to its count of $of (" + ($shards -join ', ') + ")") ($of -ge 2 -and (($shards -join ',') -eq ((1..$of) -join ',')))
+    Yes '  the nightly uses three standard Windows shares for its measured load (#6088)' ($of -eq 3)
+    if ($of -eq 3 -and ($shards -join ',') -eq '1,2,3') {
+        $nightlyRan = @(foreach ($shard in $shards) {
+            $part = Run $a @('-Shard', $shard, '-Of', [string]$shards.Count)
+            $ran = @(Ran $part.Said)
+            Yes "  nightly share $shard runs its part" ($part.Code -eq 0 -and $ran.Count -gt 0)
+            $ran
+        })
+        Yes '  the nightly matrix runs every fixture harness exactly once, including product harnesses' (
+            (($nightlyRan | Sort-Object) -join ',') -eq ($want -join ','))
+    }
     $rj = [regex]::Match($y, '(?s)(?m)^  harness-report:\s*$(.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)').Groups[1].Value
     Yes '  and the harness report waits for that many reports' ($rj -match '(?m)^    needs: \[shares, harnesses\]\s*$' -and $rj -match ('(?m)^\s+SHARES: ' + [regex]::Escape('${{ needs.shares.outputs.count }}')) -and $rj -match '-Expect \(\[int\]\$env:SHARES\)')
     Yes '  where one share failing does not cancel the other' ($job -match '(?m)^\s+fail-fast:\s*false\s*$')
@@ -296,6 +312,17 @@ try {
     Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^\r\n]*?test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
         $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
     Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
+    # And in its report and on the run's page (#11039): the nightly's comment
+    # is made from them, and on 29 Dec 2026 it listed about 300 such checks.
+    $ux = Join-Path $work 'unjudged.xml'
+    $um = Join-Path $work 'unjudged.md'
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-Report', $ux, '-Summary', $um)
+    $uxText = $(if (Test-Path -LiteralPath $ux) { [IO.File]::ReadAllText($ux) } else { '' })
+    $umText = $(if (Test-Path -LiteralPath $um) { [IO.File]::ReadAllText($um) } else { '' })
+    Yes "  its report has no failure and marks the check not judged (exit $($r.Code))" ($r.Code -eq 0 -and $uxText -match '<testsuites [^>]*failures="0"' -and $uxText -notmatch '<failure' -and $uxText -match 'name="one thing" notjudged="true"')
+    Yes '  and the page lists it apart, not as failed' ($umText -match '(?m)^2 checks in 2 harnesses: 0 failed, 0 skipped, 1 not judged\.\s*$' -and $umText -match '(?ms)^### Not judged here\s*$.*^- `test-2-fail\.ps1`: 1\s*$' -and $umText -notmatch '(?m)^### test-2-fail')
+    $r = Run $lb @('-Unjudged', 'test-1-leaves.js', '-Report', $ux)
+    Yes "  one that left a process running still fails, not judged or not (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$' -and [IO.File]::ReadAllText($ux) -match '<testsuites [^>]*failures="1"')
     $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
     Yes "  a failure of one not named still turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$' -and $r.Said -notmatch 'not judged here')
     $r = Run $b @('-Only', 'test-1-pass.js', '-Unjudged', 'test-nope.js')

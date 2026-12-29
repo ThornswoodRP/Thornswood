@@ -14,6 +14,9 @@
 //      or for no reason given stays its owner's,
 //      and a push after it puts it back; one let go because the queue was
 //      cleared, rolled back or timed out goes back now;
+//      one let go for a check main was failing too (#10376, a verdict of
+//      this very drop) goes back once main passes it and not before, and
+//      one let go for its own stays off;
 //   3. the sweep: every page is read, a dry run turns nothing on, and a
 //      refusal from GitHub is said and makes the run red;
 //   4. the wiring: after every pull request build, on every push to main and
@@ -77,6 +80,17 @@ for (const r of ['QUEUE_CLEARED', 'ROLL_BACK', 'CI_TIMEOUT', 'BRANCH_PROTECTIONS
   yes('2 let go for ' + r + ', not its own doing: back on now', on(dropped(22, r)));
 }
 
+// #10376: what main-failures.yml found of the drop.
+const drop22 = '2026-11-02T20:00:00Z';
+const found = (v, more) => A.judge(dropped(23, 'failed_checks'), 'main', [], { 23: Object.assign({ head: 'h23', dropped: drop22, verdict: v, why: 'main failed test-a.ps1 without it' }, more || {}) });
+yes('2 let go for a check main failed too, and main passes it now: back on', found('passes')[0] && /main's own failure \(main failed test-a\.ps1/.test(found('passes')[1]));
+yes('  while main still fails it, it stays off and says it goes back when main passes', !found('main')[0] && /goes back when main passes/.test(found('main')[1]));
+yes('  let go for its own failure, it stays off for a push', !found('own')[0] && /a push with the fix puts it back/.test(found('own')[1]));
+yes('  a verdict of an earlier drop, or of another commit, counts for nothing',
+  !found('passes', { dropped: '2026-11-02T19:00:00Z' })[0] && !found('passes', { head: 'h22' })[0]);
+yes('  and a verdict never lifts another hold: a draft of that kind stays off',
+  !A.judge(Object.assign(dropped(23, 'failed_checks'), { isDraft: true }), 'main', [], { 23: { head: 'h23', dropped: drop22, verdict: 'passes', why: 'x' } })[0]);
+
 // ---- 5. the two skips
 const scripts = A.verbScripts(REPO);
 const judge5 = (p) => A.judge(p, 'main', scripts);
@@ -86,6 +100,13 @@ yes('5 the verb scripts are read from both of main\'s verb lists (' + scripts.le
 const worker = { author: { login: 'thornswood-workers' }, headRefName: 'claude/y' };
 for (const f of ['.github/workflows/build-pr.yml', 'scripts/vps/gate/GateRules.ps1', 'scripts/vps/gate/verbs.json', 'scripts/release/nexus-verbs.json', 'scripts/ops/Reset-Npcs.ps1']) {
   yes('5 one that changes ' + f + ', not Patrick\'s, stays off', !on5(pr(30, Object.assign({}, worker, { paths: ['README.md', f] }))));
+}
+// #9769: the deploy gate sends this whole bundle, including data. A
+// change to any one input on its own must reach the same hold as the verb.
+for (const file of ['bot/Apply-Discord.py', 'bot/content.py', 'bot/trust.py', 'bot/staff-channel.txt',
+  'bot/factions.json', 'site/data/site/join.md', 'site/data/site/rules.md', 'lore/factions.md']) {
+  yes('5 a change to ' + file + ' alone stays off the queue',
+    !on5(pr(30, Object.assign({}, worker, { paths: [file] }))));
 }
 // #5726: Grant-BoxKey puts on the box the key main carries in
 // scripts/vps/box-keys/, so a change there is held like the script.
@@ -207,21 +228,28 @@ function fake(pages, refuse) {
   const code_ = wf.replace(/^\s*#.*$/gm, '');
   // The sweep job alone: the parked job beside it runs builds again with the
   // run's own token, which may do that (#7242, test-7242-parked-builds.js).
-  const sweepJob = (code_.split(/\n  sweep:\n/)[1] || '').split(/\n  [a-z-]+:\n/)[0];
+  const wholeJob = (code_.split(/\n  sweep:\n/)[1] || '').split(/\n  [a-z-]+:\n/)[0];
+  // One step of the sweep takes the run's own token too, which only reads:
+  // it fetches what main-failures.yml found (#10376).
+  const readStep = /\n      - name: Read which drops were main's own failure\n        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Main-Failures\.js kept "\$RUNNER_TEMP\/main-failures"\n/;
+  yes('4 what main-failures.yml found is fetched before the sweep, with the token that only reads, where the sweep looks (#10376)',
+    readStep.test(wholeJob) && wholeJob.search(readStep) < wholeJob.indexOf('Auto-Merge.js') &&
+    /RUNNER_TEMP, 'main-failures', 'main-failures\.json'/.test(read('scripts/ops/Auto-Merge.js')));
+  const sweepJob = wholeJob.replace(readStep, '\n');
   yes('4 the workflow is there', !!wf);
-  yes('4 it runs after every pull request build, on every push to main and by hand, nothing else',
-    /\non:\n  workflow_run:\n    workflows: \["Build check \(pull requests\)"\]\n    types: \[completed\]\n  push:\n    branches: \[main\]\n  workflow_dispatch:\npermissions: \{\}\n/.test(wf));
+  yes('4 it runs after every pull request build, when main\'s own failures were measured, on every push to main and by hand, nothing else',
+    /\non:\n  workflow_run:\n    workflows: \["Build check \(pull requests\)", "Main's own failures"\]\n    types: \[completed\]\n  push:\n    branches: \[main\]\n  workflow_dispatch:\npermissions: \{\}\n/.test(wf));
   yes('  the workflow it follows is named that', /\nname: Build check \(pull requests\)\n/.test(read('.github/workflows/build-pr.yml')));
   yes('4 it checks out main\'s scripts/ops with no credential kept, never a pull request\'s code',
     /\n        with:\n          ref: main\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/ops\n/.test(wf) && !/pull_request_target|head_sha|head_branch|github\.event\.pull_request/.test(code_));
   yes('4 it runs in the engine-pin environment, and the run\'s own token only reads',
-    /\n    environment: engine-pin\n    permissions:\n      contents: read\n    steps:\n/.test(wf));
+    /\n    environment: engine-pin\n    permissions:\n      contents: read\n      actions: read\n    steps:\n/.test(code_.replace(/\n\s*\n/g, '\n')));
   yes('4 it mints the pin robot\'s token there, with contents, pull requests and issues write (a queue merge closes its Closes issues as the one who queued it), and reads no other secret',
     /\n      - name: The pin robot's token\n        id: app\n        uses: actions\/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n          permission-issues: write\n/.test(wf) &&
     (code_.match(/secrets\.\w+/g) || []).every(x => x === 'secrets.PIN_APP_KEY'));
   yes('4 it runs the script with the App\'s token, never the run\'s own (whose queue entries start no checks)',
     /\n        env:\n          GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Auto-Merge\.js\n/.test(wf) && !/github\.token/.test(sweepJob));
-  yes('4 one at a time, the newest wins', /\nconcurrency:\n  group: auto-merge\n  cancel-in-progress: true\n/.test(wf));
+  yes('4 one at a time, and a new run never cancels one that waits for a runner', /\nconcurrency:\n  group: auto-merge\n  cancel-in-progress: false\n/.test(wf));
   // ---- 5. the sweep reads every file
   const many = pr(40, { author: { login: 'thornswood-workers' }, files: { nodes: [{ path: 'README.md' }], pageInfo: { hasNextPage: true, endCursor: 'c1' } } });
   f = fake([[many, pr(41, { files: { nodes: [{ path: 'README.md' }], pageInfo: { hasNextPage: false } } })]]);

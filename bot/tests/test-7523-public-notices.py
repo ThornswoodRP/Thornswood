@@ -71,7 +71,7 @@ class World:
         self.sent, self.deleted, self.pinned = [], [], []
         self.comments, self.closed, self.saves = [], [], []
         self.send_ok = True
-        self.fail_pin = False
+        self.fail_pin = self.fail_close = False
         self.next_id = 1000
 
     async def send(self, channel, messages):
@@ -97,6 +97,8 @@ class World:
         self.comments.append((num, text))
 
     def close(self, num, reason):
+        if self.fail_close:
+            raise RuntimeError('close refused')
         self.closed.append((num, reason))
 
     def save(self, state):
@@ -127,7 +129,7 @@ yes('"notice: announcements" goes to #announcements', w.sent[0][0] == 'announcem
 # ---- several messages and pictures -----------------------------------------
 state, w = {}, World()
 body = ('![A scroll titled "Hold Hierarchy"](%s)\n**HOLD HIERARCHY**\n- Jarl\n'
-        '<!-- next message -->\nPart two.\n\n<!--  Next Message -->\n![Only a picture](%s)' % (PIC, PIC))
+        '<!-- next message -->\nPart two.\n\n<!--  Next Message -->\n[Only a picture](%s)' % (PIC, PIC))
 said, _, _ = run(state, w, {9: issue(9, body)})
 pics = [m[1][0] for m in w.sent]
 yes('a body splits into messages in order', said == [9] and [m[1][1] for m in w.sent]
@@ -211,7 +213,7 @@ cases = [
     ('a message over 2,000 characters', issue(22, body='ok\n<!-- next message -->\n' + 'x' * 2001),
      'Message 2 is 2001 characters'),
     ('a bad picture line', issue(23, body='![a picture](https://example.com/news-x.png)\nWords'),
-     'not ![its description]'),
+     'not [its description]'),
     ('a picture line below the first', issue(24, body='Words\n![a picture](%s)' % PIC), 'below its first line'),
     ('a description over 1,024', issue(25, body='![%s](%s)' % ('d' * 1025, PIC)), '1025 characters'),
     ('two place labels', issue(26, labels=('notice: updates', 'notice: announcements')), 'one place'),
@@ -261,6 +263,28 @@ state, w = {}, World()
 _, back, _ = run(state, w, {51: issue(51)}, {51: issue(51)})
 yes('one not said yet is withheld and closed not planned', back == [51] and not w.sent
     and w.closed == [(51, 'not_planned')])
+
+# A notice whose close failed, then taken back, is still closed once GitHub
+# takes it, and a take-back is answered once however long ago it was (#10957).
+state, w = {}, World()
+w.fail_close = True
+refused = False
+try:
+    run(state, w, {52: issue(52)})
+except RuntimeError:
+    refused = True
+yes('GitHub refusing the close stops that pass, as the stand-in makes it', refused)
+run(state, w, {52: issue(52)}, {52: issue(52)}, now=NOW + 60)
+yes('a said notice whose close failed, taken back while GitHub still refuses, waits to close',
+    not w.closed and state['to_close'] == {'52': 'completed'})
+w.fail_close = False
+run(state, w, {52: issue(52)}, {52: issue(52)}, now=NOW + 120)
+yes('  and is closed completed on the next pass, once',
+    w.closed == [(52, 'completed')] and state['said']['52']['closed'] and not state['to_close'])
+before = len(w.comments)
+run(state, w, {}, {52: issue(52)}, now=NOW + P.NOTICE_KEEP + 3600)
+yes('a month later the notice\'s record is gone, and the take-back is not answered again',
+    '52' not in state['said'] and len(w.comments) == before and w.closed == [(52, 'completed')])
 
 # ---- wiring ----------------------------------------------------------------
 src = harness_bot.source()

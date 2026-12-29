@@ -13,25 +13,26 @@ const opts = TABLES.options(process.argv.slice(2), ['--tables'], ['--check']);
 if (!opts) return;
 const tablesDir = opts['--tables'] || TABLES.DIR;
 const root = path.join(__dirname, '../..');
-const modePath = path.join(root, 'game/gamemode');
-const old = gamemodeSource.read(modePath).replace(/\r\n/g, '\n');
+// ONLY THESE PARTS of the gamemode (#11023): the progression block is in
+// progression.ts. content-tables.json names the same parts as this step's
+// uses, and the content key takes no other part, so a change to any other
+// part of the gamemode asks the box for no new build. A block that moves to
+// another part is not found here, and the step stops by name.
+const GAMEMODE_READ = ['progression.ts'];
+const old = gamemodeSource.buildParts(path.join(root, 'game/gamemode'), GAMEMODE_READ).replace(/\r\n/g, '\n');
+if (old.indexOf('// ==== thornswood progression ====') < 0 || old.indexOf('// ==== end thornswood progression ====') < 0) {
+  throw new Error('the progression block is not in ' + GAMEMODE_READ.join(', ') + ': name the part that holds it here and in content-tables.json');
+}
 // The progression block (read, never written) gives the quest gates SPELL_IDS
 // with the gamemode's table().
 const progression={table:name=>TABLES.read(name,tablesDir)};
 require('node:vm').runInNewContext(old.slice(old.indexOf('// ==== thornswood progression ===='),old.indexOf('// ==== end thornswood progression ====')),progression);
 const gates=require(path.join(root,'game/quest-eligibility.js')).createQuestEligibility({
   table:progression.__thornswoodProgression.TABLE,spellIds:progression.__thornswoodProgression.SPELL_IDS});
-const scarceGeodes=require(path.join(root,'scripts/dev/MerchantScarceGeodeSources.js')).validateScarceGeodes(
- require(path.join(root,'game/data/merchant-scarce-geodes.json')),require(path.join(root,'game/data/npc-population.json')));
-const scarceHarvest=require(path.join(root,'scripts/dev/MerchantScarceHarvestSources.js')).validateScarceHarvest(
- require(path.join(root,'game/data/merchant-scarce-harvest.json')),require(path.join(root,'game/data/npc-population.json')));
 const scarceFishing=require(path.join(root,'scripts/dev/MerchantScarceFishingSources.js')).validateScarceFishing(
  require(path.join(root,'game/data/merchant-scarce-fishing.json')),require(path.join(root,'game/data/resource-locations.json')));
 const scarceLongfin=require(path.join(root,'scripts/dev/MerchantScarceLongfinSources.js')).longfinSources(
  require(path.join(root,'game/data/quest-content.json')));
-const retrievalData=require(path.join(root,'scripts/dev/MerchantRetrievalSources.js')).validateRetrievalSources(
- require(path.join(root,'game/data/merchant-retrievals.json')),require(path.join(root,'game/data/npc-population.json')),
- fs.readFileSync(path.join(root,'game/content/Thornswood-Content.esp')),require(path.join(root,'game/data/merchant-roster.json')));
 const orchardData=require(path.join(root,'game/data/merchant-orchard.json'));
 const sites = JSON.parse(fs.readFileSync(path.join(root, 'game/data/guild-sites.json'), 'utf8')).sites;
 const traders = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-traders.json'), 'utf8'));
@@ -39,10 +40,15 @@ const roster = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-ro
 const roles = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-role-tables.json'), 'utf8'));
 const quests = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quests.json'), 'utf8'));
 const activation = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quest-activation.json'), 'utf8'));
+// Parcel changes never change the NPC population. Keep the two pin lists
+// separate so the runner can build fresh parcels from the same NPC records.
+const parcels=JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-commission-activation.json'),'utf8'));
+if(parcels.version!==1)throw Error('Invalid commission activation manifest');
 const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).validateRankedQuests(
   JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-ranked-quests.json'),'utf8')),
   {legacy:quests.quests,roster:roster.merchants,roles,gates,
-   published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
+   commissionQuestGates:require(path.join(root,'scripts/dev/CommissionQuestGates.json')),
+   published:Object.fromEntries((Array.isArray(parcels.commissions)?parcels.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    classWork:require(path.join(root,'game/data/recipes.json')).classWork||{},
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
@@ -57,12 +63,12 @@ const expandedRows = activation.killScenes.map(pin=>{
   return Object.assign({},row,{sourceHash:pin.sha256});
 });
 const publishedCommissions=require(path.join(root,'game/merchant-commissions.js')).publication;
-if(!Array.isArray(activation.commissions)||activation.commissions.length!==Object.keys(publishedCommissions).length||
-    activation.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
-    new Set(activation.commissions.map(row=>row.id)).size!==activation.commissions.length)
+if(!Array.isArray(parcels.commissions)||parcels.commissions.length!==Object.keys(publishedCommissions).length||
+    parcels.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
+    new Set(parcels.commissions.map(row=>row.id)).size!==parcels.commissions.length)
   throw new Error('Invalid commission activation manifest');
 const commissionSources=quests.quests.concat(ranked);
-const commissionRows=activation.commissions.map(pin=>{
+const commissionRows=parcels.commissions.map(pin=>{
   const matches=commissionSources.filter(row=>row.id===pin.id);
   if(matches.length!==1||matches[0].kind!=='commission')
     throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');
@@ -108,8 +114,8 @@ const stage = {version:1,history:roster.history,merchants:roster.merchants,table
 // each caller gets its own copy, as it did when the literal stood in the code.
 const tables = {
   MERCHANT_GUILD_SITES: sites, MERCHANT_TRADERS: traders, MERCHANT_STAGE: stage,
-  MERCHANT_COMMISSION_ROWS: commissionRows, MERCHANT_ORCHARD: orchardData, MERCHANT_RETRIEVALS: retrievalData,
-  MERCHANT_SCARCE_LONGFIN: scarceLongfin, MERCHANT_SCARCE_GEODES: scarceGeodes, MERCHANT_SCARCE_HARVEST: scarceHarvest,
+  MERCHANT_COMMISSION_ROWS: commissionRows, MERCHANT_ORCHARD: orchardData,
+  MERCHANT_SCARCE_LONGFIN: scarceLongfin,
   MERCHANT_SCARCE_FISHING: scarceFishing, MERCHANT_KILL_SCENES: expandedRows,
   COMMISSION_REWARD_PRICES: rewardPrices,
 };

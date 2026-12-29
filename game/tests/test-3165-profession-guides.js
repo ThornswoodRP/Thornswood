@@ -83,7 +83,7 @@ yes('B2 the ladder is the gamemode\'s workPerRank (' + JSON.stringify(G.ladder.p
 yes('B2 the rest a piece costs, the craft floor, the party bonus, the study work and the tool uses are the gamemode\'s',
     G.ladder.rest.novice === 1.5 && G.ladder.rest.master === 0.6 && new RegExp('var CRAFT_REST = ' + G.ladder.craftRest + ';').test(gm) &&
     new RegExp('partyBonus: ' + (G.ladder.party / 100) + ',').test(gm) &&
-    new RegExp('study: \\{ perSpell: ' + G.ladder.perSpell + ', perRank: ' + G.ladder.perRank + ' \\}').test(gm) &&
+    new RegExp('study: \\{ perSpell: ' + G.ladder.perSpell + ', perRank: ' + G.ladder.perRank + ', ').test(gm) &&
     new RegExp('\\nconst TOOL_USES = ' + G.ladder.toolUses + ';').test(gm));
 
 const ACCESS = JSON.parse(/const BENCH_ACCESS = (\{.*\});/.exec(gm)[1]);
@@ -119,6 +119,19 @@ const iron = G.professions.smith.materials.filter(function (x) { return x[0] ===
 yes('B6 a Smith\'s Iron Ingot is smelted at the smelter from Iron Ore, a Miner\'s at Novice, with the mines that hold it (' + JSON.stringify(iron) + ')',
     !!iron && iron[2] === 'miner' && iron[3] === 'novice' && iron[4] === 'Smelter' && iron[5].join() === 'Iron Ore' &&
     iron[6].length === 3 && iron[6].indexOf('Halted Stream Camp') >= 0);
+// Dungeon tiers can repeat the same mine. Count destinations, including
+// those behind the guide's "more", rather than tier instances (#7731).
+const mineList = require('../data/mine-buildings.json').buildings;
+for (const page of Object.values(G.professions)) {
+  for (const row of page.materials) {
+    if (row[2] !== 'miner' || !row[6].length || row[5].length > 1) continue;
+    const names = new Set(Object.values(mineList)
+      .filter(b => b.ores[row[5][0] || row[0]]).map(b => b.name));
+    yes('B6 distinct mining destinations for ' + row[0],
+        new Set(row[6]).size === row[6].length && row[6].every(n => names.has(n)) &&
+        row[6].length + row[7] === names.size);
+  }
+}
 const fat = G.professions.tailor.materials.filter(function (x) { return x[0] === 'Troll Fat'; })[0];
 yes('B6 a Tailor\'s Troll Fat names kinds of troll and no troll with a name of its own (' + JSON.stringify(fat) + ')',
     !!fat && fat[2] === 'hunter' && fat[6].length > 0 && fat[6].every(function (n) { return /Troll/.test(n); }));
@@ -131,7 +144,7 @@ const pages = [];
 m.feed(who(Date.now()));
 m.open('help');
 const before = m.lines.length;
-yes('C1 Help has the guides', m.press('Profession guides'));
+yes('C1 Help has the guides', m.press('Profession Guides'));
 const chip = function () { return m.all('button[data-guide]'); };
 yes('C1 with a tab for each of the eight professions, one of them open',
     chip().length === 8 && chip().filter(function (b) { return b.getAttribute('aria-pressed') === 'true'; }).length === 1);
@@ -154,25 +167,25 @@ m.feed(fresh);
 m.win.thornswoodSkills.open();
 const c = m.creation();
 yes('C6 creation opens on Profession, with the guides right before Review and no Starting Location step (' + c.steps().join(', ') + ')',
-    c.at() === 'Profession' && c.steps().join('|') === 'Profession|Class|Skill tree|Profession guides|Review');
+    c.at() === 'Profession' && c.steps().join('|') === 'Profession|Class|Skill Tree|Profession Guides|Review');
 const sends = function () { return m.told.filter(function (t) { return /skills:(pick|closed)/.test(t); }).length; };
 yes('C7 the first step has no Back and waits for a profession', !c.foot.button('Back') && c.foot.button('Next').disabled && /Profession needed/.test(c.foot.text()));
-c.content.press(/^Choose later/);
-yes('C7 Choose later lights Next and sends no pick', !c.foot.button('Next').disabled && sends() === 0 && m.lines.some(function (l) { return /^\/pick marks .*"later":\["profession"\]/.test(l); }));
+c.content.press(/^Choose Later/);
+yes('C7 Choose Later lights Next and sends no pick', !c.foot.button('Next').disabled && sends() === 0 && m.lines.some(function (l) { return /^\/pick marks .*"later":\["profession"\]/.test(l); }));
 m.win.thornswoodCreation.close(); m.win.thornswoodSkills.close();
 yes('C7 nothing closes the panel on an unfinished character', c.up() && sends() === 0);
 c.foot.press('Next');
 yes('C7 Next reaches Class and waits again', c.at() === 'Class' && c.foot.button('Next').disabled);
-c.content.press(/^Choose later/);
+c.content.press(/^Choose Later/);
 c.foot.press('Next');
-yes('C7 the skill tree waits for its points', c.at() === 'Skill tree' && c.foot.button('Next').disabled && /5 skill points to place/.test(c.foot.text()));
+yes('C7 the skill tree waits for its points', c.at() === 'Skill Tree' && c.foot.button('Next').disabled && /5 skill points to place/.test(c.foot.text()));
 fresh.points = 0;
 m.feed(fresh);
 c.foot.press('Next');
 pages.push(c.content.text());
-yes('C6 the guides are read and wait for nothing', c.at() === 'Profession guides' && !c.foot.button('Next').disabled && c.content.press('Cook') && /HearthcookDinners/.test(c.content.text()));
+yes('C6 the guides are read and wait for nothing', c.at() === 'Profession Guides' && !c.foot.button('Next').disabled && c.content.press('Cook') && /HearthcookDinners/.test(c.content.text()));
 c.foot.press('Next');
-yes('C7 Review has the walk to the doors in place of Next', c.at() === 'Review' && !c.foot.button('Next') && !!c.foot.button('Go to the doors'));
+yes('C7 Review has the walk to the doors in place of Next', c.at() === 'Review' && !c.foot.button('Next') && !!c.foot.button('Go to the Doors'));
 const backward = [c.at()];
 while (c.foot.press('Back')) { backward.push(c.at()); }
 yes('C7 Back visits the same steps in reverse and ends on Profession', backward.join('|') === c.steps().reverse().join('|'));
@@ -184,7 +197,7 @@ c.content.press(/^Restoration/);
 c.foot.press('Next');
 yes('C8 two are, and Next reaches Spells', c.at() === 'Spells');
 c.foot.press('Back');
-c.content.press(/^Choose later/);
+c.content.press(/^Choose Later/);
 yes('C8 choosing later takes the Spells step away', c.steps().indexOf('Spells') < 0 && !c.foot.button('Next').disabled);
 
 // ---------------------------------------------------------- D. the words --

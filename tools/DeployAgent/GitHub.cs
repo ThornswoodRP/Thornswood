@@ -26,14 +26,14 @@ public sealed class DeploymentStatus
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 }
 
-/// <summary>A published Release. The tag lookup never returns a draft, so a
-/// draft can never be deployed.</summary>
 public sealed class WorkflowRun
 {
     [JsonPropertyName("id")] public long Id { get; set; }
     [JsonPropertyName("path")] public string Path { get; set; } = "";
     [JsonPropertyName("head_branch")] public string HeadBranch { get; set; } = "";
     [JsonPropertyName("event")] public string Event { get; set; } = "";
+    /// <summary>The run's own title; promote-main.yml's names the build it promotes.</summary>
+    [JsonPropertyName("display_title")] public string Title { get; set; } = "";
 }
 
 public sealed class RunApproval
@@ -44,6 +44,9 @@ public sealed class RunApproval
     public sealed class Named { [JsonPropertyName("name")] public string Name { get; set; } = ""; }
 }
 
+/// <summary>A Release. The tag lookup never returns a draft, so a draft can
+/// never be deployed; it is only ever read by its id, to be tried on a copy
+/// before it is published (#10109, Agent.PassTrial).</summary>
 public sealed class Release
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -70,6 +73,8 @@ public sealed class GitHubException(string method, string path, int status, stri
     : Exception($"{method} {path}: HTTP {status}" + (message == "" ? "" : ": " + message))
 {
     public int Status { get; } = status;
+    // A token refresh can also fail with a 403 before the draft request goes out.
+    public bool RefusedDraft(string repo) => Status == 403 && method == "POST" && path == $"/repos/{repo}/releases";
 }
 
 /// <summary>Hands out the bearer token for GitHub calls; "" asks with none.</summary>
@@ -81,11 +86,23 @@ public sealed class StaticToken(string token) : ITokenSource
 }
 
 /// <summary>The few REST calls the agent makes. Every call goes out from the box.</summary>
-public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpClient http)
+public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpClient http,
+    HttpClient? uploads = null, TimeProvider? clock = null)
 {
     public string Repo => repo;
     public ITokenSource Tokens => tokens;
     string RepoPath => "/repos/" + repo;
+
+    // Keep the ordinary request deadline, including for the installation token.
+    // Only the method and path are safe to include in the deployment log.
+    internal static async Task<HttpResponseMessage> SendMetadata(HttpClient client, HttpRequestMessage req, CancellationToken ct)
+    {
+        try { return await client.SendAsync(req, ct); }
+        catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new HttpRequestException($"GitHub {req.Method} {req.RequestUri!.AbsolutePath} timed out", e);
+        }
+    }
 
     async Task<HttpRequestMessage> Request(HttpMethod method, string urlOrPath, string accept, CancellationToken ct)
     {
@@ -103,7 +120,7 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     {
         using var req = await Request(method, path, "application/vnd.github+json", ct);
         if (body != null) req.Content = JsonContent.Create(body);
-        using var res = await http.SendAsync(req, ct);
+        using var res = await SendMetadata(http, req, ct);
         var text = await res.Content.ReadAsStringAsync(ct);
         if (!res.IsSuccessStatusCode)
         {
@@ -161,17 +178,10 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task<Release> ReleaseByTag(string tag, CancellationToken ct) =>
         Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/tags/{Uri.EscapeDataString(tag)}", null, ct);
 
-    /// <summary>The paths a compare of two commits names, or null when GitHub
-    /// says it cut the list short (300 files) or knows no such commit, so the
-    /// caller treats every path as changed.</summary>
-    public async Task<List<string>?> ChangedPaths(string from, string to, CancellationToken ct)
-    {
-        Compare c;
-        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(from)}...{Uri.EscapeDataString(to)}", null, ct); }
-        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
-        if (c.Files == null || c.Files.Count >= 300) return null;
-        return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
-    }
+    /// <summary>One Release by its id, a draft too, which only a token that may
+    /// write Contents is shown.</summary>
+    public Task<Release> ReleaseById(long id, CancellationToken ct) =>
+        Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/{id}", null, ct);
 
     /// <summary>The newest commit two commits both stand on, or null when
     /// GitHub knows no such commit or they share none.</summary>
@@ -190,7 +200,7 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     {
         var at = $"{RepoPath}/contents/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}?ref={Uri.EscapeDataString(commit)}";
         using var req = await Request(HttpMethod.Get, at, "application/vnd.github.raw", ct);
-        using var res = await http.SendAsync(req, ct);
+        using var res = await SendMetadata(http, req, ct);
         var b = await res.Content.ReadAsByteArrayAsync(ct);
         if (!res.IsSuccessStatusCode) throw new GitHubException("GET", at, (int)res.StatusCode, "");
         return b;
@@ -198,22 +208,13 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     sealed class Compare
     {
-        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
         [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
     }
     sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
-    sealed class CompareFile
-    {
-        [JsonPropertyName("filename")] public string Name { get; set; } = "";
-        [JsonPropertyName("previous_filename")] public string? Previous { get; set; }
-    }
 
-    /// <summary>The titles of the open issues that carry a label.</summary>
-    public async Task<List<string>> OpenIssueTitles(string label, CancellationToken ct)
-    {
-        var got = await Call<List<Issue>>(HttpMethod.Get, $"{RepoPath}/issues?state=open&labels={Uri.EscapeDataString(label)}&per_page=100", null, ct);
-        return got.Select(i => i.Title).ToList();
-    }
+    /// <summary>The open issues that carry a label.</summary>
+    public Task<List<Issue>> OpenIssues(string label, CancellationToken ct) =>
+        Call<List<Issue>>(HttpMethod.Get, $"{RepoPath}/issues?state=open&labels={Uri.EscapeDataString(label)}&per_page=100", null, ct);
 
     /// <summary>Makes the label when the repository has none by that name.</summary>
     public async Task EnsureLabel(string name, string color, string description, CancellationToken ct)
@@ -226,7 +227,21 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task OpenIssue(string title, string body, string label, CancellationToken ct) =>
         Call<bool>(HttpMethod.Post, $"{RepoPath}/issues", new Dictionary<string, object> { ["title"] = title, ["body"] = body, ["labels"] = new[] { label } }, ct);
 
-    sealed class Issue { [JsonPropertyName("title")] public string Title { get; set; } = ""; }
+    public Task EditIssue(int number, string body, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Patch, $"{RepoPath}/issues/{number}", new Dictionary<string, object> { ["body"] = body }, ct);
+
+    public Task CloseIssue(int number, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Patch, $"{RepoPath}/issues/{number}", new Dictionary<string, object> { ["state"] = "closed", ["state_reason"] = "completed" }, ct);
+
+    public Task Comment(int number, string body, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Post, $"{RepoPath}/issues/{number}/comments", new Dictionary<string, object> { ["body"] = body }, ct);
+
+    public sealed class Issue
+    {
+        [JsonPropertyName("number")] public int Number { get; set; }
+        [JsonPropertyName("title")] public string Title { get; set; } = "";
+        [JsonPropertyName("body")] public string? Body { get; set; }
+    }
 
     /// <summary>The names of every tag that starts with prefix. GitHub's list
     /// of Releases is a page of them in its own order (a Release's created_at
@@ -239,7 +254,46 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return refs.Select(r => r.Name).Where(n => n.StartsWith("refs/tags/", StringComparison.Ordinal)).Select(n => n["refs/tags/".Length..]).ToList();
     }
 
-    sealed class Ref { [JsonPropertyName("ref")] public string Name { get; set; } = ""; }
+    /// <summary>The commits of the merge groups the merge queue holds now:
+    /// the heads of its branches under refs/heads/gh-readonly-queue/main/
+    /// (Contents: read), as the gate reads them (GateRules.ps1). Only a
+    /// readable answer can say that a group is gone, so anything else throws.</summary>
+    public async Task<HashSet<string>> QueueHeads(CancellationToken ct)
+    {
+        const string heads = "heads/gh-readonly-queue/main/";
+        const string prefix = "refs/" + heads;
+        List<Ref> refs;
+        try { refs = await Call<List<Ref>>(HttpMethod.Get, $"{RepoPath}/git/matching-refs/{heads}", null, ct); }
+        catch (Exception e) when (e is InvalidDataException or JsonException or InvalidOperationException)
+        {
+            throw new IOException("Could not read the merge queue heads: " + e.Message, e);
+        }
+        var held = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var r in refs)
+        {
+            if (string.IsNullOrEmpty(r?.Name) || r.Target?.Type != "commit" ||
+                r.Target.Sha is not { Length: 40 } sha || !sha.All(char.IsAsciiHexDigitLower))
+                throw new IOException("GitHub returned an invalid merge queue head");
+            if (r.Name.StartsWith(prefix, StringComparison.Ordinal) && r.Name.Length > prefix.Length) held.Add(sha);
+        }
+        return held;
+    }
+
+    /// <summary>Check the current heads, as the build gate does. A group can
+    /// leave while the box builds its files (#10693).</summary>
+    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct) =>
+        (await QueueHeads(ct)).Contains(commit);
+
+    sealed class Ref
+    {
+        [JsonPropertyName("ref")] public string Name { get; set; } = "";
+        [JsonPropertyName("object")] public RefTarget? Target { get; set; }
+    }
+    sealed class RefTarget
+    {
+        [JsonPropertyName("type")] public string Type { get; set; } = "";
+        [JsonPropertyName("sha")] public string Sha { get; set; } = "";
+    }
 
     /// <summary>Every draft Release whose tag starts with prefix (#5191: the
     /// content builds). A draft has no tag, so the tag lookup never finds one
@@ -276,10 +330,54 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         if (at == "") throw new InvalidDataException($"the Release {r.TagName} has no upload address");
         using var req = await Request(HttpMethod.Post, at + "?name=" + Uri.EscapeDataString(name), "application/vnd.github+json", ct);
         await using var file = File.OpenRead(path);
-        req.Content = new StreamContent(file);
+        // #10896. A large zip can take longer than the metadata deadline.
+        // Start the idle timer before connecting and leave it armed for the reply.
+        var limit = TimeSpan.FromSeconds(100);
+        using var idle = new CancellationTokenSource(limit, clock ?? TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, idle.Token);
+        long sent = 0;
+        req.Content = new UploadContent(file, stop.Token, count =>
+        {
+            Interlocked.Add(ref sent, count);
+            idle.CancelAfter(limit);
+        });
         req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        using var res = await http.SendAsync(req, ct);
-        if (!res.IsSuccessStatusCode) throw new GitHubException("POST", new Uri(at).AbsolutePath, (int)res.StatusCode, await res.Content.ReadAsStringAsync(ct));
+        try
+        {
+            using var res = await (uploads ?? http).SendAsync(req, stop.Token);
+            if (!res.IsSuccessStatusCode) throw new GitHubException("POST", new Uri(at).AbsolutePath, (int)res.StatusCode, await res.Content.ReadAsStringAsync(ct));
+        }
+        catch (OperationCanceledException e)
+        {
+            ct.ThrowIfCancellationRequested();
+            var reason = idle.IsCancellationRequested ? "no progress for 100 seconds" : "request timed out";
+            throw new HttpRequestException($"GitHub POST {name}: {reason} ({Interlocked.Read(ref sent)} of {file.Length} bytes written)", e);
+        }
+    }
+
+    // Count completed transport writes, never reads from the local file.
+    sealed class UploadContent(FileStream file, CancellationToken stop, Action<int> wrote) : HttpContent
+    {
+        protected override bool TryComputeLength(out long length)
+        {
+            length = file.Length;
+            return true;
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, stop);
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken ct)
+        {
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop, ct);
+            var buffer = new byte[64 * 1024];
+            int count;
+            while ((count = await file.ReadAsync(buffer.AsMemory(), cancel.Token)) > 0)
+            {
+                await stream.WriteAsync(buffer.AsMemory(0, count), cancel.Token);
+                wrote(count);
+            }
+        }
     }
 
     /// <summary>Saves one asset to a file, refusing more bytes than the asset
@@ -334,10 +432,11 @@ public sealed class AppTokens(string api, string repo, string stateDir, HttpClie
     public static readonly IReadOnlyDictionary<string, string> IssuesWrite =
         new SortedDictionary<string, string> { ["issues"] = "write" };
 
-    /// <summary>What putting a content build on a draft Release asks (#5191):
-    /// Contents to write, and nothing else, minted apart from the service's
-    /// own token and only when the agent looks after the content build.
-    /// Patrick's B on q-5191-box-build-upload (12 Nov 2026).</summary>
+    /// <summary>What a draft Release asks: Contents to write, and nothing else,
+    /// minted apart from the service's own token. The content build puts its
+    /// drafts up with it (#5191, Patrick's B on q-5191-box-build-upload, 12 Nov
+    /// 2026), and a merge's Release is read with it while it is a draft
+    /// (#10109): GitHub shows a draft to nobody who may only read.</summary>
     public static readonly IReadOnlyDictionary<string, string> ContentsWrite =
         new SortedDictionary<string, string> { ["contents"] = "write" };
 
@@ -402,7 +501,7 @@ public sealed class AppTokens(string api, string repo, string stateDir, HttpClie
         req.Headers.UserAgent.ParseAdd("thornswood-deploy-agent");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
         if (body != null) req.Content = JsonContent.Create(body);
-        using var res = await http.SendAsync(req, ct);
+        using var res = await GitHub.SendMetadata(http, req, ct);
         var text = await res.Content.ReadAsStringAsync(ct);
         if (!res.IsSuccessStatusCode)
         {

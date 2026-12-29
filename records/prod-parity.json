@@ -17,6 +17,13 @@
     },
     {
       "proto": "tcp",
+      "port": 44789,
+      "bind": "public",
+      "process": "caddy",
+      "why": "scripts/deploy/Install-SignalProxy.ps1, the voice and chat signaling proxy, a Caddy of its own that Main and Dev clients connect to straight at the box (#6552, #6565, #10224)"
+    },
+    {
+      "proto": "tcp",
       "port": 22,
       "bind": "public",
       "process": "sshd",
@@ -112,6 +119,41 @@
       "bind": "any",
       "process": "*",
       "why": "Windows LLMNR, part of the OS; shut from outside. Turning it off is a separate call for Patrick"
+    },
+    {
+      "proto": "tcp",
+      "port": 139,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS session service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 137,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS name service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 138,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS datagram service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 3478,
+      "bind": "any",
+      "process": "thornswood-turn",
+      "why": "dev voice's TURN relay, on the relay's own address (scripts/turn/Install-PionRelay.ps1, udpPort of the dev role in records/turn/relay-policy.json, #6561)"
+    },
+    {
+      "proto": "udp",
+      "port": 3479,
+      "bind": "any",
+      "process": "thornswood-turn",
+      "why": "live voice's TURN relay, on the relay's own address (scripts/turn/Install-PionRelay.ps1, udpPort of the main role in records/turn/relay-policy.json, #6561)"
     }
   ],
   "listenerRanges": [
@@ -146,7 +188,29 @@
     {
       "name": "Thornswood Bot Pass",
       "user": "LOCAL SERVICE",
-      "why": "Install-DeployAgent.ps1, the bot pass every dev Deployment waits on (#5196): on demand, started by the deploy agent, LOCAL SERVICE, Limited, with a SID of its own and rights in C:\\Thornswood-BotPass only, below normal priority; never SYSTEM"
+      "why": "Install-DeployAgent.ps1, the bot pass every dev Deployment waits on (#5196): on demand, started by the deploy agent, LOCAL SERVICE, Limited, with a SID of its own and rights in C:\\Thornswood-BotPass only, at priority 4, with Bot-Pass.js lowering its own processor priority (#10762); never SYSTEM"
+    },
+    {
+      "name": "Thornswood Mongo",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-Mongo.ps1, MongoDB on 127.0.0.1, which holds the game worlds, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6259, #2578)"
+    },
+    {
+      "name": "Thornswood Dev Signal",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-SignalProxy.ps1, the signaling proxy on 44789 for Main and Dev voice and chat, from boot as LOCAL SERVICE, Limited, with a SID of its own (#10224, #2578)"
+    },
+    {
+      "name": "Thornswood Limited Build",
+      "user": "LOCAL SERVICE",
+      "comesAndGoes": true,
+      "why": "scripts/mods/OnBox.ps1, one content tool run for a commit not on main yet, LOCAL SERVICE, Limited, with a SID of its own (#7186): the run makes the task and takes it away again, so it is here only while such a run is going (#7303)"
     },
     {
       "name": "Thornswood Docs",
@@ -233,6 +297,30 @@
         "Weekly"
       ],
       "why": "scripts/vps/Refresh-RunnerFirewall.ps1 -Install, weekly as SYSTEM (#4141), by design: rewrites each build runner's outbound rules in the box's policy store from GitHub's published lists and the package feeds, with Install-Runner.ps1's own code, and tells the watchdog's outbox when it cannot"
+    },
+    {
+      "name": "Thornswood Dev TURN",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/turn/Install-PionRelay.ps1 -Role dev, dev voice's TURN relay, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6561, #2578)"
+    },
+    {
+      "name": "Thornswood Main TURN",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/turn/Install-PionRelay.ps1 -Role main, live voice's TURN relay, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6561, #2578)"
+    },
+    {
+      "name": "Thornswood Send Backups",
+      "user": "SYSTEM",
+      "triggers": [
+        "Event"
+      ],
+      "why": "scripts/vps/Send-Backups.ps1 -Install, sends each nightly backup off the box, started when the Thornswood Backup task ends (#2862), as SYSTEM by design: its ssh key and the backup passphrase may be read by SYSTEM and the Administrators, not by a LOCAL SERVICE task"
     }
   ],
   "services": [
@@ -255,6 +343,12 @@
       "repo": "scripts/deploy/Caddyfile",
       "compare": "config",
       "why": "compared without comment and blank lines: the repository copy carries a comment header the live copy does not need"
+    },
+    {
+      "live": "C:\\Thornswood-DevSignal\\runtime\\Caddyfile",
+      "repo": "scripts/deploy/Caddyfile.signal",
+      "compare": "config",
+      "why": "the signaling proxy's own Caddyfile (Install-SignalProxy.ps1, #10224), compared without comment and blank lines, as the site's is"
     },
     {
       "live": "C:\\Thornswood-Docs\\server.js",
@@ -326,6 +420,11 @@
       "why": "dev resources, TCP 7788 (vps-dev-instance.ps1)"
     },
     {
+      "rule": "Thornswood Dev Signal TCP 44789",
+      "required": true,
+      "why": "voice and chat signaling for Main and Dev, TCP 44789, for the proxy's own caddy.exe only (Install-SignalProxy.ps1, #10224): clients connect straight to the box"
+    },
+    {
       "rule": "Thornswood Web 80",
       "required": false,
       "why": "Caddy, only from Cloudflare's ranges (Setup-Domain.ps1, Set-WebFirewall.ps1, #2995); off once the site comes through the tunnel (Set-WebFirewall.ps1 -Close, #5351), and on again before Install-Tunnel.ps1 -Back"
@@ -349,6 +448,16 @@
       "rule": "Thornswood Docs",
       "required": false,
       "why": "made by Deploy-Docs.ps1 only with THORNSWOOD_DOCS_EXPOSE=1; otherwise it takes the rule away (#2185)"
+    },
+    {
+      "rule": "Thornswood-dev-TURN-UDP",
+      "required": false,
+      "why": "dev voice's TURN relay, UDP 3478 and its allocation range, for the relay's program and address only (scripts/turn/Install-PionRelay.ps1 -Step Activate, #6561); -Step Stop takes it away"
+    },
+    {
+      "rule": "Thornswood-main-TURN-UDP",
+      "required": false,
+      "why": "live voice's TURN relay, UDP 3479 and its allocation range, for the relay's program and address only (scripts/turn/Install-PionRelay.ps1 -Step Activate, #6561); -Step Stop takes it away"
     },
     {
       "rule": "OpenSSH-Server-In-TCP",

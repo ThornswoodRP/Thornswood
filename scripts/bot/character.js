@@ -100,17 +100,20 @@ function masters(file) {
 // it can never be last (#6313). It only names the plugin: the order is made
 // by the one rule, ServerOrder.ps1's Get-ThornswoodServerOrder, which takes
 // it out of the running order and puts it back on the end of the full
-// plugins (Rehearse-OnBox.ps1, Set-RehearsalOrder). paths are where
-// loadOrder's entries are. Returns { moved, from, to }, the full slot it
+// plugins (Rehearse-OnBox.ps1, Set-RehearsalOrder). Thornswood-Last.esp is
+// last after it as before, as every deploy puts it, so it is never the one
+// moved and the slot the plugin takes is the one before it (#10186). paths
+// are where loadOrder's entries are. Returns { moved, from, to }, the full slot it
 // leaves and the one it takes, or throws when no plugin may move.
+const LAST_PLUGIN = 'thornswood-last.esp';
 function pick(paths) {
   const names = paths.map((p) => path.basename(p.replace(/\\/g, '/')).toLowerCase());
   const needed = new Set();
   for (const p of paths) { for (const m of masters(p)) { needed.add(m.toLowerCase()); } }
-  const fulls = paths.filter((p) => !isLight(p)).length;
+  const fulls = paths.filter((p, i) => names[i] !== LAST_PLUGIN && !isLight(p)).length;
   let full = -1;
   for (let i = 0; i < paths.length; i++) {
-    if (isLight(paths[i])) { continue; }
+    if (names[i] === LAST_PLUGIN || isLight(paths[i])) { continue; }
     full++;
     if (full === fulls - 1 || needed.has(names[i]) || loadsAsMaster(paths[i])) { continue; }
     return { moved: path.basename(paths[i].replace(/\\/g, '/')), from: full, to: fulls - 1 };
@@ -146,7 +149,7 @@ function pluginsOf(form, table) {
   const entries = form.inv && Array.isArray(form.inv.entries) ? form.inv.entries : [];
   for (const e of entries) {
     note(e.baseId); note(e.enchantmentId); note(e.poisonId);
-    for (const o of [e.made, e.madeEnchantment]) { if (o && Array.isArray(o.effects)) { for (const f of o.effects) { note(f.effectId); } } }
+    for (const o of [e.made, e.madeEnchantment, e.madePoison]) { if (o && Array.isArray(o.effects)) { for (const f of o.effects) { note(f.effectId); } } }
   }
   return out;
 }
@@ -187,15 +190,21 @@ function readOutMongo(settings) {
   return to;
 }
 
-// The living characters in root's world: [{ file, profileId, form }].
-function characters(root, settings) {
+// Runs read on the folder that holds root's saved forms, and returns what it
+// returns. A world in MongoDB is read out for it and removed again after.
+function withWorld(root, settings, read) {
   if (settings.databaseDriver === 'mongodb') {
     const dir = readOutMongo(settings);
-    try { return charactersIn(dir); } finally { fs.rmSync(path.dirname(dir), { recursive: true, force: true }); }
+    try { return read(dir); } finally { fs.rmSync(path.dirname(dir), { recursive: true, force: true }); }
   }
   // The engine's own setting names the folder: databaseName, "world" when
   // unset (DatabaseFactory.cpp in the fork).
-  return charactersIn(path.join(root, String(settings.databaseName || 'world'), 'changeForms'));
+  return read(path.join(root, String(settings.databaseName || 'world'), 'changeForms'));
+}
+
+// The living characters in root's world: [{ file, profileId, form }].
+function characters(root, settings) {
+  return withWorld(root, settings, charactersIn);
 }
 
 function charactersIn(dir) {
@@ -251,11 +260,12 @@ function numbered(entry, table) {
   const effects = (o) => { if (o && Array.isArray(o.effects)) { for (const e of o.effects) { e.effectId = id(e.effectId); } } };
   effects(n.made);
   effects(n.madeEnchantment);
+  effects(n.madePoison);
   n.baseId = n.baseId === 'made' ? madeId(canonicalMade(n.made)) : id(n.baseId);
   if (n.enchantmentId !== undefined) {
     n.enchantmentId = n.enchantmentId === 'made' ? madeId(canonicalEnchantment(n.madeEnchantment)) : id(n.enchantmentId);
   }
-  if (n.poisonId !== undefined) { n.poisonId = id(n.poisonId); }
+  if (n.poisonId !== undefined) { n.poisonId = n.poisonId === 'made' ? madeId(canonicalMade(n.madePoison)) : id(n.poisonId); }
   return n;
 }
 
@@ -349,4 +359,4 @@ function compare(want, got) {
   return lines;
 }
 
-module.exports = { expected, compare, characters, descToId, slots, pluginPaths, isLight, masters, pick, loadsAsMaster, pluginsOf, canon, numbered, madeId, canonicalMade, canonicalEnchantment };
+module.exports = { expected, compare, characters, withWorld, descToId, slots, pluginPaths, isLight, masters, pick, loadsAsMaster, pluginsOf, canon, numbered, madeId, canonicalMade, canonicalEnchantment };

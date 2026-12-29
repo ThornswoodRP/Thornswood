@@ -395,10 +395,10 @@ yes('   FromVelopack runs Begin with the mods going, then Finish without running
 
 const finish = body(uninstall, 'Uninstall', 'Finish');
 yes('7. Finish hands the handover script Velopack\'s Update.exe (AppUninstaller) and the install folder\'s record',
-  /\bScript\s*\([^;]*\?\s*AppUninstaller\s*\(\s*\)\s*:\s*null\s*,\s*InstallPlace\.RecordFile\s*\)/.test(finish));
+  /\bScript\s*\([^;]*\?\s*AppUninstaller\s*\(\s*\)\s*:\s*null\s*,\s*InstallPlace\.RecordFile\s*,\s*folder\s*\)/.test(finish));
 const script = body(uninstall, 'Uninstall', 'Script');
 const scriptSrc = (() => { const x = uninstall.members.find((m) => !m.property && m.cls === 'Uninstall' && m.name === 'Script'); return x ? uninstall.src.slice(x.from, x.to) : ''; })();
-const delAt = scriptSrc.search(/"del \/f \/q \\""\s*\+\s*CmdPath\(\s*rootRecord\s*\)/);
+const delAt = scriptSrc.search(/"del \/f \/q \\""\s*\+\s*CmdFile\.Literal\(\s*rootRecord\s*\)/);
 const runAt = scriptSrc.indexOf('--uninstall --silent');
 yes('   and the script deletes that record before it runs Update.exe --uninstall',
   script.length > 0 && delAt >= 0 && runAt > delAt);

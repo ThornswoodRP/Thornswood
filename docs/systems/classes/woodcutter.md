@@ -62,7 +62,7 @@ the charcoal and the ink, as it does firewood.
 
 ## What you are handed
 
-1 in Vitality (+10 health).
+No skill points: everybody starts with the same 5 to place ([Skill tree](../skill-tree.md)).
 
 ## Fire
 

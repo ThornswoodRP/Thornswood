@@ -63,14 +63,14 @@ $silent = @($all | Where-Object { (RelOf $_) -ne $finderRel } | ForEach-Object {
 Yes "S every script that says it has no 7-Zip ($script:saysNone places) says where it looked and what it passed over" ($script:saysNone -gt 0 -and $silent.Count -eq 0) ($silent -join ' | ')
 
 # ------------------------------------------------------------------ V
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4479-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Force -Path $T | Out-Null
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4479-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 $pwsh = Get-BoxPowerShell
 try {
     # The child sets the stand-in places itself before it loads the script:
     # Windows sets ProgramFiles and ProgramFiles(x86) afresh for every new
     # process, so a value the parent set never reaches the child there.
-    $runner = Join-Path $T 'find.ps1'
+    $runner = Join-Path $scratch 'find.ps1'
     [IO.File]::WriteAllText($runner, @'
 param([string]$Lib, [string]$Empty, [string]$Bin)
 $ErrorActionPreference = 'Stop'
@@ -87,7 +87,7 @@ try {
     # 7-Zips on PATH, each as a name and the lines it prints when run with
     # nothing after it; the first name is first by the rule (7zz, 7z, 7za).
     function Machine([string]$name, $zips) {
-        $m = Join-Path $T $name
+        $m = Join-Path $scratch $name
         $empty = Join-Path $m 'empty'; $bin = Join-Path $m 'bin'
         New-Item -ItemType Directory -Force -Path $empty, $bin | Out-Null
         $exes = @{}
@@ -147,7 +147,7 @@ try {
         Yes "V old-7zz-new-7z: $k.ps1 passes over the old 7zz and unpacks with the 7z that says 25.01" ($t.Got -eq ('GOT=' + $r.Exes['7z'])) ($t.Got + ' ' + $t.Looked)
     }
 }
-finally { if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force } }
+finally { if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force } }
 
 Write-Host ''
 Write-Host "$script:pass passed, $script:fail failed"

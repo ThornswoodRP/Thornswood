@@ -61,10 +61,11 @@ with the lore).
    any right to the name or the logo, in any form, and CC BY-NC-SA 4.0
    itself does not license trademarks (its section 2(b)(2)). The files
    whose picture is the logo stay all rights reserved as a whole:
-   `launcher/logo.png`, `logo-dev.png`, `logo-192.png`, `app.ico` and
-   `app-dev.ico`; `site/public/logo.png`, `logo-28.webp`, `logo-56.webp`,
-   `logo-84.webp`, `favicon.ico`, `icon-192.png`, `presence.png` and
-   `og.png`; and `bot/thornswood-bot-1024.png`, `thornswood-bot-512.png`
+   `launcher/art/logo.png`, `launcher/logo.png`, `logo-dev.png`,
+   `logo-192.png`, `app.ico` and `app-dev.ico`; `site/public/logo.png`,
+   `logo-44.webp`, `logo-88.webp`, `logo-132.webp`, `favicon.ico`,
+   `icon-192.png` and `presence.png`;
+   and `bot/thornswood-bot-1024.png`, `thornswood-bot-512.png`
    and `server-icon-512.png`.
 7. **Thornswood's own records in its .esp plugins.** They go under CC
    BY-NC-SA 4.0 too, each plugin once it holds nothing of anybody else's
@@ -94,7 +95,10 @@ make from them under the same licence. That covers:
   `launcher` and `launcher/art`, `site/public`, `bot`, `game/ui` and
   `game/menu`, except the logo files in point 6 above. Where a picture shows
   the Thornswood name or logo, the picture is under CC BY-NC-SA 4.0 and the
-  name and logo in it are not.
+  name and logo in it are not;
+- art made for Thornswood with image generation, which Patrick decided on
+  20 December 2026 is Thornswood's own (#9481), where
+  `records/asset-provenance.json` marks it `ours`.
 
 It does not cover:
 

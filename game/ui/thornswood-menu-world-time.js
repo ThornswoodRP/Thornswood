@@ -59,53 +59,53 @@
   function time(d, me) {
     var c = d.time.clock;
     if (!c) return [K.heading('Time'), K.none('This server cannot set its clock')];
-    return [K.heading('Time'), K.pairs([
-      ['Time now', running(d)],
-      d.admin && c.editable ? ['Game minutes per real minute', [me.field('rate', 'Game minutes per real minute', c.rate, 60), ' times']] : ['Game minutes per real minute', c.rate + ' times'],
-      d.admin && c.editable ? ['Set the time now', [setTime(d, me)]] : null
-    ])];
+    var may = d.admin && c.editable;
+    return [K.heading('Time'), K.table(['', '', ''], [
+      ['Time now', running(d), ''],
+      ['Game minutes per real minute', may ? me.field('rate', 'Game minutes per real minute', c.rate, 70) : c.rate, el('span', 'dim', 'times')]
+    ].concat(may ? [setTime(d, me)] : []))];
   }
   /* Not a thing to save: the clock would have run on by the time Save is pressed. */
   var hour = '';
   function setTime(d, me) {
     var b = el('input');
-    b.placeholder = '21:40'; b.value = hour; b.style.width = '60px'; b.setAttribute('aria-label', 'Set the time now');
+    b.placeholder = '21:40'; b.value = hour; b.style.width = '70px'; b.setAttribute('aria-label', 'Set the time now');
     b.oninput = function () { hour = b.value; };
-    return K.line(b, K.press('Set', function () {
+    return ['Set the time now', b, [K.press('Set', function () {
       if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(hour.trim())) { me.no('The time is hours and minutes, like 21:40.'); return; }
       me.send('clock ' + d.time.clock.revision + ' hour ' + ('0' + hour.trim()).slice(-5)); hour = '';
-    }), K.press('Real time', function () { me.send('clock ' + d.time.clock.revision + ' reset'); }));
+    }), ' ', K.press('Real time', function () { me.send('clock ' + d.time.clock.revision + ' reset'); })]];
   }
   function season(d, me) {
     var t = d.time, typed = me.typed();
     var turns = t.next ? new Date(t.next) : null;
-    return [K.heading('Season'), K.pairs([
+    return [K.heading('Season'), K.table(['', '', ''], [
       ['Season', d.admin ? K.pickList('Season', [['', K.cap(t.season) + ', follows the calendar']].concat(SEASONS.filter(function (s) { return s !== t.season; }).map(function (s) { return [s, K.cap(s) + ' from now']; })), typed.season || '', function (s) {
         me.type('season', s || undefined); me.draw();
-      }) : K.cap(t.season)],
-      turns ? ['Next season', K.day(turns.getTime())] : null,
-      t.winterCold !== null ? ['Winter makes everything colder by', d.admin ? [me.field('winter', 'Winter makes everything colder by', t.winterCold, 60), ' degrees'] : t.winterCold + ' degrees'] : null
-    ])];
+      }) : K.cap(t.season), ''],
+      turns && ['Next season', K.day(turns.getTime()), ''],
+      t.winterCold !== null && ['Winter makes everything colder by', d.admin ? me.field('winter', 'Winter makes everything colder by', t.winterCold, 70) : t.winterCold, el('span', 'dim', 'degrees')]
+    ].filter(Boolean))];
   }
   function sky(d, me) {
     var rows = d.time.weather ? d.time.weather.rows : [], typed = me.typed();
     return [K.heading('Weather, by hold'), K.table(['Hold', 'Now', '', ''], rows.map(function (r) {
       var kind = set(r, typed), key = 'sky ' + r.climate;
-      return [r.name, SKIES[r.kind] || el('span', 'faint', 'nobody there'),
+      return [r.name, SKIES[r.kind] || el('span', 'faint', 'Nobody there'),
         d.admin ? K.pickList('Weather in ' + r.name, [[LEAVE, 'Leave it']].concat(r.choices.map(function (k) { return [k, SKIES[k]]; })), kind, function (k) {
           me.type(key, k === (r.forced ? r.kind : LEAVE) ? undefined : k);
           me.type('minutes ' + r.climate, undefined);
           me.draw();
-        }) : kind === LEAVE ? '' : 'set by staff',
-        kind === LEAVE ? '' : typed[key] || !r.forced || !d.admin ? d.admin ? ['for ', me.field('minutes ' + r.climate, 'Minutes in ' + r.name, minutesOf(r, typed), 50), ' min'] : K.left(r.until, '')
-          : [K.left(r.until, 'ending'), ' left']];
+        }) : kind === LEAVE ? '' : 'Set by staff',
+        kind === LEAVE ? '' : typed[key] || !r.forced || !d.admin ? d.admin ? ['For ', me.field('minutes ' + r.climate, 'Minutes in ' + r.name, minutesOf(r, typed), 50), ' min'] : K.left(r.until, '')
+          : ['For another ', K.left(r.until, 'moment')]];
     }))];
   }
 
   K.worldPage('time', function (d, me) {
     if (!d.time.weather) { K.show(K.none('The seasons are not running on this server')); return; }
     K.show(
-      K.top(null, K.press('Refresh', function () { me.send('view'); }), d.admin ? K.press('Save', function () { save(d, me); }, 'primary') : null),
+      K.line(null, K.button('Refresh', function () { me.send('view'); }), d.admin ? K.button('Save', function () { save(d, me); }) : ''),
       K.beside([time(d, me), season(d, me)], [sky(d, me)]));
   }, function (d, me) {
     if (d.said === 'Saved.') Object.keys(me.typed()).forEach(function (key) { me.type(key, undefined); });

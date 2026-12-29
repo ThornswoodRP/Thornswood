@@ -144,7 +144,7 @@ namespace Thornswood
         static StackPanel galleryChosenList;
         static CardGrid galleryApprovedList;
         static ComboBox boxResolution, boxFrameLimit;
-        static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen, chkLockRes;
+        static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen;
         static CheckBox chkCrashSnapshots; static Button btnCrashFolder;
         static CheckBox chkMusic; static Slider sldMusic; static TextBlock txtMusic;
         static CheckBox chkDeleteMods;
@@ -177,7 +177,7 @@ namespace Thornswood
         static Ellipse discordAvatar;
         static Button btnPlay, btnUpdate, btnMin, btnMax, btnClose,
                       btnCheckNow, btnFolder, btnOpenLog,
-                      btnIcons, btnScan, btnFix, btnInstallNow, btnSaveDisplay,
+                      btnIcons, btnScan, btnFix, btnInstallNow,
                       btnQuitGame;
         static Button[] navButtons;
         static Control[] pages;
@@ -326,30 +326,103 @@ namespace Thornswood
         static bool askedToUninstall;
 
         /// <summary>
-        /// How long the mod check on the way in took, for the start line
-        /// (LogStartTime). -1 until it has run.
+        /// How long the mod check on the way in took, for the first status
+        /// line (LogFirstStatus). -1 until it has run.
         /// </summary>
         static double startScanSeconds = -1;
 
+        /// <summary>True once the first status line is written, so a start writes it once.</summary>
+        static bool firstStatusLogged;
+
         /// <summary>
         /// One line in launcher.log once the window has drawn: how long after
-        /// Windows started the process, and how much of that the mod check
-        /// on the way in took (#3534). Nothing measured the launcher's start
-        /// before, so the weekly review had no number for it. The line goes to
-        /// the site with the session's launcher.log like every other line, and
-        /// scripts\vps\Read-LauncherStarts.ps1 totals a week of them on the box.
-        /// Its words are what that script reads: change both together.
+        /// Windows started the process (#3534). Nothing measured the launcher's
+        /// start before, so the weekly review had no number for it. The line
+        /// goes to the site with the session's launcher.log like every other
+        /// line, and scripts\vps\Read-LauncherStarts.ps1 totals a week of them
+        /// on the box. Its words are what that script reads: change both
+        /// together. The mod check is no part of this time since #4726, which
+        /// moved it after the window, so this line no longer names it; the
+        /// first status line (LogFirstStatus) does.
         /// </summary>
         static void LogStartTime()
         {
-            double window;
-            using (var me = Process.GetCurrentProcess())
-                window = (DateTime.UtcNow - me.StartTime.ToUniversalTime()).TotalSeconds;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            LogOnly("Launcher start: the window was on screen " + window.ToString("F1", inv) + " s after the launcher started" +
-                    (startScanSeconds >= 0 ? ", " + startScanSeconds.ToString("F1", inv) + " s of it the mod check" : "") +
+            LogOnly("Launcher start: the window was on screen " + SinceStart().ToString("F1", inv) + " s after the launcher started" +
                     ", on launcher " + Updater.Version + ".");
             if (leftCurrentFolder != null) LogOnly(leftCurrentFolder);
+        }
+
+        /// <summary>
+        /// Seconds since Windows started this process, both sides in UTC, so a
+        /// clock change between the two does not move the answer by an hour.
+        /// </summary>
+        static double SinceStart()
+        {
+            using (var me = Process.GetCurrentProcess())
+                return (DateTime.UtcNow - me.StartTime.ToUniversalTime()).TotalSeconds;
+        }
+
+        /// <summary>
+        /// One line in launcher.log when the status line first says whether
+        /// the launcher is ready, after the mod check on the way in (#4726):
+        /// how long after the process started, and how much of it the check
+        /// took. Once a start, however often the check runs after it.
+        /// </summary>
+        static void LogFirstStatus()
+        {
+            if (firstStatusLogged) return;
+            firstStatusLogged = true;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            LogOnly("Launcher start: the first status was on screen " + SinceStart().ToString("F1", inv) + " s after the launcher started" +
+                    (startScanSeconds >= 0 ? ", " + startScanSeconds.ToString("F1", inv) + " s of it the mod check" : "") +
+                    ", on launcher " + Updater.Version + ".");
+        }
+
+        /// <summary>
+        /// The mod check on the way in, once the window has drawn (#4726). It
+        /// asks the server for its plugin list and reads every plugin's bytes
+        /// (Verify.Run), which with the server slow or down takes seconds. Run
+        /// from Shell.Run, before the window was shown, that time was spent
+        /// with nothing on screen, because OffThread runs its work on the
+        /// calling thread until the window is up. From here it is awaited off
+        /// the window's thread like the Scan button's, with the window on
+        /// screen and its status line saying it is checking. The server having
+        /// a bad night is not a reason for the launcher to stop starting, so a
+        /// failure is said and the start goes on. Then the rest of an update to
+        /// the launcher itself, after the check rather than beside it.
+        /// </summary>
+        static async System.Threading.Tasks.Task StartupCheck()
+        {
+            var scanClock = Stopwatch.StartNew();
+            try { await RunScanAsync(false); }
+            catch (Exception ex) { Log("Could not check the mod list on the way in: " + Failure.Say("Shell.Run, the mod list on the way in", ex)); }
+            startScanSeconds = scanClock.Elapsed.TotalSeconds;
+            if (DrawStatus()) Log("Ready."); else Log("Something needs attention before you can play.");
+            try { LogFirstStatus(); } catch (Exception ex) { Swallow.Note("Shell.StartupCheck, saying how long the first status took", ex); }
+            if (Velo.Restarted) AfterLauncherUpdate();
+        }
+
+        /// <summary>
+        /// The rest of an update to the launcher itself. Velopack started this
+        /// launcher straight after putting the update in (Velo.Restarted), so
+        /// the shortcut icons are redrawn, which is when blank ones show up,
+        /// and the same Fix Install an update that needs no restart runs
+        /// follows (#3201), after the icon pass so the two never race.
+        /// </summary>
+        static void AfterLauncherUpdate()
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                int moved = 0;
+                try { moved = Icons.Ensure(true); } catch (Exception ex) { Swallow.Note("Shell.Run, refreshing shortcut icons after the update", ex); }
+                if (moved > 0)
+                    try { Dispatcher.UIThread.Post((Action)delegate { Log("Shortcut icon brought up to date after the update."); }); } catch (Exception ex) { Swallow.Note("Shell.Run, saying shortcut icons were refreshed", ex); }
+                // Not without a folder of our own, where the offer to
+                // make one (OwnGameAtStart) is the thing to answer first.
+                if (!Paths.Collection)
+                    try { Dispatcher.UIThread.Post((Action)delegate { RunFix(true); }); } catch (Exception ex) { Swallow.Note("Shell.Run, the scan after the launcher update", ex); }
+            });
         }
 
         static void Run(string[] args)
@@ -549,17 +622,6 @@ namespace Thornswood
                 if (seeded > 0) Log("Kept " + seeded + " of " + cfg.BuildName + "'s own game files from earlier updates, to put back if another server or build changes them.");
             }
 
-            // Same check the Play button does, run on the way in as well, so
-            // somebody who changed monitor sees it corrected before they get
-            // as far as pressing anything.
-            if (!cfg.LockResolution)
-            {
-                string failed;
-                string res = Display.MatchScreen(out failed);
-                if (res != null) Log("Set the game to " + res + " to match your screen.");
-                if (failed != null) Log(failed);
-            }
-
             // The shortcut points at whatever icon file the last build wrote,
             // and an update brings a new one. Quiet unless it actually had to
             // move something. A launcher that changed since the last pass (an
@@ -613,19 +675,16 @@ namespace Thornswood
                 catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
             });
 
-            // Scan asks the server for its plugin list. The server having a bad
-            // night is not a reason for the launcher to stop halfway through
-            // starting, with the window built and nothing on it.
-            var scanClock = Stopwatch.StartNew();
-            try { RunScan(); }
-            catch (Exception ex) { Log("Could not check the mod list on the way in: " + Failure.Say("Shell.Run, the mod list on the way in", ex)); }
-            startScanSeconds = scanClock.Elapsed.TotalSeconds;
-            if (DrawStatus()) Log("Ready."); else Log("Something needs attention before you can play.");
+            // The mod check asks the server for its plugin list and reads every
+            // plugin's bytes. Before the window is on screen OffThread runs its
+            // work on this thread, so a slow or down server held the window off
+            // the screen for as long as the server took (#4726). It runs once
+            // the window has drawn (StartupCheck, from ContentRendered below),
+            // and the status line says what it is waiting on (above win.Show).
             // Nobody should have to press anything to get a client file back.
             // This does nothing at all when the six are the recorded build,
             // which is every start but the one that needed it.
             HealClientBackground();
-            AutoDisplayOnce();
             StartPing();
             StartGallery();
             WirePlayPauses();
@@ -644,28 +703,15 @@ namespace Thornswood
             // back. It plays from this process (MenuMusic.cs, #3207).
             Dispatcher.UIThread.Post(new Action(StartMenuMusic), DispatcherPriority.ApplicationIdle);
 
-            // The rest of an update to the launcher itself, once its window is
-            // up. Velopack started this launcher straight after putting the
-            // update in (Velo.Restarted), so the shortcut icons are redrawn,
-            // which is when blank ones show up, and the same Fix Install an
-            // update that needs no restart runs follows (#3201), after the
-            // icon pass so the two never race.
+            // The rest of the start, once the window is on screen: the mod check
+            // (StartupCheck, #4726), and after it the rest of an update to the
+            // launcher itself (AfterLauncherUpdate), so its Fix never scans
+            // beside the check.
             win.ContentRendered += delegate
             {
                 try { LogStartTime(); } catch (Exception ex) { Swallow.Note("Shell.Run, saying how long the start took", ex); }
                 try { SayHandedUpdate(); } catch (Exception ex) { Swallow.Note("Shell.Run, the update the last launcher handed over", ex); }
-                if (Velo.Restarted)
-                    ThreadPool.QueueUserWorkItem(delegate
-                    {
-                        int moved = 0;
-                        try { moved = Icons.Ensure(true); } catch (Exception ex) { Swallow.Note("Shell.Run, refreshing shortcut icons after the update", ex); }
-                        if (moved > 0)
-                            try { Dispatcher.UIThread.Post((Action)delegate { Log("Shortcut icon brought up to date after the update."); }); } catch (Exception ex) { Swallow.Note("Shell.Run, saying shortcut icons were refreshed", ex); }
-                        // Not without a folder of our own, where the offer to
-                        // make one (OwnGameAtStart) is the thing to answer first.
-                        if (!Paths.Collection)
-                            try { Dispatcher.UIThread.Post((Action)delegate { RunFix(true); }); } catch (Exception ex) { Swallow.Note("Shell.Run, the scan after the launcher update", ex); }
-                    });
+                Begin(StartupCheck());
                 // Message boxes belong to the window from here on, so they
                 // stay in front of it and keep it from being used meanwhile.
                 try { Ask.Owner = win.TryGetPlatformHandle().Handle; } catch (Exception ex) { Swallow.Note("Shell.Run, giving message boxes the window", ex); }
@@ -736,6 +782,9 @@ namespace Thornswood
                 fault.Handled = true;
             };
             StartStallWatch();
+            // On screen from the first frame: the mod check runs once the
+            // window has drawn (StartupCheck), and this is what it waits on.
+            Log("Checking your mods against the server.");
             win.Show();
             if (!askedToUninstall) CheckTerms();
             // The install or start window stayed up until now, saying what
@@ -803,9 +852,7 @@ namespace Thornswood
             displayModeRow = win.DisplayModeRow;
             boxResolution = win.BoxResolution; boxFrameLimit = win.BoxFrameLimit;
             chkVSync = win.ChkVSync; chkKeepOpen = win.ChkKeepOpen;
-            btnSaveDisplay = win.BtnSaveDisplay;
             btnQuitGame = win.BtnQuitGame;
-            chkLockRes = win.ChkLockRes;
             chkCrashSnapshots = win.ChkCrashSnapshots;
             btnCrashFolder = win.BtnCrashFolder;
             chkMusic = win.ChkMusic; sldMusic = win.SldMusic; txtMusic = win.TxtMusic;
@@ -2659,7 +2706,7 @@ namespace Thornswood
             if (btnServerDev != null) btnServerDev.Click += delegate { SwitchToDev(); };
             if (btnServerMain != null) btnServerMain.Click += delegate { SwitchToMain(); };
 
-            btnSaveDisplay.Click += delegate { SaveDisplay(); };
+            WireDisplay();
             btnQuitGame.Click += async delegate
             {
                 if (!Checks.GameRunning()) { Log("Skyrim is not running."); DrawStatus(); return; }
@@ -2681,15 +2728,6 @@ namespace Thornswood
                     : "Crash snapshots off. From the next Play none are written. Any already saved are left where they are.");
             };
             btnCrashFolder.Click += delegate { PickCrashFolder(); };
-            chkLockRes.Click += delegate
-            {
-                cfg.LockResolution = chkLockRes.IsChecked == true;
-                try { cfg.Save(Paths.CfgFile); } catch (Exception ex) { Swallow.Note("Shell.Wire, cfg save", ex); }
-                Log(cfg.LockResolution
-                    ? "Resolution locked. Play will leave it exactly as you set it."
-                    : "Resolution unlocked. Play will match it to your screen.");
-                BuildDisplay();
-            };
 
             // Scan looks at everything and Fix puts right what it found, then
             // looks again and says what is left (#2627, ShellScanFix.cs).
@@ -2857,7 +2895,7 @@ namespace Thornswood
             // nothing here is worth a wait on a network.
             double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
             int playedAs = chosenId;
-            string endBody = Discord.SessionEndBody(playedAs, ranFor, "quit");
+            string endBody = Discord.SessionEndBody(playedAs, ranFor, exceptionExit.Length > 0 ? "crash" : "quit");
             string endedSession = Discord.SessionId;
             Task<Action> capture = Task.Run(() => Discord.CaptureSessionLogs(endedSession));
             sessionLogCapture = capture;
@@ -3461,13 +3499,37 @@ namespace Thornswood
             if (check.Name == ServerRow) return "Try again";
             if (check.Name == Checks.SteamRow) return "Open Steam";
             if (check.Name == "Game build") return "Downgrade";
+            Issue behind = IssueBehind(check);
+            if (behind != null) return IssueAction(behind);
             if (check.Name == "Mods" || check.Name == "Address Library") return "Open collection";
             return "Fix";
+        }
+
+        /// <summary>
+        /// The issue of the last scan that a Mods or Mod list row's button
+        /// goes to, so the row on Play offers what Scan and Fix offers for the
+        /// same problem, or null when the row is about something else (a
+        /// collection revision, no scan yet). Mods goes to Vortex first when
+        /// any missing mod needs it, because Fix has no copy of that one;
+        /// Mod list goes to Fix while Fix has anything left to do.
+        /// </summary>
+        static Issue IssueBehind(Check check)
+        {
+            bool mods = check.Name == "Mods";
+            if ((!mods && check.Name != "Mod list") || Verify.LastIssues == null) return null;
+            var order = mods ? new[] { "Open Vortex", "Open collection", "Fix" } : new[] { "Fix", "Open Vortex", "Open collection" };
+            var about = new List<Issue>();
+            foreach (Issue i in Verify.LastIssues) if (mods ? i.FileMissing : i.Blocking) about.Add(i);
+            foreach (string action in order)
+                foreach (Issue i in about) if (IssueAction(i) == action) return i;
+            return about.Count > 0 ? about[0] : null;
         }
 
         static void ActOnCheck(Check check)
         {
             if (check == null || check.Ok || fixing || scanning) return;
+            Issue behind = IssueBehind(check);
+            if (behind != null) { ActOnIssue(behind); return; }
             switch (CheckAction(check))
             {
                 case "Connect": ConnectDiscord(); break;
@@ -3498,14 +3560,14 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// "game 1.6.1170" in the corner and in the hero line, or what the exe
+        /// "Game 1.6.1170" in the corner and in the hero line, or what the exe
         /// actually is when it is not that. Redrawn after a downgrade.
         /// </summary>
         static void DrawBuildLine()
         {
             string build = Downgrade.Needed(cfg) ? Downgrade.Describe(cfg) : "1.6.1170";
-            if (txtBuildLine != null) txtBuildLine.Text = "game " + build;
-            if (txtHeroLine != null) txtHeroLine.Text = Checks.EnabledPlugins() + " plugins  ·  game " + build + "  ·  launcher " + Updater.Version;
+            if (txtBuildLine != null) txtBuildLine.Text = "Game " + build;
+            if (txtHeroLine != null) txtHeroLine.Text = Checks.EnabledPlugins() + " plugins  ·  Game " + build + "  ·  Launcher " + Updater.Version;
         }
 
         /// <summary>
@@ -3904,7 +3966,7 @@ namespace Thornswood
             foreach (Keys.Binding b in all)
             {
                 if (!string.Equals(b.Id, id, StringComparison.Ordinal)) continue;
-                if (string.IsNullOrEmpty(b.Value) || b.Value == "not bound") return;
+                if (string.IsNullOrEmpty(b.Value) || b.Value == "Not bound") return;
                 AddKey(b.Value, what);
                 return;
             }
@@ -3955,107 +4017,6 @@ namespace Thornswood
         }
 
         // ------------------------------------------------------------- display
-        /// <summary>
-        /// Matches the game to this screen, once, on a machine that has never
-        /// played it.
-        ///
-        /// The build ships with whatever resolution it was packaged on, which
-        /// is one particular ultrawide, and on anyone else's monitor that is
-        /// the wrong shape. Setting it on the first run gets everybody a
-        /// correct picture without ever touching it again, so a choice made in
-        /// Settings afterwards is the last word.
-        /// </summary>
-        static void AutoDisplayOnce()
-        {
-            if (cfg.DisplaySet) return;
-
-            // Written before anything else is attempted, so a failure below
-            // cannot turn this into something that runs on every start.
-            cfg.DisplaySet = true;
-            try { cfg.Save(Paths.CfgFile); } catch (Exception ex) { Swallow.Note("Shell.AutoDisplayOnce, cfg save", ex); }
-
-            // Somebody who has already played has settings of their own by now,
-            // whether they chose them or not, and this is not the moment to
-            // start moving them around.
-            if (File.Exists(Paths.PlayedFile) || Stats.Sessions > 0) return;
-            if (!Display.Available) return;
-
-            Display.ScreenMode m = Display.Detect();
-            if (m == null) return;
-
-            string want = m.ToString();
-            if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            string why = Display.Set("Resolution", want);
-            if (why != null)
-            {
-                Log("Could not set the display to " + want + " to match your screen: " + why);
-                return;
-            }
-
-            BuildDisplay();
-            Log("Display set to " + want + " to match your screen"
-                + (m.Hz > 0 ? ", " + m.Hz + " Hz" : "")
-                + ". Change it in Settings if you want something else.");
-        }
-
-        static void BuildDisplay()
-        {
-            displayModeRow.Children.Clear();
-
-            // The field of view is not here: it is set in the game, on
-            // Settings, where it can be seen while it changes (#3126).
-            // Without Display Tweaks there is nothing to set, so the card
-            // says so and shows none of the controls.
-            win.DisplayControls.IsVisible = Display.Available;
-            if (!Display.Available)
-            {
-                txtDisplayNote.Text = "SSE Display Tweaks is not in this build.";
-                return;
-            }
-
-            string current = Display.Mode;
-            foreach (string mode in new string[] { "Borderless", "Fullscreen", "Windowed" })
-            {
-                string captured = mode;
-                var b = new Button();
-                b.Content = mode;
-                AutomationProperties.SetName(b, mode + " display mode" + (mode == current ? ", in use" : ""));
-                b.Theme = Look("Segment");
-                b.Height = 30;
-                b.Tag = mode == current ? "on" : "off";
-                b.Click += delegate
-                {
-                    string why = Display.SetMode(captured);
-                    BuildDisplay();
-                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
-                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
-                };
-                if (displayModeRow.Children.Count > 0)
-                    displayModeRow.Children.Add(new Border { Width = 1, Background = Res("Hair") });
-                displayModeRow.Children.Add(b);
-            }
-
-            string res = Display.Get("Resolution");
-            Display.ScreenMode screen = Display.Detect();
-
-            // Blank is auto detect, so the box stays blank. Filling it with the
-            // screen we found would look helpful and would be a value somebody
-            // could then lock by accident.
-            //
-            // What was wrong was the wording. A blank box under a line opening
-            // "Resolution as 1920x1080" reads as a field that failed to load,
-            // and the old note said blank "leaves it to the game", which is not
-            // what happens: unless Lock resolution is ticked, pressing Play
-            // sets the game to whatever the screen is running at. Lock is what
-            // pins a resolution, not typing one.
-            FillDisplayChoices(res, Display.GetInt("FramerateLimit", 0));
-            txtDisplayNote.Text = cfg.LockResolution && !string.IsNullOrEmpty(res)
-                ? "Locked to " + res + "."
-                : "Follows the screen" + (screen == null ? "." : ": " + screen + (screen.Hz > 0 ? " at " + screen.Hz + " Hz." : "."));
-            chkVSync.IsChecked = Display.GetBool("EnableVSync", true);
-            chkLockRes.IsChecked = cfg.LockResolution;
-        }
-
         /// <summary>
         /// The Dev build card: shown on the dev channel, whose button goes back
         /// to Main, and on a dev copy made before the channel (#5608), which no
@@ -4143,52 +4104,6 @@ namespace Thornswood
             }
         }
 
-        static void SaveDisplay()
-        {
-            if (!Display.Available)
-            {
-                BuildDisplay();
-                return;
-            }
-
-            string res = boxResolution.SelectedItem as string ?? "";
-            if (res == "Auto") { res = ""; chkLockRes.IsChecked = false; cfg.LockResolution = false; cfg.Save(Paths.CfgFile); }
-            if (res.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(res, @"^\d{3,5}x\d{3,5}$"))
-            {
-                Log("Resolution has to look like 1920x1080, or be left blank.");
-                return;
-            }
-            // Each line in turn, stopping at the first that is not written
-            // (they are all one file, so the next would fail the same way),
-            // and the person told which were and why the rest were not
-            // (#8268): a bare "written" here hid a locked or read-only file.
-            var lines = new List<KeyValuePair<string, string>>();
-            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
-            int fps;
-            if (int.TryParse(boxFrameLimit.SelectedItem as string == NoFrameLimit ? "0" : boxFrameLimit.SelectedItem as string ?? "0", out fps) && fps >= 0)
-            {
-                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
-                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
-            }
-            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
-
-            int written = 0;
-            string why = null;
-            foreach (KeyValuePair<string, string> l in lines)
-            {
-                why = Display.Set(l.Key, l.Value);
-                if (why != null) break;
-                written++;
-            }
-            BuildDisplay();
-            if (why != null)
-            {
-                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
-                return;
-            }
-            Log("Display settings written. They apply next time the game starts.");
-        }
-
         // ------------------------------------------------------------- ping
         /// <summary>
         /// Is the server there, and how far away is it.
@@ -4213,16 +4128,16 @@ namespace Thornswood
         /// </summary>
         static void StartPing()
         {
-            // Only the first check says "checking". After that the last answer
+            // Only the first check says "Checking". After that the last answer
             // stays up and changes in place when the new one lands (#596).
-            if (string.IsNullOrEmpty(txtPing.Text) || txtPing.Text == "no address")
+            if (string.IsNullOrEmpty(txtPing.Text) || txtPing.Text == "No address")
             {
-                txtPing.Text = "checking";
+                txtPing.Text = "Checking";
                 dotServer.Fill = Res("Faint");
             }
 
             string host = cfg.ServerAddress;
-            if (string.IsNullOrEmpty(host)) { txtPing.Text = "no address"; return; }
+            if (string.IsNullOrEmpty(host)) { txtPing.Text = "No address"; return; }
 
             // Main resources are on 3000; Dev on 7788 (same pair Online.AskOther uses).
             int mainPort = 3000;

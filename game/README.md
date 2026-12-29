@@ -28,7 +28,7 @@ scripts that build and ship it:
   checkout lays that build with `scripts\release\Get-ContentBuild.ps1 -Newest`
   (or `-Take` for its own commit's). People get the plugin through the Nexus
   collection.
-- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the light
+- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the
   plugin that loads last (#2468), built with the rest of the content build
   by `scripts\mods\Build-LastPlugin.py` and never committed. The plugin
   switches off every placed actor the NPC catalogue cuts and stops every
@@ -117,7 +117,13 @@ holds the two to each other. The gamemode's own tables from that build go to
 | Table | Written by |
 |---|---|
 | `data.json` | by hand |
+| `dungeon-quests.json` | `scripts\dev\Measure-DungeonQuests.py --data <Data> --out game\data\dungeon-quests.json` |
 | `dungeon-tiers.json` | by hand (the ways in measured from the masters, which the content build checks) |
+| `dungeon-claims.json` | by hand, from the designer's hold lists: which dungeons and camps may be claimed, and the rule of each |
+| `dungeon-people.json` | by hand |
+| `dungeon-camps.json` | the camps by hand, their enemies' spots by `scripts\dev\Place-CampEnemies.py`, run by hand with the five masters |
+| `dungeon-work.json` | by hand |
+| `dungeon-added.json` | `scripts\dev\Place-DungeonThings.py`, run by hand with the five masters |
 | `items.json` | by hand |
 | `chargen.json` | by hand |
 | `creation-cellar.json` | by hand |
@@ -129,6 +135,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `last-plugin-policy.json` | by hand |
 | `merchant-orchard.json` | by hand |
 | `merchant-quest-activation.json` | by hand |
+| `merchant-commission-activation.json` | by hand |
 | `merchant-quests.json` | by hand |
 | `merchant-ranked-quests.json` | by hand |
 | `merchant-roster.json` | by hand |
@@ -143,14 +150,20 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `thalmor-patrols.json` | by hand |
 | `trading-company.json` | by hand |
 | `war-stages.json` | by hand |
+| `event-stories.json` | by hand (what is said and chosen in a world event with a story, `docs\systems\world-events.md`) |
+| `own-rooms.json` | by hand (the rooms of our own, each a copy of one of Skyrim's, `docs\systems\world-events.md`) |
+| `world-events.json` | by hand, from points measured in Skyrim's records (`docs\systems\world-events.md`) |
+| `craft-balance.json` | by hand (why each outlier of the crafting comparison stands, `docs\systems\crafting-balance.md`) |
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `dwemer-wreckage.json` | `scripts\dev\Measure-DwemerWreckage.js --data <Data> --plugins <plugins.txt> --out game\data\dwemer-wreckage.json` |
+| `leveled-spot-ids.json` | The ids the creature copies in Thornswood-Last.esp had on 27 December 2026, which saved worlds name. Never regenerated: a new copy works its id out from its name (`scripts\mods\Build-LastPlugin.py`). |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
+| `quest-givers.json` | Who stands somewhere to give a quest and trades nothing, by hand: each row is an exception Patrick allowed (`docs\DECIDED.md`). `scripts\mods\Add-ContentRecords.py` places them |
 | `village-drivers.json` | Authored carriage stop locations, NPC bases and fresh placement IDs for the nineteen village coach drivers, measured against the collection road markers. `scripts\mods\Add-ContentRecords.py` places them; `scripts\dev\Build-NpcPopulation.py` includes them in the population. |
 
 ## On your machine

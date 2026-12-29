@@ -15,17 +15,18 @@
   SDK the launcher builds with (tests\Launcher-Csc.ps1) and run on scratch
   ini files:
     1. Get reads a live line and takes a commented one as not set;
-    2. Set on a CRLF file with a byte order mark, a byte that is not UTF-8
-       and no end on its last line changes only the line it sets, uncomments
-       a commented key in place, and adds a missing key under [Render] with
-       the file's own line end; the file is otherwise byte for byte the same;
-    3. Set on an LF file with no [Render] keeps LF, and adds the key after an
-       unended last line without running the two together;
-    4. SetPrefsSize changes iSize W and iSize H and nothing else in an LF
-       SkyrimPrefs.ini;
-    5. Set on a read-only ini says why it did not write, notes what threw
-       through Swallow.Note (Display.Set and the file), and leaves the file as
-       it was.
+    2. Write on a CRLF file with a byte order mark, a byte that is not UTF-8
+       and no end on its last line changes only its own lines: a live one in
+       place, a commented one uncommented in place, a missing one under its
+       section with the file's own line end; the same key in another section
+       is left; the file is otherwise byte for byte the same;
+    3. Write on an LF file with neither section keeps LF, and adds them after
+       an unended last line without running the two together;
+    4. Write changes iSize W and iSize H and nothing else in an LF
+       SkyrimPrefs.ini, and adds them to one that has neither;
+    5. Write on a read-only ini says why it did not write, notes what threw
+       through Swallow.Note (Display.Write and the file), and leaves the file
+       as it was.
        Where the account can write a read-only file anyway it says SKIP.
 
   None of it needs Windows, so it runs wherever the SDK is. Writes only its
@@ -62,7 +63,6 @@ $driver = @'
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using Thornswood;
 
@@ -121,43 +121,39 @@ static class IniDriver
         Directory.CreateDirectory(Path.GetDirectoryName(ini));
         Directory.CreateDirectory(Paths.LiveMyGames);
 
+        var c = new Display.Choice { Mode = "Fullscreen", FrameLimit = 60, VSync = true, Size = Display.ScreenMode.Parse("1920x1080") };
+        bool changed;
+
         // \u00e9 is one byte, 0xE9, which is not UTF-8 on its own.
         string head = "; Display Tweaks, caf\u00e9 notes\r\n[Render]\r\n";
-        string tail = "#Fullscreen=false\r\n  Borderless = true\r\nResolution=1920x1080\r\n[Misc]\r\nkeep=this   ; as typed";
+        string tail = "#Fullscreen=false\r\n  Borderless = true\r\nResolution=1920x1080\r\nEnableVSync=true\r\n[Misc]\r\nFullscreen=mine\r\nkeep=this   ; as typed";
         File.WriteAllBytes(ini, Bytes(head + tail, true));
 
         Yes("1. Get reads a live line", Display.Get("Borderless") == "true", Display.Get("Borderless"));
         Yes("1. and takes a commented one as not set", Display.Get("Fullscreen") == null, Display.Get("Fullscreen"));
 
-        Yes("2. Set uncomments a commented key", Display.Set("Fullscreen", "true") == null, null);
-        tail = tail.Replace("#Fullscreen=false", "Fullscreen=true");
-        Same("2. and changes nothing else in a CRLF file with a mark, a byte that is not UTF-8 and an unended last line", ini, Bytes(head + tail, true));
+        Yes("2. Write says it wrote", Display.Write(c, null, out changed) == null && changed, null);
+        Same("2. only its own lines, in a CRLF file with a mark, a byte that is not UTF-8 and an unended last line", ini, Bytes(
+            head + "FramerateLimit=60\r\nEnableTearing=false\r\n" +
+            tail.Replace("#Fullscreen=false", "Fullscreen=true").Replace("  Borderless = true", "Borderless=false") +
+            "\r\n[Window]\r\nAutoCenter=false", true));
+        Yes("2. a second Write says nothing changed", Display.Write(c, null, out changed) == null && !changed, null);
 
-        Yes("2. Set changes a live key", Display.Set("Borderless", "false") == null, null);
-        tail = tail.Replace("  Borderless = true", "Borderless=false");
-        Same("2. and only its line", ini, Bytes(head + tail, true));
-
-        Yes("2. Set adds a key that is not there", Display.Set("FramerateLimit", "60") == null, null);
-        Same("2. under [Render], ended as the file's lines are", ini, Bytes(head + "FramerateLimit=60\r\n" + tail, true));
-
-        string plain = "[Display]\nFullscreen=false\nkeep=\u00e9";
-        File.WriteAllBytes(ini, Bytes(plain, false));
-        Yes("3. Set on an LF file", Display.Set("Fullscreen", "true") == null, null);
-        Same("3. keeps LF and adds no mark", ini, Bytes("[Display]\nFullscreen=true\nkeep=\u00e9", false));
-        Yes("3. Set adds a key to a file with no [Render]", Display.Set("Borderless", "true") == null, null);
-        Same("3. after the unended last line, without running the two together", ini, Bytes("[Display]\nFullscreen=true\nkeep=\u00e9\nBorderless=true", false));
+        File.WriteAllBytes(ini, Bytes("[Display]\nFullscreen=mine\nkeep=\u00e9", false));
+        Yes("3. Write on an LF file with neither section", Display.Write(c, null, out changed) == null && changed, null);
+        Same("3. keeps LF, adds no mark, and adds them after the unended last line", ini, Bytes(
+            "[Display]\nFullscreen=mine\nkeep=\u00e9\n[Render]\nFramerateLimit=60\nEnableTearing=false\nEnableVSync=true\nResolution=1920x1080\nBorderless=false\nFullscreen=true\n[Window]\nAutoCenter=false", false));
 
         string prefs = Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini");
-        string before = "[Display]\n\tfGamma=1.0000\niSize W=1280\niSize H=720\n;iSize W=640\nbFull Screen=0\n";
-        File.WriteAllBytes(prefs, Bytes(before, false));
-        MethodInfo size = typeof(Display).GetMethod("SetPrefsSize", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-        object[] sizeArgs = { 1920, 1080, false };
-        bool moved = size != null && size.Invoke(null, sizeArgs) == null && (bool)sizeArgs[2];
-        Yes("4. SetPrefsSize writes the new size", moved, null);
+        File.WriteAllBytes(prefs, Bytes("[Display]\n\tfGamma=1.0000\niSize W=1280\niSize H=720\n;iSize W=640\nbFull Screen=0\n", false));
+        Yes("4. Write writes the new size", Display.Write(c, null, out changed) == null && changed, null);
         Same("4. and changes only iSize W and iSize H", prefs, Bytes("[Display]\n\tfGamma=1.0000\niSize W=1920\niSize H=1080\n;iSize W=640\nbFull Screen=0\n", false));
+        File.WriteAllBytes(prefs, Bytes("[Display]\nbFull Screen=0\n", false));
+        Yes("4. Write on one with no size in it", Display.Write(c, null, out changed) == null && changed, null);
+        Same("4. adds both under [Display]", prefs, Bytes("[Display]\niSize H=1080\niSize W=1920\nbFull Screen=0\n", false));
 
         // 5. A write that cannot happen says why. Made read-only, the ini still
-        // reads; Set's write throws, and that is noted, not passed off as
+        // reads; Write's write throws, and that is noted, not passed off as
         // "not set". An account that writes a read-only file anyway (root on
         // Linux) cannot make the refusal, so it says SKIP there.
         string locked = "[Render]\r\nFullscreen=false\r\n";
@@ -171,9 +167,9 @@ static class IniDriver
         else
         {
             Swallow.Notes.Clear();
-            Yes("5. Set on a read-only ini says why it did not write", Display.Set("Fullscreen", "true") != null, null);
-            Yes("5. and notes what threw, naming Display.Set and the file",
-                Swallow.Notes.Exists(n => n.Contains("Display.Set") && n.Contains(ini)), string.Join(" / ", Swallow.Notes));
+            Yes("5. Write on a read-only ini says why it did not write", Display.Write(c, null, out changed) != null && !changed, null);
+            Yes("5. and notes what threw, naming Display.Write and the file",
+                Swallow.Notes.Exists(n => n.Contains("Display.Write") && n.Contains(ini)), string.Join(" / ", Swallow.Notes));
             Same("5. and leaves the file as it was", ini, Bytes(locked, false));
         }
         File.SetAttributes(ini, FileAttributes.Normal);
@@ -184,7 +180,7 @@ static class IniDriver
 
 $dll = $null
 try {
-    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'Display.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'IniFile.cs'))
+    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'Display.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'IniFile.cs'), (Join-Path $App 'WholeFile.cs'))
     Yes 'the shipped Display.cs builds with a driver' $true
 } catch { Yes 'the shipped Display.cs builds with a driver' $false $_.Exception.Message }
 if (-not $dll) { Done }

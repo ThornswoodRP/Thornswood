@@ -8,7 +8,7 @@ there is nothing at a workbench for either of them to own.
 
 The sister half is still novice and no further, unless a Warlord
 teaches it. There is no recipe for that teaching to unlock. What it
-changes is the placed point and which maneuvers you are allowed.
+changes is which maneuvers you are allowed.
 
 ## How a warrior climbs
 
@@ -61,12 +61,16 @@ The strength table wins over the hunter list on
 [Hunter](../classes/hunter.md) where the two disagree (Patrick, 4 Oct).
 A bull netch or a betty netch is a grown netch, 8, though the hunter
 list calls them advanced. A vale sabre cat and a snowy sabre cat are
-sabre cats, 2. An ice wolf is a wolf, 1. Karhu is a bear, 4. A named
+sabre cats, 2. An ice wolf is a wolf, 1. A named
 animal uses the rank of its kind: a pit wolf is still a wolf. A
 body's own hunter rank counts only when no line on this page names
 its race.
 
-One kill is that many pieces, all on the half you hold. The party
+Whoever hit it, or whose block it hit, in its last minute had a part in it
+(Patrick, 27 Dec 2026, #10558). The pieces are shared evenly among the
+Warriors who did, rounded up, so nobody has to race for the last blow and a
+Bulwark who held it is paid for that. Somebody who fought alone gets them
+all, on the half they hold. The party
 bonus is 15% of that total, banked the same way as any other work, and
 only if somebody from the party is in the same cell.
 
@@ -107,9 +111,8 @@ in the Dwemer ruins (see [Miner](../classes/miner.md)).
 
 ## What you are handed
 
-The profession places 1 in Vitality (+10 health) and 1 in Might
-(+0.05 melee damage). The half places one more, on its own page.
-A class places one on top of those. See [Skill tree](../skill-tree.md).
+The profession, its half and a class place no skill points: everybody
+starts with the same 5 to place. See [Skill tree](../skill-tree.md).
 
 ## Maneuvers
 
@@ -155,17 +158,17 @@ somebody's own machine:
 | --- | --- | --- |
 | Set | The stamina and the wait. A block you make while it runs costs half the stamina | Nothing |
 | Plant | The stamina and the wait. A Break or a Wreck does not stagger you, and your own game refuses every other stagger while it runs | Nothing |
-| Cover | While you block and they stay in your party within 3 metres, a fifth of what each hit took is given back | A hit that kills outright is not softened |
-| Wall | You, and your party within 3 metres of you, get a fifth of what each hit took back | A hit that kills outright is not softened |
+| Cover | While you block and they stay in your party within 3 metres, each hit takes a fifth less, the one that would bring you down too | Nothing |
+| Wall | You, and your party within 3 metres of you, lose a fifth less to each hit, the one that would bring you down too | Nothing |
 | Rush | +4 speed, through the same hand that puts your skill tree on your character | Nothing |
 | Heavy | The power attack takes a quarter again of what it took | Nothing |
 | Break | The hit staggers a person or a creature with the server NPC stagger capability | Nothing |
 | Wreck | The power attack takes a half again of what it took, and staggers a person or a creature with the same capability | Nothing |
 
 A block costs stamina (Patrick, 12 Oct). It is the game's own rule:
-a quarter of the damage the block stopped. A blocked blow lets a tenth
-of its damage through, so a blow that takes 2 health off you through
-your block stopped 18, and costs 4.5 stamina. It comes off your real
+a quarter of the damage the block stopped. The server works out what the
+block stopped with the blow itself, so a blow of 20 that your shield
+halves takes 10 health and costs 2.5 stamina (issue #10527). It comes off your real
 most, the way a maneuver's stamina does (below), and a block with no
 stamina left still blocks, as in the game. Set halves it. Only a
 person pays for a block, and a spell is never blocked. The server
@@ -195,7 +198,7 @@ of your half.
 
 ## Where this is
 
-The profession, the two halves, the placed points, the strength
+The profession, the two halves, the strength
 table with every body placed, and the maneuver table are in the
 server, and the maneuver key and its panel are in the game. A chicken
 is 1 piece and a dragon is 16. A kill between people counts for

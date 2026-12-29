@@ -37,6 +37,8 @@
                              board, for the books that go with it.
     private\courts.json     each hold's taxes and shifts, and who has a seat
                              or a rank in its court.
+    private\college.json    who is a member of the College, and its Master
+                             Wizards.
     private\last-left.json   when each character last left the world.
     private\take-limit.json  how much each character has taken from each
                              container lately.
@@ -45,6 +47,8 @@
                              paid. Both go, so the next start makes a fresh
                              one, as on a first deploy: one without the other
                              stops the dungeon rewards.
+    private\dungeon-claims.json how often each dungeon with a claim rule
+                             was cleared, in the world set aside (#9586).
     private\deleted-characters.json, a list of deleted characters the server
                              has not let go of yet (#2351). It names entries in
                              the registers above, so it goes aside with them
@@ -127,7 +131,7 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books, office, courts) are marked done in it. 'saves', the
+  dungeon, cargo, stalls, carts, books, office, courts, college, contracts, furniture) are marked done in it. 'saves', the
   gamemode's last part (the characters themselves, #9567), is not among
   them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
@@ -171,8 +175,17 @@
   each account's list back as it was, slots and play time included, and
   keeps what the fresh world made the way a wipe does. Only the newest
   world set aside on that server can come back, and only within the 30
-  days it is kept. There is no gate verb for it yet: one would be a change
-  to verbs.json, which merges on Patrick's Main card.
+  days it is kept. The deploy gate runs it as Undo-Wipe-Dev and
+  Undo-Wipe-Main (#9766), each with -Yes, -NoPause and -UndoOnly fixed and
+  -Undo the only thing a caller gives. Undo-Wipe-Main is a live verb, like
+  Wipe-Main, so it runs only on Patrick's answer to a card:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Undo-Wipe-Dev -Undo 20261213-140500'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Undo-Wipe-Main -Undo 20261213-140500 -Build <main's full commit>' -Answer q-<card>
+
+  -UndoOnly stops before anything is touched when no -Undo stamp is given,
+  so an undo line that leaves the stamp out can never run as a wipe, whatever
+  the gate that reads it checks.
 
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
@@ -257,7 +270,10 @@ param(
   # under a stamp of its own and the one it set aside is put back. Needs
   # -Server, and only the newest world set aside on that server. See the header.
   [ValidatePattern('^(\d{8}-\d{6})?$')]
-  [string]$Undo = ''
+  [string]$Undo = '',
+  # This run only undoes (#9766): with no -Undo stamp it stops before anything
+  # is touched, rather than running as a wipe. The gate's undo verbs fix it.
+  [switch]$UndoOnly
 )
 
 
@@ -296,11 +312,11 @@ function Remote($script) {
 $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 # What a wipe moves aside, in each server folder: the header says why each one.
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
-           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json',
+           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json', 'private\college.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
-           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
+           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\dungeon-claims.json',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
            'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
@@ -310,7 +326,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
-$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts')
+$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'contracts', 'furniture')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }
@@ -473,6 +489,7 @@ function Restore-ThornswoodWipeAside([string]$Root, [string]$Undo, [string]$Stam
 Write-Host ''
 Write-Host '  THORNSWOOD  -  wipe the characters' -ForegroundColor White
 Say "  on $Vps" 'DarkGray'
+if ($UndoOnly -and -not $Undo) { Die '-UndoOnly runs only an undo, and no -Undo stamp was given, so this would be a wipe. Nothing was touched.' }
 if ($Undo -and -not $Server) { Die '-Undo puts one server''s world back, so it needs -Server dev or -Server main. Nothing was touched.' }
 if ($Undo -and $Survey) { Die '-Undo and -Survey are two different runs. Nothing was touched.' }
 if ($Undo) { Say "  undoing the wipe of $Undo on $Server" 'Yellow' }

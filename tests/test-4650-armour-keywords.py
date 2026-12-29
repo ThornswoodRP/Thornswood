@@ -17,7 +17,9 @@ in Thornswood-Last.esp. This runs its three steps over made-up plugins:
       field: its addon (MODL) renumbered, its alternate textures (MO2S)
       renumbered, its own bytes the same;
   K4  a piece with a field this does not know how to copy (DEST) stops it;
-  K5  the policy names the 55 pieces measured on 7 Dec 2026, each once, by
+  K5  the policy names the 54 pieces measured on 7 Dec 2026 (55, less
+      WindhelmSSE's Pelt of Karhu, which left with it in revision 7, #9569),
+      each once, by
       the plugin its record is from, each with a keyword the crafting menu
       config files in an armour group.
 
@@ -199,7 +201,7 @@ pieces = real.get('pieces', [])
 with open(CONFIG, encoding='utf-8') as fh:
     cfg = json.load(fh)
 grouped = {k for c in cfg['categories'].values() if c.get('section') == '$TW_ARMOUR' for k in c['keywords']}
-yes('K5 the policy names the 55 pieces measured on 7 Dec 2026 (%d)' % len(pieces), len(pieces) == 55)
+yes('K5 the policy names the 54 pieces measured on 7 Dec 2026 (%d)' % len(pieces), len(pieces) == 54)
 yes('K5 each piece is named once', len({r['armour'].lower() for r in pieces}) == len(pieces))
 yes('K5 no piece is named by an Update.esm record or a Creation Club one',
     all(r['armour'].split(':', 1)[1].lower() not in ('update.esm',) and

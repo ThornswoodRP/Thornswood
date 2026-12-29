@@ -23,17 +23,28 @@ namespace Thornswood
     /// which only a Ship wrote, so a release that went out through a
     /// Deployment never reached the tab: build-20261101.9 was on dev at
     /// 4:10 PM on 1 Nov and dev's news file still ended at the 2:22 PM Ship.
-    /// Now the tab is the notes of the build Releases at or before the one
-    /// this channel's newest successful Deployment names, newest first. On a
-    /// dev launcher each note main's Deployment has not reached yet is marked
-    /// DEV, which is the list of what wants testing before dev goes over.
+    /// Now the tab goes by what this channel's newest successful Deployment
+    /// names.
+    ///
+    /// ONE ENTRY FOR EACH MAIN UPDATE (Patrick, 27 Dec 2026, #10489). Main
+    /// takes many builds at once, seventy on 24 December, and the tab had an
+    /// entry for each. Now New-MainNews.ps1 writes one note once Main runs a
+    /// build, in a Release of its own, main-news-1.3.&lt;n&gt;, titled "Main
+    /// build-1.3.&lt;n&gt; after build-1.3.&lt;m&gt;" and dated the day people
+    /// got it. The tab is those, each one found by the build the one before it
+    /// names, and below the first of them the build Releases from before there
+    /// were any. On a dev launcher the builds Main's Deployment has not
+    /// reached yet come first, each marked DEV, which is the list of what
+    /// wants testing before dev goes over. The site's News page picks and
+    /// reads them the same way (site/lib/news.js).
     ///
     /// What is asked, all of it from GitHub's API without a token through
     /// GitHub.cs, inside the same sixty calls an hour as the update check:
     /// the channel's Deployments, the newest status of those that name a
     /// build Release until one is success (a success is kept, since it never
-    /// changes), the same for Main on a dev launcher, and the Release list the
-    /// update check reads too (#5608). The Deployments are read by
+    /// changes), the same for Main on a dev launcher, the Release list the
+    /// update check reads too (#5608), and by its tag a Main update's note that
+    /// list does not reach, once a run. The Deployments are read by
     /// DeployedRelease (VeloUpdate.cs), which the update check asks as well
     /// (#6210), so one read a minute serves both. The answer is kept and asked again at
     /// most every NewsEvery. A read that fails keeps the notes from the last
@@ -52,6 +63,7 @@ namespace Thornswood
         /// line Releases before 9 Nov carried instead read as this.
         /// </summary>
         internal const string QuietNote = "Various bug fixes and improvements";
+        const string StaffOnly = "Staff only";
         static readonly Regex WasNothing = new Regex(@"^\s*nothing people would notice\b", RegexOptions.IgnoreCase);
 
 
@@ -117,62 +129,95 @@ namespace Thornswood
                 g.TagName = r.TagName; g.Name = r.Name; g.Body = r.Body; g.Draft = r.Draft; g.PublishedAt = r.PublishedAt;
                 releases.Add(g);
             }
-            return NewsOf(releases, on, main);
+            return NewsOf(releases, on, main, delegate(string tag)
+            {
+                GitHub.Release r = GitHub.TagIfThere(tag);
+                return r == null ? null : new GitHubRelease { TagName = r.TagName, Name = r.Name, Body = r.Body, Draft = r.Draft, PublishedAt = r.PublishedAt };
+            });
         }
 
+        static readonly Regex UpdateName = new Regex(@"^Main (build-1\.3\.\d{1,5}) after (build-1\.3\.\d{1,5})$", RegexOptions.CultureInvariant);
+        const string UpdateTag = "main-news-";
+        /// <summary>The Main updates the tab goes back to.</summary>
+        internal const int UpdatesKept = 12;
+
         /// <summary>
-        /// The notes of the build Releases at or before on, newest first, each
-        /// marked dev when it is after main (main null: main has none yet).
-        /// Every one is news, a quiet one as QuietNote (NoteOf). A Release counts when it is published, its tag is a build tag and
-        /// its title is the one merge-release.yml gives a Release with notes,
-        /// "Release " and the tag; the gamemode-only builds from before
-        /// #5313 carried no notes and are left out by that title.
+        /// The notes, newest first: the build Releases up to on that main does
+        /// not have, marked dev (all of them while main is null: main has none
+        /// yet), then the note of the update that put main on Main, then of the
+        /// update each one names as the one before. While that newest note is
+        /// not written yet, the newest there is comes first. Where the notes
+        /// begin come the build Releases at or before that build. byTag asks
+        /// for a Release the list does not hold, null when there is none.
         ///
-        /// A hotfix (#9810) is the build Main ran plus one fix, and its Release
-        /// is titled "Hotfix &lt;tag&gt; on &lt;that build&gt;". While Main is
-        /// on one, on and main name it: its note is first, then the notes of the
-        /// build it stands on and before. The builds of main numbered between the
-        /// two are not on Main, so there they are left out, and on dev marked
-        /// dev. It is not in the list of any other build, which has the fix with
-        /// the change's own note.
+        /// A build Release counts when it is published, its tag is a build tag
+        /// and its title is the one merge-release.yml gives a Release with
+        /// notes, "Release " and the tag; the gamemode-only builds from before
+        /// #5313 carried no notes and are left out by that title, and so is a
+        /// hotfix (#9810), whose note is its Main update's and which dev has
+        /// with the change's own.
         /// </summary>
-        internal static NewsItem[] NewsOf(List<GitHubRelease> releases, string on, string main)
+        internal static NewsItem[] NewsOf(List<GitHubRelease> releases, string on, string main, Func<string, GitHubRelease> byTag)
         {
-            long top = BuildKey(on);
-            long mainTop = BuildKey(main);
-            var picked = new List<KeyValuePair<long, NewsItem>>();
-            if (releases == null || top < 0) return new NewsItem[0];
-            var hotfixes = new Dictionary<string, GitHubRelease>(StringComparer.Ordinal);
-            top = UnderHotfixes(releases, on, hotfixes);
-            mainTop = UnderHotfixes(releases, main, null);
-            foreach (GitHubRelease h in hotfixes.Values)
+            if (releases == null || BuildKey(on) < 0) return new NewsItem[0];
+            var items = new List<NewsItem>();
+            long mainTop = UnderHotfixes(releases, main);
+            items.AddRange(Builds(releases, mainTop, UnderHotfixes(releases, on), "dev"));
+            if (mainTop < 0) return items.ToArray();
+
+            Func<string, GitHubRelease> updateOf = delegate(string build)
             {
-                NewsItem n = NoteOf(h.Body, h.PublishedAt);
-                picked.Add(new KeyValuePair<long, NewsItem>(BuildKey(h.TagName), n));
+                if (!build.StartsWith("build-1.3.", StringComparison.Ordinal)) return null;   // the first builds had days for numbers
+                string tag = UpdateTag + build.Substring("build-".Length);
+                GitHubRelease r = releases.Find(x => x != null && !x.Draft && x.TagName == tag) ?? byTag(tag);
+                Match m = r == null ? null : UpdateName.Match(r.Name ?? "");
+                return m != null && m.Success && m.Groups[1].Value == build ? r : null;
+            };
+            string at = main;
+            GitHubRelease update = updateOf(at);
+            if (update == null)
+            {
+                foreach (GitHubRelease r in releases)
+                    if (r != null && !r.Draft && (r.TagName ?? "").StartsWith(UpdateTag, StringComparison.Ordinal) && UpdateName.IsMatch(r.Name ?? "") &&
+                        (update == null || r.PublishedAt > update.PublishedAt)) update = r;
             }
-            var seen = new HashSet<long>();
+            var told = new HashSet<string>(StringComparer.Ordinal);
+            while (update != null && told.Count < UpdatesKept)
+            {
+                Match m = UpdateName.Match(update.Name);
+                if (!told.Add(m.Groups[1].Value)) return items.ToArray();
+                items.Add(NoteOf(update.Body, update.PublishedAt));
+                at = m.Groups[2].Value;
+                update = updateOf(at);
+            }
+            if (update == null) items.AddRange(Builds(releases, -1, UnderHotfixes(releases, at), ""));
+            return items.ToArray();
+        }
+
+        /// <summary>The notes of the build Releases after one key and up to another, newest first.</summary>
+        static List<NewsItem> Builds(List<GitHubRelease> releases, long after, long upTo, string channel)
+        {
+            var picked = new SortedDictionary<long, NewsItem>();
             foreach (GitHubRelease r in releases)
             {
                 if (r == null || r.Draft) continue;
                 long k = BuildKey(r.TagName);
-                if (k < 0 || k > top || !seen.Add(k)) continue;
+                if (k < 0 || k <= after || k > upTo || picked.ContainsKey(k)) continue;
                 if (!string.Equals(r.Name, "Release " + r.TagName, StringComparison.Ordinal)) continue;
                 NewsItem n = NoteOf(r.Body, r.PublishedAt);
-                if (n == null) continue;
-                if (mainTop < 0 || k > mainTop) n.channel = "dev";
-                picked.Add(new KeyValuePair<long, NewsItem>(k, n));
+                n.channel = channel;
+                picked.Add(k, n);
             }
-            picked.Sort((a, b) => b.Key.CompareTo(a.Key));
-            var items = new NewsItem[picked.Count];
-            for (int i = 0; i < items.Length; i++) items[i] = picked[i].Value;
-            return items;
+            var found = new List<NewsItem>(picked.Values);
+            found.Reverse();
+            return found;
         }
 
         static readonly Regex HotfixName = new Regex(@"^Hotfix (build-1\.3\.\d{1,5}) on (build-1\.3\.\d{1,5})$", RegexOptions.CultureInvariant);
 
         /// <summary>The key of the build of main tag is or, for a hotfix,
-        /// stands on in the end; each hotfix on the way goes in found.</summary>
-        static long UnderHotfixes(List<GitHubRelease> releases, string tag, Dictionary<string, GitHubRelease> found)
+        /// stands on in the end.</summary>
+        static long UnderHotfixes(List<GitHubRelease> releases, string tag)
         {
             long at = BuildKey(tag);
             while (at >= 0)
@@ -182,7 +227,6 @@ namespace Thornswood
                 if (m == null || !m.Success || m.Groups[1].Value != tag) break;
                 long under = BuildKey(m.Groups[2].Value);
                 if (under >= at) break;
-                if (found != null) found[tag] = r;
                 tag = m.Groups[2].Value;
                 at = under;
             }
@@ -190,11 +234,13 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// One Release's body as a note, in the shape Collect-ReleaseNotes.ps1
-        /// joins it: the first line is the title, each "- " line after it is
-        /// one line of what changed (later pull requests' headlines among
-        /// them), and any other line is the note's text. A body with nothing in
-        /// it, or the old nothing-to-tell line, is QuietNote. The date is when
+        /// One Release's body as a note, in the shape NewsPost in
+        /// tools/ReleaseNotes/NoteRules.cs writes it: the first line is the
+        /// title, "### " and an area a heading, each "- " line one line of what
+        /// changed or one captioned screenshot, and any other line the note's
+        /// text. What only staff have is told to staff (#staff-news), so its
+        /// lines are left out here. A body with nothing in it, the old
+        /// nothing-to-tell line, or nothing left is QuietNote. The date is when
         /// the Release was published, in this machine's time.
         /// </summary>
         internal static NewsItem NoteOf(string body, DateTimeOffset? published)
@@ -203,22 +249,36 @@ namespace Thornswood
             if (text.Trim().Length == 0 || WasNothing.IsMatch(text)) text = QuietNote;
             var n = new NewsItem();
             var details = new List<string>();
+            var groups = new List<KeyValuePair<string, List<string>>>();
+            string area = "";
+            bool left = false;
             var lines = new List<string>();
+            var pictures = new List<NewsPicture>();
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 string line = raw.Trim();
                 if (line.Length == 0) continue;
+                if (n.title.Length > 0 && line.StartsWith("### ", StringComparison.Ordinal)) { area = line.Substring(4).Trim(); continue; }
+                if (area == StaffOnly) { left = true; continue; }
                 bool bullet = line.StartsWith("- ", StringComparison.Ordinal);
                 string said = bullet ? line.Substring(2).Trim() : line;
                 if (said.Length == 0) continue;
-                NewsPicture picture = bullet && n.title.Length > 0 && n.image == null ? NewsPictures.Parse(said) : null;
-                if (picture != null) { n.image = picture; continue; }
+                NewsPicture picture = bullet && n.title.Length > 0 ? NewsPictures.Parse(said) : null;
+                if (picture != null) { if (!pictures.Exists(p => p.Url == picture.Url)) pictures.Add(picture); continue; }
                 if (n.title.Length == 0) n.title = said;
-                else if (bullet) details.Add(said);
+                else if (bullet)
+                {
+                    details.Add(said);
+                    if (!groups.Exists(g => g.Key == area)) groups.Add(new KeyValuePair<string, List<string>>(area, new List<string>()));
+                    groups.Find(g => g.Key == area).Value.Add(said);
+                }
                 else lines.Add(said);
             }
+            if (left && details.Count == 0) n.title = QuietNote;
             n.body = string.Join("\n", lines);
+            n.groups = groups.Count > 1 ? groups.ConvertAll(g => new NewsGroup { Area = g.Key, Details = g.Value.ToArray() }).ToArray() : null;
             n.details = details.Count > 0 ? details.ToArray() : null;
+            n.images = pictures.Count > 0 ? pictures.ToArray() : null;
             n.date = published.HasValue ? published.Value.ToLocalTime().ToString("M-d-yyyy h:mm tt", CultureInfo.InvariantCulture) : "";
             return n;
         }

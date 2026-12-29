@@ -171,17 +171,17 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   const api = p.win.thornswoodSkills;
   const menu = p.win.thornswoodMenu;
   const door = name => ({ name, by: 'Aldis', hold: 'whiterun', where: 'Whiterun', ours: true, rent: { amount: 5, every: 7, owed: 0 } });
+  const building = d => ({ id: d.name, name: d.name, hold: 'whiterun', where: 'Whiterun', kind: 'building', by: d.by, profile: 5, rent: { amount: 5, every: 7, owed: 0, due: 9e15 }, owing: [], free: false });
   let hunger = 10, at = door('Breezehome');
   const feed = () => api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
-    body: { hunger: hunger++ }, officePage: { steward: true, offices: [], door: at } } });
+    body: { hunger: hunger++ }, officePage: { steward: true, stewardOf: [{ hold: 'whiterun', where: 'Whiterun' }], buildings: [building(at)], door: at } } });
   api.open();
   feed();
   menu.open();
-  const office = p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office');
-  if (office) office.onclick(); else menu.openTab('office');
+  menu.openTab('office-door');
   const rent = () => p.doc.querySelectorAll('input').find(n => n.getAttribute('aria-label') === 'Weekly rent in gold') || null;
   const field = rent();
-  yes('K: the Esc menu\'s Office tab has the rent box', !!field);
+  yes('K: the Door page has the rent box', !!field);
   if (field) {
     field.focus(); field.value = '12';
     feed();

@@ -21,7 +21,7 @@ from bot_core import (FACTION_REFUSED, FACTION_THREAD_FAILED, STAFF_IDS,
     _int_env, _pushes, _role_hit, _who_hits, as_typed, client, desk_of, log,
     log_channel, push_async, thread_block, ticket_channel, ticket_pull_roles,
     ticket_pull_tokens, tree)
-from bot_holds import OFFICE_TOWNS
+from bot_holds import OFFICE_TOWNS, jarl_role, seat_title
 
 
 # 'Apply to play' is not here on purpose. Patrick, 28 Sep: "we are in alpha so
@@ -71,7 +71,7 @@ def ticket_priority(kind, who):
 ROLE_FOR = {
     'playtest':   'Playtester',
     'highking':   'High King',
-    'jarl':       'Jarl of the hold named below',
+    'jarl':       'The seat of the hold named below',
     'faction':    'Faction Lead of the faction named below',
     'gamemaster': 'Gamemaster',
     'loremaster': 'Loremaster',
@@ -119,16 +119,37 @@ _ACCEPT = ('yes', 'yep', 'yeah', 'yup', 'y ', 'ye', 'i do', 'i accept', 'accept'
            'okay', 'absolutely', 'definitely', 'read and', 'correct', 'affirmative')
 
 
+# A no word anywhere in an answer (#10641). "I haven't read them" starts with
+# "i have", and "no, I'm not 18" has an 18 in it, so a no that is not the
+# first word, or that sits beside a yes word or a number, was read as a yes
+# and nobody was asked to look. An honest yes with a no word in it ("yes, no
+# problem") is flagged instead: a flag costs somebody a few seconds of
+# reading, a miss lets the answer through with nothing saying so.
+#
+# "yet" is one too (#10952): "I have yet to read them" and "yet to turn
+# eighteen" start with the yes words "i have" and "ye", and say not yet.
+_NEG = re.compile(r"\b(?:no|not|nope|nah|never|haven'?t|havent|hasn'?t|didn'?t|don'?t|dont"
+                  r"|isn'?t|aren'?t|ain'?t|can'?t|cannot|won'?t|wont|yet)\b")
+
+
+def _says_no(t):
+    """Whether the lowered answer t has a no word anywhere in it."""
+    return bool(_NEG.search(t.replace('\u2019', "'")))
+
+
 def accepted_rules(text):
     """
     Whether an answer to the rules question reads as a yes.
 
     Generous, like said_yes, and it never refuses anybody by itself: a no only
     puts a line at the top of the thread for a person to read. A no word
-    anywhere at the start wins, so "no, not yet" is never taken for a yes.
+    anywhere wins, so "no, not yet" and "I haven't read them" are never taken
+    for a yes (#10641).
     """
     t = (text or '').strip().lower()
     if not t:
+        return False
+    if _says_no(t):
         return False
     if t == 'n' or t.startswith(_NO) or t.startswith(("don't", 'dont', 'do not',
                                                      'i do not', "i don't", 'i dont',
@@ -137,6 +158,7 @@ def accepted_rules(text):
     return t == 'y' or t.startswith(_ACCEPT)
 
 _NO  = ('no', 'nope', 'nah', 'not ', 'under', 'minor')
+_UNDER_WORDS = re.compile(r'\b(?:thirteen|fourteen|fifteen|sixteen|seventeen)\b')
 _YES = ('yes', 'yep', 'yeah', 'yup', 'y ', 'ye', 'i am', 'im ', "i'm ", 'sure',
         'correct', 'of course', 'affirmative', 'over', 'above')
 
@@ -154,6 +176,11 @@ def said_yes(text):
     """
     t = (text or '').strip().lower()
     if not t:
+        return False
+
+    # A NO WORD BEATS EVEN A NUMBER (#10641): "no, I'm not 18", "not 18 yet"
+    # and "no, under 21" have an age of 18 or more in them, and are a no.
+    if _says_no(t) or re.search(r'\b(?:under|minor)\b', t):
         return False
 
     # A NUMBER BEATS A WORD, and this order is the whole fix.
@@ -189,6 +216,13 @@ def said_yes(text):
         if min(ages) < 18:
             return False
         return True
+
+    # AN AGE UNDER 18 WRITTEN IN WORDS IS A NO TOO (#10952). "I'm sixteen"
+    # has no digits, so it fell through to the yes words and its "i'm " made
+    # it a yes. Discord is for 13 and up, so these are the ages under 18
+    # somebody there can be.
+    if _UNDER_WORDS.search(t):
+        return False
 
     if t == 'n' or t.startswith(_NO):
         return False
@@ -333,10 +367,6 @@ HIGH_KING = 'High King'
 def faction_leader_role(faction):
     """The leader role of a named faction: "Thalmor Leader"."""
     return FACTION_SHORT.get(faction, faction) + ' Leader'
-
-
-def jarl_role(hold):
-    return 'Jarl of ' + hold
 
 
 def seat_roles():
@@ -636,8 +666,8 @@ class TicketModal(discord.ui.Modal):
                 out = ('**CHECK THIS ONE.** The hold they picked is not on '
                        'the list.\n\n') + out
             elif self.kind == 'jarl' and not seat_is_open(guild, jarl_role(hold)):
-                out = ('**CHECK THIS ONE.** The hold they picked has a Jarl '
-                       'now.\n\n') + out
+                out = ('**CHECK THIS ONE.** The hold they picked has a %s '
+                       'now.\n\n' % seat_title(hold)) + out
             return out
 
         # Two copies of the same ticket, because the two places that take it
@@ -853,7 +883,7 @@ class TicketModal(discord.ui.Modal):
         if only_site:
             kept = await push_async(
                 self.kind, '%s: %s' % (self.label_text, who.display_name),
-                detail, str(who), who.id, rules)
+                detail, str(who), who.id, rules, '')
             if kept is True:
                 try:
                     await who.send(
@@ -888,7 +918,7 @@ class TicketModal(discord.ui.Modal):
         if (posted or self.kind != 'faction') and not only_site:
             task = asyncio.create_task(push_async(
                 self.kind, '%s: %s' % (self.label_text, who.display_name),
-                detail, str(who), who.id, rules))
+                detail, str(who), who.id, rules, str(opened.id) if posted else ''))
             _pushes.add(task)
             task.add_done_callback(_pushes.discard)
 

@@ -32,9 +32,10 @@
     });
     var last = [K.twice('Leave', 'Press again to leave', function () { net('/party leave'); })];
     if (lead && intent) last.push(K.twice('Disband', 'Press again to disband', function () { net('/party-action-v1 disband ' + intent.id + ' ' + intent.version); }));
+    last.forEach(function (b) { b.classList.remove('small'); });
     K.show(K.beside(
       {wide: 1.4, parts: party.length ? [
-        K.heading(['Party \u00b7 ' + party.length + ' of ' + v.partyMost + ' \u00b7 ', el('span', v.together ? 'ok' : 'faint', '+' + v.bonus + '% experience')]),
+        K.heading(['Party \u00b7 ' + party.length + ' of ' + v.partyMost + ' \u00b7 ', el('span', v.together ? 'ok' : 'faint', '+' + v.bonus + '% Experience')]),
         K.table(['Name', 'Where', 'Health', {end: true}], rows), K.line(last)] : [K.heading('Party'), K.none('Not in a party')]},
       [K.heading('Map and compass'), K.pairs([
         ['Map markers', K.toggle('Map markers', shown('partyMarkers'), function (on) { setting('PartyMarkers', on); })],

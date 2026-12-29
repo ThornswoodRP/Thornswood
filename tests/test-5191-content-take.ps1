@@ -40,7 +40,16 @@
        key or the queue's own, -Ask names it as queued and says asked=, the
        merge group's pick names queue-content.yml's artifact of that merge
        alone and stops when none comes, lays it held to its own key, and
-       stops on the refused.txt a build that never came leaves;
+       stops on the refused.txt a build that never came leaves; a merge that
+       changes no content input finds its base's draft and waits like the
+       rest (#9629), and a build of its key made of a commit it does not
+       hold is laid as its own;
+    3i. a merge that changes how the key is made (#11023): queue-content.yml
+       keeps key-by.txt, the commit of main's scripts that made the build's
+       key, and the pick makes the key again with those scripts, laying the
+       build when they make its key and count every input the merge's own
+       scripts count, or when it was made of the merge itself, and stopping
+       otherwise;
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -73,9 +82,31 @@ function TGit([string]$Dir, [string[]]$Words) {
     return , $o
 }
 function Sha([byte[]]$B) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
+# The script runs in this process, as pwsh -File would run it: every stream
+# as its output, its exit as the code, and a stop it does not catch as code
+# 1 with its words (#5191). A pwsh of its own for each of the 64 runs took
+# most of the harness's time, and on the Windows runners that put it at and
+# past its 300 s clock (the Merge release of 26 Dec 2026, #10285).
 function Run([string[]]$Words) {
-    $o = @(& pwsh -NoProfile -File $script @Words 2>&1 | ForEach-Object { "$_" })
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o; Text = ($o -join "`n") }
+    $global:LASTEXITCODE = 0
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        # Its words as pwsh -File binds them: -Name value, -Name:value, or a
+        # -Name alone, which is a switch.
+        $named = @{}; $at = @()
+        for ($i = 0; $i -lt $Words.Count; $i++) {
+            if ($Words[$i] -match '^-([A-Za-z]\w*)(?::(.*))?$') {
+                $name = $Matches[1]; $value = $Matches[2]
+                if ($null -ne $value) { $named[$name] = $value }
+                elseif ($i + 1 -lt $Words.Count -and -not $Words[$i + 1].StartsWith('-')) { $named[$name] = $Words[++$i] }
+                else { $named[$name] = $true }
+            } else { $at += $Words[$i] }
+        }
+        $o = @(& $script @at @named *>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE
+    } catch {
+        $o = @($o) + @("$_"); $c = 1
+    } finally { $ErrorActionPreference = $was }
+    return [pscustomobject]@{ Code = $c; Out = $o; Text = ($o -join "`n") }
 }
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-5191-take-' + [Guid]::NewGuid().ToString('n').Substring(0, 10))
@@ -86,13 +117,22 @@ try {
     try { TGit $tmp @('rev-parse', '--verify', '--quiet', 'no-such-revision-8700') | Out-Null } catch { $why = $_.Exception.Message }
     Check '0 a git step that fails stops with the step, its folder and how it ended' ($why -like "git rev-parse --verify --quiet no-such-revision-8700 in $tmp ended *")
 
-    # A copy of this checkout's commit, with a working tree to write over.
+    # A copy of this checkout's files, with a working tree to write over.
+    # Its history is the harness's own, two commits of the checkout's tree,
+    # so it is whole whatever checkout the harness runs in (#9959): a clone
+    # of a shallow checkout is shallow too, holds no parent of its commit,
+    # and Get-ContentBuild.ps1 reads a shallow checkout another way. The
+    # files come from the checkout's own object store, read in place.
     $repo = Join-Path $tmp 'repo'
-    TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
-    TGit $repo @('checkout', '--quiet', '--detach', (TGit $root @('rev-parse', 'HEAD'))[0]) | Out-Null
+    TGit $tmp @('init', '--quiet', $repo) | Out-Null
+    $objects = (TGit $root @('rev-parse', '--path-format=absolute', '--git-path', 'objects'))[0]
+    [IO.File]::WriteAllText((Join-Path $repo '.git/objects/info/alternates'), $objects + "`n")
     TGit $repo @('config', 'user.name', 'Test') | Out-Null
     TGit $repo @('config', 'user.email', 'test@thornswood.invalid') | Out-Null
-    $head = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    $tree = (TGit $root @('rev-parse', 'HEAD^{tree}'))[0]
+    $base = (TGit $repo @('commit-tree', $tree, '-m', 'the checkout before this branch'))[0]
+    $head = (TGit $repo @('commit-tree', $tree, '-p', $base, '-m', 'the checkout'))[0]
+    TGit $repo @('checkout', '--quiet', '--detach', $head) | Out-Null
 
     # ------------------------------------------------------------ 1. the key
     . (Join-Path $root 'scripts\mods\ContentPaths.ps1')
@@ -174,6 +214,13 @@ try {
     Check '3 -Keep keeps the two files it took, byte for byte, for the artifact' ($r.Code -eq 0 -and
         (Sha ([IO.File]::ReadAllBytes((Join-Path $kept 'content.zip')))) -eq (Sha ([IO.File]::ReadAllBytes((Join-Path $assets 'content.zip')))) -and
         (Sha ([IO.File]::ReadAllBytes((Join-Path $kept 'content-build.json')))) -eq (Sha ([IO.File]::ReadAllBytes((Join-Path $assets 'content-build.json')))))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    Check '3 and keeps no key-by.txt for main''s build' (-not (Test-Path -LiteralPath (Join-Path $kept 'key-by.txt')))
+    $keptQ = Join-Path $tmp 'kept-queued'
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-AssetDir', $assets, '-Take', '-Commit', $head, '-Queued', $head, '-Keep', $keptQ, '-Output', '')
+    $by = if (Test-Path -LiteralPath (Join-Path $keptQ 'key-by.txt')) { (Get-Content -LiteralPath (Join-Path $keptQ 'key-by.txt') -Raw).Trim() } else { '' }
+    Check '3 a queued merge''s -Keep keeps key-by.txt too, the commit of the scripts that made the key (#11023)' ($r.Code -eq 0 -and $by -ceq (TGit $root @('rev-parse', 'HEAD'))[0])
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
 
@@ -476,6 +523,21 @@ exit 1
     Check '3h -Ask writes asked=<the Deployment''s id> to -Output' ($r.Code -eq 0 -and $r.Text -match 'ASKED deployment 4242' -and @(Get-Content -LiteralPath $out) -ccontains 'asked=4242')
     '[]' | Set-Content -LiteralPath $rels
 
+    # A merge that changes no content input (#9629) has its base's key: the
+    # draft its base's build is on is its own, so nothing new is asked for.
+    $note = Join-Path $repo 'a-note-no-content-reads.txt'
+    Set-Content -LiteralPath $note -Value 'a change no content script reads'
+    TGit $repo @('add', '--', 'a-note-no-content-reads.txt') | Out-Null
+    TGit $repo @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'no content input') | Out-Null
+    $plain = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    QRel "content-queue-dev-$key"
+    Remove-Item -LiteralPath $dep -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Commit', $plain, '-Queued', $plain, '-Ask', '-DeploymentFile', $dep, '-Output', '')
+    Check '3h a merge that changes no content input finds its base''s build and asks for none' (
+        $r.Code -eq 0 -and $r.Out -contains "FOUND content-queue-dev-$key" -and -not (Test-Path -LiteralPath $dep))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    '[]' | Set-Content -LiteralPath $rels
+
     # The merge group's pick: queue-content.yml's artifact of this merge,
     # kept from the queue run's request on main, and no other.
     function QueueRun([long]$Id, [string]$Path = '.github/workflows/queue-content.yml', [string]$Event = 'workflow_run', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
@@ -508,6 +570,22 @@ exit 1
     # Laid held to this checkout's own key, before anything is written.
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Queued', $head, '-Output', $out)
     Check '3h -Newest -ArtifactDir -Queued lays the merge''s build when it is of the checkout''s own inputs' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY')
+    $laidAt = Join-Path $repo 'temp/content-laid.json'
+    Check '3h a build of a commit the merge holds is laid under that commit' ((Get-Content -LiteralPath $laidAt -Raw | ConvertFrom-Json).commit -ceq $head)
+    # The same key, built for a merge group the queue has since made again:
+    # its commit is in no history this checkout has.
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $gone = 'c' * 40
+    $goneDir = Plant $newest
+    $goneRec = Get-Content -LiteralPath (Join-Path $goneDir 'content-build.json') -Raw | ConvertFrom-Json
+    $goneRec.commit = $gone
+    [IO.File]::WriteAllText((Join-Path $goneDir 'content-build.json'), ($goneRec | ConvertTo-Json -Depth 4))
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $goneDir, '-Queued', $head, '-Output', $out)
+    Check '3h a build of the merge''s own inputs made of a commit it does not hold is laid as the merge''s, and says so' (
+        $r.Code -eq 0 -and $r.Text -match "made of $gone, which this checkout does not hold" -and
+        (Get-Content -LiteralPath $laidAt -Raw | ConvertFrom-Json).commit -ceq $head -and @(Get-Content -LiteralPath $out) -ccontains "commit=$head")
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $other, '-Queued', $head, '-Output', '')
@@ -524,6 +602,71 @@ exit 1
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
 
+    # A merge that changes how the key is made (#11023): queue-content.yml and
+    # the box make the key with main's scripts, named in key-by.txt, so the
+    # pick makes it again with those, not with the merge's own.
+    $lib = [IO.File]::ReadAllText((Join-Path $root 'scripts/mods/ContentPaths.ps1'))
+    # The base list ContentPaths.ps1 starts from, as it is written there.
+    $m = [regex]::Match($lib, "foreach \(\`$p in (@\((?:'[^']+'(?:, )?)+\))\) \{ \`$paths\.Add\(\`$p\) \}")
+    $baseList = $m.Groups[1].Value
+    $bases = @([regex]::Matches($baseList, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+    Check '3i the stand-in finds the base list it changes' ($m.Success -and $bases -ccontains 'game/data')
+    function ListOf([string[]]$Names) { return '@(' + (($Names | ForEach-Object { "'$_'" }) -join ', ') + ')' }
+    function MainScripts([string]$List, [string]$Why) {
+        TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $repo 'scripts/mods/ContentPaths.ps1'), $lib.Replace($baseList, $List))
+        TGit $repo @('add', 'scripts/mods/ContentPaths.ps1') | Out-Null
+        TGit $repo @('commit', '--quiet', '-m', $Why) | Out-Null
+        $c = (TGit $repo @('rev-parse', 'HEAD'))[0]
+        TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+        $at = Join-Path $tmp ('by-' + $c.Substring(0, 8))
+        foreach ($f in 'scripts/mods/ContentPaths.ps1', 'scripts/mods/CreationPlugins.ps1', 'scripts/release/RecordShape.ps1') {
+            $to = Join-Path $at $f
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllText($to, (TGit $repo @('show', ($c + ':' + $f))) -join "`n")
+        }
+        $k = @(& pwsh -NoProfile -NonInteractive -Command ('. ''{0}''; $c = Get-ThornswoodContentPaths -Repo ''{1}'' -Tool ''scripts/mods/Add-ContentRecords.py''; (Get-ThornswoodContentKey -Repo ''{1}'' -Commit {2} -Server dev -Paths $c.Paths).Key' -f (Join-Path $at 'scripts/mods/ContentPaths.ps1'), $repo, $head))[-1]
+        return [pscustomobject]@{ Commit = $c; Key = "$k".Trim() }
+    }
+    function ByDir([string]$K, [string]$By, [string]$Of = $head) {
+        $d = Plant $newest -K $K
+        $rec = Get-Content -LiteralPath (Join-Path $d 'content-build.json') -Raw | ConvertFrom-Json
+        $rec.commit = $Of
+        [IO.File]::WriteAllText((Join-Path $d 'content-build.json'), ($rec | ConvertTo-Json -Depth 4))
+        [IO.File]::WriteAllText((Join-Path $d 'key-by.txt'), $By + "`n")
+        return $d
+    }
+    # Main counts all of docs, which this merge counts by name.
+    $wide = MainScripts (ListOf ($bases + 'docs')) 'main counts all of docs'
+    Check '3i the stand-in for main makes another key of the merge' ($wide.Key -cmatch '^[0-9a-f]{64}$' -and $wide.Key -cne $key)
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $wide.Key $wide.Commit $gone), '-Queued', $head, '-Output', $out)
+    Check '3i a build held to the key main''s scripts make of the merge is laid, when those count every input the merge''s count' (
+        $r.Code -eq 0 -and $r.Text -match "KEY BY $($wide.Commit)" -and $r.Text -match 'SAME KEY' -and @(Get-Content -LiteralPath $out) -ccontains "key=$($wide.Key)")
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $key $wide.Commit), '-Queued', $head, '-Output', '')
+    Check '3i and a build of the merge''s own key is laid as before, key-by.txt or not' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY' -and $r.Text -notmatch 'KEY BY')
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir ('a' * 64) $wide.Commit), '-Queued', $head, '-Output', '')
+    Check '3i and a build of neither key stops, writing nothing' ($r.Code -eq 1 -and $r.Text -match "is for dev $('a' * 64), not dev $key" -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    # Main counts less than the merge: game/data only by name.
+    $narrow = MainScripts (ListOf @($bases | Where-Object { $_ -cne 'game/data' })) 'main counts less'
+    Check '3i a stand-in for main that counts less makes another key again' ($narrow.Key -cmatch '^[0-9a-f]{64}$' -and $narrow.Key -cne $key -and $narrow.Key -cne $wide.Key)
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $narrow.Key $narrow.Commit $gone), '-Queued', $head, '-Output', '')
+    Check '3i a build of another commit held only to fewer inputs than the merge counts stops, naming them' (
+        $r.Code -eq 1 -and $r.Text -match 'this merge''s own scripts count inputs those do not: .*game/data' -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $narrow.Key $narrow.Commit $head), '-Queued', $head, '-Output', '')
+    Check '3i but a build made of the merge itself is the merge''s, whichever scripts keyed it' ($r.Code -eq 0 -and $r.Text -match 'a build of this merge itself')
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $wide.Key ('d' * 40)), '-Queued', $head, '-Output', '')
+    Check '3i scripts of a commit the checkout does not hold stop the lay' ($r.Code -eq 1 -and $r.Text -match "made by the scripts of $('d' * 40), which this checkout does not hold")
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+
     # The workflows (#6879).
     $qc = ([IO.File]::ReadAllText((Join-Path $root '.github/workflows/queue-content.yml')) -replace "`r`n", "`n")
     Check '3h queue-content.yml starts when the queue''s run of build-pr.yml is asked for, and builds only a queue branch of this repository' (
@@ -536,6 +679,12 @@ exit 1
         $qc -match 'Get-ContentBuild\.ps1 -Server dev -Repo \$merge -Commit \$env:QUEUED -Queued \$env:QUEUED -Take -Keep' -and $qc -match 'refused\.txt' -and
         $qc -match '(?s)if: \$\{\{ always\(\) \}\}\s+uses: actions/upload-artifact@[0-9a-f]{40}.*?name: content-queue-dev-\$\{\{ github\.event\.workflow_run\.head_sha \}\}')
     Check '3h it never runs the merge''s own scripts' ($qc -notmatch '\./queued/|queued/scripts|\$merge/scripts|Join-Path \$merge .scripts')
+    foreach ($f in 'build.yml', 'build-pr.yml') {
+        $b = ([IO.File]::ReadAllText((Join-Path $root ".github/workflows/$f")) -replace "`r`n", "`n")
+        Check "3h $f`: in a merge group whose inputs are not the newest build's, the pick lays the box's build of the merge itself with the action, and the gate reads that" (
+            $b -match "(?s)- name: Lay the box's build of this merge\s+id: queued\s+if: \$\{\{ github\.event_name == 'merge_group' && steps\.content\.outputs\.same != 'yes' \}\}\s+uses: \./\.github/actions/lay-content\s+with:\s+queued: \$\{\{ github\.sha \}\}" -and
+            $b -match 'CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}')
+    }
 
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
@@ -590,9 +739,9 @@ exit 1
         $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA .* -HeadContentKey \$headKey')
     $after = $wf.Substring($wf.IndexOf("`n  checks-pick:"))
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
-        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.merge \}\}')).Count -eq 4 -and
+        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.merge \}\}')).Count -eq 5 -and
         $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.merge \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and
-        $job.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $job -match 'gh release create \$env:TAG --draft --prerelease --verify-tag ')
+        $job.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $job -match 'target_commitish = \$env:RELEASE_SHA' -and $job -notmatch 'gh release create')
     # CodeQL takes a checkout whose ref reads a step, job or output named for a
     # head, ref, branch, sha or commit as a pull request's head (#8380).
     $named = @([regex]::Matches($wf, 'ref: \$\{\{\s*([^}]+?)\s*\}\}') | ForEach-Object { $_.Groups[1].Value } |
@@ -617,14 +766,15 @@ exit 1
         Check "6 $j lays that build, held to the key, before it runs its share of the plan" ($at -ge 0 -and
             $body -match '(?s)name: content-taken.*?Get-ContentBuild\.ps1 -Server dev -Newest -ArtifactDir .*?-BuildKey \$env:CONTENT_KEY.*?GATE_PLAN: \$\{\{ needs\.checks-pick\.outputs\.plan \}\}.*?Run-Gate\.ps1 -Shard')
     }
-    Check '6 the release runs only when every content check passed, so a build kept as content-dev passed its checks' (
-        $job -match 'needs: \[content, checks-pick, checks, checks-linux\]' -and $job -match "needs\.checks-pick\.result == 'success'" -and
-        $job -match "\(needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped'\)" -and $job -match "\(needs\.checks-linux\.result == 'success' \|\| needs\.checks-linux\.result == 'skipped'\)")
+    Check '6 the release runs only when every content check and the starting save check passed (#8366), so a build kept as content-dev passed its checks' (
+        $job -match 'needs: \[content, checks-pick, checks, checks-linux, starting-save\]' -and $job -match "needs\.checks-pick\.result == 'success'" -and
+        $job -match "\(needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped'\)" -and $job -match "\(needs\.checks-linux\.result == 'success' \|\| needs\.checks-linux\.result == 'skipped'\)" -and
+        $job -match "needs\.starting-save\.result == 'success'")
     # Every other run of the harnesses lays the newest build first.
     foreach ($f in 'build.yml', 'build-pr.yml') {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$f")) -replace "`r`n", "`n")
-        Check "6 $f`: the pick lays the newest build, hands its same and commit to the pick, and the build to the shares" (
-            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
+        Check "6 $f`: the pick lays the newest build (or in a merge group the merge's own, 3h), hands its same and commit to the pick, and the build to the shares" (
+            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.queued\.outputs\.commit \|\| steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
         foreach ($j in 'gate', 'gate-linux') {
             $at = $b.IndexOf("`n  ${j}:"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
             Check "6 $f`: $j lays the pick's build before it runs the gate, with no token" ($body -match '(?s)name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 -Shard' -and $body -notmatch 'github\.token|GH_TOKEN')

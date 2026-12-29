@@ -16,8 +16,8 @@ they write to disk:
     wrote it, and a Done when line;
   - the bot's own post (the Report a problem panel) is not filed, and a post
     the team filed by hand (ON_THE_BOARD) is not filed again;
-  - each post is answered with its issue, and again when the issue goes on
-    the roadmap, closes, or opens again, each once;
+  - each post is answered with its issue, and again when the issue
+    closes or opens again, each once;
   - a bot restart between filing and answering, and one between GitHub
     making the issue and the record holding its number, files nothing twice
     and still answers;
@@ -37,7 +37,9 @@ import asyncio
 import re
 import shutil
 import tempfile
+import io
 import types
+import urllib.error
 import urllib.parse
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
@@ -179,6 +181,9 @@ def get(url):
         return [{'name': n} for n in ('area: In-game', 'area: Launcher', 'area: Mods', 'bug', 'Suggestion')]
     m = re.match(r'^/repos/%s/issues/(\d+)$' % REPO, path)
     if m:
+        if board.get(int(m.group(1))) is None:
+            # Deleted from the board: GitHub answers 410.
+            raise urllib.error.HTTPError(url, 410, 'Gone', {}, io.BytesIO(b''))
         return board[int(m.group(1))]
     q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
     if path.startswith('/repos/%s/issues?' % REPO) and 'labels' in q:
@@ -250,6 +255,14 @@ yes('what they said is in, as typed, in a block GitHub reads no markdown in',
     '<pre>I want rods.' in body and '# not a heading</pre>' in body)
 yes('no Discord id in the issue, not even inside a mention',
     not re.search(r'(?<![\d.])\d{17,20}(?![\d.])', body) and '[a Discord id, left out]' in body)
+yes('an id that ends a sentence is left out too (#10975)',
+    bot.kept_private('my id is 615236910243119104.') == 'my id is [a Discord id, left out].')
+yes('and so is the last id of a channel link at the end of a sentence',
+    re.findall(r'\d{17,20}', bot.kept_private('here https://discord.com/channels/'
+                                              '1100000000000000001/1200000000000000002/1300000000000000003.')) == [])
+yes('a number with a decimal point is not an id',
+    bot.kept_private('it rose 1.234567890123456789 and 123456789012345678.5') ==
+    'it rose 1.234567890123456789 and 123456789012345678.5')
 yes('no email address in the issue', 'example.com' not in body and '[an email address, left out]' in body)
 yes('not who wrote it', 'Kaltec' not in filed_asks[1][1] and '12' not in re.sub(r'\d{3,}', '', body.split('\n')[0]))
 yes('its files are counted, not linked', 'It came with 2 pictures or files, on the post.' in body)
@@ -289,23 +302,18 @@ yes('and nothing archived is archived again', tavern.archives == 1 and kaltec.ar
 yes('the board is read as one list of changes, not an issue at a time',
     [g for g in gets if '/issues' in g and 'since=' in g] and not [g for g in gets if re.search(r'/issues/\d+$', g)])
 
-print('The suggestion goes on the roadmap, then is turned down')
-board[9001]['labels'].append({'name': 'roadmap: next'})
+print('The suggestion is turned down')
 changed_now.add(9001)
-run_pass(guild, read(), '2026-12-06T23:10:00Z')
-yes('the post hears it is planned, with the roadmap', len(rods.sent) == 2 and
-    ': planned. It is on the roadmap under Next: <https://thornswood.net/roadmap>' in rods.sent[1])
 run_pass(guild, read(), '2026-12-06T23:15:00Z')
-yes('and hears it once', len(rods.sent) == 2)
+yes('a change that is no outcome is not told', len(rods.sent) == 1)
 board[9001]['state'], board[9001]['state_reason'] = 'closed', 'not_planned'
 run_pass(guild, read(), '2026-12-06T23:20:00Z')
-yes('then hears it was closed without the change, and where why is',
-    len(rods.sent) == 3 and 'closed without this change. Why is on the issue: <https://github.com/' in rods.sent[2])
+yes('the post hears it was closed without the change, and where why is',
+    len(rods.sent) == 2 and 'closed without this change. Why is on the issue: <https://github.com/' in rods.sent[1])
 yes('and, done, it is archived', rods.archived and rods.archives == 1)
 board[9001]['state'], board[9001]['state_reason'] = 'open', None
-board[9001]['labels'] = [l for l in board[9001]['labels'] if not l['name'].startswith('roadmap')]
 run_pass(guild, read(), '2026-12-06T23:25:00Z')
-yes('and that it is open again when it is reopened', len(rods.sent) == 4 and 'back to open work' in rods.sent[3])
+yes('and that it is open again when it is reopened', len(rods.sent) == 3 and 'back to open work' in rods.sent[2])
 yes('which brings it out of the archive, and the record says so',
     not rods.archived and not read()['posts']['102'].get('archived'))
 changed_now.clear()
@@ -388,6 +396,46 @@ yes('five are filed', len([a for a in filed_asks if a[0].startswith('Idea ')]) =
 yes('the sixth waits, unrecorded', '205' not in read()['posts'])
 run_pass(guild, read(), '2026-12-07T02:01:00Z')
 yes('and is filed once the hour allows', len([a for a in filed_asks if a[0].startswith('Idea ')]) == 6)
+
+print('An issue deleted from the board (#10976)')
+board[8801] = None
+board[8802] = None
+board[8803] = {'number': 8803, 'title': 'Lanterns', 'state': 'closed', 'state_reason': 'completed',
+               'labels': [], 'body': ''}
+refused_one, told_one, later = Thread(301, 'Refused', 31), Thread(302, 'Told', 32), Thread(303, 'Later', 33)
+gone_guild = Guild([Forum('suggestions', [refused_one, told_one, later])])
+gone_rec = {'since': '2026-12-08T00:00:00Z', 'swept': '2026-12-08T00:00:00Z', 'posts': {
+    '301': {'forum': 'suggestions', 'title': 'Refused', 'told': True, 'unsaid': True, 'issues': {'8801': 'open'}},
+    '302': {'forum': 'suggestions', 'title': 'Told', 'told': True, 'issues': {'8802': 'open'}},
+    '303': {'forum': 'suggestions', 'title': 'Later', 'told': True, 'issues': {'8803': 'open'}}}}
+changed_now.add(8803)
+staff.clear()
+
+
+def answer_only(rec, now):
+    asyncio.run(bot.answer_posts(gone_guild, rec, get=get, save=lambda r: None, said=said, now=now))
+
+
+try:
+    answer_only(gone_rec, '2026-12-08T00:10:00Z')
+    passed = True
+except urllib.error.HTTPError:
+    passed = False
+changed_now.clear()
+yes('a deleted issue read on its own does not stop the pass', passed)
+yes('the post after it is told and archived', ': done.' in ''.join(later.sent) and later.archived)
+yes('the refused post is told its issue left the board, with no link, and archived',
+    any('#8801: taken off the board' in t and 'github.com' not in t for t in refused_one.sent)
+    and refused_one.archived and not gone_rec['posts']['301'].get('unsaid'))
+yes('within the hour a post already told open is not asked about again', told_one.sent == [])
+answer_only(gone_rec, '2026-12-08T01:05:00Z')
+yes('once the hour is up its open issue is asked about by number, and the post told and archived',
+    any('#8802: taken off the board' in t for t in told_one.sent) and told_one.archived
+    and gone_rec['posts']['302']['issues']['8802'] == 'closed:deleted')
+asked = len(gets)
+answer_only(gone_rec, '2026-12-08T01:10:00Z')
+yes('and nothing is asked again of a post that is done',
+    not [u for u in gets[asked:] if re.search(r'/issues/88\d\d$', u)] and len(told_one.sent) == 1)
 
 print('Pieces')
 yes('area_labels matches a tag to an area by name, case and spaces aside',

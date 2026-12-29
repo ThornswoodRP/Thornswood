@@ -24,9 +24,42 @@ function classTrader(source,reference,row) {
  const entry=(source.roles.evidence[row.out]||[]).find(value=>value.endsWith(':classwork:'+reference+':out'));
  return entry?entry.slice(0,entry.indexOf(':')):null;
 }
-function producerMinimum(source) {
+// #4208. Skyrim ORs each condition with the next while the flag is
+// set. A separate group must pass even if an earlier race check passed.
+// These are GetStage, GetStageDone, GetQuestCompleted and GetVMQuestVariable.
+const questChecks=new Set([58,59,543,629]);
+function needsVanillaQuest(needs) {
+ let questOnly=true;
+ for(let i=0;i<needs.length;i++) {
+  if(!questChecks.has(needs[i].function))questOnly=false;
+  if(!needs[i].or||i===needs.length-1) {
+   if(questOnly)return true;
+   questOnly=true;
+  }
+ }
+ return false;
+}
+// Published parcel hashes cannot change. Keep their existing gaps named
+// until the recipe is repaired or the quest is retired. A newly published
+// job or another good on the same job must have an ungated source.
+function checkCommissionSources(rows,source) {
+ const available=producerMinimum(source,true);
+ const known=source.commissionQuestGates;
+ for(const row of rows) {
+  if(row.kind!=='commission')continue;
+  for(const good of row.goods) {
+   if(!good.recipe||available.has(good.item))continue;
+   const actual=source.recipes[good.recipe.reference];
+   if(!actual||!needsVanillaQuest(actual.needs))continue;
+   if((known[row.id]||[]).includes(good.item)&&source.published?.[row.id]===hash(row))continue;
+   throw Error('Only a vanilla quest supplies '+good.item+' for '+row.id+'.');
+  }
+ }
+}
+function producerMinimum(source,withoutVanillaQuests=false) {
  const minimum=new Map(),put=(item,rank)=>minimum.set(item,Math.min(minimum.get(item)??9,rank));
- for(const [reference,row]of Object.entries(source.recipes))if(publicRecipe(source,reference,row))
+ for(const [reference,row]of Object.entries(source.recipes))if(publicRecipe(source,reference,row)&&
+  (!withoutVanillaQuests||!needsVanillaQuest(row.needs)))
   put(row.out,Math.max(ranks.indexOf(row.rank),...row.inputItems.map(input=>ranks.indexOf(input.suppliedAt))));
  for(const [reference,row]of Object.entries(source.classWork||{}))if(publicClassWork(source,reference,row))
   put(row.out,ranks.indexOf(row.rank));
@@ -46,6 +79,7 @@ function validateRankedQuests(doc,source) {
  doc=JSON.parse(JSON.stringify(doc));
  if(!doc||doc.version!==1||doc.active!==false||doc.complete!==false||!Array.isArray(doc.quests))fail();
  const ids=new Set(),objectives=new Set();
+ checkCommissionSources([...source.legacy,...doc.quests],source);
  const minimum=producerMinimum(source);
  for(const row of [...source.legacy,...doc.quests]) {
   if(!row||ids.has(row.id))fail();ids.add(row.id);
@@ -113,4 +147,4 @@ function validateRankedQuests(doc,source) {
   return {...row,itemTypes:types};
  });
 }
-module.exports={validateRankedQuests};
+module.exports={validateRankedQuests,needsVanillaQuest};

@@ -150,23 +150,39 @@ namespace Thornswood
         {
             try
             {
-                if (SkyMp.Up(cfg)) return true;
+                // Off the window's thread, since the name is looked up on its
+                // own wait first (#8908): the game connects by the same name, so
+                // a name this PC cannot look up stops the game too, and that is
+                // said, not "the server is not answering".
+                Reach.Result reach = null;
+                bool up = false;
+                await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
+                if (up) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
-                    Log("The server is not answering.");
-                    // Asked again on each Try again, off the window's thread,
-                    // until it answers or the person closes the box.
-                    while (await Ask.YesNoAsync(
-                        "Checked " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + ". Nothing starts until it answers.",
-                        (cfg.IsDev ? "Dev" : "Main") + " is not answering", Ask.Icon.Warning, yes: "Try again", no: "Close"))
+                    // What the check says is the box's words: a name this PC
+                    // could not look up is not a server that did not answer
+                    // (#8908). Asked again on each Try again, off the window's
+                    // thread, until it answers or the person closes the box.
+                    int port = SkyMp.ResourcePortFor(cfg);
+                    string track = cfg.IsDev ? "Dev" : "Main";
+                    string still = "";
+                    while (true)
                     {
-                        bool up = false;
-                        await OffThread(delegate { up = SkyMp.Up(cfg); });
+                        bool noName = reach.At(port) == Reach.Where.NoName;
+                        string said = Reach.Line(reach, port);
+                        Log((noName ? "This PC " + still + "could not look up the server's name. " : "The server is " + still + "not answering. ") + said);
+                        if (!await Ask.YesNoAsync(
+                            said + "\n\nChecked " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + ". Nothing starts until it answers.",
+                            noName ? "This PC could not look up " + track + "'s name" : track + " is not answering", Ask.Icon.Warning, yes: "Try again", no: "Close"))
+                        {
+                            return false;
+                        }
+                        await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
                         if (up) return true;
-                        Log("The server is still not answering.");
+                        still = "still ";
                     }
-                    return false;
                 }
 
                 // Up to forty eight seconds of waiting on the server to answer,
@@ -243,6 +259,11 @@ namespace Thornswood
                 if (!await ClearStuckGame(true)) return;
                 await sessionLogCapture;
 
+                // The channel is asked at every Play (#10247): the server may
+                // have moved to the next build since the last check, and its
+                // files are not the ones here then.
+                if (await PlayWaitsForUpdate()) return;
+
                 // A real Skyrim settings folder and its backup both there
                 // (#4698): either can hold the person's saves, so Play waits
                 // for them to keep one, before anything is parked or moved.
@@ -308,28 +329,6 @@ namespace Thornswood
                 }
                 if (blockers > 0)
                 {
-                    // The server already runs a newer Release's plugin of ours
-                    // (#7045): the box puts a Release's content plugin on its
-                    // server minutes after the Release is out, so the update
-                    // that carries it is asked for now and taken, rather than
-                    // sending anybody to a Fix that cannot have it.
-                    string ahead = null;
-                    await OffThread(delegate { ahead = Verify.ServerAheadOfRelease(found, Updater.ReleaseCopy(cfg)); });
-                    if (ahead != null)
-                    {
-                        await AskForServersRelease(ahead);
-                        if (pendingLauncher != null)
-                        {
-                            Log("Not launching yet. The server already runs launcher " + pendingLauncher.Version + "'s " + ahead +
-                                ", which this launcher, " + Updater.Version + ", does not have. Play works once that update is in.");
-                            if (cfg.AutoUpdate) UpdateBySelf();
-                            else if (await Ask.YesNoAsync(
-                                "The server is on launcher " + pendingLauncher.Version + ".\n\nIts " + ahead + " is not the one this launcher has, so the game would not match the server.",
-                                "Update the launcher first", Ask.Icon.Warning, yes: "Install now", no: "Close")) AfterThisPlay(InstallNowPressed);
-                            return;
-                        }
-                    }
-
                     Log("Not launching. " + blockers + " problem" + (blockers == 1 ? "" : "s") + " with your mod list would desync everyone.");
                     await RunScanAsync(false);
                     DrawStatus();
@@ -375,27 +374,15 @@ namespace Thornswood
                 await OffThread(delegate { mine = Verify.DeployPersonal(); });
                 if (mine > 0) Log("Copied in " + mine + " of your own files.");
 
+                // The Display card's choices into the game's files. Every
+                // launch: people change monitors and nobody thinks to come
+                // back here.
+                WriteDisplay();
+
                 // Several of these mods rewrite their own ini when Skyrim
                 // exits, so a fix written once does not survive the next quit.
                 // Putting them back here, every launch, is what makes them
                 // stick.
-                // Skyrim's window size and Display Tweaks' resolution are two
-                // separate settings and either one left on an old monitor's
-                // numbers is what leaves the game not reaching the bottom of
-                // the screen. Checked every launch, because people change
-                // monitors and nobody thinks to come back here.
-                if (!cfg.LockResolution)
-                {
-                    string failed;
-                    string moved = Display.MatchScreen(out failed);
-                    if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
-                    if (failed != null) Log(failed);
-                }
-                // The mode the launcher shows, written where Display Tweaks
-                // reads it, or the game's own bFull Screen decides (#5946).
-                string pinned = Display.PinMode();
-                if (pinned != null) Log(pinned);
-
                 int held = Enforce.Apply();
                 if (held > 0) Log("Put back " + held + " setting" + (held == 1 ? "" : "s") + " the last session overwrote.");
                 // A full crash snapshot on the dev build and staff PCs only
@@ -410,8 +397,13 @@ namespace Thornswood
 
                 // Written fresh every launch so the address and port the client
                 // reads are whatever the launcher is showing. SkyMP has no join
-                // screen: this file is the whole of joining.
-                string join = AutoJoin.Apply(cfg);
+                // screen: this file is the whole of joining. The address is the
+                // one the server's name looks up to now, asked of this PC and
+                // Cloudflare's resolver at once, so the game needs no lookup of
+                // its own (#8908).
+                Reach.Resolved joinName = null;
+                await OffThread(delegate { joinName = Reach.Lookup(cfg.ServerAddress, Reach.LookupWaitMs); });
+                string join = AutoJoin.Apply(cfg, Reach.ForGame(joinName), joinName == null ? null : joinName.By);
                 if (join != null) Log(join);
 
                 // Same idea, for the microphone. The game's browser opens the
@@ -478,16 +470,18 @@ namespace Thornswood
                 {
                     Log("Not launching. " + lockedWhy);
                     DrawStatus();
-                    await SayStopped("The game folder could not be built", lockedWhy);
+                    // The reason alone, with no way to Diagnostics: Fix asks
+                    // the site the same question and gets the same answer.
+                    await Ask.TellAsync(lockedWhy, "Some of Thornswood's files are missing", Ask.Icon.Warning);
                     return;
                 }
 
                 // The animation, body and outfit files come with the release,
                 // built once on the machine that ships (Patrick, 14 Dec 2026;
                 // GeneratedHere): nothing is built here. A nude body in the
-                // folder still stops Play: without the release's covered
-                // bodies the collection's prebuilt one, with no underwear, is
-                // what every woman wears (#405).
+                // folder still stops Play (#405). Every file the release names
+                // is in place by here, so Fix has none to fetch, and Problem
+                // says what will put it right instead (#10587).
                 string notBuilt = null;
                 await OffThread(delegate
                 {
@@ -496,7 +490,6 @@ namespace Thornswood
                     {
                         notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
                     }
-                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
                 });
                 if (notBuilt != null)
                 {

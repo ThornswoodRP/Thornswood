@@ -75,18 +75,51 @@ __OWNGAME__
         public static List<string> ParkedHomes() { return new List<string>(); }
         public static string Build() { return "Thornswood"; }
     }
+    // Exercise the last check directly, as if a deployment had put
+    // a shared name back between reading the file and opening it to write.
+    static partial class Enforce
+    {
+        public static bool RefusedWrite(string file, bool existing)
+        {
+            try { WritePrivate(file, new List<string> { "Toggle=new" }, existing); }
+            catch (IOException) { return true; }
+            return false;
+        }
+    }
     public static class Api
     {
+        public static bool RefusedWrite(string file, bool existing) { return Enforce.RefusedWrite(file, existing); }
+        public static int Notes() { return Swallow.Count; }
         public static void SetGame(string game, string myGames) { Paths.Game = game; Paths.LiveMyGames = myGames; }
         public static int RunEnforce() { return Enforce.Apply(); }
+        public static bool SetToggle(string file, bool add)
+        {
+            return add ? Enforce.SetOrAdd(file, "General", "Toggle", "new", "=")
+                       : Enforce.Set(file, "Toggle", "new", "=");
+        }
         public static string ActorFade() { return Enforce.ActorFade; }
         public static void ChooseAtMenu(int id) { AutoJoin.SetChooseAtMenu(id); }
         public static string SettingsFile() { return AutoJoin.SettingsFile; }
         // Hold's lines arrive on the watcher's thread, where a PowerShell
         // script block cannot run, so they are collected here.
         public static readonly List<string> Said = new List<string>();
-        public static int HoldTake() { return Hold.Take(delegate (string s) { lock (Said) Said.Add(s); }); }
+        static readonly System.Threading.ManualResetEventSlim SaidOne = new System.Threading.ManualResetEventSlim(false);
+        public static int HoldTake() { return Hold.Take(delegate (string s) { lock (Said) { Said.Add(s); SaidOne.Set(); } }); }
         public static string[] HoldSaid() { lock (Said) return Said.ToArray(); }
+        // #10290: Hold counts a wake before it logs the file, so once a line
+        // naming the file is said, the wake for it is counted too. This waits
+        // for that line, the watcher's own word that it saw the file, instead
+        // of a sleep that hopes it came in time.
+        public static bool HoldSaidWait(string text, int ms)
+        {
+            var end = DateTime.UtcNow.AddMilliseconds(ms);
+            while (true)
+            {
+                lock (Said) { foreach (var s in Said) if (s.Contains(text)) return true; SaidOne.Reset(); }
+                var left = end - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero || !SaidOne.Wait(left)) { lock (Said) { foreach (var s in Said) if (s.Contains(text)) return true; } return false; }
+            }
+        }
         public static void HoldRelease() { Hold.Release(); }
         public static int HoldWakes() { return Hold.Wakes; }
         // The game writing a file a moment from now, from another thread.
@@ -125,7 +158,7 @@ if (-not ($region.Success -and $block.Success)) { Write-Host ""; Write-Host "$($
 $stubs = $stubs.Replace('__OWNGAME__', $region.Groups[1].Value.TrimEnd() + "`n" + $block.Groups[1].Value.TrimEnd())
 $sources = @($stubs)
 $usings = New-Object 'Collections.Generic.SortedSet[string]'
-foreach ($f in 'Enforce.cs', 'AutoJoin.cs', 'Hold.cs', 'Watched.cs', 'ChannelWait.cs', 'Failure.cs') {
+foreach ($f in 'Enforce.cs', 'AutoJoin.cs', 'Hold.cs', 'Watched.cs', 'ChannelWait.cs', 'Failure.cs', 'WholeFile.cs') {
     $cs = Get-Content -LiteralPath (Join-Path $app $f) -Raw
     # One compile of several files: their usings go to the top, once each.
     foreach ($u in [regex]::Matches($cs, '(?m)^using [\w.]+;\s*$')) { $null = $usings.Add($u.Value.Trim()) }
@@ -187,6 +220,35 @@ try {
     $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
     Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
+
+    # #10795. A deployment can still have two names for the same INI.
+    # Refuse the private copy while leaving the shared file writable.
+    foreach ($mode in 'replace', 'append', 'replace through SetOrAdd') {
+        $ini = Join-Path $game ($mode + '.ini')
+        $other = Join-Path $tmp ($mode + '.source')
+        $old = if ($mode -eq 'append') { "[General]`r`nOther=keep`r`n" } else { "[General]`r`nToggle=old`r`n" }
+        [IO.File]::WriteAllText($other, $old)
+        $null = New-Item -ItemType HardLink -Path $ini -Target $other
+        $busy = [IO.File]::Open($ini + '.mine', [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $before = $Api::Notes()
+            $reported = $Api::SetToggle($ini, $mode -ne 'replace')
+            Yes "$mode reported the failed copy just once" ($Api::Notes() -eq $before + 1)
+            Yes "$mode refused when Windows cannot give the setting its own file" (-not $reported)
+            Yes "$mode left both hard links untouched" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -ceq $old)
+        } finally { $busy.Dispose() }
+        Yes "$mode works once the private copy can be made" ($Api::SetToggle($ini, $mode -ne 'replace'))
+        Yes "$mode changed only the launcher's copy" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -match '(?m)^Toggle=new\r?$')
+        Yes "$mode left no half-made copy" (-not (Test-Path -LiteralPath ($ini + '.mine')))
+    }
+    $late = Join-Path $game 'late.ini'
+    $null = New-Item -ItemType HardLink -Path $late -Target $other
+    Yes 'a shared file appearing before opening for replacement is refused' ($Api::RefusedWrite($late, $true))
+    Yes 'a file appearing before creation is never overwritten' ($Api::RefusedWrite($late, $false))
+    Yes 'neither late path truncated the original' ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($late) -ceq $old)
+
+    $missing = Join-Path $game 'create.ini'
+    Yes 'a missing settings file can still be created' ($Api::SetToggle($missing, $true) -and [IO.File]::ReadAllText($missing) -ceq "[General]`r`nToggle=new`r`n")
 
     # The same for everybody: a person at Low (5) is raised to it too.
     [IO.File]::WriteAllText($prefs, "[LOD]`r`nfLODFadeOutMultActors=5`r`n")
@@ -353,11 +415,11 @@ try {
     $w0 = $Api::HoldWakes()
     Yes "#979 500 log lines and the voice files in Data\Platform wake it $w0 times (every one did before)" ($w0 -eq 0)
     [IO.File]::WriteAllText((Join-Path $plat 'Plugins\another-server.js'), '// not ours')
-    [Threading.Thread]::Sleep(500)
-    Yes '#979 a file written into Plugins still wakes it' ($Api::HoldWakes() -gt 0)
+    $seen = $Api::HoldSaidWait('another-server.js', 30000)
+    Yes '#979 a file written into Plugins still wakes it' ($seen -and $Api::HoldWakes() -gt 0)
     Yes '#979 and is still named in the log' (@($Api::HoldSaid() | Where-Object { $_ -match 'another-server\.js' }).Count -eq 1)
     [IO.File]::WriteAllText((Join-Path $plat 'UI\index.html'), '<!-- theirs -->')
-    [Threading.Thread]::Sleep(500)
+    $null = $Api::HoldSaidWait('UI\index.html', 30000)
     Yes '#979 as is one written into UI' (@($Api::HoldSaid() | Where-Object { $_ -match 'UI\\index\.html' }).Count -eq 1)
     $Api::HoldRelease()
     } else {

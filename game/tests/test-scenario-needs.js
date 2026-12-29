@@ -34,7 +34,8 @@
        water. The same well again inside the day is refused with the wait.
     D  Three potions inside a minute: the engine is told to apply the first
        whole, the second at half and the third at a quarter, each a sip of
-       5 thirst. A minute later a potion is whole again.
+       5 thirst. A minute later a potion is whole again. A poison put on
+       her dagger is the same sip (#10529).
     E  Corvin swims for half an hour while Aldis stays indoors: Corvin's
        warmth falls and his hunger falls faster than Aldis's.
     F  A restart: the meters are where they were, and the clock goes on.
@@ -49,15 +50,22 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'needs' });
+// The water is the server's to measure (#8318): a pool in the city, a metre
+// deep, that nobody stands in until Corvin goes swimming (E).
+const POOL = { snow: {}, water: { worlds: {}, cells: {}, rooms: {} },
+  placed: { '1691d:Skyrim.esm': [[2600, 0, 100, 0, 0, 0, 1, -50, -50, 50, 50]] } };
+const w = standIn.world({ name: 'needs', tables: { GROUND: POOL } });
 const CITY = '1691d:Skyrim.esm';
 const BREAD = '65c98:Skyrim.esm';               // Bread, an ALCH in the prepared group: 15
+const POISON = '3a5a4:Skyrim.esm', DAGGER = '1397e:Skyrim.esm';
 const POTION = 'f84b0:Skyrim.esm';              // a potion, by the food table
 const EMPTY = 'f2012:Skyrim.esm';               // an empty wine bottle
 const FULL = '18042:Thornswood-Content.esp';          // a bottle of water
 const BUCKET = '18030:Thornswood-Content.esp';  // the well bucket the content plugin stands by a well
 w.record(BREAD, 'ALCH');
 w.record(POTION, 'ALCH');
+w.record(POISON, 'ALCH');
+w.record(DAGGER, 'WEAP');
 w.record(FULL, 'ALCH');
 w.record(EMPTY, 'MISC');
 w.record(BUCKET, 'ACTI');
@@ -65,7 +73,8 @@ const WELL = w.ref(0xff200020, { base: BUCKET, cell: CITY, pos: [2000, 0, 0] });
 const id = w.idOf;
 
 const BRENNA = w.person(0xff000a00, { profileId: 1000, name: 'Brenna', prof: 'smith', half: 'platewright', cell: CITY, pos: [2050, 0, 0],
-  inventory: { entries: [{ baseId: 0xf, count: 40 }, { baseId: id(BREAD), count: 6 }, { baseId: id(POTION), count: 4 }, { baseId: id(EMPTY), count: 2 }] } });
+  inventory: { entries: [{ baseId: 0xf, count: 40 }, { baseId: id(BREAD), count: 6 }, { baseId: id(POTION), count: 4 }, { baseId: id(POISON), count: 1 },
+    { baseId: id(DAGGER), count: 1, worn: true }, { baseId: id(EMPTY), count: 2 }] } });
 const ALDIS = w.person(0xff000a01, { profileId: 1001, name: 'Aldis', prof: 'cook', cell: CITY, pos: [2100, 0, 0] });
 const CORVIN = w.person(0xff000a02, { profileId: 1002, name: 'Corvin', prof: 'tailor', cell: CITY, pos: [2150, 0, 0] });
 const ALL = [BRENNA, ALDIS, CORVIN];
@@ -159,8 +168,14 @@ w.run(60000);
 yes('D2 a minute later a potion is whole again', w.eat(BRENNA, id(POTION)).scale === 1);
 yes('D2 four potions left her pack', w.count(BRENNA, id(POTION)) === 0);
 
+before = m(BRENNA).drink;
+const d3 = w.poison(BRENNA, id(POISON), id(DAGGER));
+yes('D3 a poison put on her dagger is a sip of 5 thirst too (' + f1(before) + ' to ' + f1(m(BRENNA).drink) + ')',
+    d3.sent && w.count(BRENNA, id(POISON)) === 0 && about(m(BRENNA).drink - before, 5, 0.5));
+
 // ------------------------------------------------------------ E. cold --
 const e0 = { corvin: m(CORVIN), aldis: m(ALDIS) };
+w.moveTo(CORVIN, CITY, [2600, 0, 0]);   // into the pool: the server measures the water (#8318)
 w.say(CORVIN, '/place water - 0 0 0 -');
 w.run(30 * 60 * 1000);
 const e1 = { corvin: m(CORVIN), aldis: m(ALDIS) };
@@ -170,6 +185,7 @@ yes('E1 and his hunger fell faster than Aldis\'s indoors (' + f1(e0.corvin.food 
     (e0.corvin.food - e1.corvin.food) > (e0.aldis.food - e1.aldis.food) + 0.5);
 
 // ---------------------------------------------------------- F. restart --
+w.moveTo(CORVIN, CITY, [2150, 0, 0]);
 w.say(CORVIN, '/place indoors - 0 1 0 -');
 w.run(20000);
 const f0 = { brenna: m(BRENNA), corvin: m(CORVIN) };

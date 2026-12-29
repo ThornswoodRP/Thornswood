@@ -13,7 +13,7 @@ game:
      bounds and the word Mine on its prompt;
   2  scripts/mods/Build-LastPlugin.py (step 10e) holds each wreckage row to
      the scrap it stands in place of: a row whose scrap is where it was
-     measured passes, and an id outside 0xE00 to 0xEFF or used twice, a
+     measured passes, and an id outside the wreckage's own or used twice, a
      cell that is not an interior or is won by a plugin it does not copy,
      and scrap that went, was deleted, lies in another cell, is something
      else now or moved each stop the build.
@@ -129,12 +129,14 @@ got = bl.wreckage_places({'wreckage': [row()]}, PLUGINS, world(), set())
 yes('2a a row whose scrap lies where it was measured is placed in its cell',
     len(got) == 1 and got[0][1] == ('skyrim.esm', CELL) and got[0][2].fid == SCRAP)
 yes('2b an empty table places nothing', bl.wreckage_places({'wreckage': []}, PLUGINS, world(), set()) == [])
-yes('2c the wreckage takes 0xE00 to 0xEFF, clear of the new seams and the fixed records',
-    bl.DWEMER_WRECKAGE_IDS == (0xE00, 0xEFF) and bl.DWEMER_WRECKAGE_BASE == ('thornswood-content.esp', 0x018034))
+yes('2c the wreckage takes 0xE00 to 0xEFF, clear of the new seams and the fixed records, then 0x200000 up (#10186)',
+    bl.DWEMER_WRECKAGE_IDS == ((0xE00, 0xEFF), (0x200000, 0x2FFFFF)) and bl.DWEMER_WRECKAGE_BASE == ('thornswood-content.esp', 0x018034))
 yes('2d an id below 0xE00 stops the build', 'outside 0xE00 to 0xEFF' in
     stops(bl.wreckage_places, {'wreckage': [row(id=0xDFF)]}, PLUGINS, world(), set()))
 yes('2e an id above 0xEFF (a fixed record\'s) stops the build', 'outside 0xE00 to 0xEFF' in
     stops(bl.wreckage_places, {'wreckage': [row(id=0xFF0)]}, PLUGINS, world(), set()))
+yes('2e an id past them, from 0x200000, is placed (#10186)',
+    len(bl.wreckage_places({'wreckage': [row(id=0x200000)]}, PLUGINS, world(), set())) == 1)
 yes('2f an id used twice stops the build', 'used twice' in
     stops(bl.wreckage_places, {'wreckage': [row(), row()]}, PLUGINS, world(), set()))
 yes('2g a cell that is not an interior stops the build', 'not an interior cell' in

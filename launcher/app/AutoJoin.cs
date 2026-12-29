@@ -66,7 +66,9 @@ namespace Thornswood
                     "  \"server-port\": 7777," + Environment.NewLine +
                     "  \"server-master-key\": \"\"" + Environment.NewLine +
                     "}" + Environment.NewLine;
-                File.WriteAllText(file, json, new UTF8Encoding(false));
+                // Whole, as the two writes below (#10960): a launcher stopped
+                // mid-write left an empty file that is no longer missing.
+                WholeFile.WriteText(file, json, new UTF8Encoding(false));
                 if (say != null) say("Made a fresh client settings file, because this install had none.");
                 return true;
             }
@@ -76,8 +78,6 @@ namespace Thornswood
                 return false;
             }
         }
-
-        /// <summary>Writes the address and port. Returns a line for the log, or null when nothing changed.</summary>
 
         /// <summary>
         /// Cheap structural check before anything is written back.
@@ -121,7 +121,24 @@ namespace Thornswood
             return depth == 0 && !inStr;
         }
 
-        public static string Apply(Config cfg)
+        /// <summary>
+        /// Writes the address and port. Returns a line for the log, or null
+        /// when nothing changed.
+        ///
+        /// <paramref name="address"/> is the address Reach.Lookup looked the
+        /// server's name up to just before (#8908), and <paramref name="by"/>
+        /// which resolver gave it. The game is pointed at the address, so its
+        /// own connection and its reads of the server need no lookup of their
+        /// own: on a PC whose own lookup (DNS) fails at times, the game used
+        /// to fail with it even when the launcher had the address. The
+        /// server's name goes beside it as thornswood-name, and the address
+        /// written as thornswood-address, so the plugins know the name (the
+        /// chat's secure address and the favourites key go by it) and that
+        /// server-ip is still what this launcher wrote (thornswood-front.js).
+        /// With no address (the name did not look up), the name is written,
+        /// as before, and Play has already said why.
+        /// </summary>
+        public static string Apply(Config cfg, string address, string by)
         {
             try
             {
@@ -140,8 +157,11 @@ namespace Thornswood
                 if (string.IsNullOrEmpty(host))
                     return "No server address is set, so the game was left pointing wherever it was.";
 
+                string target = string.IsNullOrEmpty(address) ? host : address;
                 string before = File.ReadAllText(file);
-                string after = SetString(before, "server-ip", host);
+                string after = SetString(before, "server-ip", target);
+                after = SetString(after, "thornswood-name", host);
+                after = SetString(after, "thornswood-address", target);
                 after = SetNumber(after, "server-port", port);
 
                 // Where the client goes looking for the load order it has to
@@ -160,7 +180,7 @@ namespace Thornswood
                 //
                 // A name rather than the address, because the key lands in a
                 // file path on the server and a colon cannot go in one.
-                after = SetString(after, "master", "http://" + host + ":" + ResourcePort(port));
+                after = SetString(after, "master", "http://" + target + ":" + ResourcePort(port));
                 after = SetString(after, "server-master-key", "thornswood");
 
                 // The publish step diffs the game folder by size and date, so a
@@ -173,8 +193,15 @@ namespace Thornswood
                            "and a broken one stops SkyrimPlatform loading any plugin at all.";
 
                 string pointed = after;
-                Hold.Around(file, delegate { File.WriteAllText(file, pointed, new UTF8Encoding(false)); });
-                return "Pointed the game at " + host + ":" + port + ".";
+                // Whole, through WholeFile (#10960). Written in place, a
+                // launcher stopped mid-write left this file empty, and an
+                // empty one is not an object: Play stopped at it every time
+                // after, and Ensure only makes one that is missing.
+                Hold.Around(file, delegate { WholeFile.WriteText(file, pointed, new UTF8Encoding(false)); });
+                // The address itself stays out of launcher.log, which goes in
+                // the support zip with the server's name left out (Diag).
+                return "Pointed the game at " + host + ":" + port +
+                    (string.IsNullOrEmpty(address) ? ", by name." : ", at the address " + (string.IsNullOrEmpty(by) ? "it is" : by + " looked up for it") + ".");
             }
             catch (Exception ex)
             {
@@ -283,7 +310,8 @@ namespace Thornswood
                     throw new Exception("Left the client settings alone: the edit would have broken the file, " +
                                         "and a broken one stops SkyrimPlatform loading any plugin at all. The game was not started.");
                 string changed = after;
-                Hold.Around(file, delegate { File.WriteAllText(file, changed, new UTF8Encoding(false)); });
+                // Whole, as Apply's write above (#10960).
+                Hold.Around(file, delegate { WholeFile.WriteText(file, changed, new UTF8Encoding(false)); });
             }
 
             int wrote = GetProfileId();

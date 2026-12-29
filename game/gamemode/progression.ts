@@ -131,33 +131,28 @@
       the game yet. perks() leaves those out, so nothing counts them held.
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
-      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
-      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
-      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
-      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
-                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+      onehanded:   { name: 'One-handed',   perk: 'riposte' },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave' },
+      archery:     { name: 'Archery',      perk: 'deadeye' },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    unlock: 'dual' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
-      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
-      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
-      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+      block:       { name: 'Block',        perk: 'shieldwall' },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot' },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
-      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
-      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
-                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
+      mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
-      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
-      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
-                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
-                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
-      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+      destruction: { name: 'Destruction',  perk: 'overload',  school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
-      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
-      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
-      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
-      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
-                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
+      sneak:       { name: 'Sneak',        perk: 'lightstep' },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
+      backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
   /*
@@ -169,7 +164,7 @@
   var TREE_WORDS = {
     vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
     fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
-    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    might:       ['+5% melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
     resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
     toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
     capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
@@ -177,7 +172,7 @@
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
@@ -257,28 +252,28 @@
       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
-      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
+      novice: ['Healing', 'Lesser Ward'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Hallowed Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
       novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Enfeeble', 'Force Bolt'],
       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
-      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
     }
   };
 
@@ -328,49 +323,54 @@
     and Apply-Discord's faction_roles): the faction book on J that role owns
     is the membership list.
   */
+  /*
+    Apocalypse and Triumvirate left the collection on 20 December 2026
+    (#9569), and 22 of the 29 spells above went with them. Patrick, 23
+    December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
+    spells move out of the College book into the three lists, picked by name
+    and theme, and are taught only here: their tomes leave the writing desk
+    (game/data/mod-tomes.json) and the dungeon pile with them.
+  */
   var TRADITIONS = {
     volkihar: {
       name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
       tomes: {
-        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
-        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
-        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
         'Black Hand': 'a2725:Skyrim.esm',
-        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
-        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
         'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Boneman': '45b0:Dawnguard.esm',
         'Conjure Mistman': '45b1:Dawnguard.esm',
-        'Conjure Wrathman': '45b2:Dawnguard.esm'
+        'Conjure Wrathman': '45b2:Dawnguard.esm',
+        'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
+        'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     forsworn: {
       name: 'the Forsworn', leader: 'Forsworn Leader',
       tomes: {
-        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
         'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
-        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
-        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
-        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
-        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
-        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
-        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
-        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
-        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
-        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+        'Spider Touch': '2611ef:Odin - Skyrim Magic Overhaul.esp',
+        'Web': '27568f:Odin - Skyrim Magic Overhaul.esp',
+        'Exhume Wolf': '1bf053:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Ursine Familiar': '1afd1e:Odin - Skyrim Magic Overhaul.esp',
+        'Troll\'s Blood': '2611f9:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Strikes': '261202:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Nova': '261211:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     daedric: {
       name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
       tomes: {
-        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
+        'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Shroud': '1afd20:Odin - Skyrim Magic Overhaul.esp'
       }
     }
   };
@@ -521,16 +521,11 @@
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
 
-      Nothing here counts a spell being cast. The engine does raise one,
-      onPapyrusEvent:OnSpellCast (the list over mp.onTakeItem says what it
-      carries), but no handler in this file listens to it, there is no
-      magic-effect event, and the only magic the server performs itself is
-      Actor.AddSpell. So casting is not counted, and until now nothing else
-      counted either:
-      a mage held two novice spells for good, because a spell costs a point,
-      a point comes with a rank, and a rank came from work a mage had no way
-      to do. That circle is the defect. Two things the server does see break
-      it, and both go through creditWork, so every ceiling still holds.
+      A spell cast at nothing is never work (Patrick, 27 Dec 2026, #10541). A
+      spell costs a point, a point comes with a rank, and a rank comes from
+      work, so a mage climbs on what the server sees them learn, and on what
+      they do with it for somebody else. All of it goes through creditWork,
+      so every ceiling still holds.
 
         perSpell  a spell learned is this much work in its own school.
         perRank   a rank gained anywhere else, a class at the quarry or the
@@ -538,12 +533,36 @@
                   holds, so hours at the seam and hours at the desk are the
                   same hours. One step only: the work a raise feeds out never
                   feeds again, so nothing can run away.
+        perTaught a spell taught to somebody is this much work in its school,
+                  for the mage who taught it (#10541).
+        perHealed health given back to somebody who is hurt, once in
+                  healedHours for each person (#10541).
+        perClear  a dungeon tier brought down, in each school the mage cast
+                  in there (#10541).
+        perLesson a semester somebody took by staying to the end of a lesson,
+                  for the master who held it (#10543).
 
       classes.md does not set any of these, and it does not mention the
       College or a semester at all; LIMITS.collegeSemester came from
       somewhere else and is about spell points, not rank.
     */
-    study: { perSpell: 5, perRank: 10 },
+    study: { perSpell: 5, perRank: 10, perTaught: 5, perHealed: 2, healedHours: 24, perClear: 3, perLesson: 5 },
+
+    /*
+      A LESSON IN A HALL OF THE COLLEGE (#10543, Patrick, 27 Dec 2026): how
+      many minutes somebody stays to have their semester from it, and how many
+      spell points more than a study desk it gives.
+    */
+    lesson: { minutes: 15, extra: 1 },
+
+    /*
+      WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
+      Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
+      still, how long nobody can hold them again, how long an enemy's spell
+      holds a person, and how long any spell holds a boss. enemyFreezeEvery is
+      how often one enemy's frost may hold somebody (#10536, npc-casting.ts).
+    */
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1, enemyFreezeEvery: 20 },
 
     /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
@@ -560,56 +579,13 @@
     xp: {},
 
     /*
-      THE STARTING ALLOCATION. NOT IN THE RULEBOOK. Patrick, 20 September:
-      'you should start off with points into specific things based on the
-      profession/sub/class you choose'.
-
-      These points are PLACED, not spent: they land in named sub-skills the
-      moment the pick is made, they are recorded in s.placed as well as
-      s.tree so the panel can draw them as placed, and they cannot be moved.
-      They read like the thing they are: a smith places in Might and Burden,
-      a mage in Capacity and Clarity, a hunter in Precision.
-
-      Kept small on purpose. classes.md: 'Everybody has the same fifteen, and
-      nobody fills more than a few of them.' A class places 1, a profession
-      2, a half 1 and each school of a mage 1, so nobody starts with more
-      than four placed and no single sub-skill can start anywhere near the
-      cap of five.
+      NO POINTS COME WITH A PICK. Patrick, 17 Dec 2026 (R7, 'make it so you
+      start with 5 points that you can choose') and 23 Dec 2026 after trying
+      creation on Dev: everybody starts with just the 5 creation points and
+      places them. A class, a profession, a half or a school places none, so
+      there is no starting allocation here and nothing in the tree that
+      cannot be moved back during creation.
     */
-    placed: {
-      classes: {
-        hunter:   { precision: 1 },
-        fisher:   { vigor: 1 },
-        gatherer: { burden: 1 },
-        miner:    { might: 1 },
-        farmer:   { endurance: 1 },
-        woodcutter: { vitality: 1 }
-      },
-      professions: {
-        warrior:    { vitality: 1, might: 1 },
-        mage:       { capacity: 1, clarity: 1 },
-        alchemist:  { toughness: 1, clarity: 1 },
-        cook:       { fortitude: 1, endurance: 1 },
-        smith:      { might: 1, burden: 1 },
-        enchanter:  { capacity: 1, ward: 1 },
-        tailor:     { agility: 1, efficiency: 1 },
-        carpenter:  { endurance: 1, burden: 1 }
-      },
-      halves: {
-        bulwark: { resilience: 1 },   berserker: { might: 1 },
-        blightbrewer: { potency: 1 }, physicker: { clarity: 1 },
-        hearthcook: { vitality: 1 },  confectioner: { fortitude: 1 },
-        platewright: { resilience: 1 }, edgewright: { precision: 1 },
-        bladebinder: { potency: 1 },  wardweaver: { ward: 1 },
-        liverywright: { efficiency: 1 }, haberdasher: { agility: 1 },
-        woodwright: { precision: 1 }, joiner: { toughness: 1 }
-      },
-      schools: {
-        destruction: { potency: 1 },  restoration: { clarity: 1 },
-        alteration: { ward: 1 },      conjuration: { capacity: 1 },
-        illusion: { efficiency: 1 }
-      }
-    },
 
     /*
       WHAT ONE POINT IN A SUB-SKILL IS WORTH. NOT IN THE RULEBOOK.
@@ -698,9 +674,11 @@
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted,
-        Alteration, Conjuration and Backstab have no value the game sets, so
-        they are not here and take no point yet (waits, in TREE).
+        the game, where the client sets them. Backstab, Dual wield and
+        Mounted are in the hits the server works out (hitMods, below).
+        Conjuration's is how long a summon lasts, which the server sets
+        because it makes every summon (summonLength below, summons.ts), and
+        Alteration's is how long its spells hold (spellLength below).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -780,6 +758,21 @@
     },
 
     /*
+      WHAT A SCHOOL'S RANK DOES TO ITS SPELLS (#10540). Patrick, 27 Dec 2026:
+      a rank makes that school's spells cheaper and never stronger. Percent
+      off the price of every spell of the school, by the rank held in it.
+
+      It lands on the cost half of schoolValues above, whose unit is a percent
+      off: the hidden perk every person holds multiplies a spell's cost by
+      1 - value / 100, which is why the game's own robes with 12 on
+      DestructionMod read 'Destruction spells cost 12% less'. The game works
+      its spell list out from the same value, so the price shown and the
+      magicka taken are one number. It adds up with Efficiency and with what
+      is worn, as those already add up with each other.
+    */
+    rankCheaper: { advanced: 10, expert: 20, master: 30 },
+
+    /*
       Which name out of perPoint is spread over the schools, which half of
       schoolValues it lands in, and WHICH WAY ROUND IT GOES. Nothing else in
       perPoint is touched: the other thirteen sub-skills name values every
@@ -850,6 +843,78 @@
     perkApplies: {
       windwalker:    { add: { speedMult: 4 } },
       purifiedblood: { upTo: { diseaseResist: 100, poisonResist: 75 } }
+    },
+
+    /*
+      WHAT THE TREE DOES TO A HIT THE SERVER WORKS OUT (#9823). The engine
+      fork's hitMods property (HitMods.h, skymp #445) takes these names and
+      decides when each applies; hitModsOf below says what this character's
+      tree comes to. The drawing's words, with Patrick's readings on his page
+      (22 Dec, q-tree-perk-readings, A):
+        backstabPerPoint   a point in Backstab is a tenth more on every sneak
+                           attack: sneakAttackMult 1 + 0.1 a point
+        assassin           a sneak attack with a dagger deals triple, on top
+                           of the game's own sneak attack: three times three
+        juggernaut         all heavy pieces: 10% less damage taken
+        stoneskin          an armour spell adds 20 more
+        shieldwall         blocking stops arrows and bolts entirely
+        riposte            a hit straight after a block deals 30% more, within
+                           two seconds of the blocked hit
+        lethalaim          an arrow or a bolt ignores half the armour it hits
+        mountedPerPoint    a point in Mounted is a twentieth more on every
+                           weapon blow from the saddle
+        dualwieldPerPoint  a point in Dual wield is swings a twentieth faster
+                           with a weapon in each hand: the server's pace here,
+                           the swings themselves in thornswood-front.js
+        cleave             a power attack with a two-handed weapon that lands
+                           hits everybody within its reach and a quarter turn
+                           to either side
+        deadeye            a shot from a fully drawn bow, or a crossbow, deals
+                           25% more
+        lightfingers       a pickpocket may take a ring or a necklace
+                           somebody wears. No hit, but a perk the engine has
+                           to know about: it refuses a worn piece otherwise
+      everybody is no perk. Each kind of weapon is good at one thing in
+      anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
+      critically 20 times in a hundred more often, a mace and a warhammer
+      ignore a quarter of the armour. An axe leaves enemies bleeding
+      (combat-blows.ts), and a dagger stays the sneak attack's weapon.
+    */
+    /*
+      HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
+      point in Conjuration is a twentieth more of the summoning effect's own
+      duration. The server makes every summon and sends it away when its time
+      is up (summons.ts, #9538), so nobody's game sets this and everybody sees
+      the same summon for the same time. summonLengthOf below.
+    */
+    summonLengthPerPoint: 0.05,
+
+    /*
+      HOW LONG AN ALTERATION SPELL HOLDS (#9823). The drawing's "+5%
+      alteration length": a point in Alteration is a twentieth more of the
+      time an Alteration spell that holds (one cast and let go, with an
+      effect that lasts a time) gives its effects. A spell's effects run on
+      the machine that runs the actor they land on, so the front plugin gives
+      your own machine the number (setCastDurationSchool in the engine fork)
+      and the server answers every cast with it for everybody else's
+      (lengthOf in the skill perks block). spellLengthOf below.
+    */
+    spellLengthPerPoint: 0.05,
+
+    hitMods: {
+      everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
+      lethalaim:  { bowArmourMult: 0.5 },
+      backstabPerPoint: 0.1,
+      mountedPerPoint: 0.05,
+      dualwieldPerPoint: 0.05,
+      cleave:     { powerSweepAngle: 90 },
+      deadeye:    { fullDrawMult: 1.25 },
+      assassin:   { daggerSneakAttackMult: 3 },
+      juggernaut: { heavySetIncomingMult: 0.9 },
+      stoneskin:  { armourSpellAdd: 20 },
+      shieldwall: { blockStopsShots: 1 },
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
+      lightfingers: { pickpocketWornJewellery: 1 }
     },
 
     /*
@@ -966,28 +1031,28 @@
 
   var FISHING_OFF = 'The fishing plugin is not in this load order.';
   var UNLOCKS = {
-    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
-    locks: {name:'Pick locks',cost:2,available:true},
-    rob: {name:'Pickpocket',cost:2,available:true},
-    sneak: {name:'Sneak attacks',cost:2,available:true},
-    dual: {name:'Dual wield',cost:1,available:true},
-    saddle: {name:'Fight from the saddle',cost:2,needs:['ride'],available:false,reason:'Synchronized mounted combat is not available yet.'},
-    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
-    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
+    ride: {lets:'Mount and ride any horse you may use',name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {lets:'Try any lock with a lockpick',name:'Pick locks',cost:2,available:true},
+    rob: {lets:'Take from somebody\'s pockets',name:'Pickpocket',cost:2,available:true},
+    sneak: {lets:'A hit nobody saw coming deals more',name:'Sneak attacks',cost:2,available:true},
+    dual: {lets:'A weapon in each hand',name:'Dual wield',cost:1,available:true},
+    saddle: {lets:'Swing and shoot while riding',name:'Fight from the saddle',cost:2,needs:['ride'],available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {lets:'No sinking in a full heavy set',name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {lets:'Two bows ready, swapped at once',name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
     /*
       The package's eight fishing skills (fishing.ts reads them by these ids).
       Only Fishers fish, so nobody else is offered one (Patrick, 21 Dec 2026),
       and a Fisher has the first for nothing. level is the fishing level a
       skill waits for, from the fishing xp catches give.
     */
-    fisher_1: {name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
-    fisher_2: {name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_3: {name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_4: {name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
-    fisher_5: {name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
-    fisher_6: {name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
-    fisher_7: {name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
-    fisher_8: {name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
+    fisher_1: {lets:'Fish at a fishing spot',name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
+    fisher_2: {lets:'Opens Sea Experience',name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_3: {lets:'A wider zone',name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_4: {lets:'A quarter more fishing XP',name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
+    fisher_5: {lets:'Two fish on one catch in four',name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
+    fisher_6: {lets:'A wider zone still, and a slower fish',name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
+    fisher_7: {lets:'More chests, and gold on some catches',name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
+    fisher_8: {lets:'More rare fish, and gold for a perfect catch',name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
   };
 
   function unlockAvailable(state,id) {
@@ -1035,7 +1100,7 @@
     return Object.keys(UNLOCKS).filter(function(id){return unlockIsFor(s,id);}).map(function(id){
       var u=UNLOCKS[id], owned=holdsUnlock(s,id);
       var available=unlockAvailable(s,id) && !u.staffDisabled;
-      return {id:id,name:u.name,cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
+      return {id:id,name:u.name,lets:u.lets||'',cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
         reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:unlockWaits(s,id)};
     });
   }
@@ -1095,15 +1160,13 @@
                  Reset to what is left over when a rank is reached.
       fishingXp  120                            what catches at fishing spots gave
                  (fishing.ts); fishingLevel is worked out from it at each write
-      placed     { might: 1, burden: 1 }        the part of tree that was
-                 placed by the class, profession and half at creation. It is
-                 counted inside tree as well; this says how much of tree was
-                 never anybody's to move.
   */
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
+             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{},
+             // Made after the starting points were settled, so nothing to settle.
+             settled: { took: 0, gave: 0 } };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -1161,41 +1224,6 @@
   }
 
   /*
-    POINTS PLACED BY A PICK. Patrick, 20 September.
-
-    A class, a profession, a half and each of a mage's schools put points
-    into named sub-skills the moment they are taken. They go into tree,
-    because that is what the tree is, and they are remembered in placed,
-    because the panel draws them as placed rather than spent and spendPoint
-    refuses to move them. s.points is not touched: a placed point was never
-    anybody's to spend, and free points come from ranks and nowhere else.
-
-    The cap is respected on the way in, so two picks that name the same
-    sub-skill can never put it over LIMITS.skillCap.
-  */
-  function place(s, where, key) {
-    var table = own(TUNING.placed, where) ? TUNING.placed[where] : null;
-    if (!own(table, key)) { return; }
-    var pts = table[key];
-    if (!s.tree) { s.tree = {}; }
-    if (!s.placed) { s.placed = {}; }
-    for (var skill in pts) {
-      if (!own(pts, skill) || !treeSkill(skill)) { continue; }
-      var was = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
-      var add = Math.min(pts[skill], LIMITS.skillCap - was);
-      if (add <= 0) { continue; }
-      s.tree[skill] = was + add;
-      s.placed[skill] = (own(s.placed, skill) ? (s.placed[skill] || 0) : 0) + add;
-    }
-  }
-
-  /** How much of a sub-skill was placed and cannot be moved. */
-  function placedIn(state, skill) {
-    var s = state || fresh();
-    return (own(s.placed, skill) ? (s.placed[skill] || 0) : 0);
-  }
-
-  /*
     Whole numbers that add up to total exactly, n of them, the larger ones
     first. The remainder is handed out one at a time rather than rounded, so
     nothing is lost and nothing is invented: three points of Potency over two
@@ -1211,6 +1239,12 @@
     var over = mag - (each * n);
     for (var i = 0; i < n; i++) { out.push(sign * (each + (i < over ? 1 : 0))); }
     return out;
+  }
+
+  /** The percent a character's rank in a school takes off the price of its spells (#10540). */
+  function cheaperOf(state, school) {
+    var rank = schoolsOf(state).indexOf(school) === -1 ? null : rankOf(state, school);
+    return (rank && own(TUNING.rankCheaper, rank)) ? Number(TUNING.rankCheaper[rank]) || 0 : 0;
   }
 
   /*
@@ -1295,6 +1329,14 @@
       }
     }
 
+    // What the rank in each school takes off its spells' price (#10540).
+    for (var h = 0; h < held.length; h++) {
+      var off = cheaperOf(s, held[h]);
+      if (!off || !own(TUNING.schoolValues, held[h])) { continue; }
+      var costs = TUNING.schoolValues[held[h]].cost;
+      out[costs] = (own(out, costs) ? out[costs] : 0) + off;
+    }
+
     for (var k in out) { if (own(out, k) && !out[k]) { delete out[k]; } }
     return out;
   }
@@ -1317,46 +1359,22 @@
     if (s.cls) { return no('you already have a class, and nobody has two'); }
     s.cls = cls;
     s.ranks[cls] = 'novice';
-    place(s, 'classes', cls);
     return yes(s);
   }
 
-  // #6737: explicit testing exception to the ordinary one-class pick.
-  // Preserve spent tree points, then place the current choices again through
-  // the same capped allocation used at creation. No kit or rank reward.
-  function removePlaced(s) {
-    for (var skill in s.placed) {
-      if (!own(s.placed, skill)) { continue; }
-      if (!treeSkill(skill) || !Number.isInteger(s.placed[skill]) || s.placed[skill] < 0 ||
-          !Number.isInteger(s.tree[skill]) || s.tree[skill] < s.placed[skill]) {
-        return 'the placed skill points cannot be read';
-      }
-    }
-    for (var oldSkill in s.placed) {
-      if (!own(s.placed, oldSkill)) { continue; }
-      s.tree[oldSkill] -= s.placed[oldSkill];
-      if (!s.tree[oldSkill]) { delete s.tree[oldSkill]; }
-    }
-    s.placed = {};
-    return null;
-  }
+  // #6737: explicit testing exception to the ordinary one-class pick. Spent
+  // tree points stay where they are. No kit or rank reward.
   function setClassForTesting(state, cls) {
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
     if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on Masters in the Esc menu before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
-    var invalid = removePlaced(s);
-    if (invalid) { return no(invalid); }
     if (s.cls) { delete s.ranks[s.cls]; delete s.work[s.cls]; }
     s.cls = null;
     var picked = pickClass(s, cls);
     if (!picked.ok) { return picked; }
-    s = picked.state;
-    if (s.prof) { place(s, 'professions', s.prof); }
-    if (s.half) { place(s, 'halves', s.half); }
-    for (var i = 0; i < s.schools.length; i++) { place(s, 'schools', s.schools[i]); }
-    return yes(s);
+    return yes(picked.state);
   }
 
   function changeCount(state, kind) {
@@ -1371,8 +1389,7 @@
   }
   /*
     A class's own unlocks go when the class does, and the points paid for them
-    come back free, as the points the class placed do (Patrick, 20 Dec 2026,
-    q-prof-change-points-2).
+    come back free (Patrick, 20 Dec 2026, q-prof-change-points-2).
   */
   function refundClassUnlocks(s) {
     Object.keys(s.unlocks || {}).forEach(function (id) {
@@ -1381,32 +1398,6 @@
       delete s.unlocks[id];
       if (s.creationSpent) delete s.creationSpent['unlock:'+id];
     });
-  }
-  function placedTotal(s) {
-    var n = 0;
-    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
-    return n;
-  }
-  /*
-    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
-    q-prof-change-points-2 (#9573): the points the old class or profession
-    placed come off the tree and come back as free points to spend anywhere,
-    and the new pick places none of its own. Points spent from ranks and from
-    creation stay where they were. Placed points are one map, so they are
-    taken off whole and the picks that did not change are placed again; what
-    is left over is what the changed pick had placed.
-  */
-  function freeChangedPlacement(before, next, kind) {
-    if (removePlaced(next)) { return; }
-    if (kind === 'class') {
-      if (next.prof) { place(next, 'professions', next.prof); }
-      if (next.half) { place(next, 'halves', next.half); }
-      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
-    } else if (next.cls) {
-      place(next, 'classes', next.cls);
-    }
-    var freed = placedTotal(before) - placedTotal(next);
-    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
   }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
@@ -1418,7 +1409,6 @@
     var next = result.state;
     if (kind === 'profession') { dropOldKnowledge(state, next); }
     spendPool(next,cost,'change:'+kind);
-    freeChangedPlacement(state, next, kind);
     if (kind === 'class') refundClassUnlocks(next);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
@@ -1547,12 +1537,9 @@
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
       return no('that is already the current profession and choice');
     }
-    var invalid = removePlaced(s);
-    if (invalid) { return no(invalid); }
     halvesOf(s.prof).forEach(function (key) { delete s.ranks[key]; delete s.work[key]; });
     s.prof = null; s.half = null; s.schools = []; s.spells = null;
     delete s.staffPoints; delete s.staffSpells; delete s.weave;
-    if (s.cls) { place(s, 'classes', s.cls); }
     var picked = pickProfession(s, prof, halfOrSchools);
     if (!picked.ok) { return picked; }
     // Each profession gets its canonical starting spell points once. Returning
@@ -1590,8 +1577,6 @@
       s.schools = sch;
       for (var j = 0; j < sch.length; j++) { s.ranks[sch[j]] = 'novice'; }
       s.spells = { points: LIMITS.mageStartSpells, known: [] };
-      place(s, 'professions', 'mage');
-      for (var k = 0; k < sch.length; k++) { place(s, 'schools', sch[k]); }
       return yes(s);
     }
 
@@ -1605,8 +1590,6 @@
     // An Enchanter starts with staff spell points the way a mage starts with
     // spell points (#1128).
     if (prof === 'enchanter') { s.staffPoints = LIMITS.enchanterStartStaff; }
-    place(s, 'professions', prof);
-    place(s, 'halves', half);
     return yes(s);
   }
 
@@ -1921,8 +1904,7 @@
   /*
     A RANK GAINED ANYWHERE IS HOURS A MAGE CAN COUNT.
 
-    The server sees no casting (see TUNING.study), so a mage's schools have
-    to climb on something else it does see. A rank gained in anything else
+    A mage's schools climb on what TUNING.study counts. A rank gained in anything else
     they hold, the class at the quarry or the other school, feeds every
     school they hold. One step only: what a raise feeds out never feeds
     again, so a chain of raises cannot run away from the thresholds.
@@ -1982,7 +1964,6 @@
     if (!isMaster) { return no('the third school comes with Master'); }
     s.schools.push(school);
     s.ranks[school] = 'novice';
-    place(s, 'schools', school);
     return yes(s);
   }
 
@@ -1992,9 +1973,8 @@
     ONE POINT IN, AND NOTHING EVER OUT. amount is read because the panel and
     the chat line both hand their words straight through, and '/spend might
     -1' used to spend a point INTO Might, the opposite of what was asked.
-    Anything but one point in is refused, which is also what stops a placed
-    point being moved: placed points are in tree, they count against the cap
-    like any other, and there is no door here that takes one back out.
+    Anything but one point in is refused; during creation the creation
+    points come back out through refundCreationPoints, and nothing else does.
   */
   /*
     WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
@@ -2018,14 +1998,13 @@
   /*
     THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
     order, its groups and skills, what a point gives and what the perk does in
-    the drawing's words, and for this character the points in each, the part
-    of them placed by a pick, and whether a point can go in and why not. The
+    the drawing's words, and for this character the points in each and whether a point can go in and why not. The
     menu draws this and keeps no table of its own, so a skill added here is
     on the page with nothing changed there.
 
       [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
          skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
-                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    cap: 5, perPoint: '+5% one-handed damage',
                     gives: { OneHandedMod: 5 },
                     perk: { key: 'riposte', name: 'Riposte', does: '...',
                             inGame: false, held: false },
@@ -2043,7 +2022,7 @@
           var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
           var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
           var why = skillShut(s, key);
-          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+          skills.push({ key: key, name: k.name, points: points,
             cap: LIMITS.skillCap, perPoint: words[0],
             gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
             perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
@@ -2063,7 +2042,7 @@
     var found = treeSkill(skill);
     if (!found) { return no('no such sub-skill'); }
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
-      return no('a point goes in one at a time, and a point already placed cannot be moved');
+      return no('a point goes in one at a time');
     }
     var shut = skillShut(s, skill);
     if (shut) { return no(shut); }
@@ -2076,7 +2055,7 @@
   }
 
   // Only the hall may call these. The grant is recorded once on the
-  // character, and a refund never touches points placed by a trade or class.
+  // character, and a refund gives back only what the creation points bought.
   function creationPoints(state) {
     if (state.creationPointsGranted) return state;
     var s = clone(state);
@@ -2092,16 +2071,6 @@
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
     if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
     var accounts=s.creationSpent||{};
-    if (!Number.isSafeInteger(s.creationLeft)) {
-      // Legacy in-progress creation had only the shared five-point grant.
-      var left=Math.min(5,Number(s.points)||0), budget=5-left;
-      accounts={};
-      Object.keys(s.tree||{}).forEach(function(key){
-        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
-        if (used) {accounts[key]=used; budget-=used;}
-      });
-      s.creationLeft=left;
-    }
     // The last bought first, so an unlock comes back before the one it stands on.
     var keys=skill==='all'?Object.keys(accounts).reverse():[skill], refunded=0;
     keys.forEach(function(key){
@@ -2117,12 +2086,11 @@
         return;
       }
       if (!treeSkill(key)) return;
-      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
-      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      var take=Math.min(available,Number(s.tree[key]||0),skill==='all'?Infinity:1);
       if (!take) return;
       s.tree[key]-=take; accounts[key]-=take; refunded+=take;
     });
-    if (!refunded) return no('there are no unplaced creation points to take back');
+    if (!refunded) return no('there are no creation points to take back');
     s.points+=refunded;
     s.creationLeft=(Number(s.creationLeft)||0)+refunded;
     s.creationSpent=accounts;
@@ -2256,9 +2224,17 @@
   }
 
   function pickSpell(state, name, holdsTome, member) {
-    var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    var shut = pickShut(state, spell, holdsTome, member);
+    if (shut) { return shut; }
+    var s = clone(state);
+    // Everybody in the world has a home; only somebody still being made has none.
+    return addToBook(s, spell, s.home ? 'a point' : 'start');
+  }
+  /** The refusal of a pick, or null when it stands. Reads the state and copies nothing, so a list of picks may ask it. */
+  function pickShut(state, spell, holdsTome, member) {
+    var s = state || fresh();
     // A tradition's spell is its members' (#8583): member is the list of
     // traditions whose faction book holds this character.
     if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
@@ -2304,8 +2280,35 @@
     if (spell.rank === 'master' && !holdsTome) {
       return no('a master spell needs its tome in the pack, master rank in that school, and a spell point');
     }
-    // Everybody in the world has a home; only somebody still being made has none.
-    return addToBook(s, spell, s.home ? 'a point' : 'start');
+    return null;
+  }
+
+  /*
+    ONE MAGE TEACHES ANOTHER A SPELL (#10541). The teacher knows it and holds
+    its school; the learner is a mage and passes every gate pickSpell asks,
+    the point it costs among them, so a lesson is never a way round one. A
+    Master spell still wants its tome, and somebody a Master mage took on
+    still learns from tomes, so neither is taught this way. pickSpell writes
+    the learner; the teacher's work is the caller's to count.
+  */
+  function teachSpell(teacher, learner, name, member) {
+    var spell = spellAt(name);
+    if (!spell) { return no('no such spell'); }
+    if (!teacher || teacher.prof !== 'mage' || !knowsSpell(teacher, spell.name)) { return no('you do not know ' + spell.name); }
+    if (schoolsOf(teacher).indexOf(spell.school) === -1) { return no(spell.school + ' is not one of your schools'); }
+    var r = pickSpell(learner, spell.name, false, member);
+    if (!r.ok) { return r; }
+    r.state.spellFrom[spell.name] = 'a mage';
+    r.spell = spell;
+    return r;
+  }
+  /** The names of the spells the teacher could teach this person now, in the teacher's own order. */
+  function teachable(teacher, learner, member) {
+    if (!teacher || !learner || teacher.prof !== 'mage' || learner.prof !== 'mage' || spellPoints(learner) <= 0) { return []; }
+    return ((teacher.spells && teacher.spells.known) || []).filter(function (name) {
+      var spell = spellAt(name);
+      return !!spell && schoolsOf(teacher).indexOf(spell.school) !== -1 && !pickShut(learner, spell, false, member);
+    });
   }
 
   /**
@@ -2529,6 +2532,11 @@
     return last ? last + LIMITS.semesterHours * 3600000 : 0;
   }
 
+  /** The spell points a study desk hands this character for a semester. */
+  function semesterGain(state) {
+    return state.prof === 'mage' ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+  }
+
   function hoursAndMinutes(ms) {
     var m = Math.max(1, Math.ceil((Number(ms) || 0) / 60000));
     var h = Math.floor(m / 60);
@@ -2539,7 +2547,7 @@
     return parts.join(' and ');
   }
 
-  function study(state, now, giver) {
+  function study(state, now, giver, extra) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
@@ -2555,7 +2563,8 @@
       return r;
     }
     if (!s.spells) { s.spells = { points: 0, known: [] }; }
-    var gain = mage ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+    // A lesson gives more than a desk (#10543).
+    var gain = semesterGain(s) + (Number(extra) || 0);
     s.spells.points = (Number(s.spells.points) || 0) + gain;
     s.studied = t;
     var out = yes(s);
@@ -2740,6 +2749,47 @@
     return addStaff(s, spell);
   }
 
+  /**
+    The engine's hitMods for this character (#9823): the points in Backstab,
+    Mounted and Dual wield, and the hit perks it holds, by TUNING.hitMods, over what everybody has.
+  */
+  function hitModsOf(state) {
+    var s = state || fresh();
+    var out = Object.assign({}, TUNING.hitMods.everybody);
+    var into = function (skill) { return (s.tree && own(s.tree, skill) && Number(s.tree[skill])) || 0; };
+    var stab = into('backstab'), ride = into('mounted'), both = into('dualwield');
+    if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    if (ride > 0) { out.mountedMult = 1 + TUNING.hitMods.mountedPerPoint * ride; }
+    if (both > 0) { out.dualWieldSpeedMult = 1 + TUNING.hitMods.dualwieldPerPoint * both; }
+    var held = perks(s);
+    for (var i = 0; i < held.length; i++) {
+      var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
+      if (!m || typeof m !== 'object') { continue; }
+      for (var k in m) { if (own(m, k)) { out[k] = m[k]; } }
+    }
+    return out;
+  }
+
+  /**
+    How many times its effect's own duration this character's summons last
+    (#9823): 1 and a twentieth a point in Conjuration, 1 for none.
+  */
+  function summonLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'conjuration') && Number(s.tree.conjuration)) || 0;
+    return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
+  }
+
+  /**
+    How many times its usual time this character's Alteration spells that
+    hold, hold (#9823): 1 and a twentieth a point in Alteration, 1 for none.
+  */
+  function spellLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'alteration') && Number(s.tree.alteration)) || 0;
+    return n > 0 ? 1 + TUNING.spellLengthPerPoint * n : 1;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -2789,20 +2839,20 @@
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
-    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
-    placedIn: placedIn, has: own,
-    pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
+    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies, cheaperOf: cheaperOf,
+    has: own,
+    pickSpell: pickSpell, teachSpell: teachSpell, teachable: teachable, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
     TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
     traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
-    study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
+    study: study, bookClean: bookClean, semesterOpens: semesterOpens, semesterGain: semesterGain, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,
     STAFF_HALF: STAFF_HALF, isEnchanter: isEnchanter, staffTaught: staffTaught,
     staffKnown: staffKnown, knowsStaff: knowsStaff, staffPoints: staffPoints,

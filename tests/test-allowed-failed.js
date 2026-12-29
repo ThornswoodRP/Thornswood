@@ -318,6 +318,24 @@ const RATE = 'rate limited by Discord';
       w7.file && same(sorted(w7.file.profiles), [101, 102, 103, 104, 105, 113]));
   yes('and says nothing about failed lookups', !w7.said.some((l) => /could not be checked/.test(l)));
 
+  // The factions each character's account is in (#8110), which the door's
+  // load() reads for faction bases, event rules and faction Legends. The
+  // refresh wrote allowed.json without them, so a few minutes after a start
+  // nobody was in any faction (#11002).
+  yes('the site sends the faction list to the door', allGood.body.factionProfiles !== undefined &&
+      typeof allGood.body.factionProfiles === 'object');
+  const withFactions = Object.assign({}, allGood.body, { factionProfiles: { Dawnguard: [101, 104], Companions: [102] } });
+  const w8 = refreshWith(before, withFactions);
+  yes('the door keeps the faction list when it writes the site\'s answer (#11002)',
+      w8.file && same(w8.file.factionProfiles, { Dawnguard: [101, 104], Companions: [102] }));
+  const hadFactions = Object.assign({}, before, { factionProfiles: { Dawnguard: [101, 104], 'Thieves Guild': [103] } });
+  const failedFactions = Object.assign({}, now.body, { factionProfiles: { Dawnguard: [101] } });
+  const w9 = refreshWith(hadFactions, failedFactions);
+  yes('a character that could not be checked keeps the factions it had (#11002)',
+      w9.file && same((w9.file.factionProfiles || {})['Thieves Guild'], [103]));
+  yes('and everybody checked takes the fresh factions: one who left Dawnguard is out of it',
+      w9.file && same((w9.file.factionProfiles || {}).Dawnguard, [101]));
+
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;

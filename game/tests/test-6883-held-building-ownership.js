@@ -35,11 +35,12 @@ function lift(src, start, end) {
   const body = lift(prop, '  function ownedBy(profileId) {', '\n  }');
   yes('server: ownedBy can be lifted out', !!body);
   if (body) {
-    const make = new Function('claims', 'holderOf', 'idOf', 'isPublicDungeon', body + '\nreturn ownedBy;');
+    const make = new Function('claims', 'holderOf', 'idOf', 'nobodysPlace', 'roomsBehind', 'cleared', body + '\nreturn ownedBy;');
     const claims = { 'a:T.esp': { by: 7 }, 'b:T.esp': { by: 8 }, 'c:T.esp': { by: 7 }, 'd:T.esp': { by: 7 } };
-    const ids = { 'a:T.esp': 0xa, 'b:T.esp': 0xb, 'c:T.esp': 0xc, 'd:T.esp': 0xd };
-    const ownedBy = make(claims, b => claims[b] || null, d => ids[d] || 0, d => d === 'd:T.esp');
-    yes('server: the holder\'s list names every building they hold', JSON.stringify(ownedBy(7)) === JSON.stringify(['a:T.esp', 'c:T.esp']));
+    const ids = { 'a:T.esp': 0xa, 'b:T.esp': 0xb, 'c:T.esp': 0xc, 'd:T.esp': 0xd, 'e:T.esp': 0xe };
+    const ownedBy = make(claims, b => claims[b] || null, d => ids[d] || 0, d => d === 'd:T.esp' ? 'open to visitors' : '', b => b === 'c:T.esp' ? ['e:T.esp', 'f:T.esp'] : [],
+      () => require('../../tests/no-claim-rules'));
+    yes('server: the holder\'s list names every building they hold, and the rooms behind one (#10371)', JSON.stringify(ownedBy(7)) === JSON.stringify(['a:T.esp', 'c:T.esp', 'e:T.esp']));
     yes('server: nobody else\'s list names a building they do not hold', JSON.stringify(ownedBy(9)) === '[]' && JSON.stringify(ownedBy(8)) === JSON.stringify(['b:T.esp']));
     yes('server: a character with no profile holds nothing', JSON.stringify(ownedBy(0)) === '[]');
     yes('server: an old public dungeon claim is not held', !ownedBy(7).includes('d:T.esp'));

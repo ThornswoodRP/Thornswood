@@ -167,9 +167,30 @@ namespace Thornswood.Tests
             catch (TargetInvocationException e) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
             w.Width = width;
             w.Height = height;
+            PlantDrives(w);
             w.Show();
             Settle(w);
             return w;
+        }
+
+        /// <summary>
+        /// The same three drives in every window: Skyrim's, one without it and
+        /// a network one. The window lists this machine's own drives, and those
+        /// change while this runs: test-engine-drive-letter.ps1 beside it on
+        /// the gate gives a folder a drive letter and takes it off again, so
+        /// the window at 225% had one drive's three texts more than the one at
+        /// 100% it was held against (#10122).
+        /// </summary>
+        static void PlantDrives(Window w)
+        {
+            ((Panel)Field(w, "driveRow")).Children.Clear();
+            ((System.Collections.IList)Field(w, "driveButtons")).Clear();
+            winType.GetField("skyrimDrive", Any).SetValue(w, "C:\\");
+            foreach (var (drive, free) in new (string, long)[] { ("C:\\", 412L << 30), ("E:\\", 88L << 30), ("Z:\\", -1L) })
+                winType.GetMethod("AddDrive", Any).Invoke(w, new object[] { drive, free });
+            winType.GetMethod("SetRoot", Any).Invoke(w, new object[] { @"C:\Thornswood" });
+            int cards = ((Panel)Field(w, "driveRow")).Children.Count;
+            if (cards != 3) throw new InvalidOperationException("the window shows " + cards + " drives, not the 3 planted");
         }
 
         static void Settle(Window w)

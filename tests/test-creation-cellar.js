@@ -116,12 +116,26 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
     __thornswoodCharacter: { beginCreation(actor) { opened.push(actor); } },
     log() {}
   });
-  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'doorTownOf', 'activateInHall']) {
-    const match = chargen.match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
+  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'doorTownOf', 'heldTown', 'activateInHall']) {
+    // heldTown stands beside the wake, which asks it too (#10494).
+    const match = (name === 'heldTown' ? read('game/gamemode/respawn-resolution.ts') : chargen).match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
     if (!match) throw new Error(`${name} is not in the creation module`);
     vm.runInContext(match[0], env);
   }
   return { env, places, opened, state: () => properties.get('thornswoodChargen') };
+}
+
+// A held city's door stays shut while its world event is on (#9722).
+{
+  const h = room();
+  vm.runInContext("var said = []; function say(actor, text) { said.push(text); }\n" +
+    "globalThis.__thornswoodWorldEvents = { heldBy: function (town) { return town === 'whiterun' ? 'Whiterun held by its court' : null; } };", h.env);
+  h.env.setHallDoorWalk(1, true);
+  ok('a held city\'s door says it is shut and chooses nothing',
+    h.env.activateInHall(100, 1, 'base0') === true && h.env.doorTownOf(1) === '' && h.opened.length === 0 &&
+    /This door is shut: Whiterun held by its court/.test(h.env.said.join('\n')));
+  ok('the next door, not held, still chooses its hold',
+    h.env.activateInHall(101, 1, 'base1') === true && h.env.doorTownOf(1) === townKeys[1]);
 }
 
 const r = room();
@@ -167,22 +181,22 @@ ok('a door whose base is not a DOOR record is said in the log, and its press sti
   const doors = (walking, town, choice) => m.feed(Object.assign({}, who, { hallDoors: { walking: walking, town: town, choice: choice } }));
   m.feed(who);
   m.win.thornswoodCreation.open();
-  const c = m.creation(), asked = () => !!c.host().querySelector('.over');
+  const c = m.creation(), asked = () => !!c.host().querySelector('.menu-leave');
   c.go('Review');
-  c.foot.press('Go to the doors');
+  c.foot.press('Go to the Doors');
   ok('Go to the doors asks the server for the walk', m.told.pop() === 'thornswood-front skills:pick halldoor walk');
   m.told.length = 0;
   doors(true, '', 0);
   ok('walking puts the panel down and tells the front', !c.up() && m.told.join() === 'thornswood-front skills:closed');
   doors(false, 'whiterun', 1);
   ok('a door press brings the panel back on Review with its question, and sends nothing by itself',
-    c.up() && c.at() === 'Review' && asked() && /Whiterun/.test(c.host().querySelector('.over').textContent) && m.told.join().indexOf('pick') < 0);
+    c.up() && c.at() === 'Review' && asked() && /Whiterun/.test(c.host().querySelector('.menu-leave').textContent) && m.told.join().indexOf('pick') < 0);
   c.press('Back', c.buttons().filter((b) => b === 'Back').length - 1);
   c.go('Class');
   doors(false, 'whiterun', 1);
   ok('the same view drawn again does nothing twice', c.at() === 'Class' && !asked());
   c.go('Review'); c.foot.press('Confirm'); m.told.length = 0;
-  c.host().querySelector('.over').querySelectorAll('button').pop().click();
+  c.host().querySelector('.menu-leave').querySelectorAll('button').pop().click();
   ok('and what Confirm sends is the door\'s hold', m.told.join() === 'thornswood-front skills:pick town whiterun');
   ok('no step chooses where to start: the doors are the only way', c.steps().every((step) => !/start|home|location/i.test(step)));
 }

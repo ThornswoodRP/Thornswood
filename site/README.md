@@ -23,8 +23,9 @@ cannot be disambiguated after the fact; its original text remains intact.
 
 Discord errors are read by their JSON code. Unknown Member (10007) can prove
 that an account is absent, and Unknown Ban (10026) can prove it is not banned.
-Other 404s remain failed lookups. A complete member list can also prove
-absence; a page of 1000 members cannot. These checks keep linked character
+Other 404s remain failed lookups. The member list is read 1000 at a time
+until a page comes back short, and only that whole list can also prove
+absence; a list with a page that failed is no list. These checks keep linked character
 ownership intact when Discord cannot be read.
 
 These are what ask it for something other than a page, and each of them stops
@@ -40,6 +41,14 @@ their original stores. The log records a committed file deletion even if a
 later metadata save fails. A successful retry that only removes the file's
 listing has its own action. A refused write or unchanged retry adds no
 success record.
+
+A row in the hub's Inbox is `new`, `taken` (somebody in the game has it) or
+`closed`, which the hub shows on its Done tab (#10140). Staff press Done, or
+the row is done by itself when what it follows closes: a ticket's Discord
+thread (`thread`) or a problem's issue on the board (`issue`). It moves only
+when that opens or closes, so a row staff put back stays new. Not doing
+deletes the row. A line about the Member role is a record and is closed from
+the start.
 
 | Route | Method | Asked by |
 | --- | --- | --- |
@@ -65,6 +74,7 @@ success record.
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
 | `/api/support/launcher` | POST | nothing in the repo asks it now. The launcher and installer will send an explicit, reviewed diagnostic with a signed Discord session or Authorization Ticket header; accepts `consent`, `subject` and `details`, returns the private saved ticket id |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
+| `/api/inbox/follow` | POST | the Discord bot, with its key in the same header, to say which inbox rows' tickets or issues opened or closed: `{changes:[{id,open,thread?,issue?}]}`, 500 at most (`bot\bot_inbox.py`, #10140) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
 | `/api/play/who` | POST | nothing in the repo asks it now. It says who a ticket belongs to and writes nothing, which makes it the one to try by hand |
@@ -85,6 +95,28 @@ and the Downloads page says the installer is not published yet. The old installe
 exe and payload zip, which `Publish-Installer` left in the folder, are never
 served or listed, whatever `files.json` still says. `/api/payload`, which the
 old setup program asked for its zip, is gone with it.
+
+The Downloads page and `/api/public` use the collection revision in the
+signed manifest of the last successful Main deployment. The site reads
+`records/collection-plugins.json` at the commit named in that manifest
+to find the matching Nexus collection. If the record is unavailable or
+the revisions disagree, the installer remains available and the page
+omits the collection link. An older installer can serve a newer Main
+build. Its version and the news cache never choose the collection.
+News shows the installer version and starts the notes at the deployed
+Main build. A server update can change those notes even when people
+can keep the installer they have.
+
+On Credits, each installer's build tag selects its own manifest. At
+that commit the site checks the client build record against the full
+SkyMP pin before linking to source. It leaves the row without a hash
+while either record is unavailable. Server commits still come from
+`data/deployed-build.json`.
+
+The live server supplies the seat count. If it omits the limit, the
+site uses Main's people and staff seats in `records/most-online.json`.
+The site package carries the file in `data/site`, outside the public
+folder. This fallback can precede a change to the live limit.
 
 Every request that is not a GET has to come from this site (#1367). A
 browser names the page that sent it in `Origin`, or in `Referer` when an old
@@ -224,10 +256,16 @@ site only when one of them changed, and `-Site` also sends the public pages. A
 plain deploy never overwrites a
 document somebody has typed into on the site; `-Docs` and
 `-SeedDocs` do, after a `.bak` of each. The
-public Known Issues page (`/known`) and the roadmap (`/roadmap`) are not
-boards: the bot writes both from the issue board into `data\from-bot\lists.json`,
-which the site makes and reads (#3140; bot/README.md, "The site's known
-issues and roadmap"). `-Password` asks for the new member
+public Known Issues page (`/known`) is not a board: the bot writes it from
+the issue board into `data\from-bot\lists.json`, which the site makes and
+reads (#3140; bot/README.md, "The site's known issues"). The roadmap
+(`/roadmap`) is the team's own list (#10150): what is worked on now and what
+comes later, in the order it is planned. It is written in
+`data\site\roadmap.md`, a numbered list under each heading with the name in
+bold, the kind of work it is in italics and a few words about it, and an admin changes it at once on the
+hub's Roadmap page, which keeps its list in `data\roadmap.json`. The page
+shows whichever was changed last (`lib\roadmap.js`), so a change to the file
+starts from the list on the page, `md` in `/api/page/roadmap`. `-Password` asks for the new member
 password without showing it, never typed on the command line, where the
 shell's history would keep it. `-Password` reads the `config.json`
 on the VPS, changes the member password in it and keeps every other setting.
@@ -363,6 +401,6 @@ the empty queue and reports files.
 
 The keyed Dev-only `POST /dev/api/staff/game/role-policy-copy` accepts `{byProfileId, revision}` from an eligible, freshly checked Council character. The request freezes the current Dev override set and Main revision for two minutes. The ordinary authenticated Main `/api/live` heartbeat carries `policyCopy` (`id`, `byId`, `sourceRevision`, `expectedRevision`, `overrides`, `expiresAt`), and Main independently checks Council membership, revision and expiry before applying. A `policyCopyDone` receipt (`id`, `ok`, `revision`, `why`) is accepted as successful only alongside a matching authoritative Main policy snapshot. Dev can check its receipt by sending `{byProfileId, id}` to the same keyed route. Bounded receipts are held on the server, and no public route or automatic promotion copies policy.
 
-The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
+The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback/staff/theft (every kind the log keeps, LEDGER_KINDS in lib/ledger.js) or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
 
 The realm-authenticated game announcements POST accepts the current staff profile, an immutable request id, and queue, status, cancel or list actions. Main requests target the announcements channel and Dev requests target staff updates. Only an eligible staff account with current world permission may act. Send now queues delivery, and future requests can be cancelled before their due time. The bot's confirmed receipt supplies the sent status.

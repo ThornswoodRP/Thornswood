@@ -14,6 +14,16 @@ into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
 
+## Contents
+
+- [Swimming](#swimming)
+- [Riding](#riding)
+- [What one point is worth](#what-one-point-is-worth)
+- [Combat, Magic and Stealth](#combat-magic-and-stealth)
+- [Where the points come from](#where-the-points-come-from)
+- [Changing a class or a profession](#changing-a-class-or-a-profession)
+- [Where this is](#where-this-is)
+
 ## Swimming
 
 Swim in heavy armour costs one skill point. Untrained characters take off
@@ -23,16 +33,15 @@ Heavy pieces can be equipped again on shore. Wading and dry interiors do not
 require training. The trained character may keep heavy armour worn in deep
 water and the skill stays with their character.
 
-## Mounted travel testing
+## Riding
 
-The paid riding and saddle skills stay unavailable until mounted travel has
-been checked in the game. Dev servers can temporarily test the underlying
-native behavior with `thornswoodMountedTestCharacters` in their server
-settings. The default is empty. Each row requires an exact character
-`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
-Those permissions are specific to the named Dev character, are rechecked as
-character state is refreshed, and spend no points or grant a permanent skill.
-Main ignores this setting. Removing the row ends the test permission.
+Ride a horse (1 point) and Fight from the saddle (2 points, after Ride a
+horse) are on the Unlocks tab of the Skill tree, at character creation and
+in the Esc menu, on every server. The engine seats a rider only when they
+hold Ride a horse, and lets them swing or shoot from the saddle only with
+Fight from the saddle. No setting turns them off (Patrick, 23 Dec 2026:
+they were offered on Dev only, behind a setting and a test list of named
+characters, and both are gone).
 
 ## What one point is worth
 
@@ -40,7 +49,7 @@ Main ignores this setting. Removing the row ends the test permission.
 | --- | --- | --- |
 | Vitality | +10 health | Cheat Death. Once a day, the blow that would kill you leaves you at 1 health |
 | Fortitude | +10% health recovery | Troll's Blood. During a fight, health returns at 2 a second |
-| Might | +0.05 melee damage | Devastating Blow. A power attack deals 25% more |
+| Might | +5% melee damage | Devastating Blow. A power attack deals 25% more |
 | Resilience | +10 armour | Unshakeable. Nothing staggers you while you block |
 | Toughness | +10 poison resistance and +10 disease resistance | Purified Blood. Disease does not take. Poison deals 25% |
 | Capacity | +10 magicka | Archmage's Vessel. Drop below a tenth of magicka and it returns to half, once a day |
@@ -48,7 +57,7 @@ Main ignores this setting. Removing the row ends the test permission.
 | Potency | +5 spell power, in the schools you hold | Overcharge. One spell in five deals double, or holds twice as long |
 | Ward | +5 magic resistance | Spellbreaker. 20% of the magicka in a spell that hits you is added to yours |
 | Efficiency | -3 spell cost, in the schools you hold | Font of Magic. Once a day, 15 seconds where a spell costs nothing |
-| Endurance | +10 stamina | Tireless. A sprint, a power attack and a shield bash cost half stamina |
+| Endurance | +10 stamina | Tireless. A sprint, a swing, a power attack and a shield bash cost half stamina |
 | Vigor | +10% stamina recovery | Second Wind. When stamina hits 0 it fills, once every 5 minutes |
 | Agility | +2 speed | Windwalker. +4 speed, and a fall deals no damage |
 | Burden | +15 carry weight | Pack Mule. Being overloaded does not slow you |
@@ -119,53 +128,63 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. Thirteen take points now. Dual wield, Mounted,
-Alteration, Conjuration and Backstab take none yet and say why: what their
-point gives is a value the game does not set yet (attack speed with two
-weapons, a spell's length, sneak attack damage), and Mounted waits for
-fighting from the saddle. The eighteen perks are on the page and marked as
-not in the game yet; a filled skill does not count its perk held until it
-is. #9823 tracks both.
+draws, with its words, and every one takes points now. A point in
+Backstab is a tenth more on every sneak attack, one in Mounted a twentieth
+more on every weapon blow from the saddle, and the server counts both in the
+hits it works out. A point in Conjuration makes a summon last a twentieth
+longer, which the server sets, since it makes every summon and sends it away
+when its time is up. A point in Alteration makes an Alteration spell that
+holds (one cast and let go, with an effect that lasts a time) hold a
+twentieth longer: your own game gives its effects the longer time, and the
+server tells everybody else's the same. All eighteen perks are in the game.
+
+| Perk | Exactly what it does |
+| --- | --- |
+| Riposte | The next hit within two seconds of a blocked one deals 30% more |
+| Cleave | A power attack with a two-handed weapon that lands also hits everybody else within its reach, up to a quarter turn to either side of where you face |
+| Deadeye | A shot from a fully drawn bow, or from a crossbow, deals 25% more |
+| Flurry | With a one-handed weapon in each hand, every fourth ordinary swing takes no stamina |
+| Shield Wall | Blocking stops arrows and bolts entirely |
+| Fleet Foot | In a light cuirass and no heavy piece, the weight of what you wear takes no speed. Clothing does not count |
+| Juggernaut | In a heavy cuirass and no light piece, 10% less damage taken |
+| Iron Fist | Every power attack with bare hands staggers, not one in three. A block still stops that, and so does anything too big to stagger |
+| Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
+| Overload | One hit in five from a fire, frost or shock spell staggers whoever it hits. A spell you hold on somebody, like Flames, counts once a second. A ward that stops the spell stops this too, and so does anything too big to stagger (Patrick, 22 December 2026) |
+| Mender | When a spell of yours heals somebody else, you get back a quarter of the health it gave them |
+| Stoneskin | An armour spell adds 20 more armour, on yourself or on somebody else. It is part of the spell, so with no armour on it [counts three times](magic.md#armour-spells) |
+| Binder | You can have two conjured creatures out at once. Calling a third sends the older one away |
+| Quiet Casting | Your spells make no sound while you ready, hold or cast them, for you and everybody near. What flies from your hand is still heard in the air and where it lands |
+| Light Step | No enemy hears you while you crouch; it has to see you |
+| Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
+| Light Fingers | The window you pickpocket somebody in also shows the rings and necklaces they are wearing, and you can take one. Not a circlet, not a Daedric ring, and not off somebody who is down |
+| Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
+
+A point in Dual wield is both hands swinging a twentieth faster while each
+holds a one-handed weapon. Your own game swings them, by the values
+`WeaponSpeedMult` and `LeftWeaponSpeedMult`, and the server allows blows at
+that pace.
 
 ## Where the points come from
 
-Choosing places points. They cannot be moved.
+Everybody starts with the same 5 points, placed on the Skill tree step
+of character creation (Patrick, 17 December 2026: "make it so you start
+with 5 points that you can choose", and again on 23 December 2026). A
+class, a profession, a half or a school places none. The 5 go into any
+skill that takes points, or into an unlock on the Unlocks tab beside the
+branches, which costs from the same 5. Until you arrive in a town, every
+one of them can be taken back, one at a time or all at once. More come
+from ranks once you are in the world.
 
-| Pick | Points placed |
-| --- | --- |
-| Hunter | Precision 1 |
-| Fisher | Vigor 1 |
-| Gatherer | Burden 1 |
-| Miner | Might 1 |
-| Farmer | Endurance 1 |
-| Woodcutter | Vitality 1 |
-| Warrior | Vitality 1, Might 1 |
-| Mage | Capacity 1, Clarity 1 |
-| Alchemist | Toughness 1, Clarity 1 |
-| Cook | Fortitude 1, Endurance 1 |
-| Smith | Might 1, Burden 1 |
-| Enchanter | Capacity 1, Ward 1 |
-| Tailor | Agility 1, Efficiency 1 |
-| Carpenter | Endurance 1, Burden 1 |
-| Bulwark | Resilience 1 |
-| Berserker | Might 1 |
-| Blightbrewer | Potency 1 |
-| Physicker | Clarity 1 |
-| Hearthcook | Vitality 1 |
-| Confectioner | Fortitude 1 |
-| Platewright | Resilience 1 |
-| Edgewright | Precision 1 |
-| Bladebinder | Potency 1 |
-| Wardweaver | Ward 1 |
-| Liverywright | Efficiency 1 |
-| Haberdasher | Agility 1 |
-| Woodwright | Precision 1 |
-| Joiner | Toughness 1 |
-| Each mage school | 1 in that school's placed sub-skill: Destruction potency, Restoration clarity, Alteration ward, Conjuration capacity, Illusion efficiency |
-
-A class places 1, a profession 2, a half 1. A mage also places 1 per
-school they took. Nobody starts with more than a handful, and no
-sub-skill starts near the cap of 5.
+Characters made before 23 December 2026 had points placed by their pick,
+and those on Main never had the 5. Once, at the first server start with
+this change, every saved character, offline ones too, loses the points its
+pick placed and is given the 5 if it never had them; what was bought or
+earned stays. A skill that was full drops below 5 when one of its points
+was placed, and its perk waits until it is filled again. Each changed
+character finds a notice in the Inbox of the Esc menu, which stays until it
+is marked read, and a line in the corner at login points to it (Patrick, 23
+December 2026, answer B). This runs once and goes in the release after Main
+has run it.
 
 ## Changing a class or a profession
 
@@ -175,14 +194,10 @@ first change of each is free. Every later one costs skill points: 5, then 10, th
 be made at any time once the character is made.
 
 A change starts the new class or profession at novice with its work at
-0, and the old one's ranks and work go. The tree stays. The points the
-old pick placed come off the tree and come back as free points to
-spend anywhere, and the new pick places none of its own (Patrick,
-20 December 2026, answer A on q-prof-change-points-2). A Miner who
-becomes a Hunter gets the Miner's 1 in Might back as a free point, not
-1 in Precision. Points spent from ranks and from the creation points
-stay where they are, so a change is also a way to earn more points:
-the new ladder hands a point at every rank again.
+0, and the old one's ranks and work go. The tree stays: no pick places
+points, so nothing on it moves, and the points spent from ranks and from
+the creation points stay where they are. A change is also a way to earn
+more points: the new ladder hands a point at every rank again.
 
 Keeping the profession and swapping its half (a Blightbrewer becoming a
 Physicker) is a profession change, and costs the same (Patrick, 16
@@ -226,8 +241,9 @@ kill of something that is not a person, and nothing else.
 
 ## Where this is
 
-The fifteen sub-skills, the cap of 5, the per-point numbers, the placed
-points and the free point per rank are in the server and in the Esc menu.
+The fifteen sub-skills, the cap of 5, the per-point numbers, the 5
+creation points and the free point per rank are in the server and in the
+Esc menu.
 
 A perk is ticked here when it fires. Each time the server fires one, it
 writes `perks: <name> fired` to its log, so a tester can see it happen. Troll's Blood and Leyline Attunement write one line a fight
@@ -247,16 +263,22 @@ Skyrim.esm that nothing in the load order changes:
 | Perk | Game setting | The game's own | Held at |
 | --- | --- | --- | --- |
 | Windwalker, the fall | `fJumpFallHeightMult` | 0.1 | 0, so a fall comes to nothing |
+| Fleet Foot | `fMoveEncumEffect` and `fMoveEncumEffectNoWeapon` | what worn weight takes, with a weapon out and without | 0, so it takes nothing |
+| Locksmith | `fSweetSpotHard` and `fPartialPickHard` | 3.75 and 10 | an Advanced lock's, 7.5 and 14 |
 | Tireless, a sprint | `fSprintStaminaDrainMult` | 7 | half |
 | Tireless, a power attack | `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` | 20 and 1 | half of each |
+| Tireless, a plain swing | none, the front plugin takes it | 3 to 8 by the weapon | half |
 | Tireless, a shield bash | `fStaminaBashBase` and `fStaminaPowerBashBase` | 35 and 55 | half of each |
 
 The fall's settings are your own character's: everybody else's are the same
-names ending in NPC, so nobody else's fall changes. Tireless's have no
-second set, so an NPC your machine runs pays half for a sprint, a power
+names ending in NPC, so nobody else's fall changes. Fleet Foot's have no
+second set, so an NPC your machine moves is not slowed by its armour either.
+Tireless's have none, so an NPC your machine runs pays half for a sprint, a power
 attack and a bash too, which Patrick kept (12 Oct). Running costs nothing
-in this game and neither does a plain swing; a sprint, a power attack and
-a shield bash are what cost stamina. A bash counts as a swing for Tireless
+in this game. A plain swing takes 3 stamina with fists or a dagger, 4 with a
+sword, 5 with a war axe or a mace, 6 with a greatsword and 8 with a
+battleaxe or a warhammer, and one that begins with less than it takes does
+half (Patrick, 27 Dec 2026, #9823). A bow takes none. A bash counts as a swing for Tireless
 (Patrick, 12 Oct: one rule for every attack).
 
 Nothing here is a command. Font of Magic, the one perk a person starts,
@@ -285,8 +307,8 @@ not left on you (issue #1642).
 | Overcharge | Yes, both halves, each counted on its own. Every fifth spell of yours that takes health takes double, counted on the server by the cast and not by the hit: a stream like Flames counts once however long it is held, a spell with an area counts once however many it catches, and every hit of the fifth is double. Every fifth spell of yours that holds (one you cast and let go, with an effect that lasts a time and none that takes health, like Oakflesh, Candlelight or Fear) holds twice as long. Its effects run on the machine of whoever they land on, so the engine fork counts the cast on your own machine and the server, counting the same casts, tells everybody else's machine to hold it twice as long too | |
 | Spellbreaker | Yes. A spell you hold up, like Flames, counts once a second | |
 | Font of Magic | Yes, from the Use button in the Esc menu. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
-| Tireless | Yes, on your own machine: a sprint, a power attack and a shield bash cost half | |
+| Tireless | Yes, on your own machine: a sprint, a swing, a power attack and a shield bash cost half | |
 | Second Wind | Yes | |
 | Windwalker | Yes. The speed from the server, the fall on your own machine | |
 | Pack Mule | Yes, on your own machine. Being overloaded makes the game walk you there, and no game setting changes that, so the engine fork's client keeps a list of characters the game does not hold to their carry weight, and the front plugin puts yours on it while Pack Mule is held. You run and sprint whatever you carry, and everybody else sees you run. The inventory still shows your real carry weight | |
-| Lethal Aim | Yes. An arrow or a bolt is worked out again against half the armour, by the same sum the server uses for every blow | |
+| Lethal Aim | Yes. The server works an arrow or a bolt out against half the armour | |

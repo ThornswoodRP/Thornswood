@@ -158,10 +158,12 @@ try {
         'scripts/deploy/StopAndMove.ps1'      = 'the stop and wait its callers use, after they have held'
         'scripts/deploy/Install-Runner.ps1'   = 'the build runners, which the watchdog never starts'
         'scripts/dev/Trace-Gate-Box.ps1'      = 'a trace that reads the gate and stops nothing of it'
+        'scripts/vps/gate/GateBroker.ps1'     = 'stops only the limited run''s scheduled task (Thornswood Limited Build) that a content tool it ended had started, which the watchdog does not watch; it names the gate''s own task only in its help (#9130)'
         'scripts/vps/vps-harden.ps1'          = 'services of Windows, not a server'
         'scripts/vps/vps-openssh.ps1'         = 'sshd, which the watchdog does not watch'
         'scripts/vps/BotService.cs'           = 'the bot''s own service program'
         'scripts/vps/Remote.ps1'              = 'runs what it is given; its help names a Windows service as an example'
+        'scripts/deploy/Install-SignalProxy.ps1' = 'stops only the signaling proxy''s own task (Thornswood Dev Signal), which the watchdog does not watch (#10224)'
         'scripts/deploy/Install-DeployAgent.ps1' = 'stops only the deploy agent''s own service, which the watchdog does not watch; it names the site''s task and the bot''s service only to see whether they are set up (the agent holds them itself when it swaps, App.cs)'
     }
     # Not the scripts' own harnesses in scripts\tests (#5341), which name what they look for.

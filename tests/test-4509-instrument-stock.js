@@ -7,8 +7,10 @@
 //
 // The builders are already on main: Thornswood-Content.esp gets three
 // woodworking recipes for Skyrim's own instruments, and Thornswood-Last.esp
-// hides PlayFluteLuteDrum.esp's 1838, 2de4 and 2de5, which turned those
-// instruments into the weapon forms. This harness holds the tables the box
+// hid PlayFluteLuteDrum.esp's 1838, 2de4 and 2de5, which turned those
+// instruments into the weapon forms, until revision 7 took the plugin out
+// (#9569): the policy names none of them now, and a box build made before
+// that still holds them for nobody. This harness holds the tables the box
 // builds from them, the ones the server reads, to that outcome:
 //
 //   R  game/gamemode-tables/RECIPES_BY_ID.json: no profession's recipe makes
@@ -33,6 +35,7 @@ function yes(what, cond) {
 
 const WEAPON = /^(d62|1d9b|287f):PlayFluteLuteDrum\.esp$/i;
 const { recipes } = require('../game/data/last-plugin-policy.json').recipesHidden;
+const instrumentRecipes = recipes.filter(row => row.recipe.endsWith(':PlayFluteLuteDrum.esp'));
 const OWN = [
   { name: 'Flute', out: 'daba7:Skyrim.esm' },
   { name: 'Lute', out: 'dabab:Skyrim.esm' },
@@ -63,8 +66,9 @@ if (book) {
   const makesWeapon = Object.keys(book).filter(k => WEAPON.test(String(book[k] && book[k].out || '')) && !(book[k] && book[k].nobody));
   yes('R1 no profession\'s recipe makes a weapon form of the flute, lute or drum' +
       (makesWeapon.length ? ' (' + makesWeapon.join(', ') + ')' : ''), makesWeapon.length === 0);
-  yes('R2 the server refuses each hidden weapon recipe',
-      recipes.every(({ recipe }) => WEAPON.test(book[recipe]?.out || '') && Boolean(book[recipe]?.nobody)));
+  const fromPlugin = Object.keys(book).filter(k => /:PlayFluteLuteDrum\.esp$/i.test(k));
+  yes('R2 the policy hides no PlayFluteLuteDrum.esp recipe, and the server refuses any one the box build still has',
+      instrumentRecipes.length === 0 && fromPlugin.every(k => Boolean(book[k]?.nobody)));
   OWN.forEach(function (x) {
     const recipe = Object.values(book).find(row => row.out === x.out && !row.nobody);
     yes('R3 a Woodwright recipe makes the plain ' + x.name, recipe?.half === 'Woodwright');

@@ -2,31 +2,31 @@
 Build-SiteImages.py
 
 Builds the pictures the public pages show at the sizes they are shown at,
-from the full size art beside them in site/public (#3218).
+from the full size art in site/public and launcher/art (#3218).
 
     python scripts/dev/Build-SiteImages.py           writes them into site/public
     python scripts/dev/Build-SiteImages.py --check   writes nothing, exits 1 when
                                                      one is missing or stale
 
 A Lighthouse run of thornswood.net on 21 Oct 2026 measured what the pages
-sent against what they drew. logo.png, 192 by 192 and 88 KiB, is drawn in
-the header at 28 pixels. banner.jpg, 1600 by 900 and 326 KiB, was the video's
-poster, a JPEG at full size for every screen, even a phone 400 pixels across.
+sent against what they drew: logo.png, 192 by 192, is drawn in the header at
+28 pixels (44 now, and the copies follow it), and a banner at full size went
+to every screen, even a phone 400 pixels across.
 
 So these are made from them, as WebP, which every browser the site supports
 reads:
 
-    logo-28.webp, logo-56.webp, logo-84.webp    the header emblem at one, two
+    logo-44.webp, logo-88.webp, logo-132.webp   the header emblem at one, two
                                                 and three device pixels to
                                                 a CSS pixel (srcset ... 1x 2x 3x)
-    banner-800.webp, banner-1200.webp,          the still under the hero video
-    banner-1600.webp                            (srcset ... 800w 1200w 1600w)
+    banner-trees-800.webp, -1500.webp           over the front page
+    banner-you-800.webp, -1500.webp             over the front page's Apply line
+    banner-portraits-800.webp, -1500.webp       over The World page
 
-The banner is quality 70: side by side with the JPEG at full size nothing
-differs that the eye finds, and the hero lays a scrim and grain over it.
-
-logo.png and banner.jpg stay: the structured data and Publish-Discord.ps1 name
-logo.png by its address, and Go.ps1 copies banner.jpg into the game's menu.
+The banners are the artist's own, in launcher/art (#10483); 1500 pixels is as
+wide as they are drawn. logo.png and banner.jpg stay: the structured data and
+Publish-Discord.ps1 name logo.png by its address, and Go.ps1 copies banner.jpg
+into the game's menu. Build-Logo.py makes both of those.
 
 The output is the same bytes for the same input (Pillow, no timestamps in
 WebP), so --check can say whether a picture in the repository was built from
@@ -42,15 +42,19 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.normpath(os.path.join(HERE, '..', '..', 'site', 'public'))
+ART = '../../launcher/art/'          # from site/public
 
 # (output, source, width, height, quality)
 BUILDS = [
-    ('logo-28.webp', 'logo.png', 28, 28, 90),
-    ('logo-56.webp', 'logo.png', 56, 56, 90),
-    ('logo-84.webp', 'logo.png', 84, 84, 90),
-    ('banner-800.webp', 'banner.jpg', 800, 450, 70),
-    ('banner-1200.webp', 'banner.jpg', 1200, 675, 70),
-    ('banner-1600.webp', 'banner.jpg', 1600, 900, 70),
+    ('logo-44.webp', 'logo.png', 44, 44, 90),
+    ('logo-88.webp', 'logo.png', 88, 88, 90),
+    ('logo-132.webp', 'logo.png', 132, 132, 90),
+    ('banner-trees-800.webp', ART + 'banner-trees.jpg', 800, 267, 75),
+    ('banner-trees-1500.webp', ART + 'banner-trees.jpg', 1500, 500, 75),
+    ('banner-you-800.webp', ART + 'banner-you.jpg', 800, 267, 80),
+    ('banner-you-1500.webp', ART + 'banner-you.jpg', 1500, 500, 80),
+    ('banner-portraits-800.webp', ART + 'banner-portraits.jpg', 800, 267, 80),
+    ('banner-portraits-1500.webp', ART + 'banner-portraits.jpg', 1500, 500, 80),
 ]
 
 

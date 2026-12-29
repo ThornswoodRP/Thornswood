@@ -332,7 +332,19 @@ elif mode == 'spam':
         i += 1
         if i % 50 == 0:
             time.sleep(0.02)
-    note('spam-done.txt', i)
+    if read('hold-tail.txt'):
+        # Put the last burst beyond the old half-second wait (#10939).
+        note('burst.txt', i)
+        time.sleep(0.7)
+        for _ in range(220):
+            sys.stdout.write('[thornswood-bot] line %06d %s\n' % (i, 'x' * 80))
+            i += 1
+        sys.stdout.flush()
+        note('tail.tmp', i)
+        os.replace(os.path.join(root, 'tail.tmp'), os.path.join(root, 'spam-done.txt'))
+        time.sleep(120)
+        sys.exit(0)
+    print('[thornswood-bot] end of burst', flush=True)
     while True:
         sys.stdout.write('[thornswood-bot] line %06d tick\n' % i)
         sys.stdout.flush()
@@ -400,7 +412,11 @@ function Log([string]$root) { return (ReadShared (Join-Path $root 'data\bot.log'
 # number alone may be another harness's process by now (#8140).
 function Alive([string]$pidFile) {
     if (-not (Test-Path -LiteralPath $pidFile)) { return $false }
-    $id = [int]((Get-Content -LiteralPath $pidFile -Raw).Trim())
+    # Python makes the file first and writes the number into it when it closes
+    # it, so a file with no number in it names nobody yet.
+    $said = [string](Get-Content -LiteralPath $pidFile -Raw)
+    if ($said -notmatch '^\s*\d+\s*$') { return $false }
+    $id = [int]$said.Trim()
     $q = Get-Process -Id $id -EA SilentlyContinue
     if (-not $q) { return $false }
     try {
@@ -496,12 +512,19 @@ if (-not $r.Ok) {
     # -- bot.log rolls by size while the bot runs ---------------------------
     $root = Box 'roll' 'spam'
     [IO.File]::WriteAllText((Join-Path $root 'spam.txt'), '120000')
+    [IO.File]::WriteAllText((Join-Path $root 'hold-tail.txt'), 'yes')
     $h = StartHost $root
-    $done = Until { Test-Path -LiteralPath (Join-Path $root 'spam-done.txt') } 30
-    Start-Sleep -Milliseconds 500
-    $running = (-not $h.P.HasExited) -and (Alive (Join-Path $root 'bot.pid'))
     $l = Join-Path $root 'data\bot.log'
-    Yes 'bot.log rolled while the bot was still running' ($done -and $running -and (Test-Path -LiteralPath ($l + '.1')))
+    $sent = Join-Path $root 'spam-done.txt'
+    $live = Until { (Test-Path -LiteralPath $sent) -and (Test-Path -LiteralPath ($l + '.3')) } 30
+    $running = (-not $h.P.HasExited) -and (Alive (Join-Path $root 'bot.pid'))
+    Yes 'bot.log rolled while the bot was still running' ($live -and $running)
+    # A flushed pipe is not a completed roll. The service joins its pumps at
+    # shutdown. Wait for the writer to leave before opening any generation.
+    if (-not (StopHost $h)) { throw 'the log writer did not stop' }
+    $written = [int]([IO.File]::ReadAllText($sent))
+    $burst = [int]([IO.File]::ReadAllText((Join-Path $root 'burst.txt')))
+    Yes 'the slow final burst was sent before shutdown' ($written -eq ($burst + 220))
     Yes 'three rolled files kept here, as keep says, and no fourth' ((Test-Path -LiteralPath ($l + '.3')) -and -not (Test-Path -LiteralPath ($l + '.4')))
     $sizes = @(1..3 | ForEach-Object { (Get-Item -LiteralPath ($l + '.' + $_)).Length })
     Yes 'each rolled file is past the size, by at most one read of python''s output' (@($sizes | Where-Object { $_ -lt 20000 -or $_ -gt (20000 + 8192 + 200) }).Count -eq 0)
@@ -509,8 +532,7 @@ if (-not $r.Ok) {
     $nums = @([regex]::Matches($all, 'line (\d{6})') | ForEach-Object { [int]$_.Groups[1].Value })
     $gap = $false
     for ($i = 1; $i -lt $nums.Count; $i++) { if ($nums[$i] -ne $nums[$i - 1] + 1) { $gap = $true; break } }
-    Yes 'oldest to newest, not one line lost, cut or doubled across the rolls' ($nums.Count -gt 300 -and -not $gap)
-    $null = StopHost $h
+    Yes 'oldest to newest, not one line lost, cut or doubled across the rolls' ($nums.Count -gt 300 -and -not $gap -and $nums[-1] -eq ($written - 1))
 
     # -- a reader holding bot.log puts the roll off --------------------------
     $root = Box 'held' 'spam'
@@ -522,10 +544,9 @@ if (-not $r.Ok) {
     # read-back and Show-BotLog open it.
     $reader = New-Object IO.FileStream($l, 'Open', 'Read', 'ReadWrite')
     $h = StartHost $root
-    $null = Until { Test-Path -LiteralPath (Join-Path $root 'spam-done.txt') } 30
-    Start-Sleep -Milliseconds 800
+    $drained = Until { (Log $root).Contains('[thornswood-bot] end of burst') } 30
     $grown = (Get-Item -LiteralPath $l).Length
-    Yes 'while a reader holds bot.log it is not rolled, and keeps growing' ($grown -gt 60000 -and -not (Test-Path -LiteralPath ($l + '.1')))
+    Yes 'while a reader holds bot.log it is not rolled, and keeps growing' ($drained -and $grown -gt 60000 -and -not (Test-Path -LiteralPath ($l + '.1')))
     Yes 'and bot.log says so, once' ((Count (Log $root) 'could not be rolled yet') -eq 1)
     $reader.Dispose()
     Yes 'once the reader lets go it rolls, with nothing lost' ((Until { Test-Path -LiteralPath ($l + '.1') } 10) -and (Get-Item -LiteralPath ($l + '.1')).Length -ge $grown)
@@ -682,7 +703,7 @@ if ($OnWindows) {
     Yes 'alerts-sent-bot.txt is made when it is not there, and the bot''s account may write it' ((Test-Path -LiteralPath $sent) -and @(Rules $sent | Where-Object { -not $_.IsInherited -and "$($_.FileSystemRights)" -match 'Modify' }).Count -eq 1)
     Yes 'the site''s for-bot folder: read on what the site writes for the bot' ((Rules (Join-Path $gForBot 'trouble.json')).Count -eq 1 -and "$((Rules (Join-Path $gForBot 'trouble.json'))[0].FileSystemRights)" -notmatch 'Modify|Write')
     $x = Rules $gFromBot
-    Yes 'the site''s from-bot folder: Modify, for the known issues and roadmap the bot writes for the site (#3140)' ($x.Count -eq 1 -and "$($x[0].FileSystemRights)" -match 'Modify' -and "$($x[0].InheritanceFlags)" -match 'ObjectInherit')
+    Yes 'the site''s from-bot folder: Modify, for the known issues the bot writes for the site (#3140)' ($x.Count -eq 1 -and "$($x[0].FileSystemRights)" -match 'Modify' -and "$($x[0].InheritanceFlags)" -match 'ObjectInherit')
     Yes 'and the bot''s account cannot read sessions.json, or anything else of the site''s' ((Rules (Join-Path $gData 'sessions.json')).Count -eq 0 -and (Rules $gData).Count -eq 0)
     Yes 'nor anything below the site''s data' ((Rules (Join-Path $gData 'session-logs\one.log')).Count -eq 0 -and (Rules (Join-Path $gData 'session-logs')).Count -eq 0)
     # The game servers' staff log (#2321): read on the for-bot folder beside

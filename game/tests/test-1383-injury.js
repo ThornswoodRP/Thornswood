@@ -76,6 +76,9 @@ function rig() {
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     get: function (id, key) {
@@ -370,6 +373,11 @@ if (NEEDS_SRC && HURT_SRC && P) {
     r.H.bleedTick();
     yes('the bleed is the engine\'s own DamageActorValue on Health, 2', r.damage.length === 1 &&
       r.damage[0].fn === 'DamageActorValue' && r.damage[0].args[0] === 'Health' && r.damage[0].args[1] === 2);
+    const old = r.rec(me); old.wounds[0].at -= 30000; r.H.write(me, old);
+    r.damage.length = 0; r.H.bleedTick();
+    yes('untended for 30 seconds it slows to 1 by itself', r.damage.length === 1 && r.damage[0].args[1] === 1 &&
+      r.H.bleedRate(r.rec(me)) === 1 && r.rec(me).show[0] === 'Bleeding, slowed');
+    r.H.staff(me, ['clear'], 'staff'); r.H.staff(me, ['cut'], 'staff');
     const rec = r.rec(me); rec.wounds[0].cloth = true; r.H.write(me, rec);
     yes('torn cloth slows it to 1', r.H.bleedRate(r.rec(me)) === 1 && r.rec(me).show[0] === 'Bleeding, slowed');
     r.set(me, 'dead', true);
@@ -615,7 +623,7 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('/hurt with a word it does not know says what it does know', /not something \/hurt knows/.test(r.H.staff(me, ['stab'], 'x').staff));
     for (let i = 0; i < 20; i++) { r.H.staff(me, ['break', 'arm'], 'x'); }
     yes('a record holds at most ' + r.H.HURT.most + ' wounds', r.rec(me).wounds.length === r.H.HURT.most);
-    r.mp.set(me, 'thornswoodHurt', { wounds: [{ k: 'stab', at: 1 }, null, 'x'], ills: [{ k: 'plague', at: 1 }], junk: 1 });
+    r.mp.set(me, 'thornswoodHurt', { wounds: [{ k: 'stab', at: 1 }, null, 'x'], ills: [{ k: 'scurvy', at: 1 }], junk: 1 });
     const back = r.rec(me);
     yes('a record rebuilt from somebody else\'s JSON keeps only what it knows', back.wounds.length === 0 &&
       back.ills.length === 0 && !('junk' in back));

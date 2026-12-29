@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-a-holds-court-under-office-open-on-jails-4807a6c3.webp",
+  "sha256": "4807a6c3c03eff0b75b1ac18e0731bfdfdd255cc5e65a29ee2b85cee8df2b8ac",
+  "what": "A hold's court under Office, open on Jails, with made-up names",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

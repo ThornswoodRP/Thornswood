@@ -54,7 +54,9 @@
     Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
     drink of clean water did nothing because the meters were paused there
     since #7954). Dev keeps them paused by default; either server's
-    thornswoodPauseSurvival setting overrides the default.
+    thornswoodPauseSurvival setting overrides the default, and what staff
+    chose on Staff, Rules, Needs overrides both (setPaused, from the server
+    menu's own settings file, #10731).
   */
   var SURVIVAL_PAUSED = false;
   try {
@@ -387,6 +389,20 @@
       cloud: 1,
       sun: 4,          // a clear day with no roof over you, and not at night
       night: 6,
+      /*
+        THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
+        nightUntil on the game's hour, the same cut the front plugin used on
+        GameHour (#841). The engine's TimeService paints every sky from the
+        realm clock the server sends as the game connects, plus the client
+        setting hoursOffset, which the launcher writes as 0 (AutoJoin.cs).
+        That clock is UTC until staff set the hour or the rate on Time and
+        weather (#9741), so the server reads the game's own time off it
+        (gameNowMs, mp.getRealmClock) rather than off the UTC hour (#10645),
+        and rather than taking the night bit of a /place line, which anybody
+        can type as 0.
+      */
+      nightFrom: 20,
+      nightUntil: 6,
       highFrom: 6000,  // the tundra is about zero, Ivarstead about 3,000
       highPer1000: 1.2,
       highMost: 14,    // the Throat of the World, and then no worse
@@ -396,8 +412,9 @@
         in docs/DECIDED.md as "A blizzard or heavy storm makes travel 15%
         slower and adds cold or wet; the right gear protects."
 
-        SpeedMult is 100 on everybody, so 15 off it is 15 per cent of a
-        walk. A storm is the s mark Build-WeatherTable.js puts on a rainy or
+        A storm takes 15 off a walking speed of 100. A horse gets the
+        storm's share alone through mountStorm (#8843). A storm is the
+        s mark Build-WeatherTable.js puts on a rainy or
         snowy weather that its record names a storm. It stops at a roof, the
         same as every other line here. The cold and the wet are what the snow,
         rain and wind lines above already cost, and clothing is what pulls
@@ -577,9 +594,9 @@
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -752,7 +769,6 @@
       fineMinutes: 30,
       burnt: { food: 8, stamina: -10, minutes: 10 },
       lines: {
-        burnt: 'It caught on the heat. What comes off it is a Burnt Meal.',
         fine: 'It comes out well. This one is fine work.',
         ateBurnt: 'It is burnt. It fills a corner and sits heavy.'
       }
@@ -809,9 +825,19 @@
       swimming leave you wet for 3 minutes after you are under a roof or out
       of the water. The exposure from rain or from the water place fades
       across those 3 minutes. It does not snap off at the door." The wet
-      places are the ones the client reports for them.
+      places are the rain and the water the server measures (#8318).
     */
     wetMinutes: 3,
+    /*
+      HOW DEEP IS WADING AND HOW DEEP IS SWIMMING (#8318). The water over
+      somebody's feet, measured by the server from the water planes and the
+      placed waters of the load order (GROUND, Build-GroundTable.js): above
+      the feet and under `deep` is wading, the shallow place, and `deep` or
+      more is the water place. 70 is the front plugin's WADE_DEEP, about
+      waist deep on a character 128 units tall (test-8318-typed-place.js
+      holds the two together).
+    */
+    wading: { deep: 70 },
     wetPlaces: { rain: true, water: true, shallow: true },
     /*
       WET CLOTHES KEEP LESS HEAT, AND A FIRE DRIES THEM (#6479). Patrick,
@@ -1085,6 +1111,8 @@
       // number is no weather: it says nothing without the load order it was
       // read under, and the next /place or tick names the sky again.
       sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
+      // Compare the last value sent to the rider even on a same-clock settle.
+      mountStorm: typeof v.mountStorm === 'number' ? v.mountStorm : null,
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -1148,6 +1176,7 @@
   */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    n.mountStorm = mountStorm(actorId, n);
     heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); }
     catch (e) {
@@ -1384,27 +1413,13 @@
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
     // Saved before anything leans on it (#5999): a write the engine refuses
     // goes up from here, with the time still unbanked and nothing said.
-    if (projected.changed) { write(actorId, projected.needs); }
+    // Older records lack the horse's share. An exemption can also end
+    // before any time has passed on the meters (#8843).
+    if (projected.changed || n.mountStorm !== mountStorm(actorId, n)) {
+      write(actorId, projected.needs);
+    }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
-    /*
-      WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
-      on main with Rest still at 24 and nothing on the server could say why:
-      how long they were away, what they logged out on, and the meters before
-      and after were never written down. The logging out table (exhaustion.md)
-      gives 24 back as 24 for anybody who logged out on their feet or a seat,
-      and Rest 100 for a night in a bed that gives one. This line tells the two
-      apart.
-    */
-    if (arriving) {
-      var after = projected.needs;
-      nlog(actorId.toString(16), 'back after', Math.round(Math.max(0, now - n.at) / 60000) + 'm,',
-           'logged out on', (n.resting || 'their feet') + ':',
-           'rest', Math.round(n.rest), '->', Math.round(after.rest) + ',',
-           'hunger', Math.round(n.food), '->', Math.round(after.food) + ',',
-           'thirst', Math.round(n.drink), '->', Math.round(after.drink),
-           projected.slept ? '(a night slept)' : '(no night given)');
-    }
     if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
@@ -2486,18 +2501,15 @@
     }
     if (group === 'tea') {
       // A drink, and the steep (#1382). See NEEDS.tea.
-      var teaLine = ate(actorId, 'drink');
+      ate(actorId, 'drink');
       steeped(actorId);
-      return teaLine;
+      return '';
     }
     if (baseId && baseId === spoiledFood()) {
       // Spoiled food (#3163): no hunger at all, and the stomach turns. The
       // sickness is the disease block's, EXPOSED.food.spoiled.
       var ateSpoiled = meal(actorId, { food: 0, sick: 'spoiled' });
-      if (ateSpoiled.taken && !ateSpoiled.full) {
-        return NEEDS.spoiledLine + (ateSpoiled.line ? ' ' + ateSpoiled.line : '');
-      }
-      return ateSpoiled.line;
+      return ateSpoiled.taken && !ateSpoiled.full ? NEEDS.spoiledLine : ateSpoiled.line;
     }
     if (baseId === burntMeal()) {
       // A burnt meal (#2906): 8 hunger and the slow stamina, only for one
@@ -2505,7 +2517,7 @@
       var ateBurnt = meal(actorId, { food: NEEDS.cookQuality.burnt.food });
       if (ateBurnt.taken && !ateBurnt.full) {
         burntDown(actorId);
-        return NEEDS.cookQuality.lines.ateBurnt + (ateBurnt.line ? ' ' + ateBurnt.line : '');
+        return NEEDS.cookQuality.lines.ateBurnt;
       }
       return ateBurnt.line;
     }
@@ -2532,8 +2544,7 @@
         var lasts = isFine(baseId) ? NEEDS.cookQuality.fineMinutes : NEEDS.mealHelp.minutes;
         var feast = group === 'feast';
         if (feast) { lasts = lasts * NEEDS.mealHelp.feast.time; }
-        var helpLine = help ? mealHelped(actorId, help, lasts, feast) : '';
-        if (helpLine) { return helpLine + (ate1.line ? ' ' + ate1.line : ''); }
+        return help ? mealHelped(actorId, help, lasts, feast) : '';
       }
       return ate1.line;
     }
@@ -2567,8 +2578,8 @@
                  'Three in. You are hungry and your legs know it.',
                  'Four. You will feel this tomorrow.'];
     var said = words[Math.min(had, words.length - 1)];
-    var crossedLine = crossed(actorId, was, n);
-    return said + (crossedLine ? ' ' + crossedLine : '');
+    crossed(actorId, was, n);
+    return said;
   }
 
   /*
@@ -2759,6 +2770,12 @@
     if (!n || n.roof || n.tent) { return false; }
     var row = weatherRow(n.sky);
     return !!(row && row.s);
+  }
+
+  // Only the weather slows the horse. The owner's other speed changes
+  // stay on the person, and the needs record stays private (#8843).
+  function mountStorm(actorId, n) {
+    return stormy(n) && !ignoresNeeds(actorId) && !inCreation(actorId) ? NEEDS.weather.storm : 0;
   }
 
   function weathered(actorId, n) {
@@ -3472,34 +3489,210 @@
   }
 
   /*
-    The client's word for where it stands, against the cell. In a room the
-    only word it can add is the water it is in (a flooded cave, a pool);
-    anything else there is the room. Out of doors a room cannot be claimed,
-    and neither can a word the meter has no number for, which used to count
-    as comfortable: both are the open air, which the season's roll then
-    turns to rain where it is raining (skyAdjust).
+    THE NIGHT, THE SNOW UNDERFOOT AND THE WATER ARE THE SERVER'S TOO (#8318).
+
+    After #7805 three parts of a /place line were still the client's word,
+    and anybody can type the line: "/place outdoors" standing in the snow got
+    the open air's 40 instead of the snow's 16, in the sea it got 40 instead
+    of the water's 8, and a night bit of 0 took the night's cold off. Each is
+    a fact the server holds:
+
+    - the night is the hour of the sky, which the engine paints from the
+      realm clock (NEEDS.weather.nightFrom says how), and the server holds
+      that clock (gameNowMs);
+    - the snow underfoot is the land's texture where somebody stands, which
+      is in the LAND records of the load order, the same material the
+      client asks the game for (GROUND.snow, Build-GroundTable.js);
+    - the water is the depth of the water over their feet, from their cell's
+      water plane or a placed water's (GROUND.water and GROUND.placed), the
+      same two the client measures wading by.
+
+    So the place is measured here, on every /place line and on every needs
+    tick, in the client's own order of what wins: the water, then a room,
+    then the snow, then the rain, then the open air (placeKind in the front
+    plugin). The client's word is read for the rain alone, out of doors on
+    bare ground: the rain is the weather it reports, and the season block's
+    roll (skyAdjust) puts it on or takes it off whatever the line said.
   */
-  var ROOM_WATER = { water: true, shallow: true };
-  var OPEN_AIR = { outdoors: true, rain: true, snow: true, water: true, shallow: true };
-  function placeIn(kind, inside) {
-    if (inside) { return ROOM_WATER[kind] ? kind : 'indoors'; }
-    return OPEN_AIR[kind] ? kind : 'outdoors';
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var HOUR_MS = 60 * 60 * 1000;
+  /* The game's time now, on the realm clock the sky is painted from. An
+     engine without getRealmClock paints the sky from UTC. */
+  function gameNowMs() {
+    if (typeof mp !== 'undefined' && mp && typeof mp.getRealmClock === 'function') {
+      return Number(mp.getRealmClock().gameMs);
+    }
+    return Date.now();
+  }
+  function nightNow(now) {
+    var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
+    var hour = ms / HOUR_MS;
+    return hour < NEEDS.weather.nightUntil || hour >= NEEDS.weather.nightFrom;
+  }
+
+  function groundTable() {
+    return (typeof GROUND !== 'undefined' && GROUND) ? GROUND : null;
+  }
+
+  // The points of a LAND quadrant, a cell and a quadrant's grid
+  // (Build-GroundTable.js lays the bits out the same way).
+  var LAND_CELL = 4096;
+  var LAND_SIDE = 17;
+  var LAND_STEP = 128;
+  var snowBits = {};          // "<world>|<x>|<y>" -> the cell's points, as bytes
+  var snowBitsOf = null;      // the GROUND those were decoded from
+
+  /*
+    Whether the land where the server has somebody is snow: their exterior
+    cell's point nearest them, the same point of the same LAND the game reads
+    the material of. A room has no land.
+  */
+  function snowHere(at) {
+    var G = groundTable();
+    if (!G || !G.snow || !at.cell || !WORLDSPACES.has(at.cell)) { return false; }
+    var pos = at.pos;
+    if (!Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return false; }
+    var world = G.snow[at.cell];
+    if (!world) { return false; }
+    var gx = Math.floor(pos[0] / LAND_CELL), gy = Math.floor(pos[1] / LAND_CELL);
+    var key = gx + '|' + gy;
+    var code = Object.prototype.hasOwnProperty.call(world, key) ? world[key] : 0;
+    if (!code) { return false; }
+    if (code === 1) { return true; }
+    if (snowBitsOf !== G) { snowBits = {}; snowBitsOf = G; }
+    var whole = at.cell + '|' + key;
+    var bytes = snowBits[whole];
+    if (!bytes) { bytes = snowBits[whole] = Buffer.from(String(code), 'base64'); }
+    var lx = pos[0] - gx * LAND_CELL, ly = pos[1] - gy * LAND_CELL;
+    var half = LAND_CELL / 2;
+    var qx = lx >= half ? 1 : 0, qy = ly >= half ? 1 : 0;
+    var vx = Math.max(0, Math.min(LAND_SIDE - 1, Math.round((lx - qx * half) / LAND_STEP)));
+    var vy = Math.max(0, Math.min(LAND_SIDE - 1, Math.round((ly - qy * half) / LAND_STEP)));
+    var bit = (qy * 2 + qx) * LAND_SIDE * LAND_SIDE + vy * LAND_SIDE + vx;
+    return !!((bytes[bit >> 3] >> (bit & 7)) & 1);
   }
 
   /*
-    THE ROOM AND THE HEIGHT MOVE WITH THE PERSON, SETTLED FIRST, like the
-    fire (measureFire): asked on every needs tick, so walking out of a door
-    takes the room's warmth away whatever the client says, or does not say.
-    Answers the record, written when either changed.
+    The height of the water plane of the cell the server has somebody in, or
+    null with none: a room's own (only a room whose record has water), or an
+    exterior cell's, which is its worldspace's default unless the cell gives
+    its own or has no water at all.
   */
-  function measureRoom(actorId, n, at) {
+  function planeHere(at, inside) {
+    var G = groundTable();
+    if (!G || !G.water || !at.cell) { return null; }
+    var W = G.water;
+    if (inside) {
+      return (W.rooms && Object.prototype.hasOwnProperty.call(W.rooms, at.cell)) ? W.rooms[at.cell] : null;
+    }
+    var pos = at.pos;
+    if (!Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return null; }
+    var key = Math.floor(pos[0] / LAND_CELL) + '|' + Math.floor(pos[1] / LAND_CELL);
+    var own = W.cells && W.cells[at.cell];
+    if (own && Object.prototype.hasOwnProperty.call(own, key)) { return own[key]; }
+    var h = W.worlds ? W.worlds[at.cell] : null;
+    return typeof h === 'number' ? h : null;
+  }
+
+  /*
+    THE PLACED WATERS (#2302), the pools and troughs a cell's plane does not
+    know: each placed by a reference, turned and scaled with it, with its
+    activator's footprint. Put in squares like the tents, once a place, each
+    in every square its footprint can reach. Somebody is in one when the
+    vertical line through them meets its surface inside the footprint, the
+    same sum as the front plugin's placedWaterAt: the surface is found
+    first and only then taken into the water's own frame.
+  */
+  var waterSquares = {};            // place -> { 'x|y': [waters] }
+  var waterSquaresOf = null;        // the GROUND those squares were made from
+
+  function waterSquaresAt(where) {
+    var G = groundTable();
+    if (G !== waterSquaresOf) { waterSquares = {}; waterSquaresOf = G; }
+    if (Object.prototype.hasOwnProperty.call(waterSquares, where)) { return waterSquares[where]; }
+    var out = {};
+    var list = (G && G.placed && Object.prototype.hasOwnProperty.call(G.placed, where)) ? G.placed[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var t = tentFrom([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], 0, s[9], s[10], 0]);
+      var b = s, r = 0;
+      for (var c = 0; c < 4; c++) {
+        var cxr = c & 1 ? b[9] : b[7], cyr = c & 2 ? b[10] : b[8];
+        r = Math.max(r, Math.sqrt(cxr * cxr + cyr * cyr));
+      }
+      r = r * t.scale;
+      var x0 = Math.floor((t.at[0] - r) / FIRE_SQUARE), x1 = Math.floor((t.at[0] + r) / FIRE_SQUARE);
+      var y0 = Math.floor((t.at[1] - r) / FIRE_SQUARE), y1 = Math.floor((t.at[1] + r) / FIRE_SQUARE);
+      for (var gx = x0; gx <= x1; gx++) {
+        for (var gy = y0; gy <= y1; gy++) { (out[gx + '|' + gy] = out[gx + '|' + gy] || []).push(t); }
+      }
+    }
+    waterSquares[where] = out;
+    return out;
+  }
+
+  // How deep a placed water is over these feet, or -Infinity outside it.
+  function placedDeep(t, pos) {
+    var n = t.w;
+    if (Math.abs(n[2]) < 0.000001) { return -Infinity; }
+    var dx = pos[0] - t.at[0], dy = pos[1] - t.at[1];
+    var dz = -(n[0] * dx + n[1] * dy) / n[2];
+    var top = t.at[2] + dz;
+    var x = (t.u[0] * dx + t.u[1] * dy + t.u[2] * dz) / t.scale;
+    var y = (t.v[0] * dx + t.v[1] * dy + t.v[2] * dz) / t.scale;
+    var b = t.box;
+    if (!(x >= b[0] && x <= b[3] && y >= b[1] && y <= b[4])) { return -Infinity; }
+    return top - pos[2];
+  }
+
+  /*
+    'water', 'shallow' or '' for where the server has somebody: the deepest
+    water over their feet, of their cell's plane and the placed waters there.
+  */
+  function waterHere(at, inside) {
+    var pos = at.pos;
+    if (!at.cell || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return ''; }
+    var deep = -Infinity;
+    var plane = planeHere(at, inside);
+    if (typeof plane === 'number' && isFinite(plane)) { deep = plane - pos[2]; }
+    var list = waterSquaresAt(at.cell)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
+    for (var i = 0; i < list.length; i++) { deep = Math.max(deep, placedDeep(list[i], pos)); }
+    if (!(deep > 0)) { return ''; }
+    return deep >= NEEDS.wading.deep ? 'water' : 'shallow';
+  }
+
+  /*
+    The place as the server measures it, in the front plugin's order of what
+    wins. `said` is the client's word, read for the rain alone, out of doors
+    on bare ground; a word the meter has no number for, which used to count
+    as comfortable, is the open air like any other.
+  */
+  function placeHere(at, said) {
+    var inside = indoorsHere(at);
+    var wet = waterHere(at, inside);
+    if (wet) { return wet; }
+    if (inside) { return 'indoors'; }
+    if (snowHere(at)) { return 'snow'; }
+    return said === 'rain' ? 'rain' : 'outdoors';
+  }
+
+  /*
+    THE PLACE MOVES WITH THE PERSON, SETTLED FIRST, like the fire
+    (measureFire): asked on every needs tick, so walking out of a door, into
+    a river, onto the snow or into the night is measured whatever the client
+    says, or does not say. Answers the record, written when any of it
+    changed.
+  */
+  function measurePlace(actorId, n, at) {
     var inside = indoorsHere(at);
     var high = heightHere(at);
-    var kind = placeIn(n.place, inside);
-    if (kind === n.place && !!n.roof === inside && n.high === high) { return false; }
+    var kind = placeHere(at, n.place);
+    var isNight = nightNow(gameNowMs());
+    if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
     n.high = high;
+    n.night = isNight;
     write(actorId, n);
     return true;
   }
@@ -3507,15 +3700,14 @@
   /*
     Where somebody is standing, as far as temperature cares.
 
-    Whether it is snowing on you and whether you are in the water are facts
-    about the machine drawing the world, so the client reports them the same
-    way it reports each fall of an axe. Whether there is a room around you,
-    how high you stand and how far the nearest fire is are the server's own
-    measures (indoorsHere, heightHere and fireHere, above): the client's
-    roof, height and fire fields are not read, and its word is held to the
-    cell (placeIn).
+    The client sends this line whenever anything about where it stands
+    changes, so the server measures the place the moment it does. Everything
+    in it is the server's own measure: the room, the height and the fire
+    (#4940, #7805), and the night, the snow underfoot and the water (#8318).
+    The client's word is read for the rain alone (placeHere), and its weather
+    is the sky it reports, which the season block rolls over out of doors.
   */
-  function place(actorId, kind, skyHex, night) {
+  function place(actorId, kind, skyHex) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -3530,10 +3722,10 @@
     // The client's id is this load order's; what is kept is the weather's
     // plugin and its number in it (#9874).
     var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
-    var isNight = String(night) === '1';
+    var isNight = nightNow(gameNowMs());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
-    kind = placeIn(kind, hasRoof);
+    kind = placeHere(at, kind);
     var high = heightHere(at);
     var away = fireHere(actorId, at).away;
     var tent = tentHere(actorId, at);
@@ -3840,13 +4032,13 @@
     var first = atFire.lines.join(' ');
     var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
-    var line = ate(actorId, 'drink', row.thirst);
+    ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
       var H = g.__thornswoodHurt;
       if (H && H.exposed) { H.exposed(actorId, 'fouled', row.fouled); }
     }
     var said = row.fouled ? 'The water tastes of where it came from.' : 'Clean water.';
-    return [first, said, line].filter(function (x) { return !!x; }).join(' ');
+    return first ? first + ' ' + said : said;
   }
 
   // ------------------------------------------------------------ the verbs --
@@ -3865,7 +4057,8 @@
       return meal(actorId, { food: amount }).line;
     }
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
+    return '';
   }
 
   /*
@@ -3899,7 +4092,8 @@
     }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
-    return { taken: true, line: crossed(actorId, was, n) };
+    crossed(actorId, was, n);
+    return { taken: true, line: '' };
   }
 
   /*
@@ -4058,11 +4252,12 @@
     master's 0.6 rather than 1.5. Work in something they hold no rank in is
     novice work.
 
-    Answers a line when the cost crossed a band, because getting tired enough
-    to matter is worth being told about and every swing before that is not.
+    crossed() says it when the cost crossed a band, because getting tired
+    enough to matter is worth being told about and every swing before that is
+    not.
   */
   function worked(actorId, key) {
-    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -4082,7 +4277,7 @@
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
   }
 
   /** The server saw them playing. See bardNear and bardSeen. */
@@ -4252,8 +4447,37 @@
     } catch (e) { }
   }
 
+  /*
+    THE PAUSE, SWITCHED WHILE THE SERVER RUNS (#10731). The server menu settles
+    everybody in the world first, so the time up to now is banked under the old
+    answer, then calls setPaused, then pauseSaid for each of them: their record
+    says which it is, so the clocks start from now and the bar draws it. A
+    record written while paused and read after counts from its next settle, the
+    same as over a restart (projectNeeds).
+  */
+  function setPaused(on) {
+    if (SURVIVAL_PAUSED === !!on) { return; }
+    SURVIVAL_PAUSED = !!on;
+    nlog('hunger, thirst and rest', SURVIVAL_PAUSED ? 'are paused' : 'count again');
+  }
+  function pauseSaid(actorId) {
+    var n = read(actorId);
+    if (!n || n.survivalPaused === SURVIVAL_PAUSED) { return; }
+    n.survivalPaused = SURVIVAL_PAUSED;
+    // read() drops this one, and without it the bars come up during creation.
+    if (inCreation(actorId)) { n.creating = true; }
+    write(actorId, n);
+  }
+
+  /*
+    A band crossed: the character pays for it, and the chat says so to
+    somebody who hid the needs bars (#10760, Patrick 28 Dec 2026). The bars
+    show the same thing, so a chat that says it too repeats them. Whether they
+    are hidden is a setting in that person's own game (NeedsBars), so the line
+    goes out marked 'needs' and thornswood-chat.js keeps it only there.
+  */
   function crossed(actorId, was, n) {
-    var say = [];
+    var lines = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     /*
       THE TEMPERATURE BAND IS IN HERE TOO, and it is the one that moves most.
@@ -4277,10 +4501,13 @@
       // Only say it when it got worse, or when it came all the way back to
       // fine. Every step of recovery is a sentence nobody asked for.
       if (order.indexOf(now[k]) > order.indexOf(was[k]) || now[k] === 'fine') {
-        say.push(words[k][now[k]]);
+        lines.push(words[k][now[k]]);
       }
     }
-    return say.join(' ');
+    if (!lines.length || !g.__thornswoodToProfile) { return; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return; }
+    if (pid) { g.__thornswoodToProfile(pid, lines.join(' '), 'needs'); }
   }
 
   // --------------------------------------------------------------- the tick
@@ -4347,10 +4574,11 @@
         // Settled first, at the place the time was spent in, and then the
         // sky's new roll moves them (#3136). See moveTo.
         var n = settle(who, Date.now());
-        // The room and the height, from the cell and the position the server
-        // has them at (#7805), before the sky is rolled for wherever that is.
+        // The room, the height, the water, the snow underfoot and the night,
+        // from the cell, the position and the clock the server has (#7805,
+        // #8318), before the sky is rolled for wherever that is.
         var at = whereNow(who);
-        measureRoom(who, n, at);
+        measurePlace(who, n, at);
         // Only the season block's answer is caught: a refused write of the
         // move goes up and stops this person's tick (#5999).
         var rolled = null;
@@ -4402,11 +4630,7 @@
           write(who, n);
           pushEffects(who);
         }
-        var line = crossed(who, was, n);
-        if (line) {
-          try { notify(who, line); } catch (e) { }
-          try { say(who, line); } catch (e) { }
-        }
+        crossed(who, was, n);
       } catch (e) {
         // One person's tick going wrong stops theirs and not everybody's,
         // and is said (#5999). A refused write has said itself in write().
@@ -4647,6 +4871,15 @@
       '      try { ctx.sp.browser.executeJavaScript("(function(){try{var d=document.getElementById(\'ts-hud\');if(d&&d.parentNode){d.parentNode.removeChild(d);}}catch(e){}})();"); } catch (e) { }',
       '      return;',
       '    }',
+      /*
+        WHICH PAGE THE BARS ARE ON (#10721), from the front plugin: 0 while no
+        page is up for the world, and a new number for each one that is. It is
+        in the signature, so what was drawn on a page that has gone is not
+        taken for drawn on this one. See thornswoodHudPage in
+        thornswood-front.js.
+      */
+      '    var page = globalThis.thornswoodHudPage;',
+      '    if (page === 0) { return; }',
       // Rounded, because the raw numbers move every frame and the screen does
       // not. This is the whole of what stops a per-frame redraw.
       '    var food = Math.round(Number(v.food));',
@@ -4712,7 +4945,7 @@
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = page + "|" + (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -5264,6 +5497,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
+    paused: function () { return SURVIVAL_PAUSED; }, setPaused: setPaused, pauseSaid: pauseSaid,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }

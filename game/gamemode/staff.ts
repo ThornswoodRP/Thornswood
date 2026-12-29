@@ -98,7 +98,7 @@
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
+  var WORDS_STAFF = ['/testroom', '/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
@@ -1106,7 +1106,8 @@
       tell(pid, dp.why || 'Use a single character number for the destination.');
       return true;
     } else {
-      var fp = look.findPlace(lower(a.to));
+      // Never inside a building the person moved may not pass into (#4935).
+      var fp = look.findPlace(lower(a.to), them.actorId, them.pid);
       if (!fp.where) { tell(pid, fp.why); return true; }
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
@@ -1389,6 +1390,9 @@
     for (var k in state.pk) {
       if (Object.prototype.hasOwnProperty.call(state.pk, k)) { out[Number(k)] = true; }
     }
+    // Those a world event ended, from the moment they died (event-for-good.ts).
+    var forGood = g.__thornswoodEventForGood;
+    if (forGood) { forGood.endingNow().forEach(function (p) { out[p] = true; }); }
     return out;
   }
   // Account bans govern the whole account. Within one kind, keep the
@@ -1576,7 +1580,8 @@
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
           tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
-                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
+                    'where it is taken now if it is in the world; their account can make a new one. ' +
+                    'What it carried stays where it fell, and its home is free for anybody to claim. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
           // The Soul Cairn block's next tick takes them there (#7475).
         });
@@ -1591,6 +1596,40 @@
         record('note', pid, me, them.pid, them.name, text, 0);
       });
     return true;
+  }
+
+  /*
+    A character a world event ended, by its owner's yes (event-for-good.ts):
+    /pk with the event in the staff member's place, so the record on the site,
+    the log and /unpk are the same. done(true), or done(false, why).
+  */
+  function endForGood(pid, who, eventName, done) {
+    var why = 'Died in ' + eventName + ', after its owner said yes to that';
+    siteCall('pk', { profileId: pid, name: who, event: eventName, why: why }, function (ok, v) {
+      if (!ok) { done(false, v); return; }
+      state.pk[pid] = { at: Number(v.at) || Date.now() };
+      if (!v.was) { record('pk', 0, eventName, pid, who, why, 0); }
+      done(true);
+    });
+  }
+
+  /*
+    A character an event ended, given back by the staff member who pressed for
+    it (event-crash-prayer.ts, Patrick, 27 Dec 2026): the site's undo, which
+    for this one row asks for whoever may /pk and not the admin role, and only
+    of a death an event made. done(true or false, a sentence for them).
+  */
+  function giveBack(pid, byPid, why, done) {
+    var by = nameOf(actorFor(byPid));
+    siteCall('unpk', { byProfileId: byPid, byName: by, characterProfileId: pid, why: why, event: true }, function (ok, v, j) {
+      if (!ok) { done(false, j && j.message ? String(j.message) : 'The site did not take it, so nothing changed: ' + v + '.'); return; }
+      var name = String(v.name || '') || 'profile ' + pid;
+      if (!v.was) { done(false, name + ' is not dead for good, so there was nothing to undo.'); return; }
+      delete state.pk[pid];
+      state.unpk[pid] = { at: Date.now() };
+      record('unpk', byPid, by, pid, name, why, 0);
+      done(true, name + ' is given back, and wakes in a temple.');
+    });
   }
 
   /*
@@ -1649,7 +1688,7 @@
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
       tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
-                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
+                'back where it was before the Soul Cairn, with what is left of its pack and every claim nobody has made since. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -1662,6 +1701,40 @@
     lookups (findThing, findBeast, byFormId, findPlace). True when this
     answered the line, false to let handle() carry on.
   */
+  // #4302. Skyrim's own test room has no return door. Keep the origin
+  // on the character so a second visit or server restart cannot strand them.
+  function testRoom(pid, actorId, words) {
+    if (serverName() !== 'dev') { tell(pid, 'The test room is only on Dev.'); return; }
+    if (!actorId || !canMoveSelf(pid, actorId)) { return; }
+    var room = '32ae7:Skyrim.esm', key = 'private.thornswoodTestRoomReturn';
+    var here = placeOf(actorId);
+    if (!here) { tell(pid, 'Your current location could not be read.'); return; }
+    var inside = here.desc.toLowerCase() === room.toLowerCase();
+    var back = words.length === 1 && String(words[0]).toLowerCase() === 'back';
+    if (words.length && !back) { tell(pid, 'Use /testroom or /testroom back.'); return; }
+    if (inside !== back) {
+      tell(pid, inside ? 'You are already here. Use /testroom back.' : 'You are outside the test room.');
+      return;
+    }
+    // Skyrim.esm 32afb, the XMarkerHeading in QASmoke. Face the benches.
+    var dest = { desc: room, pos: [2496, 2304, 6976], rot: [0, 0, 180] };
+    try {
+      if (back) {
+        dest = mp.get(actorId, key);
+        if (!dest || typeof dest.desc !== 'string' || !dest.desc || !vector(dest.pos) || !vector(dest.rot)) {
+          tell(pid, 'There is no return spot. Use /tp to leave.');
+          return;
+        }
+      } else {
+        mp.set(actorId, key, here);
+        if (!samePlace(mp.get(actorId, key), here)) { tell(pid, 'Could not save your return spot.'); return; }
+      }
+    } catch (error) { tell(pid, 'The return spot is unavailable.'); return; }
+    if (!moveStaffPerson(actorId, pid, dest, pid)) { return; }
+    tell(pid, back ? 'Back where you left.' : 'In the test room. Use /testroom back to return.');
+    record('testroom', pid, nameOf(actorId), pid, nameOf(actorId), back ? 'back' : 'enter', 0);
+  }
+
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
@@ -1735,6 +1808,7 @@
       return true;
     }
 
+    if (word === '/testroom') { testRoom(pid, actorId, words); return true; }
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
     if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
@@ -1993,10 +2067,11 @@
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
+    endForGood: endForGood, giveBack: giveBack,
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
-    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
+    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow, pkRead: function () { return bansRead.written || 0; },
     state: state, REFUSED: REFUSED, WORDS: WORDS_STAFF
   };
   log('staff commands ready: ' + WORDS_STAFF.join(', ') + ', and ' + AIMED.join(', ') +

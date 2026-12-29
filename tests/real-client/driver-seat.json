@@ -1,5 +1,5 @@
 {
-  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage.",
+  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage. Last, after every reading, E on him as test task #4581 does: whether Skyrim's own Dialogue Menu opens (it should not) and whether the fare panel does.",
   "steps": [
     {
       "do": "page",
@@ -31,7 +31,7 @@
       "do": "page",
       "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].querySelector('.btn2').click();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].querySelector('.btn2').click();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].querySelector('.btn2').click();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
     },
     {
       "do": "wait",
@@ -110,7 +110,7 @@
       "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the Doors|Another Door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill Tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose Later/);if(later)later.click();return '';})()"
     },
     {
       "do": "face",
@@ -130,7 +130,7 @@
       "do": "page",
       "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
       "timeout": 60000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.menu-leave button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
     },
     {
       "do": "shot",
@@ -337,6 +337,91 @@
     {
       "do": "shot",
       "name": "driver-front-later"
+    },
+    {
+      "do": "face",
+      "what": "driver",
+      "ref": "bbf6d:CFTO.esp",
+      "task": 4581,
+      "why": "after the readings, stand before Bjorlam as somebody walks up to him"
+    },
+    {
+      "do": "wait",
+      "for": "crosshair",
+      "what": "driver",
+      "timeout": 10000,
+      "task": 4581
+    },
+    {
+      "do": "shot",
+      "name": "driver-prompt",
+      "task": 4581,
+      "why": "what the game's prompt says over him"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "task": 4581,
+      "why": "E on the driver"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Dialogue Menu",
+      "open": true,
+      "timeout": 4000,
+      "skip": 1,
+      "task": 4581,
+      "why": "whether Skyrim's own Dialogue Menu opens on E (Stop NPCs from speaking): it should not, and the step's note says whether it came"
+    },
+    {
+      "do": "shot",
+      "name": "driver-dialogue-menu",
+      "task": 4581,
+      "why": "taken only when the Dialogue Menu opened"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:wants"
+      ],
+      "timeout": 10000,
+      "task": 4581,
+      "why": "the server answered with his stops and fares"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:opened"
+      ],
+      "timeout": 15000,
+      "task": 4581,
+      "why": "the fare panel is up"
+    },
+    {
+      "do": "shot",
+      "name": "ride-panel",
+      "task": 4581
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": 4581,
+      "why": "Escape closes the panel; no ride is taken and no fare paid"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:closed"
+      ],
+      "timeout": 10000,
+      "task": 4581
     },
     {
       "do": "end"

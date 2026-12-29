@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -90,7 +91,22 @@ namespace Thornswood.Tests
                     Capture("installing-log");
                     Call("ShowStopped", "The mods could not be written to C:\\Thornswood\\Profile\\Payload: there is not enough room on the disk.\n\nThe log is at C:\\Thornswood\\Profile\\setup-log.txt.");
                     Capture("stopped");
-                    ((TextBox)Field("txtLog")).Text = "Checking\n--------\n  [ok]   Game 1.6.1170\n  [next] Script Extender  the collection installs this\n  [ok]   Multiplayer\n  [next] Address library  the collection installs this\n  [next] Load order  the collection installs this\n  [ok]   Launcher\n\nInstalled.\n\nNext, in Thornswood:\n  1. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes.\n  2. Press Connect Discord at the bottom of the left sidebar.\n  3. Press Play.\n\nNothing was written into your Steam copy of Skyrim.\n";
+                    windowType.GetField("results", Any).SetValue(w, new[] { ("Game 1.6.1170", true), ("Script Extender", false), ("Multiplayer", true), ("Address library", false), ("Load order", false), ("Launcher", true) }
+                        .Select(c => new KeyValuePair<string, bool>(c.Item1, c.Item2)).ToArray());
+                    ((TextBox)Field("txtLog")).Text = string.Join("\n", new[] {
+                        "Checking", "--------",
+                        "  Skyrim is on build 1.6.1170, the one the server runs.",
+                        "  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.",
+                        "  Thornswood's online client is in place.",
+                        "  The address library, which the script extender needs, is not here yet. The mod collection brings it.",
+                        "  Skyrim's list of mods to load is not here yet. Vortex writes it when it installs the mod collection.",
+                        "  The launcher is in place.",
+                        "", "Installed.", "", "Next, in Thornswood:",
+                        "  1. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows.",
+                        "  2. Press Connect Discord at the bottom of the left sidebar.",
+                        "  3. Press Play.", "",
+                        "Nothing was written into your Steam copy of Skyrim.",
+                    });
                     Call("ShowInstalled", @"C:\Thornswood");
                     Capture("installed");
                 }

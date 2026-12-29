@@ -73,8 +73,11 @@ yes('dev has its own: 5 people, no staff seats over them, voice 5 (Patrick, 12 O
 // ------------------------------------------------------------ the launcher
 // "N of M awake": M is the server's own max, else this build's feed's
 // maxOnline, and never the other channel's (main 30 and dev 5 since 12 Oct).
-yes('the launcher shows N of M awake from the count and the max it has',
-    /if \(c\.Known\) return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs));
+// Only a count the server said is shown: seats beside "no reply" read as an
+// answer (#8908).
+yes('the launcher shows N of M awake from the count and the max it has, and nothing until it reads',
+    /if \(c == null \|\| !c\.Known\) return "";\s*return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs) &&
+    !/"room for "/.test(onlineCs));
 yes('its own server falls back to its own feed\'s number',
     /Count got = AskPort\(cfg, SkyMp\.ResourcePortFor\(cfg\), cfg != null && cfg\.MaxOnline > 0 \? cfg\.MaxOnline : 0\);/.test(onlineCs));
 yes('the other build\'s server has no fallback, only the number it announces',
@@ -383,6 +386,24 @@ yes('a staff member leaving frees a staff seat, not one of the 25: the line wait
 r.leave(401); r.tick();
 yes('one of the 25 leaving lets the first in line in', r.lastLine(426).go === true);
 
+// Every staff seat taken: a staff role in the line waits its turn for a public
+// seat, and never takes one ahead of somebody who asked first (#10964).
+r = rig(SEATS); r.tick();
+r.fill(600, 25);
+for (let k = 0; k < 5; k++) { r.staff[680 + k] = true; r.pass(680 + k); r.join(680 + k); }
+r.tick();
+r.want(626); r.tick(1000);
+r.staff[690] = true; r.pass(690); r.want(690); r.tick();
+yes('with every staff seat taken, a staff role who asks waits in line behind who asked first',
+    r.lastLine(690).go !== true && r.lastLine(690).place === 2 && r.lastLine(626).place === 1 &&
+    !/a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+r.leave(600); r.tick();
+yes('one of the 25 leaving goes to the first in line, not to the staff role behind them',
+    r.lastLine(626).go === true && r.lastLine(690).go !== true && r.lastLine(690).place === 1);
+r.leave(680); r.tick();
+yes('a staff seat freeing then lets the staff role in ahead of the line',
+    r.lastLine(690).go === true && /a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+
 // The written admin and dev lists open nothing.
 r = rig(Object.assign({ thornswoodAdmins: [599], thornswoodDevs: [598] }, SEATS)); r.tick();
 r.fill(500, 25);
@@ -500,7 +521,7 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 main turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
+    /<button class="btn2 main turn" type="button">Join Now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
 yes('closing the game while in line says the place goes',
@@ -569,36 +590,51 @@ yes('/api/public carries max from the server, or else from the record, and the l
 yes('/api/play/join says how many are in the world, not the seats, when it says there may be a wait',
     /message: wait \? worldFull\(gameStatus\.online\) : '',/.test(site));
 
-// The fallback number: records\most-online.json, then the main feed's maxOnline.
-// The main feed is the newest of feed\version\<8 digits>.json (#2727), found by
-// the generations block lifted with it.
+// Use the same paths and reader as the site, with and without a checkout (#7877).
 (function () {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'seats-'));
   try {
     const siteDir = path.join(tmp, 'site');
+    const packed = path.join(siteDir, 'data', 'site', 'most-online.json');
+    const checkout = path.join(tmp, 'records', 'most-online.json');
+    const start = site.indexOf('const MOST_ONLINE_RECORDS =');
+    const end = site.indexOf('Object.assign(module.exports, { gameStatus });', start);
+    yes('the site has the fallback and its paths', start >= 0 && end > start);
+    if (start < 0 || end <= start) return;
+    const make = () => new Function('fs', 'path', 'ROOT',
+      site.slice(start, end) + '\nreturn mostOnlineFallback;')(fs, path, siteDir);
+    const fallback = make();
+    yes('no record means no number', fallback() === 0);
     fs.mkdirSync(path.join(siteDir, 'feed', 'version'), { recursive: true });
-    const genAt = site.indexOf('const feedNewest = {};');
-    const genFn = site.indexOf('\nfunction feedFile(', genAt);
-    const generations = genAt < 0 || genFn < 0 ? '' : site.slice(genAt, genFn + 1) + grabFn('feedFile');
-    yes('server.js has the feed generations block (feedFile)', !!generations && /function feedFile\(/.test(generations));
-    const make = function () {
-      return new Function('fs', 'path', 'ROOT',
-        generations + '\n' +
-        'const MOST_ONLINE_RECORD = path.join(ROOT, "..", "records", "most-online.json");\n' +
-        'let mostOnlineSeen = { file: "", mtime: -1, size: -1, v: 0 };\n' +
-        grabFn('mostOnlineFallback') + '\nreturn mostOnlineFallback;')(fs, path, siteDir);
-    };
-    yes('no record and no feed: no number', make()() === 0);
     fs.writeFileSync(path.join(siteDir, 'feed', 'version', '00000001.json'), JSON.stringify({ launcherVersion: '1', maxOnline: 25 }));
-    yes('on the VPS (no records folder) it is the feed maxOnline: 25, which is what live serves today', make()() === 25);
-    fs.mkdirSync(path.join(tmp, 'records'));
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'), '﻿' + JSON.stringify({ people: 30, staffSeats: 5 }));
-    yes('run from the repository it is records\\most-online.json itself, its seats: people and staff seats', make()() === 35);
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'),
-      JSON.stringify({ dev: { people: 5, staffSeats: 0, voice: 5 }, people: 25, staffSeats: 5, voice: 60 }));
-    yes('the site is the live server, so it is main\'s 30 and never dev\'s 5', make()() === 30);
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'), JSON.stringify({ people: 25 }));
-    yes('with no staff seats it is the people', make()() === 25);
+    yes('a retired feed cannot supply a stale count', fallback() === 0);
+    fs.mkdirSync(path.dirname(packed), { recursive: true });
+    fs.writeFileSync(packed, '\uFEFF' + JSON.stringify({ dev: { people: 5 }, people: 25, staffSeats: 5, voice: 60 }));
+    yes('the packaged site counts Main seats, including staff, ignoring Dev and voice', fallback() === 30);
+    fs.writeFileSync(packed, '{');
+    yes('a broken replacement cannot return the previous number', fallback() === 0);
+    fs.writeFileSync(packed, JSON.stringify({ version: 1, people: 21 }));
+    yes('repair restores the count and missing staff seats mean zero', fallback() === 21);
+    fs.mkdirSync(path.dirname(checkout));
+    fs.writeFileSync(checkout, JSON.stringify({ people: 30, staffSeats: 5 }));
+    yes('the checkout record takes priority when present', fallback() === 35);
+    fs.writeFileSync(checkout, JSON.stringify({ people: 31, staffSeats: 5 }));
+    yes('a same-length replacement takes effect on the next request', fallback() === 36);
+    fs.unlinkSync(checkout);
+    fs.mkdirSync(checkout);
+    yes('a present but unreadable checkout cannot fall through to the package', fallback() === 0);
+    fs.rmdirSync(checkout);
+    yes('only a missing checkout falls back to the package', fallback() === 21);
+    for (const bad of [null, {}, { dev: { people: 5 } }, { version: 2, people: 5 },
+      { people: '25' }, { people: false }, { people: 0, staffSeats: 3 }, { people: 2.5, staffSeats: 0.5 },
+      { people: 2, staffSeats: -1 }, { people: 2, staffSeats: null }, { people: 2, staffSeats: '3' },
+      { people: 999, staffSeats: 2 }]) {
+      fs.writeFileSync(checkout, JSON.stringify(bad));
+      yes('invalid seats cannot fall through to the package or feed: ' + JSON.stringify(bad), make()() === 0);
+    }
+    fs.unlinkSync(packed);
+    fs.writeFileSync(checkout, JSON.stringify({ people: 999, staffSeats: 1 }));
+    yes('the checkout alone can count up to the engine limit', fallback() === 1000);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 })();
 
@@ -691,16 +727,16 @@ async function join(standing, status, channel) {
   if (hblock) {
     const say = function (status) {
       const els = {};
-      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true }; });
-      const document = { getElementById: function (id) { return els[id] || null; } };
+      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull', 'figEmpty'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true, appendChild: function (n) { this.textContent += n.textContent; } }; });
+      const document = { getElementById: function (id) { return els[id] || null; }, createElement: function () { return {}; } };
       vm.runInNewContext(hblock + '\npaintStatus(d);', { document: document, d: { status: status }, String: String, Math: Math });
       return els;
     };
     let e = say({ up: true, online: 3, max: 25 });
-    yes('three of 25: 3 in the world, and not full', e.figOnline.textContent === '3' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
+    yes('three of 25: said so, and not full', e.figOnline.textContent === '3 of 25' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
     e = say({ up: true, online: 25, max: 30, line: 1, full: true });
     yes("full for people at 25 of 30, one waiting (got '" + e.figFull.textContent + "')",
-        e.figFull.hidden === false && e.figFull.textContent === 'Full, 1 waiting' && e.figOnline.textContent === '25');
+        e.figFull.hidden === false && e.figFull.textContent === 'Full, 5 seats kept for staff, 1 waiting' && e.figOnline.textContent === '25 of 30');
     e = say({ up: true, online: 25, max: 30 });
     yes('25 of 30 that the server does not call full is not said to be', e.figFull.hidden === true);
     e = say({ up: true, online: 27, max: 25, line: 2, full: true });

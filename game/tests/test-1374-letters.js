@@ -60,11 +60,13 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'moveBoard', 'command',
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
                'haulTenth',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
-               'profileOf', 'onlineActorOf'];
+               'profileOf', 'onlineActorOf',
+               // Who moved a board, for the staff log.
+               'personName'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -184,7 +186,6 @@ function boot(reg, w, opts) {
     'var funds = loadPart("funds", {});',
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',
-    'var boardReads = {};',
     holds,
     fees,
     block,
@@ -213,7 +214,7 @@ function boot(reg, w, opts) {
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, courts: function () { return courtBook; }, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
-            'boardsView: boardsView, ' +
+            'jobsOf: jobsOf, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
   const g = { __thornswoodSocial: social(w), __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
@@ -316,13 +317,9 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         /No board in ravenrok/.test(typo) && Object.keys(reg.boards || s.boards).length === 10 &&
         !Object.prototype.hasOwnProperty.call(s.boards, 'ravenrok'));
     const moved = s.say(STEW, '/board move ravenrock');
-    yes('W3 a steward moves it to where they stand', /ravenrock's board is here now/.test(moved) &&
+    yes('W3 a steward moves it to where they stand', !moved &&
         reg.boards.ravenrock.cell === '800:Dragonborn.esm' && reg.boards.ravenrock.pos[0] === -1000 &&
         !!reg.boards.ravenrock.placed && reg.boards.ravenrock.where === 'Raven Rock');
-    // #1597: every client is told where the board is now, cell and all, and puts its object there.
-    const told = s.boardsView(STEW.pid).list.filter(function (t) { return t.hold === 'ravenrock'; })[0];
-    yes('W3 and the boards every client is sent say Solstheim and the new point, for the object',
-        !!told && told.cell === '800:Dragonborn.esm' && told.x === -1000 && told.y === 2000 && told.z === 50);
 
     s = boot(reg, w);
     yes('W4 a restart keeps the walked spot', s.boards.ravenrock.cell === '800:Dragonborn.esm' &&
@@ -406,16 +403,10 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         n.pay === 15 && n.text === WORDS);
     yes('P4 only the 10 deleted fee leaves circulation', total(w, s) === start - 10);
 
-    // The wall, in the Esc menu and on the panel.
+    // The wall, on the panel.
     const where = s.say(CYRUS, '/board');
-    yes('P5 /board on its own puts nothing in the chat but where the boards are',
-        /Boards in the Esc menu/.test(where) && where.indexOf('Lydia') === -1);
-    const quiet = s.say(CYRUS, '/board whiterun');
-    const onJ = s.boardsView(CYRUS.pid);
-    yes('P5 the menu\'s Boards page says it is a letter and who it is for, and not the words',
-        quiet === '' && onJ.read.hold === 'whiterun' && onJ.read.wall.length === 1 &&
-        onJ.read.wall[0].letter === true && onJ.read.wall[0].name === 'Alice' &&
-        onJ.read.wall[0].text === 'A sealed letter for Lydia Stormblade' && JSON.stringify(onJ).indexOf('Drunken') === -1);
+    yes('P5 /board on its own puts nothing in the chat but where a board is read',
+        where === 'Stand at a notice board and click it to read it.');
     const panel = s.boardPanel(CYRUS.actor, CYRUS.pid);
     yes('P6 the panel marks it a letter for Lydia Stormblade and does not carry the words',
         panel && panel.wall.length === 1 && panel.wall[0].letter === true && panel.wall[0].job === true &&
@@ -430,9 +421,8 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         s.notices().whiterun[0].taken === BOB.pid);
     said = s.say(CYRUS, '/take 1');
     yes('T3 one taker', /already been taken/.test(said)&&!said.includes('Bob'));
-    s.say(BOB, '/board riften');
-    const list = s.boardsView(BOB.pid).jobs;
-    yes('T4 the courier\'s Your jobs on J names who it is for and from whom, not the words',
+    const list = s.jobsOf(BOB.pid);
+    yes('T4 the courier\'s jobs, for Quests in the Esc menu, name who it is for and from whom, not the words',
         list.length === 1 && list[0].letter === true && list[0].text === 'A sealed letter for Lydia Stormblade' &&
         list[0].name === 'Alice' && list[0].hold === 'whiterun' && JSON.stringify(list).indexOf('Drunken') === -1);
     const held = s.boardPanel(BOB.actor, BOB.pid);
@@ -487,8 +477,10 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('D7 within 700 the character it is for, by the form id the crosshair gives, gets the letter',
         /You hand Lydia Stormblade the letter. 15 gold is yours./.test(said));
     const heard = (s.told[LYDIA.pid] || []).join('\n');
-    yes('D7 she is handed the words, who wrote them and who brought them',
-        heard.indexOf(WORDS) !== -1 && heard.indexOf('from Alice') !== -1 && heard.indexOf('by Bob') !== -1);
+    // She does not know him, so no name (#10666).
+    yes('D7 she is handed the words, who wrote them and that a stranger brought them',
+        heard.indexOf(WORDS) !== -1 && heard.indexOf('from Alice') !== -1 && heard.indexOf('handed to you by a stranger') !== -1 &&
+        heard.indexOf('Bob') === -1);
     yes('D8 the courier is paid the 15 the sender put up', w.gold(BOB) === 25);
     yes('D8 the court has its fee share and the held 15 has left the ledger', s.funds().whiterun === 0);
     yes('D8 the sender paid 35 and nothing more', w.gold(ALICE) === 165);
@@ -496,15 +488,13 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     const done = s.notices().whiterun[0];
     yes('D10 the letter comes off the wall, delivered, and its pay is spent',
         !!done.down && !!done.delivered && done.deliveredTo === LYDIA.pid && done.pay === 0);
-    s.say(CYRUS, '/board whiterun');
-    yes('D10 and nobody reads it on the wall afterwards', s.boardsView(CYRUS.pid).read.wall.length === 0);
+    yes('D10 and nobody reads it on the wall afterwards', s.boardPanel(CYRUS.actor, CYRUS.pid).wall.length === 0);
     yes('D11 it cannot be delivered twice', /not carrying a letter/.test(s.say(BOB, '/deliver ' + LYD)) &&
         w.gold(BOB) === 25);
     yes('D11 nor handed back, nor taken down for a refund',
         /not one of yours/.test(s.say(BOB, '/dropjob 1')) &&
         /already down/.test(s.say(ALICE, '/unpin 1')) && w.gold(ALICE) === 165 && s.funds().whiterun === 0);
-    s.say(BOB, '/board whiterun');
-    yes('D12 the courier\'s list is empty again', s.boardsView(BOB.pid).jobs.length === 0);
+    yes('D12 the courier\'s list is empty again', s.jobsOf(BOB.pid).length === 0);
     s = boot(reg, w);
     yes('D13 after a restart the delivery and the ledger stand',
         !!s.notices().whiterun[0].delivered && s.funds().whiterun === 0 && s.notices().whiterun[0].pay === 0);
@@ -528,7 +518,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     s.say(BOB, '/take 1');
     const back = s.say(BOB, '/dropjob 1');
     yes('U3 /dropjob puts the letter back on the board',
-        /put it back/.test(back) && !s.notices().whiterun[0].taken);
+        !back && !s.notices().whiterun[0].taken);
     yes('U4 only the sender takes it down', /not yours/.test(s.say(CYRUS, '/unpin 1')));
     const down = s.say(ALICE, '/unpin 1');
     yes('U5 /unpin before delivery returns the 15 and keeps the fee',
@@ -609,7 +599,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   w.befriend(ALICE,LYDIA);
   const api=boot(reg,w,{stewards:[ALICE.pid]});
   w.move(ALICE,WHITERUN_WORLD,WHITERUN);
-  yes('steward sets the letter fee at the physical hold board',/Board fees set/.test(api.say(ALICE,'/board fees whiterun 20,30,7,20,30')));
+  yes('steward sets the letter fee at the physical hold board',!api.say(ALICE,'/board fees whiterun 20,30,7,20,30')&&reg.boardFees.whiterun.letter===7);
   const said=api.letter(ALICE,LYDIA,'A short note.');
   yes('actual letter debit and receipt use the hold-specific fee',/That cost 22 gold: 7 for the board/.test(said)&&reg.boardFees.whiterun.letter===7);
 }

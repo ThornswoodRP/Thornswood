@@ -111,111 +111,46 @@
     if (known) return known;
     if (looked[id] !== undefined) return looked[id];
 
-    var name = '';
+    // The name the race menu shows, when the plugin holds it as words. A
+    // localized plugin holds a number there, so its editor id is read instead.
+    var name = '', shown = '';
     try {
       var found = mp.lookupEspmRecordById(id);
       var rec = found && found.record;
       var fields = (rec && rec.fields) || [];
       for (var i = 0; i < fields.length; i++) {
-        if (String(fields[i].type) !== 'EDID') continue;
+        var type = String(fields[i].type);
+        if (type !== 'EDID' && !(type === 'FULL' && found.isLocalized === false)) continue;
         var bytes = fields[i].data || [];
         var text = '';
         for (var b = 0; b < bytes.length; b++) {
           if (!bytes[b]) break;
           text += String.fromCharCode(bytes[b]);
         }
-        name = spaced(text);
-        break;
+        if (type === 'FULL') shown = text.trim();
+        else name = spaced(text);
       }
     } catch (e) { name = ''; }
 
+    name = shown || name;
     looked[id] = name;
     return name;
   }
 
   /*
-   * Where somebody is, in words: the main menu's Last location and the
-   * launcher's "last seen in".
+   * Where somebody is, in words: every page and line that names a place asks
+   * here, so they all say the same (#10246). desc is worldOrCellDesc, a form
+   * descriptor, and pos is where in it: outdoors the mainland is one
+   * worldspace, so without pos there is no saying whose ground it is, and the
+   * answer is '' rather than "Tamriel".
    *
-   * worldOrCellDesc is a form descriptor, "16789:Skyrim.esm", which is the
-   * right thing to store and the wrong thing to show anybody. A claimable
-   * building is named from BUILDING_NAME, the names measured out of the
-   * plugins and their string tables (Build-DoorTable.py): "Volkihar Keep",
-   * "Candlehearth Hall". Anything else falls back to its editor id spaced
-   * out, which gives something readable rather than nothing, and a cell with
-   * neither is left alone rather than guessed at.
-   *
-   * Then the hold, read the way the game reads it (#2551): the cell's or the
-   * worldspace's location (XLCN), and that location's parents (PNAM) up to a
-   * hold's own location record. The server reads the record that wins the
-   * load order, so the places Thornswood-Last.esp gives a hold (Patrick,
-   * 17 Oct, decision 2 = B on #2551: Castle Volkihar, Nightingale Hall,
-   * Ironbind Barrow, Jakob's and Frederik's houses, Oar's Rest's utility
-   * room, the Lost Hut, Darkfall Cave, Dayspring Canyon and its caves) are
-   * named in it: "Volkihar Keep, Haafingar". Until this the line was the
-   * spaced editor id alone, "DLC1 Vampire Castle Guildhall", and named no
-   * hold anywhere. A place no hold's location covers (open ground on
-   * Tamriel, which is one worldspace here, Apocrypha, a test cell) is named
-   * without one.
-   *
-   * Cached because a cell's name never changes and this runs every four
-   * seconds for everybody online.
+   * A room is its name and its hold: "Volkihar Keep, Haafingar". A claimable
+   * building is named from BUILDING_NAME, the names a claim goes by
+   * (Build-DoorTable.py), any other room by its own name in the plugins
+   * (PLACES). Outdoors it is what the game calls that ground and its hold,
+   * "Rorikstead, Whiterun Hold", and in the wild the hold alone (groundOf in
+   * respawn-resolution.ts, which the place somebody wakes is read from too).
    */
-  var places = {};
-
-  // Each hold's location record, by editor id, to the hold's name as the
-  // creation hall writes it (CHARGEN's towns), and Solstheim for Raven Rock.
-  // The same ten records scripts/dev/Build-BuildingHolds.py reads.
-  var HOLD_NAMES = {
-    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar',
-    RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
-    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
-    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale',
-    WinterholdHoldLocation: 'Winterhold', DLC2SolstheimLocation: 'Solstheim'
-  };
-
-  function fieldOf(rec, type) {
-    var fields = (rec && rec.fields) || [];
-    for (var i = 0; i < fields.length; i++) {
-      if (fields[i] && String(fields[i].type) === type) { return fields[i].data || null; }
-    }
-    return null;
-  }
-
-  function plainText(bytes) {
-    var text = '';
-    for (var i = 0; bytes && i < bytes.length; i++) {
-      if (!bytes[i]) break;
-      text += String.fromCharCode(bytes[i]);
-    }
-    return text;
-  }
-
-  // A form id a record names, in the server's own numbering, or 0.
-  function namedForm(found, rec, type) {
-    var b = fieldOf(rec, type);
-    if (!b || b.length < 4) return 0;
-    var local = (b[0] | (b[1] << 8) | (b[2] << 16)) + b[3] * 0x1000000;
-    if (!local || !found || typeof found.toGlobalRecordId !== 'function') return 0;
-    return Number(found.toGlobalRecordId(local)) || 0;
-  }
-
-  // The name of the hold a cell or worldspace record is in, or ''.
-  function holdOfPlace(found, rec) {
-    var loc = namedForm(found, rec, 'XLCN');
-    var seen = {};
-    while (loc && !seen[loc]) {
-      seen[loc] = true;
-      var lres = mp.lookupEspmRecordById(loc);
-      var lrec = lres && lres.record;
-      if (!lrec || String(lrec.type) !== 'LCTN') return '';
-      var edid = plainText(fieldOf(lrec, 'EDID'));
-      if (Object.prototype.hasOwnProperty.call(HOLD_NAMES, edid)) return HOLD_NAMES[edid];
-      loc = namedForm(lres, lrec, 'PNAM');
-    }
-    return '';
-  }
-
   var buildingNames = null;
 
   function buildingNamed(desc) {
@@ -230,59 +165,22 @@
     return Object.prototype.hasOwnProperty.call(buildingNames, key) ? buildingNames[key] : '';
   }
 
-  function placeName(desc) {
+  function placeName(desc, pos) {
     desc = String(desc || '');
     if (!desc) return '';
-    if (places[desc] !== undefined) return places[desc];
-
-    var out = '';
-    try {
-      var id = mp.getIdFromDesc(desc);
-      var found = id ? mp.lookupEspmRecordById(id) : null;
-      var rec = found && found.record;
-      var fields = (rec && rec.fields) || [];
-
-      /*
-        EDID first, FULL only when it is really text.
-
-        Skyrim.esm and the DLCs are localized, which means a FULL field does
-        not hold a name at all: it holds a four byte index into the strings
-        file beside the plugin. Reading those bytes as characters wrote four
-        bytes of binary into characters.json as somebody's location, for every
-        vanilla cell in the game.
-
-        The editor id is always plain ASCII and always present, so it is the
-        one to trust. A FULL is taken only when every byte of it is printable
-        ASCII, which a real name in an unlocalized plugin is and a string index
-        almost never is.
-      */
-      var edid = '';
-      var full = '';
-      for (var i = 0; i < fields.length; i++) {
-        var t = String(fields[i].type);
-        if (t === 'FULL' && !full) {
-          var bytes = fields[i].data || [];
-          var text = '';
-          var printable = bytes.length > 0;
-          for (var b = 0; b < bytes.length; b++) {
-            if (!bytes[b]) break;
-            if (bytes[b] < 32 || bytes[b] > 126) { printable = false; break; }
-            text += String.fromCharCode(bytes[b]);
-          }
-          if (printable && text) { full = text; }
-        } else if (t === 'EDID' && !edid) {
-          edid = plainText(fields[i].data || []);
-        }
-      }
-      var name = buildingNamed(desc);
-      if (!name && edid) { name = spaced(edid); }
-      else if (!name && full) { name = full; }
-      var hold = name ? holdOfPlace(found, rec) : '';
-      out = hold ? name + ', ' + hold : name;
-    } catch (e) { out = ''; }
-
-    places[desc] = out;
-    return out;
+    var name = '', hold = null;
+    if (Object.prototype.hasOwnProperty.call(PLACES.grounds, desc)) {
+      var ground = groundOf(desc, pos);
+      name = ground.name;
+      hold = ground.hold;
+    } else {
+      var room = PLACES.rooms[desc];
+      name = buildingNamed(desc) || (room && PLACES.names[room[0]]) || '';
+      hold = holdOfCell(desc);
+    }
+    var held = (hold && HOLD_WORDS[hold]) || '';
+    if (!name || name === held) return held;
+    return held ? name + ', ' + held : name;
   }
 
   /*
@@ -523,7 +421,7 @@
         try { ch = mp.get(id, 'thornswoodCharacter'); } catch (e) { ch = null; }
 
         var where = '';
-        try { where = placeName(mp.get(id, 'worldOrCellDesc')); } catch (e) { where = ''; }
+        try { where = placeName(mp.get(id, 'worldOrCellDesc'), mp.get(id, 'pos')); } catch (e) { where = ''; }
 
         var row = {
           name: String((look && look.name) || ''),
@@ -576,7 +474,7 @@
     return !dirty;
   };
   globalThis.__thornswoodRefreshRoster = refresh;
-  // A place's name and its hold, for the words a claimed storage goes by (#7471).
+  // A place's name and its hold, (desc, pos): every place in words is this one (#10246).
   globalThis.__thornswoodPlaceName = placeName;
   globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);

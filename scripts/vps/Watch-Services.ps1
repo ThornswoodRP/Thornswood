@@ -123,6 +123,8 @@
               Send-Backups.ps1, by the name it writes into offbox.txt in
               this folder after each one (#2755, #2862). Judged here, so a
               copy that stopped going is told about
+    old dumps a crash dump in C:\Thornswood-Dumps is deleted once it is 30
+              days old (#4352), and one that will not go is told about
     runner    every build runner's Windows service is running: the first,
               thornswood-vps, and the numbered ones Install-Runner.ps1
               -Number puts beside it (4 October)
@@ -151,6 +153,17 @@
   server and dev voice off the watchdog with nothing said. This list is the
   one place they live now: vps-dev-instance.ps1 writes nothing into watch.ps1
   and only says whether the installed one has them (issue #1106).
+
+  CRASH DUMPS (#4352). -Install also sets what Windows keeps when a game
+  server crashes: a small dump (WER's DumpType 1: the code that ran and each
+  thread's stack, not the whole memory) in C:\Thornswood-Dumps, the newest
+  ten. Until then a setting made by hand asked for full dumps, which hold
+  every address, sign-in and line of chat the server had in memory. Windows
+  matches the setting by program name, node.exe, which the site and voice are
+  too, but it is the game servers that leave one: node turns Windows' crash
+  report off as it starts, and the engine's addon, which only they load, turns
+  it back on (the fork's CrashReporting.h, whose test crashes a process both
+  ways).
 
   The game's own traffic is UDP on 7777 and there is nothing to connect to, so
   3000 stands in for it. They are the same process, so if one is gone both are.
@@ -447,6 +460,9 @@ function BotSilent($path) {
 # cannot. One message when a thing goes down, one when it is back.
 $outages  = Join-Path $root 'outages.txt'
 $alerts   = Join-Path $root 'alerts.jsonl'
+# Availability uses only state changes, never the staff message text. Bring
+# across the outbox still present at installation before its two-day trim.
+$historyFile = Join-Path $root 'availability.jsonl'
 $sentBot  = Join-Path $root 'alerts-sent-bot.txt'
 $sentHook = Join-Path $root 'alerts-sent-webhook.txt'
 $hookFile = Join-Path $root 'alerts-webhook.txt'
@@ -694,6 +710,19 @@ function HowItEnded($task) {
   $noun = if ($candidates.Count -eq 1) { 'candidate' } else { 'candidates' }
   return ($say + '; ' + $candidates.Count + ' Node dump ' + $noun + ' since it started in ' + $dumps + ' (shared by both game servers)')
 }
+# Deletes the game servers' crash dumps older than $days (#4352), which is what
+# the privacy page says of them. '' when none is left past that, else why not.
+# Only the names Windows gives them: anything else in the folder is somebody's.
+function OldDumpProblem($folder, $days) {
+  $stuck = @()
+  foreach ($f in @(Get-ChildItem -LiteralPath $folder -Filter 'node.exe.*.dmp' -File -EA SilentlyContinue |
+                   Where-Object { $_.LastWriteTime -lt $now.AddDays(-$days) })) {
+    try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop; Note ('deleted the crash dump ' + $f.Name + ', older than ' + $days + ' days') }
+    catch { $stuck += ($f.Name + ' (' + $_.Exception.Message + ')') }
+  }
+  if (-not $stuck.Count) { return '' }
+  return ('' + $stuck.Count + ' crash dump(s) in ' + $folder + ' older than ' + $days + ' days would not delete: ' + ($stuck -join ', '))
+}
 function ServiceProblem($name) {
   $s = @(Get-Service -Name $name -EA SilentlyContinue)
   if ($s.Count -eq 0) { return 'its Windows service is not installed' }
@@ -938,6 +967,41 @@ function Deliver() {
 # The outbox keeps two days, and the two lists of what was posted keep far
 # more than two days' worth, so nothing still in the outbox loses its mark.
 function TrimAlerts() {
+  # This also picks up the wrapper's lines. Save new transitions before
+  # removing anything from the outbox. A retry sees the same alert ids.
+  try {
+    $until = (UnixTime $now) - 120 * 86400
+    $seen = @{}
+    $saved = New-Object System.Collections.Generic.List[string]
+    $trim = $false
+    if (Test-Path -LiteralPath $historyFile) {
+      foreach ($line in [IO.File]::ReadAllLines($historyFile)) {
+        $entry = ConvertFrom-Json $line -EA Stop
+        if ([long]$entry.at -lt $until) { $trim = $true; continue }
+        $saved.Add($line)
+        $seen[$entry.id] = $true
+      }
+    }
+    $before = $saved.Count
+    if (Test-Path -LiteralPath $alerts) {
+      foreach ($line in [IO.File]::ReadAllLines($alerts)) {
+        try { $a = ConvertFrom-Json $line -EA Stop } catch { continue }
+        if ($a.kind -notin @('down', 'back') -or -not $a.id -or -not $a.service -or
+            [long]$a.at -lt $until -or $seen.ContainsKey($a.id)) { continue }
+        $saved.Add((ConvertTo-Json @{ id = $a.id; at = $a.at; service = $a.service; kind = $a.kind } -Compress))
+        $seen[$a.id] = $true
+      }
+    }
+    if ($trim -or $saved.Count -ne $before -or -not (Test-Path -LiteralPath $historyFile)) {
+      $next = $historyFile + '.next'
+      [IO.File]::WriteAllLines($next, $saved.ToArray(), (New-Object Text.UTF8Encoding($false)))
+      if (Test-Path -LiteralPath $historyFile) { [IO.File]::Replace($next, $historyFile, [NullString]::Value) }
+      else { [IO.File]::Move($next, $historyFile) }
+    }
+  } catch {
+    Note ('availability history could not be saved; keeping the outbox: ' + $_.Exception.Message)
+    return
+  }
   if (Test-Path -LiteralPath $alerts) {
     $all = @(Get-Content -LiteralPath $alerts -Encoding UTF8 -EA SilentlyContinue)
     $keep = @()
@@ -1268,6 +1332,11 @@ if ($space -and $level) {
   else { Observe $told $diskCheck $true $false ('It is ' + $level + ': ' + $pct + '% free, ' + [math]::Round($space.Free / 1GB, 1) + ' GB. Every service on this box stops when it fills. Clear old logs, uploads or payloads') 'nobody' }
 }
 
+# The crash dumps' 30 days, which the privacy page promises (#4352).
+$dumpCheck = @{ Name = 'old dumps'; Say = 'Deleting old crash dumps on the VPS'; Fails = 'is failing'; Recovers = 'works again' }
+$why = OldDumpProblem $dumps 30
+if ($why) { Observe $told $dumpCheck $true $false $why 'nobody' } else { Observe $told $dumpCheck $false $false '' '' }
+
 SaveOutages $told
 Deliver
 
@@ -1410,6 +1479,21 @@ try {
   'wrote     $Root\say-staff.ps1  ' + (Get-Item '$Root\say-staff.ps1').Length + ' bytes, for staff notices from agents'
 } catch { 'FAILED    $Root\say-staff.ps1 could not be written: ' + `$_.Exception.Message }
 
+# What Windows keeps when a game server crashes (#4352): the header's CRASH
+# DUMPS. Read back, as the task is. The folder and who may write in it are
+# Lock-VpsFolders.ps1's.
+`$wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\node.exe'
+try {
+  if (-not (Test-Path -LiteralPath 'C:\Thornswood-Dumps' -PathType Container)) { throw 'there is no C:\Thornswood-Dumps for them' }
+  if (-not (Test-Path -LiteralPath `$wer)) { `$null = New-Item -Path `$wer -Force -ErrorAction Stop }
+  Set-ItemProperty -LiteralPath `$wer -Name DumpFolder -Type ExpandString -Value 'C:\Thornswood-Dumps' -ErrorAction Stop
+  Set-ItemProperty -LiteralPath `$wer -Name DumpType -Type DWord -Value 1 -ErrorAction Stop
+  Set-ItemProperty -LiteralPath `$wer -Name DumpCount -Type DWord -Value 10 -ErrorAction Stop
+  `$has = Get-ItemProperty -LiteralPath `$wer -ErrorAction Stop
+  if (`$has.DumpFolder -ne 'C:\Thornswood-Dumps' -or `$has.DumpType -ne 1 -or `$has.DumpCount -ne 10) { throw 'the setting read back is not what was written' }
+  'saved     crash dumps: small ones, the newest 10, in C:\Thornswood-Dumps'
+} catch { 'FAILED    the crash dump setting: ' + `$_.Exception.Message }
+
 # Every five minutes, as SYSTEM, so it keeps going when nobody is logged in.
 #
 # PRIORITY 4, normal, like the services it watches (#1968, #3212). Until
@@ -1531,6 +1615,9 @@ if (Test-Path `$hb) {
     'heartbeat ' + `$ago + ' min ago, ' + `$(if (`$b.connected) { 'on Discord' } else { 'OFF DISCORD' })
   } catch { 'heartbeat could not be read' }
 } else { 'heartbeat none. The bot writes C:\Thornswood-Bot\data\heartbeat.json once Install-Bot.ps1 -NoToken has run' }
+# What Windows keeps when a game server crashes (#4352), and what it has kept.
+`$wer = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\node.exe' -EA SilentlyContinue
+'dumps     ' + `$(if (-not `$wer) { 'NOT SET. Run this with -Install' } elseif (`$wer.DumpType -eq 1) { 'small' } else { 'FULL, which hold everything in memory. Run this with -Install' }) + ', ' + @(Get-ChildItem -LiteralPath 'C:\Thornswood-Dumps' -Filter 'node.exe.*.dmp' -File -EA SilentlyContinue).Count + ' kept'
 'dev game  ' + `$(if (Answers 7788) { 'up' } else { 'DOWN' })
 'dev voice ' + `$(if (Answers 7789) { 'up' } else { 'DOWN' })
 'bridge    ' + `$(if (Answers 7790) { 'up' } else { 'DOWN' })
@@ -1585,7 +1672,7 @@ Get-ThornswoodHolds
 foreach ($l in $out) {
   $c = 'Gray'
   if ("$l" -match '^held ') { $c = 'Yellow' }
-  if ("$l" -match 'DOWN|NOT CONNECTED|NOT installed|LOW$|CRITICAL$|OFF DISCORD|Stopped$|NOT #staff-updates|WOULD NOT SAY|NO say-staff') { $c = 'Red' }
+  if ("$l" -match 'DOWN|NOT CONNECTED|NOT installed|LOW$|CRITICAL$|OFF DISCORD|Stopped$|NOT #staff-updates|WOULD NOT SAY|NO say-staff|NOT SET|FULL, which') { $c = 'Red' }
   if ("$l" -match '\bup$|installed$|Running$') { $c = 'Green' }
   Say "  $l" $c
 }

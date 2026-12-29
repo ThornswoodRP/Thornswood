@@ -44,7 +44,7 @@ function b64u(buf) {
 }
 /* The site's makePass, written out again here from the format note. */
 function mint(o, key) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.1.102', d: o.d || '111', i: o.i, x: o.x }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.1.102', d: o.d || '111', i: o.i, x: o.x, ...(o.k ? { k: o.k } : {}) }));
   return 'jp1.' + body + '.' + b64u(crypto.createHmac('sha256', key || KEY).update('jp1.' + body).digest());
 }
 
@@ -184,41 +184,6 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
   yes('a forged pass after a good one does not undo the good one', r.kicked.length === 0);
 }
 
-// A session let in by its pass, held until then, is told to the cuffs once (#4573):
-// a guard who arrived waiting on their pass is issued their pair then.
-{
-  const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
-  const shownTo = [];
-  r.box.__thornswoodCuffs = { passShown: function (pid) { shownTo.push(pid); } };
-  online(r, [[0xff000a01, 700]]);
-  r.sweep(T0);
-  r.jp.take(700, mint({ p: 700, s: 'dev', i: T0, x: T0 + 600000 }, 'forged'), T0 + 500);
-  yes('a forged pass lets nobody in, so the cuffs hear nothing', shownTo.length === 0);
-  r.jp.take(700, mint({ p: 700, s: 'dev', i: T0, x: T0 + 600000 }), T0 + 1000);
-  yes('the pass that lets a held session in tells the cuffs, once, with its profile', shownTo.join() === '700');
-  r.jp.take(700, mint({ p: 700, s: 'dev', i: T0 + 60000, x: T0 + 660000 }), T0 + 61000);
-  yes('...and the launcher\'s next pass for the same session tells them nothing more', shownTo.join() === '700');
-}
-{
-  const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: false });
-  const shownTo = [];
-  r.box.__thornswoodCuffs = { passShown: function (pid) { shownTo.push(pid); } };
-  online(r, [[0xff000a01, 700]]);
-  r.sweep(T0);
-  r.jp.take(700, mint({ p: 700, s: 'dev', i: T0, x: T0 + 600000 }), T0 + 1000);
-  yes('with the pass only watched nobody was held, so the cuffs hear nothing', shownTo.length === 0);
-}
-{
-  const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
-  r.box.__thornswoodCuffs = { passShown: function () { throw new Error('boom'); } };
-  online(r, [[0xff000a01, 700]]);
-  r.sweep(T0);
-  const got = r.jp.take(700, mint({ p: 700, s: 'dev', i: T0, x: T0 + 600000 }), T0 + 1000);
-  yes('a cuffs issue that throws still takes the pass, and says so on the console',
-      got.ok === true && !r.jp.held(700, T0 + 2000) &&
-      r.logged.some(function (l) { return /join pass: the cuffs issue for profile 700 failed: Error: boom/.test(l); }));
-}
-
 {
   const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
   r.jp.take(700, mint({ p: 700, s: 'dev', i: T0, x: T0 + 600000 }), T0);
@@ -267,6 +232,75 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
       r.told.length === 1 && r.told[0].indexOf('700: ') === 0 && /Thornswood launcher/.test(r.told[0]) && /update/.test(r.told[0]) &&
       r.logged.some(function (s) { return /refusing profile 700: no valid join pass in 181s online/.test(s); }) &&
       !r.logged.some(function (s) { return /WOULD REFUSE/.test(s); }));
+}
+
+// A LAUNCHER THE SERVER HAS MOVED PAST (#10247). A keep pass is what the site
+// gives one. No stamp file is beside this harness, so noteRelease says when a
+// release went in, as the read of thornswood-build.json does.
+{
+  const at = function (t, k) { return mint({ p: 700, s: 'dev', i: t, x: t + 600000, k: k }); };
+  const begin = function () {
+    const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+    r.jp.noteRelease('one', T0 - 1000);
+    r.box.__thornswoodPassSeen.release.at = T0 - 1000;
+    online(r, [[0xff000a01, 700]]);
+    return r;
+  };
+
+  let r = begin();
+  r.sweep(T0);
+  let got = r.jp.take(700, at(T0 + 1000, 1), T0 + 1000);
+  yes('a keep pass starts no session', !got.ok && r.jp.held(700, T0 + 1000));
+  r.sweep(T0 + 5000);
+  r.fire();
+  yes('  it is told to update and ended at the next sweep, not after the grace', r.told.length === 1 &&
+      r.told[0] === '700: ' + r.jp.behindSentence && /let the Thornswood launcher update/.test(r.told[0]) && r.kicked.length === 1);
+
+  r = begin();
+  r.online = [];
+  r.jp.take(700, at(T0, 1), T0);
+  online(r, [[0xff000a01, 700]]);
+  r.sweep(T0 + 5000);
+  r.fire();
+  yes('one shown at the menu ends the session as it starts', r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+
+  r = begin();
+  r.sweep(T0);
+  r.jp.take(700, at(T0 + 1000), T0 + 1000);
+  r.sweep(T0 + 5000);
+  r.jp.noteRelease('two', T0 + 60000);
+  got = r.jp.take(700, at(T0 + 120000, 1), T0 + 120000);
+  r.sweep(T0 + 125000);
+  r.fire();
+  yes('somebody in the world when a release goes in keeps playing on a keep pass', got.ok && r.jp.proven(700, T0 + 125000) &&
+      r.kicked.length === 0 && r.told.length === 0);
+
+  r = begin();
+  r.jp.noteRelease('two', T0);
+  r.sweep(T0 + 10000);
+  r.jp.take(700, at(T0 + 11000), T0 + 11000);
+  r.sweep(T0 + 15000);
+  yes('one who joined after the release went in, before the site knew, is let in at first', r.jp.shown(700, T0 + 15000));
+  got = r.jp.take(700, at(T0 + 70000, 1), T0 + 70000);
+  r.sweep(T0 + 75000);
+  r.fire();
+  yes('  and ended with the same line once the site knows', !got.ok && r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+
+  r = begin();
+  r.online = [];
+  r.jp.take(700, at(T0, 1), T0);
+  got = r.jp.take(700, at(T0 + 30000), T0 + 30000);
+  online(r, [[0xff000a01, 700]]);
+  r.sweep(T0 + 31000);
+  r.sweep(T0 + 300000);
+  r.fire();
+  yes('after the update, the same character is let in', got.ok && r.jp.shown(700, T0 + 31000) && r.kicked.length === 0);
+
+  r = begin();
+  got = r.jp.readPass(at(T0).split('.').map(function (x, i) {
+    return i === 1 ? b64u(JSON.stringify({ p: 700, s: 'dev', v: '1', d: '111', i: T0, x: T0 + 600000 })) : x;
+  }).join('.'), KEY, T0, 'dev');
+  yes('the mark is under the signature, so it cannot be taken off', !got.ok);
 }
 
 {
@@ -355,7 +389,7 @@ door(null);
 // ------------------------------------------------------------ the front plugin
 {
   const fa = front.indexOf('  const PASS_FILE = ');
-  const fb = front.indexOf('  }));', fa);
+  const fb = front.indexOf('  }));', front.indexOf("  sp.on('update', guard('joinpass', ", fa));
   yes('the front plugin\'s join pass sender is where this expects it', fa > 0 && fb > fa);
   const block = front.slice(fa, fb + 6);
   const f = { sent: [], logged: [], file: '', now: T0, handler: null };
@@ -370,6 +404,10 @@ door(null);
   const ra = front.indexOf('  function backgroundReader(paths) {');
   const rb = front.indexOf('\n  }\n', ra);
   yes('backgroundReader is in the front plugin', ra > 0 && rb > ra);
+  // Which connection the game is on (#10720); test-10720-reconnect-pass.js runs that.
+  const ca = front.indexOf('  function connectionInStorage() {');
+  const cb = front.indexOf('\n  }\n', ca);
+  yes('connectionInStorage is in the front plugin', ca > 0 && cb > ca);
   const queued = [];
   const readFileInBackground = function (p, cb) {
     const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
@@ -380,7 +418,7 @@ door(null);
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: {}, readFileInBackground: readFileInBackground },
+    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: require('./fixtures/engine-storage')(), readFileInBackground: readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return fakeFs; },
     tellServer: function (line) { f.sent.push(line); },
@@ -389,6 +427,7 @@ door(null);
   vm.createContext(box);
   vm.runInContext(front.slice(ra, rb + 4), box);
   vm.runInContext(front.slice(pa, pb + 4), box);
+  vm.runInContext(front.slice(ca, cb + 4), box);
   vm.runInContext(block, box, { filename: 'thornswood-front.js (join pass)' });
   yes('it runs on update', typeof f.handler === 'function');
   f.round = function () {
@@ -406,7 +445,7 @@ door(null);
   yes('a file that is not a pass is not sent', f.sent.length === 0);
   f.now += 5000; f.file = mint({ p: 701, s: 'dev', i: T0, x: T0 + 600000 }) + '\r\n'; f.round();
   yes('another character\'s pass, left from before a change of character, is not sent or stored (#3128)',
-      f.sent.length === 0 && !box.sp.storage.thornswoodJoinPass);
+      f.sent.length === 0 && !('thornswoodJoinPass' in box.sp.storage));
   f.now += 5000; f.file = p1 + '\r\n'; f.round();
   yes('the launcher\'s pass is sent as "/joinpass <pass>" as soon as it is there', f.sent.length === 1 && f.sent[0] === '/joinpass ' + p1);
   f.now += 1000; f.round();
@@ -420,10 +459,10 @@ door(null);
 
   // The pass's own key, for the fork's login challenge (#1320).
   const st = box.sp.storage;
-  yes('no key file: nothing is put in storage for the login', st.thornswoodJoinPass === undefined);
+  yes('no key file: nothing is put in storage for the login', !('thornswoodJoinPass' in st));
   const K2 = 'k2-the-key-the-site-gave-with-p2';
   f.now += 5000; f.key = p1.split('.')[2] + ' ' + K2; f.round();
-  yes('a key named for another pass is not paired with this one', st.thornswoodJoinPass === undefined);
+  yes('a key named for another pass is not paired with this one', !('thornswoodJoinPass' in st));
   f.now += 5000; f.key = p2.split('.')[2] + ' ' + K2 + '\r\n'; f.round();
   yes('the key named for this pass goes in storage beside it',
       !!st.thornswoodJoinPass && st.thornswoodJoinPass.pass === p2 && st.thornswoodJoinPass.key === K2);

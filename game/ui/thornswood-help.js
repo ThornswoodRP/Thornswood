@@ -60,15 +60,15 @@
 
   /*
     THE TOPICS, a list of lines each. A name in braces is a key as bound, and a
-    line whose key nobody has set is left out. **Bold** is bold.
+    line whose key nobody has set is left out. **Bold** is bold. Lines in a list
+    of their own run on as one paragraph, with a gap after it.
   */
   var TOPICS = [
     { id: 'talking', title: 'Talking', text: [
-      'Hold {talk} to talk to whoever is close.',
-      '{voiceMode} changes how far your voice carries.',
-      '{voiceLock} keeps the microphone open.',
-      '{chat} opens chat.',
-      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/roll** dice'
+      ['Hold {talk} to talk to whoever is close.', '{voiceMode} changes how far your voice carries.',
+        '{voiceLock} keeps the microphone open.', '{chat} opens chat.'],
+      '**/help** lists your commands. In the chat, the up arrow brings back earlier ones and Tab fills one in.',
+      '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/f** your faction or court \u00b7 **/b** your business \u00b7 **/roll** dice'
     ] },
     { id: 'people', title: 'People', text: [
       '**Esc, People, Online**: who is on. Friends show by name, everyone else by number.',
@@ -96,18 +96,18 @@
       '{lock} at a door claims it, or locks and unlocks one you hold.',
       'Keys open what you hold; give one to let somebody in.',
       '{sleep} lets somebody you look at sleep in your building.',
-      '{mold} cuts a key from the mold you carry, at a forge.'
+      '{mold} cuts a key from the mold you carry, at a forge.',
+      '**/dungeons** builds a dungeon where you stand.'
     ] },
-    { id: 'help', title: 'Getting help', text: [
-      'Ask in **/ooc**, or use **Report a problem**.',
+    { id: 'help', title: 'Getting Help', text: [
+      'Ask in **/ooc**, or use **Report a Problem**.',
       '**Esc** twice opens Skyrim\'s own menu, to change its settings or quit.',
-      'Staff answer reports in the order they come in.',
       '**/helpme** calls staff \u00b7 **/report** tells staff about somebody \u00b7 **/stuck** frees you when you are wedged in the world',
       // The AGPL's offer, where the server is used (#421).
       'Thornswood runs on SkyMP, which is free software. Its source, with our changes: **thornswood.net/credits#source**'
     ] },
-    { id: 'guides', title: 'Profession guides' },
-    { id: 'report', title: 'Report a problem' }
+    { id: 'guides', title: 'Profession Guides' },
+    { id: 'report', title: 'Report a Problem' }
   ];
 
   function tell(what) {
@@ -122,18 +122,17 @@
 
   var CSS = window.thornswoodTheme.css(R) + '\n' + [
     '{display:none}',
-    '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.6)}',
+    '.on{display:grid;place-items:center;place-content:center;position:fixed;inset:0;z-index:2147483100;background:var(--veil)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
-    ' .panel{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(700px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
-    '.shrine .panel{width:min(560px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px)}',
-    '.esc-embedded .panel{width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
+    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(var(--sw,100vw) - 72px));height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);padding:18px 24px;border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    '.shrine .panel{position:relative;width:min(560px,calc(var(--sw,100vw) - 48px));height:auto;max-height:calc(var(--sh,100vh) - 48px)}',
+    '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;gap:8px}',
-    '.esc-embedded .top, .esc-embedded .foot{display:none}',
-    ' .top h2{flex:1;margin:0;color:var(--bright);font:400 22px var(--head)}',
+    '.esc-embedded .top,.esc-embedded .foot{display:none}',
+    ' .top h2{flex:1;margin:0;color:var(--bright);font:400 calc(var(--size,15px) + 8px) var(--head)}',
     ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
     ' .body{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:12px}',
-    '.esc-embedded .body{padding-bottom:20px}',
-    ' .body p{margin:0 0 8px}',
+    ' .body p{margin:0 0 8px}', ' .pagebox p{margin:0}', ' .pagebox p.run:not(:last-child){margin-bottom:1.65em}',
     ' .foot{color:var(--faint)}',
     ' .ask{display:flex;flex-direction:column;gap:10px}',
     ' .ask>.tsbtn, .body>.tsbtn{align-self:flex-start}',
@@ -169,7 +168,7 @@
     };
     var nav = root.querySelector('#' + ID + '-nav');
     nav.innerHTML = TOPICS.map(function (t) {
-      return '<button type="button" id="' + ID + '-' + t.id + '-topic" data-topic="' + t.id + '">' + esc(t.title) + '</button>';
+      return '<button type="button" class="pictured" id="' + ID + '-' + t.id + '-topic" data-topic="' + t.id + '">' + window.thornswoodIcons.html('help-' + t.id) + esc(t.title) + '</button>';
     }).join('');
     Array.prototype.forEach.call(nav.querySelectorAll('button[data-topic]'), function (b) {
       b.onclick = function () { goTo(b.getAttribute('data-topic')); };
@@ -197,14 +196,19 @@
   }
 
   function isSet(name) { return !!keys[name] && keys[name] !== 'not set'; }
-  /* One line of a topic, or '' when its key is not set. */
+  /* One line of a topic, or '' when its key is not set, or a run of them. */
   function line(text) {
+    if (Array.isArray(text)) { var run = text.map(words).join(' ').trim(); return run ? '<p class="run">' + run + '</p>' : ''; }
+    var one = words(text);
+    return one ? '<p>' + one + '</p>' : '';
+  }
+  function words(text) {
     var ok = true;
     var out = esc(text).replace(/\{(\w+)\}/g, function (all, name) {
       if (!isSet(name)) { ok = false; }
       return '<b>' + esc(keys[name]) + '</b>';
     }).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-    return ok ? '<p>' + out + '</p>' : '';
+    return ok ? out : '';
   }
 
   function draw() {
@@ -224,7 +228,7 @@
     }
     Array.prototype.forEach.call(nav.querySelectorAll('button[data-topic]'), function (b) {
       var current = b.getAttribute('data-topic') === topic;
-      b.className = current ? 'on' : '';
+      b.className = 'pictured' + (current ? ' on' : '');
       if (current) { b.setAttribute('aria-current', 'page'); } else { b.removeAttribute('aria-current'); }
     });
     foot.textContent = '';
@@ -279,16 +283,15 @@
   function count(family) { return family.slice(1).reduce(function (sum, n) { return sum + n; }, 0); }
 
   // -- Report a problem (#3155)
-  var KINDS = [['bug', 'Bug', 'problem '], ['person', 'A person', 'report '], ['stuck', 'Stuck', 'staff ']];
+  var KINDS = [['bug', 'Bug', 'problem '], ['person', 'A Person', 'report '], ['stuck', 'Stuck', 'staff ']];
   function drawReport(body) {
     body.innerHTML = '<div class="ask">' +
-      '<div class="chips">' + KINDS.map(function (k) {
-        var on = k[0] === report.kind;
-        return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
-      }).join('') + '</div>' +
       (report.kind === 'person' ? '<input id="' + ID + '-pwho" aria-label="Their number or full name" placeholder="Their number or full name" maxlength="60" value="' + esc(report.who) + '">' : '') +
       '<textarea id="' + ID + '-ptext" aria-label="What went wrong" placeholder="What went wrong, and what were you doing?" maxlength="' + PROBLEM_MAX + '">' + esc(report.words) + '</textarea>' +
-      '<div class="bar"><span id="' + ID + '-psaid" role="status" class="' + (report.bad ? 'bad' : 'dim') + '">' + esc(report.said) + '</span><span class="spacer"></span>' +
+      '<div class="bar"><div class="chips">' + KINDS.map(function (k) {
+        var on = k[0] === report.kind;
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
+      }).join('') + '</div><span id="' + ID + '-psaid" role="status" class="' + (report.bad ? 'bad' : 'dim') + '">' + esc(report.said) + '</span><span class="spacer"></span>' +
       // What a bug takes with it is said before it is sent: the board is public.
       (report.kind === 'bug' ? '<span class="faint">Sent with where you are and this game\'s logs</span>' : '') +
       '<button type="button" class="tsbtn primary" id="' + ID + '-psend">Send</button></div></div>';
@@ -374,8 +377,8 @@
     }
     if (!writingPrayer && prayerView.choice !== 'prayer') {
       body.innerHTML = '<div class="ask"><div class="bar">' +
-        '<button class="tsbtn primary" id="' + ID + '-blessing">Take blessing</button>' +
-        '<button class="tsbtn primary" id="' + ID + '-write-prayer">Write a prayer</button></div>' +
+        '<button class="tsbtn primary" id="' + ID + '-blessing">Take Blessing</button>' +
+        '<button class="tsbtn primary" id="' + ID + '-write-prayer">Write a Prayer</button></div>' +
         '<span role="status"></span></div>';
       foot.textContent = 'Choose one for this visit.';
       var take = body.querySelector('#' + ID + '-blessing');
@@ -404,7 +407,7 @@
     body.innerHTML = '<div class="ask"><p>Your prayer goes privately to the Aetherials.</p>' +
       '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
       '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
-      '<div class="bar"><button class="tsbtn primary" id="' + ID + '-pray">Send prayer</button>' +
+      '<div class="bar"><button class="tsbtn primary" id="' + ID + '-pray">Send Prayer</button>' +
       '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
     if (!prayerView.choice && !prayerPending) {
       var back = document.createElement('button');

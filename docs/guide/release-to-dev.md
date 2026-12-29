@@ -42,10 +42,25 @@ The note is what people read. The first line is a title of three words or more, 
 
 The note is written in the pull request, not at release time (#5179). Its body has a `Release note:` line with the title on it and the `- ` lines directly under it, or `Release note: none` when nobody would notice the change in the game, the launcher, the site or Discord. The "Release note" check (`.github/workflows/pr-body.yml`) holds it to the rules above while the pull request is open, and runs again when the body is edited. Dependabot's pull requests say none by rule.
 
+A change people can see brings a picture of it, on a `- ` line of its own, and the same check asks for it when a page of the game, the launcher, the installer or the site looks different: [NEWS-PICTURES.md](../NEWS-PICTURES.md) says where one comes from and how to put it in place (#10144).
+
 ```text
 Release note: The forge shows the price before you pay
 - The forge window lists each metal a piece takes and how much.
+
+News area: Crafting
 ```
+
+People are told a change once, and only the people it is for (#10489, [Decided](../DECIDED.md#how-work-moves)). So:
+
+- **Each `- ` line says by itself what changed.** The headline is the title of a release with no other change. Beside others only the `- ` lines are shown, under the heading of their area.
+- **`News area:` says what the note is about**, from pull request 10750 on: Dungeons, Combat, Magic, Skills, Characters, Crafting, Trade, Homes, Factions, Quests, Travel, World, Creatures, Menus, Chat, Launcher, Website, Discord, Server or Other. The headings come from it, and so does the title of a release with several changes. A line about something else names its own: `- [Magic] A flame spell no longer goes through walls.`
+- **`News area: Staff only`** when only staff can use it. #staff-news is told and nobody else.
+- **`News area: Dev only`** when it repairs a fault only Dev ever had. Main is never told.
+- **`Release note: none`** while people cannot use it yet, because the rest of the feature is still to come. The pull request that lets them use it tells all of it.
+- **Nothing people were already told.** The check compares the note with the last builds' notes and with those of pull requests merged or on their way in, other wordings too, and names the one it repeats. Take that line out. When it only sounds alike, write why on a line of its own: `Not a repeat: that one was about bows, this one is about crossbows.`
+
+What reaches Main is one note for each update, everything it brought since the one before, which `main-news.yml` writes once the live server runs it. The News in the launcher and on the site and the post in #updates are all that note.
 
 The merge's Release takes its notes from there by itself. For a Ship by hand, this joins the notes of every pull request merged since the last dev release, in merge order, and prints them ready for it:
 

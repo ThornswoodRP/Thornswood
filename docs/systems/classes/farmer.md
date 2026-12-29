@@ -159,7 +159,7 @@ you and that object. A restart clears it.
 | What | Where | You receive | Who else |
 | --- | --- | --- | --- |
 | Butter churn | `bc0:HearthFires.esm` | 1 Butter (`353c:HearthFires.esm`) | Told it is farm work |
-| Living cow | Six bases: `6681e`, `c39f1`, `9da4b`, `23a90` in Skyrim.esm, `f9a9:Dawnguard.esm`, `ea867:ZIA_Complete Pack.esp` | 1 Jug of Milk (`3534:HearthFires.esm`) | The press does nothing. A dead cow is a hunter carcass, not a milking |
+| Living cow | `6681e`, `c39f1`, `9da4b`, `23a90` in Skyrim.esm and `f9a9:Dawnguard.esm` | 1 Jug of Milk (`3534:HearthFires.esm`) | Only a farmer can milk a cow. A hunter can dress a dead one. |
 | Chicken nest | `1062d1:Skyrim.esm` | 1 Chicken's Egg (`23d77:Skyrim.esm`) | Told it is farm work, so the engine cannot hand the egg to anyone else |
 | Beehive | The placed hive `dbf8b3:Thornswood-Content.esp`, and a world beehive on the harvest list | 1 Honeycomb | Told it is farm work |
 

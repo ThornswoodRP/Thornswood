@@ -63,7 +63,7 @@ async function run(options = {}) {
     require(name) { return { fs: fakeFs, os: { tmpdir: () => '/owned-temp', platform: () => options.windows ? 'win32' : 'linux' }, path, child_process: fakeCp, url: require('url') }[name]; },
     process: { env: {} }, Date: { now: () => now }, WebSocket: Socket,
     setTimeout(fn, ms) { return setTimeout(() => { now += options.advance || ms; fn(); }, 0); }, clearTimeout,
-    async fetch(url) { trace.fetch.push(String(url)); return { json: async () => [{ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/owned' }] }; },
+    async fetch(url, how) { trace.fetch.push(how && how.method + ' ' + url); return { json: async () => ({ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/owned' }) }; },
   };
   vm.runInNewContext(source, sandbox, { filename: 'actual-chrome-audio.js' });
   let value, error;
@@ -76,12 +76,15 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
   for (const channel of ['stdout', 'stderr']) {
     const r = await run({ chunks: [[channel, 'unrelated startup noise\nDevTools list'], [channel, 'ening on ' + endpoint.slice(0, 24)], [channel, endpoint.slice(24) + '\r\n']] });
     yes(channel + ' fragmented complete announcement reaches actual evaluation', r.value === 'rendered' && !r.error && !r.trace.partialFetch);
-    yes(channel + ' readiness uses its loopback endpoint and owned Browser.close', r.trace.fetch[0] === 'http://127.0.0.1:9222/json/list' && r.trace.sockets.includes(endpoint) && r.trace.close === 1 && r.trace.kill === 0);
+    yes(channel + ' readiness uses its loopback endpoint and owned Browser.close', r.trace.fetch.join() === 'PUT http://127.0.0.1:9222/json/new?about:blank' && r.trace.sockets.includes(endpoint) && r.trace.close === 1 && r.trace.kill === 0);
     yes(channel + ' cleanup removes only the owned profile after exit', r.trace.removed.length === 1 && r.trace.removed[0].dir === r.trace.dir && r.trace.removed[0].flags.recursive && r.trace.removed[0].flags.force);
   }
   const busy = await run({ busy: true, windows: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a busy profile readiness file is never consulted', busy.value === 'rendered' && busy.trace.reads === 0 && busy.trace.exists === 0);
-  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'about:blank'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--disable-updater-scheduler','--user-data-dir=' + busy.trace.dir,'--no-startup-window'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  // #5438: 19 s after it starts, Chrome wakes its own updater, which outlives
+  // it and is no part of the owned profile.
+  yes('Chrome is started with its updater left asleep', busy.trace.args.includes('--disable-updater-scheduler'));
   // Alert 334: the page is a file in the owned folder, opened before the
   // expression runs, so a harness's page reads its own files and nothing
   // read from disk is sent over the socket.
@@ -106,7 +109,7 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
   for (const [host, port] of [['127.0.0.1', 1], ['localhost', 80], ['[::1]', 65535]]) {
     const url = 'ws://' + host + ':' + port + '/devtools/browser/owned';
     const r = await run({ chunks: [['stdout', 'DevTools listening on ' + url + '\n']] });
-    yes('valid explicit loopback endpoint ' + host + ':' + port, r.value === 'rendered' && r.trace.fetch[0] === 'http://' + new URL(url).host + '/json/list');
+    yes('valid explicit loopback endpoint ' + host + ':' + port, r.value === 'rendered' && r.trace.fetch.join() === 'PUT http://' + new URL(url).host + '/json/new?about:blank');
   }
   for (const url of ['ws://192.0.2.1:9222/devtools/browser/owned', 'ws://127.0.0.1:0/devtools/browser/owned', 'ws://127.0.0.1:65536/devtools/browser/owned', 'ws://127.0.0.1:9222/devtools/page/owned']) {
     const r = await run({ advance: 60001, chunks: [['stderr', 'DevTools listening on ' + url + '\n']] });

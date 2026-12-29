@@ -22,7 +22,7 @@ everything short of that, and the step just before it.
 
 The clock is 1 real minute. It was 3 until Patrick said on 30 November
 that the wait was far too long (#7705). It is a staff setting now, from 1
-to 30 minutes, set on the Office tab of the Esc menu with no release; a change is
+to 30 minutes, set on Death, under Staff, Rules in the Esc menu, with no release; a change is
 for the next person to go down (#6409).
 
 While you are down, anybody beside you can open your pack and take from
@@ -53,6 +53,12 @@ on 28 and 29 November eight people went down and none got back up,
 because every way up took an item or a spell, and there was no way out
 but the clock (#7705).
 
+**Knocked out.** If the last blow was a person's fist, you are knocked
+out instead (Patrick, 27 Dec 2026, #10558). You lie still for 30 seconds and get
+up by yourself with a tenth of your health. There is no temple, no Give up
+and no question for staff. Somebody near you can get you up sooner. A
+werewolf's claws are not fists, and an enemy's fists put you down as ever.
+
 ## The wounds
 
 **Cut.** Bleeds 2 health a second until stopped. Torn cloth slows it to
@@ -60,6 +66,13 @@ but the clock (#7705).
 open 10 minutes, the chance of wound fever is 40%. A bandage makes
 that 10%. A poultice makes it 5%. Torn cloth does not change the
 chance. See [Disease](disease.md).
+
+**Falls.** A single fall that costs at least half your maximum health
+breaks your leg, even if the fall puts you down. Smaller falls never add
+up. A hit or a spell as you land does not count toward the fall. If your
+leg is already broken, the splint and healing time stay as they were.
+A fall can still break a leg when you have twelve other wounds. You
+keep those wounds and their treatment (#8899).
 
 **Break.** An arm: -0.15 melee damage, a block costs twice the stamina,
 and crafting that needs both hands is refused. A leg: -8 speed, and
@@ -111,7 +124,8 @@ is not a hidden stat.
 
 The wound record is in the server, on the character. It survives a
 restart and a death. A cut and a bite bleed 2 a second, or 1 in torn
-cloth, through the engine's own damage. At 10 minutes an open cut, an
+cloth, through the engine's own damage. After 30 seconds an untended
+bleed slows to 1 a second by itself. At 10 minutes an open cut, an
 open bite and an untreated bad burn roll wound fever at 40%, 10%
 bandaged, 5% with a poultice. A bite rolls bite sickness at 25% closed
 and 60% open. A break costs what this page says. Set, it heals in 3
@@ -124,10 +138,13 @@ heals in a day.
 
 What opens a wound, by Patrick's answer on #1383 (4 October). An
 unblocked power or sneak attack with a blade or an axe is a cut, and
-so is an arrow or a bolt that lands. An unblocked power attack with a
+so is an arrow or a bolt that lands, but only when the blow takes a
+fifth of your most health (Patrick, 27 December 2026: a deep wound comes
+from a heavy blow). An unblocked power attack with a
 mace or a warhammer is a break, the arm or the leg at even odds. An
 unblocked hit from a wolf, a dog, a bear, a sabre cat, a skeever, a
-spider, a chaurus, a troll, a horker or a slaughterfish is a bite. A
+spider, a chaurus, a troll, a horker or a slaughterfish is a bite, which bleeds only when it takes a
+fifth too. A
 blow opens a wound only when it took health and left you standing.
 
 What treats a wound today: torn cloth, a bandage, a splint, a poultice
@@ -152,6 +169,9 @@ Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.
+The panel and each line about tending name a friend and call anybody else
+Stranger, each side as its own reader knows the other
+([#10881](https://github.com/ThornswoodRP/Thornswood/issues/10881)).
 
 | Item | Asks for | Bench | Made by |
 | --- | --- | --- | --- |
@@ -199,7 +219,9 @@ shuts when they are up; with it shut, the screen says DOWN with the time
 left, who holds the clock, and the treat key, X, which gives up on a
 second press inside four seconds; H in the
 inventory opens it again. A blow on somebody down does not kill them and
-opens no wound, and nobody bleeds while down. After 1 minute, or at Give
+opens no wound, and nobody bleeds while down. An enemy the server runs
+stops fighting somebody the moment they go down, and picks nobody who is
+down as its next foe (#10522). After 1 minute, or at Give
 up, the death goes through, and the wake is the temple's with the breaks
 and diseases they had.
 
@@ -207,7 +229,7 @@ Staff /heal stands somebody down back up, and clears every cut, bite,
 burn and break, a crooked heal, every disease and a hangover, along with
 the health, magicka and stamina bars (#7705). An agreed loss stays.
 
-Staff see who is down on the Office tab of the Esc menu, under Who is down
+Staff see who is down on Who is down, under Staff in the Esc menu
 (#6409): each person down in the world, where they are, the time left
 or who holds their clock, and whether the world or a person put them
 down, by name. Stand up stands them up as a hand up does, Wake now lets

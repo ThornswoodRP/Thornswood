@@ -72,9 +72,9 @@ namespace Thornswood
         {
             var f = new FromGameFile { Rel = LastPlugin.File, Expected = LastPlugin.Expected(Paths.Game) };
             try { f.Bytes = LastPlugin.Make(Paths.Game); f.Sha256 = f.Expected; }
-            catch (LastPlugin.CannotMake ex) { f.Problem = Failure.Why("MadeFromGame, the last plugin", ex); f.NotEnglish = ex.NotEnglish; }
-            catch (IOException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; }
-            catch (UnauthorizedAccessException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; }
+            catch (LastPlugin.CannotMake ex) { f.Problem = Failure.Why("MadeFromGame, the last plugin", ex); f.Stopped = ex; }
+            catch (IOException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; f.Stopped = ex; }
+            catch (UnauthorizedAccessException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; f.Stopped = ex; }
             return f;
         }
 

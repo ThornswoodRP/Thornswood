@@ -658,6 +658,10 @@ $PERKS_KEPT_IN = @{}
 foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$ordinaryCommissions = @{}
+foreach ($row in $lastPolicy.ordinaryCommissionRecipes.recipes) {
+    $ordinaryCommissions[[string]$row.recipe] = $row
+}
 $HIDDEN_RECIPES = @{}
 foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
@@ -1821,6 +1825,10 @@ $KW_SHIELD   = 'ArmorShield'
 $KW_HEAVY    = 'ArmorHeavy'
 $KW_LIGHT    = 'ArmorLight'
 $KW_CLOTHING = @('ArmorClothing', 'VendorItemClothing')
+# The armour type in an ARMO record's BOD2 (or BODT), which is what the game
+# rates the piece by whatever its keywords say: 0 light, 1 heavy, 2 clothing.
+$ARMOUR_TYPE_LIGHT = 0
+$ARMOUR_TYPE_HEAVY = 1
 $KW_JEWELRY  = @('ArmorJewelry', 'VendorItemJewelry')
 
 # THE FAMILY A ROW BELONGS TO, WHICH IS HOW THE RECIPE BOOK GROUPS IT.
@@ -3105,6 +3113,7 @@ foreach ($pl in $order) {
                     $alchFlags = 0
                     $hasEnit = $false
                     $weapAnim = -1
+                    $armourType = -1
                     $teaches = ''
                     # SPEL: the half cost perk (SPIT at 32) and the effects
                     # (EFID); MGEF: the skill and minimum level. #1128.
@@ -3165,6 +3174,16 @@ foreach ($pl in $order) {
                             # the first byte of a WEAP DNAM is the animation
                             # type, which is what tells a bow from a sword
                             $weapAnim = [int]$rec[$k]
+                        } elseif ($sub -eq 'BOD2' -and $label -eq 'ARMO' -and $sz -ge 8) {
+                            # ARMO BOD2: the body slots, then the armour type
+                            # the game rates it by: 0 light, 1 heavy, 2
+                            # clothing. BODT, the older form, carries it at 8
+                            # when it is twelve bytes. Read for #4558: Thalmor
+                            # Plate of cheddars_mashups.esl is heavy, rated 48,
+                            # but carries only clothing keywords.
+                            $armourType = [int][BitConverter]::ToUInt32($rec, $k + 4)
+                        } elseif ($sub -eq 'BODT' -and $label -eq 'ARMO' -and $sz -ge 12 -and $armourType -lt 0) {
+                            $armourType = [int][BitConverter]::ToUInt32($rec, $k + 8)
                         } elseif ($sub -eq 'DATA' -and $label -eq 'BOOK' -and $sz -ge 8) {
                             # BOOK DATA: the flag byte, then at offset 4 the
                             # spell a tome teaches when flag 0x04 (TeachesSpell
@@ -3286,7 +3305,7 @@ foreach ($pl in $order) {
                         foreach ($e in $efids) { if ($e -ne 0) { $efidDescs += (DescOf ([uint32]$e) $masters $pl) } }
                         $items[$desc] = [pscustomobject]@{
                             Desc = $desc; Type = $label; Edid = $edid; Name = $full; NameFrom = $fullFrom
-                            AlchFlags = $alchFlags; HasEnit = $hasEnit; WeapAnim = $weapAnim
+                            AlchFlags = $alchFlags; HasEnit = $hasEnit; WeapAnim = $weapAnim; ArmourType = $armourType
                             Keywords = $kwds.ToArray(); SeenIn = $pl; Value = $value
                             Teaches = $teaches; Spit = $spitDesc; Efids = $efidDescs
                         }
@@ -4075,7 +4094,13 @@ foreach ($desc in $recipes.Keys) {
         }
     }
     elseif ($o.Type -eq 'ARMO') {
-        $isArmour = (HasKeyword $names $KW_HEAVY) -or (HasKeyword $names $KW_LIGHT) -or (HasKeyword $names $KW_SHIELD)
+        # Armour by its keywords, or by the armour type its record is rated by:
+        # a piece a mod rates light or heavy but files with clothing keywords
+        # (Thalmor Plate, heavy and rated 48, and the Alik'r Warrior Garb,
+        # light and rated 24, both of cheddars_mashups.esl) is armour, and the
+        # clothing rule handed both to the Haberdasher at the loom (#4558).
+        $ratedAsArmour = ($o.ArmourType -eq $ARMOUR_TYPE_LIGHT) -or ($o.ArmourType -eq $ARMOUR_TYPE_HEAVY)
+        $isArmour = (HasKeyword $names $KW_HEAVY) -or (HasKeyword $names $KW_LIGHT) -or (HasKeyword $names $KW_SHIELD) -or $ratedAsArmour
         if ((HasAnyKeyword $names $KW_JEWELRY) -and -not $isArmour) {
             $unowned[$desc] = [pscustomobject]@{
                 Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
@@ -4087,8 +4112,10 @@ foreach ($desc in $recipes.Keys) {
             $ownerName = 'Smith'; $half = 'Platewright'
             if (HasKeyword $names $KW_SHIELD) {
                 $reason = 'the output is an ARMO carrying ' + $KW_SHIELD + ', so it is a shield, and a shield is armour'
-            } else {
+            } elseif ((HasKeyword $names $KW_HEAVY) -or (HasKeyword $names $KW_LIGHT)) {
                 $reason = 'the output is an ARMO carrying ' + $KW_HEAVY + ' or ' + $KW_LIGHT
+            } else {
+                $reason = 'the output is an ARMO its record rates as ' + $(if ($o.ArmourType -eq $ARMOUR_TYPE_HEAVY) { 'heavy' } else { 'light' }) + ' armour, though its keywords say clothing'
             }
         } elseif (HasAnyKeyword $names $KW_CLOTHING) {
             $ownerName = 'Tailor'
@@ -4194,6 +4221,15 @@ foreach ($desc in $recipes.Keys) {
     foreach ($c in $r.Conditions) {
         $at = $ci; $ci++
         if ($perkDrops.ContainsKey($at)) { continue }
+        # Keep this in step with without_quest_groups in Build-LastPlugin.py.
+        if ($ordinaryCommissions.ContainsKey($desc)) {
+            $ordinary = $ordinaryCommissions[$desc]
+            if ($r.Edid -cne $ordinary.edid -or $r.OutDesc -ine $ordinary.item -or
+                $c.Func -notin @(58,59,543,629)) {
+                throw "Commission recipe $desc changed. Check its output and quest conditions."
+            }
+            continue
+        }
         $needs.Add((ConditionRead $c $r.CondMasters $r.CondIn))
     }
     $behindPerk = NeedsAreBehindPerk $needs

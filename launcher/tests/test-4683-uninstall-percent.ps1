@@ -71,29 +71,31 @@ function Lift([string]$text, [string]$signature) {
     return $null
 }
 
-$scriptSrc = Lift $src 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null)'
+$scriptSrc = Lift $src 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null, string appFolder = null)'
 Yes 'Uninstall.cs has Script' ($null -ne $scriptSrc)
 if ($null -eq $scriptSrc) { Done }
 # Read from the code, so it holds with no compiler too: every value Script
-# puts between quotes in a line goes through CmdPath, bar the process id.
+# puts between quotes in a line goes through CmdFile.Literal, bar the process
+# id. The helper lives in CmdFile.cs since #6324, where every .cmd file the
+# launcher writes takes it from.
 $quotedExprs = @([regex]::Matches($scriptSrc, '\\"" \+ (.+?) \+ "\\"') | ForEach-Object { $_.Groups[1].Value.Trim() } | Where-Object { $_ -ne 'waitFor' })
-$raw = @($quotedExprs | Where-Object { -not $_.StartsWith('CmdPath(') })
+$raw = @($quotedExprs | Where-Object { -not $_.StartsWith('CmdFile.Literal(') })
 Yes ("Script writes values between quotes ($($quotedExprs.Count))") ($quotedExprs.Count -ge 6)
-Yes ('each goes through CmdPath' + $(if ($raw.Count) { ' (not: ' + ($raw -join ', ') + ')' } else { '' })) ($quotedExprs.Count -gt 0 -and $raw.Count -eq 0)
+Yes ('each goes through CmdFile.Literal' + $(if ($raw.Count) { ' (not: ' + ($raw -join ', ') + ')' } else { '' })) ($quotedExprs.Count -gt 0 -and $raw.Count -eq 0)
 # The fence ends Root with the separator GetFullPath writes, not a typed
 # backslash, which off Windows fenced out every target (#8392).
 Yes 'Script fences Root with the platform''s separator' ($scriptSrc.Contains('TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar') -and -not $scriptSrc.Contains("TrimEnd('\\')"))
 
-# The helper Script writes every path through, when Uninstall.cs has it.
-$helpers = New-Object System.Text.StringBuilder
-$h = Lift $src 'static string CmdPath(string path)'
-if ($h) { [void]$helpers.AppendLine($h) }
+# The file Script takes its head and its path helper from, built beside it.
+$cmdFile = Join-Path (Join-Path (Join-Path $Root 'launcher') 'app') 'CmdFile.cs'
+Yes 'launcher\app\CmdFile.cs is there' (Test-Path -LiteralPath $cmdFile)
+if (-not (Test-Path -LiteralPath $cmdFile)) { Done }
 
 $stub = "using System;`nusing System.IO;`nusing System.Text;`nnamespace Thornswood`n{`n" +
         "    static class Paths { public static string Root; }`n" +
-        "    static class Uninstall`n    {`n" + $helpers.ToString() + "`n" + $scriptSrc + "`n    }`n}`n"
+        "    static class Uninstall`n    {`n" + $scriptSrc + "`n    }`n}`n"
 $asm = $null
-try { $asm = Add-LauncherType -Source $stub }
+try { $asm = Add-LauncherType -Source $stub -File $cmdFile }
 catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'Script compiles with the compiler the build runs' ($null -ne $asm)
 if ($null -eq $asm) { Done }
@@ -107,11 +109,14 @@ $U = $asm.GetType('Thornswood.Uninstall')
 # null, as it does from the launcher.
 function Build([string]$root, [string[]]$targets, [int]$pid_, $note, $update, $record) {
     $PathsT.GetField('Root').SetValue($null, $root)
-    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $note, $update, $record))
+    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $note, $update, $record, $null))
 }
 
 # ---- 1. the text --------------------------------------------------------------
-$sep = [IO.Path]::DirectorySeparatorChar
+# The platform's own separator, which Script fences its targets with since
+# #8392: off Windows a target joined with a backslash falls outside Root, is
+# left out of the script, and the Game folder fails to read back as itself.
+$sep = [string][IO.Path]::DirectorySeparatorChar
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4683-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {

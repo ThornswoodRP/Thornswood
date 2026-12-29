@@ -427,7 +427,8 @@ Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -Liter
 if (Test-Path -LiteralPath $LauncherDotnet) {
     # OwnGameKinds and Verify name LastPlugin (#2791), which reads the game's archives through FromGameArchive.cs.
     # Config and OwnGame read their JSON through LooseString.cs, and Downgrade asks with Ask.cs (#4823).
-    $real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'PathFence.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Failure.cs', 'Progress.cs', 'DevBuild.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'FromGameLoopList.cs', 'LooseString.cs', 'Ask.cs', 'WholeFile.cs', 'VortexProfileWhy.cs', 'VortexProfileState.cs') |
+    # DevBuild writes its removal script's head and paths through CmdFile.cs (#6324).
+    $real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'PathFence.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Failure.cs', 'Progress.cs', 'DevBuild.cs', 'CmdFile.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'FromGameLoopList.cs', 'LooseString.cs', 'Ask.cs', 'WholeFile.cs', 'VortexProfileWhy.cs', 'VortexProfileState.cs') |
         ForEach-Object { Join-Path $App $_ }
     $real += @((Join-Path $Tool 'ShipRoot.cs'), (Join-Path $Tool 'OwnGameShipRoot.cs'))
     foreach ($f in $real) { Yes ("$([IO.Path]::GetFileName($f)) is there") (Test-Path -LiteralPath $f) }
@@ -497,7 +498,7 @@ Yes ('1f.   with only the launcher''s packages, at its versions' + $(if ($offPkg
 if (Test-Path -LiteralPath $LauncherDotnet) {
     $toolOut = Join-Path $work 'shiproot-tool'
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $built = & $LauncherDotnet build $projPath -c Release -o $toolOut --nologo -v quiet --disable-build-servers 2>&1 | Out-String
+    $built = & $LauncherDotnet build $projPath -c Release -o $toolOut '-p:EnableSourceControlManagerQueries=false' --nologo -v quiet --disable-build-servers 2>&1 | Out-String
     $rc = $LASTEXITCODE
     $ErrorActionPreference = $old
     $toolDll = Join-Path $toolOut 'Thornswood-ShipRoot.dll'

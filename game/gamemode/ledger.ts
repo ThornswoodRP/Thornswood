@@ -14,7 +14,8 @@
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
   picked up off the ground, dropped, and put into a container (cuffs.ts's
-  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()), and
+  every theft of anything, from whom (theft(), #9080). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -112,6 +113,18 @@
     } catch (e) { /* no appearance yet: the name stays empty and the profile still says who */ }
     return '';
   }
+  /*
+    The name a person's own Purse page gives the other side of a trade or
+    the body gold was taken from (#10657): theirs once they are friends, and
+    Stranger until then (#7476), as the trade receipts on the same page say.
+    The log's rows keep the real names, for staff. Something that is not a
+    person keeps whatever the world names it.
+  */
+  function seenName(viewer, other) {
+    if (!profileOf(other)) { return nameOf(other); }
+    var soc = g.__thornswoodSocial;
+    return (soc && soc.nameSeenBy) ? soc.nameSeenBy(viewer, other) : 'somebody';
+  }
   function cellOf(actorId) {
     try { return String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
   }
@@ -184,8 +197,8 @@
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', seenName(a, b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', seenName(b, a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -223,8 +236,8 @@
     // The engine asks before it moves gold, and tells of a pickup after.
     var purse = g.__thornswoodPurse;
     if (purse && me) {
-      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
-      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? seenName(actorId, src) : ''); }
     }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
@@ -254,6 +267,39 @@
                   where: cellOf(actorId), flagged: false });
     } else { return null; }
     return row;
+  }
+
+  /*
+    A THEFT (#9080). The engine works out whose an item is when it is taken
+    and keeps the stolen mark on it (fork MpObjectReference::OwnerOfTaken),
+    and says who it was taken from: onTakeItem's 5th argument and
+    onPickUpItem's 6th, 0 when it is no theft. Every theft is a row, of
+    anything, so staff can see who took what from whom. how is 'take' (out
+    of sourceRefrId, a container or a body) or 'pickup' (off the ground).
+    owner is a character's id (a person, then named by profile, name and
+    account) or an NPC or faction of the load order (named by its record).
+    group is the name of the group whose coffer it came out of, which has no
+    owner's id.
+    Not flagged: a theft is a thing that happens in the world, and staff
+    search for it; gold handed over is flagged by gold() as before.
+  */
+  function theft(how, actorId, baseId, count, sourceRefrId, owner, group) {
+    var n = Math.floor(Number(count) || 0);
+    var o = Number(owner) || 0;
+    if (!(n > 0) || (!o && !group) || (how !== 'take' && how !== 'pickup')) { return null; }
+    var from = o ? person(o) : { pid: 0, name: String(group), account: '' };
+    if (!from) { from = { pid: 0, name: descOf(o) || ('0x' + o.toString(16)), account: '' }; }
+    var src = Number(sourceRefrId) || 0;
+    var body = how === 'take' ? person(src) : null;   // a body is a person's
+    var base = '';
+    if (how === 'take' && !body) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = how === 'pickup' ? 'the ground'
+      : body ? 'the body of ' + (body.name || 'somebody')
+      : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
+    var isGold = (Number(baseId) || 0) === GOLD;
+    return add({ kind: 'theft', from: from, to: person(actorId), gold: isGold ? n : 0,
+                 things: isGold ? [] : [{ n: '', desc: descOf(baseId), c: n }],
+                 source: source, where: cellOf(actorId), flagged: false });
   }
 
   /*
@@ -356,7 +402,7 @@
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, theft: theft, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();

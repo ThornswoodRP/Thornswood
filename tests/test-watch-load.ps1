@@ -148,16 +148,28 @@ function Collect([string[]]$more) {
     return $LASTEXITCODE
 }
 
-function Burn([int]$ms) {
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $x = 0
-    while ($sw.ElapsedMilliseconds -lt $ms) { $x++ }
-}
-
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $rc1 = Collect @()
 $took = $sw.Elapsed.TotalSeconds
-Burn 1500
+
+# #11060. The collector adds this listener's kernel and user time. A busy
+# runner gave it only 0.81 s in 1.5 s on the clock. Measure the work here,
+# independently of the CSV. The wall clock only guards a stuck counter.
+$listener = [Diagnostics.Process]::GetCurrentProcess()
+try {
+    $before = $listener.TotalProcessorTime
+    $target = $before + [TimeSpan]::FromMilliseconds(1500)
+    $guard = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        [Threading.Thread]::SpinWait(50000)
+        $listener.Refresh()
+    } while ($listener.TotalProcessorTime -lt $target -and $guard.Elapsed.TotalSeconds -lt 30)
+    $used = ($listener.TotalProcessorTime - $before).TotalSeconds
+    Yes ('the listener used at least 1.5 processor seconds ({0:N2} s in {1:N2} s elapsed)' -f $used, $guard.Elapsed.TotalSeconds) ($used -ge 1.5)
+} finally {
+    $listener.Dispose()
+}
+
 $rc2 = Collect @()
 Write-Host ("      one run took {0:N1} s here, starting PowerShell included" -f $took) -ForegroundColor DarkGray
 
@@ -235,7 +247,7 @@ if ($OnWindows) {
     Yes 'its memory is there' ([double]$r[1].game_mem_mb -gt 0)
     $g1 = [double]::Parse($r[0].game_cpu_s, $inv)
     $g2 = [double]::Parse($r[1].game_cpu_s, $inv)
-    Yes ('its processor time grew by the second and a half this spent busy ({0:N2} s)' -f ($g2 - $g1)) (($g2 - $g1) -ge 1.0)
+    Yes ('the collector saw its processor time grow by at least one second ({0:N2} s)' -f ($g2 - $g1)) (($g2 - $g1) -ge 1.0)
     Yes 'its I/O total is there' ("$($r[1].game_io_bytes)" -ne '')
     Yes 'the people on the live server come from its online.json while it is up' ("$($r[1].online)" -eq '3')
 } else {
@@ -479,6 +491,39 @@ Yes 'Watch-Load installs its own task, not the watchdog''s' ($w -match "\`$Task\
 Yes 'every five minutes, as SYSTEM' ($w -match '/sc minute /mo 5 /ru SYSTEM')
 Yes 'it sends vps-load.ps1 and parses it first' ($w -match "vps-load\.ps1" -and $w -match 'ParseFile\(\$collector')
 Yes 'it never writes into the watchdog''s own watch.ps1' ($w -notmatch 'watch\.ps1')
+
+# #9718: exercise only the process lines of the remote sample, with stand-ins
+# for both commands. The two game servers can have the same executable name.
+function ProcessLines([string[]]$Rows) {
+    function netstat.exe { $Rows }
+    function Get-Process {
+        foreach ($id in 41, 42, 43) {
+            [pscustomobject]@{ ProcessName = 'node'; Id = $id; WorkingSet64 = $id * 1MB }
+        }
+    }
+    $sampleText = [IO.File]::ReadAllText($checkLoad)
+    $from = $sampleText.IndexOf('$want =')
+    $to = $sampleText.IndexOf('# Who is actually on.', $from)
+    $processes = $sampleText.Substring($from, $to - $from).Replace('`$', '$')
+    & ([scriptblock]::Create($processes))
+}
+$usage = @(ProcessLines @(
+    '  TCP  127.0.0.1:7788  0.0.0.0:0   LISTENING  41',
+    '  TCP  [::]:3000     [::]:0      ABHOEREN    42',
+    '  TCP  127.0.0.1:3000  127.0.0.1:9100 ESTABLISHED  43'))
+Yes 'Dev and Main memory follow the listening PID in either order and language' (
+    $usage.Count -eq 3 -and $usage[0] -match '41 MB +pid 41 +Dev$' -and $usage[1] -match '42 MB +pid 42 +Main$')
+Yes 'a connection with a remote port does not label another process as a server' (
+    $usage[2] -match '43 MB +pid 43$')
+$shared = @(ProcessLines @(
+    'TCP  [::]:3000  [::]:0  LISTENING  41',
+    'TCP  0.0.0.0:3000  0.0.0.0:0  LISTENING  41',
+    'TCP  [::]:7788  [::]:0  LISTENING  41'))
+Yes 'one owner appears once even with repeated and shared listeners' (
+    $shared.Count -eq 3 -and $shared[0] -match '41 MB +pid 41 +Main \+ Dev$')
+$blank = @(ProcessLines @())
+Yes 'without a listener table the process totals are still printed without a guess' (
+    $blank.Count -eq 3 -and $blank[0] -match '41 MB +pid 41$')
 
 # The gamemode writes {"now": n, ...}. Check-Load read .count, which it never
 # wrote, and counted the object itself instead, so it said 1 whoever was on.

@@ -13,8 +13,8 @@ const script = [
   'p=pathlib.Path("scripts/dev/Build-MerchantRoleTables.py")',
   's=importlib.util.spec_from_file_location("roles",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)',
   'inputs,_=m.input_bundle()',
-  'records=json.loads(pathlib.Path("game/data/merchant-role-tables.json").read_text())["records"]',
-  'print(json.dumps(m.derive(*inputs,records)[0]))'
+  'catalogue=json.loads(pathlib.Path("game/data/merchant-role-tables.json").read_text())',
+  'print(json.dumps(m.derive(*inputs,catalogue["records"],active=m.active_of(catalogue))[0]))'
 ].join('\n');
 stage.tables = JSON.parse(child.execFileSync('python', ['-c', script], { cwd: root, encoding: 'utf8' }));
 const catalogue = standIn.npcCatalogue(), roster = require('../data/merchant-roster.json');

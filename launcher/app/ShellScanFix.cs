@@ -39,11 +39,16 @@ namespace Thornswood
         /// <summary>
         /// What Fix tried and found still there straight after, by kind and
         /// problem. The card says why each could not be put right instead of
-        /// what Fix does, and Fix stays off for them until a fresh Scan.
+        /// what Fix does, and Fix stays off for them until a fresh Scan, except
+        /// for what thornswood.net may answer differently the next time
+        /// (Issue.AskAgain).
         /// </summary>
         static readonly HashSet<string> triedByFix = new HashSet<string>(StringComparer.Ordinal);
 
-        static string FixKey(Issue i) { return i.Kind + "|" + i.Problem; }
+        // The locked files by their kind alone: a Fix that fetched some and not
+        // others changes how many the problem names, and the card has to say
+        // why the rest are missing all the same (#10587).
+        static string FixKey(Issue i) { return i.Kind == IssueKind.Locked ? i.Kind : i.Kind + "|" + i.Problem; }
 
         /// <summary>The quick scan: at startup and when Play is refused. No record walk, no shortcuts.</summary>
         static void RunScan() { RunScan(false); }
@@ -117,11 +122,12 @@ namespace Thornswood
         {
             if (issues == null) issues = new List<Issue>();
             List<Issue> all = AllIssues(issues);
-            int blocking = 0, canFix = 0;
+            int blocking = 0, canFix = 0, askAgain = 0;
             foreach (Issue i in all)
             {
                 if (i.Blocking) blocking++;
                 if (i.Fixable && !triedByFix.Contains(FixKey(i))) canFix++;
+                else if (i.Fixable && i.AskAgain) askAgain++;
             }
             // Vortex deploys somewhere else, and Fix makes the own folder from
             // there: the missing mods are in that folder, so Fix does help.
@@ -137,7 +143,7 @@ namespace Thornswood
             {
                 shownScanIssues.RemoveAll(issue => issue.FileMissing);
                 shownScanIssues.Insert(0, Issue.Of(IssueKind.Plugins, "The collection is not deployed.", null,
-                    "Open the collection in Vortex and deploy it, then Scan.", true));
+                    "Open the collection in Vortex and deploy it, then Scan.", true, true));
                 shownScanIssues[0].FileMissing = true;
             }
             if (all.Count == 0)
@@ -156,12 +162,15 @@ namespace Thornswood
             win.TxtVerifyCount.Text = all.Count == 0 ? "✓" : all.Count.ToString();
             bool iconOld = Has(Upkeep.LastIssues, IssueKind.Icon);
             win.DotIcon.Fill = Res(iconOld ? "Warn" : "Ok");
-            win.TxtIconState.Text = "Shortcut icon · " + (iconOld ? "out of date" : "up to date");
+            win.TxtIconState.Text = "Shortcut icon · " + (iconOld ? "Out of date" : "Up to date");
             Avalonia.Controls.ToolTip.SetTip(txtVerifyTitle, "Read from " + Verify.LiveFile);
             DrawScanLines();
             if (logDetail) { scanAt = DateTime.UtcNow; DrawScanAt(); }
             // Whenever there is something Fix can do, and only then (#2627).
             btnFix.IsEnabled = canFix > 0 && !fixing;
+            // And after a Fix the site said no to, though the card promises
+            // nothing for it: the site may have the file by now.
+            if (askAgain > 0 && !fixing) btnFix.IsEnabled = true;
             btnScan.IsEnabled = !fixing;
 
             if (logDetail)
