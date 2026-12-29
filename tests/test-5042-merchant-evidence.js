@@ -159,6 +159,26 @@ try {
     assert.deepEqual(report.after[kind], { entries: 1, copies: 1, ledgerMatches: 0, copyMatches: 0 });
   }
   assert.deepEqual(verify(root), report, 'repeat reads leave the snapshots intact');
+  // A replacement at the same path just after read must make the pair
+  // unusable. Simulate the directory entry since Windows can deny a
+  // rename while the original is open, depending on the filesystem.
+  const readFile = fs.readFileSync, lstat = fs.lstatSync;
+  const replacement = path.join(root, 'copy-of-list.json');
+  write(replacement, request);
+  let read = false;
+  try {
+    fs.readFileSync = function (fd, ...args) {
+      const bytes = readFile.call(this, fd, ...args);
+      if (typeof fd === 'number') read = true;
+      return bytes;
+    };
+    fs.lstatSync = (name, opts) => lstat(read && name === list ? replacement : name, opts);
+    result(1, 'request replaced during read');
+    assert.ok(read);
+  } finally {
+    fs.readFileSync = readFile;
+    fs.lstatSync = lstat;
+  }
   snapshot('after', after, { ...after, [retired]: credit });
   assert.equal(result(2, 'only the previous book still names the customer').after.retired.copyMatches, 1);
   snapshot('after', { ...after, [retired]: debit }, after);

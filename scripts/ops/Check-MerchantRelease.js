@@ -42,14 +42,21 @@ function directory(dir) {
   return dir;
 }
 function bytesAt(file) {
-  const entry = fs.lstatSync(file, { bigint: true });
-  check(entry.isFile() && entry.nlink === 1n);
+  // Open once. Inspect and read that descriptor, never reopen a checked
+  // path. Some platforms have no O_NOFOLLOW, so verify the directory
+  // entry against the open descriptor before trusting the bytes.
   const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) |
                                (fs.constants.O_NONBLOCK || 0));
   try {
     const stat = fs.fstatSync(fd, { bigint: true });
-    check(stat.isFile() && stat.nlink === 1n && stat.dev === entry.dev && stat.ino === entry.ino);
-    return fs.readFileSync(fd);
+    check(stat.isFile() && stat.nlink === 1n);
+    const unchanged = entry => entry.isFile() && entry.nlink === 1n &&
+      entry.dev === stat.dev && entry.ino === stat.ino && entry.size === stat.size &&
+      entry.mtimeNs === stat.mtimeNs && entry.ctimeNs === stat.ctimeNs;
+    check(unchanged(fs.lstatSync(file, { bigint: true })));
+    const bytes = fs.readFileSync(fd);
+    check(BigInt(bytes.length) === stat.size && unchanged(fs.lstatSync(file, { bigint: true })));
+    return bytes;
   } finally {
     fs.closeSync(fd);
   }
