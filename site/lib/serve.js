@@ -4033,7 +4033,8 @@ async function handle(req, res) {
     const srv = chars.serverKey(o.channel);
     const linked = jsonFile(LINKED, {});
     let refused = null;
-    if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now);
+    const slots = slotsFor(st);
+    if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now, slots);
     else if (op === 'played') refused = chars.played(linked, d, srv, o.profileId, o.seconds, now);
     else if (op === 'forget') refused = chars.forget(linked, d, srv, o.profileId);
     else if (op === 'delete' && o.channel !== 'main' && o.channel !== 'dev') refused = 'choose the world to delete from';
@@ -4051,7 +4052,6 @@ async function handle(req, res) {
     else if (op !== '') return sendJson(res, 400, { ok: false, why: 'op', message: 'The site does not know that request.' });
 
     const pkRows = jsonFile(PK, {}) || {};
-    const slots = slotsFor(st);
     const said = chars.settle(linked, d, srv, {
       slots,
       pk: (pid) => { const bar = characterBar(pid, now); return !!(bar && bar.pk); },
