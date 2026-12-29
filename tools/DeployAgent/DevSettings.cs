@@ -36,8 +36,12 @@ internal sealed class DevSettings(JsonObject wanted, string originalSha)
     {
         // ReleaseFetch has checked the files against the signed manifest.
         // The download directory is shared across parts on Windows.
-        if (!release.Manifest.Parts["gamemode"].Any(x => x.Name == Name)) return null;
-        if (release.Manifest.Parts.Values.SelectMany(part => part)
+        var gamemode = release.Manifest.Parts["gamemode"];
+        if (!gamemode.Any(x => Name.Equals(x.Name, StringComparison.OrdinalIgnoreCase))) return null;
+        if (release.Manifest.Hotfix != null)
+            throw new InvalidDataException($"a hotfix cannot supply {Name}");
+        if (!gamemode.Any(x => x.Name == Name) ||
+            release.Manifest.Parts.Values.SelectMany(part => part)
                 .Count(x => Name.Equals(x.Name, StringComparison.OrdinalIgnoreCase)) != 1 ||
             !release.Files.TryGetValue(Name, out var path))
             throw new InvalidDataException($"the Release must carry {Name} once, in its gamemode part");

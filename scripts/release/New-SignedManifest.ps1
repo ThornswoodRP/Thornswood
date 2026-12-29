@@ -24,6 +24,10 @@
   every file of a Release in one folder, so no two files of a Release may
   have the same name.
 
+  -Files for a gamemode build may include dev-settings.json (#9605).
+  Supply the same file for the change probe and the signed manifest. It
+  carries only Dev's public settings. Never pack server-settings.json.
+
   -ServerZip adds a part, server: the server build's zip as
   ServerArtifact.ps1 makes it (Get-EngineArtifact.ps1 puts CI's build of the
   pin there), and the record it carries, server-build.json, beside it, so the
@@ -113,8 +117,37 @@ $filesDir = Join-Path $Out 'files'
 $assets = Join-Path $Out 'assets'
 New-Item -ItemType Directory -Force -Path $filesDir, $assets | Out-Null
 
+# A Release has public assets. Check the same fields as DeployAgent's
+# DevSettings.cs before writing any bytes of this one, even for -NoCatalog.
+# Keep the original bytes for the hash. No second read of a mutable file.
+function Copy-DevSettingsRecord([string]$from, [string]$to) {
+  $doc = $null
+  try {
+    $bytes = [IO.File]::ReadAllBytes((Get-Item -LiteralPath $from).FullName)
+    $text = [Text.UTF8Encoding]::new($false, $true).GetString($bytes).TrimStart([char]0xFEFF)
+    $doc = [System.Text.Json.JsonDocument]::Parse($text)
+    $values = [Collections.Generic.Dictionary[string,System.Text.Json.JsonElement]]::new([StringComparer]::Ordinal)
+    foreach ($entry in $doc.RootElement.EnumerateObject()) { $values.Add($entry.Name, $entry.Value) }
+    $flags = @('thornswoodRequirePass', 'npcEnabled', 'thornswoodLoadOrderRefuse',
+               'equipmentSlotCheckEnabled', 'equipmentSpellCheckEnabled', 'equipmentInventoryCheckEnabled',
+               'npcAllowCrimeFaction', 'npcAllowEssential')
+    if ($values.get_Count() -ne ($flags.Count + 4) -or $values['schema'].GetInt32() -ne 1) { throw 'schema' }
+    foreach ($key in $flags) { $null = $values[$key].GetBoolean() }
+    $port = $values['thornswoodVoicePort'].GetInt32()
+    $online = $values['thornswoodMostOnline'].GetInt32()
+    $seats = $values['maxPlayers'].GetInt32()
+    if ($port -lt 1 -or $port -gt 65535 -or $online -lt 1 -or $online -gt $seats -or $seats -gt 1000) { throw 'range' }
+  } catch {
+    # Parser and duplicate-key errors can quote private contents.
+    throw 'dev-settings.json must contain exactly the public Dev settings for schema 1.'
+  } finally {
+    if ($null -ne $doc) { $doc.Dispose() }
+  }
+  [IO.File]::WriteAllBytes($to, $bytes)
+}
+
 $names = @{}
-function Get-PartList([string[]]$paths, [string]$into = $assets) {
+function Get-PartList([string[]]$paths, [string]$into = $assets, [switch]$AllowDevSettings) {
   $out = @()
   foreach ($f in $paths) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "there is no file at $f" }
@@ -122,13 +155,21 @@ function Get-PartList([string[]]$paths, [string]$into = $assets) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' -or $name -in 'manifest.json', 'manifest.cat') { throw "$name is not a file name the agent takes" }
     if ($names.ContainsKey($name)) { throw "two files are called $name, and the agent puts a Release's files in one folder" }
     $names[$name] = $true
-    Copy-Item -LiteralPath $f -Destination (Join-Path $into $name) -Force
+    if ($name -eq 'server-settings.json') { throw 'The private server-settings.json cannot go on a Release.' }
+    if ($name -eq 'dev-settings.json') {
+      if (-not $AllowDevSettings -or $name -cne 'dev-settings.json') {
+        throw 'Only the gamemode of a regular build may carry dev-settings.json under that exact name.'
+      }
+      Copy-DevSettingsRecord $f (Join-Path (Get-Item -LiteralPath $into).FullName $name)
+    } else {
+      Copy-Item -LiteralPath $f -Destination (Join-Path $into $name) -Force
+    }
     $item = Get-Item -LiteralPath (Join-Path $into $name)
     $out += [ordered]@{ name = $name; sha256 = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); size = $item.Length }
   }
   return ,$out
 }
-$list = Get-PartList $Files
+$list = Get-PartList $Files -AllowDevSettings:($Part -ceq 'gamemode' -and $Tag -clike 'build-*' -and -not $HotfixOf)
 $parts = [ordered]@{ $Part = @($list) }
 if (@($BotFiles).Count) {
   if ($Part -ne 'gamemode') { throw "-BotFiles goes with a gamemode Release, the one a dev Deployment applies" }
