@@ -171,6 +171,22 @@ function Format-NexusPublicText([string]$Text) {
   return $t
 }
 
+# What a step's output says when it stops, for the public log (#9569). Die
+# writes "STOP. " and the whole message and then ends, so the message is the
+# STOP line and every line after it in that stream. A message can run over
+# several lines, such as the list of mods with no rule between them, and the
+# first line alone named none of them on 29 Dec. Each line is made fit for a
+# public log first.
+function Select-NexusStopText([string]$Output) {
+  $lines = @(([string]$Output) -split "`r?`n")
+  $at = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*STOP\.') { $at = $i; break } }
+  if ($at -lt 0) { return @() }
+  $end = $lines.Count - 1
+  while ($end -gt $at -and -not $lines[$end].Trim()) { $end-- }
+  return @($lines[$at..$end] | ForEach-Object { Format-NexusPublicText $_.TrimEnd() })
+}
+
 $script:NexusApiClient = $null
 $script:NexusUploadClient = $null
 function Get-NexusClient([switch]$Upload) {

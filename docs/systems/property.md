@@ -145,7 +145,7 @@ is, and a claim that is refused says what is missing.
 | Talking Stone Camp | anybody, at a chest there | one clear |
 | Kjenstag Ruins, Blizzard Rest | anybody, a chest there and not the place | one clear |
 | Riverside Bandit Camp | one of the Bandits | one clear |
-| Halted Stream Camp | a party of 3 Bandits | one clear |
+| Halted Stream Camp | a party of 3 of one bandit gang | one clear |
 | Silent Moons Camp | a party of 4 with an Expert Blacksmith | one clear |
 | Fort Fellhammer | a party of 5 | one clear |
 | Wreck of the Brinehammer | a party of 2 | five clears |
@@ -155,11 +155,11 @@ is, and a claim that is refused says what is missing.
 | Cracked Tusk Keep | anybody | three clears at tier 4, then 24 hours |
 | Ilinalta's Deep | a party of 2 | three clears at tier 4, then 24 hours |
 | Knifepoint Ridge | a party of 3 | three clears at tier 4, then 24 hours |
-| Redoran's Retreat | a party of 5 Bandits | ten clears at tier 4, then 24 hours |
+| Redoran's Retreat | a party of 5 of one bandit gang | ten clears at tier 4, then 24 hours |
 | Fort Dunstad | a party of 5 of one faction | one clear at tier 4, then 24 hours |
 | Fellglow Keep | a party of 5 of one faction with an Expert Mage | one clear at tier 4, then 24 hours |
-| Nightcaller Temple | a party of 5 of the Daedric Cults | five clears at tier 4, then 24 hours |
-| Shrine of Mehrunes Dagon | a party of 5 of the Daedric Cults | one clear at tier 5, then 24 hours |
+| Nightcaller Temple | a party of 5 of one Daedric cult | five clears at tier 4, then 24 hours |
+| Shrine of Mehrunes Dagon | a party of 5 of one Daedric cult | one clear at tier 5, then 24 hours |
 | Dawnstar Sanctuary | a party of 5 of the Dark Brotherhood | three clears at tier 5, then 24 hours |
 
 Fort Greymoor is the Skyrim Army's, so nobody claims it.
@@ -188,6 +188,33 @@ Fort Greymoor is the Skyrim Army's, so nobody claims it.
   chest there is what keeps it.
 - **Where only the chest is claimed** the camp goes on around it. The chest is
   claimed once its loot is out of it, and pays nobody while it is somebody's.
+
+### A faction a party founded
+
+A [bandit gang, a Daedric cult or another faction a party
+founded](factions.md#founding-one-from-a-party) claims by the same table.
+Everybody counted is of the same one (Patrick, 27 Dec 2026, #10471).
+
+- **A bandit camp nobody holds**, which is Halted Stream Camp or Redoran's
+  Retreat, is the gang's as soon as they cleared it and claim it.
+- **Riverside Bandit Camp** is claimed by one of the gang alone. It is that
+  person's own property and not the gang's, so nobody takes it from them.
+- **Any other place** goes to staff: Fort Dunstad, Fellglow Keep, Nightcaller
+  Temple and the Shrine of Mehrunes Dagon. They clear it and claim it, and it
+  is theirs once a Gamemaster, a Loremaster or the Council approves it.
+- **A place somebody holds** can be taken, a camp too. As many of the gang as
+  the table asks for stand in it with none of its holders, and the party's
+  leader presses Claim. The holders are told at once. The gang has to keep it
+  for 30 minutes, and then the request goes to staff. It stays the holders'
+  until staff approve it.
+  - With fewer of them in it, alive, than the table asks for it is over, and
+    they start again.
+  - While a holder is in it, alive, the 30 minutes stand still.
+  - A restart of the server ends it.
+- **A refusal** says why, and ends the request.
+
+A faction with a Leader role in Discord claims these places as before, with no
+request, once nobody holds them.
 
 ## City entrances, palaces and jails
 

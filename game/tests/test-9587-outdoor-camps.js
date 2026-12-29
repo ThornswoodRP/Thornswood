@@ -38,7 +38,8 @@
        with who is at each and how many of its chests are opened. An admin
        closes one, which empties it and takes the panel down, and opens it
        again. Where Teleport puts staff no panel is up yet, and twenty metres
-       on toward the camp it comes.
+       on toward the camp it comes. The boards and the traders of its hold
+       tell of a camp that is active, and none has an omen.
     Z  Nothing threw.
 
   Read only, apart from its temp folders, which it removes.
@@ -387,6 +388,18 @@ ask('/staffworld dungeons openall ' + wire(''));
 w.run(2 * MIN);
 ask('/staffworld dungeons view');
 yes('K9 Open All opens every camp, each with its first tier there (' + answer.said + ' ' + [opened(), standing()] + ')', opened() === 16 && standing() === 16);
+// Traders and boards tell of what is active (Patrick, 27 Dec 2026), a camp too.
+const RUM = function () { return w.box().__thornswoodDungeonRumours; };
+const TOWN = { Hjaalmarch: 'morthal', 'The Pale': 'dawnstar', Falkreath: 'falkreath', Whiterun: 'whiterun' };
+const paper = function (c) { return RUM().trouble(TOWN[c.hold]).find(function (r) { return r.name === c.name; }); };
+const untold = DOC.camps.filter(function (c) { const r = paper(c); return !r || / hold$/.test(r.where) || r.tiers.join() !== Object.keys(c.wants).sort().join() || r.omen; });
+yes('K9b each hold\'s board names its camps, where they are and their tiers (' + untold.map(function (c) { return c.name + ' ' + JSON.stringify(paper(c)); }).join('; ') + ')', untold.length === 0);
+const refs = require('../gamemode-tables/MERCHANT_TRADERS.json').byRef;
+const talk = {};
+Object.keys(refs).filter(function (r) { return refs[r].hold === 'Hjaalmarch'; }).slice(0, 1).forEach(function (r) { for (let d = 0; d < 60; d++) { talk[RUM().rumour(r, d * 24 * 60 * MIN)] = true; } });
+const told = Object.keys(talk).filter(function (x) { return x.indexOf(' of ' + GORGE.name + ', ') > 0; });
+yes('K9c and a trader tells of one (' + told + ')', told.length === 1 && /It can be taken on at tiers 1, 2 and 3\./.test(told[0]));
+yes('K9d a camp has no omens', DOC.camps.every(function (c) { return rowOf(c).omens.length === 0 && !rowOf(c).omen; }));
 ask('/staffworld dungeons closeall ' + wire(''));
 w.run(2 * MIN);
 ask('/staffworld dungeons view');

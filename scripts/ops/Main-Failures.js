@@ -79,6 +79,59 @@ function failedShares(jobs) {
   return shares.length ? { shares } : { own: 'no share of its queue build failed' };
 }
 
+// The combined report lasts fourteen days, each share only one (#11056).
+// It has the harness names but no runner. Use it only if each failed job
+// independently names exactly its part of those failures, once.
+function fromCombined(jobs, xml, jobLog) {
+  const s = failedShares(jobs);
+  if (s.own || !jobs.some(j => j.name === 'Gate report' && j.conclusion === 'success')) return null;
+  const header = /<testsuites name="Gate harnesses" tests="(\d+)" failures="(\d+)" skipped="(\d+)">/.exec(xml);
+  if (!header || !Number(header[2]) || !xml.trimEnd().endsWith('</testsuites>')) return null;
+  const totals = [0, 0, 0], seen = new Set(), remaining = new Map();
+  let paired = 0;
+  for (const m of xml.matchAll(/<testsuite\s[^>]*>/g)) {
+    const row = /^<testsuite name="([^"]+)" tests="(\d+)" failures="(\d+)" skipped="(\d+)" time="(\d+(?:\.\d+)?)"( \/)?>$/.exec(m[0]);
+    if (!row || !HARNESS.test(row[1]) || seen.has(row[1])) return null;
+    const [, name, checks, failures, skipped, seconds] = row;
+    // The merger writes a self-closing suite for a harness with no checks.
+    if (row[6] && Number(checks) !== 0) return null;
+    if (!row[6]) paired++;
+    if (Number(failures) + Number(skipped) > Number(checks) || !Number.isFinite(Number(seconds))) return null;
+    seen.add(name);
+    for (let i = 0; i < 3; i++) totals[i] += Number(row[i + 2]);
+    if (Number(failures)) remaining.set(name, { failures: Number(failures), seconds: Number(seconds) });
+  }
+  if (totals.some((n, i) => n !== Number(header[i + 1])) ||
+      paired !== (xml.match(/<\/testsuite>/g) || []).length) return null;
+
+  const failed = [];
+  const red = jobs.filter(j => j.conclusion === 'failure' && j.name.startsWith('Gate harnesses'));
+  if (red.length !== s.shares.length) return null;
+  for (const [i, job] of red.entries()) {
+    const steps = (job.steps || []).filter(t => t.conclusion === 'failure');
+    if (steps.length !== 1 || steps[0].name !== 'Run the gate harnesses') return null;
+    const text = jobLog(job.id) || '';
+    const lists = [...text.matchAll(/^[\dT:.-]+Z (\d+) harness\(es\) failed: (.+)$/gm)];
+    const reports = [...text.matchAll(/^[\dT:.-]+Z report: \d+ checks in \d+ harnesses, (\d+) failed, \d+ skipped, in .+$/gm)];
+    if (lists.length !== 1 || reports.length !== 1 || / harness\(es\) not run,/.test(text) ||
+        text.slice(lists[0].index + lists[0][0].length, reports[0].index).trim() ||
+        reports[0].index <= lists[0].index) return null;
+    const names = lists[0][2].split(', ');
+    if (names.length !== Number(lists[0][1])) return null;
+    let checksFailed = 0;
+    for (const entry of names) {
+      const name = entry.replace(/ \(timed out\)$/, '');
+      const row = remaining.get(name);
+      if (!row) return null;
+      checksFailed += row.failures;
+      failed.push({ name, on: s.shares[i].on, seconds: row.seconds });
+      remaining.delete(name);
+    }
+    if (checksFailed !== Number(reports[0][1])) return null;
+  }
+  return remaining.size === 0 && failed.length ? failed : null;
+}
+
 function fileOf(name) { return name.indexOf('/') >= 0 ? name : 'tests/' + name; }
 
 // What to run now. old: the verdicts the last run kept, by pull request
@@ -104,10 +157,14 @@ function plan(prs, old, main, look, has, opts) {
     if (!drop) continue;
     const was = old[pr.number];
     let v = was && was.head === pr.headRefOid && was.dropped === drop.createdAt ? was : null;
+    // Recheck only a cached "no report" from before the combined report
+    // was read. A real verdict about a harness remains final for this drop.
+    if (v && v.verdict === 'own' && !v.checkedCombined &&
+        /^a failed share of its queue build left no report \(gate-report-(linux-)?\d+\)$/.test(v.why)) v = null;
     if (!v) {
       const found = look(pr, drop);
       v = { head: pr.headRefOid, dropped: drop.createdAt };
-      if (found.own) Object.assign(v, { verdict: 'own', why: found.own });
+      if (found.own) Object.assign(v, { verdict: 'own', why: found.own, checkedCombined: true });
       else {
         const there = has(found.base);
         const added = found.failed.filter((f) => !there.has(fileOf(f.name)));
@@ -192,9 +249,27 @@ function lookOnGitHub(repo, tmp) {
     const s = failedShares(jobs);
     if (s.own) return s;
     const here = new Set(get('repos/' + repo + '/actions/runs/' + run.r.id + '/artifacts?per_page=100').artifacts.filter((a) => !a.expired).map((a) => a.name));
+    const missing = s.shares.find(x => !here.has(x.artifact));
+    if (missing) {
+      if (here.has('gate-report') && run.r.run_attempt === 1) {
+        // A file can expire between the list and the download. That drop
+        // stays out, without stopping checks of unrelated pull requests.
+        try {
+          const dir = path.join(tmp, run.r.id + '-gate-report');
+          gh('run', 'download', String(run.r.id), '--repo', repo, '--name', 'gate-report', '--dir', dir);
+          const xml = fs.readFileSync(path.join(dir, 'gate-report.xml'), 'utf8');
+          const flags = gh('api', '--help').includes('--allow-escape-sequences') ? ['--allow-escape-sequences'] : [];
+          const failed = fromCombined(jobs, xml, id => gh('api', 'repos/' + repo + '/actions/jobs/' + id + '/logs', ...flags));
+          if (failed) return { base: run.m[2], failed };
+          return { own: 'the combined report does not confirm every failed share of its queue build' };
+        } catch {
+          return { own: 'the combined report or a failed job log was unavailable for its queue build' };
+        }
+      }
+      return { own: 'a failed share of its queue build left no report (' + missing.artifact + ')' };
+    }
     const failed = [];
     for (const x of s.shares) {
-      if (!here.has(x.artifact)) return { own: 'a failed share of its queue build left no report (' + x.artifact + ')' };
       const dir = path.join(tmp, run.r.id + '-' + x.artifact);
       gh('run', 'download', String(run.r.id), '--repo', repo, '--name', x.artifact, '--dir', dir);
       const rows = readReport(fs.readFileSync(path.join(dir, 'share.xml'), 'utf8')).filter((r) => !r.passed);
@@ -266,7 +341,7 @@ async function cli(argv) {
   return 2;
 }
 
-module.exports = { FILE, ARTIFACT, WORKFLOW, SYSTEMS, lookOnGitHub, filesOf, dropOf, readReport, failedShares, plan, say, kept, open };
+module.exports = { FILE, ARTIFACT, WORKFLOW, SYSTEMS, lookOnGitHub, filesOf, dropOf, readReport, failedShares, fromCombined, plan, say, kept, open };
 
 if (require.main === module) {
   cli(process.argv.slice(2)).then((c) => { process.exitCode = c; }).catch((e) => { console.log('::error::' + e.message); process.exitCode = 1; });

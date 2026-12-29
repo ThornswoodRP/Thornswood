@@ -24,7 +24,8 @@
 # branch), and the agent puts it on the draft content-queue-dev-<key>
 # (tools/DeployAgent/ContentBuild.cs). It waits for the agent's word on that
 # Deployment (Wait-Deployment.ps1), takes the draft, held to its key and to
-# every file's sha256, and keeps its two files as the artifact
+# every file's sha256, and keeps its two files, with key-by.txt naming the
+# commit of main's scripts that made the key (#11023), as the artifact
 # content-queue-dev-<merge commit> of this run, which the merge group's pick
 # lays (Get-ContentBuild.ps1 -Newest -Find -Queued). When there is no build,
 # the artifact holds refused.txt with why, and the pick stops on it: a

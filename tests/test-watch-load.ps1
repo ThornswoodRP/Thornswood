@@ -148,16 +148,28 @@ function Collect([string[]]$more) {
     return $LASTEXITCODE
 }
 
-function Burn([int]$ms) {
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $x = 0
-    while ($sw.ElapsedMilliseconds -lt $ms) { $x++ }
-}
-
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $rc1 = Collect @()
 $took = $sw.Elapsed.TotalSeconds
-Burn 1500
+
+# #11060. The collector adds this listener's kernel and user time. A busy
+# runner gave it only 0.81 s in 1.5 s on the clock. Measure the work here,
+# independently of the CSV. The wall clock only guards a stuck counter.
+$listener = [Diagnostics.Process]::GetCurrentProcess()
+try {
+    $before = $listener.TotalProcessorTime
+    $target = $before + [TimeSpan]::FromMilliseconds(1500)
+    $guard = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        [Threading.Thread]::SpinWait(50000)
+        $listener.Refresh()
+    } while ($listener.TotalProcessorTime -lt $target -and $guard.Elapsed.TotalSeconds -lt 30)
+    $used = ($listener.TotalProcessorTime - $before).TotalSeconds
+    Yes ('the listener used at least 1.5 processor seconds ({0:N2} s in {1:N2} s elapsed)' -f $used, $guard.Elapsed.TotalSeconds) ($used -ge 1.5)
+} finally {
+    $listener.Dispose()
+}
+
 $rc2 = Collect @()
 Write-Host ("      one run took {0:N1} s here, starting PowerShell included" -f $took) -ForegroundColor DarkGray
 
@@ -235,7 +247,7 @@ if ($OnWindows) {
     Yes 'its memory is there' ([double]$r[1].game_mem_mb -gt 0)
     $g1 = [double]::Parse($r[0].game_cpu_s, $inv)
     $g2 = [double]::Parse($r[1].game_cpu_s, $inv)
-    Yes ('its processor time grew by the second and a half this spent busy ({0:N2} s)' -f ($g2 - $g1)) (($g2 - $g1) -ge 1.0)
+    Yes ('the collector saw its processor time grow by at least one second ({0:N2} s)' -f ($g2 - $g1)) (($g2 - $g1) -ge 1.0)
     Yes 'its I/O total is there' ("$($r[1].game_io_bytes)" -ne '')
     Yes 'the people on the live server come from its online.json while it is up' ("$($r[1].online)" -eq '3')
 } else {

@@ -81,7 +81,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
-               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'doorAt', 'buildingOf',
+               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'ofFounded', 'founded', 'here', 'doorAt', 'buildingOf',
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).

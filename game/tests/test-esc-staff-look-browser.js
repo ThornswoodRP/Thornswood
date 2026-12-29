@@ -216,13 +216,24 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
 
   // The dungeons people walk into (#9570)
   go('staff-dungeons');
-  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4Open34/.test(text()), text().slice(0, 300));
-  yes('a cooldown says what is left of it', /Halted Stream CampWhiterun2Cooldown 1:\d\d/.test(text()), text().slice(0, 400));
+  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4OpenOmenTwice as many34/.test(text()), text().slice(0, 300));
+  // The page's clock is held for this, so what it says does not depend on how fast the machine is.
+  var clock = Date.now, held = D.world.dungeons.rows[2].until - 95000;
+  Date.now = function () { return held; };
+  world('dungeons');
+  yes('a cooldown says what is left of it', /Halted Stream CampWhiterun2Cooldown 1:35/.test(text()), text().slice(0, 400));
+  held += 1000; await wait(1100);
+  yes('and counts down', /Halted Stream CampWhiterun2Cooldown 1:34/.test(text()), text().slice(0, 400));
+  Date.now = clock;
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
   yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2Waits its turn/.test(text()) && /Active Now\s*30 of 30/.test(text()), text().slice(-600));
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Close Now'); });
   silent('one with people inside says how many first', /Press Again: 3 Inside/, function () { inRow('Bleak Falls Barrow', 'Close Now'); });
   sends('and goes on the second press', '/staffworld dungeons cooldown ' + wire('Bleak Falls Barrow'), function () { inRow('Bleak Falls Barrow', 'Press Again: 3 Inside'); });
+  yes('the omen over a place somebody is in is only read', !box('Omen over Bleak Falls Barrow') && /Bleak Falls Barrow.*Twice as many/.test(all('tr').filter(function (r) { return r.cells[0].textContent === 'Bleak Falls Barrow'; })[0].textContent));
+  yes('an empty place offers the omens that fit it, and says which is this week\'s', offered('Omen over Ironbind Barrow').join() === 'None,Twice as many,No light, this week,Two bosses', offered('Omen over Ironbind Barrow').join());
+  sends('an admin puts another over it', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', 'bosses']), function () { pick('Omen over Ironbind Barrow', 'Two bosses'); });
+  sends('or takes it off', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', '']), function () { pick('Omen over Ironbind Barrow', 'None'); });
   sends('Open Now', '/staffworld dungeons open ' + wire('Halted Stream Camp'), function () { inRow('Halted Stream Camp', 'Open Now'); });
   sends('Teleport goes to its door', '/staffworld dungeons goto ' + wire('Halted Stream Camp'), function () { inRow('Halted Stream Camp', 'Teleport'); });
   yes('a dungeon staff built says Custom Dungeon, open or with the time left, and has the same buttons',
@@ -230,7 +241,7 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   sends('and opens at once', '/staffworld dungeons open ' + wire('Old Hall'), function () { inRow('Old Hall', 'Open Now'); });
   silent('Shut Down asks for a second press', /Press Again/, function () { inRow('Ironbind Barrow', 'Shut Down'); });
   sends('and goes on it', '/staffworld dungeons shut ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Press Again'); });
-  yes('one that is shut down says so, and only opens', /Kilkreath RuinsHaafingar1 to 3Shut DownTeleportOpen Now/.test(text()), text().slice(0, 700));
+  yes('one that is shut down says so, and only opens', /Kilkreath RuinsHaafingar1 to 3Shut DownOmenNoneTeleportOpen Now/.test(text()), text().slice(0, 700));
   silent('Close All says how many are inside', /Press Again: 11 Inside/, function () { press('Close All'); });
   sends('and goes on the second press', '/staffworld dungeons closeall ' + wire(''), function () { press('Press Again: 11 Inside'); });
   silent('Open All asks for a second press', /Press Again to Open All/, function () { press('Open All'); });
@@ -242,11 +253,12 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   silent('which asks for a second press', /Press Again to Reopen All/, function () { press('Reopen All'); });
   sends('and goes on it', '/staffworld dungeons reopenall ' + wire(''), function () { press('Press Again to Reopen All'); });
   world('dungeons');
+  yes('who a door turned away is under them, with why', /Turned Away at the Door/.test(text()) && /Imani Saadia 1204Bleak Falls Barrow4Tier 4 needs 3 or more.* 2 times/.test(text()), text().slice(-900));
   sends('the next page is asked for', '/staffworld dungeons query ' + wire(['', 20]), function () { press('More'); });
   type('Find a place', 'barrow'); await wait(400);
   yes('and a place by name', last() === '/staffworld dungeons query ' + wire(['barrow', 0]), last());
   world('dungeons', {admin: false});
-  yes('who is not an admin reads and goes there', !button('Open Now') && !button('Close Now') && !button('Shut Down') && !button('Open All') && !button('Close All') && !button('Shut Down All') && !!button('Teleport') && /Bleak Falls Barrow/.test(text()));
+  yes('who is not an admin reads and goes there', !button('Open Now') && !button('Close Now') && !button('Shut Down') && !button('Open All') && !button('Close All') && !button('Shut Down All') && !!button('Teleport') && !box('Omen over Ironbind Barrow') && /Ironbind Barrow.*No light/.test(text()) && /Bleak Falls Barrow/.test(text()));
 
   // The world events (#9721, #9722)
   go('staff-worldevents');

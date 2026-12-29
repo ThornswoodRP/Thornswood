@@ -1911,6 +1911,9 @@
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
+          // A founding or a faction handed over (founding.ts).
+          if (o.kind === 'found') { globalThis.__thornswoodBooks.agree(mine, o.from, false, ''); }
+          if (o.kind === 'hand') { globalThis.__thornswoodBooks.takeOver(mine, false); }
           // The one who asked reads the no as they know the person: a book's
           // invite goes to whoever the crosshair is on, a stranger too, and a
           // stranger who says no never joins the book (#7476, #10882).
@@ -1933,6 +1936,13 @@
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (o.kind === 'found' || o.kind === 'hand') {
+          var answered = o.kind === 'found' ? globalThis.__thornswoodBooks.agree(mine, o.from, true, soc.nameOfPerson(actorId))
+            : globalThis.__thornswoodBooks.takeOver(mine, true);
+          toProfile(profileId, answered.text);
+          if (answered.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' said yes.'); }
+          return true;
+        }
         if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a

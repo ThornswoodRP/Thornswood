@@ -27,10 +27,11 @@
     killer holds such work.
   - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
     pack as the end chest opens (tokenFound there), to be handed over.
-  - THE DOOR. A delve with after (work that must be finished first) shuts its
-    tier at the place's door until the account has finished that work
-    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
-    ask. The earlier quest is the way in.
+  - THE DOOR. A delve with after (work that must be finished first) is not
+    offered before that work, and at tier 4 its tier stays shut at the
+    place's door until the account has finished it (doorRefusal, asked by the
+    dungeon entry block's Enter), which says who to ask. The earlier quest is
+    the way in. Tier 3 has no such lock: anybody may go in without the work.
 
   Progress is kept on the character (DELVE_PROPERTY), like the quests
   themselves, so it goes with a deleted character and needs nothing else to
@@ -177,7 +178,7 @@
     for (var id in ROWS) {
       if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
       var row = ROWS[id];
-      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      if (!row.after || row.tier < 4 || row.place !== placeName || row.tier !== Number(tier)) { continue; }
       var finished = false;
       try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
       if (!finished) {

@@ -167,4 +167,23 @@ console.log('PASS  Commanded spawn persistence and habitat isolation checks pass
   assert.deepEqual(plain(spawnFixture(true,true,true).markers),[{keep:true}],'keep marks it kept');
   console.log('PASS  Temporary and kept spawn checks passed');
 }
-console.log('6 passed, 0 failed');
+
+// A dungeon made for stealth (Patrick, 6 Dec 2026): in its rooms two
+// of three enemies walk a round of where others were placed.
+{
+  const t=fixture(),row=(id,x,over)=>Object.assign([id+':Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[x,0,0],1000,45,'enemy','dungeon',2,9,'den',0,'nord'],over);
+  t.data.keep=[row('1',0),row('2',500),row('3',900),row('4',1200),row('5',600),row('6',5000),row('7',100,{11:4}),row('8',50,{2:'3d:Skyrim.esm'}),row('9',400,{6:'trader'})];
+  const pol=context.createNpcPopulation(t.api,t.data,['Skyrim.esm'],null,{quiet:{'3c:skyrim.esm':true}});
+  const of=id=>plain(pol.configure(id,{...state,pos:[0,0,0]}));
+  assert.deepEqual(of(1).round,[[0,0,0],[500,0,0],[900,0,0]],
+    'From its own place to the nearest others, 300 apart and inside its home range');
+  assert.equal(of(3).round,undefined,'One in three keeps its ground');
+  assert.equal(of(6).round,undefined,'One with nobody inside its range has nowhere to walk to');
+  assert.equal(of(7).round,undefined,'A boss stays with its chest');
+  assert.equal(of(8).round,undefined,'Another room is as it was');
+  assert.equal(of(9).round,undefined,'And so is anybody who is no enemy');
+  const plainly=context.createNpcPopulation(t.api,t.data,['Skyrim.esm']);
+  assert.equal(plainly.configure(1,state).round,undefined,'No rooms named, no rounds');
+  console.log('PASS  Round checks passed');
+}
+console.log('7 passed, 0 failed');

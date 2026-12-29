@@ -15,7 +15,8 @@
   - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
     place in the trader's own hold, or, in a hold with none, one of the two
     nearest its guild town. Which one turns over each day, so the traders of a
-    hold do not all say the same thing on the same day.
+    hold do not all say the same thing on the same day. Only a place that is
+    active now is told of.
   - A CLUE. The chest that starts a character's tier 1 run (#8103) also holds
     a torn page of an expedition report naming a place that goes down to tier
     3 or deeper, the nearest first, a different one each run. Said with the
@@ -25,6 +26,20 @@
     page naming a Legend that stands open, for whoever takes from it first.
     One of the three nearest, another each day. Where the guild knows the
     way into that tier 4 (dungeon-quests.ts doorRefusal), it says so too.
+
+  - A PAPER ON THE BOARD. "Trouble in the hold" on each hold's notice board
+    names every place there that is active now, where it is and the tiers its
+    door offers (Patrick's answer A on q-dun-find-active, 27 Dec 2026: traders
+    and notice boards both know). It is nobody's paper: it changes as the
+    places do, and nobody takes it down (property.ts boardPanel, trouble).
+
+  AN OUTDOOR CAMP (#9587, dungeon-camps.ts) has no door, and is told of by the
+  traders and stands on the paper as a place with a pick of tiers does, since
+  it follows the dungeon rules. The clues in the chests name places with halls
+  only.
+
+  An OMEN over an active place of the hold (dungeon-omens.ts) is talked of by
+  every trader there, on top of the day's rumour, and stands on the paper.
 
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
@@ -55,6 +70,16 @@
     var all = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
     return all.filter(goesIn);
   }
+  /* The outdoor camps, in the shape of the tier table's places. */
+  function campPlaces() {
+    var camps = g.__thornswoodDungeonCamps;
+    return !camps ? [] : camps.rooms().map(function (room) {
+      var p = camps.placeOf(room), only = {};
+      only[room] = true;
+      var at = camps.frontOf(only).pos;
+      return { name: p.name, hold: p.hold.replace(/^The /, 'the '), cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
+    }).filter(goesIn);
+  }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
     that waits sealed in the line, that was cleared, or that rests between
@@ -69,6 +94,16 @@
     var L = g.__thornswoodLegends;
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
     return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
+  }
+  /*
+    Whether a place is active now (dungeon-rest.ts): a rumour names only one
+    that is, since a resting one is empty and its door shows no panel
+    (Patrick's design, 6 Dec 2026). A clue on a page only points to a place,
+    so it may name one that rests.
+  */
+  function isActiveNow(place) {
+    var rest = g.__thornswoodDungeonRest;
+    return !(rest && rest.isActive) || (place.cells || []).some(rest.isActive);
   }
   /* The tiers a place's door lets people into now: a Legend counts while it stands open. */
   function tiersNow(place) {
@@ -105,6 +140,7 @@
   // The outside door of each place, read once it can be read.
   var spots = {};
   function spotOf(place) {
+    if (place.camp) return place.camp;
     if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
@@ -144,9 +180,9 @@
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = tiersNow(place);
-    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
-    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+    var t = tiersNow(place), offers = place.camp ? 'It can be taken on at tier' : 'Its door offers tier';
+    if (t.length === 1) return offers + ' ' + t[0] + ' only.';
+    return offers + 's ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
   function placeOfRoom(cell) {
     var key = lower(cell), all = places();
@@ -181,20 +217,48 @@
 
   /*
     The rumour a guild trader tells today, or '' when there is no place to
-    tell of. A place in the trader's own hold; in a hold with none, one of the
-    two nearest its guild town.
+    tell of. A place that is active now, in the trader's own hold; in a hold
+    with none, one of the two nearest its guild town.
   */
   function rumour(merchantRef, now) {
     var hold = traderHold(merchantRef);
     if (!hold) return '';
-    var all = places();
+    var all = places().concat(campPlaces()).filter(isActiveNow);
     var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    // A hold with no such place hears of the two nearest its town.
+    // A hold with no active place hears of the two nearest its town.
     if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
     if (!here.length) return '';
     var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
     var place = here[(day + turn(lower(merchantRef))) % here.length];
-    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place) + omenTalk(hold, place);
+  }
+  /* The active places of a hold with an omen (dungeon-omens.ts), as a place of the tier table is: { name, hold, cells }. */
+  function omened(hold) {
+    var omens = g.__thornswoodDungeonOmens;
+    return !omens ? [] : omens.inHold(hold).map(function (o) { return { name: o.name, hold: hold, cells: o.rooms, tiers: o.tiers, omen: o.line }; });
+  }
+  /* What the traders of a hold say of its omens, all of them, on top of the day's talk. */
+  function omenTalk(hold, told) {
+    return omened(hold).map(function (p) {
+      return ' People speak of an omen over ' + (p.name === told.name ? 'it' : p.name + ', ' + whereIs(p)) + ': ' + p.omen + '.';
+    }).join('');
+  }
+
+  // Each notice board's town (property.ts HOLD_TOWN), and the hold its places are listed in.
+  var BOARD_HOLDS = { whiterun: 'Whiterun', solitude: 'Haafingar', riften: 'the Rift', markarth: 'the Reach', windhelm: 'Eastmarch',
+    falkreath: 'Falkreath', morthal: 'Hjaalmarch', dawnstar: 'the Pale', winterhold: 'Winterhold', ravenrock: 'Solstheim' };
+  /* What a board's paper says: every active place of its hold, by name, with where it is and its tiers. */
+  function trouble(town) {
+    var hold = BOARD_HOLDS[lower(town)];
+    if (!hold) return [];
+    var over = {}, here = places().concat(campPlaces()).filter(function (p) { return p.hold === hold && isActiveNow(p); });
+    // A place with an omen is on it whether or not its door has a pick of tiers.
+    omened(hold).forEach(function (p) {
+      over[p.name] = p.omen;
+      if (!here.some(function (h) { return h.name === p.name; })) here.push(p);
+    });
+    return here.sort(function (a, b) { return a.name < b.name ? -1 : 1; })
+      .map(function (p) { return { name: p.name, where: whereIs(p), tiers: tiersNow(p), omen: over[p.name] || '' }; });
   }
 
   /*
@@ -232,6 +296,6 @@
     return shut ? line + ' ' + shut : line;
   }
 
-  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, endClue: endClue, whereIs: whereIs };
+  g.__thornswoodDungeonRumours = { rumour: rumour, trouble: trouble, clue: clue, endClue: endClue, whereIs: whereIs };
 })();
 // ==== end thornswood dungeon rumours ====

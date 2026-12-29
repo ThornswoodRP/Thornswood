@@ -22,7 +22,8 @@
        lasting change at the checkout's root fails the share and keeps the
        evidence. A failure of one named in -Unjudged (#8873) is a warning,
        not a failed harness: it still runs and the start log keeps its exit,
-       the run is green if nothing else failed, and a name that is no
+       the run is green if nothing else failed, its report and the run's
+       page say not judged and not failed (#11039), and a name that is no
        harness is refused;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
@@ -311,6 +312,17 @@ try {
     Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^\r\n]*?test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
         $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
     Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
+    # And in its report and on the run's page (#11039): the nightly's comment
+    # is made from them, and on 29 Dec 2026 it listed about 300 such checks.
+    $ux = Join-Path $work 'unjudged.xml'
+    $um = Join-Path $work 'unjudged.md'
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-Report', $ux, '-Summary', $um)
+    $uxText = $(if (Test-Path -LiteralPath $ux) { [IO.File]::ReadAllText($ux) } else { '' })
+    $umText = $(if (Test-Path -LiteralPath $um) { [IO.File]::ReadAllText($um) } else { '' })
+    Yes "  its report has no failure and marks the check not judged (exit $($r.Code))" ($r.Code -eq 0 -and $uxText -match '<testsuites [^>]*failures="0"' -and $uxText -notmatch '<failure' -and $uxText -match 'name="one thing" notjudged="true"')
+    Yes '  and the page lists it apart, not as failed' ($umText -match '(?m)^2 checks in 2 harnesses: 0 failed, 0 skipped, 1 not judged\.\s*$' -and $umText -match '(?ms)^### Not judged here\s*$.*^- `test-2-fail\.ps1`: 1\s*$' -and $umText -notmatch '(?m)^### test-2-fail')
+    $r = Run $lb @('-Unjudged', 'test-1-leaves.js', '-Report', $ux)
+    Yes "  one that left a process running still fails, not judged or not (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$' -and [IO.File]::ReadAllText($ux) -match '<testsuites [^>]*failures="1"')
     $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
     Yes "  a failure of one not named still turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$' -and $r.Said -notmatch 'not judged here')
     $r = Run $b @('-Only', 'test-1-pass.js', '-Unjudged', 'test-nope.js')

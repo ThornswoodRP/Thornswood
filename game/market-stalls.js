@@ -492,6 +492,14 @@ function release(state, who) {
     if(row.kind==='buy' && character(row.data.keeper) && row.data.recordRetired!==true) {
       row.data.recordRetired=true;counts.sales=(counts.sales||0)+1;
     }
+    // A sale or a take back still on its way when its keeper goes lands
+    // after this release: the price is owed to nobody, the way a price owed
+    // before it goes with the character, and goods put back go to the box
+    // with the name off when the person is deleted (#10990). keeperGone says
+    // which, for landBuy and landBack.
+    if((row.kind==='buy' || row.kind==='back') && character(row.data.keeper) && !row.data.keeperGone) {
+      row.data.keeperGone = person(row.data.keeper) ? 'person' : 'character';
+    }
   });
   return counts;
 }

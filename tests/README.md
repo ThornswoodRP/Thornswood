@@ -264,7 +264,7 @@ pwsh -NoProfile -File scripts/tests/test-npc-settings.ps1
 pwsh -NoProfile -File tests/test-2177-platform-unused.ps1
 pwsh -NoProfile -File tests/test-address-library.ps1
 pwsh -NoProfile -File tests/test-chargen-gone.ps1
-pwsh -NoProfile -File tests/test-mustcopy-distribution.ps1
+pwsh -NoProfile -File tests/test-mustcopy-distribution.ps1 -FilesList (Join-Path (& .\scripts\release\Where.ps1 Install) 'Profile\OwnGame\files.txt')
 pwsh -NoProfile -File tests/test-no-bethesda-files.ps1
 pwsh -NoProfile -File tests/test-not-ours.ps1
 pwsh -NoProfile -File tests/test-ship-lists.ps1

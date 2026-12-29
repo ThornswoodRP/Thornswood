@@ -332,7 +332,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('g', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
         // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
-        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + eventLockSrc + '\n' + ownSrc + '\n' + placeSrc + claimSrc + '\nreturn claim;');
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + eventLockSrc + '\n' + ownSrc + '\n' + placeSrc + slice(gm, '  function factionHolder(c, viewer) {', '}\n') + claimSrc + '\nreturn claim;');
       const claim = fn({ __thornswoodEmbassy: E, __thornswoodDungeonClaims: require('./no-claim-rules') }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },
