@@ -188,7 +188,7 @@ if (C && typeof C.used === 'function') {
   r.face(R, P);
   // One gesture and one key for both (Patrick, 27 Dec 2026): what cuffs somebody uncuffs them.
   yes('a guard putting a pair on facing them frees them, and that pair stays in the guard\'s pack',
-    C.used(R) === true && !C.cuffedBy(P) && r.count(R, CUFFS) === 1 && r.count(P, CUFFS) === 0 && /You take the cuffs off/.test(r.last(R)));
+    C.used(R) === true && !C.cuffedBy(P) && r.count(R, CUFFS) === 1 && r.count(P, CUFFS) === 0);
   yes('...and the key cuffs them again, in Whiterun\'s name, for a Whiterun guard with a pair',
     (r.addItem(G, '10e039:Skyrim.esm', 1), r.face(G, P), C.mayCuff(G, 11) === true && C.putOn(G, P) === true) &&
     C.cuffedBy(P).hold === 'whiterun' && r.count(G, CUFFS) === 0 && r.count(P, CUFFS) === 1);
@@ -242,7 +242,7 @@ if (C && typeof C.used === 'function') {
   yes('...and somebody not in cuffs is not offered it', C.canFree(R, P) === false && C.takeOff(R, P) === false && /not in cuffs/.test(r.last(R)));
   const freed = r.props[P][PROP];
   yes('...and the record says free, with a new stamp for their game', freed.bound === false && freed.at > rec.at);
-  yes('...and they are told a guard freed them', /A guard takes the cuffs off/.test(r.last(P)));
+  yes('...and neither is told, they both see it (#10733)', !/cuffs off/.test(r.last(P)) && !/cuffs off/.test(r.last(R)));
   yes('freed, they drop cuffs as they like again', C.mayLetGo(P, CUFFS, 1) === true);
   yes('freed, a weapon goes in their hands again', r.mp.onEquipItemAttempt(P, 0x12eb7) === true);
   const G2 = r.person(0xff000005, 15, 'whiterunCell:T.esm'); r.guards[15] = ['whiterun'];

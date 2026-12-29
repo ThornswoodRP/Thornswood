@@ -100,7 +100,7 @@ w.say(TORVAR, '/lock ' + hex);
 yes('B2 and locks it: law.json has the cell locked (' + last(TORVAR) + ')', (law().cells || {})[CELL_DESC] === true);
 yes('B2 the server\'s lock on the cell is shut, for Corvin and the guard alike', locked(CELL) &&
     !w.activate(CELL, TORVAR).opened);
-yes('B2 Corvin, standing by, hears it lock', w.heardSince(CORVIN, heardAt).indexOf('The cell door is locked.') >= 0);
+yes('B2 Corvin, standing by, is told nothing in the chat: the door shows it (#10722)', w.heardSince(CORVIN, heardAt).length === 0);
 
 // ---------------------------------------------------------- C. shut in --
 yes('C1 Corvin\'s honest client never sends the press on the locked cell', w.honestActivate(CELL, CORVIN).notSent === true);

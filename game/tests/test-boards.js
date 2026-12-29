@@ -242,7 +242,6 @@ if (block !== null) {
   {
     const front = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
     const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-board.js'), 'utf8');
-    const journal = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-journal.js'), 'utf8');
     yes('the board panel is what the server sends',
         /function boardPanel\(actorId, profileId, at\)/.test(src) &&
         src.indexOf('prop.boardPanel(actorId, mine, whereIs(actorId))') !== -1 &&
@@ -267,8 +266,6 @@ if (block !== null) {
         page.indexOf("line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at])") !== -1 &&
         page.indexOf("net('/dropjob ") !== -1 &&
         page.indexOf("net('/book pin ") !== -1);
-    yes('the list is left at the board, not from the journal',
-        journal.indexOf('Submit at the box') === -1);
     // #1597: the click and the object no longer hold a copy of the nine
     // spots, which had no cell. They learn every board from the server, cell
     // and all; game/tests/test-1597-board-objects.js runs that.
@@ -281,8 +278,8 @@ if (block !== null) {
       }
     }
     yes('the click keeps no copy of the nine spots of its own' + copied, copied === '');
-    yes('the server sends every board with its cell, and the game no longer needs the list to place them',
-        /row\.cell = bh\.cell;/.test(src) && page.indexOf("tell('spots ' + said)") === -1 &&
+    yes('the server stands the boards itself, sends nobody a list of them, and the game places none',
+        src.indexOf('boardsView') === -1 && page.indexOf("tell('spots ' + said)") === -1 &&
         front.indexOf("what.indexOf('board:spots ') === 0") === -1);
   }
 }

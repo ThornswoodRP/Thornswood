@@ -20,6 +20,17 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
+    <!-- The .NET runtime compiled into the exe, and the Native AOT compiler,
+         by one exact version (#10626). Without it the build takes whatever
+         version the SDK of the day names, so a new SDK on a runner changed
+         what ships while THIRD-PARTY.md and installer/licences named the old
+         one. Moving it is this line, THIRD-PARTY.md and the .NET texts in
+         installer/licences in one pull request, which
+         tests\test-third-party.js holds. tests\test-3683-launcher-advisories.js
+         turns the night red when this version has a published security hole.
+         A framework-dependent build of the launcher runs on the machine's own
+         .NET, so it is left alone. -->
+    <RuntimeFrameworkVersion Condition="'$(SelfContained)' == 'true'">10.0.16</RuntimeFrameworkVersion>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>false</InvariantGlobalization>
     <AssemblyName>Thornswood</AssemblyName>
