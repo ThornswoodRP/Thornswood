@@ -30,6 +30,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -105,7 +106,7 @@ function makeBooks(dir, useGlobal) {
   const box = {
     globalThis: null,
     env: {
-      fs: fs, path: path, privDir: dir,
+      fs: fs, path: path, privDir: dir, saveWhole: writeWhole,
       now: function () { return 1700000000000; },
       roles: roles,
       silenced: function () { return false; },

@@ -103,18 +103,22 @@ for said in ('', '   ', 'no', 'No.', 'n', 'nope', 'not yet', "I don't", 'i do no
              "haven't read them", 'dont care', 'maybe later', 'what rules',
              # A no word that is not first, beside a yes word (#10641).
              "I haven't read them yet", 'I have not read them', "I've not read them",
-             'I havent yet', 'ok no', 'yes but I have not read the hold rules', 'I didn\u2019t'):
+             'I havent yet', 'ok no', 'yes but I have not read the hold rules', 'I didn\u2019t',
+             # "yet" says not yet, after the yes words "i have" and "ye" (#10952).
+             'I have yet to read them', 'yet to read them'):
     yes('"%s" does not' % said, not bot.accepted_rules(said))
 
 # The age question (#166, #10641): a number under 18 and a no word are a no
 # wherever they are, and every age-like answer of 18 and up with no no word
 # is a yes.
 for said in ('yes', 'Yes I am', '27', 'im 34', "I'm 18", '18+', 'over 18', 'yep, 21',
-             'of course', 'born in 2001, so 25'):
+             'of course', 'born in 2001, so 25', "I'm eighteen", 'im twenty five'):
     yes('"%s" reads as 18 or over' % said, bot.said_yes(said))
 for said in ('', 'no', 'n', 'nope', 'im 16', "I'm 16", 'my brother is 30, im 16', 'born in 2009',
              "no, I'm not 18", 'not 18 yet', "I'm not 18 until March", 'no, under 21',
-             'nah 19 next year', 'I am a minor', 'not yet'):
+             'nah 19 next year', 'I am a minor', 'not yet',
+             # An age under 18 in words, and "yet" (#10952).
+             "I'm sixteen", 'im seventeen', 'i am fifteen', 'Thirteen', 'yet to turn eighteen'):
     yes('"%s" does not' % said, not bot.said_yes(said))
 
 

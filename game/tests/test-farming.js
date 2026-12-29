@@ -4,6 +4,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 var fs = require('fs');
 var path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 // The repo is wherever this file is, never a path off one machine: a test
 // that names somebody's home folder is a test only that machine can run,
@@ -40,6 +41,7 @@ function idOf(desc) {
 function log() { /* quiet */ }
 
 var mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   // A form by its plugin (#6245): the reverse of idOf above.
   getDescFromId: function (id) {

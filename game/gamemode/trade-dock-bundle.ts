@@ -509,8 +509,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -581,7 +580,10 @@ return module.exports;
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -591,7 +593,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */

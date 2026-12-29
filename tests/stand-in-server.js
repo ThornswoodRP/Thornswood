@@ -325,9 +325,12 @@ function world(opts) {
     The gamemode's tables (#5191, #5427): the server reads them from
     <root>\gamemode-tables as it loads, the folder Swap.ps1 moves in beside
     gamemode.js, so the stand-in's root has the same folder, copied from the
-    one beside the gamemode it runs.
+    one beside the gamemode it runs. The files themselves, also when that
+    folder is a junction to the repository's own: copied as a link, a harness's
+    tables below would be written into the repository, and Windows refuses the
+    link to an ordinary account (EPERM).
   */
-  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }

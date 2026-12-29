@@ -324,12 +324,138 @@ try {
     $done = @{ 'claude/more' = (& $pull $sent '21'); 'claude/more-spent' = (& $pull $sent '21'); 'claude/rebased' = (& $pull $rebased '22'); 'claude/behind' = (& $pull $further '23') }
     $res = Remove-FinishedWork $clone $done (Get-LiveHeads $clone) (Get-Date).AddDays(4)
     $names = @(G $clone for-each-ref '--format=%(refname:short)' refs/heads)
-    Yes 'a finished worktree with a commit GitHub does not have is kept, with its branch, and named' ((Test-Path -LiteralPath (Join-Path $work 'm.txt')) -and $names -contains 'claude/more' -and @($res.Refused | Where-Object { $_ -eq 'claude/more: 1 commit(s) GitHub does not have, kept' }).Count -eq 1)
+    Yes 'a finished worktree with a commit GitHub does not have is kept, with its branch, and named' ((Test-Path -LiteralPath (Join-Path $work 'm.txt')) -and $names -contains 'claude/more' -and @($res.Refused | Where-Object { $_ -eq 'worktrees/claude-more: claude/more: 1 commit(s) GitHub does not have, kept' }).Count -eq 1)
     Yes '  and so is such a branch with no worktree' ($names -contains 'claude/more-spent' -and @($res.Refused | Where-Object { $_ -match '^claude/more-spent: 1 commit' }).Count -eq 1)
     Yes '  one whose change its pull request has under another id goes' ($names -notcontains 'claude/rebased')
     Yes '  and one its pull request went on from, never fetched here' ($names -notcontains 'claude/behind')
     $res = Remove-FinishedWork $clone @{ 'claude/more-spent' = (& $pull ('0' * 40) '99') } (Get-LiveHeads $clone) (Get-Date).AddDays(4)
     Yes '  and one whose pull request cannot be fetched is kept, saying so' (@(G $clone branch --list claude/more-spent).Count -eq 1 -and @($res.Refused | Where-Object { $_ -match '^claude/more-spent: its commits could not be compared' }).Count -eq 1)
+    # #10931. Two outside worktrees can have the same leaf. Only the local
+    # clean-up log may distinguish them with their actual folders.
+    $outside = @{}
+    foreach ($part in 'private-parent-one', 'private-parent-two') {
+        $dir = [IO.Path]::GetFullPath((Join-Path $tmp "$part/Thornswood"))
+        $b = 'topic/outside-' + $outside.Count
+        G $clone worktree add -q -b $b $dir origin/main | Out-Null
+        [IO.File]::WriteAllText((Join-Path $dir 'local.txt'), 'unsaved')
+        $outside[$b] = & $pull (@(G $dir rev-parse HEAD)[0]) '40'
+    }
+    $res = Remove-FinishedWork $clone $outside @{} (Get-Date).AddDays(4)
+    foreach ($part in 'private-parent-one', 'private-parent-two') {
+        $dir = [IO.Path]::GetFullPath((Join-Path $tmp "$part/Thornswood"))
+        Yes "kept line identifies $part" (@($res.Refused | Where-Object { $_.StartsWith($dir + ': ') }).Count -eq 1)
+    }
+    $public = New-CloneReport $clone | ConvertTo-Json -Depth 8
+    Yes 'the public report still hides both outside paths' ($public -notmatch 'private-parent-' -and $public -match 'outside the clone: Thornswood')
+
+    # Real private Git directories under the linked worktree, with the same
+    # ignored dirt as the engine and a nested checkout like its vcpkg.
+    $dep = Join-Path $tmp 'dependency'
+    $engine = Join-Path $tmp 'engine'
+    foreach ($dir in $dep, $engine) {
+        G $tmp init -q -b main $dir | Out-Null
+        G $dir config user.email t@example.com | Out-Null
+        G $dir config user.name t | Out-Null
+        G $dir config commit.gpgsign false | Out-Null
+        & $commit $dir 'start.txt' 'published' | Out-Null
+    }
+    G $engine -c protocol.file.allow=always submodule add -q $dep vcpkg | Out-Null
+    G $engine config -f .gitmodules submodule.vcpkg.ignore dirty | Out-Null
+    G $engine add .gitmodules | Out-Null
+    G $engine commit -q -m nested | Out-Null
+    $parent = Join-Path $tmp 'parent'
+    G $clone worktree add -q --detach $parent origin/main | Out-Null
+    G $parent -c protocol.file.allow=always submodule add -q $engine engine/skymp | Out-Null
+    G $parent config -f .gitmodules submodule.engine/skymp.ignore dirty | Out-Null
+    G $parent add .gitmodules | Out-Null
+    G $parent commit -q -m parent | Out-Null
+    $parentTip = @(G $parent rev-parse HEAD)[0]
+    $branch = 'topic/with-module'
+    $work = Join-Path $clone 'worktrees/with-module'
+    G $clone worktree add -q -b $branch $work $parentTip | Out-Null
+    G $work -c protocol.file.allow=always submodule update -q --init --recursive | Out-Null
+    $module = Join-Path $work 'engine/skymp'
+    $nested = Join-Path $module 'vcpkg'
+    $finished = @{ $branch = (& $pull $parentTip '41') }
+    $later = (Get-Date).AddDays(4)
+    $cleanModules = { Remove-FinishedWork $clone $finished @{} $later }
+    foreach ($dir in $module, $nested) {
+        G $dir config user.email t@example.com | Out-Null
+        G $dir config user.name t | Out-Null
+        G $dir config commit.gpgsign false | Out-Null
+        G $dir config status.showUntrackedFiles no | Out-Null
+    }
+    $res = & $cleanModules
+    Yes 'unknown submodule origin is refused' (($res.Refused -join ' ') -match 'cannot verify the submodule origin' -and (Test-Path -LiteralPath $nested))
+    # Only the origin lookup is replaced. All git calls, including the
+    # fresh list of remote heads, run against these two scratch repositories.
+    $script:lateRef = $false
+    function Get-ModuleSource([string]$dir) {
+        if ($script:lateRef -and $dir -eq $nested) {
+            G $module update-ref refs/private/during-check HEAD | Out-Null
+        }
+        $url = @(G $dir remote get-url origin)[0]
+        if ([IO.Path]::GetFullPath($url) -notin @($engine, $dep)) { throw 'unexpected test origin' }
+        return $url
+    }
+    $new = Join-Path $nested 'local.txt'
+    [IO.File]::WriteAllText($new, 'local')
+    $res = & $cleanModules
+    Yes 'nested untracked file survives ignore=dirty and hidden untracked files' ($res.Refused.Count -eq 1 -and [IO.File]::Exists($new))
+    [IO.File]::Delete($new)
+    $file = Join-Path $module 'start.txt'
+    [IO.File]::WriteAllText($file, 'changes')
+    $res = & $cleanModules
+    Yes 'tracked changes hidden by ignore=dirty stay' ($res.Refused.Count -eq 1 -and [IO.File]::ReadAllText($file) -eq 'changes')
+    G $module stash push -q -m saved | Out-Null
+    $res = & $cleanModules
+    Yes 'a private stash stays' (($res.Refused -join ' ') -match 'stash' -and @(G $module stash list).Count -eq 1)
+    G $module stash drop -q | Out-Null
+    $pin = @(G $nested rev-parse HEAD)[0]
+    $private = & $commit $nested 'start.txt' 'unpublished'
+    $res = & $cleanModules
+    Yes 'a different checkout is kept' ($res.Refused.Count -eq 1 -and @(G $nested rev-parse HEAD)[0] -eq $private)
+    G $nested branch my-work $private | Out-Null
+    G $nested checkout -q --detach $pin | Out-Null
+    G $nested update-ref refs/remotes/origin/stale $private | Out-Null
+    $res = & $cleanModules
+    Yes 'a private side branch stays even with a matching stale origin ref' (($res.Refused -join ' ') -match $private -and @(G $nested rev-parse my-work)[0] -eq $private)
+    G $nested branch -D my-work | Out-Null
+    G $nested update-ref -d refs/remotes/origin/stale | Out-Null
+    $res = & $cleanModules
+    Yes 'a detached commit held only by the reflog stays' (($res.Refused -join ' ') -match $private -and @(G $nested reflog --format=%H) -contains $private)
+    G $nested push -q origin "${private}:refs/heads/published" | Out-Null
+    & $commit $dep 'next.txt' 'remote moved on' | Out-Null
+    $script:lateRef = $true
+    $res = & $cleanModules
+    $script:lateRef = $false
+    Yes 'a new private ref during the next remote read stays' (($res.Refused -join ' ') -match 'private ref' -and @(G $module rev-parse refs/private/during-check).Count -eq 1)
+    G $module update-ref -d refs/private/during-check | Out-Null
+
+    # A branch deleted at origin can be the only remaining name of local
+    # history. Create the commit without touching HEAD or any reflog.
+    $tree = @(G $nested rev-parse 'HEAD^{tree}')[0]
+    $staleTip = @(G $nested commit-tree $tree -p HEAD -m 'offline only')[0]
+    G $nested -c core.logAllRefUpdates=false update-ref refs/remotes/origin/offline $staleTip | Out-Null
+    $res = & $cleanModules
+    Yes 'a tracking ref alone cannot prove a commit is published' (($res.Refused -join ' ') -match $staleTip -and @(G $nested rev-parse refs/remotes/origin/offline)[0] -eq $staleTip)
+    G $nested update-ref -d refs/remotes/origin/offline | Out-Null
+
+    G $clone config extensions.worktreeConfig true | Out-Null
+    G $work config --worktree core.worktree $parent | Out-Null
+    $res = & $cleanModules
+    Yes 'a worktree pointing at another checkout is refused' (($res.Refused -join ' ') -match 'different checkout' -and (Test-Path -LiteralPath $work))
+    G $work config --worktree --unset core.worktree | Out-Null
+    G $clone config --unset extensions.worktreeConfig | Out-Null
+
+    G $clone worktree lock $work | Out-Null
+    $res = & $cleanModules
+    Yes 'a locked worktree cannot be removed' ($res.Refused.Count -eq 1 -and (Test-Path -LiteralPath $nested))
+    G $clone worktree unlock $work | Out-Null
+    $res = & $cleanModules
+    Yes ("quiet published modules go with the worktree " + ($res.Refused -join ' ')) ($res.Removed.Count -eq 2 -and $res.Refused.Count -eq 0 -and -not (Test-Path -LiteralPath $work) -and @(G $clone branch --list $branch).Count -eq 0)
+    Yes 'the original repositories and the other checkout are untouched' ((Test-Path -LiteralPath (Join-Path $parent 'engine/skymp/start.txt')) -and @(G $dep rev-parse published)[0] -eq $private -and (Test-Path -LiteralPath (Join-Path $engine 'start.txt')))
+
     # What gh says, read into that.
     function gh { $global:LASTEXITCODE = 0; if (@($args) -contains 'merged') { return @("claude/a`t$('a' * 40)`t5", "claude/a`t$('b' * 40)`t7") }; return "claude/c`t$('c' * 40)`t6" }
     $heads = Get-FinishedHeads 'x/y'
@@ -346,7 +472,7 @@ try {
     Yes 'the morning send fetches with --prune, then removes, then reports' ($send.Contains("@('fetch', '--prune', '--quiet', 'origin')") -and $iRemove -gt 0 -and $iReport -gt $iRemove)
     Yes '  in the engine fork too, against its own repository' ($send.Contains("Repo = 'ThornswoodRP/skymp'"))
     Yes '  and -OutFile removes nothing' ($send -match '(?s)if \(-not \$OutFile\) \{.*Remove-FinishedWork')
-    Yes 'git worktree remove is never forced' ($text -notmatch "worktree', 'remove', '--force'" -and $text -notmatch 'worktree remove --force')
+    Yes 'ordinary worktrees still use unforced removal' ($text.Contains("@('worktree', 'remove', `$here)") -and @([regex]::Matches($text, "'worktree', 'remove', '--force'")).Count -eq 1)
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

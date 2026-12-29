@@ -181,8 +181,11 @@
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -217,8 +220,7 @@
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -6975,15 +6977,28 @@
 
   // ---------------------------------------------------------- the guests --
 
-  /* The guests of a building tonight, by name, for the property page. */
-  function guestsOf(building) {
+  /*
+    A guest's name as the holder knows them (#10904): the name a friend
+    knows, and "a stranger" for somebody the holder has not met, as the look
+    prompt showed them when "Let sleep here" was pressed (#7476). The night
+    book and the property log keep the real name, for staff.
+  */
+  function guestSeen(viewerActor, pid, name, first) {
+    var soc = g.__thornswoodSocial;
+    if (soc && soc.knowsProfile && !soc.knowsProfile(viewerActor, pid)) { return first ? 'A stranger' : 'a stranger'; }
+    return name;
+  }
+
+  /* The guests of a building tonight, by name as the viewer knows them, for the property page. */
+  function guestsOf(building, viewerActor) {
     var held = holderOf(building);
     var out = [];
     if (!held || !bedHas(bedBook.guests, building)) { return out; }
     var row = bedBook.guests[building];
     for (var who in row) {
       if (!bedHas(row, who) || !guestOf(building, held, Number(who))) { continue; }
-      out.push({ pid: Number(who), name: row[who].name || 'somebody who paid for the night' });
+      out.push({ pid: Number(who),
+                 name: guestSeen(viewerActor, Number(who), row[who].name || 'somebody who paid for the night', true) });
     }
     out.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
     return out;
@@ -7056,10 +7071,11 @@
       return true;
     }
     var who = personName(them);
+    var seen = guestSeen(actorId, pid, who, true);
     if (guestOf(building, held, pid)) {
       endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
       plog(held.name, 'stopped letting', who, 'sleep at', name);
-      toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+      toProfile(profileId, seen + ' may no longer sleep at ' + name + '.');
       redrawPanel(actorId);
       return true;
     }
@@ -7067,7 +7083,7 @@
     bedBook.guests[building][pid] = { by: held.by, at: Date.now(), name: who.slice(0, GUEST_NAME_MAX) };
     saveBedBook();
     plog(held.name, 'let', who, 'sleep at', name, 'for a night');
-    toProfile(profileId, who + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
+    toProfile(profileId, seen + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
                          'Look at them and press the same key to end it sooner.');
     tellBed(them, held.name + ' lets you sleep at ' + name + ' tonight. Lie down in any of its beds.');
     redrawPanel(actorId);
@@ -7095,7 +7111,7 @@
     var who = gst.name || 'Your guest';
     endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
     plog(held.name, 'stopped letting', who, 'sleep at', name);
-    toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+    toProfile(profileId, guestSeen(actorId, pid, who, true) + ' may no longer sleep at ' + name + '.');
     redrawPanel(actorId);
     return true;
   }
@@ -13724,7 +13740,64 @@
     return { counts: c, saved: saved };
   }
 
+  /*
+    A STAFF RENAME REACHES WHAT THEY HOLD NOW (#10894). A claim, a storage
+    claim, an office, a bed they may sleep in, rent they still owe and the
+    tax a hold counts against them each copied the holder's name when it
+    was made, and /rename wrote only the appearance, so a door went on
+    saying "held by" the old name. staff-rename.ts asks every part that
+    keeps such a copy, after the appearance is written, and this is this
+    block's part: the rows naming this profile as their holder now carry
+    the new name. What was written at the time keeps the name it was
+    written under: a notice board post, a letter, the drop box and its
+    record.
+  */
+  function renamed(pid, name) {
+    var p = Number(pid) || 0, n = String(name || '');
+    var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+    var c = { claims: 0, storage: 0, offices: 0, guests: 0, owing: 0, taxes: 0 };
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var reg = false, lawChanged = false, beds = false;
+    for (var b in claims) {
+      if (has(claims, b) && Number(claims[b].by) === p && claims[b].name !== n) { claims[b].name = n; c.claims++; reg = true; }
+    }
+    for (var sd in storage) {
+      if (has(storage, sd) && Number(storage[sd].by) === p && storage[sd].name !== n) { storage[sd].name = n; c.storage++; reg = true; }
+    }
+    for (var ab in arrears) {
+      if (!has(arrears, ab)) { continue; }
+      arrears[ab].forEach(function (x) { if (Number(x.by) === p && x.name !== n) { x.name = n; c.owing++; reg = true; } });
+    }
+    for (var ch in courtBook.holds) {
+      var owed = courtBook.holds[ch].owed;
+      if (has(owed, String(p)) && owed[p].name !== n) { owed[p].name = n; c.taxes++; reg = true; }
+    }
+    var office = n.slice(0, 60);
+    for (var key in law.held) {
+      if (!has(law.held, key)) { continue; }
+      var accts = law.held[key];
+      for (var acct in accts) {
+        if (has(accts, acct) && accts[acct] && Number(accts[acct].pid) === p && accts[acct].name !== office) {
+          accts[acct].name = office; c.offices++; lawChanged = true;
+        }
+      }
+    }
+    var guest = n.slice(0, GUEST_NAME_MAX);
+    for (var bb in bedBook.guests) {
+      if (!bedHas(bedBook.guests, bb)) { continue; }
+      var row = bedBook.guests[bb];
+      if (bedHas(row, String(p)) && row[p].name !== guest) { row[p].name = guest; c.guests++; beds = true; }
+    }
+    var saved = true;
+    if (reg && !save()) { saved = false; }
+    if (lawChanged && !saveLaw()) { saved = false; }
+    if (beds && !saveBedBook()) { saved = false; }
+    if (c.claims || c.storage) { pushAll(); }
+    return { counts: c, saved: saved };
+  }
+
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).property = renamed;
   rolesRead();
 
   ready();

@@ -104,7 +104,7 @@ function makeBooks(dir) {
   const box = {
     globalThis: null,
     env: {
-      fs: fs, path: path, privDir: dir,
+      fs: fs, path: path, privDir: dir, saveWhole: require('./fixtures/write-whole'),
       now: function () { return 1700000000000; },
       roles: function (pid) {
         if (Number(pid) === 1) { return { business: true, faction: true, staff: false, account: 'acct-a' }; }

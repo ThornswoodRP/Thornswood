@@ -44444,8 +44444,11 @@ log('gamemode loaded:',
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -44480,8 +44483,7 @@ log('gamemode loaded:',
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -45554,10 +45556,9 @@ log('gamemode loaded:',
       if (old) rows[rows.indexOf(old)] = row;
       else rows.push(row);
     }
-    var fs = require('fs'), file = cataloguePath();
+    var file = cataloguePath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
     } catch (e) {
       wlog('could not save stage catalogue:', e && e.message);
       return { ok: false, why: 'The stage list could not be saved.' };
@@ -45593,11 +45594,10 @@ log('gamemode loaded:',
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
       var c = next.history.length ? next.history[next.history.length - 1] : null;
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         id: c ? c.id : startId(), since: c ? c.at : 0,
         history: next.history, pending: next.pending
       }));
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       wlog('could not write', file + ':', (e && e.message) || e, '; the world stays at', currentId());
       return false;
@@ -46038,6 +46038,10 @@ log('gamemode loaded:',
               trade still waiting on the character, in the ledger and in
               each trader's own saved copy, retired traders' too (the purse
               service, at NPC startup, #2652)
+    furniture their place and name on every room's list of who may arrange
+              it, the rooms they held with their lists and saved layouts,
+              and their name on a bedroll they laid on the road (the
+              furniture block, #10906)
 
   A part that answers that it took is marked done in the taken list
   (deleted-characters.taken.json, thornswoodTakeReleaseList below), the time
@@ -46149,7 +46153,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events', 'event yes', 'event prayers', 'event lich'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'furniture', 'events', 'event yes', 'event prayers', 'event lich'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -47175,8 +47179,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -47211,8 +47218,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -48572,6 +48578,14 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return { counts: c, saved: (c.farms || c.seed) ? saveClaims() : true };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
+  /* A staff rename (#10894): the farm they hold carries their new name, as a door does (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var key = String(Number(pid) || ''), n = String(name || '');
+    if (!n || !P.has(claims, key) || claims[key].name === n) { return { counts: { farms: 0 }, saved: true }; }
+    claims[key].name = n;
+    return { counts: { farms: 1 }, saved: saveClaims() };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).farms = renamed;
 
   g.__thornswoodFarming = {
     PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp, restore: restore,
@@ -48995,8 +49009,7 @@ module.exports = {
       if (state.unreadable && fs.existsSync(file)) {
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
     } catch (e) {
       clog('could not write', file + ':', (e && e.message) || e, '; nothing changed');
       return false;
@@ -49742,8 +49755,11 @@ module.exports = {
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -49778,8 +49794,7 @@ module.exports = {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -56536,15 +56551,28 @@ module.exports = {
 
   // ---------------------------------------------------------- the guests --
 
-  /* The guests of a building tonight, by name, for the property page. */
-  function guestsOf(building) {
+  /*
+    A guest's name as the holder knows them (#10904): the name a friend
+    knows, and "a stranger" for somebody the holder has not met, as the look
+    prompt showed them when "Let sleep here" was pressed (#7476). The night
+    book and the property log keep the real name, for staff.
+  */
+  function guestSeen(viewerActor, pid, name, first) {
+    var soc = g.__thornswoodSocial;
+    if (soc && soc.knowsProfile && !soc.knowsProfile(viewerActor, pid)) { return first ? 'A stranger' : 'a stranger'; }
+    return name;
+  }
+
+  /* The guests of a building tonight, by name as the viewer knows them, for the property page. */
+  function guestsOf(building, viewerActor) {
     var held = holderOf(building);
     var out = [];
     if (!held || !bedHas(bedBook.guests, building)) { return out; }
     var row = bedBook.guests[building];
     for (var who in row) {
       if (!bedHas(row, who) || !guestOf(building, held, Number(who))) { continue; }
-      out.push({ pid: Number(who), name: row[who].name || 'somebody who paid for the night' });
+      out.push({ pid: Number(who),
+                 name: guestSeen(viewerActor, Number(who), row[who].name || 'somebody who paid for the night', true) });
     }
     out.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
     return out;
@@ -56617,10 +56645,11 @@ module.exports = {
       return true;
     }
     var who = personName(them);
+    var seen = guestSeen(actorId, pid, who, true);
     if (guestOf(building, held, pid)) {
       endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
       plog(held.name, 'stopped letting', who, 'sleep at', name);
-      toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+      toProfile(profileId, seen + ' may no longer sleep at ' + name + '.');
       redrawPanel(actorId);
       return true;
     }
@@ -56628,7 +56657,7 @@ module.exports = {
     bedBook.guests[building][pid] = { by: held.by, at: Date.now(), name: who.slice(0, GUEST_NAME_MAX) };
     saveBedBook();
     plog(held.name, 'let', who, 'sleep at', name, 'for a night');
-    toProfile(profileId, who + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
+    toProfile(profileId, seen + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
                          'Look at them and press the same key to end it sooner.');
     tellBed(them, held.name + ' lets you sleep at ' + name + ' tonight. Lie down in any of its beds.');
     redrawPanel(actorId);
@@ -56656,7 +56685,7 @@ module.exports = {
     var who = gst.name || 'Your guest';
     endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
     plog(held.name, 'stopped letting', who, 'sleep at', name);
-    toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+    toProfile(profileId, guestSeen(actorId, pid, who, true) + ' may no longer sleep at ' + name + '.');
     redrawPanel(actorId);
     return true;
   }
@@ -63285,7 +63314,64 @@ module.exports = {
     return { counts: c, saved: saved };
   }
 
+  /*
+    A STAFF RENAME REACHES WHAT THEY HOLD NOW (#10894). A claim, a storage
+    claim, an office, a bed they may sleep in, rent they still owe and the
+    tax a hold counts against them each copied the holder's name when it
+    was made, and /rename wrote only the appearance, so a door went on
+    saying "held by" the old name. staff-rename.ts asks every part that
+    keeps such a copy, after the appearance is written, and this is this
+    block's part: the rows naming this profile as their holder now carry
+    the new name. What was written at the time keeps the name it was
+    written under: a notice board post, a letter, the drop box and its
+    record.
+  */
+  function renamed(pid, name) {
+    var p = Number(pid) || 0, n = String(name || '');
+    var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+    var c = { claims: 0, storage: 0, offices: 0, guests: 0, owing: 0, taxes: 0 };
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var reg = false, lawChanged = false, beds = false;
+    for (var b in claims) {
+      if (has(claims, b) && Number(claims[b].by) === p && claims[b].name !== n) { claims[b].name = n; c.claims++; reg = true; }
+    }
+    for (var sd in storage) {
+      if (has(storage, sd) && Number(storage[sd].by) === p && storage[sd].name !== n) { storage[sd].name = n; c.storage++; reg = true; }
+    }
+    for (var ab in arrears) {
+      if (!has(arrears, ab)) { continue; }
+      arrears[ab].forEach(function (x) { if (Number(x.by) === p && x.name !== n) { x.name = n; c.owing++; reg = true; } });
+    }
+    for (var ch in courtBook.holds) {
+      var owed = courtBook.holds[ch].owed;
+      if (has(owed, String(p)) && owed[p].name !== n) { owed[p].name = n; c.taxes++; reg = true; }
+    }
+    var office = n.slice(0, 60);
+    for (var key in law.held) {
+      if (!has(law.held, key)) { continue; }
+      var accts = law.held[key];
+      for (var acct in accts) {
+        if (has(accts, acct) && accts[acct] && Number(accts[acct].pid) === p && accts[acct].name !== office) {
+          accts[acct].name = office; c.offices++; lawChanged = true;
+        }
+      }
+    }
+    var guest = n.slice(0, GUEST_NAME_MAX);
+    for (var bb in bedBook.guests) {
+      if (!bedHas(bedBook.guests, bb)) { continue; }
+      var row = bedBook.guests[bb];
+      if (bedHas(row, String(p)) && row[p].name !== guest) { row[p].name = guest; c.guests++; beds = true; }
+    }
+    var saved = true;
+    if (reg && !save()) { saved = false; }
+    if (lawChanged && !saveLaw()) { saved = false; }
+    if (beds && !saveBedBook()) { saved = false; }
+    if (c.claims || c.storage) { pushAll(); }
+    return { counts: c, saved: saved };
+  }
+
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).property = renamed;
   rolesRead();
 
   ready();
@@ -63595,8 +63681,7 @@ module.exports = {
     var file = privatePath(ROLL_FILE);
     try {
       fs.mkdirSync(require('path').dirname(file), { recursive: true });
-      fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 1));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify(next, null, 1));
     } catch (e) {
       elog('could not write', file + ':', e);
       return false;
@@ -63898,6 +63983,31 @@ module.exports = {
     return { counts: c, saved: saved };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('embassy', release); }
+
+  /*
+    A STAFF RENAME ON BOTH ROLLS (#10894). Their row on a roll carries their
+    new name, as a door does (property.ts, A STAFF RENAME). A row is theirs
+    as for a release: by its profile, or by its character on a row written
+    before rows kept a profile.
+  */
+  function renamed(pid, name, actorId) {
+    var c = { embassy: 0, remnant: 0 }, p = Number(pid) || 0, n = String(name || 'somebody').slice(0, 64);
+    // A roll file that could not be read still holds their row as it was.
+    if (unreadable) { return { counts: c, saved: false }; }
+    var next = {};
+    ['embassy', 'remnant'].forEach(function (roll) {
+      next[roll] = reg[roll].map(function (r) {
+        var theirs = r.profile > 0 ? r.profile === p : (actorId > 0 && r.actor === actorId);
+        if (!theirs || r.name === n) { return r; }
+        c[roll]++;
+        return Object.assign({}, r, { name: n });
+      });
+    });
+    if (!(p > 0) || (!c.embassy && !c.remnant)) { return { counts: c, saved: true }; }
+    var saved = (!c.embassy || commit('embassy', next.embassy)) && (!c.remnant || commit('remnant', next.remnant));
+    return { counts: c, saved: saved };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).embassy = renamed;
 
   g.__thornswoodEmbassy = {
     release: release,
@@ -72887,15 +72997,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
   function writeRecord(next) {
-    var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
-      var fd = fs.openSync(file + '.tmp', 'r+');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
@@ -72955,12 +73061,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     write carries them all.
   */
   function writeTimeline(timeline) {
-    var fs = require('fs');
     var file = dataPath();
     var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ at: Date.now(), entries: entries }));
     } catch (e) {
       llog('could not write the timeline', file + ':', (e && e.message) || e);
     }
@@ -75251,8 +75355,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -75323,7 +75426,10 @@ return module.exports;
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -75333,7 +75439,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */
@@ -76924,8 +77030,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function serializeRegister(next) {
@@ -76998,7 +77103,10 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return copy((inv && inv.entries) || []);
   }
 
-  /* What they carry to lay out, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry to lay out, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the panel's list is the only way to pick one, so a stack left off it could not be laid out.
+  */
   function packList(actorId) {
     var entries = [];
     try { entries = entriesOf(actorId); } catch (e) { return []; }
@@ -77008,7 +77116,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       if (BOOK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   function goldOf(actorId) {
@@ -78251,8 +78359,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -79238,7 +79345,7 @@ return module.exports;
     var W = g.__thornswoodProperty;
     if (!W || !W.holderOf) { return null; }
     // Who may sleep in each place you hold tonight, with a Stop beside each
-    // name (#1603). See guestsOf in the beds, in the property block.
+    // name (#1603), as you know them (#10904). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
     try {
@@ -79263,7 +79370,7 @@ return module.exports;
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
-                    sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
+                    sleep: (B && B.guestsOf) ? B.guestsOf(b, actorId) : [] });
       }
       // And the farm, one a person: ground with no building on it, which is
       // the farming block's own claim (#1637). See farmOf there.
@@ -88016,12 +88123,7 @@ function thornswoodBooks(env) {
 
   function writeJson(file, obj) {
     try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { }
-    var body = JSON.stringify(obj);
-    var tmp = file + '.tmp';
-    fs.writeFileSync(tmp, body);
-    var fd = fs.openSync(tmp, 'r+');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, file);
+    env.saveWhole(file, JSON.stringify(obj));
   }
 
   /*
@@ -89467,9 +89569,31 @@ function thornswoodBooks(env) {
     return { counts: c, saved: true };
   }
 
+  /*
+    A STAFF RENAME IN THE BOOKS (#10894). Their place in every book carries
+    their new name, the one its pages, its owner line and the Discord ask
+    for a faction rank read, as a door does (property.ts, A STAFF RENAME).
+    A save that fails puts the books back, as release does.
+  */
+  function renamed(pid, name) {
+    var c = { members: 0 }, p = Number(pid) || 0, n = String(name || '');
+    if (!active) { return { counts: c, saved: false }; }
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var before = JSON.parse(JSON.stringify(store));
+    store.forEach(function (book) {
+      book.members.forEach(function (m) { if (m.pid === p && m.name !== n) { m.name = n; c.members++; } });
+    });
+    if (!c.members) { return { counts: c, saved: true }; }
+    try { save(); }
+    catch (e) { store = before; return { counts: c, saved: false }; }
+    refresh();
+    return { counts: c, saved: true };
+  }
+
   return {
     provider: provider,
     release: release,
+    renamed: renamed,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
@@ -89566,7 +89690,7 @@ function thornswoodBooks(env) {
       return Object.assign({ hauls: hauls }, ships ? ships.fleet() : { ships: [], routes: [] });
     }
     var api = thornswoodBooks({
-      fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
+      fs: fs, path: path, privDir: privDir, saveWhole: function (file, text) { mp.writeFileWhole(file, text); }, rewardPrices: table('COMMISSION_REWARD_PRICES'),
       ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
       halls: function (pid) { return g.__thornswoodProperty.ownedBy(pid).map(building); },
       // The hall stands while anybody in the group holds the building.
@@ -89584,6 +89708,7 @@ function thornswoodBooks(env) {
     });
     g.__thornswoodBooks = api;
     if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('books', api.release); }
+    (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).books = api.renamed;
     g.__thornswoodBooksTimer = setInterval(function () {
       try { api.noteTick(); } catch (e3) { }
     }, 5000);
@@ -90937,7 +91062,24 @@ function thornswoodCourts(env) {
     return { saved: !edit(change), counts: counts };
   }
 
-  return { provider: provider, rate: rate, onShift: onShift, limits: limits, setLimits: setLimits, tick: tick, release: release };
+  /* A staff rename (#10894): a seat or a Thaneship they hold carries their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var counts = { seats: 0 }, p = Number(pid) || 0, n = String(name || '');
+    if (error) { return { saved: false, counts: counts }; }
+    var change = function (next) {
+      counts = { seats: 0 };
+      Object.keys(next.holds).forEach(function (h) {
+        var row = next.holds[h];
+        Object.keys(row.titles).forEach(function (t) { if (row.titles[t].pid === p && row.titles[t].name !== n) { row.titles[t].name = n; counts.seats++; } });
+        row.thanes.forEach(function (t) { if (t.pid === p && t.name !== n) { t.name = n; counts.seats++; } });
+      });
+    };
+    change(copy(book));
+    if (!(p > 0) || !n || !counts.seats) { return { saved: true, counts: counts }; }
+    return { saved: !edit(change), counts: counts };
+  }
+
+  return { provider: provider, rate: rate, onShift: onShift, limits: limits, setLimits: setLimits, tick: tick, release: release, renamed: renamed };
 }
 /* COURTS-END */
 
@@ -90984,6 +91126,7 @@ function thornswoodCourts(env) {
     });
   }, 5000);
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('courts', api.release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).courts = api.renamed;
 })();
 
 /* COLLEGE-OFFICE-START */
@@ -91193,7 +91336,17 @@ function thornswoodCollegeOffice(env) {
     return { saved: !edit(function (next) { gone.forEach(function (p) { drop(next, Number(p)); }); }), counts: { members: gone.length } };
   }
 
-  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release };
+  /* A staff rename (#10894): their place in the College carries their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var p = String(Number(pid) || ''), n = String(name || '');
+    if (error) { return { saved: false, counts: { members: 0 } }; }
+    if (!n || !Object.prototype.hasOwnProperty.call(book.members, p) || book.members[p].name === n) { return { saved: true, counts: { members: 0 } }; }
+    var no = edit(function (next) { next.members[p].name = n; });
+    if (!no) { env.refresh(KEY); }
+    return { saved: !no, counts: { members: 1 } };
+  }
+
+  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release, renamed: renamed };
 }
 /* COLLEGE-OFFICE-END */
 
@@ -91235,6 +91388,7 @@ function thornswoodCollegeOffice(env) {
   };
   office.provide('college', api.provider);
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('college', api.release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).college = api.renamed;
 })();
 // Atomic active spell membership for characters with preserved spell history.
 (function () {
@@ -100512,8 +100666,79 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return '';
     }
 
+    /*
+      A RENAMED CHARACTER'S NAME ON THE ROOM LISTS (#10894). A room's list of
+      who may arrange it keeps the name each person had when they were let
+      in, and a bedroll laid on the road keeps its owner's, so a staff
+      rename left the old name on both. renamed(pid, name) puts the new name
+      on every list they are on and on every road bedroll they own, and
+      answers { counts, saved }; a refused write puts the rooms back as they
+      were and answers saved false.
+    */
+    function renamed(pid, name) {
+      var key = String(Number(pid) || 0), n = String(name || '');
+      var counts = { grants: 0, bedrolls: 0 };
+      if (key === '0' || !n) { return { counts: counts, saved: true }; }
+      var nextRooms = copy(rooms), nextPieces = copy(pieces);
+      Object.keys(nextRooms).forEach(function (b) {
+        var room = nextRooms[b];
+        if (room && room.grants && own(room.grants, key) && room.grants[key] !== n) { room.grants[key] = n; counts.grants++; }
+      });
+      Object.keys(nextPieces).forEach(function (k) {
+        var p = nextPieces[k];
+        if (p && p.road && String(Number(p.owner) || 0) === key && p.ownerName !== n) { p.ownerName = n; counts.bedrolls++; }
+      });
+      if (!counts.grants && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var wasRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = wasRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
+    /*
+      WHAT A DELETED CHARACTER LEFT HERE IS LET GO (#10906), through
+      __thornswoodRelease, the 'furniture' part, the way every register that
+      names a character lets go (the release of deleted characters block).
+      Their place on another holder's list of who may arrange a room goes,
+      with the name it kept; a room whose holder they were (the property
+      part frees the claim) goes with its list and its saved layouts; and a
+      bedroll they laid on the road stands until its time ends, with no name
+      on it and nobody's but staff to pick up. who.profile(pid) says whether
+      a profile is let go. Counts, and whether the register took the write.
+    */
+    function release(who) {
+      var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+      var counts = { grants: 0, rooms: 0, bedrolls: 0 };
+      var nextRooms = {}, nextPieces = {};
+      Object.keys(rooms).forEach(function (b) {
+        var room = rooms[b];
+        if (!room || gone(String(room.generation || '').split(':')[0])) { counts.rooms++; return; }
+        var grants = {};
+        Object.keys(room.grants || {}).forEach(function (pid) {
+          if (gone(pid)) { counts.grants++; } else { grants[pid] = room.grants[pid]; }
+        });
+        nextRooms[b] = Object.assign({}, room, { grants: grants });
+      });
+      Object.keys(pieces).forEach(function (k) {
+        var p = pieces[k];
+        if (p && p.road && gone(p.owner)) {
+          counts.bedrolls++;
+          nextPieces[k] = Object.assign({}, p, { owner: 0, ownerName: 'somebody' });
+        } else { nextPieces[k] = p; }
+      });
+      if (!counts.grants && !counts.rooms && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var priorRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = priorRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
     return {
+      release: release,
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
+      renamed: renamed,
       down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
       buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
@@ -100592,8 +100817,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -100628,8 +100856,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -101263,9 +101490,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
   });
 
+  // What a deleted character left in the register goes before anything stands a piece (#10906).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('furniture', g.__thornswoodFurniture.release); }
+
   // A server that starts, not a gamemode loaded again into a running one, takes the road's bedrolls (#8129).
   var restart = !g.__thornswoodFurnitureStartedAt;
   if (restart) { g.__thornswoodFurnitureStartedAt = Date.now(); }
+  // A staff rename puts the new name on the room lists (#10894).
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).furniture = g.__thornswoodFurniture.renamed;
   try { g.__thornswoodFurniture.standAll(restart); } catch (e) { plog('furniture: standing the pieces failed:', e); }
 
   // A piece is set down once its item is saved out of the pack (#4901): see packFirst.
@@ -113316,8 +113548,7 @@ module.exports = {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -116625,6 +116856,37 @@ module.exports = {
     return { name: name, why: '' };
   }
 
+  /*
+    WHAT THEY HOLD NOW TAKES THE NEW NAME (#10894). A claim, a storage claim,
+    a farm, an office, a seat at court, a place in the College or a group, an
+    event they host or joined, a row on the embassy rolls and a place on a
+    room's furniture list each copied the
+    holder's name when it was made, so a rename that wrote only the
+    appearance left a door saying it was held by the old name. Each block
+    that keeps such a copy puts its part in g.__thornswoodRenamed as it
+    loads, a function of (profile, new name, character) answering
+    { counts, saved }, and every part is asked once the appearance is
+    written. What was written at the time keeps the name it was written
+    under: a signed contract, a notice board post, a letter, the drop box and
+    the staff log. Answers the parts whose write did not take, by name; a
+    part that stops is one of them, and its error is logged.
+  */
+  var PART_NAME = { property: 'their claims and offices', farms: 'their farm', courts: 'their seat at court',
+                    college: 'their place in the College', embassy: 'the embassy rolls',
+                    books: 'their place in their groups', events: 'their events',
+                    furniture: 'the room lists they are on' };
+  function carryName(pid, name, actorId) {
+    var parts = g.__thornswoodRenamed || {};
+    var failed = [];
+    Object.keys(parts).forEach(function (part) {
+      var r = null;
+      try { r = parts[part](pid, name, actorId); }
+      catch (e) { console.log('[rename] ' + part + ' stopped: ' + ((e && e.stack) || e)); }
+      if (!r || !r.saved) { failed.push(PART_NAME[part] || part); }
+    });
+    return failed;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
     if (word !== '/rename') { return false; }
     var staff = g.__thornswoodStaff;
@@ -116667,21 +116929,24 @@ module.exports = {
     var next = Object.assign({}, saved, { name: named.name });
     try { mp.set(target.actorId, 'appearance', next); }
     catch (eWrite) { staff.tell(pid, 'The server could not rename that character. Nothing was confirmed; try again later.'); return true; }
+    var notWritten = carryName(target.pid, named.name, target.actorId);
     staff.record('rename', pid, byName, target.pid, oldName,
-      'Renamed to ' + named.name + '.', 0,
-      { character: target.actorId.toString(16), oldName: oldName, newName: named.name });
+      'Renamed to ' + named.name + '.' + (notWritten.length ? ' Not written: ' + notWritten.join(', ') + '.' : ''), 0,
+      { character: target.actorId.toString(16), oldName: oldName, newName: named.name, notWritten: notWritten });
     // Publish from the same saved appearance used by the normal roster and
     // nearby views, including when somebody disconnects before their timer.
     if (g.__thornswoodRefreshRoster) { g.__thornswoodRefreshRoster(); }
     var social = g.__thornswoodSocial;
     if (social && social.nearTick) { social.nearTick(); }
     staff.tell(pid, 'Renamed ' + (target.actorId === actorId ? 'your character' : oldName) +
-      ' to ' + named.name + '. This is logged for staff.');
+      ' to ' + named.name + '. This is logged for staff.' +
+      (notWritten.length ? ' The server could not write the new name on ' + notWritten.join(', ') +
+        ', so those still say ' + oldName + '. Tell the dev channel.' : ''));
     if (target.pid !== pid) { staff.tell(target.pid, 'An admin renamed your character to ' + named.name + '. This is logged for staff.'); }
     return true;
   }
 
-  g.__thornswoodRename = { command: command, validateName: validateName };
+  g.__thornswoodRename = { command: command, validateName: validateName, carryName: carryName };
   if (g.__thornswoodCommandTools) {
     g.__thornswoodCommandTools.register('rename', {
       command: command,
@@ -123285,6 +123550,10 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     if(joined) ledger=Object.assign({},ledger,{entries});
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger
+  const letGo=letGoOfRevision7Traders(ledger);
+  ledger=letGo.ledger;
+  // END ONE-TIME #9569
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -123293,6 +123562,59 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger, and saves it once
+  // The let-go is written once, after every kept entry has read, so the next
+  // start reads a ledger with the 160 and never comes here again.
+  if(letGo.gone.length) {
+    const acknowledgement=storage.save(ledger);
+    if(storage.durable===true && acknowledgement!==true) throw new Error('Durable merchant save acknowledgement is missing');
+    // TEMPORARY #9569: says once on the first start of revision 7 how many traders the ledger let go
+    console.log('[merchants] revision 7: the ledger let go of '+letGo.gone.length+' traders of the mods the collection dropped, none of them holding anything of a character\'s');
+    // END TEMPORARY #9569
+  }
+  // A STEP RUN ONCE FOR REVISION 7 (#9569). DELETE IN THE NEXT RELEASE, with
+  // its call above and tests/test-9569-ledger-let-go.js.
+  // Revision 7 took 97 traders out of the guild's history
+  // (game/data/merchant-roster.json, #10739), every one of them placed by a
+  // mod the collection dropped, and the saved ledgers of Main and Dev still
+  // have an entry for each, so the count above refused them and the server
+  // did not start. Measured on both servers on 29 Dec 2026: 88 of the 97 are
+  // null and 9 hold the starting purse of 250 with no stock, no supply wait,
+  // no commission and no trade under way. Such an entry goes here, once: one
+  // the history no longer names, whose plugin is one revision 7 dropped, and
+  // in which nothing names a character (a trade under way, a supply wait, a
+  // commission promise or its cooling down, a quest giver's work). Its purse
+  // and stock are the trader's own and go with the trader. Any other entry
+  // the history does not name, and any of these that names a character, is
+  // still refused, by name, below or here.
+  function letGoOfRevision7Traders(saved) {
+    const dropped=new Set(['anotheroakwood.esp','arena - markarth side.esp','jks skyrim.esp','north keep.esp',
+      'oarsrest.esp','populated cities towns villages legendary.esp','riften expansion.esp','skyrimsewers.esp',
+      'solitude arena.esp','the great city of solitude.esp','windhelmsse.esp','aaagranitehill.esp']);
+    const rows=book=>!!book && typeof book==='object' && Object.keys(book).length>0;
+    const entries=Object.assign({},saved.entries),gone=[];
+    for(const reference of Object.keys(entries)) {
+      if(references.has(reference)) continue;
+      const at=reference.indexOf(':');
+      if(at<1 || !dropped.has(reference.slice(at+1).toLowerCase())) continue;
+      const state=entries[reference];
+      if(state!==null) {
+        if(!state || typeof state!=='object' || Array.isArray(state) || state.reference!==reference)
+          throw new Error('Saved merchant ledger entry '+reference+' cannot be verified');
+        const names=[];
+        if(state.pending!==undefined && state.pending!==null) names.push('a trade under way');
+        if(rows(state.supply)) names.push('a supply wait');
+        if(state.commissions!==undefined && (rows(state.commissions && state.commissions.held) || rows(state.commissions && state.commissions.cool)))
+          names.push('a commission');
+        if(state.giver!==undefined && state.giver!==null) names.push('quest work');
+        if(names.length) throw new Error('Saved merchant ledger entry '+reference+' is of a mod revision 7 dropped but holds '+names.join(', ')+' of a character, so it cannot go');
+      }
+      delete entries[reference];
+      gone.push(reference);
+    }
+    return {ledger:gone.length ? Object.assign({},saved,{entries}) : saved,gone};
+  }
+  // END ONE-TIME #9569
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
   }
@@ -131784,8 +132106,9 @@ function questItemBlocked(baseId) {
   }
 
   // --------------------------------------------------------- the trade log --
-  // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  // The site keeps it, and answers one search a second. The kinds are the
+  // site's LEDGER_KINDS, which tests\test-10901-ledger-kinds.js holds them to.
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff', 'theft'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
@@ -133082,6 +133405,24 @@ function questItemBlocked(baseId) {
     next.payments=next.payments.filter(function(p){if(!who.profile(p.pid))return true;counts.payments++;return false;});
     return {saved:JSON.stringify(next)===JSON.stringify(store)||save(next),counts:counts};
   });
+  /* A staff rename (#10894): an event they host and a place they took carry their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var p = Number(pid) || 0, n = String(name || ''), counts = { events: 0, signups: 0 };
+    if (error) return { saved: false, counts: counts };
+    if (!(p > 0) || !n) return { saved: true, counts: counts };
+    var next = copy(store);
+    next.events.forEach(function (e) {
+      var had = counts.events + counts.signups;
+      if (e.owner === p && !e.staff && e.host !== n.slice(0, 120)) { e.host = n.slice(0, 120); counts.events++; }
+      e.members.forEach(function (m) { if (m.pid === p && m.name !== n.slice(0, 120)) { m.name = n.slice(0, 120); counts.signups++; } });
+      if (counts.events + counts.signups !== had) e.revision++;
+    });
+    if (!counts.events && !counts.signups) return { saved: true, counts: counts };
+    var saved = save(next);
+    if (saved) refresh();
+    return { saved: saved, counts: counts };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).events = renamed;
   // Somebody comes on at any moment, and a pack is saved some seconds after it changes.
   var timer=setInterval(function(){try{announce();settle();}catch(e){log('events: could not settle: '+e);}},5000);
   g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,settle:settle,reminders:reminders,owed:owed,shutdown:function(){clearInterval(timer);transfers.shutdown();}};
@@ -139198,8 +139539,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     var dir = privateDir();
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { }
     var file = path.join(dir, REGISTER);
-    fs.writeFileSync(file + '.tmp', JSON.stringify(reg, null, 2) + '\n', 'utf8');
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, JSON.stringify(reg, null, 2) + '\n');
   }
 
   // The form is still there, still this road's slot, still made from the

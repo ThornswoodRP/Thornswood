@@ -32,6 +32,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').replace(/\r/g, '');
 
@@ -67,6 +68,7 @@ const actors = { [A]: { cell: CAVE, profileId: 1 }, [B]: { cell: CAVE, profileId
 KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], isDead: false, isDisabled: false }; });
 let props = {}, said = [], forgot = [], based = [], timers = 0;
 const mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty() { },
   getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
   getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -184,6 +186,7 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
   const box = {
     console, JSON, Object, Number, String, Math, Date, log() { }, BUILDING_BY_DOOR: { [DOOR]: CAVE }, BUILDING_NAME: { [CAVE]: CAMP },
     mp: standInEngine({
+      writeFileWhole: writeWhole,
       makeProperty() { }, set(id, name, v) { sets.push({ name, v }); },
       getIdFromDesc: d => parseInt(String(d).split(':')[0], 16), getDescFromId: id => Number(id).toString(16) + ':Skyrim.esm',
       get(id, what) {

@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8');
 const block = src.slice(src.indexOf('/* BOOKS-START */'), src.indexOf('/* BOOKS-END */'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-guild-safe-'));
@@ -12,7 +13,7 @@ let hold = 'whiterun', brokenWrite = false;
 const testFs = Object.create(fs);
 testFs.writeFileSync = (...args) => { if (brokenWrite) throw new Error('disk full'); return fs.writeFileSync(...args); };
 function make() {
-  const ctx = { env: { fs: testFs, path, privDir: dir, atBox: () => hold,
+  const ctx = { env: { fs: testFs, path, privDir: dir, saveWhole: writeWhole.through(testFs), atBox: () => hold,
     roles: () => ({ business: true, account: 'a' }), nameOf: () => 'Ada', refresh: () => {} } };
   vm.createContext(ctx);
   vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', ctx);
