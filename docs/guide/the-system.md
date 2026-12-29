@@ -111,6 +111,12 @@ records in that folder list, linked or copied from Vortex's staging folder.
 With no Steam copy on the machine the folder is not made.
 `launcher\tests\test-vortex-folder.ps1` proves it.
 
+**Crash Logger symbols.** Rule 19 restores `SkyrimSE.pdb` and `CrashLogger.pdb`
+under `Data\SKSE\Plugins` when the collection deploys them. The launcher checks
+the source against the mod manager's staging record on install and refresh.
+Loose Steam files, build symbols and other PDBs stay out. These files are
+collection content and never part of a Thornswood update pack.
+
 **The client.** The SkyMP client runtime is built from the fork, the
 `engine\skymp` submodule on `thornswood/engine-changes`: `npx webpack` in
 `skymp5-client` for the bundle and the native build for the rest. After a
