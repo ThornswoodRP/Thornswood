@@ -117,6 +117,31 @@ async def sleep(_seconds):
         client.closed = True
 
 
+# A record that reads but is not an object is one that will not read too, in
+# the problems record and in every other record the bot keeps (#10954): taken
+# for an empty one, it filed every problem, and said old news, again.
+real_filed_read = bot._filed_read
+real_filed_path = bot.PROBLEMS_FILED
+for text in ('null', '[]', '"i1"'):
+    held = os.path.join(scratch, 'held.json')
+    with open(held, 'w', encoding='utf-8') as f:
+        f.write(text)
+    bot.PROBLEMS_FILED = held
+    try:
+        real_filed_read()
+        raised = False
+    except ValueError:
+        raised = True
+    yes('a problems record holding %s will not read, so nothing is filed again' % text, raised)
+    yes('  and another record of the bot holding %s will not read either' % text,
+        bot._state_read(held) is None)
+with open(held, 'w', encoding='utf-8') as f:
+    f.write('{"i1": 5}')
+yes('a record holding an object still reads', real_filed_read() == {'i1': 5} and bot._state_read(held) == {'i1': 5})
+bot.PROBLEMS_FILED = os.path.join(scratch, 'not-there.json')
+yes('no record yet is an empty one', real_filed_read() == {} and bot._state_read(bot.PROBLEMS_FILED) == {})
+bot.PROBLEMS_FILED = real_filed_path
+
 real_asyncio = bot.asyncio
 try:
     bot.client = client
