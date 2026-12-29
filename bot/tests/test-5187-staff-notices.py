@@ -227,6 +227,42 @@ w.gone.add(1001)
 run(state, w, {}, {33: issue(33)})
 yes('a message already gone is said so', state['unsaid']['33'] == 'gone' and 'already gone' in w.comments[-1][1])
 
+# A notice whose close failed, then taken back, is still closed, once
+# GitHub takes it (#10957).
+state, w = {}, World()
+w.fail_close = True
+refused = False
+try:
+    run(state, w, {34: issue(34)})
+except RuntimeError:
+    refused = True
+yes('GitHub refusing the close stops that pass, as the stand-in makes it', refused)
+run(state, w, {34: issue(34)}, {34: issue(34)}, now=NOW + 60)
+yes('a said notice whose close failed, taken back while GitHub still refuses, is not closed yet',
+    state['unsaid']['34'] == 'deleted' and not w.closed and state['to_close'] == {'34': 'completed'})
+w.fail_close = False
+run(state, w, {34: issue(34)}, {34: issue(34)}, now=NOW + 120)
+yes('  and is closed completed on the next pass, once',
+    w.closed == [(34, 'completed')] and state['said']['34']['closed'] and not state['to_close'])
+run(state, w, {}, {34: issue(34)}, now=NOW + 180)
+yes('  and not closed again', w.closed == [(34, 'completed')])
+
+state, w = {}, World()
+w.fail_comment = True
+run(state, w, {35: issue(35)}, {35: issue(35)})
+yes('a withheld notice whose comment failed is still closed not planned',
+    w.closed == [(35, 'not_planned')])
+
+# A take-back is answered once, however long ago its notice was said: the
+# closed issue keeps both labels, and the take-back list reads closed issues.
+state, w = {}, World()
+run(state, w, {36: issue(36)})
+run(state, w, {}, {36: issue(36)}, now=NOW + 60)
+before = len(w.comments)
+run(state, w, {}, {36: issue(36)}, now=NOW + bot.NOTICE_KEEP + 3600)
+yes('a month later the notice\'s record is gone', '36' not in state['said'])
+yes('  and the take-back is not answered again', len(w.comments) == before and w.deleted == [1001])
+
 # ---- the ETag --------------------------------------------------------------
 _tf = os.path.join(tempfile.mkdtemp(prefix='thornswood-notices-'), 'github-token.json')
 with open(_tf, 'w', encoding='utf-8') as _f:

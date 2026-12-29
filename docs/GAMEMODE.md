@@ -408,6 +408,23 @@ it as it is, and the merchant code reads only a version 2 ledger. Both
 servers were wiped on 29 Nov 2026, after which nothing in the old shape is
 left (#7490).
 
+### Checking a deletion at the traders
+
+Use `node scripts/ops/Check-MerchantRelease.js <folder>` on private, offline
+copies from the same Main build and trader roster. Use an already authorized
+deletion and its next ordinary restart. Confirm the restart in the log and
+take both snapshots while trading is quiet. Put a copy of the original
+`deleted-characters.json` in the folder before the merchants step runs. In
+each of `before/` and `after/`, put `private/merchant-ledger.json`, its
+`private/merchant-ledger.initialized` marker, and the matching `changeForms/`
+and `export.json` from `scripts/vps/world.js`.
+
+The check only reads files. Exit 0 requires a match for the same customer
+at the same trader in both records beforehand, with no references left
+afterwards. Exit 1 means unreadable or inconsistent evidence, 2 means a
+reference remains, and 3 means the evidence cannot prove the deletion.
+Share only the counts and exit code. Keep the files private.
+
 ## Generated tables
 
 Never hand edit these. Each script writes its json in `game\data` and then
