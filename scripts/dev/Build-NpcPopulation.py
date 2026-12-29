@@ -21,7 +21,7 @@ import os
 import pathlib
 import re
 import struct
-from MerchantRoster import apply_roster, BOOK_HOLDS, ROLES
+from MerchantRoster import apply_roster, retired_history, BOOK_HOLDS, ROLES
 import gamemode_tables
 import own_plugins
 from doc_sections import layout
@@ -1163,6 +1163,14 @@ def activate_guild(payload):
     result = copy.deepcopy(payload)
     policy = json.loads((HERE.parent.parent / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
     result['merchantHistory'] = apply_roster(result['npcs'], policy)
+    # Only ledger records survive a removed mod. Check both the actual order
+    # and what this collection still installs, less this revision's drop list.
+    plugins_path = HERE.parent.parent / 'records/collection-plugins.json'
+    record = own_plugins.read_collection_plugins(plugins_path)
+    installed = {p['name'].lower() for p in record['plugins']} - own_plugins.collection_drops(plugins_path, record)
+    installed.update(p['name'].lower() for p in result['loadOrder'])
+    pairs = json.loads((QUEST_DATA / 'merchant-retired.json').read_text(encoding='utf-8'))
+    result['merchantRetired'] = retired_history(pairs, result['merchantHistory'], installed)
     # A townsperson the roster names for a trade was catalogued as a cut
     # person, so it returns as a trader does once it is one.
     for row in result['npcs']:
@@ -1235,6 +1243,7 @@ def write_runtime(payload):
     # record, and the gamemode no longer hands the server one (#2468, #2486).
     compact = {'version': 1, 'plugins': [s['name'] for s in payload['loadOrder']],
         'merchantHistory': payload['merchantHistory'], 'merchantRoster': payload['merchantRoster'],
+        'merchantRetired': payload['merchantRetired'],
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
         'leveledBases': {r['ref']: r['listBase'] for r in payload['npcs']
                          if r['keep'] and r.get('listBase') and r['listBase'] != r['base']},

@@ -46,6 +46,18 @@ def fixture():
 
 
 class MerchantRosterTests(unittest.TestCase):
+    def test_removed_traders_only_read_by_the_same_ledger_identity(self):
+        pair = ['1:Old.esp', '2:Old.esp']
+        self.assertEqual(roster.retired_history([pair], [], set()), [pair])
+        self.assertEqual(roster.retired_history([pair], [pair], {'old.esp'}), [])
+        for rows, history, installed in (([pair], [], {'old.esp'}),
+                                         ([pair, pair], [], set()),
+                                         ([pair], [[pair[0], '3:Old.esp']], set()),
+                                         ([['1:Old.esp', 'bad']], [], set()),
+                                         (None, [], set())):
+            with self.assertRaisesRegex(ValueError, 'retired merchant|Retired merchant'):
+                roster.retired_history(rows, history, installed)
+
     def test_sixty_roles_preserve_history_placements_and_other_population(self):
         rows, doc = fixture()
         original = copy.deepcopy(rows)

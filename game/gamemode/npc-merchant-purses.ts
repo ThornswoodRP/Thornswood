@@ -252,6 +252,29 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
+  // A mod can leave the world while a sale is waiting on its native receipt
+  // (#10781). Only an exact former placement already on disk has an account.
+  // Its ledger key is its descriptor, never a FormID in the new load order.
+  if(data.merchantRetired!==undefined) {
+    if(!data.merchantRoster || !Array.isArray(data.merchantRetired))
+      throw new Error('Invalid retired merchant manifest');
+    const retired=new Set(),plugins=new Set((data.plugins || []).map(name=>name.toLowerCase()));
+    for(const pair of data.merchantRetired) {
+      if(!Array.isArray(pair) || pair.length!==2 || !pair.every(value=>typeof value==='string' &&
+          /^[1-9a-f][0-9a-f]{0,5}:[^:/\\]+\.es[mpl]$/i.test(value)) ||
+          references.has(pair[0]) || retired.has(pair[0]) || plugins.has(pair[0].split(':')[1].toLowerCase()))
+        throw new Error('Invalid retired merchant manifest');
+      const [reference,base]=pair;
+      retired.add(reference);
+      if(!Object.prototype.hasOwnProperty.call(ledger.entries,reference)) continue;
+      const identity={reference,base,active:false};
+      catalogue.set(reference,identity);
+      references.set(reference,identity);
+    }
+  }
+  function isLedgerOnly(id) {
+    return typeof id==='string' && catalogue.has(id);
+  }
   // A trader the history names that the saved ledger has no entry for joined
   // the guild after the ledger was first written (the roster grows: #9606
   // named eight townspeople, and Dev's ledger held the 249 before them). It
@@ -563,6 +586,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       // for the next start and finds the copy again.
       for(const [id,identity] of catalogue) {
         assertOwner();
+        if(isLedgerOnly(id)) continue;
         const held=worldCopy(id);
         if(!held.inWorld || !names(held.copy)) continue;
         const state=ledger.entries[identity.reference];
@@ -575,7 +599,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,isLedgerOnly,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END

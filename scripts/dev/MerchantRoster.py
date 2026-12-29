@@ -56,6 +56,29 @@ def as_catalogued(source):
     return 'the catalogue has base %s as %s (%s)' % (source['base'], source['role'], source.get('reason'))
 
 
+def retired_history(pairs, history, installed):
+    """Ledger identities only. A mod can leave the drop list at the next
+    publish, but its old accounts must still read. Never substitute an actor.
+    """
+    known = dict(history)
+    seen, retired = set(), []
+    if not isinstance(pairs, list):
+        raise ValueError('Invalid retired merchant history')
+    for pair in pairs:
+        if not isinstance(pair, list) or len(pair) != 2 or not all(static_identity(value) for value in pair):
+            raise ValueError('Invalid retired merchant identity')
+        reference, base = pair
+        if reference in seen or reference in known and known[reference] != base:
+            raise ValueError('Conflicting retired merchant identity: ' + reference)
+        seen.add(reference)
+        if reference in known:
+            continue  # The same placement and base returned to the live census.
+        if reference.split(':')[1].lower() in installed:
+            raise ValueError('Retired merchant is from a plugin still installed: ' + reference)
+        retired.append(pair[:])
+    return retired
+
+
 def apply_roster(rows, policy):
     if (not isinstance(policy, dict) or set(policy) != {'version', 'worldMode', 'history', 'merchants'} or
             type(policy['version']) is not int or policy['version'] != 1 or policy['worldMode'] != 'existing'):

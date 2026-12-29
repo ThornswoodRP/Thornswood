@@ -254,14 +254,15 @@ refused and never read: the wipe of 29 Nov 2026 gave both servers a fresh
 ledger, so none is left (#7488). Dropping terms cannot downgrade a record.
 Cooldown keys bind the character and need a nonempty item label.
 Without an explicit history manifest, the current active roster remains the
-manifest. The sixty-merchant roster keeps all 257 historical identities while
-retiring 197 extras. Writer ownership and pending-intent checks remain.
+manifest. The roster holds 160 identities in installed plugins. Older ledgers
+can carry up to 97 additional accounts by their exact reference and base.
+Only the purse service can confirm such a key for a saved transfer. The
+usual ownership, receipt and pending-intent checks apply.
 The roster marker is the alpha one, `{version:1,worldMode:'alpha'}`, and no
 other is read. Empty retained entries follow ordinary one-time first-use
-initialization; it neither resets a saved
-purse nor grants anything to retired identities. Missing ledger entries or
-initialization evidence still refuse. A genuinely new world still requires
-explicit initialization; an alpha population cut is not a new world.
+initialization. A trader joining the roster starts empty. Retired traders
+receive no grants. The server refuses unknown accounts and changed bases.
+A genuinely new world still requires explicit initialization.
 Merchant runtime startup requires its existing private ledger and initialization
 marker. Missing evidence stops service without creating a fresh manifest or
 resetting purses. It checks again before durable writer dispatch, after privacy
@@ -297,11 +298,14 @@ including native lookups, returns and the durable initialization boundary.
 Cancelling that caller alone leaves the shared services available to others;
 an uncertain durable write retains the existing writer revocation rule.
 
-`game/data/merchant-roster.json` records the 60 role bindings and all 257
-historical identities. The production generator checks every binding before
-changing any source row, then emits exactly 60 traders, descriptive titles,
-history, counts and location tables. The matching last plugin disables the 197
-extra traders at the record. Matching client/server content must ship
+The generator checks all 60 bindings in `game/data/merchant-roster.json`
+against the installed census. The matching last plugin disables the 100
+extra traders at the record. The pairs in `game/data/merchant-retired.json`
+come from the previous roster in `2dc32ca1a` less the roster in #10739.
+The builder checks that a retired placement's plugin has left both the
+server order and the collection after its recorded drops. An identical
+placement returning to the census resumes its original account. A
+different base stops the build. Matching client/server content must ship
 together with strict client admission; a gamemode-only change and
 server exclusions cannot suppress native client copies deterministically.
 Implement quests in complete, source-bound slices with coverage checks for
