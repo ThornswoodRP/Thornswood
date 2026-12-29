@@ -64,4 +64,4 @@ const twice = places.flatMap(p => ['takenOut', 'lockedOutside', 'opened'].flatMa
 yes('nothing the tier table switches is switched by the last plugin as well', twice.length === 0, twice.join('; '));
 
 console.log('\n' + (failed ? failed + ' failed' : 'all passed'));
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
