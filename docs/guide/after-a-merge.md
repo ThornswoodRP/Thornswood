@@ -10,6 +10,8 @@ A merge to main that changes what Thornswood ships releases itself. Nobody runs 
 
 When a merge reaches no Dev release, the run of merge-release.yml that stopped says why, and the issue "The Dev release stopped" stays open until a release goes through.
 
+If the step that moves `release-build` stops, check its HTTP status and GitHub request ID. An empty answer leaves the outcome uncertain. Compare the branch with the merge before taking action. Only a confirmed 403 with `Resource not accessible by integration` and a newer main starts the release of that newer merge.
+
 What each part needs:
 
 | You changed | What puts it out |
