@@ -37,7 +37,8 @@ try {
         return $p
     }
     function Run([string]$list) {
-        $out = @(& pwsh -NoProfile -File $Test -FilesList $list 2>&1 | ForEach-Object { [string]$_ })
+        $argList = if ($list) { @('-FilesList', $list) } else { @() }
+        $out = @(& pwsh -NoProfile -File $Test @argList 2>&1 | ForEach-Object { [string]$_ })
         return [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $out }
     }
     $dist = 'Data\Platform\Distribution\'
@@ -45,7 +46,23 @@ try {
     $cef = $dist + 'RuntimeDependencies\libcef.dll'
     $loc = $dist + 'RuntimeDependencies\CEF\locales\en-US.pak'
 
-    $r = Run (Plant 'older.txt' @($cef, $loc, $poly, 'Data\Platform\Plugins\skymp5-client.js'))
+    # On a PC with the older runtime installed, only an explicit audit
+    # should read its extra file (#10024). Never change the real install.
+    $old = $env:THORNSWOOD_INSTALL
+    $dir = Join-Path $scratch 'Profile/OwnGame'
+    $null = New-Item -ItemType Directory -Path $dir -Force
+    $legacy = Plant 'Profile/OwnGame/files.txt' @($cef, $loc, $poly, 'Data\Platform\Plugins\skymp5-client.js')
+    try {
+        $env:THORNSWOOD_INSTALL = $scratch
+        $r = Run
+        Yes 'the default checks all 67 current runtime files despite an older local inventory' (
+            $r.Code -eq 0 -and ($r.Lines -match '^PASS  .*67 Distribution rows from Vortex \(has 67\)') -and
+            -not ($r.Lines -match 'not a Client Runtime file: '))
+    } finally { $env:THORNSWOOD_INSTALL = $old }
+    $r = Run (Join-Path $scratch 'absent.txt')
+    Yes 'an explicitly requested audit cannot pass with a missing list' (
+        $r.Code -ne 0 -and ($r.Lines -match '^FAIL .*files\.txt'))
+    $r = Run $legacy
     $named = @($r.Lines | Where-Object { $_ -match '^\s+not a Client Runtime file: ' })
     Yes ('a Distribution row that is not a Client Runtime file is named (' + ($named -join ' | ').Trim() + ')') (
         @($named | Where-Object { $_.EndsWith($poly) }).Count -eq 1)

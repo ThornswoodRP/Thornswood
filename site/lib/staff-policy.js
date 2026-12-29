@@ -9,6 +9,12 @@ const { staffRoleCatalog } = require('./members');
 
 const PERMISSIONS = ['online', 'movement', 'visibility', 'kick', 'ban', 'items', 'claims',
   'progression', 'reports', 'record', 'trade', 'rules', 'world', 'quests', 'health'];
+// Each permission's own tier, as the game's staff permissions block has it:
+// a saved allowed opens a permission up to this tier and no higher (#11010).
+const PERMISSION_TIER = { online: 'staff', movement: 'staff', visibility: 'playtester', kick: 'staff',
+  ban: 'staff', items: 'playtester', claims: 'staff', progression: 'staff', reports: 'staff', record: 'staff',
+  trade: 'admin', rules: 'staff', world: 'staff', quests: 'staff', health: 'council' };
+const TIER_RANK = { member: 0, playtester: 1, staff: 2, admin: 3, council: 4 };
 const LIVE_PERMISSION = { look: 'online', teleport: 'movement', freeze: 'movement', unfreeze: 'movement',
   kick: 'kick', warn: 'reports', silence: 'reports', unsilence: 'reports', message: 'reports',
   announce: 'world', give: 'items', heal: 'progression' };
@@ -115,7 +121,8 @@ function allowed(server, w, permission, now, legacy = 'staff') {
     if (!names.includes(role.name)) return false;
     if (role.council) return true;
     const chosen = row.policy.overrides[role.name]?.[permission];
-    if (typeof chosen === 'boolean') return chosen;
+    if (chosen === false) return false;
+    if (chosen === true && TIER_RANK[legacy] <= TIER_RANK[PERMISSION_TIER[permission]]) return true;
     return role.tier === 'admin' || legacy === 'staff' && role.tier === 'staff';
   });
 }
@@ -135,4 +142,4 @@ function liveActions(server, w, now) {
   return Object.keys(LIVE_PERMISSION).filter((act) => actionAllowed(server,w,act,now));
 }
 
-module.exports = { allowed, actionAllowed, cleanPolicy, currentPolicy, currentCouncil, LIVE_PERMISSION, liveActions, privileges, receivePolicy };
+module.exports = { allowed, PERMISSION_TIER, actionAllowed, cleanPolicy, currentPolicy, currentCouncil, LIVE_PERMISSION, liveActions, privileges, receivePolicy };

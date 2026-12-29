@@ -500,7 +500,7 @@ try {
         Yes 'D1 it stops on a record behind or ahead of Nexus before anything is drafted' ($pub -match 'NexusPublished\.ps1' -and $pub.IndexOf('NexusPublished.ps1') -lt $iDraft)
         Yes 'D2 it drafts, lays the draft out, then holds it to the record' ($iDraft -gt 0 -and $iLay -gt $iDraft -and $iCmp -gt $iLay)
         Yes 'D3 a draft that does not match is discarded, and only a match is published' ($iDiscard -gt $iCmp -and $iPublish -gt $iDiscard)
-        Yes 'D4 nothing it ran prints to the public log but its STOP lines' ($pub -match 'STOP\.' -and $pub -notmatch 'Write-Host \$inner')
+        Yes 'D4 nothing it ran prints to the public log but its STOP message, whole, through Select-NexusStopText' ($pub -match 'Select-NexusStopText \$text' -and $pub -notmatch 'Write-Host \$inner')
     }
 }
 finally {

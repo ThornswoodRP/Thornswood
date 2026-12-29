@@ -7699,6 +7699,8 @@
       jobs: mine,
       submit: submit,
       pricePapers: here && g.__thornswoodBooks && g.__thornswoodBooks.ledgers ? Object.values((g.__thornswoodBooks.ledgers() || {})[hold] || {}).map(function (list) { return { name: list.name, at: list.at, prices: list.prices || [] }; }) : [],
+      // The hold's active dungeons (dungeon-rumours.ts, trouble).
+      trouble: here && g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.trouble(hold) : [],
       steward: steward,
       guard: guard,
       staff: here && isStaffHere(profileId),

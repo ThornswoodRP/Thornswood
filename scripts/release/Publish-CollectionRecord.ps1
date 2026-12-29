@@ -139,7 +139,8 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a file of the run's own and is not shown, except its STOP line and
+# goes to a file of the run's own and is not shown, except its STOP message,
+# whole, made fit for a public log (Select-NexusStopText in Nexus.ps1), and
 # the lay-out's count of the mods it took from kept facts and laid out in full.
 # Returns its exit code.
 $script:Step = 0
@@ -162,7 +163,10 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $se = $proc.StandardError.ReadToEndAsync()
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
-    foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    foreach ($text in @($so.Result, $se.Result)) {
+        $stop = @(Select-NexusStopText $text)
+        if ($stop.Count) { Say ('  ' + $Name + ': ' + $stop[0].Trim()) 'Red'; foreach ($l in @($stop | Select-Object -Skip 1)) { Say ('    ' + $l) 'Red' } }
+    }
     foreach ($l in @($so.Result -split "`r?`n" | Where-Object { $_ -cmatch '^\s*(KEPT FACTS|IN FULL): ' })) { Say ('  ' + $l.Trim()) }
     return $proc.ExitCode
 }
@@ -278,6 +282,10 @@ if ($cs.DropPlugin.Count) { $params.DropPlugin = [string[]]@($cs.DropPlugin | Fo
 if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)
+}
+if ($cs.ModRule.Count) {
+    $params.ModRule = Join-Path $Work 'mod-rule.json'
+    [IO.File]::WriteAllText($params.ModRule, (ConvertTo-Json -InputObject @($cs.ModRule | ForEach-Object { [ordered]@{ fileId = [long]$_.fileId; after = [long[]]@($_.after) } }) -Depth 4), $utf8)
 }
 if (-not $cs.Move.Count -and -not $cs.Add.Count -and -not $cs.Answers.Count) { Say '  none' }
 

@@ -21,7 +21,8 @@
   last clear, and none of them up again. The lowest tier has the place's own
   rooms and its ground outdoors, every other tier its copy's rooms
   (dungeon-tiers.json). One bandit who comes back and falls again is not a
-  second clear. A clear counts for a rule at that tier or a lower one. Once
+  second clear. The second ones of an omen (dungeon-omens.ts) fall too. A
+  clear counts for a rule at that tier or a lower one. Once
   the place has been claimed the count starts again, so a claim that ends
   leaves a place to be cleared anew. An outdoor camp with tiers (#9587,
   dungeon-camps.ts) is cleared by the enemies of the tier it runs at.
@@ -161,16 +162,20 @@
   function onDeath(actorId) {
     if (!ok) { return; }
     if (!groups) { buildGroups(); }
-    const ref = lower(mp.getDescFromId(actorId)), group = groupOf(actorId, ref);
+    // The second one an omen brought (dungeon-omens.ts) is of its room's tier.
+    const omens = g.__thornswoodDungeonOmens, second = omens.roomOf(actorId);
+    const ref = lower(mp.getDescFromId(actorId)), group = second ? groups.find(function (x) { return x.rows.some(function (r) { return lower(r[2]) === second; }); }) : groupOf(actorId, ref);
     if (!group || !group.place.rule.clear || held(group.place)) { return; }
     const mine = state[group.place.slug] || (state[group.place.slug] = { times: 0, open: 0, down: {} });
     const down = mine.down[group.tier] || (mine.down[group.tier] = []);
-    if (down.indexOf(ref) < 0) { down.push(ref); }
+    if (!second && down.indexOf(ref) < 0) { down.push(ref); }
+    const rooms = {};
+    group.rows.forEach(function (r) { rooms[lower(r[2])] = true; });
     const up = group.rows.some(function (r) {
       const id = mp.getIdFromDesc(r[0]);
       if (!id || id === actorId || read(id, 'isDisabled') === true) { return false; }
       return read(id, 'isDead') !== true || down.indexOf(lower(r[0])) < 0;
-    });
+    }) || omens.standing(rooms, actorId);
     if (!up) {
       delete mine.down[group.tier];
       const rule = group.place.rule.clear;

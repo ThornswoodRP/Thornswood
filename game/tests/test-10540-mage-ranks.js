@@ -276,11 +276,11 @@ try {
   vm.runInContext(between('/* COLLEGE-OFFICE-START */', '/* COLLEGE-OFFICE-END */') + '\nthis.make = thornswoodCollegeOffice;', ctx);
   const holder = { '1380e:Skyrim.esm': { by: 1, name: 'Arch' }, '13810:Skyrim.esm': { by: 1, name: 'Arch' } };
   const people = [1, 2, 3, 4], told = [], asked = [];
-  let near = true;
+  let near = true, full = false;
   const make = function () {
     return ctx.make({
       fs: fs, path: path, privDir: scratch, log: function () { }, now: function () { return START; },
-      write: function (f, t) { fs.writeFileSync(f, t); },
+      write: function (f, t) { if (full) { throw new Error('the disk is full'); } fs.writeFileSync(f, t); },
       property: function () { return { holderOf: function (c) { return holder[c] || null; } }; },
       halls: function () { return srv.CO.HALLS; }, lessons: function () { return [{ hall: 'the Arcanaeum' }]; },
       online: function () { return people.map(function (p) { return { pid: p, actor: p * 10 }; }); },
@@ -311,6 +311,19 @@ try {
   yes('F8 five seats, and taking another school frees the first', s.length === 5 && s.map(function (x) { return x.pid; }).join() === '2,0,0,0,3' && row(2).role === 'Master Wizard of Alteration');
   col = make();
   yes('F9 a restart keeps them', col.isMember(2) && col.isMember(3) && row(3).role === 'Master Wizard of Restoration');
+  // #11007: two invites sent while one place was left were both taken. Its own list, and the one before it goes back after.
+  const list = path.join(scratch, 'college.json'), before = fs.readFileSync(list, 'utf8'), many = {};
+  for (let p = 101; p < 300; p++) { many[p] = { name: 'M' + p, at: START }; }
+  fs.writeFileSync(list, JSON.stringify({ version: 1, members: many, wizards: {} }));
+  col = make(); asked.length = 0;
+  const sent = [say(1, 'invite', 2), say(1, 'invite', 3)], first = col.accept(2, 1, 'Two'), second = col.accept(3, 1, 'Three');
+  yes('with one place left two invites go out, and the first yes takes it', sent.join() === 'Asked.,Asked.' && asked.join() === '20,30' && first.ok && col.isMember(2));
+  yes('the second yes is refused, and says the College is full (' + second.text + ')', !second.ok && /200 members, the most it can/.test(second.text) && !col.isMember(3) && row(1).people.length === 200);
+  yes('somebody in it already is told that, full or not', /a member already/.test(col.accept(2, 1, 'Two').text));
+  say(1, 'remove', 101);
+  yes('and once a place is free the yes is taken', col.accept(3, 1, 'Three').ok && col.isMember(3) && row(1).people.length === 200);
+  fs.writeFileSync(list, before);
+  col = make();
   holder['1380e:Skyrim.esm'] = { by: 4, name: 'New' };
   yes('F10 the College changes hands with its door: the new holder is the Archmage and the list stays', col.isArchmage(4) && !col.isArchmage(1) && row(4).people.length === 2 && col.provider.keys(1).length === 0);
   yes('F11 and a hall somebody else still holds is shut to the members', col.opens(2, HALLS.elements, 4) && !col.opens(2, HALLS.arcanaeum, 1));
@@ -323,6 +336,22 @@ try {
   fs.writeFileSync(path.join(scratch, 'college.json'), '{ not json');
   col = make(); holder['1380e:Skyrim.esm'] = { by: 1, name: 'Arch' };
   yes('F15 a register that cannot be read is said and never written over', /cannot be read/.test(say(1, 'invite', 2)) && fs.readFileSync(path.join(scratch, 'college.json'), 'utf8') === '{ not json');
+
+  // #11006: a leave that could not be saved said nothing.
+  fs.rmSync(path.join(scratch, 'college.json'));
+  col = make(); col.accept(2, 1, 'Two'); say(1, 'wizard', 'illusion', 2);
+  told.length = 0; full = true;
+  const stuck = say(2, 'leave');
+  yes('F16 a leave that cannot be saved says why (' + stuck + ')', stuck === 'The server could not save that. Nothing changed.');
+  yes('F17 and they are a member still, with their seat and the doors, and are not told they left',
+      col.isMember(2) && row(2).role === 'Master Wizard of Illusion' && col.opens(2, HALLS.elements, 1) && told.length === 0);
+  yes('F18 the Archmage is told the same when a removal cannot be saved', say(1, 'remove', 2) === stuck && col.isMember(2) && told.length === 0);
+  full = false;
+  yes('F19 a leave that is saved takes them off, and they are told once', say(2, 'leave') === '' && !col.isMember(2) && !col.opens(2, HALLS.elements, 1) &&
+      row(1).schools[3].pid === 0 && told.join() === '2 You are no longer a member of the College.');
+  yes('F20 and somebody who is no member is told so', say(2, 'leave') === 'You are not a member.');
+  col = make();
+  yes('F21 a restart has them gone', !col.isMember(2));
 } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

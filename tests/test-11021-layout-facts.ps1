@@ -28,6 +28,8 @@
          (layout.json but for the time it was made);
          changed installer choices with the same archive are laid out in full;
          a patched mod is downloaded every time;
+         layout.json's mod rules are the full download's, and a rule turned
+         round changes which copy is kept with nothing downloaded;
          other rules lay every mod out in full;
          a facts file that is not whole, and a file Nexus no longer hands
          out, each stop the run;
@@ -214,11 +216,15 @@ try {
             return $e
         }
         function Pick([string]$name, [int]$idx) { return @{ choices = [ordered]@{ type = 'fomod'; options = @([ordered]@{ name = 'Main'; groups = @([ordered]@{ name = 'Pick'; choices = @([ordered]@{ name = $name; idx = $idx }) }) }) } } }
-        function Write-Col([string]$name, [string]$alpha, [object[]]$mods, [string[]]$more = @()) {
+        function Write-Col([string]$name, [string]$alpha, [object[]]$mods, [string[]]$more = @(), [switch]$AlphaLast) {
+            # The mod rule between the two that both put shared.dds: the later
+            # one's copy is kept.
+            $sides = @([ordered]@{ fileMD5 = (Md5 $arc[$alpha]); versionMatch = '1.0.0'; logicalFileName = 'Alpha' }, [ordered]@{ fileMD5 = (Md5 $arc['904']); versionMatch = '1.0.0'; logicalFileName = 'Gamma' })
+            if ($AlphaLast) { [array]::Reverse($sides) }
             $c = [ordered]@{
                 info = [ordered]@{ author = 'Someone'; authorUrl = ''; name = 'Made Up'; description = ''; installInstructions = ''; domainName = 'skyrimspecialedition'; gameVersions = @('1.6.1170.0') }
                 mods = $mods
-                modRules = @([ordered]@{ type = 'after'; reference = [ordered]@{ fileMD5 = (Md5 $arc[$alpha]); versionMatch = '1.0.0'; logicalFileName = 'Alpha' }; source = [ordered]@{ fileMD5 = (Md5 $arc['904']); versionMatch = '1.0.0'; logicalFileName = 'Gamma' } })
+                modRules = @([ordered]@{ type = 'after'; reference = $sides[0]; source = $sides[1] })
                 tools = @()
                 plugins = @(@('Alpha.esm', 'Gamma.esp', 'Beta.esp') + $more | ForEach-Object { [ordered]@{ name = $_; enabled = $true } })
                 pluginRules = [ordered]@{ plugins = @([ordered]@{ name = 'beta.esp'; after = @('gamma.esp') }); groups = @() }
@@ -317,6 +323,16 @@ try {
         $args12 = @(@('-FactsFrom', $kept), @('-KeepFacts', '-KeepPlugins'), @('-KeepFacts', '-FactsFrom', (P 'nowhere.json')))
         $said12 = @($args12 | ForEach-Object { $r = Lay $col5 'refused' $_; [string]$r.Code + ' ' + [regex]::Match($r.Out, 'STOP\. [^\r\n]*').Value })
         Yes 'R12 -FactsFrom alone, -KeepFacts with -KeepPlugins and a facts file that is not there are refused' ($said12[0] -match '^1 .*goes with -KeepFacts' -and $said12[1] -match '^1 .*does not go with -KeepPlugins' -and $said12[2] -match '^1 .*There is no facts file' -and -not (Test-Path -LiteralPath (P 'refused'))) ($said12 -join ' | ')
+
+        # A mod rule is the collection's, not a mod's, so the kept facts hold
+        # none, and the run's own rules decide which copy is kept.
+        $colFlip = Write-Col 'colflip' '901' @((Entry '901' 'Alpha'), $beta, $two, $delta, $robes) -AlphaLast
+        $flip = Lay $colFlip 'flip' @('-KeepFacts', '-FactsFrom', $kept)
+        $flipFull = Lay $colFlip 'flipfull' @('-KeepFacts')
+        $rulesOf = { param($d) (@(([IO.File]::ReadAllText((Join-Path $d 'layout.json')) | ConvertFrom-Json).modRules | ForEach-Object { [string]$_.fileId + '>' + (@($_.after) -join ',') }) -join ' ') }
+        $sharedIs = { param($d, $n) @([IO.File]::ReadAllLines((Join-Path $d 'files.txt')) | Where-Object { $_.StartsWith((Sha (P "src/$n/textures/shared.dds")) + "`t") -and $_.EndsWith("`tData\textures\shared.dds") }).Count -eq 1 }
+        Yes 'R15 layout.json has the mod rules the files were deployed by, from kept facts as from a full download' ((& $rulesOf $few.Dir) -eq '904>902' -and (& $rulesOf $full.Dir) -eq '904>902') ((& $rulesOf $few.Dir) + ' / ' + (& $rulesOf $full.Dir))
+        Yes 'R16 a mod rule turned round downloads nothing, keeps the other copy, and writes the full download''s files' ($flip.Code -eq 0 -and $flip.Got -eq '' -and (& $rulesOf $flip.Dir) -eq '901>904' -and (& $sharedIs $first.Dir 'Gamma/common') -and (& $sharedIs $flip.Dir 'Alpha/Data') -and $flipFull.Got -eq $first.Got -and (Parts $flipFull.Dir $flip.Dir) -eq '') ($flip.Got + ' ' + (Parts $flipFull.Dir $flip.Dir) + "`n" + $flip.Out)
 
         $factsText = [IO.File]::ReadAllText((Join-Path $full.Dir 'facts.json')) + [IO.File]::ReadAllText((Join-Path $p1.Dir 'facts.json'))
         $holds = @(@('secret text', 'second alpha', 'gamma t', 'robe texture', 'not listed', 'http', $KEY) | Where-Object { $factsText.Contains($_) })

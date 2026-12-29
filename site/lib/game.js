@@ -15,7 +15,6 @@ const fs     = require('fs');
 const path   = require('path');
 const { ROOT } = require('./base');
 const { cfg } = require('./config');
-const { feedFile } = require('./feed');
 
 /*
   Whether the game server is up, and how many people are in it.
@@ -112,33 +111,31 @@ function worldFull(online) {
   The most the world holds, for the home page and /api/public, when the
   server has not said (#481). Patrick, 29 Sep: "I still want it to say N of
   25 anyway"; 12 Oct, it is every seat, the staff seats too, "of 30".
-  records\most-online.json is the one place the number lives: read here
-  when the site runs from the repository (main's people and staffSeats), and
-  otherwise the main feed's maxOnline, which Publish-Update.ps1 writes from
-  that same file as the same seats and which the site on the VPS already
-  serves. The server's own max still wins.
+  Read records\most-online.json from the checkout, or the same record that
+  App-Part.ps1 packs with the site (#7877). The server's own max still wins.
+  A damaged record leaves the count unknown. Never use a retired feed or
+  the Dev or voice limits to fill it in.
 */
-const MOST_ONLINE_RECORD = path.join(ROOT, '..', 'records', 'most-online.json');
-let mostOnlineSeen = { file: '', mtime: -1, size: -1, v: 0 };
+const MOST_ONLINE_RECORDS = [
+  path.join(ROOT, '..', 'records', 'most-online.json'),
+  path.join(ROOT, 'data', 'site', 'most-online.json')
+];
 function mostOnlineFallback() {
-  for (const file of [MOST_ONLINE_RECORD, feedFile('feed')]) {
-    if (!file) continue;
-    let st;
-    try { st = fs.statSync(file); } catch (e) { continue; }
-    if (mostOnlineSeen.file === file && mostOnlineSeen.mtime === st.mtimeMs && mostOnlineSeen.size === st.size) {
-      if (mostOnlineSeen.v > 0) return mostOnlineSeen.v;
-      continue;
+  for (const file of MOST_ONLINE_RECORDS) {
+    // This record is small. Read it directly so a release cannot replace
+    // the file between a separate metadata check and the read.
+    let contents;
+    try { contents = fs.readFileSync(file, 'utf8'); }
+    catch (e) {
+      if (e.code === 'ENOENT') continue;
+      return 0;
     }
-    let v = 0;
     try {
-      const doc = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')) || {};
-      const n = file === MOST_ONLINE_RECORD
-        ? Number(doc.people) + (Number(doc.staffSeats) > 0 ? Number(doc.staffSeats) : 0)
-        : Number(doc.maxOnline);
-      if (n > 0 && Math.floor(n) === n) v = n;
-    } catch (e) { v = 0; }
-    mostOnlineSeen = { file, mtime: st.mtimeMs, size: st.size, v };
-    if (v > 0) return v;
+      const { version = 1, people, staffSeats = 0 } = JSON.parse(contents.replace(/^\uFEFF/, ''));
+      // MaxOnline.ps1 applies the engine limit to all seats together.
+      return version === 1 && Number.isInteger(people) && people > 0 &&
+        Number.isInteger(staffSeats) && staffSeats >= 0 && people + staffSeats <= 1000 ? people + staffSeats : 0;
+    } catch (e) { return 0; }
   }
   return 0;
 }

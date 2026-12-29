@@ -726,6 +726,14 @@
     var whatB = describe(t.offerB, t.goldB);
     tlog(nameOf(t.a), 'and', nameOf(t.b), 'traded:', whatA, 'for', whatB);
     ledger('trade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
+    // A one-of-a-kind thing changed hands: a faction's relic may be back with it (dungeon-loot.ts, traded).
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.traded) {
+      try {
+        loot.traded(t.a, t.b, t.offerA.map(function (row) { return row.id; }));
+        loot.traded(t.b, t.a, t.offerB.map(function (row) { return row.id; }));
+      } catch (e) { tlog('the one-of-a-kind things in this trade could not be followed:', String((e && e.message) || e)); }
+    }
     recordReceipts(t);
     close(t, '', true);
     return '';
