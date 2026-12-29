@@ -298,10 +298,12 @@ public sealed partial class AgentTests
     public async Task ADeployByTagWhoseStoreIsGoneStopsBeforeAnythingIsTouched()
     {
         var (a, gh, s, _, store, _) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
         var before = s.Read("server-settings.json");
         Directory.Delete(Path.Combine(store, "7essxf-8"), true);
         BotRelease(gh, "build-24", "// older gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
         var outc = await a.DeployTag("dev", "build-24", default);
+        Assert.Empty(gate.Asked);
         Assert.Equal("failure", outc.State);
         Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", outc.Summary);
         Assert.Equal(OldEyes, PluginOf(s, Eyes));
@@ -460,7 +462,7 @@ public sealed partial class AgentTests
         if (how == "no-catalogue") File.Delete(part);
         if (how == "script-hash") File.WriteAllBytes(part, new byte[pack.Length]);
         if (how == "index") File.WriteAllText(Path.Combine(store, "7essxf-8", "store.json"), "{");
-        gate.Answers[RepairLine] = ReusedStore();
+        gate.Answers[RepairLine] = new GateRun(0, [ReusedStore().Lines[0], $"BUILT {KeyA}", $"FROM {Commit}"]);
         gate.During = () => PutStorePart(store, pack);
         var id = Trial(gh, "build-28", "// new gamemode\n", tables: how == "no-catalogue" ? null : new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
         await a.PassTrial(default);
@@ -471,6 +473,9 @@ public sealed partial class AgentTests
 
     [Theory]
     [InlineData("wrong-checkout")]
+    [InlineData("wrong-key")]
+    [InlineData("wrong-build")]
+    [InlineData("silent")]
     [InlineData("wrong-plugin")]
     [InlineData("wrong-script")]
     [InlineData("no-answer")]
@@ -485,6 +490,9 @@ public sealed partial class AgentTests
         gate.Answers[RepairLine] = how switch
         {
             "wrong-checkout" => ReusedStore(BuiltFrom),
+            "wrong-key" => new GateRun(0, [ReusedStore().Lines[0], $"REUSED {KeyB}", $"FROM {BuiltFrom}"]),
+            "wrong-build" => new GateRun(0, [ReusedStore().Lines[0], $"BUILT {KeyA}", $"FROM {BuiltFrom}"]),
+            "silent" => new GateRun(0, []),
             "no-answer" => new GateRun(0, [], Taken: false),
             "cut-short" => ReusedStore() with { Ended = false },
             "failed" => new GateRun(1, ["STOP. private diagnostic"]),
@@ -507,16 +515,20 @@ public sealed partial class AgentTests
     }
 
     [Fact]
-    public async Task ADeployByTagNeverCallsBackIntoTheGateForMissingInputs()
+    public async Task ADevDraftCancelledDuringTheRepairIsAnsweredOnRestartWithoutReplayingTheGate()
     {
         var (a, gh, s, _, store, seen) = MakeStale();
         var gate = WithStoreBuilder(a, gh);
+        using var stop = new CancellationTokenSource();
         File.Delete(Path.Combine(store, "7essxf-8", Eyes));
-        BotRelease(gh, "build-30", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
-        var result = await a.DeployTag("dev", "build-30", default);
-        Assert.Equal("failure", result.State);
-        Assert.Contains($"changes {Eyes}", result.Summary);
-        Assert.Empty(gate.Asked);
+        gate.Answers[RepairLine] = ReusedStore();
+        gate.During = stop.Cancel;
+        var id = Trial(gh, "build-30", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.PassTrial(stop.Token));
+        await a.Start(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
         Assert.Null(seen());
         Assert.Equal(OldEyes, PluginOf(s, Eyes));
     }

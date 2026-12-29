@@ -198,6 +198,20 @@ try {
     [IO.File]::WriteAllBytes($s5.Scripts, [byte[]](4, 4))
     $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
     Yes 'a store whose script part is no longer its bytes is fetched again' ($count.n -eq 6 -and (Sha $s5.Scripts) -eq (Sha-Bytes $partBytes))
+
+    # A Dev trial checks both records of the pack. Its one repair request
+    # must replace a wrong index even if the archive still has the right hash.
+    $old = [IO.File]::ReadAllText($sjp) | ConvertFrom-Json
+    $old.revision = 5
+    [IO.File]::WriteAllText($sjp, ($old | ConvertTo-Json -Depth 5), $utf8)
+    $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -CheckIdentity -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
+    $old = [IO.File]::ReadAllText($sjp) | ConvertFrom-Json
+    Yes 'Dev replaces a store indexed for another revision' ($count.n -eq 7 -and $old.revision -eq 6)
+    $old.collection = 'other'
+    [IO.File]::WriteAllText($sjp, ($old | ConvertTo-Json -Depth 5), $utf8)
+    $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -CheckIdentity -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
+    $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -CheckIdentity -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
+    Yes 'Dev replaces a store indexed for another collection and reuses the repair' ($count.n -eq 8 -and ([IO.File]::ReadAllText($sjp) | ConvertFrom-Json).collection -eq '7essxf')
     $count.n = 2
 
     $record7 = Join-Path $tmp 'collection-plugins-7.json'
