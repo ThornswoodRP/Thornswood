@@ -819,36 +819,41 @@ and is not paid again here.
 
 ## Puzzles
 
-The claw doors and the pillar puzzles are run by the server (#8106), in
-the rooms Skyrim made and in every tier copy of them. Skyrim runs them
-with game scripts, which this server does not run, so before this each
-ring or pillar turned on the presser's own screen only, and no gate or
-claw door ever opened for anybody.
+Skyrim's own scripts run on the server and work its puzzles, in the rooms
+Skyrim made and in every tier copy of them (#8106, #9022). Each piece moves
+for everybody in the room, and stands the same for anybody who comes in
+later.
 
-- A ring of a claw door, or a puzzle pillar, turns one place each
-  press, for everybody in the room, and for anybody who comes in later.
+- A ring of a claw door, or a puzzle pillar, turns one place each press.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing and sets off the traps the room ties to it, as Skyrim does: in
-  Bleak Falls Barrow, the four dart traps in the walls (#8493).
+  nothing and sets off the traps the room ties to it: in Bleak Falls
+  Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving. Tried with the claw and the rings wrong, it sets off the
-  traps the room ties to it, if it has any. Without the claw it only
-  says so.
-- An open gate or door stays open, and its rings and pillars stop
-  turning. After a server restart every puzzle is shut again, as Skyrim
-  set it.
+  carving. Tried with the rings wrong, it sets off the traps the room
+  ties to it, if it has any. Without the claw it only says so.
+- The levers, chains, plates and pull bars of every other room work as
+  in Skyrim: Folgunthur's (#8994), the far gate in Ysgramor's Tomb
+  (#8631), the way out of Geirmund's Hall (#8607), and Harmugstahl's four
+  levers with the gate behind them (#8609).
+- A gate that Skyrim places open stands open, and a bridge it places
+  raised is raised until its lever is pulled (#8778).
 
-The server sets a trap off for everybody in the room, the way the
-game's own lever script does. What the trap then does is the trap's own
-game script, so the darts and flames fly once the game's scripts run on
-the server (#8193) and the engine has every call those scripts make.
+**A solved puzzle stays solved until its dungeon rests.** An open gate stays
+open and a turned pillar stays turned, after a server restart too. When the
+dungeon is active again, everything a script moved in its rooms is put back
+as Skyrim places it, so the next group finds the puzzles unsolved (#8994).
+The dungeon's own quest starts over with them (#10116): in Yngol Barrow the
+lights lead the way again. Which quest belongs to which rooms is in
+game/data/dungeon-quests.json.
+The gate out of Yngol's chamber opens as Yngol falls. In Skyrim taking the
+helmet beside Yngol opens it, and nothing lies loose here to take (#3077).
+It is never done while somebody is inside: it waits until they are out.
+Skyrim does the same when it resets a place.
 
-Where each piece starts, where it is right, which rings a keyhole asks
-and which claw it wants are read from the game's own records, so every
-claw door (17) and pillar puzzle (4) in the base game and its add-ons
-runs the same way.
+A script that Skyrim takes off one lever, gate or trap does not run on it
+(#8771). Those are the ones the room's own script works instead.
 
 A claw lies where Skyrim puts it, and each character can take it once
 (#8492): iron in Valthume, ebony in Korvanjund, ruby in Dead Men's
@@ -861,12 +866,7 @@ a guild trader gives it ([Quests](quests.md)).
 Three of them lie on a pressure pedestal, and taking the claw sets it
 off, as in Skyrim. In Valthume four flamethrowers fire. In Dead Men's
 Respite and Forelhost the gate further on opens for everybody and stays
-open, after a server restart too.
-
-Some single levers open a hidden way the same way, run by the server for
-everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
-the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
-between the boss and the entrance, opens that wall, and it stays open.
+open until the dungeon rests, after a server restart too.
 
 Some gates in Skyrim open only when a quest says so, and no quest of
 Skyrim's runs here. Those stand open for good (#9953): the door behind the
@@ -889,31 +889,6 @@ somebody does, the plate sinks and the gate opens for everybody. Once the
 plate is clear again the gate shuts. After a restart the gate is shut until
 somebody steps on the plate.
 
-Folgunthur's puzzles are run by Skyrim's own scripts on the server (#8994,
-#9022): its claw keyholes, the bridge pedestal, the pillar room, the
-catacomb levers, the shaft's pull bars and the rotating doors. Each moves
-for everybody, as Skyrim has it. A keyhole needs the Ivory Dragon Claw
-in the pack, and the claw stays there. After a server restart Folgunthur
-stands as Skyrim places it again.
-
-A gate that Skyrim places open stands open (#8778). In Skyrim, a game
-script stands each gate in its start pose as the room loads, and that
-script never ran here, so these gates stood shut. Among them are gates
-of poles in Saarthal, Mzinchaleft and Japhet's Folly. The first time
-anybody comes near such a gate, the server stands it open for everybody.
-Bridges that Skyrim places raised stay lowered and walkable until their
-levers are run. A gate that one of the puzzles above moves keeps the
-puzzle's state.
-
-Harmugstahl's four levers (#8609) are run by the server too. Each lever
-flips a set of the four gate poles in front of them, as Skyrim's script
-does: the first flips poles one and two, the second one to three, the
-third two to four, and the fourth three and four. With all four open, the
-gate of twelve poles behind them sinks and the invisible wall in front of
-it goes, for everybody. Skyrim keeps that puzzle on a marker the server
-does not load, so before this nothing could take the wall away. Solved, it
-stays solved, across restarts too.
-
 ## Traps
 
 In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
@@ -925,23 +900,15 @@ dungeon opens again. The dungeon rewards file keeps which went off, under
 entries.runes.
 The original rooms keep Skyrim's own traps.
 
-A trap that is used up comes back by itself after some minutes (#8918). An oil
-pool burns down and goes out, and a hanging oil lamp an arrow brings down is
-gone. The server keeps them that way for everybody (#8582), so without this
-the first group through Bleak Falls Barrow would use its traps up for
-everybody after them, for good.
+A trap that is used up is whole again when the dungeon opens again, with
+its puzzles, chests and enemies (#8918). An oil pool burns down and goes
+out, and a hanging oil lamp an arrow brings down is gone. The server keeps
+them that way for everybody (#8582) while the dungeon is open, after a
+restart too. The same goes for anything else the game breaks, such as a web
+somebody cut.
 
-The time starts when the trap is set off: 30 minutes in tier 1, 45 in tier
-2, 60 in tier 3, 90 in tier 4 and 120 in tier 5, and tier 1's in a room with
-no tier. It is the one thing in a dungeon with minutes of its own, because
-the engine mends a broken thing by time and not yet as its dungeon opens.
-Then the pool or the lamp is whole again where Skyrim placed it, everybody
-near sees it come back, and its game script is told it was reset, as Skyrim
-tells it when a room resets. A restart does not shorten or lengthen the
-time: it is saved with it.
-
-Anything else the game breaks the same way comes back the same way, such as
-a web somebody cut.
+In a room that is no dungeon, a broken thing comes back 30 minutes after it
+broke. A worked-out ore vein keeps its ore's own time everywhere.
 
 ## Werewolves
 

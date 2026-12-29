@@ -256,7 +256,7 @@ if (lastMade.buf) {
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
   const extra = (last.questSatchels || []).length +
     Number(!!last.harmugstahlChestLight) + Number(!!last.folgunthurIvoryClaw) + Number(!!last.ysgramorGateOff) +
-    Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length +
+    (last.dwemerWreckage?.wreckage || []).length +
     // The scenery sacks given their container (#9500).
     (last.scenerySacks?.opened || []).length;
   yes('B3 Last changes only the recorded placements',

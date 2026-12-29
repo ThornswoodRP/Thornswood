@@ -39,6 +39,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const standInEngine = require('./stand-in-engine');
+const { papyrusSends } = require('../scripts/dev/PapyrusEventList');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -282,22 +283,6 @@ function braceBody(text, open) {
   return null;
 }
 
-// The first argument of a call, from just after its opening parenthesis to
-// the first comma or closing parenthesis at the same depth.
-function firstArg(text, start) {
-  let depth = 0;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      i++;
-      while (i < text.length && text[i] !== '"') { if (text[i] === '\\') { i++; } i++; }
-    } else if (c === '(') { depth++; }
-    else if (c === ')') { if (depth === 0) { return text.slice(start, i).trim(); } depth--; }
-    else if (c === ',' && depth === 0) { return text.slice(start, i).trim(); }
-  }
-  return null;
-}
-
 function walk(dir, out) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach(function (d) {
     const p = path.join(dir, d.name);
@@ -363,29 +348,19 @@ if (getNames === null) {
 }
 
 // Every name a Papyrus event can be sent under, read off every call in the
-// server's C++. A call written X::SendPapyrusEvent( is a definition or a
-// forward and carries no name of its own; BeforeSendPapyrusEvent is a hook.
-// The one call allowed a name it does not spell out is the hand-off to the
-// Papyrus scripts in PapyrusEventEvent.cpp, WorldState::SendPapyrusEvent,
-// which takes the form first and the name second.
+// server's C++ the way the event list's own reader does (PapyrusEventList.js,
+// papyrusSends, says how a name is read). A call written
+// X::SendPapyrusEvent( is a definition or a forward and carries no name of
+// its own; BeforeSendPapyrusEvent is a hook.
 const cppDir = path.join(FORK, 'skymp5-server', 'cpp');
 let sends = null;
 try {
   sends = { names: [], unread: [] };
   walk(cppDir, []).forEach(function (file) {
     if (!/\.cpp$/.test(file)) { return; }
-    const body = stripComments(fs.readFileSync(file, 'utf8'));
-    const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
-    let m;
-    while ((m = re.exec(body)) !== null) {
-      const arg = firstArg(body, m.index + m[0].length);
-      const names = (arg || '').match(/"([A-Za-z]+)"/g) || [];
-      if (names.length) {
-        names.forEach(function (s) { sends.names.push(s.replace(/"/g, '')); });
-      } else if (!(path.basename(file) === 'PapyrusEventEvent.cpp' && arg === 'form')) {
-        sends.unread.push(path.basename(file) + ' ' + arg);
-      }
-    }
+    const read = papyrusSends(stripComments(fs.readFileSync(file, 'utf8')), path.basename(file));
+    read.names.forEach(function (n) { sends.names.push(n); });
+    read.unread.forEach(function (n) { sends.unread.push(n); });
   });
   sends.names = sends.names.filter(function (n, i, a) { return a.indexOf(n) === i; }).sort();
 } catch (e) {

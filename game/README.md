@@ -117,6 +117,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | Table | Written by |
 |---|---|
 | `data.json` | by hand |
+| `dungeon-quests.json` | `scripts\dev\Measure-DungeonQuests.py --data <Data> --out game\data\dungeon-quests.json` |
 | `dungeon-tiers.json` | by hand (the ways in measured from the masters, which the content build checks) |
 | `dungeon-people.json` | by hand |
 | `dungeon-camps.json` | the camps by hand, their enemies' spots by `scripts\dev\Place-CampEnemies.py`, run by hand with the five masters |
