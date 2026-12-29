@@ -66,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`d727b599`](https://github.com/ThornswoodRP/skymp/tree/d727b599f4ca53ac3f3763f5fb2975fa47ff581c).
+[`5071e8fc`](https://github.com/ThornswoodRP/skymp/tree/5071e8fc50e564797826ae26e2b0c6cfd0b912b8).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...d727b599)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...5071e8fc)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -192,7 +192,7 @@ Avalonia draws through on Windows, under the BSD licence; MicroCom, by
 Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
-on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
+on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `70751fcf`,
 [Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `f82550b9` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits

@@ -12,11 +12,7 @@
 //   - neither piece, nor its state, counters or log lines, is in the plugin
 //   - nothing in game\plugins switches a control on or off, and AI driven is
 //     only touched by ownTheCharacter (which #2606 takes out for #2387)
-//   - the five second input line still reads all eight flags itself, names
-//     the ones that are off, and names what the server holds off on purpose
-//     (sp.storage.thornswoodControlsHeld, #2618) on its own as held
-//   - #2618's skip lines and enableAllBut went with the two pieces; the held
-//     record and heldOff stay
+//   - #2618's skip lines and enableAllBut went with the two pieces
 //
 // Run it against the plugin before the change with FRONT=<that file>: the
 // removal cases fail there.
@@ -91,81 +87,9 @@ const aiOutsideOwn = (body.match(/\bsetPlayerAIDriven\s*\(/g) || []).length -
 yes('setPlayerAIDriven is called nowhere in the front plugin but ownTheCharacter (got ' +
     aiOutsideOwn + ' outside it; files: ' + (aiDriven.join(', ') || 'none') + ')', aiOutsideOwn === 0);
 
-// ----------------------------------------------- the held record stays (#2618)
-yes('heldOff still reads sp.storage.thornswoodControlsHeld',
-    /function heldOff\(\) \{[\s\S]*?sp\.storage\.thornswoodControlsHeld/.test(body));
 yes('enableAllBut is gone with the two pieces that called it', !/\benableAllBut\b/.test(body));
 yes('no held-control filter is left over from the watchdog',
     !/readControls\(\)\.filter/.test(body) && !/enableAllBut\(held/.test(body));
-
-// --------------------------------------------- the input line keeps the reading
-const CONTROL_NAMES = ['movement', 'fighting', 'camera', 'looking', 'sneaking', 'menus', 'activate', 'journal'];
-const tableAt = front.indexOf('  const CONTROLS = [');
-const table = tableAt < 0 ? '' : front.slice(tableAt, front.indexOf('];', tableAt));
-yes('the CONTROLS table still names all eight flags',
-    CONTROL_NAMES.every(function (n) { return table.indexOf("['" + n + "'") >= 0; }));
-const pc = (function () {
-  const a = front.indexOf('  function pulseControls() {');
-  if (a < 0) { return null; }
-  const b = front.indexOf('\n  }\n', a);
-  return b < 0 ? null : front.slice(tableAt, b + 4);
-})();
-yes('pulseControls is in the plugin, after the CONTROLS table', !!pc && tableAt >= 0);
-
-const pulseAt = front.indexOf("  sp.on('update', guard('pulse', () => {");
-const pulseEnd = pulseAt < 0 ? -1 : front.indexOf('\n  }));\n', pulseAt);
-const pulse = (pulseAt >= 0 && pulseEnd >= 0) ? front.slice(pulseAt, pulseEnd) : '';
-yes('the pulse reads the controls itself, through pulseControls',
-    /const controls = pulseControls\(\);/.test(pulse));
-yes("and still writes them into the input line",
-    /say\('input: ' \+ keysSeen \+ ' keys in 5s, browser focus ' \+ focused \+\s*', menu ' \+ menu \+ names \+ controls \+ where\);/.test(pulse));
-yes('the keys handler still counts keysSeen for that line',
-    /guard\('keys', \(e\) => \{\n {4}keysSeen\+\+;/.test(front));
-
-if (pc) {
-  function run(offNames, extra, storage) {
-    const reads = { n: 0, other: 0 };
-    const map = {
-      movement: 'isMovementControlsEnabled', fighting: 'isFightingControlsEnabled',
-      camera: 'isCamSwitchControlsEnabled', looking: 'isLookingControlsEnabled',
-      sneaking: 'isSneakingControlsEnabled', menus: 'isMenuControlsEnabled',
-      activate: 'isActivateControlsEnabled', journal: 'isJournalControlsEnabled'
-    };
-    const Game = {
-      getPlayer: function () { reads.other++; return null; },
-      enablePlayerControls: function () { reads.other++; },
-      disablePlayerControls: function () { reads.other++; },
-      setPlayerAIDriven: function () { reads.other++; }
-    };
-    Object.keys(map).forEach(function (n) {
-      Game[map[n]] = function () { reads.n++; return offNames.indexOf(n) < 0; };
-    });
-    if (extra) { extra(Game); }
-    const fn = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + pc + '\nreturn pulseControls;');
-    const line = fn({ Game: Game, storage: storage || {} }, { now: function () { return 1000; } })();
-    return { line: line, reads: reads };
-  }
-  const on = run([]);
-  yes('all on: ", controls on" (' + on.line + ')', on.line === ', controls on');
-  yes('one line asks each flag once and nothing else (' + on.reads.n + ' flags, ' + on.reads.other + ' other)',
-      on.reads.n === 8 && on.reads.other === 0);
-  const off = run(['movement', 'camera', 'journal']);
-  yes('three off are named in table order (' + off.line + ')',
-      off.line === ', controls off [movement, camera, journal]');
-  yes('and nothing is switched back on', off.reads.other === 0);
-  const gone = run([], function (G) { delete G.isJournalControlsEnabled; });
-  yes('a build without one of the natives still reads the rest (' + gone.line + ')',
-      gone.line === ', controls on' && gone.reads.n === 7);
-  const cuffed = run(['fighting'], null, { thornswoodControlsHeld: { fighting: 'cuffed' } });
-  yes('cuffed: fighting is named held, not off (' + cuffed.line + ')', cuffed.line === ', controls on, held [fighting]');
-  yes('and it is not switched back on', cuffed.reads.other === 0);
-  const both = run(['fighting', 'looking'], null, { thornswoodControlsHeld: { fighting: 'cuffed' } });
-  yes('cuffed with looking off too: both named, apart (' + both.line + ')', both.line === ', controls off [looking], held [fighting]');
-  const freed = run([], null, { thornswoodControlsHeld: { fighting: undefined } });
-  yes('freed (the record cleared): nothing held (' + freed.line + ')', freed.line === ', controls on');
-  const threw = run([], function (G) { G.isLookingControlsEnabled = function () { throw new Error('no'); }; });
-  yes('a native that throws does not take the line down (' + threw.line + ')', threw.line === ', controls on');
-}
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail === 0 ? 0 : 1;

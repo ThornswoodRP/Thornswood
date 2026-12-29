@@ -57,6 +57,9 @@
     eat       MpActor::OnEquip: an ALCH or INGR record in the pack fires
               onEatItem, which alone may set eatItemScale (EatItemScaleBinding);
               then one leaves the pack whatever the handler answered.
+    poison    ActionListener::OnPoisonWeapon: a poison in the pack put on the
+              weapon in hand. The bottle leaves the pack, the poison goes on
+              the weapon, then onWeaponPoisoned, whose answer changes nothing.
     read      MpActor::OnEquip of a book in the pack: onReadBook, then, unless
               it answered false, a spell tome teaches its spell and is spent
               (ReadBookEvent::OnFireSuccess).
@@ -1079,8 +1082,23 @@ function world(opts) {
       actorRow(id).serverControlled = on;
     },
     setNpcDifficultyTier: function (id, tier) {
-      if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
+      if (!Number.isInteger(tier) || tier < 0 || tier > 5) { throw new Error('tier must be an integer from 0 to 5'); }
       actorRow(id).difficultyTier = tier;
+    },
+    // MpActor::SetNpcCombatStats: a server owned NPC's only, null for its own.
+    setNpcCombatStats: function (id, json) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.profileId >= 0) { throw new Error('Combat stats require a server owned NPC'); }
+      const stats = json === null || json === undefined ? null : JSON.parse(json);
+      for (const k of ['healthMultiplier', 'damageMultiplier']) {
+        if (stats && stats[k] !== undefined && !(stats[k] >= 0.1 && stats[k] <= 100)) { throw new Error(k + ' must be 0.1 to 100'); }
+      }
+      row.npcCombatStats = stats;
+    },
+    // MpActor::SetRisen (Thornswood #10494).
+    setRisen: function (id, on) {
+      if (typeof on !== 'boolean') { throw new Error('risen must be boolean'); }
+      actorRow(id).risen = on;
     },
     // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
     // above its walk the games are sent a run.
@@ -1346,9 +1364,14 @@ function world(opts) {
         }
         // MpObjectReference::SetDisplayName keeps the name on the change form, and every listener is told.
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
+        // MpObjectReference::GetLockLevel and SetLockLevel: one level for both halves of a load door.
+        case 'GetLockLevel': return Number(row.lockLevel) || 0;
+        case 'SetLockLevel': row.lockLevel = Number(args[0]); if (row.teleport && store.has(row.teleport.door >>> 0)) { store.get(row.teleport.door >>> 0).lockLevel = row.lockLevel; } return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;
+        // PapyrusObjectReference::Activate presses it for that actor, through onActivate again.
+        case 'Activate': w.activate(id, selfId(args[0])); return undefined;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];
@@ -1446,8 +1469,10 @@ function world(opts) {
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
-    function request(o, cb) {
+    // request(options, cb), and request(url, options, cb), whose options say the method.
+    function request(o, cb, last) {
       if (typeof o === 'string') { o = new URL(o); }
+      if (typeof last === 'function') { o = { hostname: o.hostname, path: o.pathname + o.search, method: (cb || {}).method }; cb = last; }
       let failed = null;
       const r = {
         on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
@@ -1802,6 +1827,11 @@ function world(opts) {
     const pid = store.get(actorId >>> 0).profileId;
     return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
   };
+  /* The last thing somebody of a world event said that they heard (POST /speak): { name, lines, actor }, or null. */
+  w.spokenTo = function (actorId) {
+    const pid = store.get(actorId >>> 0).profileId;
+    return w.toVoice.filter(function (s) { return s.path === '/speak' && s.body.to.indexOf(pid) >= 0; }).map(function (s) { return s.body; }).pop() || null;
+  };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 
   /*
@@ -2009,6 +2039,22 @@ function world(opts) {
     const named = plain || ea.find(function (e) { return e.baseId === baseId && e.count > 0; });
     const taken = moveItems(actorId, 0, baseId, 1, named.name);
     return { sent: true, allowed: allowed, scale: scale, taken: taken };
+  };
+  /*
+    A poison put on the weapon in hand (ActionListener::OnPoisonWeapon,
+    #10529): the bottle has to be in the pack and the weapon worn with no
+    poison on it. One bottle leaves the pack, the poison is on the weapon, and
+    onWeaponPoisoned says so afterwards.
+  */
+  w.poison = function (actorId, poisonId, weaponId) {
+    actorId = actorId >>> 0; poisonId = poisonId >>> 0; weaponId = weaponId >>> 0;
+    if (w.count(actorId, poisonId) < 1) { return { sent: false, why: 'not in the pack' }; }
+    const blade = store.get(actorId).inventory.entries.find(function (e) { return e.baseId === weaponId && (e.worn || e.wornLeft) && !e.poisonId; });
+    if (!blade) { return { sent: false, why: 'no such weapon in hand without a poison' }; }
+    moveItems(actorId, 0, poisonId, 1, '');
+    blade.poisonId = poisonId; blade.poisonCount = 1;
+    fire('onWeaponPoisoned', [actorId, poisonId, weaponId]);
+    return { sent: true };
   };
   /*
     A book read (MpActor::OnEquip, ReadBook): only one in the pack is read.

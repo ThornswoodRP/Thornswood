@@ -318,8 +318,6 @@
     if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(actorId, 'You take the cuffs off.');
-    tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
     clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
   }
@@ -758,7 +756,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   not read.
     onSpellHealed A spell gave health back to somebody other than its caster
                   (fork SpellHealedEvent, #10541): (target, caster, spell,
-                  health given back). It cannot refuse; nothing here hears it.
+                  health given back). It cannot refuse; mp.onSpellHealed in
+                  the magic for others block counts it as a mage's work.
     onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
                   rallies somebody (fork SpellHoldEvent, #10534): (target,
                   who caused it, which of the five, seconds, the spell,
@@ -786,6 +785,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   in the injury and disease block hears it for a potion of
                   cure disease (#1383) and never refuses, and hands every
                   swallow to the needs block (eaten, #3136).
+    onWeaponPoisoned
+                  A poison from the pack put on the weapon in hand: (person,
+                  the bottle's id, the weapon's id). The engine has taken the
+                  bottle and the poison is on the blade, so a false refuses
+                  nothing. mp.onWeaponPoisoned in the injury and disease block
+                  hears it for thirst and for a quest's step (#10529).
     onSpellCast   A cast the engine has checked (the sender's own actor or one
                   it hosts, alive, with the spell equipped), before it goes
                   out to anybody near, and not the message that interrupts a

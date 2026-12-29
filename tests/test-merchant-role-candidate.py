@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('role_candidate', ROOT / 'scripts/dev/Check-MerchantRoleCandidate.py')
 candidate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(candidate)
+# The load order every build made here is of, and the builder's own reading
+# of it: the check hands the tables the plugins their build had (#10822).
+ORDER = [{'name': 'Skyrim.esm'}]
+builder = importlib.util.spec_from_file_location('candidate_roles_10822', ROOT / candidate.BUILDER)
+builder_module = importlib.util.module_from_spec(builder)
+builder.loader.exec_module(builder_module)
+active_of = builder_module.active_of
 
 
 class CandidateTrustTests(unittest.TestCase):
@@ -134,7 +141,7 @@ class CandidateTrustTests(unittest.TestCase):
         """A laid build with one tracked input (cut.json) that HEAD may change."""
         root = Path(folder)
         laid = {'cut.json': json.dumps(laid_cut).encode(), 'other.json': b'{"kept":true}',
-                candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                candidate.CATALOGUE: json.dumps({'loadOrder': ORDER, 'records': {'r': 1}}).encode()}
         for rel, data in laid.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_bytes(data)
@@ -155,26 +162,26 @@ class CandidateTrustTests(unittest.TestCase):
             root, manifest, git = self.pr_world(folder, {'cut': ['gold']}, {'cut': []})
             seen = []
 
-            def derive(cut, other, records):
-                seen.append((cut, other, records))
+            def derive(cut, other, records, *, active):
+                seen.append((cut, other, records, active))
                 if 'gold' in cut['cut']:
                     raise ValueError('An excluded item enters a public source: gold')
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=derive)
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=derive, active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 with self.assertRaisesRegex(ValueError, 'This change to cut.json breaks the merchant role tables.*gold'):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
-            self.assertEqual(seen, [({'cut': ['gold']}, {'kept': True}, {'r': 1})])
+            self.assertEqual(seen, [({'cut': ['gold']}, {'kept': True}, {'r': 1}, {'skyrim.esm'})])
 
     def test_pr_sources_pass_a_change_that_derives_and_skip_an_unchanged_one(self):
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), ['cut.json'])
             roles.derive.assert_called_once()
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': []}, {'cut': []})
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), [])
             roles.derive.assert_not_called()
@@ -183,7 +190,7 @@ class CandidateTrustTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
             (root / 'other.json').write_bytes(b'{"kept":false}')
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 with self.assertRaisesRegex(ValueError, 'does not match its digest'):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
@@ -208,7 +215,7 @@ class CandidateTrustTests(unittest.TestCase):
                     ores['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [1, 2]]}}
                 laid = {rel: json.dumps(value).encode() for rel, value in
                         zip(roles.INPUTS, (recipes, harvests, hunts, items, cuts, ores))}
-                laid[candidate.CATALOGUE] = json.dumps({'records': records}).encode()
+                laid[candidate.CATALOGUE] = json.dumps({'loadOrder': ORDER, 'records': records}).encode()
                 for rel, raw in laid.items():
                     (root / rel).parent.mkdir(parents=True, exist_ok=True)
                     (root / rel).write_bytes(raw)
@@ -242,7 +249,7 @@ class CandidateTrustTests(unittest.TestCase):
             root = Path(folder)
             laid = {'game/data/cut-items.json': json.dumps(laid_cut).encode(),
                     'game/data/recipes.json': json.dumps(laid_recipes).encode(),
-                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                    candidate.CATALOGUE: json.dumps({'loadOrder': ORDER, 'records': {'r': 1}}).encode()}
             for rel, data in laid.items():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
@@ -256,7 +263,8 @@ class CandidateTrustTests(unittest.TestCase):
                 raise AssertionError('unexpected git call ' + repr(args))
             seen = []
             roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut-items.json'),
-                                    derive=lambda recipes, cuts, records: seen.append(recipes))
+                                    active_of=active_of,
+                                    derive=lambda recipes, cuts, records, *, active: seen.append(recipes))
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 candidate.pr_sources(roles, manifest, 'a' * 40)
         self.assertEqual(seen, [{'recipes': {'a:X.esp': {'owner': 'Smith', 'book': 'cut'},

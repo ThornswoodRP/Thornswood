@@ -75,7 +75,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach', 'lettersCarried',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'moveBoard', 'command',
                'haulTenth', 'haulText',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
                'profileOf', 'onlineActorOf'];
@@ -89,7 +89,6 @@ const holds = slice(prop, '  var LEDGER_HOLDS = [', '];');
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
 const PACK_FIRST = require('./fixtures/pack-first');
-const reads = slice(prop, '  var boardReads = ', ';');
 const seeding = (function () {
   const a = prop.indexOf('  var BOARD_REACH = 400;');
   const b = prop.indexOf('  /** The hold whose board somebody is standing at', a);
@@ -97,8 +96,8 @@ const seeding = (function () {
 })();
 const chargenLine = gm.split('\n').find(function (l) { return l.indexOf('const CHARGEN = ') === 0; });
 const PASSAGES = chargenLine ? JSON.parse(chargenLine.slice('const CHARGEN = '.length).replace(/;$/, '')).towns : null;
-yes('the fees, the ledgers, the seeding and the town table read', !!fees && !!holds && !!COMPANY && !!reads && !!seeding && !!PASSAGES);
-if (missing.length || !fees || !holds || !COMPANY || !reads || !seeding || !PASSAGES) { done(); return; }
+yes('the fees, the ledgers, the seeding and the town table read', !!fees && !!holds && !!COMPANY && !!seeding && !!PASSAGES);
+if (missing.length || !fees || !holds || !COMPANY || !seeding || !PASSAGES) { done(); return; }
 
 const GOLD = 15;
 const TAMRIEL = '3c:Skyrim.esm';
@@ -173,7 +172,7 @@ function boot(w) {
   const ctx = social(w);
   const body = [
     'var boxes = {};', 'var funds = {};', 'var notices = {};', 'var GOLD_ID = ' + GOLD + ';',
-    reads, holds, fees, seeding,
+    holds, fees, seeding,
     'var dropbox = {}; var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
     'function save() { }',
     'function refreshPanel() { }',

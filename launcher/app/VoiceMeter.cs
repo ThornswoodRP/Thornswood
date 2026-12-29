@@ -11,12 +11,13 @@ namespace Thornswood
     //
     // Each reader counts on its own (#9627). A summary reports what came in
     // since that reader's last one and starts it again, so two readers that
-    // shared one set of counts cut each other's windows short: the
-    // session's report every 25 s, landing inside the voice harness's half
+    // shared one set of counts cut each other's windows short: a report the
+    // session made every 25 s, landing inside the voice harness's half
     // second, left that half second only what was decoded after it, and when
     // it landed in the window's last packet the peer under test read as
-    // having sent nothing. The session reads the meter's own reader; anyone
-    // else measuring a window of their own takes a reader with NewReader.
+    // having sent nothing. That report is gone (#10723); the harnesses read
+    // the meter, and each one measuring a window of its own takes a reader
+    // with NewReader.
     sealed class VoiceMeter
     {
         internal sealed class Level
@@ -161,7 +162,7 @@ namespace Thornswood
             Finite(w, "rms", finite > 0 ? Math.Sqrt(l.Squares / finite) : 0);
             w.WriteEndObject();
         }
-        /// <summary>The meter's own reader: the session's report.</summary>
+        /// <summary>The meter's own reader.</summary>
         public string Summary(long intervalMs) { return Summary(own, intervalMs); }
 
         public string Summary(Reader reader, long intervalMs)

@@ -127,7 +127,7 @@ points. They do not pick schools in the Esc menu.
 
 At the College, a study desk hands them 1 spell point in a
 semester, and it can only be spent on a novice spell of the school they
-were taught.
+were taught. A master's lesson there gives them 1 more.
 A mage's semester is a different number, on that page.
 
 The third school a master mage picks for themselves is not this. That

@@ -33,6 +33,16 @@ for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship
  delete row[13];assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'every transport needs its descriptive title');
  row[6]='trader';row[13]='Smith';assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'guild titles wait for matching role tables');
 }
+// Somebody who gives work and trades nothing (#9578): they stand where they were set and nothing kills them.
+{
+ const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'giver','city',null,4,'spot',0,'nord'];
+ const api=standInEngine({makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
+  get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction(){}});
+ const policy=ctx.createNpcPopulation(api,{version:1,plugins:['Skyrim.esm'],keep:[row]},['Skyrim.esm']);
+ assert.equal(policy.configure(1,{pos:[10,20,30],cellOrWorld:60,isHuman:false}).stand,true);
+ assert.equal(policy.keepsAlive(1),true);assert.equal(policy.staffKillable(1),false);
+ assert.equal(policy.staffNpcView().protected.length,1);
+}
 const {population:catalogue,builtVillages}=require('../../tests/fixtures/village-population.js')();
 const transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
 for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {

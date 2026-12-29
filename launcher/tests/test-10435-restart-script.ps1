@@ -1,8 +1,9 @@
 # #10435. A windowless stand-in runs the actual restart method. Its second
-# invocation only records the OS start time so there is no restart loop.
+# invocation only records its number and start time, so there is no restart loop.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'OwnProcesses.ps1')
 $app = Join-Path (Split-Path -Parent $PSScriptRoot) app
 $source = [IO.File]::ReadAllText((Join-Path $app 'ShellOwnGame.cs'))
 $restart = [regex]::Match($source, '(?ms)^        static void RestartLauncher\(\)\s*\{.*?^        \}')
@@ -41,7 +42,7 @@ namespace Thornswood
                 return restarting ? 0 : 1;
             }
             using var process = Process.GetCurrentProcess();
-            File.WriteAllText(Marker("started.tmp"), process.StartTime.ToUniversalTime().Ticks.ToString());
+            File.WriteAllText(Marker("started.tmp"), process.Id + "@" + process.StartTime.ToUniversalTime().Ticks);
             File.Move(Marker("started.tmp"), Marker("new-start"));
             return 0;
         }
@@ -53,6 +54,7 @@ if (-not $OnWindows) { Write-Host 'SKIP  the restart script needs Windows'; retu
 $scratchRoot = Join-Path ([IO.Path]::GetTempPath()) ('tw restart 10435-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($scratchRoot)
 $old = $null
+$theirs = [Collections.Generic.List[Diagnostics.Process]]::new()
 try {
     $exe = [IO.Path]::ChangeExtension($dll, '.exe')
     $start = [Diagnostics.ProcessStartInfo]::new($exe, 'original')
@@ -73,6 +75,20 @@ try {
     if ($old.HasExited -or -not [IO.File]::Exists($batch)) { throw 'The old process failed to start the restart script.' }
     Start-Sleep -Milliseconds 2600
     if ($old.HasExited -or [IO.File]::Exists($stamp)) { throw 'The launcher restarted before the old process exited.' }
+    # The script runs in a hidden console of its own, and deletes its file while
+    # its cmd still runs. So the file being gone does not say that cmd and the
+    # console's host have ended, and the gate fails a harness that leaves one
+    # running (#10826). Both are found here, where the script still waits for the
+    # old process, and waited for below.
+    $cmd = @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains([IO.Path]::GetFileName($batch)) })
+    if ($cmd.Count -ne 1) { throw ('The restart script runs in ' + $cmd.Count + ' cmd processes, not in one.') }
+    $console = @(Get-CimInstance Win32_Process -Filter ("Name='conhost.exe' AND ParentProcessId=" + $cmd[0].ProcessId) | Where-Object { $_.CreationDate -ge $cmd[0].CreationDate })
+    if ($console.Count -ne 1) { throw ('The restart script has ' + $console.Count + ' console hosts, not one.') }
+    foreach ($p in $cmd[0], $console[0]) {
+        $running = Find-MarkedProcess (Get-ProcessMark $p)
+        if ($null -eq $running) { throw ('The restart script''s ' + $p.Name + ' ended while the old process still ran.') }
+        $theirs.Add($running)
+    }
     [IO.File]::WriteAllText((Join-Path $scratchRoot 'allow-exit'), '')
     if (-not $old.WaitForExit(5000) -or $old.ExitCode -ne 0) { throw 'The old process did not exit cleanly.' }
     $clock.Restart()
@@ -81,7 +97,13 @@ try {
     }
     if ([IO.File]::Exists($batch)) { throw 'The script left itself behind.' }
     if (-not [IO.File]::Exists($stamp)) { throw 'The stand-in did not restart.' }
-    if ([long][IO.File]::ReadAllText($stamp) -lt $old.ExitTime.ToUniversalTime().Ticks) { throw 'The new process started too early.' }
+    $mark = [IO.File]::ReadAllText($stamp)
+    if ([long]($mark -replace '^\d+@') -lt $old.ExitTime.ToUniversalTime().Ticks) { throw 'The new process started too early.' }
+    $new = Find-MarkedProcess $mark
+    if ($null -ne $new) { $theirs.Add($new) }
+    foreach ($p in $theirs) {
+        if (-not $p.WaitForExit(10000)) { throw ('Process ' + $p.Id + ' of the restart still ran 10 seconds after the new one started.') }
+    }
     Write-Host 'PASS  The old process exited before the new one started and the script removed itself'
 } finally {
     if ($null -ne $old) {
@@ -91,5 +113,6 @@ try {
         }
         $old.Dispose()
     }
+    foreach ($p in $theirs) { $p.Dispose() }
     Remove-Item -LiteralPath $scratchRoot -Recurse -Force
 }

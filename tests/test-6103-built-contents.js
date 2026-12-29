@@ -7,8 +7,8 @@
   #6103. The pages the content builders write had no ## Contents and one
   long table each: docs/systems/cut-items.md ran 3,429 lines and
   docs/NPC-POPULATION.md 1,981 lines without a heading, past the 150 that
-  tests/test-4336-long-docs-contents.js holds hand-written pages to, and that
-  test skipped them. Each builder now writes its pages through one layout,
+  tests/doc-headings.js holds every page to, and tests/test-4336-long-docs-contents.js
+  skipped them. Each builder now writes its pages through one layout,
   scripts/dev/DocSections.js for the Node builders and
   scripts/dev/doc_sections.py for the Python one.
 
@@ -18,12 +18,14 @@
     B  the layout splits a long table or list into parts under headings
        named for their rows, so no stretch runs past GAP, and opens a page
        past LONG with a ## Contents; a short page is left alone;
-    C  its numbers are test-4336's, in both layouts;
+    C  its numbers are doc-headings.js's, in both layouts;
     D  every builder writes its pages through it: Write-CutItems.js,
        Write-SystemLists.js, Check-Makers.js (the page it compares) and
        Build-NpcPopulation.py (both pages), and the NPC page groups its
        places by hold;
-    E  the harnesses that run a builder in a copy copy the layout with it.
+    E  the harnesses that run a builder in a copy copy the layout with it;
+    F  every built page on disk keeps the rule of doc-headings.js. The ones
+       left out of git are there once a content build is laid.
 
   Read only; it runs Python on fixtures in a temporary folder.
 */
@@ -34,6 +36,7 @@ const cp = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const D = require(path.join(ROOT, 'scripts', 'dev', 'DocSections.js'));
+const H = require('./doc-headings.js');
 
 let pass = 0, fail = 0;
 function yes(what, ok, why) {
@@ -115,10 +118,8 @@ yes('B  a part under a ### heading gets a #### heading', /^#### Row 000 to Row 0
 yes('B  CRLF comes out as LF', D.layout(fixtures.crlf) === fixtures.crlf.replace(/\r\n/g, '\n'));
 
 // C: the numbers.
-const t4336 = read('tests/test-4336-long-docs-contents.js');
-const num = (re) => Number((re.exec(t4336) || [])[1]);
-yes('C  DocSections.js holds pages to test-4336\'s LONG and GAP (' + D.LONG + ', ' + D.GAP + ')',
-  D.LONG === num(/const LONG = (\d+);/) && D.GAP === num(/const GAP = (\d+);/));
+yes('C  DocSections.js holds pages to doc-headings.js\'s LONG and GAP (' + D.LONG + ', ' + D.GAP + ')',
+  D.LONG === H.LONG && D.GAP === H.GAP);
 yes('C  doc_sections.py has the same LONG, GAP and CHUNK', py && JSON.stringify(py.__numbers) === JSON.stringify([D.LONG, D.GAP, D.CHUNK]));
 yes('C  a part (CHUNK rows, a heading and the table head) fits under GAP', D.CHUNK + 4 <= D.GAP);
 
@@ -148,6 +149,12 @@ for (const f of ['game/tests/test-1714-cut-file.js', 'game/tests/test-1766-fishi
   'game/tests/test-1590-hunter-lists.js', 'game/tests/test-3132-makers.js', 'game/tests/test-4398-fishing-pages.js']) {
   yes('E  ' + f + ' copies DocSections.js with the builder', /DocSections\.js/.test(read(f)));
 }
+
+// F: the rule itself, on every built page that is here.
+const built = H.builtPages(ROOT);
+const here = H.pages(ROOT, () => false).filter((p) => H.isBuilt(built, p));
+yes('F  the committed built pages are among the ' + here.length + ' here', pages.every((p) => here.indexOf(p) >= 0));
+for (const p of here) { H.checkPage(p, read(p), (what, ok) => yes('F  ' + what, ok)); }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

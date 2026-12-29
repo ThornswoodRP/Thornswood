@@ -158,6 +158,8 @@ const ENGINE = {
   getNavmeshObstacles: empty,
   getNavmeshRecords: empty,
   getNpcAIState: noObject,
+  // ThornswoodRP/skymp (Thornswood #10552): the blows an NPC has besides its swing.
+  getServerNpcMoves: function () { return { power: false, bash: false, shield: false }; },
   loadNpcBatch: function () { return { nextCursor: 0, total: 0, actorIds: [] }; },
   playNpcIdle: nothing,
   prepareNpcLoad: none,
@@ -168,9 +170,13 @@ const ENGINE = {
   freezeActor: no,
   // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
   serverNpcShoot: function () { return 0; },
+  serverNpcSwapWeapon: no,
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
+  // ThornswoodRP/skymp (Thornswood #10552): no shield to raise.
+  setNpcBlocking: no,
   setNpcCombatStats: nothing,
+  setRisen: nothing,
   setNpcDifficultyTier: nothing,
   setNpcPlacementExclusions: nothing,
   setNpcServerControlled: nothing,

@@ -98,6 +98,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
         if (!BuildTag.IsMatch(tag)) return new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        // A swap that did not end is finished first (#9605): what follows
+        // reads the server's folder, and a try copies it.
+        var half = await srv.FinishSwap($"the deploy agent, {workName}", logf, quote);
+        if (half != "") return new Outcome("error", $"not applied: the last swap on {env} did not end and could not be put back: {half}");
         // A draft is read by its id with the token it is shown to, and only
         // ever tried; anything put in is read by its tag, so it is published.
         var draft = tryOnly is { Draft: > 0 };
@@ -426,7 +430,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
                 ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
-                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(swapLine, l, c))
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
@@ -452,11 +456,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
 
     /// <summary>The one-time swap of a forgotten plugin's items in the saves
     /// (#9569), run by the gate while the Deployment has the server stopped:
-    /// "" when it is done, otherwise why not, which puts the old files back.</summary>
-    async Task<string> SwapSaves(string line, Action<string> logf, CancellationToken ct)
+    /// "" when it is done, otherwise why not, which puts the old files back.
+    /// The run is the gate's and goes on without this agent, so the swap's
+    /// note says it has begun until the gate has answered (#9605).</summary>
+    async Task<string> SwapSaves(Server srv, string line, string who, Action<string> logf, CancellationToken ct)
     {
         logf("the saves first: " + line);
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), logf, ct);
+        var unsaid = srv.SavesBegin(line, who, logf);
+        if (unsaid != "") return "the saves were not swapped: " + unsaid;
+        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), l => { srv.SavesHeard(l, who, logf); logf(l); }, ct);
+        if (run.Ended) srv.SavesEnded(logf);
         if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
         if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
         if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";
@@ -636,6 +645,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
         }
+        // A swap the agent ended in the middle of (#9605).
+        foreach (var (env, srv) in servers)
+        {
+            var quoted = new List<string>();
+            void Logf(string s) => log($"{env}: {s}");
+            var id = $"finish-{DateTime.Now:yyyyMMdd-HHmmss}";
+            var why = await srv.FinishSwap("the deploy agent, as it starts", Logf, Quoter(id, quoted, Logf));
+            KeepQuotes(env, id, quoted, Logf);
+            if (why != "") Logf("THE LAST SWAP DID NOT END AND COULD NOT BE PUT BACK: " + why);
+        }
         var state = Path.Combine(cfg.Home, "state");
         if (!Directory.Exists(state)) return;
         foreach (var path in Directory.GetFiles(state, "working*.json").OrderBy(p => p, StringComparer.Ordinal))
@@ -669,17 +688,21 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// environment's turn first, so a restart never cuts an apply short.</summary>
     public async Task Run(CancellationToken ct)
     {
-        await Start(ct);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
-        // A hotfix's try has a loop of its own (#9810): Dev's and Main's
-        // Deployments never wait behind it, nor an urgent fix behind them.
-        if (TriesHotfixes) envs.Add(HotfixTurn);
-        var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
-        var loops = envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)).ToList();
-        if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
+        var loops = new List<Task>();
+        // Before Start, which can be a while putting a cut-short swap back:
+        // the gate reads what this one keeps (#10818).
+        if (Content != null) loops.Add(ContentAsksLoop(stop.Token));
         try
         {
+            await Start(ct);
+            var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            // A hotfix's try has a loop of its own (#9810): Dev's and Main's
+            // Deployments never wait behind it, nor an urgent fix behind them.
+            if (TriesHotfixes) envs.Add(HotfixTurn);
+            var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
+            loops.AddRange(envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)));
+            if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
             // The first to end is the update loop with a newer agent in place
             // (RestartException), or all of them when the service stops.
             var first = await Task.WhenAny(loops);
@@ -893,11 +916,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return "";
     }
 
-    /// <summary>The asks to Content that have an answer, so each is read from
-    /// GitHub once and a pass can look past the newest few: true for an ask
-    /// for main that a newer one stood for, marked inactive and never applied.
-    /// An answered Deployment never goes back to unanswered.</summary>
-    readonly Dictionary<long, bool> contentAnswered = new();
+    ContentAsks? contentAsks;
+    /// <summary>What is known of the asks to Content, kept in a file for the
+    /// gate as well (#10818).</summary>
+    public ContentAsks Asks => LazyInitializer.EnsureInitialized(ref contentAsks, () => new ContentAsks(gh, cfg, log));
+
+    /// <summary>Reads the asks for the gate's file each pollSeconds. It takes
+    /// no environment's turn: a content build holds its own for as long as it
+    /// runs, and a trial has its turn at the gate right after one.</summary>
+    async Task ContentAsksLoop(CancellationToken ct)
+    {
+        string said = "";
+        while (!ct.IsCancellationRequested)
+        {
+            try { await Asks.Read(ct); said = ""; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                var s = $"{ContentAsks.Name}, which the gate reads, stays as it was: {e.Message}";
+                if (s != said) { said = s; log(s); }
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(cfg.PollSeconds), ct); } catch (OperationCanceledException) { return; }
+        }
+    }
 
     /// <summary>The content build's asks (#6879). The newest ask for main's
     /// build stands for every older one, which are marked inactive: the gate
@@ -906,18 +947,22 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// content put main's build behind every queued merge's asked before it,
     /// and on a busy evening no release got its content. Each ask for a
     /// queued merge or a hotfix is its own, since each merge group and each
-    /// hotfix (#9810) waits on its own commit's build. The oldest ask left
-    /// unanswered is applied, one a pass.</summary>
+    /// hotfix (#9810) waits on its own commit's build. An ask for a queued
+    /// merge the queue no longer holds is answered in the same pass, unbuilt:
+    /// its merge group is gone and nobody waits on it, and answering one a
+    /// pass made each cost the agent's whole wait between passes (#10713: five
+    /// such asks took 8:59 to 9:04 AM on 28 Dec while a release waited). The
+    /// oldest ask left unanswered is applied, one a pass.</summary>
     async Task PassContent(string env, CancellationToken ct)
     {
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 100, ct);
         var open = new List<Deployment>();
         foreach (var d in deps)
         {
-            if (contentAnswered.ContainsKey(d.Id)) continue;
+            if (Asks.HasAnswer(d.Id)) continue;
             var states = await gh.Statuses(d.Id, ct);
             if (states.Count == 0) open.Add(d);
-            else contentAnswered[d.Id] = states.All(s => s.State == "inactive");
+            else Asks.Found(d.Id, states);
         }
         if (open.Count == 0) return;
         // Newest first, as GitHub lists them, answered or not.
@@ -927,11 +972,25 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
             open.Remove(d);
-            contentAnswered[d.Id] = true;
+            Asks.Gave(d.Id, inactive: true);
+        }
+        if (open.Count == 0) return;
+        var gone = open.Where(d => ContentBuild.QueuedCommit(d.Payload) != "").ToList();
+        if (gone.Count > 0)
+        {
+            var heads = await gh.QueueHeads(ct);
+            foreach (var d in gone.Where(d => !heads.Contains(ContentBuild.QueuedCommit(d.Payload))))
+            {
+                var c = ContentBuild.QueuedCommit(d.Payload);
+                await gh.SetStatus(d.Id, "inactive", $"not built: the merge queue no longer holds {Short(c)}, so its merge group waits on nothing", "", ct);
+                log($"{env}: deployment {d.Id} asks for the queued merge {Short(c)}, which the merge queue no longer holds; marked inactive, unbuilt");
+                open.Remove(d);
+                Asks.Gave(d.Id, inactive: true);
+            }
         }
         if (open.Count == 0) return;
         var place = newestMain?.Id ?? 0;
-        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => contentAnswered.GetValueOrDefault(d.Id))) place = d.Id;
+        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => Asks.WasStoodFor(d.Id))) place = d.Id;
         await Apply(env, open.OrderBy(d => d.Id == newestMain?.Id ? place : d.Id).First(), ct);
     }
 
@@ -989,6 +1048,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         try
         {
             await gh.SetStatus(d.Id, "in_progress", "the deploy agent on the box is applying this", "", ct);
+            // Before the gate is asked for the build (ContentAsks).
+            if (cfg.Environments[env].Kind == ContentBuild.Kind) Asks.Gave(d.Id, inactive: false);
             Logf($"deploy agent {version} on {Host}, deployment {d.Id} of {Short(d.Sha)} by {d.Creator?.Name}");
             Outcome outc;
             var tag = "";
