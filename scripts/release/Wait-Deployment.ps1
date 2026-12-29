@@ -74,10 +74,20 @@ $until = (Get-Date).AddMinutes($Minutes)
 $left = [System.Collections.Generic.List[long]]::new()
 foreach ($d in $Id) { $left.Add($d) }
 $bad = 0
+$finalRead = $false
 while ($left.Count -gt 0) {
     foreach ($d in @($left)) {
         $s = Get-DeploymentState $Repo $d
-        if ($null -eq $s -or $s.State -in @('queued', 'pending', 'in_progress', 'waiting')) { continue }
+        if ($null -eq $s -or $s.State -in @('queued', 'pending', 'in_progress', 'waiting')) {
+            if (!$finalRead) { continue }
+            $now = if ($null -eq $s) { 'no status at all' } else { "only ""$($s.State)"" ($($s.Description))" }
+            # Not a failure of the Deployment: it did not end in time. The
+            # agent takes one at a time, so one behind others waits (#9130).
+            $state = if ($null -eq $s) { 'the box had not started it' } else { 'the box had not finished it' }
+            Write-Host "::error::deployment ${d} has $now after $Minutes minutes: $state. Either the box deploy agent was still busy with Deployments ahead of it, or it is not looking after its environment (C:\Thornswood-Agent\agent.json), or it is not running. scripts\deploy\Install-DeployAgent.ps1 -Status says what the box sees."
+            $bad++
+            continue
+        }
         [void]$left.Remove($d)
         switch ($s.State) {
             'success'  { Write-Host "deployment ${d}: success by $($s.By): $($s.Description)" }
@@ -90,19 +100,9 @@ while ($left.Count -gt 0) {
             default    { $bad++; Write-Host "::error::deployment ${d}: $($s.State) by $($s.By): $($s.Description)" }
         }
     }
-    if ($left.Count -eq 0) { break }
-    if ((Get-Date) -ge $until) {
-        foreach ($d in $left) {
-            $s = Get-DeploymentState $Repo $d
-            $now = if ($null -eq $s) { 'no status at all' } else { "only ""$($s.State)"" ($($s.Description))" }
-            # Not a failure of the Deployment: it did not end in time. The
-            # agent takes one at a time, so one behind others waits (#9130).
-            $state = if ($null -eq $s) { 'the box had not started it' } else { 'the box had not finished it' }
-            Write-Host "::error::deployment ${d} has $now after $Minutes minutes: $state. Either the box deploy agent was still busy with Deployments ahead of it, or it is not looking after its environment (C:\Thornswood-Agent\agent.json), or it is not running. scripts\deploy\Install-DeployAgent.ps1 -Status says what the box sees."
-        }
-        $bad += $left.Count
-        break
-    }
+    if ($left.Count -eq 0 -or $finalRead) { break }
+    # Give the existing last read the same status handling as every poll.
+    if ((Get-Date) -ge $until) { $finalRead = $true; continue }
     Start-Sleep -Seconds $EverySeconds
 }
 if ($bad -gt 0) { exit 1 }
