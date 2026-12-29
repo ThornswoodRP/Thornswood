@@ -366,13 +366,15 @@
   }
   /*
     Switches off everything that fights in a place, each with its mark. One
-    that has its mark is off here already, and keeps it.
+    that has its mark is off here already, and keeps it. One that ran from its
+    last fight (npc-fight-world.ts) is off for that alone, and comes back on.
   */
   function switchOff(place) {
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK)) return;
-        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        var ran = g.__thornswoodNpcFight;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
