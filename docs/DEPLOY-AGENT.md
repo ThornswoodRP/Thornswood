@@ -609,6 +609,13 @@ release runs on GitHub, which has no game data, so it takes them from a
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
   made again.
+- Uploads get 100 seconds to connect and write the first block. Each
+  completed write gives the next block or the final reply another 100
+  seconds. A moving upload can therefore take longer than 100 seconds.
+  The deployment log names each asset and its size. A stall reports how
+  many bytes the agent wrote, which does not prove GitHub accepted them.
+  A metadata request still has a single 100-second deadline. On timeout
+  the log gives its HTTP method and path without query parameters.
 - When main moved past the Deployment's commit, the build is of main's
   newest, and its draft is named by what was built; the status says so.
 - The newest 16 drafts of each server are kept.
