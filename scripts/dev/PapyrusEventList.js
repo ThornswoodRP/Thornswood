@@ -755,7 +755,7 @@ function main(argv) {
     if (was.length) {
       console.log('What changed in the list:');
       was.forEach(function (d) { console.log('  ' + d); });
-      console.log('Rerun py scripts\\dev\\Audit-PapyrusEvents.py and put what it says on issue #503.');
+      console.log('Rerun py scripts\\dev\\Audit-PapyrusEvents.py and put what it says on the issue this record is written for.');
     } else {
       console.log('The list itself is the same; only readAt moved.');
     }

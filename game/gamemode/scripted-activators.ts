@@ -2276,7 +2276,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -2284,6 +2286,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -2306,6 +2309,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.

@@ -662,6 +662,7 @@ namespace Thornswood
             // was down, answered 404 or sent a list that did not parse.
             string why;
             byte[] raw;
+            // TEMPORARY #8963: how far a failed read of the server got
             string traced = null;
             // How far a failed read got, said with it (#8963).
             using (ReadTrace trace = ReadTrace.Watch(url))
@@ -669,11 +670,14 @@ namespace Thornswood
                 raw = Http.GetOrNull(url, 4000, 4000, out why);
                 if (raw == null && trace != null) traced = trace.Line();
             }
+            // END TEMPORARY #8963
             if (raw == null)
             {
                 manifestFailedFrom = url; manifestFailedAt = DateTime.UtcNow;
                 Swallow.Say("Verify.Manifest", "the server's mod list could not be read from " + url + ": " + why);
+                // TEMPORARY #8963: how far a failed read of the server got
                 if (traced != null) Swallow.Say("Verify.Manifest", "the read of " + url + " " + traced + ".");
+                // END TEMPORARY #8963
                 return null;
             }
             try

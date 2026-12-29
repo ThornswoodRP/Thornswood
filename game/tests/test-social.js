@@ -864,12 +864,12 @@ if (social && trade) {
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note', 'window',
-    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
-    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
+    'var ws=null, joined=false, queue=[], enqueued=0; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
+    'return {net:{' + chat.slice(sa,sb) + '},queue, count:()=>enqueued};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');
   yes('D3: an offline deliberate action is queued once, marked as a press, and visibly acknowledged',
-    offline.queue.length===1 && offline.queue[0].text==='/friend ff000004' && offline.queue[0].press===true &&
+    offline.queue.length===1 && offline.count()===1 && offline.queue[0].text==='/friend ff000004' && offline.queue[0].press===true &&
     notices.length===1 && /queued/.test(notices[0]));
   notices.length=0;
   delete page.thornswoodNet; verb('friend');

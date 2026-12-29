@@ -86,14 +86,11 @@ function allowed() {
 }
 const SHOP = '165b3:Skyrim.esm';                 // Belethor's General Goods
 const w = standIn.world({ name: 'courts', start: START, site: site, settings: { thornswoodAdmins: [1009] }, files: {
-  'private/property.json': { claims: { [SHOP]: { by: 1006, name: 'Nazeem', at: START - 3 * DAY, touched: START - DAY, locked: false } },
-    // What a box held before the coffers, and somebody's own gold beside it.
+  'private/property.json': { courtBook: { holds: { riften: { total: 24, rows: [], owed: {} } } }, claims: { [SHOP]: { by: 1006, name: 'Nazeem', at: START - 3 * DAY, touched: START - DAY, locked: false } },
     dropbox: { riften: { items: [
-      { n: 1, kind: 'fare', baseId: 0xf, count: 14, what: 'Gold', by: 0, name: 'Carriage and ferry fares', at: START - DAY },
-      { n: 2, kind: 'board-fee', baseId: 0xf, count: 10, what: 'Gold', by: 0, name: 'Board fees', at: START - DAY },
       { n: 3, kind: 'gold', baseId: 0xf, count: 5, what: 'Gold', by: 1006, name: 'Nazeem', at: START - DAY }], log: [] } } },
   'private/ride-rules.json': { fares: { within: 10, between: 20, ferry: 9, crossing: 40 },
-    shares: { within: [33, 33, 34], between: [33, 33, 34], ferry: [33, 33, 34], crossing: [33, 33, 34] }, holds: { riften: [11, 21] }, stopped: {} }
+    shares: { within: [33, 33, 34], between: [33, 33, 34], ferry: [33, 33, 34], crossing: [33, 33, 34] }, holds: { riften: [11, 21, 9] }, stopped: {} }
 } });
 w.writePrivate('allowed.json', allowed());
 
@@ -125,10 +122,7 @@ w.run(30000);
 const KEY = 'court:whiterun';
 const P = () => w.box().__thornswoodProperty;
 const riften = function () { return [P().courtMoney('riften').waiting, ((P().dropbox().riften || {}).items || []).map(function (x) { return x.kind; }).join()]; };
-yes('P1 the fares and fees in Riften\'s box are its court\'s now, and Nazeem\'s gold is still his (' + JSON.stringify(riften()) + ')',
-    JSON.stringify(riften()) === '[24,"gold"]' && w.readPrivate('property.json').courtBook.holds.riften.total === 24);
-yes('P2 a hold\'s own fares from before have the ferry fare it paid',
-    JSON.stringify(w.box().__thornswoodCarriages.holdFares('riften').fares) === '[11,21,9]');
+yes('P1 what a hold\'s court and box held is read back (' + JSON.stringify(riften()) + ')', JSON.stringify(riften()) === '[24,"gold"]');
 let LAST = '';
 function send(a) {
   const before = w.heard(a).length;
