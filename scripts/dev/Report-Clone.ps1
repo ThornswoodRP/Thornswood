@@ -364,10 +364,56 @@ function Remove-LinkLeftover([string]$folder) {
     return $files
 }
 
+# Older engine worktrees cloned vcpkg --shared from the primary engine's
+# module. Its local origin is a lender, never proof that work was published.
+function Get-BorrowedVcpkgSource([string]$dir) {
+    $engine = Split-Path -Parent $dir
+    $canonical = 'https://github.com/microsoft/vcpkg.git'
+    $common = @(Invoke-Git $engine @('rev-parse', '--path-format=absolute', '--git-common-dir'))
+    if ((Split-Path -Leaf $dir) -cne 'vcpkg' -or $common.Count -ne 1 -or
+        (@(Invoke-Git $engine @('config', '-f', '.gitmodules', '--get-all', 'submodule.vcpkg.url')) -join ',') -cne $canonical) {
+        throw 'cannot verify the embedded vcpkg checkout'
+    }
+    $lender = Join-Path ([IO.Path]::GetFullPath($common[0])) 'modules/vcpkg'
+    $objects = Join-Path $lender 'objects'
+    $dot = Join-Path $dir '.git'
+    $local = Join-Path $dot 'objects'
+    $info = Join-Path $local 'info'
+    $file = Join-Path $info 'alternates'
+    foreach ($path in $dot, $local, $info, $file, (Split-Path -Parent $lender), $lender, $objects) {
+        if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked vcpkg storage' }
+    }
+    $origin = @(Invoke-Git $dir @('remote', 'get-url', '--all', 'origin'))
+    $borrowed = @([IO.File]::ReadAllLines($file))
+    if ($origin.Count -ne 1 -or $borrowed.Count -ne 1 -or
+        -not [IO.Path]::IsPathFullyQualified($origin[0]) -or [IO.Path]::GetFullPath($origin[0]) -cne $lender -or
+        -not [IO.Path]::IsPathFullyQualified($borrowed[0]) -or [IO.Path]::GetFullPath($borrowed[0]) -cne $objects) {
+        throw 'unexpected vcpkg origin or borrowed objects'
+    }
+    foreach ($path in (Join-Path $dot 'info/grafts'), (Join-Path $dot 'shallow'), (Join-Path $lender 'commondir')) {
+        if (Test-Path -LiteralPath $path) { throw 'cannot verify the borrowed vcpkg history' }
+    }
+    # No hidden work can live behind an ignore rule. The public fetch
+    # writes into the borrower, so keep it away from linked object folders.
+    if (@(Invoke-Git $dir @('ls-files', '--others', '--ignored', '--exclude-standard', '--directory')).Count) {
+        throw 'ignored files in the embedded checkout'
+    }
+    foreach ($entry in @(Get-ChildItem -LiteralPath $local -Force)) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked object storage' }
+    }
+    $remote = @(Invoke-Git $lender @('remote', 'get-url', '--all', 'origin'))
+    $resolved = @(Invoke-Git $dir @('ls-remote', '--get-url', $canonical))
+    if ($remote.Count -ne 1 -or $remote[0] -cne $canonical -or $resolved.Count -ne 1 -or $resolved[0] -cne $canonical) {
+        throw 'cannot verify the public vcpkg origin'
+    }
+    return $canonical
+}
+
 # A linked worktree owns its fetched modules' Git directories as well as the
 # checkouts. Git refuses normal removal even when they are clean (#10931).
 # Inspect every repository that would disappear, including skymp's vcpkg.
 function Get-ModuleSource([string]$dir) {
+    if (Test-Path -LiteralPath (Join-Path $dir '.git') -PathType Container) { return Get-BorrowedVcpkgSource $dir }
     $url = @(Invoke-Git $dir @('remote', 'get-url', 'origin'))
     # The engine used to live in the owner's fork. Never follow a URL from
     # an unknown checkout in an unattended run.
@@ -447,8 +493,13 @@ function Get-ModuleCheckouts([string]$dir, [string]$gitDir, [DateTime]$cutoff) {
             if ((Test-Path -LiteralPath $child) -and @(Get-ChildItem -LiteralPath $child -Force).Count) { throw "$path has files without a checkout" }
             continue
         }
+        $item = Get-Item -LiteralPath $dot -Force
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$path has separate Git storage" }
         $private = [IO.Path]::GetFullPath((Join-Path $storage $path))
-        if (-not (Test-Path -LiteralPath $dot -PathType Leaf) -or ((Get-Item -LiteralPath $dot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "$path has separate Git storage" }
+        if ($item.PSIsContainer) {
+            if ($path -cne 'vcpkg') { throw "$path has separate Git storage" }
+            $private = $dot
+        }
         $identity = @(Invoke-Git $child @('rev-parse', '--show-toplevel', '--absolute-git-dir', 'HEAD'))
         if ($identity.Count -ne 3 -or [IO.Path]::GetFullPath($identity[0]) -cne $child -or [IO.Path]::GetFullPath($identity[1]) -cne $private) { throw "$path is not this worktree's own checkout" }
         if ($identity[2] -cne $pin) { throw "$path differs from the recorded commit" }
@@ -457,7 +508,8 @@ function Get-ModuleCheckouts([string]$dir, [string]$gitDir, [DateTime]$cutoff) {
         foreach ($file in 'HEAD', 'index') {
             if ((Get-Item -Force -LiteralPath (Join-Path $private $file)).LastWriteTimeUtc -gt $cutoff) { throw "$path was changed recently" }
         }
-        $children += $private
+        if ($item.PSIsContainer) { Get-BorrowedVcpkgSource $child | Out-Null }
+        else { $children += $private }
         $child
         Get-ModuleCheckouts $child $private $cutoff
     }
@@ -485,7 +537,9 @@ function Get-CheckoutGitDir([string]$here) {
 
 function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [string]$branch, [string]$tip, [datetime]$cutoff) {
     if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
-    if (-not (Test-Path -LiteralPath (Join-Path $gitDir 'modules'))) {
+    # A shared clone can have vcpkg/.git but no private modules folder.
+    $modules = @(Get-ModuleCheckouts $here $gitDir $cutoff)
+    if (-not $modules.Count) {
         # Plain removal still lets Git make its own final check.
         Invoke-Git $root @('worktree', 'remove', $here) | Out-Null
         return
@@ -493,8 +547,6 @@ function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [st
     # One --force is necessary even after deinit. It also turns off Git's
     # dirt check, so prove that each checkout and its private storage are
     # safe before using it. A lock still prevents removal.
-    $modules = @(Get-ModuleCheckouts $here $gitDir $cutoff)
-    if (-not $modules.Count) { throw 'cannot account for the submodule storage' }
     $published = @{}
     foreach ($dir in $modules) {
         try { $published[$dir] = Get-ModuleRemote $dir }

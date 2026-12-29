@@ -41,7 +41,9 @@
        have (#10779) stays, named, and one whose commits its pull request has,
        under other ids or never fetched here, goes; one with a node_modules
        that leads to another folder goes whole, and that folder stays as it
-       was; an origin that cannot be read stops
+       was; a vcpkg clone borrowing the engine's objects is checked against
+       the published history independently of the lender (#10931);
+       an origin that cannot be read stops
        it; the morning send fetches
        with --prune and removes before it reports, in the engine fork too,
        and -OutFile removes nothing.
@@ -387,6 +389,115 @@ try {
     }
     $res = & $cleanModules
     Yes 'unknown submodule origin is refused' (($res.Refused -join ' ') -match 'cannot verify the submodule origin' -and (Test-Path -LiteralPath $nested))
+
+    # One also has engine worktrees with vcpkg/.git inside the checkout.
+    # The primary engine lends that clone objects. Its refs are not proof
+    # that Microsoft has the work. Only redirect Git's two network reads.
+    & {
+        $upstream = 'https://github.com/microsoft/vcpkg.git'
+        $fakeMicrosoft = Join-Path $tmp 'published-vcpkg.git'
+        $primary = Join-Path $tmp 'primary engine'
+        $original = Join-Path $primary 'vcpkg'
+        $lender = Join-Path $primary '.git/modules/vcpkg'
+        $linked = Join-Path $tmp 'linked engine'
+        $inline = Join-Path $linked 'vcpkg'
+        $inlineBranch = 'topic/inline'
+        $realGit = ${function:Invoke-Git}
+        $reads = [Collections.Generic.List[string]]::new()
+        function Invoke-Git([string]$dir, [string[]]$gitArgs) {
+            if (($gitArgs -contains 'ls-remote' -or $gitArgs -contains 'fetch') -and $gitArgs -notcontains '--get-url') {
+                $targets = @($gitArgs | Where-Object { $_ -cmatch '^https://github\.com/microsoft/vcpkg(\.git)?$' })
+                if ($targets.Count -ne 1) { throw 'unexpected module proof source' }
+                $reads.Add($targets[0])
+                $gitArgs = @($gitArgs | ForEach-Object { if ($_ -ceq $targets[0]) { $fakeMicrosoft } else { $_ } })
+            }
+            & $realGit $dir $gitArgs
+        }
+        $protocol = $env:GIT_ALLOW_PROTOCOL
+        $env:GIT_ALLOW_PROTOCOL = 'file'
+        try {
+            G $tmp clone -q --bare $dep $fakeMicrosoft | Out-Null
+            G $tmp clone -q $engine $primary | Out-Null
+            G $primary -c protocol.file.allow=always submodule update -q --init vcpkg | Out-Null
+            foreach ($dir in $primary, $original) {
+                G $dir config user.email t@example.com | Out-Null
+                G $dir config user.name t | Out-Null
+                G $dir config commit.gpgsign false | Out-Null
+            }
+            G $primary remote set-url origin https://github.com/ThornswoodRP/skymp.git | Out-Null
+            G $primary config -f .gitmodules submodule.vcpkg.url $upstream | Out-Null
+            G $primary config submodule.vcpkg.url $upstream | Out-Null
+            G $original remote set-url origin $upstream | Out-Null
+            G $original checkout -q -b local-pin | Out-Null
+            $onlyHere = & $commit $original 'local.txt' 'only in the lender'
+            G $primary add .gitmodules vcpkg | Out-Null
+            G $primary commit -q -m 'pin the local revision' | Out-Null
+            $tip = @(G $primary rev-parse HEAD)[0]
+            G $primary worktree add -q -b $inlineBranch $linked $tip | Out-Null
+            G $linked clone -q --shared --no-checkout $lender vcpkg | Out-Null
+            G $inline checkout -q --detach $onlyHere | Out-Null
+            $alternates = Join-Path $inline '.git/objects/info/alternates'
+            $objects = [IO.File]::ReadAllText($alternates)
+            $borrowed = @(G $inline remote get-url origin)[0]
+            $admin = @(G $linked rev-parse --absolute-git-dir)[0]
+            Yes 'the linked engine borrows vcpkg objects without a linked modules folder' (
+                [IO.Directory]::Exists((Join-Path $inline '.git')) -and
+                [IO.Path]::GetFullPath($objects.Trim()) -eq (Join-Path $lender 'objects') -and
+                -not (Test-Path -LiteralPath (Join-Path $admin 'modules')))
+            $snapshot = {
+                @(G $primary rev-parse HEAD; G $original rev-parse HEAD
+                  Get-ChildItem -LiteralPath $lender -File -Recurse -Force | Sort-Object FullName |
+                      ForEach-Object { $_.FullName + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash }) -join "`n"
+            }
+            $before = & $snapshot
+            $clean = { Remove-FinishedWork $primary @{ $inlineBranch = (& $pull $tip '42') } @{} $later }
+            $kept = {
+                $outcome = & $clean
+                $outcome.Refused.Count -eq 1 -and -not $outcome.Removed.Count -and
+                    [IO.File]::Exists((Join-Path $inline 'local.txt')) -and @(G $primary branch --list $inlineBranch).Count -eq 1
+            }
+            Yes 'a gitlink only the lender has stays, even when the local origin advertises it' ((& $kept) -and $reads.Count -gt 0)
+            G $fakeMicrosoft fetch -q $original "${onlyHere}:refs/heads/published" | Out-Null
+            G $inline remote set-url origin $fakeMicrosoft | Out-Null
+            Yes 'a different local origin is refused even when it holds the pin' (& $kept)
+            G $inline remote set-url origin $borrowed | Out-Null
+            $otherObjects = (Join-Path $fakeMicrosoft 'objects').Replace('\', '/') + "`n"
+            [IO.File]::WriteAllText($alternates, $otherObjects)
+            Yes 'a different object lender with the same commits is refused' (& $kept)
+            [IO.File]::WriteAllText($alternates, $objects + $otherObjects)
+            Yes 'an extra alternate cannot hide behind the expected one' (& $kept)
+            [IO.File]::WriteAllText($alternates, $objects)
+            G $inline config url.https://unverified.invalid/.insteadOf https://github.com/ | Out-Null
+            Yes 'a rewrite may not replace Microsoft as proof' (& $kept)
+            G $inline config --unset url.https://unverified.invalid/.insteadOf | Out-Null
+            G $inline update-ref refs/private/inline HEAD | Out-Null
+            Yes 'an inline private ref stays even at the published pin' ((& $kept) -and @(G $inline rev-parse refs/private/inline)[0] -eq $onlyHere)
+            G $inline update-ref -d refs/private/inline | Out-Null
+            $extra = Join-Path $inline 'unsaved.txt'
+            G $inline config status.showUntrackedFiles no | Out-Null
+            [IO.File]::WriteAllText($extra, 'keep this')
+            Yes 'ignore=dirty cannot hide work in the inline checkout' ((& $kept) -and [IO.File]::Exists($extra))
+            [IO.File]::Delete($extra)
+            $rules = Join-Path $inline '.git/info/exclude'
+            [IO.File]::AppendAllText($rules, "`nunsaved.txt`n")
+            [IO.File]::WriteAllText($extra, 'kept despite the ignore rule')
+            Yes 'an ignored file in the borrowed checkout survives' ((& $kept) -and [IO.File]::Exists($extra))
+            [IO.File]::Delete($extra)
+            $otherTree = Join-Path $tmp 'other vcpkg'
+            G $inline worktree add -q --detach $otherTree HEAD | Out-Null
+            Yes 'an inline repository with another checkout is kept' ((& $kept) -and [IO.File]::Exists((Join-Path $otherTree 'local.txt')))
+            G $inline worktree remove $otherTree | Out-Null
+            $reads.Clear()
+            $result = & $clean
+            Yes ("published inline vcpkg goes with the finished engine " + ($result.Refused -join ' ')) (
+                $reads.Count -gt 0 -and $result.Removed.Count -eq 2 -and -not $result.Refused.Count -and
+                -not (Test-Path -LiteralPath $linked) -and @(G $primary branch --list $inlineBranch).Count -eq 0)
+            Yes 'the primary engine and all lender refs, config, logs and objects survive unchanged' (
+                (& $snapshot) -ceq $before -and [IO.File]::ReadAllText((Join-Path $original 'local.txt')) -ceq 'only in the lender' -and
+                [IO.File]::ReadAllText((Join-Path $primary 'start.txt')) -ceq 'published')
+        } finally { $env:GIT_ALLOW_PROTOCOL = $protocol }
+    }
+
     # Only the origin lookup is replaced. All git calls, including the
     # fresh list of remote heads, run against these two scratch repositories.
     $script:lateRef = $false
