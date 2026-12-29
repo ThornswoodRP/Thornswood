@@ -21861,92 +21861,6 @@ try { (function () {
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
         }).join('; ') || 'nothing ran'));
-    netLines(people, secs);
-  }
-
-  /*
-    WHAT EACH CONNECTION DID, one "net:" line a person a minute (#5053).
-
-    "The dev server lags, worst at the Whiterun market" was measured on 26 Nov
-    2026 from every source the box holds, and none of them showed it: the
-    server was 5 to 7% of one core with its loop p99 at 8 ms, and testers'
-    games drew the market as fast as anywhere outdoors. Nothing on the server
-    or in the games said what a connection did, so lag between the server and
-    one person could be neither shown nor ruled out. The engine's transport
-    knows (mp.getConnectionStats, fork PR #202), and this says it beside where
-    the person stood:
-
-      ping       the transport's last, average and lowest round trip
-      sent       bytes a second to this person over the minute, on the wire,
-                 resends included; resent, the part sent again
-      received   bytes a second from them
-      waiting    messages queued to send right now, and sent but not yet
-                 acknowledged; a queue that grows is the server sending
-                 faster than the link takes it
-      loss       the packets lost since they connected
-      and "held back by congestion control" when the transport is slowing
-      itself down for this link.
-      creates    the minute's CreateActor messages sent to them, and the
-                 plugin references left out because their own plugins already
-                 place them so (#6253): entering a city is a minute with many
-                 left out and few sent
-
-    READ IT AS the same person in the market and elsewhere: a ping, a queue
-    or a rate that rises only in the market is the server's traffic there,
-    and one that is high everywhere is the person's link. Reads only.
-  */
-  let netWas = {};
-  function netLines(people, secs) {
-    if (!people.length) { return; }
-    if (typeof mp.getConnectionStats !== 'function') {
-      netWas = {};
-      log('net: not measured; this engine has no getConnectionStats');
-      return;
-    }
-    const seen = {};
-    const kib = function (bytes) { return (bytes / secs / 1024).toFixed(1); };
-    for (let i = 0; i < people.length; i++) {
-      const actor = people[i];
-      let user = -1, s = null;
-      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
-      if (typeof user !== 'number' || user < 0) { continue; }
-      try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
-      if (!s || typeof s !== 'object') { continue; }
-      // The engine assigns a new runtime identity when a client takes this
-      // actor, even if the actor ID and transport user slot are both reused.
-      let runtime = '';
-      if (typeof mp.getActorRuntimeIdentity === 'function') {
-        try { runtime = mp.getActorRuntimeIdentity(actor) || ''; } catch (e) { runtime = ''; }
-      }
-      const key = user + ':' + actor;
-      const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
-      if (runtime) {
-        seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
-                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
-      }
-      let rates = runtime ? 'its first minute' : 'rate not measured';
-      if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
-        rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
-                kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
-                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
-      }
-      let cell, at = '?';
-      try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
-      try {
-        const pos = mp.get(actor, 'pos');
-        if (pos && pos.length >= 2) { at = Math.round(pos[0]) + ',' + Math.round(pos[1]); }
-      } catch (e) { at = '?'; }
-      log('net: ' + (actor >>> 0).toString(16) + ' in ' + cell + ' at ' + at + ': ping ' + s.lastPingMs +
-          'ms (average ' + s.averagePingMs + ', lowest ' + s.lowestPingMs + '), ' + rates + ', ' +
-          s.messagesWaiting + ' waiting to send, ' + s.messagesToResend + ' unacknowledged, loss ' +
-          (Number(s.packetLoss || 0) * 100).toFixed(1) + '%' +
-          (s.limitedByCongestion ? ', held back by congestion control' : ''));
-    }
-    for (const k in netWas) {
-      if (Object.prototype.hasOwnProperty.call(netWas, k) && !seen[k]) { delete netWas[k]; }
-    }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -21959,8 +21873,7 @@ try { (function () {
   EACH PERSON'S OWN PING, HANDED TO THEM (#9081).
 
   A tester who said "it lags" had no number to say with it: no ping was
-  shown anywhere in the game, and the server's "net:" line above was in a
-  log only staff read. The transport measures each connection's round trip
+  shown anywhere in the game. The transport measures each connection's round trip
   (the engine pings every connection every 5 s since fork PR #387; before
   it the reading was the one taken as they connected), so every 5 s each
   person on is handed theirs: last, the newest; average, the transport's
@@ -31072,7 +30985,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -31080,6 +30995,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -31102,6 +31018,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.
@@ -41812,16 +41729,11 @@ log('gamemode loaded:',
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
 
-      Nothing here counts a spell being cast. The engine does raise one,
-      onPapyrusEvent:OnSpellCast (the list over mp.onTakeItem says what it
-      carries), but no handler in this file listens to it, there is no
-      magic-effect event, and the only magic the server performs itself is
-      Actor.AddSpell. So casting is not counted, and until now nothing else
-      counted either:
-      a mage held two novice spells for good, because a spell costs a point,
-      a point comes with a rank, and a rank came from work a mage had no way
-      to do. That circle is the defect. Two things the server does see break
-      it, and both go through creditWork, so every ceiling still holds.
+      A spell cast at nothing is never work (Patrick, 27 Dec 2026, #10541). A
+      spell costs a point, a point comes with a rank, and a rank comes from
+      work, so a mage climbs on what the server sees them learn, and on what
+      they do with it for somebody else. All of it goes through creditWork,
+      so every ceiling still holds.
 
         perSpell  a spell learned is this much work in its own school.
         perRank   a rank gained anywhere else, a class at the quarry or the
@@ -41829,12 +41741,27 @@ log('gamemode loaded:',
                   holds, so hours at the seam and hours at the desk are the
                   same hours. One step only: the work a raise feeds out never
                   feeds again, so nothing can run away.
+        perTaught a spell taught to somebody is this much work in its school,
+                  for the mage who taught it (#10541).
+        perHealed health given back to somebody who is hurt, once in
+                  healedHours for each person (#10541).
+        perClear  a dungeon tier brought down, in each school the mage cast
+                  in there (#10541).
+        perLesson a semester somebody took by staying to the end of a lesson,
+                  for the master who held it (#10543).
 
       classes.md does not set any of these, and it does not mention the
       College or a semester at all; LIMITS.collegeSemester came from
       somewhere else and is about spell points, not rank.
     */
-    study: { perSpell: 5, perRank: 10 },
+    study: { perSpell: 5, perRank: 10, perTaught: 5, perHealed: 2, healedHours: 24, perClear: 3, perLesson: 5 },
+
+    /*
+      A LESSON IN A HALL OF THE COLLEGE (#10543, Patrick, 27 Dec 2026): how
+      many minutes somebody stays to have their semester from it, and how many
+      spell points more than a study desk it gives.
+    */
+    lesson: { minutes: 15, extra: 1 },
 
     /*
       WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
@@ -42036,6 +41963,21 @@ log('gamemode loaded:',
       conjuration: { power: 'ConjurationPowerMod', cost: 'ConjurationMod' },
       illusion:    { power: 'IllusionPowerMod',    cost: 'IllusionMod' }
     },
+
+    /*
+      WHAT A SCHOOL'S RANK DOES TO ITS SPELLS (#10540). Patrick, 27 Dec 2026:
+      a rank makes that school's spells cheaper and never stronger. Percent
+      off the price of every spell of the school, by the rank held in it.
+
+      It lands on the cost half of schoolValues above, whose unit is a percent
+      off: the hidden perk every person holds multiplies a spell's cost by
+      1 - value / 100, which is why the game's own robes with 12 on
+      DestructionMod read 'Destruction spells cost 12% less'. The game works
+      its spell list out from the same value, so the price shown and the
+      magicka taken are one number. It adds up with Efficiency and with what
+      is worn, as those already add up with each other.
+    */
+    rankCheaper: { advanced: 10, expert: 20, master: 30 },
 
     /*
       Which name out of perPoint is spread over the schools, which half of
@@ -42504,6 +42446,12 @@ log('gamemode loaded:',
     return out;
   }
 
+  /** The percent a character's rank in a school takes off the price of its spells (#10540). */
+  function cheaperOf(state, school) {
+    var rank = schoolsOf(state).indexOf(school) === -1 ? null : rankOf(state, school);
+    return (rank && own(TUNING.rankCheaper, rank)) ? Number(TUNING.rankCheaper[rank]) || 0 : 0;
+  }
+
   /*
     What the tree adds up to, for the client to apply.
 
@@ -42584,6 +42532,14 @@ log('gamemode loaded:',
         var av = pair[which];
         out[av] = (own(out, av) ? out[av] : 0) + parts[i];
       }
+    }
+
+    // What the rank in each school takes off its spells' price (#10540).
+    for (var h = 0; h < held.length; h++) {
+      var off = cheaperOf(s, held[h]);
+      if (!off || !own(TUNING.schoolValues, held[h])) { continue; }
+      var costs = TUNING.schoolValues[held[h]].cost;
+      out[costs] = (own(out, costs) ? out[costs] : 0) + off;
     }
 
     for (var k in out) { if (own(out, k) && !out[k]) { delete out[k]; } }
@@ -43152,8 +43108,7 @@ log('gamemode loaded:',
   /*
     A RANK GAINED ANYWHERE IS HOURS A MAGE CAN COUNT.
 
-    The server sees no casting (see TUNING.study), so a mage's schools have
-    to climb on something else it does see. A rank gained in anything else
+    A mage's schools climb on what TUNING.study counts. A rank gained in anything else
     they hold, the class at the quarry or the other school, feeds every
     school they hold. One step only: what a raise feeds out never feeds
     again, so a chain of raises cannot run away from the thresholds.
@@ -43315,51 +43270,6 @@ log('gamemode loaded:',
     return s;
   }
 
-  /*
-    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
-    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
-    "Make sure they get the 5 points too"). Until 23 Dec a class, a
-    profession, a half and each school placed points of their own, recorded
-    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
-    (they came on 20 Dec, #9354). So, once for each character:
-
-      - every point s.placed names comes out of the tree; what was bought on
-        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
-        filled to 5 that had a placed point drops to 4 and its perk with it,
-        which the card said;
-      - a character who never had the 5 creation points gets them to spend.
-        One who has had them keeps what they did with them, and nobody gets
-        them twice.
-
-    settled marks it done, with what it did, so it never runs again. The
-    character block calls it when somebody arrives and tells them what
-    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
-  */
-  function settleStartingPoints(state, creating) {
-    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
-    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
-    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
-    Object.keys(placed).forEach(function (k) {
-      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
-      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
-      if (!out) return;
-      took += out;
-      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
-      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
-    });
-    delete s.placed;
-    // Somebody still making their character is given the 5 by the hall.
-    if (!creating && !s.creationPointsGranted) {
-      s.creationPointsGranted = true;
-      s.creationGrant = TUNING.treeCreationPoints;
-      s.creationLeft = s.creationGrant;
-      gave = s.creationGrant;
-      s.points = (Number(s.points) || 0) + gave;
-    }
-    s.settled = { took: took, gave: gave };
-    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
-  }
-
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -43518,9 +43428,17 @@ log('gamemode loaded:',
   }
 
   function pickSpell(state, name, holdsTome, member) {
-    var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    var shut = pickShut(state, spell, holdsTome, member);
+    if (shut) { return shut; }
+    var s = clone(state);
+    // Everybody in the world has a home; only somebody still being made has none.
+    return addToBook(s, spell, s.home ? 'a point' : 'start');
+  }
+  /** The refusal of a pick, or null when it stands. Reads the state and copies nothing, so a list of picks may ask it. */
+  function pickShut(state, spell, holdsTome, member) {
+    var s = state || fresh();
     // A tradition's spell is its members' (#8583): member is the list of
     // traditions whose faction book holds this character.
     if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
@@ -43566,8 +43484,35 @@ log('gamemode loaded:',
     if (spell.rank === 'master' && !holdsTome) {
       return no('a master spell needs its tome in the pack, master rank in that school, and a spell point');
     }
-    // Everybody in the world has a home; only somebody still being made has none.
-    return addToBook(s, spell, s.home ? 'a point' : 'start');
+    return null;
+  }
+
+  /*
+    ONE MAGE TEACHES ANOTHER A SPELL (#10541). The teacher knows it and holds
+    its school; the learner is a mage and passes every gate pickSpell asks,
+    the point it costs among them, so a lesson is never a way round one. A
+    Master spell still wants its tome, and somebody a Master mage took on
+    still learns from tomes, so neither is taught this way. pickSpell writes
+    the learner; the teacher's work is the caller's to count.
+  */
+  function teachSpell(teacher, learner, name, member) {
+    var spell = spellAt(name);
+    if (!spell) { return no('no such spell'); }
+    if (!teacher || teacher.prof !== 'mage' || !knowsSpell(teacher, spell.name)) { return no('you do not know ' + spell.name); }
+    if (schoolsOf(teacher).indexOf(spell.school) === -1) { return no(spell.school + ' is not one of your schools'); }
+    var r = pickSpell(learner, spell.name, false, member);
+    if (!r.ok) { return r; }
+    r.state.spellFrom[spell.name] = 'a mage';
+    r.spell = spell;
+    return r;
+  }
+  /** The names of the spells the teacher could teach this person now, in the teacher's own order. */
+  function teachable(teacher, learner, member) {
+    if (!teacher || !learner || teacher.prof !== 'mage' || learner.prof !== 'mage' || spellPoints(learner) <= 0) { return []; }
+    return ((teacher.spells && teacher.spells.known) || []).filter(function (name) {
+      var spell = spellAt(name);
+      return !!spell && schoolsOf(teacher).indexOf(spell.school) !== -1 && !pickShut(learner, spell, false, member);
+    });
   }
 
   /**
@@ -43791,6 +43736,11 @@ log('gamemode loaded:',
     return last ? last + LIMITS.semesterHours * 3600000 : 0;
   }
 
+  /** The spell points a study desk hands this character for a semester. */
+  function semesterGain(state) {
+    return state.prof === 'mage' ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+  }
+
   function hoursAndMinutes(ms) {
     var m = Math.max(1, Math.ceil((Number(ms) || 0) / 60000));
     var h = Math.floor(m / 60);
@@ -43801,7 +43751,7 @@ log('gamemode loaded:',
     return parts.join(' and ');
   }
 
-  function study(state, now, giver) {
+  function study(state, now, giver, extra) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
@@ -43817,7 +43767,8 @@ log('gamemode loaded:',
       return r;
     }
     if (!s.spells) { s.spells = { points: 0, known: [] }; }
-    var gain = mage ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+    // A lesson gives more than a desk (#10543).
+    var gain = semesterGain(s) + (Number(extra) || 0);
     s.spells.points = (Number(s.spells.points) || 0) + gain;
     s.studied = t;
     var out = yes(s);
@@ -44090,22 +44041,22 @@ log('gamemode loaded:',
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
-    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
+    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies, cheaperOf: cheaperOf,
     has: own,
-    pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
+    pickSpell: pickSpell, teachSpell: teachSpell, teachable: teachable, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
     TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
     traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
-    study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
+    study: study, bookClean: bookClean, semesterOpens: semesterOpens, semesterGain: semesterGain, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,
     STAFF_HALF: STAFF_HALF, isEnchanter: isEnchanter, staffTaught: staffTaught,
     staffKnown: staffKnown, knowsStaff: knowsStaff, staffPoints: staffPoints,
@@ -44739,39 +44690,11 @@ log('gamemode loaded:',
     one place the forced weather is let go, and the next place it is forced
     again is a different climate, which is meant to look different.
   */
-  /*
-    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
-    tester saw the weather change "like 5 times in the span of a few
-    seconds" near Windstad Manor, and nothing could say why: the client's
-    log kept on the box began three minutes later, and the server wrote
-    nothing when it forced a new sky on somebody. Now each change says who,
-    the climate and sky it was and is, and where they stood, by the cell and
-    the point the climate was read from, so the next report of a jumping
-    sky is read off the log instead of guessed at.
-  */
-  function skyLine(actorId, was, key) {
-    var cell = '';
-    var pos = null;
-    try {
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { cell = ''; }
-    var at = (pos && typeof pos.length === 'number')
-      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
-    function said(k) {
-      var bar = k.indexOf('|');
-      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
-    }
-    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
-         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
-  }
-
   function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
     climate = String(climate || '');
     var key = climate + '|' + desc;
     if (pushed[actorId] === key) { return; }
-    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
     try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
@@ -44781,7 +44704,6 @@ log('gamemode loaded:',
       return;
     }
     pushed[actorId] = key;
-    skyLine(actorId, was, key);
   }
 
   /*
@@ -45878,6 +45800,8 @@ log('gamemode loaded:',
               (the books)
     courts    a title, a rank and the time on shift in a hold's court (the
               courts block)
+    college   a member of the College, and a Master Wizard's school (the
+              College's office block)
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
@@ -46002,7 +45926,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events', 'event yes', 'event prayers', 'event lich'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events', 'event yes', 'event prayers', 'event lich'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -52191,6 +52115,8 @@ module.exports = {
     if (profileId && held.by === profileId) { return true; }
     // A faction's base lets its people in (#8110). See A FACTION'S BASE.
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // The College's halls let its members in (#10546, college-office.ts).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -52204,8 +52130,8 @@ module.exports = {
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed, a master key and the people of a faction's base lock as
-    they unlock.
+    a key, the deed, a master key, the people of a faction's base and the
+    College's members lock as they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
@@ -52213,10 +52139,16 @@ module.exports = {
     if (profileId && held.by === profileId) { return true; }
     // A faction's base is locked by its people as by its holder (#8110).
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // And the College's halls by its members (#10546).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }
     return false;
+  }
+  function collegeOpens(profileId, building, held) {
+    var college = g.__thornswoodCollegeOffice;
+    return !!college && college.opens(profileId, building, held.by);
   }
 
   /** Whether this person may turn the building's lock to on (lock) or off (unlock). */
@@ -54497,28 +54429,6 @@ module.exports = {
     if (!row.gold) { delete owed[profileId]; }
     courtCredit(hold, paid, 'tax', 'Weekly tax, ' + row.name);
     return paid;
-  }
-
-  /*
-    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
-    board fees that were rows in the drop boxes go to the coffers, where they
-    are put now.
-  */
-  function moveCourtGold() {
-    var moved = 0;
-    Object.keys(dropbox).forEach(function (hold) {
-      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
-      var d = dropboxOf(hold);
-      d.items = d.items.filter(function (it) {
-        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
-        var c = courtOf(hold), gold = Number(it.count) || 0;
-        c.total += gold;
-        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
-        moved += gold;
-        return false;
-      });
-    });
-    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
   }
 
   /*
@@ -60594,6 +60504,7 @@ module.exports = {
     A jail somebody holds without being its Steward stays theirs until it
     lapses or is evicted, as a palace's claim did (#5969).
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function claimRulesOnce() {
     if (steps.tierRooms) { return; }
     var ended = [];
@@ -60620,7 +60531,9 @@ module.exports = {
     ended.forEach(claimEnded);
     pushAll();
   }
+  // END ONE-TIME #10723
 
+  // ONE-TIME #10717: Main has not run it yet.
   /*
     THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
     with this, and gone from the next release (#10717). Until 24 December the
@@ -60641,6 +60554,7 @@ module.exports = {
     steps.shutCells = Date.now();
     if (!save(true)) { delete steps.shutCells; }
   }
+  // END ONE-TIME #10717
 
   /*
     The container this press or look is about, and whether it may be
@@ -62435,7 +62349,6 @@ module.exports = {
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
-  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {
@@ -63409,21 +63322,12 @@ module.exports = {
     if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
     return value;
   }
-  /* ONE SHOT, 22 Dec 2026, deleted in the next release: a hold's own fares had no ferry fare, so they get the one it paid. */
-  function addFerryFares(value) {
-    if (value && value.fares && value.holds) {
-      Object.keys(value.holds).forEach(function (k) {
-        if (Array.isArray(value.holds[k]) && value.holds[k].length===2) value.holds[k].push(value.fares.ferry);
-      });
-    }
-    return value;
-  }
   if (typeof require === 'function') try {
     var fs = require('fs'), path = require('path');
     var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
     rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
     if (fs.existsSync(rulesFile)) {
-      rideRules = cleanRules(addFerryFares(JSON.parse(fs.readFileSync(rulesFile,'utf8'))));
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
       if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
     }
   } catch (e) {
@@ -63582,7 +63486,7 @@ module.exports = {
   /*
     WHAT A PRESS FOUND IS SAID (#4581). Every press on a driver that people
     made from 15 to 27 November reached this server as /ride e with the
-    driver's own id (Read-RideLines, the chat logs), and not one opened the
+    driver's own id, and not one opened the
     panel, while the server said nothing about any of them. So each press
     says here which of the three ways it went, with what decided it: the
     base the server read for that id when it is no driver's, where both
@@ -64739,13 +64643,14 @@ module.exports = {
       l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
   }
   /*
-    ONE SHOT, 27 Dec 2026, deleted in the next release. The file from when a
+    27 Dec 2026, deleted once Main has run it. The file from when a
     chest filled again after some minutes: a chest that paid before the record
     said its room would never be found again as its place opens, so it goes,
     its minutes long past. A tier 1 run ended half an hour after it last paid,
     so one that old is over now, and nothing needs to know any more who took
     from a chest or which chests a run had.
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function dropOldClocks(doc, now) {
     var changed = false;
     Object.keys(doc.entries).forEach(function (key) {
@@ -64765,6 +64670,7 @@ module.exports = {
     });
     return changed;
   }
+  // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
   var EVENT_CHEST = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}$/;
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
@@ -68454,8 +68360,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
@@ -68513,7 +68420,13 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return 0;
   }
   function partKey(place, i) { return place.key + ' ' + i; }
-  function forgetPaid(place) { place.parts.forEach(function (part, i) { delete endPaid[partKey(place, i)]; }); }
+  function forgetPaid(place) {
+    var work = g.__thornswoodMagicForOthers;
+    place.parts.forEach(function (part, i) {
+      delete endPaid[partKey(place, i)];
+      if (work) work.forget(partKey(place, i));
+    });
+  }
   /*
     One tier is down: somebody was beaten there and nobody is left standing.
     A cleared Legend's rooms stay down for good, so they say nothing of now.
@@ -68606,7 +68519,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     Object.keys(place.rooms).forEach(function (c) { if (!legendDone(c)) fills[c] = true; });
     var l = loot();
     if (l && typeof l.opened === 'function') l.opened(fills);
-    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held;
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
     save(now);
     dlog(place.key, 'is active again');
@@ -68796,13 +68709,41 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       return mark ? mark.off !== true : mp.get(id, 'isDead') === true && holdsDown(id);
     } catch (e) { return false; }
   }
+  /*
+    WORK FOR WHAT SOMEBODY CAST IN A TIER (#10541), which is counted once when
+    that tier comes down (magic-for-others.ts). s.down lists the tiers that
+    came down since the place last turned active, so a body raised there and
+    beaten again brings nothing down a second time.
+  */
+  function cameDown(place, i) {
+    var s = stateOf(place);
+    if ((s.down || []).indexOf(i) >= 0) return true;
+    if (!isDown(place.parts[i])) return false;
+    s.down = (s.down || []).concat(i);
+    save(Date.now());
+    return true;
+  }
+  /* The tier a room is in while it is active and not down, by name, or ''. */
+  function standingTier(cell) {
+    var place = ok ? placeFor(cell) : null;
+    if (!place || place.plain || !stateOf(place).active) return '';
+    var i = partOf(place, cell);
+    return cameDown(place, i) ? '' : partKey(place, i);
+  }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
-    if (!ok || !Object.keys(endPaid).length) return;
+    var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
     var place = placeFor(cell);
-    if (place && !place.plain && stateOf(place).active) cleared(place, partOf(place, cell));
+    if (!place || place.plain || !stateOf(place).active) return;
+    var i = partOf(place, cell);
+    if (casts && work.castIn(partKey(place, i)) && cameDown(place, i)) {
+      if (!place.words) place.words = wordsOf(place);
+      work.down(partKey(place, i), place.words.name, peopleIn(place.parts[i], whoIsWhere()));
+    }
+    cleared(place, i);
   }
   /* The loot block paid a chest in a room; boss says it was the end chest. */
   function notePaid(cell, boss) {
@@ -69023,7 +68964,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
@@ -70891,6 +70832,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             run.grants = createGrants(run); run.status = 'reward_pending';
             run.cooldownEndsAt = 0;
             this.save(run);
+            // What a mage cast in it is work, at its clear (#10541).
+            var casts = g.__thornswoodMagicForOthers;
+            if (casts) { casts.down('run ' + run.id, run.definition.name, occupants.map(function (p) { return p.id; })); }
           }
           if (run.status === 'reward_pending') {
             var applying = run.grants.filter(function (gr) { return !gr.applied; }).slice(0, 8);
@@ -72079,6 +72023,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       });
       return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], shut: off, status: off ? 'cooldown' : run ? run.status : 'ready',
         cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
+    },
+    /* The run going on in a room, by name, or '' (#10541). */
+    runIn: function (cell) {
+      var at = '';
+      (engine.interiorsByCell.get(cell) || new Set()).forEach(function (id) {
+        var run = engine.runs.get(id);
+        if (run && run.status === 'active') { at = 'run ' + run.id; }
+      });
+      return at;
     },
     staffBuilt:staffBuilt,staffClose:staffClose,staffOpen:staffOpen,selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
@@ -79026,9 +78979,13 @@ return module.exports;
   }
 
   /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
-  function collegeView(s) {
+  function collegeView(actorId, s) {
     var co = g.__thornswoodCollege;
-    return (co && co.view) ? co.view(s) : null;
+    var v = (co && co.view) ? co.view(s) : null;
+    // The lessons they may see, and could open where they stand (#10543).
+    var lessons = g.__thornswoodLessons;
+    if (v && actorId && lessons) { v.lessons = lessons.viewFor(actorId, s); }
+    return v;
   }
 
   /*
@@ -79244,7 +79201,7 @@ return module.exports;
       spellPoints: P.spellPoints(s),
       spellFrom: s.spellFrom || {},
       // The College page: absent for somebody magic is not open to.
-      college: collegeView(s),
+      college: collegeView(actorId, s),
       // Rank and progress per key. See workView.
       work: workView(s),
       home: s.home || null,
@@ -79638,9 +79595,6 @@ return module.exports;
       s = active.state;
     }
     s.v = 1;
-    // A class, a profession, a half or a school once placed points of its own
-    // and kept a record of them (placed). Nothing places points now (Patrick,
-    // 17 and 23 Dec 2026); settleEveryone below takes them back once.
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -80996,6 +80950,19 @@ return module.exports;
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
+      /*
+        Teach a spell (#10541), and the lessons of a master (#10543): each
+        answers with its own line and writes what it changes itself.
+      */
+      if (what === 'teach' || what === 'lesson') {
+        var MAG = what === 'teach' ? g.__thornswoodMagicForOthers : g.__thornswoodLessons;
+        var answered = MAG ? MAG.pick(actorId, parts.slice(2)) : { ok: false, why: 'the College is not running on this server right now' };
+        var after = stateOf(actorId);
+        after.note = answered.ok ? null : { text: answered.why, at: Date.now(), about: what };
+        writeState(actorId, after, true);
+        toProfile(profileId, answered.ok ? answered.line : 'No: ' + answered.why + '.');
+        return true;
+      }
       if (what === 'changeclass' || what === 'changeprofession') {
         about = what;
         var kind = what === 'changeclass' ? 'class' : 'profession';
@@ -81430,73 +81397,6 @@ return module.exports;
     }
     return writeState(actorId, stateOf(actorId));
   }
-
-  /*
-    THE STARTING POINTS SETTLED, ONCE, AT SERVER START (Patrick, page answer
-    B on q-placed-points-main, 23 Dec 2026). P.settleStartingPoints says what
-    is taken back and given. The world has every saved character in memory
-    before the gamemode runs (PartOne::AttachSaveStorage reads them all), so
-    every one is settled here, the offline ones too: the profiles in this
-    server's character register and in the site's allowed list, each looked
-    up. Each changed character gets a notice in its Inbox, waiting for them.
-    A character is marked settled, so a restart or a reload does nothing
-    twice. ONE RELEASE ONLY: the release after Main has run it takes this and
-    P.settleStartingPoints out.
-  */
-  function settledNotice(r) {
-    var points = Number(r.state.points) || 0, words = [];
-    if (r.took) {
-      words.push('Everybody now starts with the same 5 skill points to place, so the ' + r.took +
-        (r.took === 1 ? ' point' : ' points') + ' your profession, half or class placed in your skill tree ' + (r.took === 1 ? 'was' : 'were') + ' taken back.');
-    }
-    if (r.gave) words.push((r.took ? 'You have been given the 5 starting points too.' : 'Everybody now starts with 5 skill points to place, and you have been given yours.'));
-    if (r.unfilled.length) {
-      words.push((r.unfilled.length === 1 ? r.unfilled[0] + ' is' : r.unfilled.join(' and ') + ' are') + ' at 4 now, so ' + (r.unfilled.length === 1 ? 'its perk waits' : 'their perks wait') + ' until you fill ' + (r.unfilled.length === 1 ? 'it' : 'them') + ' again.');
-    }
-    if (points > 0) words.push('You have ' + points + (points === 1 ? ' skill point' : ' skill points') + ' to spend on the Skill tree: Esc, then You, then Skill tree.');
-    return { id: 'starting-points', at: Date.now(), title: 'Your skill points', text: words.join(' ') };
-  }
-  function settleEveryone() {
-    if (typeof mp.getActorsByProfileId !== 'function' || !P.settleStartingPoints) return;
-    var fs = null, path = null;
-    try { fs = require('fs'); path = require('path'); } catch (e) { return; }
-    var priv = 'private';
-    try { var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); if (cfg && cfg.privDir) priv = String(cfg.privDir); }
-    catch (e) { clog('starting points: server-settings.json unread, so the private folder is', priv + ':', e && e.message); }
-    var pids = {};
-    try {
-      var book = JSON.parse(fs.readFileSync(path.join(priv, 'characters.json'), 'utf8').replace(/^\uFEFF/, ''));
-      Object.keys((book && book.who) || {}).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no character register to read:', e && e.message); }
-    try {
-      var allowed = JSON.parse(fs.readFileSync(path.join(priv, 'allowed.json'), 'utf8').replace(/^\uFEFF/, ''));
-      ((allowed && allowed.profiles) || []).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no allowed list to read:', e && e.message); }
-    var settled = 0, told = 0;
-    Object.keys(pids).forEach(function (pid) {
-      var actors = [];
-      try { actors = mp.getActorsByProfileId(Number(pid)) || []; } catch (e) { clog('starting points: the characters of', pid, 'could not be listed:', e); actors = []; }
-      actors.forEach(function (actorId) {
-        var s = readState(actorId);
-        if (!s) return;
-        var chargen = null;
-        try { chargen = mp.get(actorId, 'thornswoodChargen'); } catch (e) { clog('starting points: no creation record for', actorId.toString(16) + ':', e); chargen = null; }
-        var creating = !(chargen && chargen.stage === 'done');
-        var r = P.settleStartingPoints(s, creating);
-        if (!r.ran) return;
-        // Somebody still making their character sees the tree as it is now.
-        if (!creating && (r.took || r.gave)) {
-          r.state.notices = (Array.isArray(r.state.notices) ? r.state.notices : []).filter(function (n) { return n && n.id !== 'starting-points'; });
-          r.state.notices.push(settledNotice(r));
-          told++;
-        }
-        try { mp.set(actorId, CHAR_PROPERTY, r.state); settled++; }
-        catch (e) { clog('starting points: could not settle', actorId.toString(16) + ':', e); }
-      });
-    });
-    clog('starting points: settled ' + settled + ' character(s), ' + told + ' told in their Inbox');
-  }
-  settleEveryone();
 
   /*
     A notice in a character's Inbox, in the world or not, waiting until they
@@ -82845,6 +82745,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   // A summoning cast makes its creature on the server (summons.ts, #9538).
   var sm = globalThis.__thornswoodSummons;
   if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
+  // What a mage casts in a dungeon is work when the place comes down (#10541).
+  var mo = globalThis.__thornswoodMagicForOthers;
+  if (mo) { try { mo.cast(casterId, spell); } catch (e) { log('magic for others: the cast threw:', e); } }
   // Alter Body and Gonar's Greed are the server's (#10549).
   try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
   try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
@@ -84944,6 +84847,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       hours: L.semesterHours,
       halls: HALL_LIST.slice(),
       schools: schools,
+      // Percent off each school's spells by the rank held in it (#10540).
+      cheaper: schools.reduce(function (o, k) { o[k] = P.cheaperOf(s, k); return o; }, {}),
       taken: s.semesters || []
     };
   }
@@ -85261,10 +85166,11 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   }
 
   /** What the strain and withered put on the client's map now, or null.
-      before is the map so far, which withered takes its share of. */
+      before is the map so far: withered takes its share of it, and a rise
+      in price is a share of the price it already holds (#10540). */
   function effects(actorId, at, before) {
     var t = at || now();
-    var strained = strainEffects(actorId, t);
+    var strained = strainEffects(actorId, t, before);
     var withered = witheredEffects(actorId, t, before);
     if (!strained) { return withered; }
     if (!withered) { return strained; }
@@ -85272,7 +85178,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return strained;
   }
 
-  function strainEffects(actorId, t) {
+  function strainEffects(actorId, t, before) {
     var rec = own(strain, actorId) ? strain[actorId] : null;
     if (!rec) { return null; }
     // A refusal that has run its 20 seconds ends the window with it.
@@ -85280,7 +85186,10 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       return rec.until > t ? { RestorationMod: -STRAIN.shut, staminaRateMult: STRAIN.weary, healRateMult: STRAIN.weary } : null;
     }
     if (rec.n > 0 && t < rec.start + STRAIN.window * 1000) {
-      return { RestorationMod: -Math.round((Math.pow(1 + STRAIN.rise, rec.n) - 1) * 10000) / 100 };
+      // What a restoration spell costs this person now, as a share of its own
+      // price: a rank and Efficiency take percents off it.
+      var price = Math.max(0, 1 - (Number(before && before.RestorationMod) || 0) / 100);
+      return { RestorationMod: -Math.round((Math.pow(1 + STRAIN.rise, rec.n) - 1) * price * 10000) / 100 };
     }
     return null;
   }
@@ -85510,7 +85419,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   g.__thornswoodCollege = {
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
-    hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    hallOf: hallOf, study: study, taken: taken, deskActivated: deskActivated, view: view,
     traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
     traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
@@ -85546,6 +85455,420 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 });
 // ==== end thornswood college ====
 
+// ==== thornswood magic for others ====
+/*
+  MAGIC USED FOR OTHERS COUNTS TOWARD A RANK (#10541). docs/systems/magic.md,
+  "What counts as work".
+
+  Patrick, 27 December 2026, on the ways up for a mage: teaching a spell,
+  healing somebody who is hurt and clearing a dungeon you cast in are work in
+  the school they used. A spell cast at nothing still is not. The numbers are
+  TUNING.study in the rules (perTaught, perHealed, perClear), and staff set
+  them on the XP page.
+
+    TEACHING. A mage beside another mage offers a spell they know, from the
+    College part of Spells and recipes in the Esc menu, and the other accepts
+    or refuses on the prompt. P.teachSpell holds the rules: every gate of an
+    ordinary pick, the point among them. The teacher's work is counted when
+    the spell is learned.
+
+    HEALING. The engine names the health a spell gave back to somebody else
+    (mp.onSpellHealed), and only when some was missing. The first time in a
+    day for each person is work in Restoration. Who and when is kept on the
+    healer (healedFor), so a relog starts no new day.
+
+    A DUNGEON. The schools somebody casts in are noted against the tier they
+    are standing in (dungeon-rest.ts), or against the run of a built dungeon
+    (dungeons.ts). When it comes down, each mage still inside is given the
+    work in every school they used there, once.
+
+  All of it goes through creditWork, the one road work takes, so the ceilings,
+  the tiredness and the party bonus hold as they do at a seam.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var P = g.__thornswoodProgression;
+  if (!P || !P.teachSpell) { console.log('[magic for others] the rules are missing, nothing registered'); return; }
+  var STUDY = P.TUNING.study;
+  var REACH = 700;   // 10 m in game units, the reach a letter is handed over at
+
+  function mlog() { console.log('[magic for others] ' + Array.prototype.slice.call(arguments).join(' ')); }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+  function word(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
+  function listed(names) { return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]; }
+  function char() { return g.__thornswoodCharacter; }
+  function isPerson(id) {
+    try { return Number(mp.get(id, 'profileId')) > 0; } catch (e) { return false; }
+  }
+  function nameFor(viewer, other) {
+    var soc = g.__thornswoodSocial;
+    return soc && soc.nameInLine ? soc.nameInLine(viewer, other) : 'somebody';
+  }
+  function traditionsOf(actorId) {
+    var college = g.__thornswoodCollege;
+    return college && college.traditionsOf ? college.traditionsOf(actorId) : [];
+  }
+
+  /** Whether more work in a school still moves this mage: they hold it, and it is not at Master. */
+  function climbs(s, school) {
+    return s.prof === 'mage' && P.schoolsOf(s).indexOf(school) !== -1 && !!P.nextRank(s, school);
+  }
+  /*
+    n work in each of these schools for one thing done, and the line that says
+    so. what is the start of it: 'Teaching Flames'. Nothing is counted, and
+    '' is answered, when none of the schools can climb any further.
+  */
+  function count(actorId, schools, n, what) {
+    var s = char().stateOf(actorId);
+    var fed = schools.filter(function (school) { return climbs(s, school); });
+    if (!fed.length || !(n > 0)) { return ''; }
+    var raised = fed.map(function (school) { return creditWork(actorId, school, n); }).filter(Boolean);
+    mlog(hex(actorId), what + ':', n, 'work in', fed.join(', '));
+    return what + ' counts as ' + n + ' work in ' + listed(fed.map(word)) + '.' + (raised.length ? ' ' + raised.join(' ') : '');
+  }
+
+  // ------------------------------------------------------------ teaching --
+  function beside(a, b) {
+    if (String(mp.get(a, 'worldOrCellDesc') || '') !== String(mp.get(b, 'worldOrCellDesc') || '-')) { return false; }
+    var p = mp.get(a, 'pos'), q = mp.get(b, 'pos');
+    if (!p || !q) { return false; }
+    var dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+    return dx * dx + dy * dy + dz * dz <= REACH * REACH;
+  }
+  /*
+    The near list's row (social.ts): the character a mage teaches from, or
+    null, and the spells they could teach one person near them, or null. The
+    list decides only what is drawn; the offer asks all of it again.
+  */
+  function teacherRecord(actorId) {
+    var s = char().stateOf(actorId);
+    return s && s.prof === 'mage' && s.spells && (s.spells.known || []).length ? s : null;
+  }
+  function teachMark(teacher, learnerId) {
+    var s = char().stateOf(learnerId);
+    if (!s || s.prof !== 'mage' || P.spellPoints(s) <= 0) { return null; }
+    var names = P.teachable(teacher, s, traditionsOf(learnerId));
+    return names.length ? names : null;
+  }
+
+  /* '/pick teach <form id> <spell>': the Offer button. Answers { ok, line } or { ok, why }. */
+  function offer(actorId, words) {
+    var soc = g.__thornswoodSocial;
+    if (!soc || !soc.offer) { return { ok: false, why: 'asking somebody is not running on this server right now' }; }
+    var found = soc.findPerson(words[0]);
+    if (!found.actorId || found.actorId === actorId) { return { ok: false, why: 'nobody like that is here' }; }
+    var them = found.actorId;
+    if (!beside(actorId, them)) { return { ok: false, why: 'they are too far away, so stand beside them' }; }
+    var r = P.teachSpell(char().stateOf(actorId), char().stateOf(them), words.slice(1).join(' '), traditionsOf(them));
+    if (!r.ok) { return { ok: false, why: 'they cannot learn it from you: ' + r.why }; }
+    var refused = soc.offer('teach', actorId, them, r.spell.name);
+    if (refused) { return { ok: false, why: refused.charAt(0).toLowerCase() + refused.slice(1).replace(/\.$/, '') }; }
+    var o = soc.standingOffer(soc.profileOf(them));
+    o.teacher = actorId;
+    say(them, soc.nameInLine(them, actorId, true) + ' offers to teach you ' + r.spell.name + ', ' + word(r.spell.rank) + ' ' +
+      word(r.spell.school) + '. It costs you a spell point. Accept or refuse on the prompt.');
+    notify(them, 'Somebody offers to teach you ' + r.spell.name);
+    soc.push(them);
+    return { ok: true, line: 'Offered ' + r.spell.name + ' to ' + nameFor(actorId, them) + '. They have ' +
+      Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.' };
+  }
+
+  /*
+    The person said yes. Everything is asked again, because anything can have
+    moved while the offer stood. Answers { learner, teacher }, a line for each.
+  */
+  function accept(actorId, teacherId, o) {
+    if (o.teacher !== teacherId) {
+      return { learner: 'That offer came from another of their characters, and it has gone.', teacher: '' };
+    }
+    if (!beside(actorId, teacherId)) {
+      return { learner: 'You are too far apart to be taught.', teacher: 'They are too far away to be taught.' };
+    }
+    var C = char();
+    var r = P.teachSpell(C.stateOf(teacherId), C.stateOf(actorId), o.about, traditionsOf(actorId));
+    if (!r.ok) { return { learner: 'That cannot be taught now: ' + r.why + '.', teacher: 'They cannot learn it now: ' + r.why + '.' }; }
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    if (!C.writeSucceeded(actorId)) {
+      return { learner: 'The spell could not be saved. Nothing was learned or spent.', teacher: 'The spell could not be saved, so nothing was taught.' };
+    }
+    C.grantSpell(actorId, r.spell.name, true);
+    var climbed = C.raiseLines(actorId, r);
+    mlog(hex(teacherId), 'taught', r.spell.name, 'to', hex(actorId));
+    return { learner: 'You learn ' + r.spell.name + '.' + (climbed ? ' ' + climbed : ''),
+             teacher: count(teacherId, [r.spell.school], STUDY.perTaught, 'Teaching ' + r.spell.name) || 'They learn ' + r.spell.name + '.' };
+  }
+
+  // ------------------------------------------------------------- healing --
+  /* The school of a spell in the College's book or a faction's, by its desc, or ''. */
+  var schools = {};
+  function schoolOf(desc) {
+    var key = String(desc || '');
+    if (!own(schools, key)) {
+      var book = P.spellByDesc(key);
+      schools[key] = book ? book.school : '';
+    }
+    return schools[key];
+  }
+
+  /* mp.onSpellHealed: health a spell gave back to somebody it was missing from. */
+  function healed(targetId, casterId, spellId, amount) {
+    if (!(amount > 0) || targetId === casterId || !isPerson(targetId) || !isPerson(casterId)) { return false; }
+    // The healing jobs keep their own count of who was healed today.
+    var jobs = globalThis.__thornswoodMageWork;
+    if (jobs) { jobs.healed(casterId, targetId); }
+    var school = schoolOf(mp.getDescFromId(spellId));
+    var C = char(), s = C.stateOf(casterId);
+    if (school !== 'restoration' || !climbs(s, school)) { return false; }
+    var at = Date.now(), day = STUDY.healedHours * 3600000, kept = {}, who = hex(targetId);
+    Object.keys(s.healedFor || {}).forEach(function (id) { if (at - s.healedFor[id] < day) { kept[id] = s.healedFor[id]; } });
+    if (own(kept, who)) { return false; }
+    kept[who] = at;
+    var next = P.clone(s);
+    next.healedFor = kept;
+    C.writeState(casterId, next);
+    var line = count(casterId, [school], STUDY.perHealed, 'Healing ' + nameFor(casterId, targetId));
+    if (line) { say(casterId, line); }
+    return !!line;
+  }
+
+  // ----------------------------------------------------------- a dungeon --
+  /* tier name -> actor id -> the schools they cast in there, until it comes down or rests. */
+  var castAt = {};
+  function castAnywhere() { return Object.keys(castAt).length > 0; }
+  function castIn(tier) { return own(castAt, tier); }
+  function forget(tier) { delete castAt[tier]; }
+
+  /* mp.onSpellCast: every cast the engine accepted, by the spell's form id. */
+  function cast(casterId, spellId) {
+    var school = schoolOf(mp.getDescFromId(spellId));
+    if (!school || !isPerson(casterId) || P.schoolsOf(char().stateOf(casterId)).indexOf(school) === -1) { return; }
+    var cell = mp.get(casterId, 'worldOrCellDesc'), D = g.__thornswoodDungeons, R = g.__thornswoodDungeonRest;
+    var tier = (D && D.runIn && D.runIn(cell)) || (R && R.standingTier && R.standingTier(cell)) || '';
+    if (!tier) { return; }
+    var here = castAt[tier] = castAt[tier] || {};
+    (here[casterId] = here[casterId] || {})[school] = true;
+  }
+
+  /* A tier came down with these people inside it. */
+  function down(tier, name, inside) {
+    var here = castAt[tier];
+    forget(tier);
+    if (!here) { return; }
+    inside.forEach(function (id) {
+      if (!own(here, id)) { return; }
+      var line = count(id, Object.keys(here[id]), STUDY.perClear, 'Your magic in clearing ' + (name || 'this place'));
+      if (line) { say(id, line); }
+    });
+  }
+
+  g.__thornswoodMagicForOthers = {
+    REACH: REACH, beside: beside, count: count, teacherRecord: teacherRecord, teachMark: teachMark, pick: offer, accept: accept,
+    healed: healed, cast: cast, castAnywhere: castAnywhere, castIn: castIn, forget: forget, down: down
+  };
+})();
+
+/*
+  Health a spell gave back to somebody other than its caster (the engine's
+  SpellHealedEvent): the person healed, the caster, the spell's form id, and
+  how much of what was missing came back.
+*/
+mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
+  var others = globalThis.__thornswoodMagicForOthers;
+  if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+});
+// ==== end thornswood magic for others ====
+// ==== thornswood college lessons ====
+/*
+  LESSONS AT THE COLLEGE (#10543). docs/systems/magic.md, "A lesson".
+
+  Patrick, 27 December 2026: a master opens a lesson in a hall of the
+  College, and whoever stays 15 minutes has their semester there with one
+  spell point more than a desk gives. The master is given work in the school
+  they teach for each of them. The desks go on as they were, and a semester
+  is one semester wherever it is taken: the same 24 hours (P.study).
+
+  WHO TEACHES. A mage at Master in any school, any school they hold, so a
+  school they still climb in is one they can teach and be paid work for. It
+  is opened and ended by a button on the College part of Spells and recipes
+  in the Esc menu, and only while standing in one of the four halls
+  (college.ts, HALLS). One lesson a hall, and one a master.
+
+  WHO LEARNS. Whoever magic is open to, from the moment they are in the hall
+  with the lesson. The minutes are one stay: walking out starts them again.
+  Somebody whose semester is not open yet is told when they come in, and is
+  given it once it opens if they are still there.
+
+  A lesson ends when its master ends it, walks out of the hall or leaves the
+  world. It is kept in memory alone, so a restart ends it too, since
+  everybody in the room has left with it.
+
+  The minutes, the point and the work are TUNING.lesson and TUNING.study in
+  the rules, and staff set them on the XP page.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var P = g.__thornswoodProgression;
+  var CO = g.__thornswoodCollege;
+  if (!P || !CO) { console.log('[lessons] the rules or the college block is missing, nothing registered'); return; }
+  var LESSON = P.TUNING.lesson;
+  var TICK_MS = 5000;
+
+  function llog() { console.log('[lessons] ' + Array.prototype.slice.call(arguments).join(' ')); }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+  function word(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
+  function char() { return g.__thornswoodCharacter; }
+  function soc() { return g.__thornswoodSocial; }
+  function online() { return mp.get(0, 'onlinePlayers') || []; }
+  function office() { return g.__thornswoodCollegeOffice; }
+  function redraw(actorId) { var C = char(); C.writeState(actorId, C.stateOf(actorId), true); }
+
+  /* The hall, as CO.HALLS names it -> { teacher, school, since, stays: { actor id: { since, done } } }. */
+  var lessons = {};
+  /* actor id -> the hall they were in at the last tick, for the Teach button, which only stands in one. */
+  var hallWas = {};
+
+  function hallTaughtBy(actorId) {
+    return Object.keys(lessons).filter(function (hall) { return lessons[hall].teacher === actorId; })[0] || '';
+  }
+  /** The schools this character could open a lesson in: every school of a mage at Master in one. */
+  function teaches(s) {
+    var mine = s && s.prof === 'mage' ? P.schoolsOf(s) : [];
+    return mine.some(function (k) { return P.rankOf(s, k) === 'master'; }) ? mine : [];
+  }
+  /* Everybody a lesson is drawn for: the people in its hall, and the College's members wherever they are. */
+  function watchers(hall) {
+    var college = office();
+    return online().filter(function (id) { return CO.hallOf(id) === hall || !!(college && college.isMember(id)); });
+  }
+  function minutesLeft(ms) { var m = Math.max(1, Math.ceil(ms / 60000)); return m + (m === 1 ? ' minute' : ' minutes'); }
+
+  function end(hall, why) {
+    var lesson = lessons[hall];
+    var told = watchers(hall);
+    delete lessons[hall];
+    llog(hex(lesson.teacher) + "'s", 'lesson in', hall, 'ended:', why);
+    told.forEach(function (id) {
+      if (lesson.stays[id] && !lesson.stays[id].done) { say(id, 'The lesson in ' + hall + ' is over.'); }
+      redraw(id);
+    });
+    if (told.indexOf(lesson.teacher) === -1 && online().indexOf(lesson.teacher) !== -1) { redraw(lesson.teacher); }
+  }
+
+  /* '/pick lesson open <school>' and '/pick lesson end'. Answers { ok, line } or { ok, why }. */
+  function pick(actorId, words) {
+    var what = String(words[0] || '').toLowerCase(), school = String(words[1] || '').toLowerCase();
+    var mine = hallTaughtBy(actorId);
+    if (what === 'end') {
+      if (!mine) { return { ok: false, why: 'you have no lesson open' }; }
+      end(mine, 'the master ended it');
+      return { ok: true, line: 'Your lesson in ' + mine + ' is over.' };
+    }
+    if (what !== 'open') { return { ok: false, why: 'a lesson is opened or ended' }; }
+    var can = teaches(char().stateOf(actorId)), hall = CO.hallOf(actorId);
+    if (!can.length) { return { ok: false, why: 'only a mage at Master in a school opens a lesson' }; }
+    if (can.indexOf(school) === -1) { return { ok: false, why: 'you teach the schools you hold' }; }
+    if (!hall) { return { ok: false, why: 'a lesson is opened in one of the College\'s halls' }; }
+    if (mine) { return { ok: false, why: 'you have a lesson open in ' + mine + ' already' }; }
+    if (lessons[hall]) { return { ok: false, why: 'there is a lesson in ' + hall + ' already' }; }
+    lessons[hall] = { teacher: actorId, school: school, since: Date.now(), stays: {} };
+    llog(hex(actorId), 'opened a lesson in', school, 'in', hall);
+    watchers(hall).forEach(function (id) {
+      if (id === actorId) { return; }
+      if (CO.hallOf(id) !== hall) {
+        say(id, soc().nameInLine(id, actorId, true) + ' opened a lesson in ' + word(school) + ' in ' + hall + ' of the College.');
+      }
+      redraw(id);
+    });
+    tick();
+    return { ok: true, line: 'Your lesson in ' + word(school) + ' is open. Whoever stays ' + minutesLeft(LESSON.minutes * 60000) +
+      ' has their semester here. It ends when you end it or leave ' + hall + '.' };
+  }
+
+  function comesIn(hall, lesson, actorId, now) {
+    lesson.stays[actorId] = { since: now, done: false };
+    var s = char().stateOf(actorId);
+    if (!P.schoolsOf(s).length) { return; }
+    var opens = P.semesterOpens(s), gain = P.semesterGain(s) + LESSON.extra, stay = LESSON.minutes * 60000;
+    say(actorId, soc().nameInLine(actorId, lesson.teacher, true) + ' teaches ' + word(lesson.school) + ' here. ' +
+      (opens - now > stay ? 'Your next semester opens in ' + P.hoursAndMinutes(opens - now) + ', so this lesson gives you nothing before then.'
+        : 'Stay ' + minutesLeft(stay) + ' for your semester: ' + gain + (gain === 1 ? ' spell point.' : ' spell points.')));
+    redraw(actorId);
+  }
+
+  /* The 15 minutes are up: their semester, when it is open, and the master's work for it. */
+  function gives(hall, lesson, actorId, now) {
+    var C = char(), s = C.stateOf(actorId);
+    if (!P.schoolsOf(s).length || P.semesterOpens(s) > now) { return; }
+    var r = P.study(s, now, null, LESSON.extra);
+    if (!r.ok) { return; }
+    lesson.stays[actorId].done = true;
+    CO.taken(r.state, 'a lesson in ' + hall, r.gained);
+    C.writeState(actorId, r.state);
+    llog(hex(actorId), 'had a semester from the lesson of', hex(lesson.teacher), 'in', hall, '+' + r.gained);
+    say(actorId, 'A semester from the lesson in ' + hall + ': ' + r.gained + (r.gained === 1 ? ' spell point' : ' spell points') +
+      '. The next semester opens in ' + P.TABLE.limits.semesterHours + ' hours.');
+    var others = g.__thornswoodMagicForOthers;
+    var line = others ? others.count(lesson.teacher, [lesson.school], P.TUNING.study.perLesson,
+      'Teaching ' + soc().nameInLine(lesson.teacher, actorId)) : '';
+    if (line) { say(lesson.teacher, line); }
+  }
+
+  function tick() {
+    var now = Date.now(), here = {}, all = online();
+    all.forEach(function (id) {
+      var hall = CO.hallOf(id);
+      if (hall) { (here[hall] = here[hall] || []).push(id); }
+      if ((hallWas[id] || '') !== hall) {
+        hallWas[id] = hall;
+        if (teaches(char().stateOf(id)).length) { redraw(id); }
+      }
+    });
+    Object.keys(hallWas).forEach(function (id) { if (all.indexOf(Number(id)) === -1) { delete hallWas[id]; } });
+    Object.keys(lessons).forEach(function (hall) {
+      var lesson = lessons[hall], inside = here[hall] || [];
+      if (inside.indexOf(lesson.teacher) === -1) { end(hall, 'the master left'); return; }
+      Object.keys(lesson.stays).forEach(function (id) {
+        if (inside.indexOf(Number(id)) !== -1) { return; }
+        delete lesson.stays[id];
+        if (all.indexOf(Number(id)) !== -1) { redraw(Number(id)); }
+      });
+      inside.forEach(function (id) {
+        if (id === lesson.teacher) { return; }
+        var stay = lesson.stays[id];
+        if (!stay) { comesIn(hall, lesson, id, now); }
+        else if (!stay.done && now - stay.since >= LESSON.minutes * 60000) { gives(hall, lesson, id, now); }
+      });
+    });
+  }
+
+  /* One lesson as somebody sees it: { hall, school, teacher, mine, people, ready }. ready is when their minutes are up. */
+  function row(actorId, hall) {
+    var lesson = lessons[hall], stay = lesson.stays[actorId], mine = lesson.teacher === actorId;
+    return { hall: hall, school: lesson.school, teacher: mine ? '' : soc().nameSeenBy(actorId, lesson.teacher), mine: mine,
+      people: Object.keys(lesson.stays).length, ready: stay && !stay.done ? stay.since + LESSON.minutes * 60000 : 0 };
+  }
+  function rows(actorId) { return Object.keys(lessons).sort().map(function (hall) { return row(actorId, hall); }); }
+  /*
+    What the College part of Spells and recipes draws: the lessons they may
+    see, and teach, the schools they could open one in where they stand.
+  */
+  function viewFor(actorId, s) {
+    var college = office(), hall = CO.hallOf(actorId), member = !!(college && college.isMember(actorId));
+    var free = hall && !lessons[hall] && !hallTaughtBy(actorId);
+    return { minutes: LESSON.minutes, extra: LESSON.extra, teach: free ? teaches(s) : [],
+      rows: rows(actorId).filter(function (r) { return member || r.hall === hall; }) };
+  }
+
+  if (g.__thornswoodLessonsTimer) { clearInterval(g.__thornswoodLessonsTimer); }
+  g.__thornswoodLessonsTimer = setInterval(guard('collegeLessons', tick), TICK_MS);
+  g.__thornswoodLessons = { pick: pick, tick: tick, rows: rows, viewFor: viewFor, teaches: teaches };
+  llog('ready');
+})();
+// ==== end thornswood college lessons ====
 // ==== thornswood strength weapons ====
 /*
   STRENGTH AND THE HEAVY WEAPONS (#2262).
@@ -90087,6 +90410,256 @@ function thornswoodCourts(env) {
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('courts', api.release); }
 })();
 
+/* COLLEGE-OFFICE-START */
+/*
+  THE ARCHMAGE'S COLLEGE (#10546, docs/systems/magic.md, "The Archmage").
+
+  Patrick, 27 December 2026: whoever holds the College's doors is the
+  Archmage, whoever they are. They have a page, under Office in the Esc menu,
+  where they name up to five Master Wizards, one for each school, and say who
+  is a member. A member goes through the College's doors and sees its lessons
+  wherever they are. The page gives no spell and no point, and how anybody
+  comes to hold the College or to join it stays roleplay.
+
+  THE DOORS are the claim on the Hall of the Elements, the front hall every
+  other one is reached through (property.ts, holderOf). A member passes and
+  locks each of the four halls their Archmage holds (opens, which mayPass and
+  mayLock ask). The Arch-Mage's Quarters and the Midden are not halls: their
+  doors go by keys, like any building's.
+
+  A MEMBER is asked by the Archmage standing beside them and says yes on the
+  prompt, the way a group's book is joined. The list is the College's and not
+  the Archmage's, so it stays when the doors change hands, and the new
+  Archmage changes it as they like.
+
+  private/college.json: { version, members: { <profile>: { name, at } },
+  wizards: { <school>: <profile> } }. A Master Wizard is a member, and holds
+  one school. Who the Archmage is is never kept here: it is read off the
+  claim every time.
+*/
+function thornswoodCollegeOffice(env) {
+  var KEY = 'college:winterhold', NAME = 'The College';
+  var FRONT = '1380e:Skyrim.esm';
+  var SCHOOLS = ['alteration', 'conjuration', 'destruction', 'illusion', 'restoration'];
+  var MAX_MEMBERS = 200;
+  var fs = env.fs, path = env.path;
+  var file = path.join(env.privDir, 'college.json');
+  var error = '';
+  var book = { members: {}, wizards: {} };
+
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+  function word(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
+
+  // ------------------------------------------------------------ the store --
+  function valid(doc) {
+    return !!doc && doc.version === 1 && !!doc.members && !!doc.wizards &&
+      Object.keys(doc.members).every(function (p) {
+        var m = doc.members[p];
+        return /^[1-9]\d*$/.test(p) && !!m && typeof m.name === 'string' && Number.isSafeInteger(m.at);
+      }) &&
+      Object.keys(doc.wizards).every(function (s) { return SCHOOLS.indexOf(s) >= 0 && own(doc.members, String(doc.wizards[s])); });
+  }
+  (function load() {
+    var raw;
+    try { raw = fs.readFileSync(file, 'utf8'); }
+    catch (e) {
+      if (e.code === 'ENOENT') { return; }
+      error = 'The College\'s register cannot be read. Tell staff with /helpme.';
+      env.log('college: ' + e);
+      return;
+    }
+    try {
+      var doc = JSON.parse(raw.replace(/^\uFEFF/, ''));
+      if (!valid(doc)) { throw new Error('not the College\'s register'); }
+      book = { members: doc.members, wizards: doc.wizards };
+    } catch (e2) { error = 'The College\'s register cannot be read. Tell staff with /helpme.'; env.log('college: ' + e2); }
+  })();
+  /* One change, saved before it counts. Answers what went wrong, or ''. */
+  function edit(change) {
+    if (error) { return error; }
+    var next = copy(book);
+    change(next);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      env.write(file, JSON.stringify({ version: 1, members: next.members, wizards: next.wizards }));
+    } catch (e) {
+      env.log('college: could not save: ' + e);
+      return 'The server could not save that. Nothing changed.';
+    }
+    book = next;
+    return '';
+  }
+  function drop(from, pid) {
+    delete from.members[pid];
+    SCHOOLS.forEach(function (s) { if (from.wizards[s] === pid) { delete from.wizards[s]; } });
+  }
+
+  // ------------------------------------------------------------- who is who --
+  /* Whoever holds the front hall: { pid, name }, or null. */
+  function archmage() {
+    var held = env.property().holderOf(FRONT);
+    return held ? { pid: Number(held.by), name: String(held.name || 'Somebody') } : null;
+  }
+  function isArchmage(pid) { var a = archmage(); return !!a && a.pid === pid; }
+  function inBook(pid) { return own(book.members, String(pid)); }
+  /* Whether a member may turn this building's lock because of it: one of the halls, held by the Archmage. */
+  function opens(pid, building, heldBy) {
+    return inBook(pid) && own(env.halls(), building) && isArchmage(Number(heldBy));
+  }
+  function schoolOf(pid) { return SCHOOLS.filter(function (s) { return book.wizards[s] === pid; })[0] || ''; }
+  function roleOf(pid) {
+    var school = schoolOf(pid);
+    return isArchmage(pid) ? 'Archmage' : school ? 'Master Wizard of ' + word(school) : inBook(pid) ? 'member' : '';
+  }
+
+  // ------------------------------------------------------- the Archmage's --
+  function invite(pid, who) {
+    var them = env.online().filter(function (o) { return o.pid === pid; })[0];
+    if (!them || !env.beside(who.actorId, them.actor)) { return 'Stand beside them.'; }
+    if (inBook(pid)) { return 'They are a member already.'; }
+    if (Object.keys(book.members).length >= MAX_MEMBERS) { return 'The College has ' + MAX_MEMBERS + ' members, the most it can.'; }
+    return env.offer(who.actorId, them.actor) || 'Asked.';
+  }
+  /* Yes on the prompt. from is who asked. Answers { ok, text }. */
+  function accept(pid, from, name) {
+    if (!isArchmage(from)) { return { ok: false, text: 'They do not hold the College now.' }; }
+    if (inBook(pid)) { return { ok: false, text: 'You are a member already.' }; }
+    var no = edit(function (next) { next.members[pid] = { name: name, at: env.now() }; });
+    if (no) { return { ok: false, text: no }; }
+    env.refresh(KEY);
+    return { ok: true, text: 'You are a member of the College. Its halls open to you while the Archmage holds them.' };
+  }
+  function remove(pid) {
+    if (!inBook(pid)) { return 'They are not a member.'; }
+    var name = book.members[pid].name;
+    var no = edit(function (next) { drop(next, pid); });
+    if (no) { return no; }
+    env.tell(pid, 'You are no longer a member of the College.');
+    env.show(pid);
+    return name + ' is no longer a member.';
+  }
+  function wizard(school, pid) {
+    if (SCHOOLS.indexOf(school) < 0) { return 'That is not a school.'; }
+    if (!inBook(pid)) { return 'A Master Wizard is a member first.'; }
+    if (book.wizards[school] === pid) { return 'They are that already.'; }
+    var no = edit(function (next) {
+      // One school a person: the other is free when they take this one.
+      SCHOOLS.forEach(function (s) { if (next.wizards[s] === pid) { delete next.wizards[s]; } });
+      next.wizards[school] = pid;
+    });
+    if (no) { return no; }
+    env.tell(pid, 'You are the College\'s Master Wizard of ' + word(school) + '.');
+    return book.members[pid].name + ' is Master Wizard of ' + word(school) + '.';
+  }
+  function unwizard(school) {
+    if (!own(book.wizards, school)) { return 'Nobody is.'; }
+    var pid = book.wizards[school];
+    var no = edit(function (next) { delete next.wizards[school]; });
+    if (no) { return no; }
+    env.tell(pid, 'You are no longer the College\'s Master Wizard of ' + word(school) + '.');
+    return '';
+  }
+
+  // ---------------------------------------------------------- the provider --
+  var provider = {
+    exists: function (key) { return key === KEY; },
+    name: function () { return NAME; },
+    kind: function () { return 'college'; },
+    members: function () { return Object.keys(book.members).map(Number); },
+    belongs: function (key, pid) { return inBook(pid) || isArchmage(pid); },
+    // It has no coffer, board, events or talk of its own: its row is all there is.
+    can: function () { return false; },
+    picks: function () { return false; },
+    owner: function () { var a = archmage(); return a || { pid: 0, name: '' }; },
+    hall: function () { return ''; },
+    keys: function (pid) { return inBook(pid) || isArchmage(pid) ? [KEY] : []; },
+    row: function (key, pid, actorId) {
+      var a = archmage(), names = !!a && a.pid === pid, online = env.online(), halls = env.halls();
+      var on = online.map(function (o) { return o.pid; });
+      // within: a tab in that faction's own section of the menu, never a page of its own (Patrick, 28 December 2026).
+      var v = { town: 'Winterhold', within: 'College of Winterhold', error: error, role: roleOf(pid), names: names, member: inBook(pid),
+        look: { letter: 'C', sigil: 'book', colours: ['#7aa7d9', '#1f3a5c', '#0c1622'] },
+        archmage: a ? a.name : '',
+        people: Object.keys(book.members).map(function (p) {
+          return { pid: Number(p), name: book.members[p].name, on: on.indexOf(Number(p)) >= 0, school: schoolOf(Number(p)) };
+        }).sort(function (x, y) { return x.name.localeCompare(y.name) || x.pid - y.pid; }),
+        schools: SCHOOLS.map(function (s) { return { school: s, pid: book.wizards[s] || 0, name: book.wizards[s] ? book.members[book.wizards[s]].name : '' }; }),
+        halls: Object.keys(halls).map(function (cell) {
+          var held = env.property().holderOf(cell);
+          return { name: halls[cell], held: !!held, ours: !!held && !!a && Number(held.by) === a.pid };
+        }),
+        lessons: env.lessons(actorId) };
+      if (names) {
+        v.near = online.filter(function (o) { return o.pid !== pid && !inBook(o.pid) && env.beside(actorId, o.actor); })
+          .map(function (o) { return { pid: o.pid, name: env.seenBy(actorId, o.actor) }; });
+      }
+      return v;
+    },
+    command: function (verb, key, args, who) {
+      var known = ['invite', 'remove', 'wizard', 'unwizard', 'leave'];
+      if (known.indexOf(verb) < 0) { return undefined; }
+      if (error) { return error; }
+      if (verb === 'leave') { return inBook(who.pid) ? remove(who.pid) && '' : 'You are not a member.'; }
+      if (!isArchmage(who.pid)) { return 'Only the Archmage does that.'; }
+      if (verb === 'invite') { return invite(Number(args[0]) || 0, who); }
+      if (verb === 'remove') { return remove(Number(args[0]) || 0); }
+      if (verb === 'wizard') { return wizard(String(args[0]), Number(args[1]) || 0); }
+      return unwizard(String(args[0]));
+    }
+  };
+
+  /* A deleted character's place and title (#2351). */
+  function release(who) {
+    var gone = Object.keys(book.members).filter(function (p) { return who.profile(Number(p)); });
+    if (error) { return { saved: false, counts: { members: 0 } }; }
+    if (!gone.length) { return { saved: true, counts: { members: 0 } }; }
+    return { saved: !edit(function (next) { gone.forEach(function (p) { drop(next, Number(p)); }); }), counts: { members: gone.length } };
+  }
+
+  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release };
+}
+/* COLLEGE-OFFICE-END */
+
+(function () {
+  var g = globalThis;
+  var office = g.__thornswoodOffice;
+  function pidOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
+  function online() {
+    return (mp.get(0, 'onlinePlayers') || []).map(function (actor) { return { actor: actor, pid: pidOf(actor) }; })
+      .filter(function (o) { return o.pid > 0; });
+  }
+  var api = thornswoodCollegeOffice({
+    fs: require('fs'), path: require('path'), log: log,
+    privDir: (mp.getServerSettings() || {}).privDir || 'private',
+    write: function (file, text) { mp.writeFileWhole(file, text); },
+    now: function () { return Date.now(); },
+    property: function () { return g.__thornswoodProperty; },
+    halls: function () { return g.__thornswoodCollege.HALLS; },
+    lessons: function (actorId) { return g.__thornswoodLessons.rows(actorId); },
+    online: online,
+    beside: function (a, b) { return g.__thornswoodMagicForOthers.beside(a, b); },
+    seenBy: function (viewer, other) { return g.__thornswoodSocial.nameSeenBy(viewer, other); },
+    tell: function (pid, line) { g.__thornswoodToProfile(pid, line); },
+    refresh: office.refresh,
+    /* What somebody who has just left the list sees: no page of the College's. */
+    show: function (pid) { online().forEach(function (o) { if (o.pid === pid) { office.command(o.actor, pid, '/group-v1 ["view"]'); } }); },
+    offer: function (from, to) {
+      var soc = g.__thornswoodSocial, no = soc.offer('college', from, to);
+      if (no) { return no; }
+      say(to, soc.nameInLine(to, from, true) + ' invites you into the College of Winterhold. Accept or refuse on the prompt.');
+      notify(to, 'You are invited into the College');
+      soc.push(to);
+      return '';
+    }
+  });
+  g.__thornswoodCollegeOffice = {
+    isMember: function (actorId) { return api.isMember(pidOf(actorId)); },
+    isArchmage: api.isArchmage, opens: api.opens, accept: api.accept, provider: api.provider
+  };
+  office.provide('college', api.provider);
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('college', api.release); }
+})();
 // Atomic active spell membership for characters with preserved spell history.
 (function () {
   'use strict';
@@ -92451,6 +93024,20 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
           var tookOn = chAp.acceptApprentice(actorId, themActor, o);
           toProfile(profileId, tookOn.learner);
           if (tookOn.master) { say(themActor, tookOn.master); }
+        } else if (o.kind === 'college') {
+          /* The Archmage asked this person into the College (#10546). */
+          var coYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCollegeOffice;
+          if (!coYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var joinedCollege = coYes.accept(mine, o.from, soc.nameOfPerson(actorId));
+          toProfile(profileId, joinedCollege.text);
+          if (joinedCollege.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined the College.'); }
+        } else if (o.kind === 'teach') {
+          /* A mage offered to teach this person a spell (#10541). */
+          var moYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMagicForOthers;
+          if (!moYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var lesson = moYes.accept(actorId, themActor, o);
+          toProfile(profileId, lesson.learner);
+          if (lesson.teacher) { say(themActor, lesson.teacher); }
         }
         soc.push(actorId);
         if (themActor) { soc.push(themActor); }
@@ -95096,7 +95683,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   not read.
     onSpellHealed A spell gave health back to somebody other than its caster
                   (fork SpellHealedEvent, #10541): (target, caster, spell,
-                  health given back). It cannot refuse; nothing here hears it.
+                  health given back). It cannot refuse; mp.onSpellHealed in
+                  the magic for others block counts it as a mage's work.
     onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
                   rallies somebody (fork SpellHoldEvent, #10534): (target,
                   who caused it, which of the five, seconds, the spell,
@@ -101532,24 +102120,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
-    /*
-      WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
-      on main with Rest still at 24 and nothing on the server could say why:
-      how long they were away, what they logged out on, and the meters before
-      and after were never written down. The logging out table (exhaustion.md)
-      gives 24 back as 24 for anybody who logged out on their feet or a seat,
-      and Rest 100 for a night in a bed that gives one. This line tells the two
-      apart.
-    */
-    if (arriving) {
-      var after = projected.needs;
-      nlog(actorId.toString(16), 'back after', Math.round(Math.max(0, now - n.at) / 60000) + 'm,',
-           'logged out on', (n.resting || 'their feet') + ':',
-           'rest', Math.round(n.rest), '->', Math.round(after.rest) + ',',
-           'hunger', Math.round(n.food), '->', Math.round(after.food) + ',',
-           'thirst', Math.round(n.drink), '->', Math.round(after.drink),
-           projected.slept ? '(a night slept)' : '(no night given)');
-    }
     if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
@@ -109897,6 +110467,9 @@ module.exports = {
     // And whether it offers a Master "Take on as apprentice" (#1634). See
     // takeOnMark in the character block.
     var ch = g.__thornswoodCharacter;
+    // And the spells they could teach them, for Teach a spell in the Esc
+    // menu (#10541). See teachMark in magic-for-others.ts.
+    var forOthers = g.__thornswoodMagicForOthers;
     // And whether it offers "Dye their hair" (#2675): you carry a dye.
     var dyes = g.__thornswoodHairDye;
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
@@ -109911,6 +110484,7 @@ module.exports = {
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
         if (a === b) { continue; }
@@ -109948,6 +110522,12 @@ module.exports = {
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
+        // ts: the spells you could teach them (#10541).
+        if (forOthers) {
+          if (mage === null) { mage = forOthers.teacherRecord(me.id) || false; }
+          var teach = mage ? forOthers.teachMark(mage, them.id) : null;
+          if (teach) { w[them.id.toString(16)].ts = teach; }
+        }
         // t: they have a wound to tend, and the prompt offers it (#1383).
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
@@ -111371,6 +111951,7 @@ module.exports = {
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
         fame: String(nr.fm || ''),
+        teach: Array.isArray(nr.ts) ? nr.ts : [],
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
@@ -120060,6 +120641,12 @@ module.exports = {
                  unit: 'pieces of work', min: 1, max: 100000, step: 1, integer: true, def: Number(T.workPerRank[r]),
                  set: function (v) { T.workPerRank[r] = v; } });
     });
+    ['advanced', 'expert', 'master'].forEach(function (r) {
+      if (!own(T.rankCheaper, r)) { return; }
+      out.push({ key: 'magic.cheaper.' + r, label: RANK_WORDS[r] + ' in a school takes off its spells\' price', group: 'Magic',
+                 unit: 'percent', min: 0, max: 100, step: 1, integer: true, def: Number(T.rankCheaper[r]),
+                 set: function (v) { T.rankCheaper[r] = v; } });
+    });
     if (T.study) {
       out.push({ key: 'study.perSpell', label: 'Work a spell learned counts in its school', group: 'Study',
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perSpell),
@@ -120067,6 +120654,19 @@ module.exports = {
       out.push({ key: 'study.perRank', label: 'Work a rank gained elsewhere counts in each of a mage\'s schools', group: 'Study',
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
+      [['perTaught', 'Work a spell taught counts for the mage who taught it', 'pieces of work', 1000],
+       ['perHealed', 'Work healing somebody counts, once a day for each person', 'pieces of work', 1000],
+       ['perClear', 'Work clearing a dungeon counts in each school cast there', 'pieces of work', 1000],
+       ['perLesson', 'Work somebody\'s semester at a lesson counts for its master', 'pieces of work', 1000]].forEach(function (r) {
+        out.push({ key: 'study.' + r[0], label: r[1], group: 'Study', unit: r[2], min: 0, max: r[3], step: 1, integer: true, def: Number(T.study[r[0]]),
+                   set: function (v) { T.study[r[0]] = v; } });
+      });
+    }
+    if (T.lesson) {
+      out.push({ key: 'lesson.minutes', label: 'A College lesson takes', group: 'Study', unit: 'minutes', min: 1, max: 240, step: 1, integer: true,
+                 def: Number(T.lesson.minutes), set: function (v) { T.lesson.minutes = v; } });
+      out.push({ key: 'lesson.extra', label: 'A lesson gives over a study desk', group: 'Study', unit: 'spell points', min: 0, max: 20, step: 1, integer: true,
+                 def: Number(T.lesson.extra), set: function (v) { T.lesson.extra = v; } });
     }
     [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
      ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
@@ -123853,13 +124453,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
-  // onto the floor. found keeps how far off it was, for the heights line.
+  // onto the floor.
   function setDown(a,s) {
     if(s.swims) return;
     const floor=npcSurface(a.node,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    a.found=a.pos[2]-floor;
     nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
     a.pos=pos;a.path=[];
   }
@@ -124079,21 +124678,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // live: the state just read from the engine, where a person must be connected.
   function lostTarget(a,t,room,live) {
-    if(t.isDead) return 'the target died';
-    if(t.isHuman && t.isDown) return 'the target is down';
-    if(t.isDisabled) return 'the target is disabled';
-    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
-    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
-    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
-    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
-    return '';
-  }
-  function fightEnded(a,why) {
-    const t=humans.get(a.target);
-    if(!t) return;
-    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
-    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
-      Math.round(distance(a.pos,t.pos))+' away, '+home);
+    return t.isDead || t.isHuman && t.isDown || t.isDisabled || live && t.isHuman && !t.isConnected ||
+      t.cellOrWorld!==a.cell || distance(a.pos,t.pos)>4096 || !room(a,t.pos);
   }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
@@ -124424,7 +125010,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,why='',facing=null;
+    let target=0,targetState=null,retaliation=false,engaged=false,facing=null;
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
@@ -124476,21 +125062,17 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
     const room=fighting ? withinCell : withinHome;
-    if(targetState) {
-      why=lostTarget(a,targetState,room);
-      if(why) {target=0;targetState=null;}
-    }
+    if(targetState && lostTarget(a,targetState,room)) {target=0;targetState=null;}
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
         if(validState(live) && live.isHuman) live.isDown=downOf(target);
-        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
-        if(why) {target=0;targetState=null;}
-        else if(!retaliation && !summon && (spares(a,target) || !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged))) {
-          why='it is no longer hostile';target=0;targetState=null;
+        if(!validState(live) || lostTarget(a,live,room,true) ||
+          !retaliation && !summon && (spares(a,target) || !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged))) {
+          target=0;targetState=null;
         }
         else targetState=live;
-      } catch(e) {why='its state did not read';target=0;targetState=null;}
+      } catch(e) {target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -124570,15 +125152,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           } else a.path=ahead;
         }
       } else {
-        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
-          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
-          'no route found within '+PATH_LIMIT+' triangles';
         target=0;targetState=null;
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState && !owner) {
-      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
@@ -124657,30 +125235,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
     }
   }
-  // How far off the navmesh each walking NPC was found before it was set
-  // down on it (#6474), and how many stand off it now, which is none once
-  // each has had its first step. Said when it changes, with the largest.
-  let heightsLine='';
-  function heightsReport() {
-    let walking=0,off=0,above16=0,above32=0,above64=0,below16=0;const largest=[];
-    for(const a of actors.values()) {
-      if(!a.state || a.state.swims) continue;
-      walking++;
-      const floor=npcSurface(a.node,a.pos);
-      if(floor!==null && Math.abs(a.pos[2]-floor)>1) off++;
-      const found=a.found || 0;
-      if(found>16) above16++;
-      if(found>32) above32++;
-      if(found>64) above64++;
-      if(found<-16) below16++;
-      if(found) largest.push(a);
-    }
-    largest.sort((x,y)=>Math.abs(y.found)-Math.abs(x.found));
-    const line='NPC heights over their navmesh: '+walking+' walking, '+off+' off it now; set down from above 16 units '+above16+
-      ', above 32 '+above32+', above 64 '+above64+', below -16 '+below16+'; largest '+
-      largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
-    if(line!==heightsLine) {report(line);heightsLine=line;}
-  }
   function backgroundPass() {
     inBackground=true;
     try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
@@ -124709,7 +125263,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
         ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
       moved=0;background=0;attacks=0;shots=0;lastReport=now();
-      heightsReport();
     }
   }
   function nearTick() {
@@ -129753,12 +130306,17 @@ function questItemBlocked(baseId) {
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
-    if (!st || !st.tradeLogCall) { sub.trades = { rows: [], error: 'The trade log is not running on this server.' }; return; }
+    if (!st || !st.tradeLogCall) {
+      sub.tradesFor = key;
+      sub.trades = { rows: [], error: 'The trade log is not running on this server.' };
+      return;
+    }
     sub.asking = true; sub.askedFor = key; sub.asked = Date.now();
     st.tradeLogCall({ byProfileId: sub.pid, q: text(p.q, 64), flagged: p.flagged === true, days: TRADE_DAYS.indexOf(p.days) >= 0 ? p.days : 1,
       kind: TRADE_KINDS.indexOf(p.kind) >= 0 ? p.kind : '', limit: 100 }, function (ok, result) {
       sub.asking = false;
-      if (JSON.stringify(sub.pick) !== key) { return; }
+      if (state.open[sub.actor] !== sub || JSON.stringify(sub.pick) !== key) { return; }
+      sub.tradesFor = key;
       sub.trades = ok && result && Array.isArray(result.rows) ? { rows: result.rows, more: !!result.more } : { rows: [], error: 'The trade log could not be read: ' + text(result, 160) };
       push(sub);
     });
@@ -129890,7 +130448,8 @@ function questItemBlocked(baseId) {
       return c ? { rows: c.staffRows() } : { rows: [], error: 'Contracts are not running on this server.' };
     },
     trades: function (sub) {
-      var ledger = g.__thornswoodLedger, rows = sub.askedFor === JSON.stringify(sub.pick) ? sub.trades : null;
+      // askedFor dates the last request. Only the completed search owns rows or an error (#10786).
+      var ledger = g.__thornswoodLedger, rows = sub.tradesFor === JSON.stringify(sub.pick) ? sub.trades : null;
       return Object.assign({ flag: ledger ? ledger.flagFrom() : 0 }, rows || { rows: null });
     },
     reports: function (sub) { return Object.assign({ detail: sub.detail || null }, sub.reports || { rows: null }); }
@@ -129908,7 +130467,7 @@ function questItemBlocked(baseId) {
     if (online().indexOf(sub.actor) < 0 || profileOf(sub.actor) !== sub.pid) { delete state.open[sub.actor]; return false; }
     if (mayOpen(sub.pid, sub.page)) { return true; }
     delete state.open[sub.actor];
-    send(sub.actor, { page: sub.page, pick: {}, data: { error: 'You may not open this page now.' }, said: null });
+    send(sub.actor, { page: sub.page, pick: sub.page === 'trades' ? sub.pick : {}, data: { error: 'You may not open this page now.' }, said: null });
     return false;
   }
   function push(sub, said) {
@@ -130053,9 +130612,10 @@ function questItemBlocked(baseId) {
     if (a.do === 'close') { delete state.open[actor]; return true; }
     if (a.do === 'open') {
       var page = own(PAGES, String(a.page)) ? String(a.page) : '';
-      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
+      var pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: page === 'trades' ? pick : {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
       if (!sub || sub.page !== page || sub.pid !== pid) { sub = state.open[actor] = { actor: actor, pid: pid, page: page, sent: '' }; }
-      sub.pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      sub.pick = pick;
       sub.sent = '';
       if ((page === 'reports' || (page === 'online' && allows(pid, 'reports'))) && !sub.asked) { askReports(sub, 'view'); }
       if (page === 'trades') { askTrades(sub); }
@@ -130712,31 +131272,12 @@ function questItemBlocked(baseId) {
     return !!row && validId(row.id) && validPid(row.pid) && str(row.title, 70) && whole(row.gold, 0, MOST_GOLD * MOST_PLACES) && validItem(row.item) &&
       (row.gold > 0 || row.item !== null) && ['reward', 'back'].includes(row.kind);
   }
-  /*
-    ONE TIME, FOR THE RELEASE AFTER 21 DEC 2026: the first register held one
-    item for each person and no gold. Deleted in the release after that one.
-    A reward it had promised and not finished keeps the event's id, which is
-    the id the character's own receipt carries when it did land.
-  */
-  function fromFirst(data) {
-    var next = { version: 2, events: [], payments: [] };
-    data.events.forEach(function (e) {
-      next.events.push({ id: e.id, owner: e.owner, host: e.host, group: e.group, only: e.only, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
-        revision: e.revision, state: e.state === 'closed' ? 'done' : e.state, staff: false, gold: 0, places: MOST_PLACES, item: null, spot: null,
-        members: e.members.map(function (m) { return { pid: m.pid, name: m.name, came: !!m.reward, place: 0 }; }) });
-      e.members.forEach(function (m) {
-        if (m.reward && m.reward.state === 'pending') next.payments.push({ id: e.id, pid: m.pid, title: e.title, gold: 0, item: { desc: m.reward.desc, name: m.reward.name, count: m.reward.count }, kind: 'reward' });
-      });
-    });
-    return next;
-  }
   function load() {
     try {
-      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')), first = !!data && data.version === 1 && Array.isArray(data.events);
-      if (first) data = fromFirst(data);
+      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
       if (!data || data.version !== 2 || !Array.isArray(data.events) || !data.events.every(validEvent) || !Array.isArray(data.payments) || !data.payments.every(validPayment) ||
           new Set(data.events.map(function (e) { return e.id; })).size !== data.events.length) throw Error('Invalid event register');
-      if (first) save(data); else store = data;
+      store = data;
     } catch (e) { if (e.code !== 'ENOENT') { error = 'The event register cannot be read.'; log('events: ' + e); } }
   }
   function save(next) {
@@ -137402,9 +137943,12 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The steps of this release alone: they go, with their functions, in the next one.
+    // ONE-TIME #10723: goes with claimRulesOnce, once Main has run it.
     property.claimRulesOnce();
+    // END ONE-TIME #10723
+    // ONE-TIME #10717: goes with shutCellsOnce, once Main has run it.
     property.shutCellsOnce();
+    // END ONE-TIME #10717
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====

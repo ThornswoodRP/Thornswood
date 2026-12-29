@@ -3085,6 +3085,8 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base lets its people in (#8110). See A FACTION'S BASE.
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // The College's halls let its members in (#10546, college-office.ts).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -3098,8 +3100,8 @@
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed, a master key and the people of a faction's base lock as
-    they unlock.
+    a key, the deed, a master key, the people of a faction's base and the
+    College's members lock as they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
@@ -3107,10 +3109,16 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base is locked by its people as by its holder (#8110).
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // And the College's halls by its members (#10546).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }
     return false;
+  }
+  function collegeOpens(profileId, building, held) {
+    var college = g.__thornswoodCollegeOffice;
+    return !!college && college.opens(profileId, building, held.by);
   }
 
   /** Whether this person may turn the building's lock to on (lock) or off (unlock). */
@@ -5391,28 +5399,6 @@
     if (!row.gold) { delete owed[profileId]; }
     courtCredit(hold, paid, 'tax', 'Weekly tax, ' + row.name);
     return paid;
-  }
-
-  /*
-    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
-    board fees that were rows in the drop boxes go to the coffers, where they
-    are put now.
-  */
-  function moveCourtGold() {
-    var moved = 0;
-    Object.keys(dropbox).forEach(function (hold) {
-      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
-      var d = dropboxOf(hold);
-      d.items = d.items.filter(function (it) {
-        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
-        var c = courtOf(hold), gold = Number(it.count) || 0;
-        c.total += gold;
-        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
-        moved += gold;
-        return false;
-      });
-    });
-    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
   }
 
   /*
@@ -11488,6 +11474,7 @@
     A jail somebody holds without being its Steward stays theirs until it
     lapses or is evicted, as a palace's claim did (#5969).
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function claimRulesOnce() {
     if (steps.tierRooms) { return; }
     var ended = [];
@@ -11514,7 +11501,9 @@
     ended.forEach(claimEnded);
     pushAll();
   }
+  // END ONE-TIME #10723
 
+  // ONE-TIME #10717: Main has not run it yet.
   /*
     THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
     with this, and gone from the next release (#10717). Until 24 December the
@@ -11535,6 +11524,7 @@
     steps.shutCells = Date.now();
     if (!save(true)) { delete steps.shutCells; }
   }
+  // END ONE-TIME #10717
 
   /*
     The container this press or look is about, and whether it may be
@@ -13329,7 +13319,6 @@
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
-  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {

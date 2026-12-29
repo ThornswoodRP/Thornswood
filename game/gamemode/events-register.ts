@@ -47,31 +47,12 @@
     return !!row && validId(row.id) && validPid(row.pid) && str(row.title, 70) && whole(row.gold, 0, MOST_GOLD * MOST_PLACES) && validItem(row.item) &&
       (row.gold > 0 || row.item !== null) && ['reward', 'back'].includes(row.kind);
   }
-  /*
-    ONE TIME, FOR THE RELEASE AFTER 21 DEC 2026: the first register held one
-    item for each person and no gold. Deleted in the release after that one.
-    A reward it had promised and not finished keeps the event's id, which is
-    the id the character's own receipt carries when it did land.
-  */
-  function fromFirst(data) {
-    var next = { version: 2, events: [], payments: [] };
-    data.events.forEach(function (e) {
-      next.events.push({ id: e.id, owner: e.owner, host: e.host, group: e.group, only: e.only, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
-        revision: e.revision, state: e.state === 'closed' ? 'done' : e.state, staff: false, gold: 0, places: MOST_PLACES, item: null, spot: null,
-        members: e.members.map(function (m) { return { pid: m.pid, name: m.name, came: !!m.reward, place: 0 }; }) });
-      e.members.forEach(function (m) {
-        if (m.reward && m.reward.state === 'pending') next.payments.push({ id: e.id, pid: m.pid, title: e.title, gold: 0, item: { desc: m.reward.desc, name: m.reward.name, count: m.reward.count }, kind: 'reward' });
-      });
-    });
-    return next;
-  }
   function load() {
     try {
-      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')), first = !!data && data.version === 1 && Array.isArray(data.events);
-      if (first) data = fromFirst(data);
+      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
       if (!data || data.version !== 2 || !Array.isArray(data.events) || !data.events.every(validEvent) || !Array.isArray(data.payments) || !data.payments.every(validPayment) ||
           new Set(data.events.map(function (e) { return e.id; })).size !== data.events.length) throw Error('Invalid event register');
-      if (first) save(data); else store = data;
+      store = data;
     } catch (e) { if (e.code !== 'ENOENT') { error = 'The event register cannot be read.'; log('events: ' + e); } }
   }
   function save(next) {

@@ -254,7 +254,6 @@ scripts\vps\Fetch-Backups.ps1 1
 scripts\vps\Get-Logs.ps1 0
 scripts\vps\Get-ProdFacts.ps1 1
 scripts\vps\Lock-VpsFolders.ps1 3
-scripts\vps\Prove-SecretOffCommandLines.ps1 2
 scripts\vps\Send-Secret.ps1 1
 scripts\vps\vps-freeze.ps1 1
 scripts\vps\vps-load.ps1 1
@@ -381,7 +380,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 4
-game\plugins\thornswood-front.js 160
+game\plugins\thornswood-front.js 143
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 4

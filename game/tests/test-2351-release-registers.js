@@ -337,6 +337,8 @@ function registers(dir) {
     [P1]: { by: P1, name: 'Mine', at: NOW, cell: '3c:Skyrim.esm', x: 0, y: 0 },
     [PY]: { by: PY, name: 'Yours', at: NOW, cell: '3c:Skyrim.esm', x: 9000, y: 0 }
   }, seeded: { [P1]: NOW, [PY]: NOW } });
+  // The College (#10546): a deleted Master Wizard, and a member who stays.
+  w('college.json', { version: 1, members: { [P1]: { name: 'Mine', at: NOW }, [PY]: { name: 'Yours', at: NOW } }, wizards: { restoration: P1, alteration: PY } });
   w('embassy.json', {
     embassy: [
       { actor: A1, profile: 0, name: 'Mine', at: NOW, armed: true },
@@ -592,12 +594,14 @@ try {
   } });
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
+  // The line a part says, by its name.
+  const part = function (name) { return L.filter(function (l) { return l.indexOf('release: ' + name + ': ') === 0; })[0] || ''; };
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 21 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'events', 'event yes', 'event prayers', 'event lich', 'merchants'].every(function (p, i) {
+      L.length === 22 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'events', 'event yes', 'event prayers', 'event lich', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
-  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[20]) &&
+  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[L.length - 1]) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.taken.json')));
 
@@ -605,14 +609,19 @@ try {
   const book = j(dir, 'staff-restraints.json');
   yes('Q1 their freeze and silence are let go, somebody else\'s stay',
       !book.frozen[P1] && !book.silenced[P2] && !!book.frozen[PY] && !!book.silenced[PY] && book.revision === 4);
-  yes('Q2 the log says counts: ' + (L[13] || '').replace('release: restraints: ', ''), L[13] === 'release: restraints: freezes 1, silences 1');
+  yes('Q2 the log says counts: ' + part('restraints').replace('release: restraints: ', ''), part('restraints') === 'release: restraints: freezes 1, silences 1');
+
+  // ---- the College (#10546)
+  const col = j(dir, 'college.json');
+  yes('C0 the College lets go of their membership and title, and keeps somebody else\'s',
+      !col.members[P1] && !!col.members[PY] && !col.wizards.restoration && col.wizards.alteration === PY && part('college') === 'release: college: members 1');
 
   // ---- G, the gifts waiting on the Council (#10493)
   const gifts = j(dir, 'staff-gifts.json');
   yes('G1 the gift waiting for them goes, the ones for somebody else stay',
       JSON.stringify(gifts.asks.map(function (a) { return a.id; })) === JSON.stringify([2, 3]) && gifts.next === 4);
   yes('G2 a gift they asked for somebody else stays, with them off it', gifts.asks[0].by === 0 && gifts.asks[1].by === PZ);
-  yes('G3 the log says counts: ' + (L[14] || '').replace('release: gifts: ', ''), L[14] === 'release: gifts: gifts 1');
+  yes('G3 the log says counts: ' + part('gifts').replace('release: gifts: ', ''), part('gifts') === 'release: gifts: gifts 1');
 
   // ---- J, the contracts ledger (#10504)
   const ct = j(dir, 'contracts.json');
@@ -631,7 +640,7 @@ try {
   yes('J5 the running block reads the same: PY sees what is left',
       !!K && JSON.stringify(K.viewFor(PY).sent.map(function (r) { return r.n; })) === JSON.stringify([3]) &&
       JSON.stringify(K.viewFor(PY).signed.map(function (r) { return r.n; })) === JSON.stringify([4, 7]) && K.viewFor(P1) === null);
-  yes('J6 the log says counts: ' + (L[12] || '').replace('release: contracts: ', ''), L[12] === 'release: contracts: offers 2, signed 2, ended 1, numbers 2');
+  yes('J6 the log says counts: ' + part('contracts').replace('release: contracts: ', ''), part('contracts') === 'release: contracts: offers 2, signed 2, ended 1, numbers 2');
 
   // ---- F
   const farm = j(dir, 'farm-claims.json');
@@ -756,7 +765,7 @@ try {
       JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
       copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[19] || '').replace('release: merchants: ', ''), L[19] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+  yes('M5 the log says counts: ' + part('merchants').replace('release: merchants: ', ''), part('merchants') === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
   yes('M3d and no trader who is not in the world is asked for a copy, which the engine would write as an error (#10195)',
       !run.box.__thornswoodTestMissed);
@@ -768,7 +777,7 @@ try {
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
   yes('M6 a refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
-      doneR.length === 19 && doneR.indexOf('merchants') < 0);
+      doneR.length === 20 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -778,7 +787,7 @@ try {
   const rb = prop.dropbox.riften;
   yes('V2 the sword on it is in Riften\'s drop box with no name on it, for the hold\'s officers',
       !!rb && rb.items.length === 1 && rb.items[0].baseId === 0x12eb7 && rb.items[0].count === 1 && rb.items[0].by === 0 && rb.items[0].kind === 'stall');
-  yes('V3 the log says counts: ' + (L[6] || '').replace('release: stalls: ', ''), L[6] === 'release: stalls: stalls 1');
+  yes('V3 the log says counts: ' + part('stalls').replace('release: stalls: ', ''), part('stalls') === 'release: stalls: stalls 1');
 
   // ---- S
   const sc = j(dir, 'trade-cargo.json'), sh = sc.cargo.holds['ship-1'];
@@ -789,7 +798,7 @@ try {
   yes('S3 every piece is where it was: aboard, out and the receipts the same',
       sh.lines['1'].aboard === 3 && sh.lines['2'].aboard === 4 && sh.lines['3'].aboard === 6 &&
       JSON.stringify(sc.cargo.receipts) === JSON.stringify(JSON.parse(cargoRegister()).cargo.receipts));
-  yes('S4 the log says counts: ' + (L[5] || '').replace('release: cargo: ', ''), L[5] === 'release: cargo: loaders 2, recipients 1, receivers 1');
+  yes('S4 the log says counts: ' + part('cargo').replace('release: cargo: ', ''), part('cargo') === 'release: cargo: loaders 2, recipients 1, receivers 1');
 
   // ---- T (#3158)
   const tc = j(dir, 'trade-carts.json'), tk = tc.cargo.holds['cart-1'];
@@ -798,7 +807,7 @@ try {
       tk.sailing.driver === null);
   yes('T2 and the cart stays on the road with every piece aboard',
       tk.sailing.from === 'whiterun' && tk.sailing.to === 'riften' && tk.lines['1'].aboard === 5 && tk.lines['2'].aboard === 4);
-  yes('T3 the log says counts: ' + (L[7] || '').replace('release: carts: ', ''), L[7] === 'release: carts: loaders 1, recipients 1, drivers 1');
+  yes('T3 the log says counts: ' + part('carts').replace('release: carts: ', ''), part('carts') === 'release: carts: loaders 1, recipients 1, drivers 1');
 
   // ---- O, the social block (#7835)
   const sy = JSON.parse(worlds[dir].props[AY].thornswoodSocial);
@@ -811,12 +820,12 @@ try {
   yes('O3 the character who had them is written once, and one holding nothing of theirs, or a thing with no profile, not at all',
       worlds[dir].writes[AY + ' thornswoodSocial'] === 1 && !worlds[dir].writes[AZ + ' thornswoodSocial'] &&
       Object.keys(worlds[dir].writes).length === 1);
-  yes('O4 the log says counts: ' + (L[11] || '').replace('release: social: ', ''),
-      L[11] === 'release: social: characters 1, friends 1, muted 1, textOff 1, namesOff 1, shares 2');
+  yes('O4 the log says counts: ' + part('social').replace('release: social: ', ''),
+      part('social') === 'release: social: characters 1, friends 1, muted 1, textOff 1, namesOff 1, shares 2');
 
   // ---- L
   const all = run.logged.join('\n');
-  yes('L1 the log says counts: property ' + (L[2] || '').replace('release: property: ', ''),
+  yes('L1 the log says counts: property ' + part('property').replace('release: property: ', ''),
       /^release: property: claims 1, masterKeys 1, offices 2, posts 2, handedBack 1, owed 1, lines 5, box 1, boxRecord 2, guests 2, owing 1, arrears 1, words 3, cells 2, lost 1$/.test(L[2] || ''));
   yes('L2 and never a name, a profile id or a form id of theirs, in any line of this start',
       !/Mine|Also mine|my words/.test(all) &&
@@ -842,7 +851,7 @@ try {
       w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
       w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'contracts', 'courts', 'dungeon', 'event lich', 'event prayers', 'event yes', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'college', 'contracts', 'courts', 'dungeon', 'event lich', 'event prayers', 'event yes', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -1027,7 +1036,7 @@ try {
 
   // ============================================================ X: a wipe's list (#2668)
   const x = charactersOnly('wipe-list', { profiles: [], actors: [A1],
-    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW, contracts: NOW } });
+    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW, college: NOW, contracts: NOW } });
   // Wipe-Saves.ps1 leaves restraints undone (#6845): its part runs and, with
   // no freeze or silence of the character's, writes nothing.
   // The social block's records are on the characters, in the world the wipe
