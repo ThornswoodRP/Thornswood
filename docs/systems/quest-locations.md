@@ -99,7 +99,7 @@ Do not use an unrelated vanilla quest item or a skill book as the reward.
 | Camp | Whiterun, Halted Stream Camp | Bandits `50533`, `50549`, `5054a`, `5054e`, source CELLs `9143` and `9144`; three distinct kills in the camp ground | 45 | 6 hours |
 | Bear | The Rift, Pinepeak Cavern | Bear `19f3e`, CELL `15230`; one kill | 50 | 8 hours |
 | Barrow | Falkreath, Bleak Falls Temple | Draugr `1d219`, `380b3`, `380b5`, `380b7`, `380b8`, CELL `371de`; one kill | 60 | 10 hours |
-| Giant | Whiterun, Bleakwind Basin | Giants `33f9f`, `33fa3`, source CELL `99a2`; one kill inside their camp ground | 100 | 18 hours |
+| Giant | Whiterun, Guldun Rock | Giants `664f4`, `bb986`, source CELL `960e`; one kill inside their camp ground | 100 | 18 hours |
 
 Only a trader in the offering hold gives the local scene. The dispatch alone
 has a different destination hold. A kill must match the kept NPC's source
@@ -108,7 +108,7 @@ notifications for the same life count once. Leaving the named place does not
 make a kill elsewhere count. A dragon never matches a contract.
 
 Halted Stream's camp ground is x 14000 to 18000, y 16000 to 22000 in Tamriel.
-Bleakwind's giant ground is x -500 to 2500, y -1000 to 3000 in Tamriel.
+Guldun Rock's giant ground is x 71200 to 74000, y -12300 to -8500 in Tamriel.
 Both also require the exact actors listed above and their normal authored
 leashes. The bounds are horizontal; the death must remain in Tamriel, not an
 interior or another worldspace. The source CELL list alone is insufficient.

@@ -96,7 +96,7 @@ const needsFns = ['  function waterId(which) {', '  function nearFire(n) {', '  
   '  function fireSettle(actorId, n, keep) {', '  function boilSay(actorId, n) {'].map((h) => lift(h, '\n  }\n'))
   .concat([(() => { const one = '  function fireNear(actorId) { return nearFire(read(actorId)); }\n'; return gm.indexOf(one) >= 0 ? one : null; })()]);
 const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function mintedBy(owner, test) {', 'function mintedEntry(entry) {', 'function addItem(actorId, itemDesc, count) {',
-  'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
+  'function takeFromStacks(', 'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
 const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);

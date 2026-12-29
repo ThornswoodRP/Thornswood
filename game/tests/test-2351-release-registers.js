@@ -398,7 +398,7 @@ function registers(dir) {
   // The market stalls (#3160): A1 (P1) keeps a Riften stall with a sword laid
   // out, AY (PY) keeps one in Windhelm.
   w('market-stalls.json', { version: 1, state: { next: 3, out: [], stalls: {
-    'riften-1dd1': { keeper: { actor: A1, profile: P1 }, hold: 'riften', since: NOW, last: NOW,
+    'riften-cc524': { keeper: { actor: A1, profile: P1 }, hold: 'riften', since: NOW, last: NOW,
                      lines: [{ n: 1, entry: { baseId: 0x12eb7 }, count: 1, price: { gold: 30 } }] },
     'windhelm-383a6': { keeper: { actor: AY, profile: PY }, hold: 'windhelm', since: NOW, last: NOW,
                         lines: [{ n: 2, entry: { baseId: 0x5ace4 }, count: 4, price: { gold: 2 } }] } } } });
@@ -782,7 +782,7 @@ try {
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
   yes('V1 the stall they kept is free, and somebody else\'s stays with its goods',
-      !st.stalls['riften-1dd1'] && !!st.stalls['windhelm-383a6'] && st.stalls['windhelm-383a6'].keeper.profile === PY &&
+      !st.stalls['riften-cc524'] && !!st.stalls['windhelm-383a6'] && st.stalls['windhelm-383a6'].keeper.profile === PY &&
       st.stalls['windhelm-383a6'].lines.length === 1 && st.out.length === 0);
   const rb = prop.dropbox.riften;
   yes('V2 the sword on it is in Riften\'s drop box with no name on it, for the hold\'s officers',
@@ -1001,7 +1001,7 @@ try {
   const cp = j(c.dir, 'property.json'), cpWas = JSON.parse(c.keep['property.json']);
   const crb = cp.dropbox.riften;
   yes('C9 the character\'s stall ends, and its sword is in Riften\'s drop box for the person, under their profile',
-      !j(c.dir, 'market-stalls.json').state.stalls['riften-1dd1'] && !!crb && crb.items.length === 1 && crb.items[0].by === P1 &&
+      !j(c.dir, 'market-stalls.json').state.stalls['riften-cc524'] && !!crb && crb.items.length === 1 && crb.items[0].by === P1 &&
       crb.items[0].baseId === 0x12eb7);
   delete cp.dropbox.riften;
   // Writing the register fills in its defaults (a claim's locked, Raven Rock's

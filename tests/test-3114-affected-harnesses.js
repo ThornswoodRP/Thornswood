@@ -69,7 +69,8 @@
 //      test-merchant-roster-runtime.js run another harness's fixture; all
 //      three stopped over the older build in the queue). Product code read
 //      by its path is not followed: reading the gamemode as text reads no
-//      table.
+//      table. Nor is a .ps1 harness's text all it reads: one that runs
+//      other test code is held back with it (#10856).
 //  11. the traces of the gate's shares are joined into one file (#8060:
 //      gate-map.yml traces the gate in shares, since the whole of it left up
 //      to 585 harnesses unrun on one runner), and the map built from that
@@ -645,6 +646,66 @@ try {
   const sd = A.staleChecks(md, docs, base10, head10, writesNow, ['scripts/dev']);
   yes('  the rule for the docs people write is not held back over a build of other inputs (' + (sd.why[docs[0]] || 'not held') + ')', sd.run.indexOf(docs[0]) < 0);
   yes('  and the one for the built pages is (' + (sd.why[docs[1]] || 'not held') + ')', sd.run.indexOf(docs[1]) >= 0);
+}
+
+// 10b. a .ps1 harness and the .ps1 harnesses it runs (#10856)
+{
+  const fsB = require('fs');
+  const treeB = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const baseB = treeB(), headB = treeB({ 'scripts/dev/Build-X.js': '100644 4' });
+  const mB = { format: 1, commit: BASE, harnesses: {} };
+  fsB.mkdirSync(path.join(REPO, 'temp'), { recursive: true });
+  const tmp = fsB.mkdtempSync(path.join(REPO, 'temp', '10856-'));
+  try {
+    const rel = path.relative(REPO, tmp).split(path.sep).join('/');
+    fsB.mkdirSync(path.join(tmp, 'tests'));
+    const files = {
+      'test-child.ps1': "$generated = Join-Path $Repo 'game\\gamemode-tables'\n",
+      // test-4233-tests-cannot-pass-blind.ps1: its path in a variable, then -File.
+      'test-by-file.ps1': "$rev2 = Join-Path $PSScriptRoot 'test-child.ps1'\n$out = & $Shell -NoProfile -File $Rev2 -Offline 2>&1 | Out-String\n",
+      // test-deploy-bot-swaps.ps1: called where it is named.
+      'test-by-call.ps1': "& (Join-Path $PSScriptRoot 'test-child.ps1') -Part Bot\n",
+      // test-5925-restore-said.ps1: from the repository's root, after -File.
+      'test-by-root.ps1': "$said = @(& (Get-BoxPowerShell) -NoProfile -File (Join-Path $repo '" + rel.split('/').join('\\') + "\\tests\\test-child.ps1') 2>&1)\n",
+      // test-4169-nexus-console-437.ps1: in the text of a command.
+      'test-by-text.ps1': "$Nexus = Join-Path (Join-Path $Up 'tests') 'test-child.ps1'\n$child = \"exit 0; & '\" + $Nexus.Replace(\"'\", \"''\") + \"' -Only\"\n",
+      // test-publish-server-build.ps1: loads a helper that names the build.
+      'Rig.ps1': "$tables = 'game/gamemode-tables'\n",
+      'test-by-dot.ps1': ". (Join-Path $PSScriptRoot 'Rig.ps1')\n",
+      // test-4233-tests-cannot-pass-blind.ps1 runs test-third-party.js so.
+      'test-page.js': "// boots over game/gamemode-tables\n",
+      'test-by-node.ps1': "$third = Join-Path $PSScriptRoot 'test-page.js'\n$out = & node $third 2>&1\n",
+      'test-twice.ps1': "& (Join-Path $PSScriptRoot 'test-by-call.ps1')\n",
+      // test-6119-secrets-walk-scratch.ps1: reads it as text.
+      'test-reads.ps1': "$path = Join-Path $PSScriptRoot 'test-child.ps1'\n$text = [IO.File]::ReadAllText($path)\n",
+      'test-says.ps1': "<#\n  & (Join-Path $PSScriptRoot 'test-child.ps1')\n#>\n# & (Join-Path $PSScriptRoot 'test-child.ps1')\n$names = @('test-child.ps1')\n",
+      'test-gone.ps1': "& (Join-Path $PSScriptRoot 'test-nowhere.ps1')\n",
+    };
+    for (const n of Object.keys(files)) { fsB.writeFileSync(path.join(tmp, 'tests', n), files[n]); }
+    const name = (n) => rel + '/tests/' + n;
+    const all = Object.keys(files).map(name);
+    for (const n of all) mB.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+    const sB = A.staleChecks(mB, all, baseB, headB, ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+    const why = (n) => sB.why[name(n)] || 'not held', held = (n) => sB.run.indexOf(name(n)) >= 0;
+    const through = (n) => held(n) && why(n).indexOf('names game/gamemode-tables through ' + name('test-child.ps1') + ', which the build writes') >= 0;
+    yes('a .ps1 harness that names the tables is held back over a build of other inputs (' + why('test-child.ps1') + ')', held('test-child.ps1'));
+    yes('  and so is one that runs it with -File, by a variable (' + why('test-by-file.ps1') + ')', through('test-by-file.ps1'));
+    yes('  one that calls it where it names it (' + why('test-by-call.ps1') + ')', through('test-by-call.ps1'));
+    yes('  one that runs it by its path from the root (' + why('test-by-root.ps1') + ')', through('test-by-root.ps1'));
+    yes('  one that runs it in the text of a command (' + why('test-by-text.ps1') + ')', through('test-by-text.ps1'));
+    yes('  one that loads a helper that names them (' + why('test-by-dot.ps1') + ')', held('test-by-dot.ps1') && why('test-by-dot.ps1').indexOf(name('Rig.ps1')) >= 0);
+    yes('  one that runs a JavaScript harness by a variable (' + why('test-by-node.ps1') + ')', held('test-by-node.ps1') && why('test-by-node.ps1').indexOf(name('test-page.js')) >= 0);
+    yes('  and one that runs a harness that runs it (' + why('test-twice.ps1') + ')', through('test-twice.ps1'));
+    yes('  one that reads it as text is not (' + why('test-reads.ps1') + ')', !held('test-reads.ps1'));
+    yes('  nor one that only says its name or has the call in a comment (' + why('test-says.ps1') + ')', !held('test-says.ps1'));
+    yes('  nor one whose child is not there', !held('test-gone.ps1'));
+  } finally { fsB.rmSync(tmp, { recursive: true, force: true }); }
+  // The one that stopped the queue on 28 Dec 2026: the pick held the child
+  // back over an older build, and the parent ran it there.
+  const pair = ['test-4233-tests-cannot-pass-blind.ps1', 'test-collection-revision-2.ps1'];
+  for (const n of pair) mB.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sp = A.staleChecks(mB, pair, baseB, headB, ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+  yes('  ' + pair[0] + ' is held back with ' + pair[1] + ', which it runs (' + (sp.why[pair[0]] || 'not held') + ')', sp.run.length === 2);
 }
 
 // 11. the shares' traces joined (#8060)

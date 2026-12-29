@@ -38,7 +38,7 @@ function cut(from, to) {
 }
 const BLOCK = cut('// ==== thornswood npc fight world ====', '// ==== end thornswood npc fight world ====');
 const RESPAWN = cut("mp.onRespawn = guard('onRespawn', ", '\n});\n');
-const SWITCH = cut('  function switchOff(place) {', '\n  }\n') + cut('  function wake(place, now) {', '\n  }\n');
+const SWITCH = cut('  function switchOff(place) {', '\n  }\n') + cut('  function wake(place, now) {', '\n  }\n') + cut('  function puzzlesBack(place, s) {', '\n  }\n');
 
 const TORCH = 0x1d4ec, SWORD = 0x12eb7, ROOM = '165a8:Skyrim.esm', WORLD = '3c:Skyrim.esm';
 function world() {
@@ -66,9 +66,9 @@ function world() {
   const values = [g, mp, new Set([WORLD]), FakeDate, (name, fn) => fn, () => {}, () => false, () => {}, () => {}];
   new Function(...names, BLOCK + '\n' + RESPAWN)(...values);
   // The two functions of the dungeons' rest, with what they reach in its block.
-  const rest = new Function('g', 'mp', 'eachFighter', 'MARK', 'stateOf', 'legendDone', 'loot', 'save', 'forgetPaid', 'dlog', 'SETTINGS',
+  const rest = new Function('g', 'mp', 'eachFighter', 'MARK', 'stateOf', 'legendDone', 'loot', 'save', 'forgetPaid', 'dlog', 'SETTINGS', 'roomsBack',
     SWITCH + '\nreturn {switchOff:switchOff, wake:wake};')(g, mp, (rooms, fn) => fn(7, {cell:ROOM, pos:[1,2,3]}), 'private.thornswoodDungeonRested',
-    () => ({}), () => false, () => g.__thornswoodDungeonLoot, () => {}, () => {}, () => {}, {activeMs:1});
+    () => ({}), () => false, () => g.__thornswoodDungeonLoot, () => {}, () => {}, () => {}, {activeMs:1}, () => true);
   return {props, records, events, loot, g, mp, clock, rest, fight:g.__thornswoodNpcFight, put:(id, o) => Object.keys(o).forEach(n => props.set(key(id, n), o[n]))};
 }
 const colour = (r, g, b, inherits, size = 92) => {const d = Buffer.alloc(size); d[0] = r; d[1] = g; d[2] = b; if (size >= 92) d.writeUInt32LE(inherits || 0, 88); return d;};
