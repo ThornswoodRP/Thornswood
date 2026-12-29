@@ -170,7 +170,7 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setOffice(office); view([court(), book1, college], { can: { business: true } });
   menu.openTab('office-jail');
   yes('each court and faction is one entry, with New Group last (' + sections() + ')', sections() === 'Whiterun Court | Mages of the North | Riften Court | New Group');
-  yes('the court has its own tabs and what the offices give, in one row (' + inside() + ')', inside() === 'Seats Guards Jails Door Coffer Taxes Drop Box Board Notice Board Events Chat');
+  yes('the court has its own tabs and what the offices give, in one row (' + inside() + ')', inside() === 'Seats Guards Jails Places Coffer Taxes Drop Box Board Notice Board Events Chat');
   yes('Jails is this court\'s jail alone, and no column says how long a cell has been locked (' + all('th').map(function (h) { return h.textContent; }).join() + ')', /Dragonsreach Dungeon/.test(words()) && !/Riften Jail/.test(words()) &&
     all('th').map(function (h) { return h.textContent; }).join() === 'Cell,State,In it,Locked by,You are,');
   menu.openTab('office-jail-riften');

@@ -188,7 +188,9 @@
   function cast(casterId, spellId) {
     var school = schoolOf(mp.getDescFromId(spellId));
     if (!school || !isPerson(casterId) || P.schoolsOf(char().stateOf(casterId)).indexOf(school) === -1) { return; }
-    var cell = mp.get(casterId, 'worldOrCellDesc'), D = g.__thornswoodDungeons, R = g.__thornswoodDungeonRest;
+    // At an outdoor camp the camp is the room they are in (dungeon-camps.ts).
+    var camps = g.__thornswoodDungeonCamps, D = g.__thornswoodDungeons, R = g.__thornswoodDungeonRest;
+    var cell = camps && camps.roomIn(casterId) || mp.get(casterId, 'worldOrCellDesc');
     var tier = (D && D.runIn && D.runIn(cell)) || (R && R.standingTier && R.standingTier(cell)) || '';
     if (!tier) { return; }
     var here = castAt[tier] = castAt[tier] || {};

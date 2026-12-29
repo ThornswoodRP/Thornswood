@@ -172,6 +172,7 @@ const mp = standInEngine({
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
     if (key === 'isLocked') { return locks[id] === true; }
     if (key === 'lockLatch') { return latches[id] === true; }
+    if (key === 'isOpen') { return false; }
     if (!refs[id]) { throw new Error('no reference ' + id); }
     const v = refs[id][key];
     return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
@@ -195,6 +196,7 @@ const box = {
   guard: function (n, f) { return f; },
   setInterval: function () { return 1; }, clearInterval: function () { },
   log: function () { },
+  __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
   __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
   // Each guard holds their hold's "Guard of <Hold>" role (#2551).
   __thornswoodOffices: function (pid) {

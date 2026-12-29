@@ -46,8 +46,8 @@
 //      paid Creation Club file), and every record in it, compressed ones opened,
 //      for a form id that resolves to one of those Update.esm records. A
 //      record that is itself one of them (an override) is left alone: it
-//      changes something nobody places. So is a reference Update.esm's own
-//      copy of the same record already makes: that is the base game's.
+//      changes something nobody places. So is a reference the game's own
+//      copy of the same record already makes (BASE_GAME below).
 //   3. The gamemode (its parts in game\gamemode as the build has them, its
 //      tables in game\gamemode-tables,
 //      game\data\*.json, game\plugins\*.js):
@@ -214,26 +214,34 @@ function* pointsAt(buf, start, masters, self, cc) {
   }
 }
 
+/*
+  The game's own plugins that can point at one of those records: Update.esm
+  has them, and the three after it in the load order have it as a master.
+*/
+const BASE_GAME = Object.freeze(['Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']);
+
 /**
- * What Update.esm's own records already point at: the base game's part of
- * every such reference. A plugin that copies one of those records whole (JK's
- * Skyrim carries the navmesh map, which names a Creation Club door Update.esm
- * itself places) adds nothing Special Edition does not already have.
+ * What one of the game's own plugins already points at: the base game's part
+ * of every such reference. A plugin that copies one of those records whole
+ * adds nothing Special Edition does not already have: JK's Skyrim carried the
+ * navmesh map, which names a Creation Club door Update.esm itself places, and
+ * Thornswood-Last.esp carries, switched off, a door Dawnguard.esm places on
+ * one (1534f, #10478).
  */
-function baseReferences(updateBuf, cc) {
-  const h = readHeader(updateBuf);
+function baseReferences(buf, cc, self) {
+  const h = readHeader(buf);
   const out = new Set();
   if (!h) { return out; }
-  const masters = h.masters.concat(['Update.esm']);
-  for (const p of pointsAt(updateBuf, h.start, masters, 'Update.esm', cc)) { out.add(p.key); }
+  const name = self || 'Update.esm';
+  for (const p of pointsAt(buf, h.start, h.masters.concat([name]), name, cc)) { out.add(p.key); }
   return out;
 }
 
 /**
  * What one plugin needs of the Creation Club: the paid Creation Club masters it
  * declares (a free one, FREE_CREATION, is allowed), and every record that points at one of Update.esm's Creation Club
- * records where Update.esm's own copy of that record does not already. cc is
- * what creationRecords returns, base what baseReferences returns.
+ * records where the game's own copy of that record does not already. cc is
+ * what creationRecords returns, base what baseReferences returns for each of BASE_GAME, in one set.
  */
 function pluginUses(buf, cc, base, self) {
   const h = readHeader(buf);
@@ -283,8 +291,11 @@ function pluginUses(buf, cc, base, self) {
   every vanilla quest from starting. Update.esm's CCHorseArmorDialogueQuest
   (30b5:Update.esm) is one of them, so its list of stopped quests names it:
   that is a record written down as kept out, the same as a cut row. The rest
-  of the manifest (the kept quests, the arrival talk) may not name one. A rule's
-  list may sit inside an object, written as a dotted path.
+  of the manifest (the kept quests, the arrival talk) may not name one. It also
+  switches off the doors the game's own files place into rooms only a
+  paid file would fill (#10478), so unusedDoors names each door switched off and
+  each room behind one: nobody can be sent there once they are off. A rule's
+  lists may sit inside an object, written as dotted paths.
 
   last-plugin-policy.json (#7463) keeps authoredDoorDefaults.historicPropertySites,
   the frozen list of building site identities already published in BUILDING_NAME
@@ -298,9 +309,9 @@ const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', '
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {
-  'npc-population.json': { list: 'npcs', leftOut: function (row) { return row && row.keep === false; } },
-  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } },
-  'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
+  'npc-population.json': { lists: ['npcs'], leftOut: function (row) { return row && row.keep === false; } },
+  'last-plugin.json': { lists: ['quests.stopped', 'unusedDoors.disabled', 'unusedDoors.rooms'], leftOut: function (row) { return !!row; } },
+  'last-plugin-policy.json': { lists: ['authoredDoorDefaults.historicPropertySites'], leftOut: function (row) { return typeof row === 'string'; } }
 };
 
 /** The table a line of the gamemode sits in: the nearest declaration at or above it. */
@@ -426,18 +437,19 @@ function rowHits(cc, f, base, text, all, hits) {
     }
   }
   if (!data) { scan(text, false, 1); return; }
-  (function walk(obj, rest) {
+  (function walk(obj, paths) {
     for (const k of Object.keys(obj)) {
-      if (k === rest[0] && rest.length === 1 && Array.isArray(obj[k])) {
+      const under = paths.filter(function (p) { return p[0] === k; }).map(function (p) { return p.slice(1); });
+      if (Array.isArray(obj[k]) && under.some(function (p) { return !p.length; })) {
         obj[k].forEach(function (row) { scan(row, rule.leftOut(row), 1); });
-      } else if (k === rest[0] && rest.length > 1 && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
-        walk(obj[k], rest.slice(1));
+      } else if (under.some(function (p) { return p.length; }) && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
+        walk(obj[k], under);
       } else {
         scan(k, false, 1);
         scan(obj[k], false, 1);
       }
     }
-  })(data, rule.list.split('.'));
+  })(data, rule.lists.map(function (l) { return l.split('.'); }));
 }
 
 /** The enabled names of a plugins.txt, in order. */
@@ -453,7 +465,7 @@ function enabledOf(text) {
 }
 
 module.exports = {
-  isCreation, isFreeCreation, isPaidCreation, FREE_CREATION, readHeader, subrecords, records, creationRecords, baseReferences, pluginUses,
+  isCreation, isFreeCreation, isPaidCreation, FREE_CREATION, readHeader, subrecords, records, creationRecords, baseReferences, BASE_GAME, pluginUses,
   gamemodeUses, enabledOf, DESCRIBE_ONLY, DESCRIBE_ONLY_FILES, LEFT_OUT_ROWS
 };
 
@@ -500,7 +512,12 @@ function main() {
 
   const updateBuf = fs.readFileSync(update);
   const cc = creationRecords(updateBuf);
-  const base = baseReferences(updateBuf, cc);
+  const base = new Set();
+  for (const n of BASE_GAME) {
+    const p = path.join(data, n);
+    if (!fs.existsSync(p)) { continue; }
+    for (const key of baseReferences(n === 'Update.esm' ? updateBuf : fs.readFileSync(p), cc, n)) { base.add(key); }
+  }
   console.log('');
   console.log('  Update.esm keeps ' + Object.keys(cc).length + ' Creation Club records of its own');
   if (write) {

@@ -305,6 +305,12 @@ WHAT IT PUTS IN THE PLUGIN
       quest step 2 stops, such as the door to Geirmund's Hall's end chest.
       quest_gates.py carries each so that its way is open.
 
+  10k. No door leads into Creation Club content we do not use (#10478). The
+      game's own files place doors to the empty rooms a paid file would fill
+      and to the developers' test cell, most of them unseen, and some open by
+      walking into them. unused_doors.py finds each by where it leads and
+      carries it switched off, and the door table leaves its room out.
+
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
       which the server never hears of, and the engine's world cleaner
@@ -468,7 +474,7 @@ WHAT IT WRITES
   stops and every quest it keeps, and every place it gives a hold, with the
   parent or location it had before, and the floor items it switches off,
   counted by type and by the plugin that won each, with the cells only they
-  needed (#2791 reads those). tests/test-2468-last-plugin.js holds the two
+  needed (#2791 reads those). game/tests/test-2468-last-plugin.js holds the two
   together on every build, without the game, game/tests/test-2551-place-holds.js
   the place holds and tests/test-3077-floor-items.js the floor items, each
   reading the plugin's records where a machine has the game to make it from
@@ -500,7 +506,7 @@ HOW IT REACHES PEOPLE
              running this again, never shipping a plugin that would undo it.
 
   The catalogue lists it in the servers' load order and the gamemode no longer
-  hands the server a cut list of its own; tests/test-2468-last-plugin.js holds
+  hands the server a cut list of its own; game/tests/test-2468-last-plugin.js holds
   that coupling both ways.
 
 Usage:
@@ -540,6 +546,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts', 'dev'))
 import bsa  # noqa: E402  (the repository's archive reader)
 import gamemode_tables  # noqa: E402  (where a table the gamemode reads is written, #5191)
 import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
+import unused_doors  # noqa: E402 (no way into unused Creation Club rooms, #10478)
 import claimable_doors  # noqa: E402 (three individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
@@ -3694,13 +3701,14 @@ def build(data_dir, tables_dir=None):
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
     quest_gates.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     quest_gate_copies = quest_gates.entries(plugins, win, policy, subrecords)
+    unused_door_copies = unused_doors.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
     claimable_entries = [] if defaults else claimable_doors.entries(plugins, win, policy, subrecords, vmad_parse)
     authored_entries = authored_doors.entries(
         plugins, win, defaults, subrecords,
-        handled={plugins[e.pi].gid(e.fid) for e in gates + riftweald_entries}) if defaults else []
+        handled={plugins[e.pi].gid(e.fid) for e in gates + riftweald_entries + unused_door_copies}) if defaults else []
     authored_summary = authored_doors.summary(plugins, authored_entries, subrecords,
                                               lambda gid: desc_of(gid, canon))
 
@@ -4168,6 +4176,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides += [e for e, _ in kolbjorn_copies]
     placed_overrides += kept_off_copies
     placed_overrides += [e for e, _ in quest_gate_copies]
+    placed_overrides += unused_door_copies
     for e in placed_overrides:
         stand(e)
     # And the cells only the leveled spots need (#7482).
@@ -4405,6 +4414,11 @@ def build(data_dir, tables_dir=None):
             what = 'quest gate %x' % e.fid
             flags, pairs = quest_gates.changed(how, e.flags, copy_record(src, e, rn, strings, what))
             out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(pairs), e))
+        for e in unused_door_copies:
+            src = plugins[e.pi]
+            what = 'unused door %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), unused_doors.flags(e),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)
@@ -4650,7 +4664,7 @@ def build(data_dir, tables_dir=None):
         # (#2486). The plugin copies their winning records, so it is only
         # right for these bytes: a release (Ship-Rules.ps1,
         # Get-ShipLastPluginProblem) and the build check
-        # (tests/test-2468-last-plugin.js, against the collection's record)
+        # (game/tests/test-2468-last-plugin.js, against the collection's record)
         # refuse it for any other.
         'builtAgainst': [{'name': p.name, 'size': len(p.buf),
                           'sha256': hashlib.sha256(p.buf).hexdigest()} for p in plugins],
@@ -4691,6 +4705,8 @@ def build(data_dir, tables_dir=None):
         'kolbjornDig': kolbjorn_dig.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'questGates': quest_gates.receipt(policy),
+        'unusedDoors': unused_doors.manifest_rows(plugins, win, unused_door_copies, policy, subrecords,
+                                                  lambda gid: desc_of(gid, canon)),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         # talkStopped are the mods' quests stopped because somebody in them
@@ -5797,11 +5813,15 @@ def verify(data_dir, plugin_bytes, manifest):
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'quest gate')))
+    fails.extend(unused_doors.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                     lambda gid: desc_of(gid, canon),
+                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'unused door')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
     if defaults:
         handled = set(GATES) | {ref_key(ref) for ref in riftweald.policy_refs(policy)}
+        handled |= {ref_key(ref) for ref in (manifest.get('unusedDoors') or {}).get('disabled', [])}
         authored = authored_doors.entries(plugins, source_win, defaults, subrecords, handled=handled)
         expected = authored_doors.summary(plugins, authored, subrecords, lambda gid: desc_of(gid, canon))
         for name, rows in expected.items():

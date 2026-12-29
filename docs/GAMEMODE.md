@@ -142,6 +142,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | The Archmage's College | `game\gamemode\college-office.ts` (#10546): the College's row under Office, its members and Master Wizards in `private\college.json`, and whether a member may pass one of its halls (`opens`, asked by the property block). |
 | Trade | Two people, two offers, both confirm: `begin`, `gold`, `confirm`, `swap`. |
 | Mod settings | Issues #488 and #9209. The 78 GLOB records of four classic mod menus (`MOD_GLOBALS`), set for everybody from the staff table `game\data\mod-settings.json` (carried as STAFF_DATA) through `thornswoodModSettings` and its updateOwner script. Nobody opens a mod settings menu; a `/modset` line from an older front plugin is refused, and `private\mod-settings.json` is no longer read or written. `game\tests\test-mod-settings.js`. |
+| Dungeons that may be claimed | `game\gamemode\dungeon-claims.ts` (#9586): the designer's claim rules out of `game\data\dungeon-claims.json` (carried as STAFF_DATA), the clears counted in `private\dungeon-claims.json`, and what fights in a held place switched off. The property block asks it at every claim. `game\tests\test-9586-dungeon-claims.js`. |
 | Built dungeons | `game\gamemode\dungeons.ts`: the Server Mechanics package's dungeons (14 Dec 2026). Anybody makes a dungeon where they stand (five each), adds enemy points and picks the chests that pay, walks it once and turns it on; on the walk their own game is asked whether each enemy point near them has floor, headroom and space for the monster that waits there, and whether somebody can stand beside each chest, and what has no room is left out with the reason in the panel (#10574); admins run anybody's, the themes, the loot tiers, many at once, the draft of the dungeon places and the close of a failed run; staff go to one. Somebody coming in starts a run: the chests are emptied and marked, the server places the pool's creatures two a tick with the dungeon's tier, the world's own enemies near a point are switched off, and a section nobody is near goes to sleep. The last kill rolls the run's grant once from a seed, puts it in the chests, opens them and starts the cooldown. Over a place of `game\data\dungeon-tiers.json` each tier is a run of its own, the higher ones in that tier's copy, its spots and chests mapped through the `DUNGEON_COPY_REFS` table that `scripts\dev\Build-DungeonCopyRefs.py` writes (20 Dec 2026, #8100). `mp.onActivate` keeps a reward chest shut until then, and the spoils block pays no pile in it. `/dungeons` lines from `game\ui\thornswood-dungeons.js`; the panel goes out as `thornswoodDungeons` and the zone title as `thornswoodDungeonZone`, each with its updateOwner script. Kept whole in `private\dungeons.json`; a file that does not read is kept as it is and the block stays off until it is fixed. `game\tests\test-mechanics-dungeons.js`. |
 
 Eight handlers are set in blocks the rows above do not name:
@@ -408,6 +409,23 @@ it as it is, and the merchant code reads only a version 2 ledger. Both
 servers were wiped on 29 Nov 2026, after which nothing in the old shape is
 left (#7490).
 
+### Checking a deletion at the traders
+
+Use `node scripts/ops/Check-MerchantRelease.js <folder>` on private, offline
+copies from the same Main build and trader roster. Use an already authorized
+deletion and its next ordinary restart. Confirm the restart in the log and
+take both snapshots while trading is quiet. Put a copy of the original
+`deleted-characters.json` in the folder before the merchants step runs. In
+each of `before/` and `after/`, put `private/merchant-ledger.json`, its
+`private/merchant-ledger.initialized` marker, and the matching `changeForms/`
+and `export.json` from `scripts/vps/world.js`.
+
+The check only reads files. Exit 0 requires a match for the same customer
+at the same trader in both records beforehand, with no references left
+afterwards. Exit 1 means unreadable or inconsistent evidence, 2 means a
+reference remains, and 3 means the evidence cannot prove the deletion.
+Share only the counts and exit code. Keep the files private.
+
 ## Generated tables
 
 Never hand edit these. Each script writes its json in `game\data` and then
@@ -440,7 +458,8 @@ because each reads the one before.
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
 | `CLIMATE_CELLS` | `Build-ClimateCells.py`: for Tamriel and Solstheim, the squares of the map whose land is mostly above the gamemode's HIGH, the high mountains' climate; every other square is its nearest capital's (#8984) | `climate-cells.json` | `Build-ClimateCells.py:gamemode_tables.write('CLIMATE_CELLS'` |
 | `PLACES` | `Build-PlaceTable.py`: what the game calls each place and which hold it is in, by the 4096 unit square of ground outdoors and by the room, from each cell's location (#10246) | `places.json` | `Build-PlaceTable.py:gamemode_tables.write('PLACES'` |
-| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it, a hold's jail aside; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
+| `HOLD_PLACE` | `Build-HoldPlaces.py`: whose each gate is (a city entrance, the hold's, a building's or nobody's), measured from the plugins, and the hold's own buildings `records/hold-places.json` lists (#9586) | `hold-places.json` | `Build-HoldPlaces.py:gamemode_tables.write('HOLD_PLACE'` |
 | `DUNGEON_PLACE` | `Build-DungeonPlaces.py`: every room, gate, world and outdoor square that is a dungeon's, from the dungeon keywords on its location, the hand-written habitats and the population's dungeon rooms, leaving out working mines and rooms people live in; nobody claims one or storage in it (#10371) | `dungeon-places.json` | `Build-DungeonPlaces.py:gamemode_tables.write('DUNGEON_PLACE'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |

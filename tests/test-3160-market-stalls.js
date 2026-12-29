@@ -214,6 +214,8 @@ function makeWorld(releaseWho) {
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: pid === 606 ? ['whiterun'] : [], guard: [] }; },
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     __thornswoodIsStaff: function (pid) { return pid === SAM.pid; },
+    // Near as social.ts has it, in the one worldspace here: a stall is given to somebody who is there (#9586).
+    __thornswoodSocial: { nameSeenBy: function () { return 'Stranger'; }, together: function (a, b) { return Math.hypot(refs[a].pos[0] - refs[b].pos[0], refs[a].pos[1] - refs[b].pos[1]) <= 2600; } },
     __thornswoodStaff: {
       find: function (name) { const p = PEOPLE.find(x => x.name === name); return p ? { actorId: p.a, pid: p.pid } : null; },
       unproven: function () { return ''; },
@@ -260,6 +262,11 @@ yes('S2 at the stall, a free stall is allocated by the Steward', r.view.open && 
 stall(ALICE, ['claim']);
 yes('S3 a person cannot claim the stall', /Steward/.test(shown[ALICE.a].said));
 function giveAlice() { stall(STEWARD, ['open','whiterun-1']); stall(STEWARD, ['give','Alice']); return stall(ALICE, ['open','whiterun-1']); }
+standAt(ALICE, 'away');
+stall(STEWARD, ['open', 'whiterun-1']);
+r = stall(STEWARD, ['give', 'Alice']);
+yes('S3 the Steward cannot give it to somebody who is away', /not near you/.test(r.view.said) && r.view.free);
+standAt(ALICE, 'stall');
 r = giveAlice();
 yes('S3 the Steward gives it to Alice, for nothing', r.view.mine && !r.view.free &&
     count(ALICE, GOLD) === 100 && bookFile().stalls['whiterun-1'].keeper.profile === ALICE.pid);
@@ -284,6 +291,16 @@ r = stall(ALICE, ['open', 'whiterun-1']);
 const swordStack = r.view.pack.filter(function (x) { return x.what === 'Iron Sword'; });
 yes('S4 her panel lists what she carries to lay out: not gold, not the sword she wears',
     swordStack.length === 1 && swordStack[0].count === 3 && r.view.pack.every(function (x) { return x.what !== 'Gold'; }));
+{
+  // More stacks than the old list held (#10884): every one is offered, the
+  // last as much as the first.
+  const kept = refs[ALICE.a].inventory.entries;
+  refs[ALICE.a].inventory.entries = kept.concat(Array.from({ length: 250 }, function (_, i) { return { baseId: 0x10000 + i, count: 1 }; }));
+  const all = stall(ALICE, ['open', 'whiterun-1']).view.pack;
+  yes('S4b a pack of 252 stacks to lay out offers all 252 (' + all.length + ')', all.length === 252);
+  refs[ALICE.a].inventory.entries = kept;
+  stall(ALICE, ['open', 'whiterun-1']);
+}
 r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
     count(ALICE, SWORD) === 1 && r.view.lines.length === 1 && r.view.lines[0].count === 2 && r.view.lines[0].words === '30 gold');

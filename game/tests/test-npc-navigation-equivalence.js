@@ -76,6 +76,9 @@ function* refReadMeshWork(id, lookup, linksFor) {
       if(i%128===127) yield {cost:128};
     }
   }
+  // The one thing added since (#10552): the door triangles are read as well,
+  // so they take their share of a slice here too.
+  if (off+4 <= b.length) yield {cost:Math.min(128,b.readUInt32LE(off))};
   return {id,nodes,externals};
 }
 function refSurface(node, pos) {
@@ -390,7 +393,9 @@ function generated() {
     const wv = y*41+40, ev = y*41;
     east.vertices[ev][2] = west.vertices[wv][2];
   }
+  // What follows the links in a record: two door triangles, then the rest.
   west.extra = Buffer.alloc(37,7);
+  west.extra.writeUInt32LE(2,0);
   add(0x1000,60,west,new Map([[0x801,0x1001]]));
   add(0x1001,60,east,new Map([[0x802,0x1000]]));
   // An overlapping floor above part of the west grid, and one far away in

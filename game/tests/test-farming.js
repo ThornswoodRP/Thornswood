@@ -4,6 +4,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 var fs = require('fs');
 var path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 // The repo is wherever this file is, never a path off one machine: a test
 // that names somebody's home folder is a test only that machine can run,
@@ -40,6 +41,7 @@ function idOf(desc) {
 function log() { /* quiet */ }
 
 var mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   // A form by its plugin (#6245): the reverse of idOf above.
   getDescFromId: function (id) {
@@ -192,7 +194,11 @@ check('the orchard is expert', CROPS[APPLE].rank, 'expert');
 ['1045e', '1045f', '10460', '110b9', '110ba', '110cd'].forEach(function (id) {
   check('the Hearthfires planter ' + id + ' is a crop (#3141)', own(CROPS, id + ':HearthFires.esm'), 'true');
 });
-check('crop count', Object.keys(CROPS).length, '20');
+// The crops the pass read out of the load order, and the six planters. The
+// number moves with the plugins, so it is read from the table.
+var beyondThePass = Object.keys(CROPS).filter(function (d) { return !own(CROPS_BY_BASE, d); });
+check('the crops are the pass\'s ' + Object.keys(CROPS_BY_BASE).length + ' and the planters', beyondThePass.length, '6');
+check('and every crop of the pass is one', Object.keys(CROPS_BY_BASE).every(function (d) { return own(CROPS, d); }), 'true');
 check('tundra cotton is not a farm crop (#626)', own(CROPS, 'bb947:Skyrim.esm'), 'false');
 
 // 2. The rank gate is live (findings 8 and 14).

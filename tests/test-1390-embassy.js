@@ -15,6 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const REPO_DIR = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -88,6 +90,7 @@ function load(opts) {
   const people = opts.people || {};
   const said = [];
   const box = {
+    mp: standInEngine({ writeFileWhole: writeWhole.through(memoryFs(files)) }),
     console: { log: function () { } },
     JSON: JSON, Math: Math, Date: Date, Number: Number, String: String, Object: Object, Array: Array,
     require: function (name) { return name === 'fs' ? memoryFs(files) : require(name); },
@@ -289,6 +292,9 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const E = env.E;
     // The lock key acts on the building at the door, or the base behind a public dungeon's door (#9587).
     const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = keyBuilding(here(actorId));', '\n  }\n');
+    // The claim itself, once nobody holds the place; the embassy is no inner room, and has no claim rule either (#9586).
+    const placeSrc = slice(gm, '  function claimPlace(actorId, profileId, toProfile, building) {', '\n  }\n') +
+                     '\nfunction insideHeld() { return ""; }\nfunction isGate() { return false; }\n';
     const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
     // A door press is touched(): openedDoor() (the deed and the renewal), then doorLine() (#1637).
     // openedDoor writes the door through noteDoor since #6980, so the two go together.
@@ -300,6 +306,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
     const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
                        '\nfunction isDungeonPlace() { return false; }\nfunction jailOfBuilding() { return null; }\nfunction houseTakesStorage() { }\n' +
+                       'function cleared() { return g.__thornswoodDungeonClaims; }\nfunction heldAround() { return ""; }\n' +
                        slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
                        '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
                        slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
@@ -309,7 +316,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const eventLockSrc = slice(gm, '  function eventLock(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
-    const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
+    const citySrc = require('./no-hold-places')(gm) +
                     slice(gm, '  function isCityEntrance(building) {', '\n  }\n') +
                     // A palace is claimed as a city entrance is (#5969); the embassy is none.
                     '\nvar PALACE_BUILDING = {};\n' +
@@ -325,8 +332,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('g', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
         // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
-        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + eventLockSrc + '\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
-      const claim = fn({ __thornswoodEmbassy: E }, function () { return building; }, function () { return claims[building] || null; },
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + eventLockSrc + '\n' + ownSrc + '\n' + placeSrc + claimSrc + '\nreturn claim;');
+      const claim = fn({ __thornswoodEmbassy: E, __thornswoodDungeonClaims: require('./no-claim-rules') }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },
         // The master key handed with the deed (#2254) is test-2254-master-key.js's; 0 here, none cut.
@@ -355,7 +362,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
         'keepOwed',
         // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
-        'claimEnded', evictSrc + '\nreturn evict;');
+        // Whoever lost the place is told (#9586): game/tests/test-9586-steward-gives.js holds that.
+        'claimEnded', 'function tellLost() { }\n' + evictSrc + '\nreturn evict;');
       // Staff at any door (settleAs, #2551) is test-2551-building-holds.js's: here the steward settles as steward.
       const evict = fn({ __thornswoodEmbassy: E }, function () { return true; }, function () { return building; },
         function () { return claims[building] || null; }, function (b) { return b; }, claims,
@@ -382,7 +390,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
         'hallMoved',
         dungeonSrc + '\n' + touchedSrc + '\nreturn openedDoor;');
-      const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
+      const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, { __thornswoodDungeonClaims: require('./no-claim-rules') },
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
         'thornswoodDoor', function () { }, function () { }, function () { return claims[building] || null; }, function () { return true; },
         function () { return null; }, claims, function () { return true; }, function () { }, function (b) { return b; },
@@ -410,15 +418,15 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // No cell door at the embassy (#502).
         'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf',
         // The building's lock is the server's one lock (#9062), open here, on its one way in; who may turn it is the holder.
-        'buildingLocked', 'mayTurn', 'waysIn', citySrc + '\n' + dungeonSrc + '\n' + lineSrc + '\nreturn doorLine;');
-      const doorLine = fn({ __thornswoodEmbassy: E },
+        'buildingLocked', 'mayTurn', 'waysIn', 'BUILDING_BY_DOOR', citySrc + '\n' + dungeonSrc + '\n' + lineSrc + '\nreturn doorLine;');
+      const doorLine = fn({ __thornswoodEmbassy: E, __thornswoodDungeonClaims: require('./no-claim-rules') },
         { get: function () { return { door: 'door', at: Date.now() }; }, set: function (a, p, v) { line = v; } },
         'thornswoodDoor', 60000, function () { return building; }, function () { return held || null; },
         function () { return false; }, function (b) { return b; }, function () { return ['5cb0:The Great City of Solitude.esp']; },
         function () { return 0x5cb0; }, 'thornswoodDoorLine', function () { }, 0,
         function () { return null; }, function () { return false; }, function () { return false; }, function () { return null; },
         function () { return false; }, function (actorId, pid) { return !!held && held.by === pid; },
-        function (b) { return ['5cb0:The Great City of Solitude.esp']; });
+        function (b) { return ['5cb0:The Great City of Solitude.esp']; }, {});
       doorLine(0x14, 50);
       return line;
     }

@@ -17,6 +17,7 @@ for (const channel of ['main', 'dev', undefined]) {
   const ctx = {
     require, setTimeout, clearTimeout, Date, serverRunId: () => "test-run", removeSpawned() {},
     // #3296: the startup names its NPC code from the file that is loading.
+    __thornswoodNpcFight: { options: {} },
     __filename: path.join(__dirname, '../../game/gamemode.js'),
     // #2675: what the merchants are told is not the plain item (a hair dye).
     mintedEntry: () => false,

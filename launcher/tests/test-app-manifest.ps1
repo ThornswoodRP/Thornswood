@@ -205,7 +205,15 @@ if (-not $want[0]) { $Exe = $null; $Root = $null }
 elseif (-not $Exe -and $Root) {
     if ($OnWindows) {
         Write-Host "      building into $Root"
-        & pwsh -NoProfile -File (Join-Path $repo 'scripts\release\Build-Launcher.ps1') -Root $Root -NoPause -NoSign -Version $want[0] | Out-Null
+        # Only this test publisher should skip Source Link's Git reads (#5292).
+        # The manifest gets its version from -Version, even in a checkout.
+        & pwsh -NoProfile -NonInteractive -Command {
+            param($builder, $outputRoot, $number)
+            $ErrorActionPreference = 'Stop'
+            $env:EnableSourceControlManagerQueries = 'false'
+            & $builder -Root $outputRoot -NoPause -NoSign -Version $number
+            exit $LASTEXITCODE
+        } -args (Join-Path $repo 'scripts\release\Build-Launcher.ps1'), $Root, $want[0] | Out-Null
         Yes 'Build-Launcher built' ($LASTEXITCODE -eq 0)
     } else {
         # Native AOT links on Windows only; the same project published for
@@ -213,7 +221,7 @@ elseif (-not $Exe -and $Root) {
         Write-Host "      publishing for win-x64 into $Root (without Native AOT, which links on Windows only)"
         $sep = [IO.Path]::DirectorySeparatorChar
         $said = & $LauncherDotnet publish $projPath -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers -c Release -r win-x64 --self-contained true `
-            '-p:PublishAot=false' ('-p:Version=' + $want[0]) -o (Join-Path $Root 'Launcher') `
+            '-p:EnableSourceControlManagerQueries=false' '-p:PublishAot=false' ('-p:Version=' + $want[0]) -o (Join-Path $Root 'Launcher') `
             ('-p:BaseIntermediateOutputPath=' + (Join-Path $Root 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $Root 'bin') + $sep) 2>&1 | Out-String
         Yes 'dotnet publish built the launcher for win-x64' ($LASTEXITCODE -eq 0)
         if ($LASTEXITCODE -ne 0) { Write-Host ('      ' + $said.Trim()) }

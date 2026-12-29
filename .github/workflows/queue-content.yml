@@ -75,13 +75,20 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
           $merge = Join-Path $PWD 'queued'
           $said = Join-Path $env:RUNNER_TEMP 'content-queue-said.txt'
+          # Every stream, so the words a script says with Write-Host (all of
+          # Wait-Deployment.ps1's) reach refused.txt too (#9130: 2>&1 alone
+          # dropped them, and a wait that ran out read as a failed build).
+          # A build is said to have failed only when its Deployment did.
           function Step([string]$What, [scriptblock]$Run) {
-            $log = @(& $Run 2>&1 | ForEach-Object { "$_" })
+            $log = @(& $Run *>&1 | ForEach-Object { "$_" })
             $code = $LASTEXITCODE
             $log | ForEach-Object { Write-Host $_ }
             if ($code -ne 0) {
               $why = @($log | Where-Object { $_ -match '^STOP\. |deployment \d+' } | ForEach-Object { $_ -replace '^::error::', '' } | Select-Object -Unique) -join ' '
-              Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value ("No content build of the queued merge $($env:QUEUED): $What failed. $why")
+              $said = if ($log -match 'has no status at all after') { "the box had not started $What when the wait for it ended" }
+                      elseif ($log -match ' has only "') { "the box had not finished $What when the wait for it ended" }
+                      else { "$What failed" }
+              Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value ("No content build of the queued merge $($env:QUEUED): $said. $why")
               exit 0
             }
           }

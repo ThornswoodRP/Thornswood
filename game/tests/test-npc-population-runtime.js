@@ -26,17 +26,17 @@ const state={pos:[10,20,30],cellOrWorld:60,isHuman:false};
 // cut placement off at the record, so a catalogue row left out is simply not
 // configured.
 const f=fixture();assert.deepEqual(f.excluded,[]);
-assert.deepEqual(plain(f.policy.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:false});
+assert.deepEqual(plain(f.policy.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:false,kind:'animal',species:'',boss:false});
 // Row 11 (#2067): 1 a race that swims and cannot walk, kept below the depth it
 // was placed at; 2 an ambush placement.
 {
   const g=fixture();
   g.data.keep[0].push(3);
   const flagged=context.createNpcPopulation(g.api,g.data,['Skyrim.esm']);
-  assert.deepEqual(plain(flagged.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:true,ambush:true,top:30});
+  assert.deepEqual(plain(flagged.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:true,ambush:true,top:30,kind:'animal',species:'',boss:false});
   g.data.keep[0][11]=2;
   const ambush=context.createNpcPopulation(g.api,g.data,['Skyrim.esm']);
-  assert.deepEqual(plain(ambush.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:true});
+  assert.deepEqual(plain(ambush.configure(1,state)),{home:[10,20,30],cell:60,leash:100,swims:false,ambush:true,kind:'animal',species:'',boss:false});
 }
 assert.equal(f.props.get('1:spawnDelay'),2700);assert.equal(f.policy.returnMinutes(1),45);
 assert.equal(f.policy.configure(2,state),null);assert.equal(f.policy.configure(3,state),null);

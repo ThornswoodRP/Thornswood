@@ -20,6 +20,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -43,7 +44,7 @@ yes('the season block is in the gamemode', !!seasonSrc);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-10646-'));
 const prevCwd = process.cwd();
 process.chdir(tmp);
-global.mp = standInEngine({ makeProperty: function () {}, get: function () { return ''; }, set: function () {} });
+global.mp = standInEngine({ writeFileWhole: writeWhole, makeProperty: function () {}, get: function () { return ''; }, set: function () {} });
 global.idOf = function () { return 0; };
 global.WEATHER = { items: {} };
 global.holdOfCell = function () { return null; };

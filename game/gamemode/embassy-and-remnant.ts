@@ -179,8 +179,7 @@
     var file = privatePath(ROLL_FILE);
     try {
       fs.mkdirSync(require('path').dirname(file), { recursive: true });
-      fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 1));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify(next, null, 1));
     } catch (e) {
       elog('could not write', file + ':', e);
       return false;
@@ -482,6 +481,31 @@
     return { counts: c, saved: saved };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('embassy', release); }
+
+  /*
+    A STAFF RENAME ON BOTH ROLLS (#10894). Their row on a roll carries their
+    new name, as a door does (property.ts, A STAFF RENAME). A row is theirs
+    as for a release: by its profile, or by its character on a row written
+    before rows kept a profile.
+  */
+  function renamed(pid, name, actorId) {
+    var c = { embassy: 0, remnant: 0 }, p = Number(pid) || 0, n = String(name || 'somebody').slice(0, 64);
+    // A roll file that could not be read still holds their row as it was.
+    if (unreadable) { return { counts: c, saved: false }; }
+    var next = {};
+    ['embassy', 'remnant'].forEach(function (roll) {
+      next[roll] = reg[roll].map(function (r) {
+        var theirs = r.profile > 0 ? r.profile === p : (actorId > 0 && r.actor === actorId);
+        if (!theirs || r.name === n) { return r; }
+        c[roll]++;
+        return Object.assign({}, r, { name: n });
+      });
+    });
+    if (!(p > 0) || (!c.embassy && !c.remnant)) { return { counts: c, saved: true }; }
+    var saved = (!c.embassy || commit('embassy', next.embassy)) && (!c.remnant || commit('remnant', next.remnant));
+    return { counts: c, saved: saved };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).embassy = renamed;
 
   g.__thornswoodEmbassy = {
     release: release,

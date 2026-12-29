@@ -157,7 +157,9 @@ Invite somebody near you lists the people standing by, and asks the one you
 pick. The offer stands for 45 seconds and can be taken back. It comes up on
 their screen as a prompt, which names the group, with Accept and Refuse. Until they
 accept, they are not told anything else about it. When anybody may ask,
-every member can bring somebody in.
+every member can bring somebody in. The answer to an invite, the Asked
+list and a refusal name somebody you know and call anybody else Stranger,
+as the buttons do ([#10882](https://github.com/ThornswoodRP/Thornswood/issues/10882)).
 
 Leave is on your own row. The owner does not leave; they disband.
 

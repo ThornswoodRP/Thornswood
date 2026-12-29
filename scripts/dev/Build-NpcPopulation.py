@@ -91,6 +91,9 @@ TIERS = {1: {'cap': 14, 'returnMinutes': 30}, 2: {'cap': 28, 'returnMinutes': 45
 # and each copy has an encounter cap of its own: the copies keep the place's
 # location, so without that every tier of a place shared the original's.
 DUNGEON_TIERS = HERE.parent.parent / 'game' / 'data' / 'dungeon-tiers.json'
+# What Skyrim placed at the designer's outdoor camps (#9587): each camp has its
+# own enemies by tier, which the gamemode stands up (dungeon-camps.ts).
+DUNGEON_CAMPS = HERE.parent.parent / 'game' / 'data' / 'dungeon-camps.json'
 # (Location, room, placement). Bleak Falls Sanctum has a regular draugr
 # facing the main chamber. Reserve its place in the dungeon's shared cap
 # before the exterior and Temple fill it by reference order (#8642).
@@ -373,6 +376,12 @@ def transport_title(edid, factions):
     return 'Ferry Operator' if ferry else 'Coach Driver'
 
 
+@functools.cache
+def camp_out():
+    """The placements dungeon-camps.json takes out of the world (DUNGEON_CAMPS)."""
+    return frozenset(ref for camp in json.loads(DUNGEON_CAMPS.read_text(encoding='utf-8'))['camps'] for ref in camp['out'])
+
+
 def classify(context, ref, actor, head=None):
     """What stands at one placed actor, and whether it is kept. head: the base
     the plugins place, where actor's is a creature its leveled list draws
@@ -412,6 +421,8 @@ def classify(context, ref, actor, head=None):
         return decide('cut', False, 'Deleted or initially switched off')
     if actor.get('startsDead'):
         return decide('cut', False, 'Authored corpse, not a living encounter')
+    if ref in camp_out():
+        return decide('cut', False, 'An outdoor camp with tiers stands here, and has enemies of its own')
     cell = context.cells.get(actor.get('cell'), {})
     world = context.t[b'WRLD'].get(actor.get('world'), {}).get('edid', '')
     if TEST_WORLDS.search(world) or (cell.get('interior') and TEST_INTERIORS.search(cell.get('edid', ''))):

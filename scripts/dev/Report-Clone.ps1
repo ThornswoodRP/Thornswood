@@ -21,7 +21,9 @@
   queue after their session has ended, so nobody else is there to do it,
   and on 13 Dec 2026 289 such worktrees had filled One's drive. A worktree
   with changes, one git cannot read (#10393), and a worktree or branch with a
-  commit GitHub does not have (#10779) are kept and named.
+  commit GitHub does not have (#10779) are kept and named. A fetched
+  submodule has its own changes, history and stashes to check (#10931).
+  Only the local clean-up log names the full path of an outside worktree.
   -OutFile removes nothing.
 
   WHY THIS EXISTS. The 25 Oct 2026 weekly review listed "One's worktrees and
@@ -100,7 +102,7 @@ function Die($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 # One git call in a folder; its lines, or throws with what git said.
 function Invoke-Git([string]$dir, [string[]]$gitArgs) {
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& git -C $dir @gitArgs 2>&1 | ForEach-Object { "$_" })
+    $o = @(& git -c core.longpaths=true -C $dir @gitArgs 2>&1 | ForEach-Object { "$_" })
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
     if ($c -ne 0) { throw ("git " + ($gitArgs -join ' ') + " in $dir said: " + (($o | Select-Object -Last 2) -join ' ')) }
@@ -362,13 +364,220 @@ function Remove-LinkLeftover([string]$folder) {
     return $files
 }
 
+# Older engine worktrees cloned vcpkg --shared from the primary engine's
+# module. Its local origin is a lender, never proof that work was published.
+function Get-BorrowedVcpkgSource([string]$dir) {
+    $engine = Split-Path -Parent $dir
+    $canonical = 'https://github.com/microsoft/vcpkg.git'
+    $common = @(Invoke-Git $engine @('rev-parse', '--path-format=absolute', '--git-common-dir'))
+    if ((Split-Path -Leaf $dir) -cne 'vcpkg' -or $common.Count -ne 1 -or
+        (@(Invoke-Git $engine @('config', '-f', '.gitmodules', '--get-all', 'submodule.vcpkg.url')) -join ',') -cne $canonical) {
+        throw 'cannot verify the embedded vcpkg checkout'
+    }
+    $lender = Join-Path ([IO.Path]::GetFullPath($common[0])) 'modules/vcpkg'
+    $objects = Join-Path $lender 'objects'
+    $dot = Join-Path $dir '.git'
+    $local = Join-Path $dot 'objects'
+    $info = Join-Path $local 'info'
+    $file = Join-Path $info 'alternates'
+    foreach ($path in $dot, $local, $info, $file, (Split-Path -Parent $lender), $lender, $objects) {
+        if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked vcpkg storage' }
+    }
+    $origin = @(Invoke-Git $dir @('remote', 'get-url', '--all', 'origin'))
+    $borrowed = @([IO.File]::ReadAllLines($file))
+    if ($origin.Count -ne 1 -or $borrowed.Count -ne 1 -or
+        -not [IO.Path]::IsPathFullyQualified($origin[0]) -or [IO.Path]::GetFullPath($origin[0]) -cne $lender -or
+        -not [IO.Path]::IsPathFullyQualified($borrowed[0]) -or [IO.Path]::GetFullPath($borrowed[0]) -cne $objects) {
+        throw 'unexpected vcpkg origin or borrowed objects'
+    }
+    foreach ($path in (Join-Path $dot 'info/grafts'), (Join-Path $dot 'shallow'), (Join-Path $lender 'commondir')) {
+        if (Test-Path -LiteralPath $path) { throw 'cannot verify the borrowed vcpkg history' }
+    }
+    # No hidden work can live behind an ignore rule. The public fetch
+    # writes into the borrower, so keep it away from linked object folders.
+    if (@(Invoke-Git $dir @('ls-files', '--others', '--ignored', '--exclude-standard', '--directory')).Count) {
+        throw 'ignored files in the embedded checkout'
+    }
+    foreach ($entry in @(Get-ChildItem -LiteralPath $local -Force)) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked object storage' }
+    }
+    $remote = @(Invoke-Git $lender @('remote', 'get-url', '--all', 'origin'))
+    $resolved = @(Invoke-Git $dir @('ls-remote', '--get-url', $canonical))
+    if ($remote.Count -ne 1 -or $remote[0] -cne $canonical -or $resolved.Count -ne 1 -or $resolved[0] -cne $canonical) {
+        throw 'cannot verify the public vcpkg origin'
+    }
+    return $canonical
+}
+
+# A linked worktree owns its fetched modules' Git directories as well as the
+# checkouts. Git refuses normal removal even when they are clean (#10931).
+# Inspect every repository that would disappear, including skymp's vcpkg.
+function Get-ModuleSource([string]$dir) {
+    if (Test-Path -LiteralPath (Join-Path $dir '.git') -PathType Container) { return Get-BorrowedVcpkgSource $dir }
+    $url = @(Invoke-Git $dir @('remote', 'get-url', 'origin'))
+    # The engine used to live in the owner's fork. Never follow a URL from
+    # an unknown checkout in an unattended run.
+    if ($url.Count -ne 1 -or $url[0] -notmatch '^https://github\.com/((ThornswoodRP|EvilPatrick06)/skymp|microsoft/vcpkg)(\.git)?$') {
+        throw 'cannot verify the submodule origin'
+    }
+    return $url[0]
+}
+
+function Get-ModuleRemote([string]$dir) {
+    $source = Get-ModuleSource $dir
+    $heads = @{}
+    $tags = [hashtable]::new([StringComparer]::Ordinal)
+    foreach ($l in @(Invoke-Git $dir @('ls-remote', '--refs', '--heads', '--tags', $source))) {
+        if ($l -notmatch '^([a-f0-9]{40})\s+refs/(heads|tags)/(.+)$') { throw 'cannot read the published refs' }
+        if ($Matches[2] -eq 'heads') { $heads[$Matches[1]] = $true }
+        else { $tags[$Matches[3]] = $Matches[1] }
+    }
+    if (-not $heads.Count) { throw 'origin advertised no branches' }
+    # A cached origin branch can be stale, and the public branch may have
+    # advanced. Bring in its objects without changing any ref or FETCH_HEAD.
+    $tips = @($heads.Keys)
+    Invoke-Git $dir (@('fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance', '--no-write-fetch-head', '--refmap=', $source) + $tips) | Out-Null
+    return @{ Heads = $tips; Tags = $tags }
+}
+
+# Check private refs only after the last network read. A new branch or
+# stash can appear while we wait for another module's history.
+function Assert-ModulePublished([string]$dir, $remote) {
+    $tips = @($remote.Heads)
+    $tags = $remote.Tags
+    foreach ($l in @(Invoke-Git $dir @('for-each-ref', '--format=%(objectname) %(refname)'))) {
+        if ($l -cmatch '^[a-f0-9]{40} refs/(heads|remotes)/') { continue }
+        if ($l -cmatch '^([a-f0-9]{40}) refs/tags/(.+)$' -and $tags[$Matches[2]] -ceq $Matches[1]) {
+            $tips += $Matches[1]
+            continue
+        }
+        throw 'has a stash, an unpublished tag or another private ref'
+    }
+    # A stale tracking ref can hold a commit even after its reflog expires.
+    # Also include detached commits after a checkout back to the pin.
+    $missing = @(Invoke-Git $dir (@('--no-replace-objects', 'rev-list', '-1', 'HEAD', '--all', '--reflog', '--not') + $tips))
+    if ($missing.Count) { throw "has a commit GitHub does not have ($($missing[0]))" }
+}
+
+# The only things allowed below modules/ are the private repositories of
+# these checkouts and their parent folders. Never discard a deinitialized
+# module's repository, a linked checkout or a stash along with its parent.
+function Assert-ModuleLayout([string]$folder, [string[]]$expected) {
+    if (-not (Test-Path -LiteralPath $folder)) { return }
+    if ((Get-Item -Force -LiteralPath $folder).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked module folder' }
+    foreach ($item in @(Get-ChildItem -Force -LiteralPath $folder)) {
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'unexpected file or link in module storage' }
+        if ($expected -ccontains $item.FullName) { continue }
+        $prefix = $item.FullName + [IO.Path]::DirectorySeparatorChar
+        if (-not @($expected | Where-Object { $_.StartsWith($prefix, [StringComparison]::Ordinal) }).Count) { throw 'unaccounted submodule repository' }
+        Assert-ModuleLayout $item.FullName $expected
+    }
+}
+
+function Get-ModuleCheckouts([string]$dir, [string]$gitDir, [DateTime]$cutoff) {
+    $storage = Join-Path $gitDir 'modules'
+    $children = @()
+    foreach ($l in @(Invoke-Git $dir @('ls-files', '-v', '--stage'))) {
+        if ($l -cnotmatch '^H ') { throw 'index hides files or has unresolved changes' }
+        if ($l -notmatch '^H 160000 ([a-f0-9]{40}) 0\s(.+)$') { continue }
+        $pin = $Matches[1]
+        $path = $Matches[2]
+        if ($path -notmatch '^[a-z0-9_ -]+(/[a-z0-9_ -]+)*$') { throw 'unexpected submodule path' }
+        $child = $dir
+        foreach ($part in ($path -split '/')) {
+            $child = Join-Path $child $part
+            if ((Test-Path -LiteralPath $child) -and ((Get-Item -LiteralPath $child -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "$path is a link" }
+        }
+        $dot = Join-Path $child '.git'
+        if (-not (Test-Path -LiteralPath $dot)) {
+            if ((Test-Path -LiteralPath $child) -and @(Get-ChildItem -LiteralPath $child -Force).Count) { throw "$path has files without a checkout" }
+            continue
+        }
+        $item = Get-Item -LiteralPath $dot -Force
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$path has separate Git storage" }
+        $private = [IO.Path]::GetFullPath((Join-Path $storage $path))
+        if ($item.PSIsContainer) {
+            if ($path -cne 'vcpkg') { throw "$path has separate Git storage" }
+            $private = $dot
+        }
+        $identity = @(Invoke-Git $child @('rev-parse', '--show-toplevel', '--absolute-git-dir', 'HEAD'))
+        if ($identity.Count -ne 3 -or [IO.Path]::GetFullPath($identity[0]) -cne $child -or [IO.Path]::GetFullPath($identity[1]) -cne $private) { throw "$path is not this worktree's own checkout" }
+        if ($identity[2] -cne $pin) { throw "$path differs from the recorded commit" }
+        if (Test-Path -LiteralPath (Join-Path $private 'worktrees')) { throw "$path owns another worktree" }
+        if (Test-Path -LiteralPath (Join-Path $private 'commondir')) { throw "$path shares its Git directory" }
+        foreach ($file in 'HEAD', 'index') {
+            if ((Get-Item -Force -LiteralPath (Join-Path $private $file)).LastWriteTimeUtc -gt $cutoff) { throw "$path was changed recently" }
+        }
+        if ($item.PSIsContainer) { Get-BorrowedVcpkgSource $child | Out-Null }
+        else { $children += $private }
+        $child
+        Get-ModuleCheckouts $child $private $cutoff
+    }
+    Assert-ModuleLayout $storage $children
+}
+
+# Only this local log may name outside paths. Get-ShownPath also feeds
+# the public report, which must never carry a machine path.
+function Get-CleanupPath([string]$root, [string]$path) {
+    $shown = Get-ShownPath $root $path
+    if ($shown.StartsWith('outside the clone: ')) { return [IO.Path]::GetFullPath($path) }
+    return $shown
+}
+
+function Get-CheckoutGitDir([string]$here) {
+    $identity = @(Invoke-Git $here @('rev-parse', '--show-toplevel', '--absolute-git-dir'))
+    # A shared core.worktree once pointed 46 checkouts at another folder
+    # (#10778). A clean status from there proves nothing about this one.
+    if ($identity.Count -ne 2 -or [IO.Path]::GetFullPath($identity[0]) -cne $here -or
+        ((Get-Item -Force -LiteralPath $here).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'git is inspecting a different checkout'
+    }
+    return [IO.Path]::GetFullPath($identity[1])
+}
+
+function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [string]$branch, [string]$tip, [datetime]$cutoff) {
+    if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
+    # A shared clone can have vcpkg/.git but no private modules folder.
+    $modules = @(Get-ModuleCheckouts $here $gitDir $cutoff)
+    if (-not $modules.Count) {
+        # Plain removal still lets Git make its own final check.
+        Invoke-Git $root @('worktree', 'remove', $here) | Out-Null
+        return
+    }
+    # One --force is necessary even after deinit. It also turns off Git's
+    # dirt check, so prove that each checkout and its private storage are
+    # safe before using it. A lock still prevents removal.
+    $published = @{}
+    foreach ($dir in $modules) {
+        try { $published[$dir] = Get-ModuleRemote $dir }
+        catch { throw "$dir kept. $($_.Exception.Message)" }
+    }
+    foreach ($dir in $modules) {
+        try { Assert-ModulePublished $dir $published[$dir] }
+        catch { throw "$dir kept. $($_.Exception.Message)" }
+    }
+    # A file can change while Git walks the borrowed history. Inspect the
+    # current checkouts and their contents after that walk.
+    if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
+    $latest = @(Get-ModuleCheckouts $here $gitDir $cutoff)
+    if (Compare-Object $modules $latest -CaseSensitive) { throw 'submodule checkouts changed during the check' }
+    foreach ($dir in ($modules + @($here))) {
+        if (@(Invoke-Git $dir @('--no-optional-locks', 'status', '--porcelain', '--ignore-submodules=none', '--untracked-files=all')).Count) {
+            throw "$dir has changes"
+        }
+    }
+    if (@(Invoke-Git $here @('branch', '--show-current'))[0] -cne $branch -or @(Invoke-Git $here @('rev-parse', 'HEAD'))[0] -cne $tip) {
+        throw 'the branch or tip changed during the check'
+    }
+    Invoke-Git $root @('worktree', 'remove', '--force', $here) | Out-Null
+}
+
 # Removes, in one clone, each worktree whose branch's pull request merged or
 # was closed (finished) and that GitHub no longer has (not in live), with
 # nothing changed or untracked in it and unchanged for quietDays (a lane may
 # still be in one it touched since), then that branch; and each other local
-# branch finished and not live. git worktree remove without --force refuses
-# a worktree with changes, so nothing uncommitted is lost, and one that holds
-# a commit GitHub does not have is kept, with its branch, and named (#10779).
+# branch finished and not live. A worktree with changes or a commit GitHub
+# does not have is kept with its branch, and named (#10779, #10931).
 # Returns what it removed and what it could not, a line each.
 function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$live, [DateTime]$now, [int]$quietDays = 3) {
     $removed = New-Object System.Collections.Generic.List[string]
@@ -385,9 +594,10 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
     $cur = $null
     $trees = New-Object System.Collections.Generic.List[object]
     foreach ($l in @(Invoke-Git $root @('worktree', 'list', '--porcelain')) + @('')) {
-        if ($l -match '^worktree (.+)$') { $cur = @{ path = $Matches[1]; branch = $null }; continue }
+        if ($l -match '^worktree (.+)$') { $cur = @{ path = $Matches[1]; branch = $null; sha = $null }; continue }
         if ($null -eq $cur) { continue }
         if ($l -match '^branch refs/heads/(.+)$') { $cur.branch = $Matches[1]; continue }
+        if ($l -match '^HEAD ([0-9a-f]+)$') { $cur.sha = $Matches[1]; continue }
         if ($l -eq '') { $trees.Add($cur); $cur = $null }
     }
     $top = [IO.Path]::GetFullPath($root).TrimEnd('\', '/')
@@ -403,22 +613,25 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
         }
         # What git cannot read is not known to be finished: it stays, named,
         # and the rest and the report go on (#10393).
-        try { $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count }
-        catch { $kept[$b] = $true; $refused.Add(('{0}: git could not read it, kept: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
-        if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f (Get-ShownPath $root $t.path), $dirty)); continue }
-        $gitDir = @(Invoke-Git $t.path @('rev-parse', '--absolute-git-dir'))[0]
+        $shown = Get-CleanupPath $root $here
+        try {
+            $dirty = @(Invoke-Git $here @('--no-optional-locks', 'status', '--porcelain', '--ignore-submodules=none', '--untracked-files=normal') | Where-Object { $_ }).Count
+            $gitDir = Get-CheckoutGitDir $here
+        }
+        catch { $kept[$b] = $true; $refused.Add(('{0}: git could not read it, kept: {1}' -f $shown, $_.Exception.Message)); continue }
+        if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f $shown, $dirty)); continue }
         $last = @('HEAD', 'index' | ForEach-Object { Join-Path $gitDir $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }) + @((Get-Item -LiteralPath $t.path).LastWriteTimeUtc) | Sort-Object | Select-Object -Last 1
         if (($now.ToUniversalTime() - $last).TotalDays -lt $quietDays) { $kept[$b] = $true; continue }
         $why = & $unsent $b
-        if ($why) { $kept[$b] = $true; $refused.Add($why); continue }
-        try { Invoke-Git $root @('worktree', 'remove', $t.path) | Out-Null }
-        catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
-        $removed.Add(('worktree {0} on {1}' -f (Get-ShownPath $root $t.path), $b))
+        if ($why) { $kept[$b] = $true; $refused.Add("${shown}: $why"); continue }
+        try { Remove-CleanWorktree $root $here $gitDir $b $t.sha ($now.ToUniversalTime().AddDays(-$quietDays)) }
+        catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f $shown, $_.Exception.Message)); continue }
+        $removed.Add(('worktree {0} on {1}' -f $shown, $b))
         if (Test-Path -LiteralPath $t.path) {
             try {
                 $files = Remove-LinkLeftover $t.path
-                if ($files) { $refused.Add(('{0}: git removed the worktree and left {1} file(s) in its folder' -f (Get-ShownPath $root $t.path), $files)) }
-            } catch { $refused.Add(('{0}: git removed the worktree, but not all of its folder: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)) }
+                if ($files) { $refused.Add(('{0}: git removed the worktree and left {1} file(s) in its folder' -f $shown, $files)) }
+            } catch { $refused.Add(('{0}: git removed the worktree, but not all of its folder: {1}' -f $shown, $_.Exception.Message)) }
         }
     }
     Invoke-Git $root @('worktree', 'prune') | Out-Null

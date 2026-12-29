@@ -99,7 +99,16 @@ function Wait-File([string]$path, [int]$seconds) {
     return $true
 }
 function Read-Said([string]$run, [string]$who) { [IO.File]::ReadAllText((Join-Path $run ($who + '.json'))) | ConvertFrom-Json }
-function Get-PassLog([string]$run) { $f = Join-Path $run 'bot-pass.log'; if (Test-Path -LiteralPath $f) { (@([IO.File]::ReadAllLines($f)) | Select-Object -Last 3) -join ' | ' } else { 'the pass wrote no log' } }
+# The pass may be appending to its log as this reads it, so the read shares
+# write and delete with it: ReadAllLines shares read only, and Windows refuses
+# it while an append holds the file (#10980).
+function Get-PassLog([string]$run) {
+    $f = Join-Path $run 'bot-pass.log'
+    if (-not (Test-Path -LiteralPath $f)) { return 'the pass wrote no log' }
+    $h = New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+    try { $text = (New-Object IO.StreamReader($h)).ReadToEnd() } finally { $h.Dispose() }
+    (@($text -split "\r?\n" | Where-Object { $_ }) | Select-Object -Last 3) -join ' | '
+}
 
 $null = New-Item -ItemType Directory -Force -Path $scratch
 try {
