@@ -2790,18 +2790,9 @@
     // Quick Test Cell, Solitude
     '2f9c:Update.esm': 1,
     'b1783:Skyrim.esm': 2,
-    // Ruins of Old Haafingar, Solitude
-    '186c2:SkyrimSewers.esp': 1,
-    '64fc2:SkyrimSewers.esp': 2,
     // Skuldafn Temple, Windhelm
     'a0877:Skyrim.esm': 1,
-    'a73f4:Skyrim.esm': 2,
-    // Storm's Tale Dormitory, Falkreath
-    '37a28:AnotherOakwood.esp': 1,
-    '37a29:AnotherOakwood.esp': 2,
-    // Warehouse, Windhelm
-    '90232:WindhelmSSE.esp': 1,
-    '965b3:Skyrim.esm': 2
+    'a73f4:Skyrim.esm': 2
   };
 
   /*

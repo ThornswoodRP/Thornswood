@@ -15,6 +15,11 @@ roles = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(roles)
 
 
+def derive(*inputs, **options):
+    """The role tables of a fixture whose rows all come from Skyrim.esm."""
+    return roles.derive(*inputs, active={'skyrim.esm'}, **options)
+
+
 def fixture():
     def desc(n):
         return '%x:Skyrim.esm' % n
@@ -66,7 +71,7 @@ class RoleDataTests(unittest.TestCase):
             {'item': '46:Skyrim.esm', 'type': 'MISC', 'suppliedBy': 'woodworker'},
             {'item': '48:Skyrim.esm', 'type': 'MISC', 'producedBy': 'hunter'},
             {'item': '11:Skyrim.esm', 'type': 'MISC'}])
-        tables, _ = roles.derive(*f)
+        tables, _ = derive(*f)
         self.assertNotIn('46:Skyrim.esm', tables['Woodworker']['supply'])
         self.assertNotIn('48:Skyrim.esm', tables['Woodworker']['supply'])
         self.assertIn('1b:Skyrim.esm', tables['Woodworker']['supply'])
@@ -76,7 +81,7 @@ class RoleDataTests(unittest.TestCase):
         self.assertIn('46:Skyrim.esm', tables['Smith']['supply'])
 
     def test_roles_and_measured_nonplant_sources(self):
-        tables, evidence = roles.derive(*fixture())
+        tables, evidence = derive(*fixture())
         self.assertEqual(tuple(tables), roles.ROLES)
         self.assertEqual(len({tuple(t['buy']) for t in tables.values()}), 6)
         self.assertTrue({'28:Skyrim.esm', '29:Skyrim.esm', '2a:Skyrim.esm', '2b:Skyrim.esm', '2c:Skyrim.esm'} <= set(tables['Alchemist']['buy']))
@@ -94,14 +99,14 @@ class RoleDataTests(unittest.TestCase):
         f = fixture()
         row = f[0]['recipes']['50:Skyrim.esm']
         row.update(race='riekling', name='Riekling Fur Armour')
-        self.assertIn(row['out'], roles.derive(*f)[0]['Smith']['sell'])
+        self.assertIn(row['out'], derive(*f)[0]['Smith']['sell'])
         row['name'] = 'Unapproved creature suit'
         with self.assertRaisesRegex(ValueError, 'Riekling'):
-            roles.derive(*f)
+            derive(*f)
         row['race'] = ''
         f[6][row['out']]['flags'] = 4
         with self.assertRaisesRegex(ValueError, 'nonplayable'):
-            roles.derive(*f)
+            derive(*f)
 
     def test_deleted_missing_wrong_type_and_currency_refuse(self):
         for change in ('deleted', 'missing', 'type', 'gold'):
@@ -116,17 +121,17 @@ class RoleDataTests(unittest.TestCase):
             else:
                 row['out'] = 'f:Skyrim.esm'
             with self.subTest(change=change), self.assertRaises(ValueError):
-                roles.derive(*f)
+                derive(*f)
 
     def test_cut_recipe_join_preserves_canonical_duplicate_only(self):
         f = fixture()
         original = f[0]['recipes']['50:Skyrim.esm']
         f[0]['refused']['60:Skyrim.esm'] = {'out': original['out']}
         f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
-        self.assertIn(original['out'], roles.derive(*f)[0]['Smith']['buy'])
+        self.assertIn(original['out'], derive(*f)[0]['Smith']['buy'])
         f[0]['refused']['60:Skyrim.esm']['out'] = '1a:Skyrim.esm'
         with self.assertRaisesRegex(ValueError, 'excluded'):
-            roles.derive(*f)
+            derive(*f)
 
     def test_a_mined_ore_stays_public_when_its_only_recipe_is_cut(self):
         # #4862: the cut Immersive Weapons breakdowns made Gold Ore excluded
@@ -136,7 +141,7 @@ class RoleDataTests(unittest.TestCase):
         f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
         f[5]['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'name': 'Gold Ore', 'rank': 'expert',
                                           'yield': [[0, 0], [0, 0], [1, 2], [1, 2]]}}
-        self.assertIn('1a:Skyrim.esm', roles.derive(*f)[0]['Smith']['buy'])
+        self.assertIn('1a:Skyrim.esm', derive(*f)[0]['Smith']['buy'])
 
     def test_an_item_neither_made_nor_mined_stays_excluded(self):
         f = fixture()
@@ -150,7 +155,7 @@ class RoleDataTests(unittest.TestCase):
                 f = list(f)
                 f[5] = ores
                 with self.assertRaisesRegex(ValueError, 'An excluded item enters a public source: 1a:Skyrim.esm'):
-                    roles.derive(*f)
+                    derive(*f)
 
     def test_a_catalogue_is_checked_by_the_inputs_it_was_built_from(self):
         inputs = ['recipes', 'harvests', 'hunts', 'items', 'cuts', {'ores': {}}]
@@ -165,7 +170,7 @@ class RoleDataTests(unittest.TestCase):
         f = fixture()
         f[0]['recipes']['61:Skyrim.esm'] = dict(f[0]['recipes']['50:Skyrim.esm'], out='3f:Skyrim.esm', roll='embassy')
         before = copy.deepcopy(f)
-        tables, _ = roles.derive(*f)
+        tables, _ = derive(*f)
         self.assertNotIn('3f:Skyrim.esm', tables['Smith']['buy'])
         self.assertEqual(f, before)
 
@@ -174,15 +179,15 @@ class RoleDataTests(unittest.TestCase):
         f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
         f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
         f[0]['unowned']['61:Skyrim.esm'] = {'out': '1a:Skyrim.esm', 'benchName': 'CraftingSmelter'}
-        self.assertIn('1a:Skyrim.esm', roles.derive(*f)[0]['Smith']['buy'])
+        self.assertIn('1a:Skyrim.esm', derive(*f)[0]['Smith']['buy'])
         f[0]['unowned']['61:Skyrim.esm']['benchName'] = 'CraftingSmithingSharpeningWheel'
         with self.assertRaisesRegex(ValueError, 'excluded'):
-            roles.derive(*f)
+            derive(*f)
 
     def test_a_recipe_gold_fee_does_not_become_a_trade_item(self):
         f = fixture()
         f[0]['recipes']['50:Skyrim.esm']['inputItems'].append({'item': 'f:Skyrim.esm', 'type': 'MISC'})
-        tables, _ = roles.derive(*f)
+        tables, _ = derive(*f)
         self.assertTrue(all('f:Skyrim.esm' not in ids for table in tables.values() for ids in table.values()))
 
     def test_currency_and_padded_or_runtime_identities_cannot_alias_goods(self):
@@ -195,7 +200,7 @@ class RoleDataTests(unittest.TestCase):
             f = fixture()
             f[4]['items'] = [{'id': reference, 'disposition': 'cut'}]
             with self.subTest(reference=reference), self.assertRaises(ValueError):
-                roles.derive(*f)
+                derive(*f)
 
     def test_truncated_native_record_and_group_envelopes_refuse(self):
         module = roles.reader()
@@ -289,20 +294,20 @@ class RoleDataTests(unittest.TestCase):
         # #8876: a good the guild's own work hands out is its trader role's
         # to buy and sell, and is no supply turn-in.
         f = fixture()
-        tables, evidence = roles.derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
+        tables, evidence = derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
         self.assertIn('5a:Skyrim.esm', tables['Smith']['buy'])
         self.assertIn('5a:Skyrim.esm', tables['Smith']['sell'])
         self.assertNotIn('5a:Skyrim.esm', tables['Smith']['supply'])
         self.assertTrue(all('5a:Skyrim.esm' not in table['buy'] for role, table in tables.items() if role != 'Smith'))
         self.assertEqual(evidence['5a:Skyrim.esm'], ['Smith:guild-reward:q-fixture'])
-        plain, _ = roles.derive(*fixture())
+        plain, _ = derive(*fixture())
         self.assertNotIn('5a:Skyrim.esm', plain['Smith']['buy'])
         with self.assertRaisesRegex(ValueError, 'Unresolved item record'):
-            roles.derive(*fixture(), {'100:Skyrim.esm': ('Smith', 'q-fixture')})
+            derive(*fixture(), {'100:Skyrim.esm': ('Smith', 'q-fixture')})
         f = fixture()
         f[4]['items'] = [{'id': '5a:Skyrim.esm', 'disposition': 'cut'}]
         with self.assertRaisesRegex(ValueError, 'excluded item'):
-            roles.derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
+            derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
 
     def test_the_golden_claw_is_the_whiterun_smiths(self):
         # The work that gives it is the Smith's (custom-quests.ts). That work
@@ -337,7 +342,7 @@ class RoleDataTests(unittest.TestCase):
         self.assertIs(payload['active'], False)
         roles.validate_provenance(payload)
         tables, evidence = roles.derive(*[roles.load(ROOT / name) for name in roles.INPUTS], payload['records'],
-                                        roles.built_rewards(payload))
+                                        roles.built_rewards(payload), active=roles.active_of(payload))
         self.assertEqual(payload['tables'], tables)
         self.assertEqual(payload['evidence'], evidence)
         self.assertEqual(len({tuple(row['buy']) for row in tables.values()}), 6)

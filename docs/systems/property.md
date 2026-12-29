@@ -294,7 +294,7 @@ The name on that copy is the building and its hold: Deed to Breezehome,
 Whiterun is not Deed to Honeyside, Riften. Some names are carried by more
 than one building (six Halls of the Dead), so the hold is what tells them
 apart, and where two in one hold share a name a number follows it, as on
-a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
+a master key: Guard Barracks, Whiterun, no. 2. Newly mapped doors and rooms
 carry a short site code so two nearby gates can keep distinct deeds even
 when they have the same name. Keys and key molds identify the same site.
 Keys and master keys sit under Keys in the inventory, beside Skyrim's
