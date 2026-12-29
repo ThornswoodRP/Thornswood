@@ -26,6 +26,9 @@
                                          the readings a waiting change brought
     records/collection-page.json         revision n
     records/collection-modlist.wabbajack the artifact's, byte for byte
+    records/collection-facts.json        the artifact's (LayoutFacts.ps1). One
+                                         from before #11021 has none, and the
+                                         record stays as it is
     records/collection-published.json    New-CollectionPublished.ps1
     records/load-order.json              Set-LoadOrder.ps1, on the records above
     docs/COLLECTION-REVISIONS.md         the revision it is on, and a section
@@ -58,6 +61,7 @@ if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $Here) }
 $Root = (Resolve-Path -LiteralPath $Root).ProviderPath
 $From = (Resolve-Path -LiteralPath $From).ProviderPath
 . (Join-Path $Here 'CollectionRecord.ps1')
+. (Join-Path $Here 'LayoutFacts.ps1')
 $shell = (Get-Process -Id $PID).Path
 function Stop-Records([string]$m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 function At([string]$rel) { return (Join-Path $Root $rel) }
@@ -88,7 +92,10 @@ function Set-One([string]$rel, [string]$pattern, [string]$with, [string]$what) {
 foreach ($f in @('collection.json', 'dropped.json', 'files.txt', 'nexus-collection.json', 'collection-modlist.wabbajack')) {
     if (-not (Test-Path -LiteralPath (Join-Path $From $f) -PathType Leaf)) { Stop-Records "$From has no $f, which a collection-record folder holds. Nothing was written." }
 }
+$facts = Join-Path $From 'collection-facts.json'
+$hasFacts = Test-Path -LiteralPath $facts -PathType Leaf
 try {
+    if ($hasFacts) { [void](Read-LayoutFacts $facts) }
     $got = Read-CollectionRecord (Join-Path $From 'collection.json')
     $gone = Read-CollectionRecord (Join-Path $From 'dropped.json')
     $onNexus = Read-CollectionRecord (Join-Path $From 'nexus-collection.json')
@@ -168,6 +175,8 @@ Invoke-Writer 'collection-permissions.js' $node @((Join-Path $Here 'collection-p
 [IO.File]::WriteAllText((At 'records/collection.json'), (ConvertTo-CollectionRecordText $now), (New-Object Text.UTF8Encoding($false)))
 foreach ($rel in $script:edits.Keys) { [IO.File]::WriteAllText((At $rel), $script:edits[$rel].Text, (New-Object Text.UTF8Encoding($script:edits[$rel].Mark))) }
 [IO.File]::Copy((Join-Path $From 'collection-modlist.wabbajack'), (At 'records/collection-modlist.wabbajack'), $true)
+if ($hasFacts) { [IO.File]::Copy($facts, (At 'records/collection-facts.json'), $true) }
+else { Write-Host '  the artifact has no collection-facts.json, so records/collection-facts.json stays as it is' }
 Invoke-Writer 'New-CollectionPublished.ps1' $shell $publishedArgs
 Invoke-Writer 'Set-LoadOrder.ps1' $shell @('-NoProfile', '-File', (Join-Path $Here '../mods/Set-LoadOrder.ps1'), '-Repo', $Root)
 

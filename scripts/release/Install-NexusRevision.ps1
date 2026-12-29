@@ -201,6 +201,17 @@
 .PARAMETER RecordRevision
   The revision the layout's records name, with -RecordSlug.
 
+.PARAMETER KeepFacts
+  With -Record and -Modlist, also writes facts.json, what each mod's archive
+  measured (names, sizes, hashes and plugin headers, no file of a mod), and
+  headers.json, what each placed plugin's header says (LayoutFacts.ps1).
+
+.PARAMETER FactsFrom
+  With -KeepFacts, a facts.json an earlier run kept. A mod with the same
+  archive, the same collection entry and the same lay-out rules is laid out
+  from it and its archive is not downloaded. Every other mod is laid out in
+  full, and a facts file that is not whole stops the run.
+
 .PARAMETER GameDomain
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
 
@@ -225,6 +236,8 @@ param(
   [switch]$Modlist,
   [switch]$KeepScripts,
   [switch]$Scripts,
+  [switch]$KeepFacts,
+  [string]$FactsFrom,
   [string]$Mo2Record,
   [string]$Slug = '7essxf',
   [string]$RecordSlug,
@@ -355,6 +368,10 @@ if ($Game -and $Record) { Die 'Give -Game to lay the revision out, or -Record to
 if ($KeepPlugins -and -not $Record) { Die '-KeepPlugins keeps the plugins beside a record, so it goes with -Record. With -Game every file is laid out already.' }
 if ($Modlist -and -not $Record) { Die '-Modlist writes the modlist beside a record, so it goes with -Record.' }
 if ($Scripts -and -not $Record) { Die '-Scripts writes scripts.json beside a record, so it goes with -Record.' }
+if ($KeepFacts -and -not ($Record -and $Modlist)) { Die '-KeepFacts keeps what the run measured for its record and its modlist, so it goes with -Record and -Modlist.' }
+if ($FactsFrom -and -not $KeepFacts) { Die '-FactsFrom lays unchanged mods out from the facts an earlier run kept, so it goes with -KeepFacts.' }
+if ($KeepFacts -and ($KeepPlugins -or $KeepScripts -or $Scripts)) { Die '-KeepFacts keeps names, sizes and hashes, and a mod laid out from them has no files to read, so it does not go with -KeepPlugins, -KeepScripts or -Scripts.' }
+if ($FactsFrom -and -not (Test-Path -LiteralPath $FactsFrom -PathType Leaf)) { Die ('There is no facts file at ' + $FactsFrom + '.') }
 if ($Scripts -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-Scripts reads the compiled scripts with node (scripts\mods\Read-PexCalls.js). node is not on this machine.' }
 if ($KeepScripts -and -not ($Record -and $Modlist)) { Die '-KeepScripts makes the script pack''s collection part from the modlist the run writes, so it goes with -Record and -Modlist.' }
 # python: Windows names it python (python3 there can be the Store's stand-in),
@@ -368,7 +385,7 @@ if ($KeepPlugins -and -not (Get-Command node -ErrorAction SilentlyContinue)) { D
 if ($Record) {
   $Record = [IO.Path]::GetFullPath($Record).TrimEnd([IO.Path]::DirectorySeparatorChar)
   if ($WhatIf) { Die '-Record already changes nothing but its own folder; leave -WhatIf off.' }
-  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'plugins', 'menus', 'scripts', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
+  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'facts.json', 'headers.json', 'plugins', 'menus', 'scripts', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
   if (Test-Path -LiteralPath (Join-Path $Record 'plugins')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Record 'plugins') -PathType Container) -or @(Get-ChildItem -LiteralPath (Join-Path $Record 'plugins') -Force | Where-Object { $_.PSIsContainer -or $_.Name -notmatch '\.(esp|esm|esl)$' }).Count) { Die ('-Record ' + $Record + ' has a plugins entry that holds more than plugins. Give it a folder of its own.') }
   }
@@ -404,6 +421,7 @@ if (-not (Test-Path -LiteralPath $skyrimRecord)) { Die ('records\skyrim-files.js
 Step { Add-Type -LiteralPath @((Join-Path $Here 'NexusLayout.cs'), (Join-Path $Here 'WabbajackModlist.cs'), (Join-Path $Repo 'launcher\app\XxHash64.cs')) } | Out-Null
 . (Join-Path $Here 'HashStamps.ps1')
 . (Join-Path $Here 'SliderSets.ps1')
+. (Join-Path $Here 'LayoutFacts.ps1')
 if ($Modlist) {
   if (-not $Mo2Record) { $Mo2Record = Join-Path (Join-Path $Repo 'records') 'mo2.json' }
   $mo2 = Step { Get-Content -Raw -LiteralPath $Mo2Record | ConvertFrom-Json }
@@ -487,10 +505,32 @@ foreach ($e in $col.Entries) {
   }
 }
 
+# ------------------------------------------------------------- what is kept ---
+# The mods whose facts an earlier run kept, and which nothing that decides
+# their lay-out changed since (LayoutFacts.ps1, #11021): laid out from those
+# facts, with no archive downloaded.
+$factRules = ''; $entryShas = @(); $fromFacts = @{}
+if ($KeepFacts) {
+  Head 'The mods laid out before'
+  $factRules = Step { Get-LayoutRules $Repo }
+  $entryShas = [string[]]@(Step { Get-LayoutEntryShas $cj })
+  $keptFacts = if ($FactsFrom) { Step { Read-LayoutFacts $FactsFrom } } else { $null }
+  $misses = [ordered]@{}
+  foreach ($e in $col.Entries) {
+    $miss = Get-LayoutFactMiss $keptFacts $factRules $e $entryShas[$e.Index]
+    if (-not $miss) { $fromFacts[$e.Index] = $keptFacts.Mods[[string]$e.FileId]; continue }
+    if (-not $misses.Contains($miss)) { $misses[$miss] = New-Object System.Collections.Generic.List[string] }
+    $misses[$miss].Add([string]$e.FileId)
+  }
+  Say ('  KEPT FACTS: ' + $fromFacts.Count + ' of ' + $col.Entries.Count + ' mods are as they were, so their archives are not downloaded')
+  foreach ($k in $misses.Keys) { Say ('  IN FULL: ' + $misses[$k].Count + ', ' + $k + ': file ' + (($misses[$k] | Select-Object -First 12) -join ', ') + $(if ($misses[$k].Count -gt 12) { ' and ' + ($misses[$k].Count - 12) + ' more' } else { '' })) }
+}
+
 # --------------------------------------------------------------- the archives ---
 Head 'The archives'
-$total = ($col.Entries | Measure-Object -Property Size -Sum).Sum
-Say ('  ' + $col.Entries.Count + ' archives, ' + ([double]$total / 1GB).ToString('N2') + ' GB')
+$needed = @($col.Entries | Where-Object { -not $fromFacts.ContainsKey($_.Index) })
+$total = ($needed | Measure-Object -Property Size -Sum).Sum
+Say ('  ' + $needed.Count + ' archives, ' + ([double]$total / 1GB).ToString('N2') + ' GB')
 $archives = @{}
 $fetched = 0; $reused = 0
 # An archive that passed its md5 is stamped with its size and write time
@@ -498,6 +538,14 @@ $fetched = 0; $reused = 0
 # (#4388). A changed one is read and held to the md5 as before.
 $cacheStamps = Read-HashStamps (Join-Path $Cache 'md5-passed.tsv')
 foreach ($e in $col.Entries) {
+  if ($fromFacts.ContainsKey($e.Index)) {
+    # Nexus is still asked where the file is, as for every other: a file it
+    # no longer hands out stops the run here, before anything is published.
+    $dl = Get-NexusField (Step { Invoke-NexusApi 'GET' ('/v3/games/' + $GameDomain + '/mod-file-versions/' + $e.FileId + '/download-link') '' ('Asking for the download of ' + $e.Say()) }) 'data'
+    if (-not [string](Get-NexusField (@(Get-NexusField $dl 'links') | Select-Object -First 1) 'url')) { Die ('Nexus gave no download address for ' + $e.Say() + '.') }
+    $archives[$e.Index] = [string]$fromFacts[$e.Index].Row.archive
+    continue
+  }
   $dir = Join-Path $Cache ([string]$e.FileId)
   # The one lookup New-NexusRevision.ps1 makes too (Nexus.ps1,
   # Find-NexusCachedArchive); every other file of the folder is not the
@@ -570,12 +618,12 @@ if (Test-Path -LiteralPath $Cache -PathType Container) {
 if ($gone.Count) { Say ('  taken out of the cache, as no file of this revision: file id ' + ($gone -join ', file id ')) 'DarkGray' }
 # -Modlist names every archive by its xxHash64, as Wabbajack does.
 $script:ArchXx = @{}
-if ($Modlist) { foreach ($e in $col.Entries) { $script:ArchXx[$e.Index] = [Thornswood.XxHash64]::OfFile($archives[$e.Index]) } }
+if ($Modlist) { foreach ($e in $col.Entries) { $script:ArchXx[$e.Index] = if ($fromFacts.ContainsKey($e.Index)) { [Convert]::ToUInt64([string]$fromFacts[$e.Index].Row.xxHash64, 16) } else { [Thornswood.XxHash64]::OfFile($archives[$e.Index]) } } }
 # A RAR archive needs a 7-Zip that unpacks RAR. Ubuntu's does not: measured
 # 21 Oct (#2969), its 7zip package has no RAR codec ("Unsupported Method" on
 # Skyrim Sewers) and its 7zip-rar codec crashes on every RAR (exit 139). So
 # one RAR archive is tested with this 7-Zip before any archive is unpacked.
-$rars = @($col.Entries | Where-Object {
+$rars = @($needed | Where-Object {
     $sig = New-Object byte[] 4
     $fs = [IO.File]::OpenRead($archives[$_.Index]); try { [void]$fs.Read($sig, 0, 4) } finally { $fs.Dispose() }
     [Text.Encoding]::ASCII.GetString($sig) -eq 'Rar!'
@@ -629,7 +677,39 @@ function Remove-Unpacked($e, [string]$u) {
 }
 $plans = New-Object 'System.Collections.Generic.List[Thornswood.Layout.ModPlan]'
 $stops = New-Object System.Collections.Generic.List[string]
+# With -KeepFacts: the row kept for each mod, and what each placed plugin's
+# header says, by its entry and its path in the game folder.
+$factRows = New-Object System.Collections.Generic.List[object]
+$script:PlacedHeads = @{}
+function Get-GameRel($e, [string]$Rel) { if ($e.Type -eq 'dinput') { return $Rel }; return ('Data\' + $Rel) }
 foreach ($e in $col.Entries) {
+  if ($fromFacts.ContainsKey($e.Index)) {
+    # The plan the installer made when the facts were kept. Full names no
+    # file on disk: it is only the key the steps below find the facts by.
+    $was = $fromFacts[$e.Index]
+    $plan = New-Object Thornswood.Layout.ModPlan
+    $plan.Entry = $e; $plan.Installer = [string]$was.Row.installer
+    foreach ($w in @($was.Row.warnings)) { $plan.Warnings.Add([string]$w); Say ('  ' + $e.Name + ': the installer says ' + $w) 'Yellow' }
+    $at = Join-Path (Join-Path $script:Work 'kept') ([string]$e.Index)
+    $wj = New-Object System.Collections.Generic.List[object]
+    foreach ($f in $was.Files) {
+      $s = New-Object Thornswood.Layout.Staged
+      $s.Rel = $f.Rel; $s.Source = $f.Source; $s.Full = Join-Rel $at $f.Rel
+      $plan.Files[$f.Rel.ToLowerInvariant()] = $s
+      $script:Facts[$s.Full] = [pscustomobject]@{ Size = $f.Size; Sha256 = $f.Sha256 }
+      $wj.Add([pscustomobject]@{ Rel = $f.Rel; Source = $f.Source; Size = $f.Size; Xx = $f.Xx; FromXx = [uint64]0; Delta = $null })
+    }
+    $script:WjFiles[$e.Index] = $wj
+    foreach ($p in @($was.Row.plugins)) {
+      $h = if ($p.header) { [pscustomobject]@{ Master = [bool]$p.master; Light = [bool]$p.light; Masters = [string[]]@($p.masters) } } else { $null }
+      $script:PluginHeads[(Join-Rel $at $p.path)] = [pscustomobject]@{ Header = $h }
+      $script:PlacedHeads[[string]$e.Index + '|' + (Get-GameRel $e $p.path).ToLowerInvariant()] = $h
+    }
+    foreach ($o in @($was.Row.sliderSets)) { $script:SliderSetsRead[(Join-Rel $at $o.path)] = $o.sets }
+    $factRows.Add($was.Row)
+    $plans.Add($plan)
+    continue
+  }
   $u = Join-Path (Join-Path $script:Work 'mods') ([string]$e.Index)
   Step { Expand-Archive7 $archives[$e.Index] $u $e.Say() }
   $files = $null
@@ -693,6 +773,31 @@ foreach ($e in $col.Entries) {
         $wj.Add($one)
       }
       $script:WjFiles[$e.Index] = $wj
+    }
+    if ($KeepFacts) {
+      $heads = @{}; $sets = @{}; $renamed = $false
+      foreach ($w in $wj) {
+        $s = $plan.Files[$w.Rel.ToLowerInvariant()]
+        if ($script:SliderSetsRead.ContainsKey($s.Full)) { $sets[$s.Rel] = $script:SliderSetsRead[$s.Full] }
+        if ($s.Rel -notmatch '\.(esp|esm|esl)$') { continue }
+        if ([Thornswood.Layout.WinPath]::Extension($s.Rel) -ieq [IO.Path]::GetExtension($s.Full)) { $heads[$s.Rel] = $script:PluginHeads[$s.Full].Header }
+        else {
+          # The ending is part of what a header is read as, so the file is
+          # read under the name it is placed by.
+          $renamed = $true
+          $rd = Join-Path $script:Work 'renamed'
+          New-Item -ItemType Directory -Force -Path $rd | Out-Null
+          $rf = Join-Path $rd ([Thornswood.Layout.WinPath]::FileName($s.Rel))
+          [IO.File]::Copy($s.Full, $rf, $true)
+          $heads[$s.Rel] = Read-PluginRuleHeader $rf
+          Remove-Tree $rd
+        }
+        $script:PlacedHeads[[string]$e.Index + '|' + (Get-GameRel $e $s.Rel).ToLowerInvariant()] = $heads[$s.Rel]
+      }
+      if (-not $e.Patches.Count -and -not $renamed) {
+        $rows = @($wj | ForEach-Object { [pscustomobject]@{ Sha256 = $script:Facts[$plan.Files[$_.Rel.ToLowerInvariant()].Full].Sha256; Size = $_.Size; Xx = $_.Xx; Source = $_.Source; Rel = $_.Rel } })
+        $factRows.Add((New-LayoutFact $e $entryShas[$e.Index] ([IO.Path]::GetFileName($archives[$e.Index])) $script:ArchXx[$e.Index] $plan $rows $heads $sets))
+      }
     }
     if ($KeepScripts) {
       # A dinput mod's paths are from the game folder, so its Data files are
@@ -948,6 +1053,11 @@ function Write-LayoutRecord([string]$dir, [bool]$withFiles) {
 
 if ($Record) {
   Write-LayoutRecord $Record $true
+  if ($KeepFacts) {
+    $headersText = Step { New-LayoutHeadersText $placed $script:PlacedHeads }
+    [IO.File]::WriteAllText((Join-Path $Record 'headers.json'), $headersText, $utf8)
+    [IO.File]::WriteAllText((Join-Path $Record 'facts.json'), (ConvertTo-LayoutFactsText $factRules $factRows), $utf8)
+  }
   if ($KeepPlugins) {
     # The copy that wins each plugin's place, as the deployment worked it
     # out, held to the sha256 files.txt names for it.
@@ -1153,6 +1263,7 @@ if ($Record) {
     Say ('  and ' + $keptCount + ' plugins, the copies the layout places, in ' + (Join-Path $Record 'plugins'))
     Say ('  and ' + $menuCount + ' files SkyUI''s menu check reads, in ' + (Join-Path $Record 'menus'))
   }
+  if ($KeepFacts) { Say ('  and facts.json, what ' + $factRows.Count + ' of ' + $plans.Count + ' mods measured, for the next run, and headers.json') }
   if ($Scripts) { Say ('  and ' + (Join-Path $Record 'scripts.json') + ', the native functions the placed scripts call') }
   if ($KeepScripts) { Say ('  and the script pack''s collection part, in ' + (Join-Path $Record 'scripts')) }
   Say '  Next: for a draft, compare the layout with the collection record before publishing. For a new published revision, follow docs/COLLECTION-REVISIONS.md to update the records and rebuild content.'

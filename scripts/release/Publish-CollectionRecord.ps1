@@ -28,9 +28,12 @@
        and New-NexusRevision.ps1 drafts the next revision with every change
        in one run, after its own checks (each page's permissions, patches,
        mod rules);
-    4. Install-NexusRevision.ps1 lays the draft out with -KeepPlugins and
-       -Modlist (#6244), and stops on a rule that loops with the game's
-       order;
+    4. Install-NexusRevision.ps1 lays the draft out with -Modlist (#6244)
+       and -KeepFacts, and stops on a rule that loops with the game's order.
+       records\collection-facts.json has what the last publish measured in
+       each mod's archive, so only the archives of the mods that changed are
+       downloaded (LayoutFacts.ps1, #11021). The log says how many, and why
+       each of the others was laid out in full;
     5. the record that layout makes (New-CollectionRecordFromLayout: each
        plugin's facts from its own header) is held to the record that was
        merged. Where they part, nothing the pull request reviewed is what
@@ -48,7 +51,9 @@
   last-rebuild.txt, the Last plugin's sources whose bytes the new revision
   changes, and the revision's Wabbajack modlist for
   records\collection-modlist.wabbajack (collection-modlist.wabbajack: names,
-  hashes and our own files, and the collection's own patches as deltas). No plugin goes in it: the plugins are other authors'
+  hashes and our own files, and the collection's own patches as deltas), and
+  what the lay-out measured in each archive, for the next publish
+  (collection-facts.json). No plugin goes in it: the plugins are other authors'
   files and stay on the runner.
 
   THE DEV COLLECTION (#7193). When the record names one (dev: { collection,
@@ -99,6 +104,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 . (Join-Path $Here 'CollectionRecord.ps1')
 . (Join-Path $Here 'Nexus.ps1')
+. (Join-Path $Here 'LayoutFacts.ps1')
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan }
@@ -133,7 +139,8 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a file of the run's own and is not shown, except its STOP line.
+# goes to a file of the run's own and is not shown, except its STOP line and
+# the lay-out's count of the mods it took from kept facts and laid out in full.
 # Returns its exit code.
 $script:Step = 0
 function Invoke-RecordStep([string]$Name, $Params) {
@@ -156,6 +163,7 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
     foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    foreach ($l in @($so.Result -split "`r?`n" | Where-Object { $_ -cmatch '^\s*(KEPT FACTS|IN FULL): ' })) { Say ('  ' + $l.Trim()) }
     return $proc.ExitCode
 }
 
@@ -172,6 +180,9 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Record 'The record on main does not pass Check-CollectionRecord.ps1, so it is not drafted.'
 }
 Say ("  collection $($want.collection), following revision $($want.revision): " + @($want.mods).Count + ' files, ' + @($want.plugins).Count + ' plugins') 'Green'
+# What the last publish measured (#11021), read before anything is drafted.
+$facts = Join-Path $Repo 'records/collection-facts.json'
+try { [void](Read-LayoutFacts $facts) } catch { Stop-Record $_.Exception.Message }
 # Where the change publishes: the Dev collection when the record names one
 # (#7193), with its own numbers, $off behind the records'.
 $hasDev = (Get-CollectionKeys $want) -contains 'dev'
@@ -299,7 +310,7 @@ Say "  draft revision $draft" 'Green'
 Head "Laying out revision $draft and holding it to the record"
 $lay = Join-Path $Work 'layout'
 $draftRec = $draft + $off
-$layParams = [ordered]@{ Revision = $draft; Slug = $nx; GameDomain = [string]$want.game; Record = $lay; KeepPlugins = $true; Modlist = $true; NoPause = $true }
+$layParams = [ordered]@{ Revision = $draft; Slug = $nx; GameDomain = [string]$want.game; Record = $lay; Modlist = $true; KeepFacts = $true; FactsFrom = $facts; NoPause = $true }
 # Dev's revision is laid out under the records' name and number (#7193).
 if ($hasDev) { $layParams.RecordSlug = [string]$want.collection; $layParams.RecordRevision = $draftRec }
 $code = Invoke-RecordStep 'Install-NexusRevision' $layParams
@@ -361,6 +372,7 @@ Say "  revision $draft is published" 'Green'
 [IO.File]::WriteAllText((Join-Path $Out 'load-order.json'), $rebuildOrder, $utf8)
 foreach ($f in @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt')) { Copy-Item -LiteralPath (Join-Path $lay $f) -Destination (Join-Path $Out $f) }
 Copy-Item -LiteralPath (Join-Path $lay 'thornswood.wabbajack') -Destination (Join-Path $Out 'collection-modlist.wabbajack')
+Copy-Item -LiteralPath (Join-Path $lay 'facts.json') -Destination (Join-Path $Out 'collection-facts.json')
 $got.revision = $draftRec
 if ($hasDev) { $got | Add-Member -NotePropertyName dev -NotePropertyValue $want.dev -Force }
 [IO.File]::WriteAllText((Join-Path $Out 'collection.json'), (ConvertTo-CollectionRecordText $got), $utf8)

@@ -99,7 +99,7 @@ Yes 'R2 New-SignedManifest.ps1 takes the part modlist into the signed record' ($
 
 # ---------------------------------------------------------------- P ----
 $pub = [IO.File]::ReadAllText((P 'scripts/release/Publish-CollectionRecord.ps1'))
-Yes 'P1 Publish-CollectionRecord.ps1 lays the draft out with -Modlist' ($pub.Contains('KeepPlugins = $true; Modlist = $true'))
+Yes 'P1 Publish-CollectionRecord.ps1 lays the draft out with -Modlist' ($pub -match '\$layParams = \[ordered\]@\{[^\r\n]*\bModlist = \$true')
 Yes 'P2 and puts the modlist in the records that follow a publish' ($pub.Contains("Copy-Item -LiteralPath (Join-Path `$lay 'thornswood.wabbajack') -Destination (Join-Path `$Out 'collection-modlist.wabbajack')"))
 $doc = [IO.File]::ReadAllText((P 'docs/COLLECTION-REVISIONS.md'))
 Yes 'P3 docs/COLLECTION-REVISIONS.md names it among those records' ($doc.Contains('`collection-modlist.wabbajack`'))

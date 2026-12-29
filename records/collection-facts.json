@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "what": "What the collection's lay-out measured in each mod's archive: names, sizes, hashes and plugin headers, and no file of a mod (scripts/release/LayoutFacts.ps1, #11021)",
+  "sum": "c54fb25d88748e23a2a9a3ccc801c06e08ad4da88f3aca4efd6bc9a8e4d7cde7",
+  "rules": "0000000000000000000000000000000000000000000000000000000000000000",
+  "mods": []
+}
