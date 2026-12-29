@@ -161,6 +161,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             }
             logf($"release {rel.TagName}, commit {m.Commit}");
             var who = $"the deploy agent, {workName}";
+            DevSettings? dev;
+            try { dev = env == DevEnv ? DevSettings.Read(f, srv.Env.Root) : null; }
+            catch (InvalidDataException e) { return new Outcome("failure", "not applied: " + e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return new Outcome("failure", "not applied: Dev's settings could not be read");
+            }
             // A Release carries the server build its commit records, so a
             // gamemode never goes onto an engine it was not written for, and
             // an engine pin reaches dev with the gamemode beside it. Which
@@ -374,21 +381,41 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 }
             }
             string? scripts = null;
+            string settingsFrom;
             try
             {
-                var settingsFrom = plugins != null && plugins.TryGetValue(ServerOrder.Settings, out var so) ? so : Path.Combine(srv.Env.Root, ServerOrder.Settings);
+                settingsFrom = plugins != null && plugins.TryGetValue(ServerOrder.Settings, out var so) ? so : Path.Combine(srv.Env.Root, ServerOrder.Settings);
                 var runs = order?.Entries ?? ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
                     ?? throw new InvalidDataException("the server's server-settings.json is empty"));
                 if (runs.Count == 0) runs = [.. BotPass.FiveMasters];
                 var part = ServerScripts.PartIn(cfg.CollectionStore, commitRecord.Slug, commitRecord.Revision);
                 var sm = ServerScripts.Stage(srv.Env.Root, runs, srv.Env.GameData, part, commitRecord.Revision, settingsFrom, Path.Combine(f.Dir, "scripts-stage"), logf);
                 if (sm.Folder != null || sm.Settings != null) plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
-                if (sm.Settings != null) plugins![ServerOrder.Settings] = sm.Settings;
+                if (sm.Settings != null)
+                {
+                    settingsFrom = sm.Settings;
+                    plugins![ServerOrder.Settings] = settingsFrom;
+                }
                 scripts = sm.Folder;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
             {
                 return new Outcome("failure", "not applied: the game's scripts: " + e.Message);
+            }
+            try
+            {
+                // One settings file for the whole swap. Apply Dev's flags
+                // last, on top of the order and script folders (#9605).
+                if (dev?.Stage(settingsFrom, Path.Combine(f.Dir, "dev-stage")) is { } staged)
+                {
+                    plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                    plugins[ServerOrder.Settings] = staged;
+                    logf("Dev's settings changed. The restart will put them in with the gamemode.");
+                }
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
+            {
+                return new Outcome("failure", "not applied: Dev's settings could not be staged");
             }
             if (plugins != null && swapZip == null)
             {
@@ -403,7 +430,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                      : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
                 Outcome bp;
                 await passTurn.WaitAsync(ct);
-                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts, env == DevEnv ? PassedPath : ""); }
+                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts, env == DevEnv ? PassedPath : "", dev != null); }
                 finally { passTurn.Release(); }
                 if (tryOnly != null) return bp.State != "success" ? bp : bp with { Summary = $"{tag} on a copy of {env}: {bp.Summary}" };
                 if (bp.State != "success") return bp;
@@ -414,6 +441,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             {
                 logf("no bot pass: it is not set up on this box yet (Install-DeployAgent.ps1 sets it up)");
             }
+            // Refuse a stale trial before touching voice or reading the new
+            // settings. The server checks again once it holds the turn.
+            if (!DevSettings.Unchanged(srv.Env.Root, dev?.OriginalSha)) return new Outcome("failure", DevSettings.Changed);
             // Voice goes in before the gamemode that pushes positions to it,
             // after the bot pass, so a voice that does not answer leaves the
             // server as it was.
@@ -430,8 +460,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
                 ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
-                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
-                : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c),
+                    settingsSha: dev?.OriginalSha)
+                : await srv.ApplyGamemode(f.Files, who, logf, quote, ct, settingsSha: dev?.OriginalSha);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
             Records.Write(srv, new DeployRecord

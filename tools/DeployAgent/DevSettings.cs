@@ -1,0 +1,90 @@
+#nullable enable
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Thornswood.DeployAgent;
+
+/// <summary>The small public part of Dev's settings a signed Release may
+/// carry (#9605). The rest, including credentials, stays on the server.</summary>
+internal sealed class DevSettings(JsonObject wanted, string originalSha)
+{
+    internal const string Name = "dev-settings.json";
+    internal const string Changed = "not applied: Dev's server settings changed while the Release was staged. Try it again.";
+    internal string OriginalSha => originalSha;
+
+    static readonly string[] Flags = ["thornswoodRequirePass", "npcEnabled", "thornswoodLoadOrderRefuse",
+        "equipmentSlotCheckEnabled", "equipmentSpellCheckEnabled", "equipmentInventoryCheckEnabled",
+        "npcAllowCrimeFaction", "npcAllowEssential"];
+    static readonly string[] Fields = [.. Flags, "thornswoodVoicePort", "thornswoodMostOnline", "maxPlayers"];
+
+    static JsonObject ReadObject(string path, string name)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path).TrimStart('\uFEFF'), documentOptions:
+                new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject
+                ?? throw new InvalidDataException($"{name} must be an object");
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException)
+        {
+            // A parser error can quote a private value or name a private key.
+            throw new InvalidDataException($"{name} must be valid JSON without repeated keys");
+        }
+    }
+
+    internal static DevSettings? Read(Fetched release, string root)
+    {
+        // ReleaseFetch has checked the files against the signed manifest.
+        // The download directory is shared across parts on Windows.
+        if (!release.Manifest.Parts["gamemode"].Any(x => x.Name == Name)) return null;
+        if (release.Manifest.Parts.Values.SelectMany(part => part)
+                .Count(x => Name.Equals(x.Name, StringComparison.OrdinalIgnoreCase)) != 1 ||
+            !release.Files.TryGetValue(Name, out var path))
+            throw new InvalidDataException($"the Release must carry {Name} once, in its gamemode part");
+
+        var record = ReadObject(path, Name);
+        int Number(string key) => record[key] is JsonValue v && v.TryGetValue<int>(out var n) ? n :
+            throw new InvalidDataException($"{Name} needs an integer for {key}");
+        if (Number("schema") != 1) throw new InvalidDataException($"{Name} needs schema 1");
+        foreach (var key in Flags)
+            if (record[key] is not JsonValue v || !v.TryGetValue<bool>(out _))
+                throw new InvalidDataException($"{Name} needs a boolean for {key}");
+        if (Number("thornswoodVoicePort") is < 1 or > 65535)
+            throw new InvalidDataException($"{Name} needs a voice port from 1 to 65535");
+        var people = Number("thornswoodMostOnline");
+        var seats = Number("maxPlayers");
+        if (people < 1 || people > seats || seats > 1000)
+            throw new InvalidDataException($"{Name} needs 1 <= thornswoodMostOnline <= maxPlayers <= 1000");
+        if (record.Count != Fields.Length + 1)
+            throw new InvalidDataException($"{Name} has an unrecognized setting");
+
+        // Take the fingerprint before the load order and scripts start
+        // editing their copies. The swap checks it again under the turn.
+        var settings = Path.Combine(root, ServerOrder.Settings);
+        var sha = ReleaseFetch.FileSha256(settings);
+        ReadObject(settings, ServerOrder.Settings);
+        return new DevSettings(record, sha);
+    }
+
+    internal static bool Unchanged(string root, string? expected)
+    {
+        if (expected == null) return true;
+        try { return ReleaseFetch.FileSha256(Path.Combine(root, ServerOrder.Settings)) == expected; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    internal string? Stage(string from, string dir)
+    {
+        var settings = ReadObject(from, ServerOrder.Settings);
+        if (Fields.All(key => JsonNode.DeepEquals(settings[key], wanted[key]))) return null;
+        CopyFields(wanted, settings);
+        var path = Path.Combine(dir, ServerOrder.Settings);
+        Files.WriteWhole(path, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));
+        return path;
+    }
+
+    internal static void CopyFields(JsonObject source, JsonObject settings)
+    {
+        foreach (var key in Fields) settings[key] = source[key]!.DeepClone();
+    }
+}

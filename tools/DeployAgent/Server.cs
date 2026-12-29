@@ -110,7 +110,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     ///  - when either does not happen the old files go back the same way and
     ///    the old blob has to load again. Only if that fails too is the server
     ///    left for a restart, which this slice does not make, and it says so.</summary>
-    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct)
+    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string? settingsSha = null)
     {
         foreach (var n in ReloadFiles)
             if (!files.ContainsKey(n)) return new Outcome("failure", "the Release's gamemode part has no " + n);
@@ -120,6 +120,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        if (!DevSettings.Unchanged(Root, settingsSha)) return new Outcome("failure", DevSettings.Changed);
 
         var stamp = Swap.FreeStamp(Root, Now());
         var prevName = ".prev-" + stamp;
@@ -475,7 +476,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// game's scripts folder laid out for the server (ServerScripts, #8189),
     /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
     public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
-        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null)
+        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null,
+        string? settingsSha = null)
     {
         plugins ??= new Dictionary<string, string>();
         foreach (var n in ReloadFiles)
@@ -560,6 +562,11 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { TryDelete(stage); return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        if (!DevSettings.Unchanged(Root, settingsSha))
+        {
+            TryDelete(stage);
+            return new Outcome("failure", DevSettings.Changed);
+        }
 
         // Said before it happens (#5784): in Discord through the bot and in
         // the game by a notice countdown, then the wait, then the stop. On 11
