@@ -67,18 +67,22 @@ school of its spell. On a weapon, fire, frost, shock and the three absorbs are
 Destruction, Soul Trap and Banish are Conjuration, Turn Undead is Restoration,
 Fear is Illusion and Paralyze is Alteration. The skill is the one your race
 starts with, and using magic does not raise it. In Destruction most races have
-15, a High Elf, an Imperial and a Redguard 20, and a Dark Elf 25.
+15, a High Elf, an Imperial and a Redguard 20, and a Dark Elf 25. The table is
+for somebody with no rank in the school and nothing else that makes it cheaper.
 
 | Destruction | Sword holding 500, the weakest fire | Staff of Firebolts, 1,000 | Staff of Flames, 500 |
 | --- | --- | --- | --- |
 | 15 | 107 hits | 27 casts | 38 seconds |
 | 25 | 113 hits | 28 casts | 40 seconds |
 
-Two things take more off the cost. A point in Efficiency on the
-[Skill tree](skill-tree.md) takes 3%, shared out between the schools you hold,
-and does nothing in a school you do not hold. Clothing and armour that make a
-school's spells cheaper do the same for its staves and enchantments. A point
-in the school itself makes its spells stronger or longer and saves no charge.
+Three things take more off the cost, and they add up. Your rank in the school
+takes 10% at Advanced, 20% at Expert and 30% at Master. It is the rank you
+hold as a mage of that school, so a Bladebinder's own rank does not count. A
+point in Efficiency on the [Skill tree](skill-tree.md) takes 3%, shared out
+between the schools you hold, and does nothing in a school you do not hold.
+Clothing and armour that make a school's spells cheaper do the same for its
+staves and enchantments. A point in the school itself on the tree makes its
+spells stronger or longer and saves no charge.
 
 Anybody fills either one again: open the inventory, pick the weapon or the
 staff and use a filled soul gem from the pack on it. No rank is needed.
