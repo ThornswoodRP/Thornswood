@@ -123,11 +123,11 @@ yes('D2 nor can Svana, the Jarl (' + last(SVANA) + ')',
     last(SVANA) === 'Only the steward of this hold can claim a jail.' && !P().holderOf(BARRACKS));
 yes('D2 and her claim leaves the cell as the guard left it', (law().cells || {})[CELL_DESC] === true);
 w.record('3c:Skyrim.esm', 'WRLD');
-const JORN_DOOR = w.ref(w.idOf('11aeda:WindhelmSSE.esp'), { base: DOOR_BASE, cell: '3c:Skyrim.esm', pos: [130000, -9000, 9000] });
+const JORN_DOOR = w.ref(w.idOf('1696a:Skyrim.esm'), { base: DOOR_BASE, cell: '3c:Skyrim.esm', pos: [130000, -9000, 9000] });
 w.moveTo(CORVIN, '3c:Skyrim.esm', [130040, -9000, 9000]);
 w.activate(JORN_DOOR, CORVIN);
 w.say(CORVIN, '/claim');
-yes('D3 and Corvin claims a house (' + last(CORVIN) + ')', P().holderOf('115c21:WindhelmSSE.esp')?.by === 1002);
+yes('D3 and Corvin claims a house (' + last(CORVIN) + ')', P().holderOf('16780:Skyrim.esm')?.by === 1002);
 w.moveTo(CORVIN, BARRACKS, [-40, 0, 0]);
 
 // ----------------------------------------------------------- E. restart --

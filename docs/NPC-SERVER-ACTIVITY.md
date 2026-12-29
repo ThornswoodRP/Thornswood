@@ -194,10 +194,95 @@ skeever has no Enemy faction toward people, and it attacks them through its
 radius (1,500 units). The warn radius alone starts no fight. Accepted damage can provoke temporary retaliation.
 Confidence zero flees along safe local navigation. Targets are read again before
 an attack; disconnected human identities and profiles are protected immediately.
+Being hostile is not enough: an NPC has to notice a person first
+([Sight and hearing](#sight-and-hearing)).
 Melee uses owned equipped weapons, or unarmed damage, with the existing native
 reach, cooldown, damage, block, health, and death pipeline. Health, death, attack,
 and terminal stop messages are reliable. Ordinary movement is unreliable, with
 one message per directly connected observer.
+
+### Sight and hearing
+
+An NPC fights or flees a person once it sees or hears them (#10552, Patrick, 27
+December 2026). It sees somebody upright from 1,200 units and somebody crouched
+from 450, within 70 degrees of where it faces. It hears a run from 700, a walk
+from 300, and somebody still or crouched from 100, on any side. Points in Sneak
+shorten both crouched numbers, and with Light Step nobody crouched is heard at
+all. The straight line between the two has to stay on the navmesh, past no shut
+gate and no shut door; the end of it may leave the floor where somebody stands
+on a rock.
+
+Light is a share of how far it sees: all of it by day and in a lit room, six
+tenths out of doors at night, and down to half in a room whose own light is next
+to none. A room's light is its record's ambient colour or its lighting
+template's. The lamps in it are not counted. A torch in the hand puts somebody in
+full light. A spell that blinds an enemy shortens how far it sees, never how far it hears.
+
+One that has neither seen nor heard whom it fights for ten seconds has lost
+them. Until then it goes to where it last saw them. After that it looks about
+there for twenty seconds, weapon in hand, and then goes back.
+
+### Friends, running and cover
+
+One that takes a blow from a person and lives calls up to three friends of its
+own kind from within 1,050 units, by a way that no shut door cuts. Those it
+calls do not call in turn. One killed outright calls nobody.
+
+People (bandits and the like, never a boss) run when they are nearly dead, and
+sooner when no friend is near; how soon goes by how brave the game made them.
+One that gets out of everybody's sight is gone: it counts as beaten for its
+dungeon, nobody is paid for it, and it comes back by its own time. One with
+nowhere to run fights on, and so does one a Courage or a Rally holds there. The
+undead, machines and beasts never give up.
+
+The way to them is looked for twice (#8546): first over the 128 triangles
+nearest the enemy, every step, and when that finds nothing, straight for them
+over up to 1,024, once a second. With the first search alone an enemy gave up on
+somebody a room away.
+
+One that has no way to whoever it fights faces them for three seconds and then
+goes where they cannot see it, or as far off as it can. It comes back once there
+is a way to them. One that can shoot or cast from where it stands does that.
+
+One a Bulwark struck or bashed stays on them for six seconds, whoever else hits
+it.
+
+### Creatures that enemies summon
+
+A creature an enemy's spell summoned is on that enemy's side. It fights whoever
+its caster fights, follows the caster when there is nobody to fight, and answers
+a blow. It never turns on its caster or its caster's own kind, nor they on it.
+
+### Enemies under command
+
+A spell can put an enemy under somebody's command. While it lasts the enemy
+fights as that person's own summon does: it follows them on foot, fights who
+attacks them, and never turns on them, their party or their party's creatures.
+It stays in its own cell. When the spell ends it forgets those fights, goes home
+if it is far from there, and is their enemy again.
+
+### Blows by tier
+
+| Where | What an enemy does |
+| --- | --- |
+| The open world and tier 1 | swings, and now and then raises its shield |
+| Tiers 2 and 3 | power attacks too |
+| Tiers 4 and 5 | more of both, and it bashes somebody who holds up a shield |
+
+Which of these it has is what its race's attacks, its weapon and its shield
+allow; the engine says so (`mp.getServerNpcMoves`).
+
+Bosses of tiers 4 and 5 have moves of their own, by kind (#10553,
+`game/gamemode/npc-boss-moves.ts`):
+
+| Move | What it does |
+| --- | --- |
+| Call | once, at half its health: the undead raise two of their dead who lie near, others call friends of the whole room |
+| Slam | a power attack that throws down everybody close as it lands; a stagger stops it |
+| Burst | a dragon priest stands still for a moment and throws everybody back |
+| Rush | leaves whoever is in front of it for somebody far off, and strikes them down |
+| Guard | stays behind its shield for a while and bashes out of it |
+| Fury | in its last quarter of health, power attacks one after another |
 
 ### Archers
 
@@ -288,8 +373,7 @@ before. `game/tests/test-npc-shared-runtime.js` and
 ## What it does not do
 
 This is shared local activity, melee combat and archery. It does not implement every
-vanilla package, doorway transition, flying behavior, magic
-decision, or authored sleep schedule; work hours are the guild traders' only.
+vanilla package, doorway transition, flying behavior, or authored sleep schedule; work hours are the guild traders' only.
 NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant
 economy, custom quest offers and the new fishery content remain separate

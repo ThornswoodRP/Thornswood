@@ -110,14 +110,14 @@ Object.keys(RACE_OF).forEach(function (w) {
 });
 
 const chicken = '10929f:Skyrim.esm';
-const karhu = '291791:WindhelmSSE.esp';
+const mammoth = '101581:Skyrim.esm';
 function onList(name) {
   for (const k in K.HUNTS_BY_BASE) { if (K.HUNTS_BY_BASE[k].name === name) { return k; } }
   return null;
 }
-yes('the chicken and Karhu are rows on the hunter list',
+yes('the chicken and the mammoth are rows on the hunter list',
   K.HUNTS_BY_BASE[chicken] && K.HUNTS_BY_BASE[chicken].rank === 'novice' &&
-  K.HUNTS_BY_BASE[karhu] && K.HUNTS_BY_BASE[karhu].rank === 'master');
+  K.HUNTS_BY_BASE[mammoth] && K.HUNTS_BY_BASE[mammoth].rank === 'master');
 yes('a chicken is 1 piece', K.warriorPieces(chicken, 'ChickenRace') === 1);
 yes('a chicken and a dragon are not the same piece', K.warriorPieces(chicken, 'ChickenRace') !== K.warriorPieces('', 'DragonRace') &&
   K.warriorPieces('', 'DragonRace') === 16);
@@ -126,7 +126,7 @@ yes('a chicken and a dragon are not the same piece', K.warriorPieces(chicken, 'C
 const bull = onList('Bull Netch'), betty = onList('Betty Netch'), vale = onList('Vale Sabre Cat');
 const snowy = onList('Snowy Sabre Cat'), ice = onList('Ice Wolf');
 yes('the rows the two lists disagree on are on the hunter list (bull and betty netch advanced, vale sabre cat novice, ' +
-    'snowy sabre cat expert, ice wolf advanced, Karhu master)',
+    'snowy sabre cat expert, ice wolf advanced)',
   bull && K.HUNTS_BY_BASE[bull].rank === 'advanced' && betty && K.HUNTS_BY_BASE[betty].rank === 'advanced' &&
   vale && K.HUNTS_BY_BASE[vale].rank === 'novice' && snowy && K.HUNTS_BY_BASE[snowy].rank === 'expert' &&
   ice && K.HUNTS_BY_BASE[ice].rank === 'advanced');
@@ -136,9 +136,8 @@ yes('a sabre cat is 2, and a vale sabre cat is at least that: a sabre cat, 2, no
   K.warriorPieces('', 'SabreCatRace') === 2 && K.warriorPieces(vale, 'SabreCatRace') === 2);
 yes('a snowy sabre cat is a sabre cat, 2, and an ice wolf a wolf, 1',
   K.warriorPieces(snowy, 'SabreCatSnowyRace') === 2 && K.warriorPieces(ice, 'WolfRace') === 1);
-yes('Karhu is a bear, 4: the strength table wins over his master row', K.warriorPieces(karhu, 'BearBrownRace') === 4);
 yes('a body on the hunter list whose race no line names counts its hunter rank',
-  K.warriorPieces(karhu, 'SomeRaceNoPluginHasYet') === 8 && K.warriorPieces(karhu, '') === 8 &&
+  K.warriorPieces(mammoth, 'SomeRaceNoPluginHasYet') === 8 && K.warriorPieces(mammoth, '') === 8 &&
   K.warriorPieces(bull, '') === 2);
 yes('a race no line names, off the hunter list, is the novice line, 1, and so is a race nobody can read',
   K.warriorPieces('', 'SomeRaceNoPluginHasYet') === 1 && K.warriorPieces('', '') === 1);
@@ -232,11 +231,12 @@ function engine(base, raceAnswer) {
     dragon.pieces === 16 && dragon.asked.join() === 'Actor.GetRace');
   const padded = engine('x:Skyrim.esm', { type: 'espm', desc: '00' + raceDesc('DraugrRace') });
   yes('a race descriptor written with leading zeroes is still found (a draugr, 4)', padded.pieces === 4);
-  const bear = engine(karhu, { type: 'espm', desc: raceDesc('BearBrownRace') });
-  yes('a body on the hunter list asks the engine too, and its race wins: Karhu is 4',
-    bear.pieces === 4 && bear.asked.join() === 'Actor.GetRace');
-  const blind = engine(karhu, new Error('no race'));
-  yes('a body on the hunter list whose race the engine cannot give counts its row: Karhu 8', blind.pieces === 8);
+  const vale = onList('Vale Sabre Cat');
+  const cat = engine(vale, { type: 'espm', desc: raceDesc('SabreCatRace') });
+  yes('a body on the hunter list asks the engine too, and its race wins: a vale sabre cat is 2',
+    cat.pieces === 2 && cat.asked.join() === 'Actor.GetRace');
+  const blind = engine(mammoth, new Error('no race'));
+  yes('a body on the hunter list whose race the engine cannot give counts its row: a mammoth 8', blind.pieces === 8);
   const broken = engine('x:Skyrim.esm', new Error('no race'));
   yes('a body off the list whose race the engine cannot give is the novice line, 1', broken.pieces === 1);
 }

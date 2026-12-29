@@ -141,7 +141,7 @@
       conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
-      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      sneak:       { name: 'Sneak',        perk: 'lightstep' },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }

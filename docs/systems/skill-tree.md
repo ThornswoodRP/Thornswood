@@ -136,9 +136,7 @@ longer, which the server sets, since it makes every summon and sends it away
 when its time is up. A point in Alteration makes an Alteration spell that
 holds (one cast and let go, with an effect that lasts a time) hold a
 twentieth longer: your own game gives its effects the longer time, and the
-server tells everybody else's the same. Seventeen of the eighteen perks are
-in the game. Light Step is on the page and marked as not in the game yet; a
-filled skill does not count its perk held until it is. #9823 tracks it.
+server tells everybody else's the same. All eighteen perks are in the game.
 
 | Perk | Exactly what it does |
 | --- | --- |
@@ -156,6 +154,7 @@ filled skill does not count its perk held until it is. #9823 tracks it.
 | Stoneskin | An armour spell adds 20 more armour, on yourself or on somebody else. It is part of the spell, so with no armour on it [counts three times](magic.md#armour-spells) |
 | Binder | You can have two conjured creatures out at once. Calling a third sends the older one away |
 | Quiet Casting | Your spells make no sound while you ready, hold or cast them, for you and everybody near. What flies from your hand is still heard in the air and where it lands |
+| Light Step | No enemy hears you while you crouch; it has to see you |
 | Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
 | Light Fingers | The window you pickpocket somebody in also shows the rings and necklaces they are wearing, and you can take one. Not a circlet, not a Daedric ring, and not off somebody who is down |
 | Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
