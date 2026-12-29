@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(what, ok) { if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); } }
@@ -25,8 +26,7 @@ const people = { [ASKER]: { pid: 101, name: 'Asker Realname' }, [ASKED]: { pid: 
 
 function world() {
   const props = {};
-  const mp = {
-    makeProperty: () => {},
+  const mp = standInEngine({
     get: (id, k) => {
       if (id === 0 && k === 'onlinePlayers') return [ASKER, ASKED];
       if (k === 'profileId') return people[id] ? people[id].pid : 0;
@@ -35,8 +35,7 @@ function world() {
       return v === undefined ? null : JSON.parse(JSON.stringify(v));
     },
     set: (id, k, v) => { (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); },
-    getAllForms: () => [],
-  };
+  });
   const g = { console: { log: () => {} }, require, setInterval: () => 0, clearInterval: () => {}, mp,
               guard: (n, f) => f, Date, JSON, Object, Math, String, Number, Array };
   g.globalThis = g;
