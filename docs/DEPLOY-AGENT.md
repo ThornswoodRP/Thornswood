@@ -423,11 +423,12 @@ a copy of dev that nobody plays on:
    `private\allowed.json` the way the site's answer lands, and the bot
    takes the office over the relay as Hold it here does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
-   cell's lock, and Unlock, Lock and Unlock again are each answered,
-   written to `private\law.json` and followed by the line at the door),
-   **saved**
-   (the world on disk holds the character by name), **restart**
-   (the copy is stopped and started again and loads again), **loads
+   cell's lock, and Unlock, Lock and Unlock again are each followed by the
+   line at the door, with `private\law.json` saying so once that line is
+   there; Windows refuses to replace a file somebody has open, so it is not
+   read before, #10942), **saved** (the copy is stopped, and the world on
+   disk then holds the character by name), **restart**
+   (the copy is started again and loads again), **loads
    back** (a second bot logs in as the same profile and gets the same
    character, where it was saved, with no race menu), **kept** (still
    in the jail, the cell door offers it Lock, so the office and the cell as
