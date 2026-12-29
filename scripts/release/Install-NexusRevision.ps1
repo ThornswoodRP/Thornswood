@@ -249,6 +249,12 @@ function Say($m, $c = 'Gray') {
 }
 function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) {
+  # The publisher cannot print the refusal text. Give it the line that
+  # refused, or the operation passed to Step, without its arguments.
+  if ($env:THORNSWOOD_LAYOUT_STEP -cmatch '^[a-f0-9]{32}$') {
+    $caller = Get-PSCallStack | Where-Object { $_.ScriptName -eq $PSCommandPath -and $_.FunctionName -notin 'Die', 'Step' } | Select-Object -First 1
+    if ($caller) { [Console]::Error.WriteLine(('{0} {1}' -f $env:THORNSWOOD_LAYOUT_STEP, $caller.ScriptLineNumber)) }
+  }
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
   if ($script:Changed) { Write-Host $script:Changed -ForegroundColor Yellow }

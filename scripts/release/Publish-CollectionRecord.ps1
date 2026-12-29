@@ -61,8 +61,8 @@
   (Install-NexusRevision.ps1 -RecordSlug -RecordRevision).
 
   WHAT THE LOG SHOWS. The steps, the change and a revision refusal. A failed
-  layout reports its phase and, for an exception, the script line when known,
-  exception type and error number. The installer's output stays private.
+  layout reports its phase and script line when known. For an exception
+  it includes the type and error number. The installer's output stays private.
 
   -RefreshTag repairs the selected mod identities when the published files
   already match the record. The draft must change only those tags and their
@@ -153,7 +153,7 @@ function Invoke-RecordStep([string]$Name, $Params) {
             $line = if ($_.InvocationInfo.ScriptName -eq $scriptPath) { $_.InvocationInfo.ScriptLineNumber }
                     elseif ($_.ScriptStackTrace -match ([regex]::Escape($scriptPath) + ': line (\d+)')) { [int]$Matches[1] }
                     else { 0 }
-            [Console]::Error.WriteLine(('LayoutException {0} {1} 0x{2:X8}' -f $line, $cause.GetType().Name, $cause.HResult))
+            [Console]::Error.WriteLine(('{0} {1} {2} 0x{3:X8}' -f $env:THORNSWOOD_LAYOUT_STEP, $line, $cause.GetType().Name, $cause.HResult))
             throw
         }
     }
@@ -165,6 +165,11 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.EnvironmentVariables['NO_COLOR'] = '1'
+    if ($Name -eq 'Install-NexusRevision') {
+        # Distinguish a diagnostic for this step from text printed by a tool or archive.
+        $marker = [Guid]::NewGuid().ToString('N')
+        $psi.EnvironmentVariables['THORNSWOOD_LAYOUT_STEP'] = $marker
+    }
     $proc = [Diagnostics.Process]::Start($psi)
     $proc.StandardInput.Close()
     $so = $proc.StandardOutput.ReadToEndAsync()
@@ -182,9 +187,9 @@ function Invoke-RecordStep([string]$Name, $Params) {
                 if ($known -ccontains $l) { $phase = $l }
             }
             $detail = ''
-            if ($se.Result -cmatch '(?m)^LayoutException ([0-9]{1,8}) ([A-Za-z0-9]{0,80}Exception) (0x[A-F0-9]{8})\r?$') {
+            if ($se.Result -cmatch ('(?m)^' + $marker + ' ([0-9]{1,8})(?: ([A-Za-z0-9]{0,80}Exception) (0x[A-F0-9]{8}))?\r?$')) {
                 if ($Matches[1] -ne '0') { $detail += ', line ' + $Matches[1] }
-                $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')'
+                if ($Matches[2]) { $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')' }
             }
             Say ('  ' + $Name + ': STOP. ' + $phase + $detail) 'Red'
         }

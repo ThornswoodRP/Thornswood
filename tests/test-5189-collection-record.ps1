@@ -520,12 +520,12 @@ try {
             '[IO.File]::ReadAllText((Join-Path $PSScriptRoot $Marker))'
         ), $utf8)
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Marker = 'PRIVATE-MARK' }
-        Yes 'D5 an uncaught layout error identifies the operation, source line and cause' ($rc -eq 1 -and $messages.Count -eq 1 -and $messages[0] -match 'Install-NexusRevision: STOP\. Installing, as Vortex would.*line 5.*FileNotFoundException') ($messages -join ' | ')
+        Yes 'D5 an uncaught layout error identifies the operation, source line and cause' ($rc -eq 1 -and $messages.Count -eq 1 -and $messages[0] -match 'Install-NexusRevision: STOP\. Installing, as Vortex would.*line 5.*FileNotFoundException \(0x80070002\)') ($messages -join ' | ')
         Yes 'D6 child output, including a STOP in it, and exception details stay private' (($messages -join ' ') -notmatch 'PRIVATE-MARK|https?:|publisher' -and [IO.File]::ReadAllText((Join-Path $Work 'step-1-Install-NexusRevision.txt')).Contains('PRIVATE-MARK'))
         $messages.Clear()
-        [IO.File]::WriteAllText($install, 'Write-Host "The modlist"; Write-Host "STOP. PRIVATE-MARK"; exit 5', $utf8)
+        [IO.File]::WriteAllText($install, 'Write-Host "The modlist"; Write-Host "STOP. PRIVATE-MARK"; [Console]::Error.WriteLine("LayoutException 73 PrivateException 0x00000000"); exit 5', $utf8)
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{}
-        Yes 'D7 a handled layout stop keeps the phase and exit code without private text' ($rc -eq 5 -and $messages.Count -eq 1 -and $messages[0] -match 'STOP\. The modlist' -and $messages[0] -notmatch 'PRIVATE-MARK')
+        Yes 'D7 a handled layout stop keeps the phase and exit code without private text' ($rc -eq 5 -and $messages.Count -eq 1 -and $messages[0] -match 'STOP\. The modlist$')
         $messages.Clear()
         [IO.File]::WriteAllText($install, 'Write-Host "STOP. PRIVATE-MARK"; exit 0', $utf8)
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{}
@@ -534,6 +534,15 @@ try {
         [IO.File]::WriteAllText((Join-Path $Here 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; exit 3', $utf8)
         $rc = Invoke-RecordStep 'New-NexusRevision' @{}
         Yes 'D9 an explicit revision refusal still reaches the operator' ($rc -eq 3 -and $messages.Count -eq 1 -and $messages[0] -match 'New-NexusRevision: STOP\. draft refused')
+
+        # The real installer rejects these mutually exclusive modes before
+        # creating folders, fetching archives or reading a key.
+        $messages.Clear()
+        $Here = Split-Path -Parent $pubPath
+        $bad = Join-Path $tmp 'PRIVATE-MARK'
+        $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Game = $bad; Record = $bad; NoPause = $true }
+        $at = (Select-String -LiteralPath (Join-Path $Here 'Install-NexusRevision.ps1') -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
+        Yes 'D10 a real refusal identifies the failing line without printing the arguments' ($rc -eq 1 -and $at -gt 0 -and $messages.Count -eq 1 -and $messages[0].Trim() -eq "Install-NexusRevision: STOP. Reading the collection, line $at" -and -not (Test-Path -LiteralPath $bad)) ($messages -join ' | ')
     }
 }
 finally {
