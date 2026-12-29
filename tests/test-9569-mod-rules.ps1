@@ -65,7 +65,8 @@ try {
     $real = Read-CollectionRecord (Join-Path $Repo 'records/collection.json')
     $n = @(@($real.mods) | ForEach-Object { @($_.deployAfter | Where-Object { $null -ne $_ }) }).Count
     Yes 'S7 the real record names the 11 ordering rules of the published revision' ($n -eq 11) "$n"
-    Yes 'S8 and is written back byte for byte' ((ConvertTo-CollectionRecordText $real) -ceq [IO.File]::ReadAllText((Join-Path $Repo 'records/collection.json')))
+    # A Windows checkout may give the file CRLF line ends; the writer writes LF.
+    Yes 'S8 and is written back as it was, line for line' ((ConvertTo-CollectionRecordText $real) -ceq [IO.File]::ReadAllText((Join-Path $Repo 'records/collection.json')).Replace("`r`n", "`n"))
 
     # ---------------------------------------------------------------- C ----
     $md5 = @{ 100 = ('a' * 32); 200 = ('b' * 32); 300 = ('c' * 32); 301 = ('d' * 32) }
