@@ -78,6 +78,7 @@ function page() {
       return drawn.length > before ? drawn[drawn.length - 1] : null;
     },
     fronted: fronted,
+    win: win,
     category: () => categories[categories.length - 1]
   };
 }
@@ -104,6 +105,19 @@ for (const channel of ['faction', 'business', 'staff', 'party', 'roll']) {
   const forged = p.hear({from:4, profileId:9, name:'Stranger', text:'Test', channel});
   channelColours.push(line[0].color);
   yes(channel + ' channel cannot be forged by peer data', p.category() === 'plain' && !marked(forged));
+}
+
+/* ----------------------- A: what the needs bars show (#10760) --- */
+{
+  const q = page();
+  const hungry = { from: 0, profileId: 0, name: 'Thornswood', text: 'You are hungry.', channel: 'needs' };
+  yes('hunger is not said in the chat while the needs bars are on', q.hear(hungry) === null);
+  q.win.THORNSWOOD.needsBars = false;
+  yes('and is said once Settings hides the bars', words(q.hear(hungry)).indexOf('You are hungry.') >= 0);
+  q.win.THORNSWOOD.needsBars = true;
+  yes('and not again once they are back', q.hear(hungry) === null);
+  yes('and a person cannot have a line kept out that way',
+    !!q.hear({ from: 4, profileId: 9, name: 'Ada', text: 'Hello', channel: 'needs' }));
 }
 
 /* ------------------------------------- B: a character named Thornswood --- */

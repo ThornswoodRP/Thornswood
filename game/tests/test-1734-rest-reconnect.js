@@ -126,6 +126,8 @@ const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
   needsG, standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -139,6 +141,8 @@ const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval',
 
 function boot() {
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

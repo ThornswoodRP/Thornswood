@@ -1,3 +1,4 @@
+using Microsoft.Win32.SafeHandles;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -70,15 +71,9 @@ namespace Thornswood
 
         static string P(string name) { return Path.Combine(Paths.Game, "Data\\SKSE\\Plugins\\" + name); }
 
-        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
-        private static partial IntPtr CreateFileW(string name, uint access, uint share, IntPtr sec,
-                                         uint disposition, uint flags, IntPtr template);
         [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetFileInformationByHandle(IntPtr file, out BY_HANDLE_FILE_INFORMATION info);
-        [LibraryImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool CloseHandle(IntPtr h);
+        private static partial bool GetFileInformationByHandle(SafeFileHandle file, out BY_HANDLE_FILE_INFORMATION info);
 
         [StructLayout(LayoutKind.Sequential)]
         struct BY_HANDLE_FILE_INFORMATION
@@ -88,18 +83,24 @@ namespace Thornswood
             public uint IndexHigh, IndexLow;
         }
 
-        /// <summary>How many names this file has. One is a file of our own; more is a hard link.</summary>
-        static int Names(string file)
+        static bool Shared(SafeFileHandle handle)
         {
-            IntPtr h = CreateFileW(file, 0x80000000, 7, IntPtr.Zero, 3, 0x80, IntPtr.Zero);
-            if (h == IntPtr.Zero || h.ToInt64() == -1) return 1;
-            try
-            {
-                BY_HANDLE_FILE_INFORMATION info;
-                if (!GetFileInformationByHandle(h, out info)) return 1;
-                return (int)info.Links;
-            }
-            finally { CloseHandle(h); }
+            if (!GetFileInformationByHandle(handle, out var info))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if (info.Links == 0) throw new IOException("Cannot tell whether this settings file is shared.");
+            return info.Links > 1;
+        }
+
+        // A deployment could have changed the name since MakeItOurs.
+        // Check the handle we will actually write through before truncating it.
+        static void WritePrivate(string file, List<string> lines, bool existing)
+        {
+            using var stream = new FileStream(file, existing ? FileMode.Open : FileMode.CreateNew,
+                                              FileAccess.Write, FileShare.Read);
+            if (Shared(stream.SafeFileHandle)) throw new IOException("This settings file is still shared.");
+            stream.SetLength(0);
+            using var writer = new StreamWriter(stream);
+            foreach (string line in lines) writer.WriteLine(line);
         }
 
         /// <summary>
@@ -124,22 +125,20 @@ namespace Thornswood
         /// them, so this is the belt rather than the braces, and it is cheap:
         /// one handle, and nothing to do in the normal case.
         ///
-        /// Breaking the link is a copy aside, a delete and a rename, so what
-        /// is left is a file with one name and the same contents, and nobody
-        /// else's file moves.
+        /// A failed check or swap must reach Set or SetOrAdd. Continuing
+        /// with the old name could write directly into another game (#10795).
         /// </summary>
         static void MakeItOurs(string file)
         {
-            try
+            using (var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                if (!File.Exists(file) || Names(file) <= 1) return;
-                // One rename over the shared name, never a delete first (#2599).
-                OwnGame.SwapCopyIn(file, file + ".mine");
-                Said.Add("A setting this build writes was the same file as another launcher's copy of " +
-                         Path.GetFileName(file) + ". It has its own copy now, so nothing outside " +
-                         Paths.Game + " is written.");
+                if (!Shared(handle)) return;
             }
-            catch (Exception ex) { Swallow.Note("Enforce.MakeItOurs, " + file, ex); }
+            // One rename over the shared name, never a delete first (#2599).
+            OwnGame.SwapCopyIn(file, file + ".mine");
+            Said.Add("A setting this build writes was the same file as another launcher's copy of " +
+                     Path.GetFileName(file) + ". It has its own copy now, so nothing outside " +
+                     Paths.Game + " is written.");
         }
 
         static List<Rule> Rules()
@@ -217,24 +216,44 @@ namespace Thornswood
         /// </summary>
         internal static bool SetOrAdd(string file, string section, string key, string value, string sep)
         {
+            return Change(file, section, key, value, sep);
+        }
+
+        /// <summary>
+        /// Replaces the first live occurrence of a key, leaving any later one
+        /// alone: these files repeat the same key under several headings and a
+        /// rule owns the first of them. Commented out lines are not live.
+        /// Returns true only when something actually changed.
+        /// </summary>
+        internal static bool Set(string file, string key, string value, string sep)
+        {
+            return Change(file, null, key, value, sep);
+        }
+
+        static bool Change(string file, string section, string key, string value, string sep)
+        {
             try
             {
-                if (File.Exists(file))
-                {
-                    if (Set(file, key, value, sep)) return true;
-                    // Nothing changed: either the key is already right, or it
-                    // is not there at all. Tell those two apart.
-                    var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
-                    foreach (string line in File.ReadAllLines(file))
-                    {
-                        string t = line.TrimStart();
-                        if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                        if (rx.IsMatch(line)) return false;
-                    }
-                }
+                bool existing = File.Exists(file);
+                if (!existing && section == null) return false;
+                if (existing) MakeItOurs(file);
+                var lines = existing ? new List<string>(File.ReadAllLines(file)) : new List<string>();
+                var rx = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
 
-                var lines = new List<string>();
-                if (File.Exists(file)) { MakeItOurs(file); lines.AddRange(File.ReadAllLines(file)); }
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    string t = lines[i].TrimStart();
+                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
+                    Match m = rx.Match(lines[i]);
+                    if (!m.Success) continue;
+
+                    if (string.Equals(m.Groups[2].Value, value, StringComparison.OrdinalIgnoreCase)) return false;
+
+                    lines[i] = key + sep + value;
+                    WritePrivate(file, lines, true);
+                    return true;
+                }
+                if (section == null) return false;
 
                 // Find the section header; insert right after it, or append a
                 // new section when the file has none.
@@ -252,43 +271,10 @@ namespace Thornswood
                     lines.Insert(at + 1, key + sep + value);
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllLines(file, lines.ToArray());
+                WritePrivate(file, lines, existing);
                 return true;
             }
-            catch (Exception ex) { Swallow.Note("Enforce.SetOrAdd, " + file, ex); }
-            return false;
-        }
-
-        /// <summary>
-        /// Replaces the first live occurrence of a key, leaving any later one
-        /// alone: these files repeat the same key under several headings and a
-        /// rule owns the first of them. Commented out lines are not live.
-        /// Returns true only when something actually changed.
-        /// </summary>
-        internal static bool Set(string file, string key, string value, string sep)
-        {
-            try
-            {
-                if (!File.Exists(file)) return false;
-                MakeItOurs(file);
-                var lines = new List<string>(File.ReadAllLines(file));
-                var rx = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
-
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    string t = lines[i].TrimStart();
-                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    Match m = rx.Match(lines[i]);
-                    if (!m.Success) continue;
-
-                    if (string.Equals(m.Groups[2].Value, value, StringComparison.OrdinalIgnoreCase)) return false;
-
-                    lines[i] = key + sep + value;
-                    File.WriteAllLines(file, lines.ToArray());
-                    return true;
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Enforce.Set, " + file, ex); }
+            catch (Exception ex) { Swallow.Note((section == null ? "Enforce.Set, " : "Enforce.SetOrAdd, ") + file, ex); }
             return false;
         }
     }

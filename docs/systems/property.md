@@ -17,6 +17,7 @@ court's, and the server does not pick a side.
 - [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [When a city falls](#when-a-city-falls)
+- [When its holder dies for good](#when-its-holder-dies-for-good)
 - [Storage](#storage)
   - [Storage in a house](#storage-in-a-house)
 - [The deed](#the-deed)
@@ -210,8 +211,26 @@ Staff give it back on Claims, under Staff, People: Lost lists what each
 person had there. The things goes to their pack, or waits for them until
 they are next in the world, and can be pressed once. The place gives back a
 building or storage as the claim it was, so its deed and keys fit again, once
-the city is free and nobody else holds it. A farm is claimed again at one of
-its crops. Both are lines in the staff log.
+the city is free and nobody else holds it. A farm goes back the same way.
+Both are lines in the staff log.
+
+## When its holder dies for good
+
+Patrick, 27 December 2026 (#10494): when a character dies for good, what they
+carried stays where they fell, and their home is free at once, with everything
+in it for whoever comes first. It is the same wherever they die, and when staff
+end a character ([Death](death.md#the-soul-cairn)).
+
+- Everything in their pack, worn or not, goes into a knapsack where they fell,
+  or where they were last when they were not in the world. Anybody can open it.
+- Their buildings, storage and farm are nobody's. The doors and the chests
+  unlock, and nothing in them moves.
+- A faction's base stays the faction's and passes to its next Leader, and a
+  group's coffer stays the group's.
+
+An admin who undoes the death with `/unpk` gives back what is still in the
+knapsack, and each claim nobody else has made since. Staff see what each of
+them left under Lost, on Claims.
 
 ## Storage
 
