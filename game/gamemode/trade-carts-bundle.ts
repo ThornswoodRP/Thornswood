@@ -516,9 +516,10 @@ return module.exports;
       return c && Date.now() - c.at <= CRATE_MS ? c : null;
     }
     function pushStop(actorId, profileId, said) {
+      var staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
-        pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: staff, company:hook('__thornswoodIsCompany',profileId),
+        pack: H.list(actorId), people: H.people(actorId), nameOf: H.namesFor(actorId, staff), itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
       return push(actorId, v);
