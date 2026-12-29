@@ -61,7 +61,7 @@ function reads(name) {
 }
 yes("both limits are read by the rules now, not only written down (" + reads("collegeSemester") + ", " + reads("outsiderSemester") + ")",
   reads("collegeSemester") >= 1 && reads("outsiderSemester") >= 1 &&
-  /var gain = mage \? LIMITS\.collegeSemester : LIMITS\.outsiderSemester;/.test(rulesNoComments));
+  /return state\.prof === 'mage' \? LIMITS\.collegeSemester : LIMITS\.outsiderSemester;/.test(rulesNoComments));
 
 // ---------------------------------------------------------- a mage
 

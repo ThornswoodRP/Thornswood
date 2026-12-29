@@ -1,7 +1,7 @@
 # What this repository depends on, watched rather than remembered.
 #
-# FOUR ECOSYSTEMS, because four manifests exist here, and the engine
-# submodule is watched another way (below).
+# Four ecosystems cover Actions, Python, NuGet and Go. The engine
+# submodule is watched separately (below).
 #
 # github-actions: every workflow pins actions by full length commit SHA (see
 # build.yml), and a pinned action still goes stale quietly when the tag it
@@ -19,7 +19,12 @@
 # pip, again: .github\ruff-requirements.txt pins the linter Tree checks runs,
 # with its hashes. It had no entry, so a new ruff was never offered (#4161),
 # and tests\test-3683-security-setup.js now fails a pip manifest whose folder
-# has none, as it does a package.json.
+# has none, as it does a package.json or go.mod.
+#
+# gomod: the Windows TURN relay has its own go.mod. Give its updates a
+# separate weekly slot and keep at most one version pull request open.
+# A Pion TURN bump also needs its matching records/turn/pion-windows.json
+# review before it can ship (docs/WINDOWS-TURN.md).
 #
 # NOT npm. The site and the voice service are deliberately written against
 # node's own library and depend on nothing, so they have no package.json and
@@ -58,17 +63,18 @@
 # installer/licences in the same pull request.
 #
 # nuget (#4161, Patrick's A on the NuGet card, 9 Nov 2026): one grouped
-# entry a week for the launcher and the deploy agent. Its directories are
-# every project that has to move with them:
+# entry a week for all projects with a written package version:
 #   - launcher/app, the launcher;
+#   - launcher/move, which pins its .NET Framework reference assemblies;
 #   - launcher/tests/window-starts, which starts the launcher's window on
 #     the launcher's own Avalonia version;
 #   - scripts/release/ShipRoot, which carries the launcher's Velopack and
 #     ProtectedData, at the launcher's versions (tests\test-2019-ship-roots.ps1);
 #   - tools/DeployAgent, the deploy agent on the box;
 #   - tools/DeployAgent.Tests, whose lock file pins the agent's package and
-#     is restored in locked mode (deploy-agent.yml); its own test libraries
-#     are ignored, since they are not the launcher's or the agent's.
+#     is restored in locked mode (deploy-agent.yml);
+#   - tools/ReleaseNotes.Tests, whose only packages so far are the three
+#     test libraries ignored in both test projects.
 # tests\voice-launcher reads its versions out of the launcher's project, so
 # it moves with no line of its own. A bump is held on the pull request gate
 # by scripts\dev\Check-PackageNotices.ps1 (tests\test-4161-package-notices.ps1)
@@ -146,18 +152,19 @@ updates:
   - package-ecosystem: nuget
     directories:
       - /launcher/app
+      - /launcher/move
       - /launcher/tests/window-starts
       - /scripts/release/ShipRoot
       - /tools/DeployAgent
       - /tools/DeployAgent.Tests
+      - /tools/ReleaseNotes.Tests
     schedule:
       interval: weekly
     groups:
       launcher-and-tools:
         patterns: ["*"]
     ignore:
-      # DeployAgent.Tests is here for its lock file only, which pins the
-      # agent's own package; its test libraries are not the launcher's.
+      # Keep the same test-only exceptions for both test projects.
       - dependency-name: "Microsoft.NET.Test.Sdk"
       - dependency-name: "xunit"
       - dependency-name: "xunit.runner.visualstudio"
@@ -165,4 +172,21 @@ updates:
       prefix: "launcher"
     labels:
       - "area: Launcher"
+    rebase-strategy: disabled
+
+  - package-ecosystem: gomod
+    directory: /tools/turn-relay
+    schedule:
+      interval: weekly
+      day: thursday
+      time: "15:32"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 1
+    groups:
+      turn-relay:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "area: Voice"
     rebase-strategy: disabled

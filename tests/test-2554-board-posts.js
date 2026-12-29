@@ -33,7 +33,6 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
 const page = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-board.js'));
-const journal = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-journal.js'));
 const voice = read(path.join(REPO_DIR, 'voice', 'voice-server.js'));
 
 let pass = 0, fail = 0;
@@ -371,8 +370,8 @@ function standIn() {
 
 attempt('the page', function () {
   let parses = true;
-  try { new vm.Script(page); new vm.Script(journal); } catch (e) { parses = false; }
-  yes('P0 the board page and the journal parse', parses);
+  try { new vm.Script(page); } catch (e) { parses = false; }
+  yes('P0 the board page parses', parses);
 
   const p = standIn();
   p.board.setData({ board: panel(BOB) });
@@ -447,17 +446,13 @@ attempt('the page', function () {
   yes('P13 and it sends the line that pays it', p.sent[p.sent.length - 1] === '/job done ' + list().length);
 });
 
-// ---------------------------------------------------------- J and the socket
-attempt('J and the socket', function () {
-  const draw = slice(journal, '  function drawBoards(main) {', '\n  }\n');
-  yes('S1 J shows a post\'s title, Job or Notice, a job\'s reward, who and when, and its body',
-      !!draw && /esc\(row\.title\)/.test(draw) && /gold reward/.test(draw) && /postedAt\(row\.at\)/.test(draw) &&
-      /esc\(row\.text\)/.test(draw));
+// ---------------------------------------------------------------- the socket
+attempt('the socket', function () {
   const cap = Number((/const COMMAND_CHARS = (\d+);/.exec(voice) || [])[1]);
   const longest = encodedPost('job',Number.MAX_SAFE_INTEGER,':'.repeat(60),'\\'.repeat(600)).length;
-  yes('S2 the longest post the page can send (' + longest + ') fits a command line on the chat socket (' + cap + ')',
+  yes('S1 the longest post the page can send (' + longest + ') fits a command line on the chat socket (' + cap + ')',
       longest <= cap && /\.slice\(0, COMMAND_CHARS\)/.test(voice));
-  yes('S3 and a line said to the room still keeps 400', /const SAID_CHARS = 400;/.test(voice) &&
+  yes('S2 and a line said to the room still keeps 400', /const SAID_CHARS = 400;/.test(voice) &&
       /long\.slice\(0, SAID_CHARS\)/.test(voice));
 });
 

@@ -98,7 +98,7 @@ try {
         'LogLevel INFO'
     ) | Set-Content -LiteralPath (Join-Path $tmp 'sshd_config') -Encoding ascii
     $so = Join-Path $tmp 'sshd.out'
-    $script:procs += Start-Process -FilePath $sshd -ArgumentList @('-D', '-e', '-f', "`"$tmp\sshd_config`"") -PassThru -RedirectStandardError $so
+    $script:procs += Start-Process -FilePath $sshd -ArgumentList @('-D', '-e', '-f', "`"$tmp\sshd_config`"") -PassThru -WindowStyle Hidden -RedirectStandardError $so
     # Its own line, so what answers on the port is this sshd.
     $up = $null -ne (Wait-Said $so ('Server listening on 127\.0\.0\.1 port ' + $port + '\b'))
     Yes "a throwaway sshd listens on 127.0.0.1:$port as this account" $up
@@ -115,7 +115,7 @@ try {
     # On port 0, and the port it says it got.
     $env:THORNSWOOD_BRIDGE_PORT = '0'; $env:THORNSWOOD_BRIDGE_TOKENS = $tokens; $env:THORNSWOOD_BRIDGE_TARGET = "127.0.0.1:$port"
     $bout = Join-Path $tmp 'bridge.out'
-    $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$Repo\scripts\vps\bridge\bridge.js`"") -PassThru -RedirectStandardOutput $bout
+    $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$Repo\scripts\vps\bridge\bridge.js`"") -PassThru -WindowStyle Hidden -RedirectStandardOutput $bout
     $said = Wait-Said $bout 'box bridge listening on 127\.0\.0\.1:(\d+),'
     Yes 'bridge.js listens on a port the system picked for it' ($null -ne $said)
     if ($null -eq $said) { throw ('bridge.js never said its port: ' + (Get-Content -LiteralPath $bout -Raw -ErrorAction SilentlyContinue)) }
@@ -135,7 +135,7 @@ for(const [x,y] of [[a,b],[b,a]]){x.on('data',(d)=>setTimeout(()=>y.write(d),ms)
 '@)
     function Start-Lag([int]$to, [int]$ms) {
         $out = Join-Path $tmp "lag-$to.out"
-        $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$lag`"", "$to", "$ms") -PassThru -RedirectStandardOutput $out -RedirectStandardError (Join-Path $tmp "lag-$to.err")
+        $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$lag`"", "$to", "$ms") -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError (Join-Path $tmp "lag-$to.err")
         $said = Wait-Said $out 'lag listening on 127\.0\.0\.1:(\d+)'
         if ($null -ne $said) { return [int]$said[1] }
         throw ('lag.js never said its port: ' + (Get-Content -LiteralPath (Join-Path $tmp "lag-$to.err") -Raw -ErrorAction SilentlyContinue))

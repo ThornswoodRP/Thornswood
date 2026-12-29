@@ -291,7 +291,7 @@ const order = JSON.parse(part('order.json')).parts;
 yes('the block is a part of the gamemode, after the staff block', order.indexOf('soul-cairn.ts') === order.indexOf('staff.ts') + 1);
 const ev = part('event-handlers.ts');
 yes('a death wakes the dead for good at the arrival',
-    /const bound = boundTo \? boundTo\(pid\) : null;\s*const arrival = bound \? bound\.wake\(\) : resolveArrival\(site\);/.test(ev));
+    /const bound = boundTo \? boundTo\(pid\) : null;\s*const arrival = rises \|\| \(bound \? bound\.wake\(\) : resolveArrival\(site\)\);/.test(ev));
 const cc = part('character-creation.ts');
 yes('and so does a death that happened while away',
     /const bound = boundTo \? boundTo\(pidBack\) : null;\s*const back = bound \? bound\.wake\(\) : resolveArrival\(where\);/.test(cc));

@@ -106,7 +106,10 @@ How to use it:
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
   carries a `claimed:` label; Merged once a merged pull request carries its
-  test task or says it needs none (`No test task for #N:`); Todo otherwise. Done is never put on an open issue: while the
+  test task or says it needs none (`No test task for #N:`); Todo otherwise. An
+  issue somebody opens again because its fix did not hold leaves Merged, and
+  no release closes it until a newer fix merges: a merge, or a `Fixed by`
+  line, from before that counts no more (#10767). Done is never put on an open issue: while the
   board's issue status sync is on, GitHub keeps an issue's own status and a
   board Status of the same name together, so an open issue put in Done is
   closed a second later, as the board App, which sent testers to look for

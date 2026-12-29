@@ -9,7 +9,8 @@
     - The clock to resting stands still while people are inside.
     - It rests once people clear it of every enemy and its loot, or a few
       minutes after the last one leaves with things left behind.
-    - Its enemies and loot come back when it turns active again.
+    - Its enemies and loot come back when it turns active again, and its
+      puzzles are shut again (#8994).
 
   Patrick, 23 Dec 2026 (#10367): only a certain number is active at once. A
   cleared one goes inactive: no popup, no enemies and no loot, until its turn
@@ -114,6 +115,25 @@
     var fs = require('fs'), path = require('path');
     return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
+  /*
+    Skyrim's own dungeon quests, each with every room whose things ask it
+    (Measure-DungeonQuests.py, #10116). One is part of a dungeon's puzzles:
+    Yngol Barrow's lights wait for its quest to start, and its way out opens
+    once in each run of the quest (openWayOut).
+  */
+  var QUESTS = (function () {
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-quests.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-quests.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-quests.json'), 'utf8').replace(/^\uFEFF/, ''));
+    if (!doc || !Array.isArray(doc.quests) || !doc.quests.length) throw new Error('dungeon-quests.json has no quests');
+    return doc.quests;
+  })();
+  /* The quests that go back with these rooms: those asked nowhere else. One that many places share (Gauldur's) stays as it is. */
+  function questsOf(rooms) {
+    return QUESTS.filter(function (q) { return q.rooms.every(function (c) { return rooms.indexOf(c) >= 0; }); })
+      .map(function (q) { return q.quest; });
+  }
   function whole(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
   var SETTINGS = (function () {
     var r = DOC && DOC.rest;
@@ -173,6 +193,7 @@
         Object.keys(p.copies || {}).forEach(function (t) {
           var cells = (p.copies[t] && p.copies[t].cells) || {}, copy = {};
           Object.keys(cells).forEach(function (c) { copy[lower(cells[c])] = true; });
+          Object.keys((p.copies[t] && p.copies[t].shared) || {}).forEach(function (w) { copy[lower(w)] = true; });
           parts.push(copy);
         });
         parts.forEach(function (rooms) { Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = parts; }); });
@@ -246,8 +267,9 @@
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
@@ -305,7 +327,13 @@
     return 0;
   }
   function partKey(place, i) { return place.key + ' ' + i; }
-  function forgetPaid(place) { place.parts.forEach(function (part, i) { delete endPaid[partKey(place, i)]; }); }
+  function forgetPaid(place) {
+    var work = g.__thornswoodMagicForOthers;
+    place.parts.forEach(function (part, i) {
+      delete endPaid[partKey(place, i)];
+      if (work) work.forget(partKey(place, i));
+    });
+  }
   /*
     One tier is down: somebody was beaten there and nobody is left standing.
     A cleared Legend's rooms stay down for good, so they say nothing of now.
@@ -326,7 +354,7 @@
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) rest(place, Date.now(), 'it was cleared');
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared'); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -359,25 +387,31 @@
   }
   /*
     Switches off everything that fights in a place, each with its mark. One
-    that has its mark is off here already, and keeps it.
+    that has its mark is off here already, and keeps it. One that ran from its
+    last fight (npc-fight-world.ts) is off for that alone, and comes back on.
   */
   function switchOff(place) {
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK)) return;
-        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        var ran = g.__thornswoodNpcFight;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
+  /*
+    Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
+    put down only for its hold's share. Said only of a place somebody was in
+    (#10742): the rest take turns all day with nobody there to notice.
+  */
   function rest(place, now, why, ms) {
-    var s = stateOf(place);
+    var s = stateOf(place), entered = s.visited;
     switchOff(place);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'rests:', why);
+    if (entered) dlog(place.key, 'rests:', why);
   }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
@@ -398,10 +432,42 @@
     Object.keys(place.rooms).forEach(function (c) { if (!legendDone(c)) fills[c] = true; });
     var l = loot();
     if (l && typeof l.opened === 'function') l.opened(fills);
-    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held;
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
+    s.puzzles = true;
+    puzzlesBack(place, s);
     save(now);
-    dlog(place.key, 'is active again');
+  }
+  /*
+    Puts the place's levers, pillars, claw doors and gates back as Skyrim
+    places them, and what was broken whole (an oil pool, a lamp, a web), as
+    Skyrim does when it resets a cell. Skyrim's own scripts
+    remember what somebody solved, over a restart too, so without this the
+    next group finds everything open (#8994). The dungeon's own quest goes
+    back to its start with them, or what waits on it works for the first
+    group only (#10116). Nobody may be inside, or a gate
+    would shut on them: the engine refuses then, and it is done once they are
+    out (tick).
+  */
+  function puzzlesBack(place, s) {
+    // A Legend that is cleared stays as it is. One that fills again does this itself (legends.ts).
+    if (!roomsBack(Object.keys(place.rooms).filter(function (c) { return !legendDone(c); }))) return false;
+    delete s.puzzles;
+    return true;
+  }
+  /* Whether this room's place puts it back as it opens again (a built dungeon as a run is made, dungeons.ts), so what is broken there waits for that (dungeon-loot.ts). */
+  function putsBack(cell) {
+    var place = ok ? placeFor(cell) : null;
+    return !!place && !place.plain;
+  }
+  /* The same for these rooms alone. Answers whether it was done. */
+  function roomsBack(rooms) {
+    try { mp.putRoomsBack(rooms, questsOf(rooms)); } catch (e) {
+      if (!/Somebody is near/.test(String(e))) { dlog('could not put the puzzles of', rooms.join(', '), 'back:', String(e)); }
+      return false;
+    }
+    if (g.__thornswoodClaws) { g.__thornswoodClaws.roomsBack(rooms); }
+    return true;
   }
 
   // ------------------------------------------------------ whose turn it is --
@@ -491,6 +557,7 @@
     var list = foundPlaces();
     list.forEach(function (place) {
       var s = stateOf(place), people = peopleIn(place.rooms, where);
+      if (s.puzzles && !people.length && puzzlesBack(place, s)) changed = true;
       if (!place.looked) {
         place.looked = true;
         // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
@@ -588,13 +655,64 @@
       return mark ? mark.off !== true : mp.get(id, 'isDead') === true && holdsDown(id);
     } catch (e) { return false; }
   }
+  /*
+    THE WAY OUT OF YNGOL BARROW (#10116). In Skyrim the helmet that lies by
+    Yngol opens it: its script pulls a lever behind the wall and gives the
+    barrow's quest stage 50, so it pulls it once. Nothing lies loose here
+    (#3077), the helmet with the rest, so nobody could open that gate. Yngol's
+    fall does what the helmet did. The quest goes back with its rooms
+    (questsOf), so the gate opens for the next group too.
+  */
+  var OPENS_AS_IT_FALLS = [
+    { falls: 'b797e:Skyrim.esm', lever: '4350d:Skyrim.esm', quest: '434a3:Skyrim.esm', stage: 50 }
+  ];
+  function openWayOut(actorId) {
+    OPENS_AS_IT_FALLS.forEach(function (way) {
+      if (lower(mp.getDescFromId(actorId)) !== lower(way.falls)) return;
+      var quest = { type: 'espm', desc: way.quest };
+      if (mp.callPapyrusFunction('method', 'Quest', 'IsStageDone', quest, [way.stage]) === true) return;
+      // The lever is its own activator: the engine lets nothing dead press.
+      var lever = { type: 'form', desc: way.lever };
+      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', lever, [lever, false]);
+      mp.callPapyrusFunction('method', 'Quest', 'SetStage', quest, [way.stage]);
+    });
+  }
+  /*
+    WORK FOR WHAT SOMEBODY CAST IN A TIER (#10541), which is counted once when
+    that tier comes down (magic-for-others.ts). s.down lists the tiers that
+    came down since the place last turned active, so a body raised there and
+    beaten again brings nothing down a second time.
+  */
+  function cameDown(place, i) {
+    var s = stateOf(place);
+    if ((s.down || []).indexOf(i) >= 0) return true;
+    if (!isDown(place.parts[i])) return false;
+    s.down = (s.down || []).concat(i);
+    save(Date.now());
+    return true;
+  }
+  /* The tier a room is in while it is active and not down, by name, or ''. */
+  function standingTier(cell) {
+    var place = ok ? placeFor(cell) : null;
+    if (!place || place.plain || !stateOf(place).active) return '';
+    var i = partOf(place, cell);
+    return cameDown(place, i) ? '' : partKey(place, i);
+  }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
-    if (!ok || !Object.keys(endPaid).length) return;
+    try { openWayOut(actorId); } catch (e) { dlog('no way out opened:', String(e && e.message || e)); }
+    var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
     var place = placeFor(cell);
-    if (place && !place.plain && stateOf(place).active) cleared(place, partOf(place, cell));
+    if (!place || place.plain || !stateOf(place).active) return;
+    var i = partOf(place, cell);
+    if (casts && work.castIn(partKey(place, i)) && cameDown(place, i)) {
+      if (!place.words) place.words = wordsOf(place);
+      work.down(partKey(place, i), place.words.name, peopleIn(place.parts[i], whoIsWhere()));
+    }
+    cleared(place, i);
   }
   /* The loot block paid a chest in a room; boss says it was the end chest. */
   function notePaid(cell, boss) {
@@ -815,7 +933,7 @@
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,

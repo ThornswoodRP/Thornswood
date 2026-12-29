@@ -170,7 +170,7 @@ const order = JSON.parse(read('game/gamemode/order.json')).parts;
 yes('E1 the block is built right after the scripted activators, whose huntGate it is handed',
   order.indexOf('carcass.ts') === order.indexOf('scripted-activators.ts') + 1);
 yes('E2 the press opens the panel: loot() hands a Hunter\'s press to it after huntGate',
-  /const check = huntGate\(actorId, refrId, baseDesc\);[\s\S]{0,400}work\.open\(actorId, refrId, baseDesc\)/.test(gm));
+  /const check = huntGate\(actorId, refrId, baseDesc\);[\s\S]{0,600}work\.open\(actorId, refrId, baseDesc\)/.test(gm));
 yes('E3 /carcass goes to the block', /if \(word === '\/carcass'\) \{[\s\S]{0,300}carcassWork\.command\(parts, actorId, profileId, toProfile\)/.test(gm));
 const front = read('game/plugins/thornswood-front.js');
 yes('E4 the front plugin loads the page and holds the keyboard while it is open',

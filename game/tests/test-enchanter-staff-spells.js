@@ -181,7 +181,14 @@ const store0 = {};
 const first = server(store0);
 const S = first.S, P = first.P;
 const descs = Object.keys(STAFF_TABLE);
-yes('the staff spells block exports its table (' + descs.length + ' spells)', descs.length > 100);
+// The spells a staff recipe asks for are the ones the table holds, however many
+// staves the collection's plugins have (161 until revision 7 dropped Apocalypse).
+const asked = Object.keys(TABLE).reduce(function (all, k) {
+  if (TABLE[k].spell) { all[TABLE[k].spell] = true; }
+  return all;
+}, {});
+yes('the staff spells block exports its table (' + descs.length + ' spells)', descs.length > 0 &&
+    Object.keys(asked).length > 0 && Object.keys(asked).every(function (d) { return !!STAFF_TABLE[d]; }));
 const ranked = descs.filter(function (d) { return !!S.rankOf(d); });
 yes('the build wrote a school and rank beside the staff spells (' + ranked.length + ' of ' + descs.length + ' ranked)',
     descs.every(function (d) { return 'rank' in STAFF_TABLE[d] && 'school' in STAFF_TABLE[d]; }) &&
@@ -258,7 +265,7 @@ const E1 = 0xff000111;
   yes('  and it spends one staff spell point (2 -> ' + P.staffPoints(st) + ')', P.staffPoints(st) === 1);
   yes('  and puts Flames on the character, so the crafting menu lists its staves',
       srv.granted.length === 1 && srv.granted[0].desc === FLAMES && srv.granted[0].on === true);
-  yes('  and says so (' + said.join(' | ') + ')', /You unlock Flames for staves/.test(said.join(' ')) && /1 staff spell point left/.test(said.join(' ')));
+  yes('  and the chat does not repeat it (' + said.join(' | ') + ')', said.length === 0);
   const again = srv.pick(E1, 'staffspell Flames');
   yes('the same spell twice is refused and spends nothing', /already unlocked Flames/.test(again.join(' ')) && P.staffPoints(srv.C.stateOf(E1)) === 1);
 

@@ -44,6 +44,11 @@
   "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
+  {
+   "quest": "802:SkyUI_SE.esp",
+   "edid": "SKI_ConfigManagerInstance",
+   "why": "SkyUI's Mod Configuration page. It is off the menu (issue 9209), and each time somebody enters the world this quest takes in every mod's settings page and writes 'MCM: Registered 3 new menu(s).' at the top left (SKI_ConfigManager.OnUpdate, issue 10729). Each mod's own settings quest still runs and still loads its settings; only this list of them is not made."
+  },
   {"quest": "8bf:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_DLCDetectionQuest"},
   {"quest": "9d3:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Start_MQ1"},
   {"quest": "9d4:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Crab_MQ1"},
@@ -81,6 +86,16 @@
  "questScriptProperties": {
   "why": "Script properties set on a mod quest, each the winning record with only these values added or changed on its script. Skyrim Unbound's start (SkyrimUnboundQuestScript.PrepareForStart, then the inventory module's GivePlayerStuff) runs in each person's own game and hands the new character a random weapon, equipped, and can hand out random spells. The server never gives them, so the weapon hangs on the hip with nothing in the inventory, invisible, and can still be drawn and swung (issue 3101; read by Djinn on 16 Oct 2026 out of the compiled scripts, issue 2039). Patrick, 21 Oct 2026, on the board review (issue 3192): the fix goes in this plugin. It has to be here, not in Thornswood-Content.esp, because Skyrim Unbound.esp loads after the content plugin and its own record would win there.",
   "quests": [
+   {"quest": "d62:AHZmoreHUD.esp", "edid": "ahzmainquest", "script": "ahzmainquest",
+    "properties": [
+     {"name": "iVersion", "type": "int", "value": 2147483647,
+      "why": "The version this quest last ran at, 0 when it starts new, which here is every time somebody enters the world. Its Maintenance writes \"moreHUD version: 5.4.5\" at the top left whenever this is less than the DLL's own (issue 10729, Patrick 28 Dec 2026: do not show that). The highest number an int holds is never less, so no version of the mod writes it. Nothing else reads the value."}
+    ]},
+   {"quest": "1:QuickLootIE.esp", "edid": "MCMQuickLootIE", "script": "QuickLootIEMCM",
+    "properties": [
+     {"name": "IsInitialLoad", "type": "bool", "value": false,
+      "why": "True (the script's default) makes the settings page look for a saved settings file as it starts, and each of its four answers is written at the top left, a file found as well as none (issue 10729). No such file is kept here (issue 9209) and no key opens the page, so there is nothing to look for. The loot menu stays as it was: its DLL is at its own defaults, and QuickLootIE.log said \"not found\" for every one of the page's settings with this at True."}
+    ]}
   ]
  },
  "questScriptsOff": {
@@ -1146,11 +1161,9 @@
   }
  },
  "claimableDoorsUnlocked": {
-  "why": "Remove only four reviewed ordinary authored keyless locks. Preserve every cell owner, native field, base and paired exit. Source or dependency changes require review.",
-  "doors": ["5a7ea:Skyrim.esm", "501a7:Skyrim.esm", "cb8b9:Skyrim.esm", "24201:JKs Skyrim.esp"],
+  "why": "Remove only three reviewed ordinary authored keyless locks; the fourth, 24201 of JKs Skyrim.esp, went with that plugin in revision 7 (#9569). Preserve every cell owner, native field, base and paired exit. Source or dependency changes require review.",
+  "doors": ["5a7ea:Skyrim.esm", "501a7:Skyrim.esm", "cb8b9:Skyrim.esm"],
   "records": {
-   "241ef:JKs Skyrim.esp": {"type": "REFR", "winner": "JKs Skyrim.esp", "sourceSha256": "6f0e2551017806ad9ab7acb074003a81457fa9606ab5e7b2833a862ce393f646", "dataSha256": "fa552a929b397d828eb369edd7f4b976b17243e31f8825541cde4959a57bd261", "flags": 1024},
-   "24201:JKs Skyrim.esp": {"type": "REFR", "winner": "JKs Skyrim.esp", "sourceSha256": "6f0e2551017806ad9ab7acb074003a81457fa9606ab5e7b2833a862ce393f646", "dataSha256": "2c1e8b4e79158c4bfb12f0a0dde2a48101a08b48de590fa5d16c581eddfa46ab", "flags": 1024},
    "252c7:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "6268f7aa066c4e8488fcb599cf9f0a4d448eab3dbbd10fc9dd23ffd00896f54a", "flags": 0},
    "2834e:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "6c4a5a98e89d6aaabdcfa07e2923d03e73888029c86f9cf7f966abece9cbd5bf", "flags": 0},
    "501a7:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "e025fdc7925e15785d4b7881eef80dc5518b7ed9fc06e1882f65aa2d6ae47995", "flags": 1024},
@@ -1159,14 +1172,11 @@
    "5a7ea:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "80543555a38035f2604485de29a0f4a13e5f1654a3d8c5eed28fbaffdb5aa024", "flags": 1024},
    "5ad3c:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "5161e733407d864ce77345fee67e8a08c021ca5e4b49db6092d4fb5bb2813848", "flags": 0},
    "cb8b8:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "b2d9d5b3b6ec9ed61aac448aba81e769e5531b938f1071198b9f7763a6e58063", "flags": 1024},
-   "cb8b9:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "825360fa9dd4d2dc9712a3a13c45d47ba1e3272272e2d76dcf4e7d6c733f64f1", "flags": 1024},
-   "e9e07:Skyrim.esm": {"type": "DOOR", "winner": "HearthFires.esm", "sourceSha256": "ad4ca9f32c81e7ddd3e39ec95e03b07841f20712989e598778442ea69b6e6a97", "dataSha256": "2ddb75a3c0812fb1d34eeb88fb039574c5a029f5a949663abe30b1b2fb871c63", "flags": 0},
-   "e9e08:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "d2dd9e7ed5f5b5781508e0f3d20e3343e1dcf64703db73094f39c97cc8e9f12b", "flags": 0}
+   "cb8b9:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "825360fa9dd4d2dc9712a3a13c45d47ba1e3272272e2d76dcf4e7d6c733f64f1", "flags": 1024}
   }
  },
  "cisternPassage": {"enabled": true},
  "kolbjornDig": {"enabled": true},
- "dawnstarSanctuary": {"enabled": true},
  "keptSwitchOffs": {"enabled": true},
  "questGates": {"enabled": true},
  "riftwealdUnlocked": {

@@ -97,6 +97,14 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
     }
 
+    /// <summary>The queued merge's commit a Deployment to Content asks for,
+    /// or "" for any other ask and for a payload that does not read.</summary>
+    public static string QueuedCommit(JsonElement payload)
+    {
+        try { return Payload(payload).Queued; }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { return ""; }
+    }
+
     /// <summary>The key and the server a Deployment to Content asks for, and
     /// the queued merge's or the hotfix's commit when it asks for one (both ""
     /// for main's).</summary>
@@ -196,7 +204,9 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
                         $"The content plugin and every table read out of the load order, built on the box from the inputs of {commit} against the {server} server's plugins, kept by their inputs (#5191). {RecordName} says when, and names the queued merge when the merge queue's build of the same inputs was taken (#7624). Never published: the merge release takes it.", ct)
                     : await CreateQueuedDraft(tag, queued, commit, server, key, logf, ct);
                 if (rel == null) return Released();
+                logf($"uploading {ZipName} ({new FileInfo(zip).Length} bytes) to draft {rel.Id}");
                 await writer.Upload(rel, ZipName, zip, ct);
+                logf($"uploading {RecordName} ({new FileInfo(record).Length} bytes) to draft {rel.Id}");
                 await writer.Upload(rel, RecordName, record, ct);
                 rel.CreatedAt = DateTimeOffset.UtcNow;
                 drafts.Add(rel);
@@ -211,6 +221,7 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException or IOException)
         {
             if (ct.IsCancellationRequested) throw;
+            logf($"draft {tag}: {e.Message}");
             return new Outcome("error", $"built {key[..12]}, not put up: " + e.Message);
         }
         // What was put up stands whatever becomes of the work folder; a

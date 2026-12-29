@@ -92,7 +92,7 @@ def candidate_check(current, manifest, commit, retained_code):
         data, source_hashes = current.input_bundle()
         if source_hashes != catalogue['sources']:
             raise ValueError('Role evidence inputs changed; require a new content build')
-        tables, evidence = current.derive(*data, copy.deepcopy(catalogue['records']))
+        tables, evidence = current.derive(*data, copy.deepcopy(catalogue['records']), active=current.active_of(catalogue))
         counts = {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}
         candidate = dict(catalogue, tables=tables, evidence=evidence, counts=counts)
         path = scratch / 'merchant-role-tables.json'
@@ -159,7 +159,7 @@ def pr_sources(roles, manifest, commit):
     if cut_rel in changed and recipes_rel not in changed:
         mark_cuts(data[roles.INPUTS.index(recipes_rel)], data[roles.INPUTS.index(cut_rel)])
     try:
-        roles.derive(*data, copy.deepcopy(catalogue['records']))
+        roles.derive(*data, copy.deepcopy(catalogue['records']), active=roles.active_of(catalogue))
     except ValueError as error:
         raise ValueError('This change to ' + ', '.join(changed) +
                          ' breaks the merchant role tables the content build makes: ' + str(error)) from None

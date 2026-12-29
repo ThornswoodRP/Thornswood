@@ -659,14 +659,17 @@ function mineSalt(actorId, refrId) {
     if (step >= 2 && Math.random() < 0.12 * (step - 1)) {
       const rare = [ITEMS.fireSalts, ITEMS.frostSalts, ITEMS.voidSalts][randInt(0, 2)];
       if (addItem(actorId, rare, 1)) { economyGathered(actorId, rare, 1); }
-      extra = ' Something rarer came away with it.';
+      extra = 'Something rarer came away with it.';
     }
     const rank = creditWork(actorId, 'mine');
     const worn = wearTool(actorId, 'miner');
-    const saying = 'You work ' + yielded + ' salt from the seam.' + extra +
-                   (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
-    notify(actorId, saying);
-    say(actorId, saying);
+    // The salt is in the pack for them to see (#10733). What is said is what
+    // the pack does not show: something rarer, a new rank, a worn tool.
+    const saying = [extra, rank, worn].filter(Boolean).join(' ');
+    if (saying) {
+      notify(actorId, saying);
+      say(actorId, saying);
+    }
   });
   return '';
 }

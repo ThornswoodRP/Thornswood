@@ -136,8 +136,8 @@ said(BRENNA, '/trade ' + hex(CORVIN));
 n = w.heard(BRENNA).length;
 const cn = w.heard(CORVIN).length;
 said(CORVIN, '/yes');
-yes('T1 a trade with a stranger says Stranger to each (' + heardSince(BRENNA, n) + ' / ' + heardSince(CORVIN, cn) + ')',
-    /Trading with Stranger\./.test(heardSince(BRENNA, n)) && /Trading with Stranger\./.test(heardSince(CORVIN, cn)));
+yes('T1 a trade with a stranger opens on both screens and neither chat repeats it (' + heardSince(BRENNA, n) + ' / ' + heardSince(CORVIN, cn) + ')',
+    !heardSince(BRENNA, n).length && !heardSince(CORVIN, cn).length);
 const tv = w.prop(BRENNA, 'thornswoodTrade') || {};
 yes('T2 and the trade window names them Stranger (' + JSON.stringify(tv.them) + ')', tv.them === 'Stranger');
 n = w.heard(CORVIN).length;

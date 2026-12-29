@@ -131,8 +131,8 @@
       seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
-      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
+      pos: [26827, 101305.6, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [27070.5, 101265.2, -13241.3], rot: [4, 3, 201.3] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [110568, 99564.5, -9024], rot: 54.4,
@@ -149,10 +149,10 @@
       pos: [-98560.9, 79317.5, -13937.9], rot: 319.9 },
     { key: 'coast:morthal', line: 'coast', name: 'Morthal', hold: 'morthal', driver: 'Radding',
       ref: 'aa0c:CFTO.esp', base: 'aa0b:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-36995.1, 65794.9, -13940.7], rot: 189.1 },
+      pos: [-36760.3, 65864.9, -13940.7], rot: 85.9 },
     { key: 'coast:dawnstar', line: 'coast', name: 'Dawnstar', hold: 'dawnstar', driver: 'Harlaug',
       ref: '14ca2:CFTO.esp', base: 'aa07:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [31548.2, 105974.5, -13913.5], rot: 308.4 },
+      pos: [31426.5, 105934.5, -13955.6], rot: 159.5 },
     { key: 'coast:winterhold', line: 'coast', name: 'Winterhold', hold: 'winterhold', driver: 'Jollsen',
       ref: '153f0c:CFTO.esp', base: '158ffc:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [102132.8, 113494, -13955], rot: 149 },
@@ -168,7 +168,7 @@
       pos: [134591.4, -95769.6, 10668.8], rot: 90 },
     { key: 'honrich:ivarstead', line: 'honrich', name: 'Ivarstead', hold: 'riften', driver: 'Haennr',
       ref: '14c53:CFTO.esp', base: '14c52:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [77503.8, -68732.0, 10655.9], rot: 256.9 },
+      pos: [78620.3, -68798.6, 10638.9], rot: 291.2 },
     // The Lake Ilinalta ferry.
     { key: 'ilinalta:brittleshinpass', line: 'ilinalta', name: 'Brittleshin Pass', hold: 'falkreath', driver: 'Rinlen',
       ref: '2e1e7:CFTO.esp', base: '2e1e6:CFTO.esp', world: '3c:Skyrim.esm',
@@ -346,21 +346,12 @@
     if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
     return value;
   }
-  /* ONE SHOT, 22 Dec 2026, deleted in the next release: a hold's own fares had no ferry fare, so they get the one it paid. */
-  function addFerryFares(value) {
-    if (value && value.fares && value.holds) {
-      Object.keys(value.holds).forEach(function (k) {
-        if (Array.isArray(value.holds[k]) && value.holds[k].length===2) value.holds[k].push(value.fares.ferry);
-      });
-    }
-    return value;
-  }
   if (typeof require === 'function') try {
     var fs = require('fs'), path = require('path');
     var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
     rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
     if (fs.existsSync(rulesFile)) {
-      rideRules = cleanRules(addFerryFares(JSON.parse(fs.readFileSync(rulesFile,'utf8'))));
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
       if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
     }
   } catch (e) {
@@ -519,7 +510,7 @@
   /*
     WHAT A PRESS FOUND IS SAID (#4581). Every press on a driver that people
     made from 15 to 27 November reached this server as /ride e with the
-    driver's own id (Read-RideLines, the chat logs), and not one opened the
+    driver's own id, and not one opened the
     panel, while the server said nothing about any of them. So each press
     says here which of the three ways it went, with what decided it: the
     base the server read for that id when it is no driver's, where both
