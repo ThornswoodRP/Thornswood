@@ -49,7 +49,8 @@
 
   THE RATE LIMIT is 20,000 requests a day and then 500 an hour. A run of any
   of these scripts makes a few dozen. A 429 stops the run with a sentence; it
-  is not tried again.
+  is not tried again. A GET that Nexus's own servers fail (HTTP 5xx) is
+  asked again, twice at most, 15 s and then 60 s later (#9569).
 
   What is here:
       Read-NexusKey                       the key, or a stop saying where it goes
@@ -171,6 +172,8 @@ function Format-NexusPublicText([string]$Text) {
   return $t
 }
 
+# The waits before a GET that Nexus's servers failed is asked again (Invoke-NexusApi).
+$script:NexusGetRetryWaits = @(15, 60)
 $script:NexusApiClient = $null
 $script:NexusUploadClient = $null
 function Get-NexusClient([switch]$Upload) {
@@ -265,7 +268,29 @@ function Invoke-NexusApi([string]$Method, [string]$Path, [string]$Body = '', [st
   }
   $r = Send-NexusRequest (Get-NexusClient) $req $What
   $req.Dispose()
-  if ($r.Code -lt 200 -or $r.Code -ge 300) { throw ($What + ' was refused: ' + (Format-NexusProblem $r)) }
+  # A GET that Nexus's own servers fail is asked again, twice at most (#9569).
+  # Failing here is outside our control and expected: on 29 Dec the download
+  # link of one of the collection's hundred files (109194, file 757366) came
+  # back HTTP 500 and stopped revision 7's lay-out, and Read-NexusFile.ps1
+  # was handed the same file's link and downloaded it 20 minutes later. A
+  # GET changes nothing on Nexus, so asking it again is safe; nothing else is
+  # asked again, and neither is a 4xx, which is about the request. Once the third answer is a failure too
+  # it stops with what Nexus said and how often it was asked.
+  $tries = 1
+  while ($Method -eq 'GET' -and $r.Code -ge 500 -and $r.Code -le 599 -and $tries -lt (@($script:NexusGetRetryWaits).Count + 1)) {
+    $wait = [int]@($script:NexusGetRetryWaits)[$tries - 1]
+    Write-Information ('  ' + $What + ': Nexus answered ' + (Format-NexusProblem $r) + ', so it is asked again in ' + $wait + ' s') -InformationAction Continue
+    if ($wait -gt 0) { Start-Sleep -Seconds $wait }
+    $req = New-Object System.Net.Http.HttpRequestMessage((New-Object System.Net.Http.HttpMethod($Method)), $url)
+    Add-NexusHeaders $req
+    $r = Send-NexusRequest (Get-NexusClient) $req $What
+    $req.Dispose()
+    $tries++
+  }
+  if ($r.Code -lt 200 -or $r.Code -ge 300) {
+    $times = if ($tries -gt 1) { ' (asked ' + $tries + ' times)' } else { '' }
+    throw ($What + ' was refused: ' + (Format-NexusProblem $r) + $times)
+  }
   if (-not $r.Body.Trim()) { return $true }
   try { return ($r.Body | ConvertFrom-Json) }
   catch { throw ($What + ' answered ' + $r.Code + ' with something that is not JSON.') }
