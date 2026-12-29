@@ -13,7 +13,8 @@
     3. one that can be had from nowhere, or only with other bytes, stops the
        rollback with nothing sent;
     4. a pack that is still sent carries none;
-    5. a merge release's staging needs no copy of them at all.
+    5. a manual feed root can list locked files without staging their bytes.
+       A merge release gets their metadata from the signed channel list.
   Nothing connects anywhere, and everything is in its own temp folder.
 #>
 $ErrorActionPreference = 'Stop'
@@ -122,7 +123,7 @@ try {
     }
     Yes 'a pack that is sent carries the open file and no locked one' ($r.Code -eq 0 -and $names -ccontains 'game/Data/Platform/UI/thornswood-hints.js' -and @($names | Where-Object { $_ -like '*femalebody_0.nif' }).Count -eq 0 -and @(Open-Locked).Count -eq 0)
 
-    # ---- 5. a merge release -----------------------------------------------------------------
+    # ---- 5. a manual feed root and a merge release --------------------------------------------
     New-Site
     $clientRec = Join-Path $tmp 'client-build.json'
     Put $clientRec $utf8.GetBytes((@{ forkCommit = 'b6c76e45'; files = @{ $openRel = @{ sha256 = $sha.openNew; bytes = $b.openNew.Length } } } | ConvertTo-Json -Depth 4))
@@ -132,9 +133,14 @@ try {
     if ($code -ne 0) { Write-Host $out }
     $listed = @()
     if ($code -eq 0) { $listed = @(([IO.File]::ReadAllText((Join-Path $root 'record/locked.json')) | ConvertFrom-Json).files | ForEach-Object { $_.sha256 }) }
-    Yes 'a merge release stages and lists the locked files with no copy of them anywhere' ($code -eq 0 -and $listed.Count -eq 2 -and $listed -ccontains $sha.bodyNew -and $listed -ccontains $sha.same)
-    $calls = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Build-GameFiles.ps1')), "(?m)^[^#\r\n]*& \(Join-Path \`$Here 'New-FeedRoot\.ps1'\)[^\r\n]*") | ForEach-Object { $_.Value })
-    Yes '  which is the only way Build-GameFiles.ps1 stages' ($calls.Count -eq 1 -and $calls[0].Contains('-Locked Skip'))
+    Yes 'a manual feed root lists the locked files with no copy of them anywhere' ($code -eq 0 -and $listed.Count -eq 2 -and $listed -ccontains $sha.bodyNew -and $listed -ccontains $sha.same)
+    # test-7876-channel-inventory.ps1 builds both kinds of merge release and opens their zips.
+    $build = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Build-GameFiles.ps1'))
+    Yes 'a merge release takes the locked list from the signed channel inventory' (
+        [regex]::Matches($build, '(?m)^\s*\$inventory\s*=\s*Read-ThornswoodChannelInventory\b').Count -eq 1 -and
+        $build -match '(?m)^\s*\$prevDoc\s*=\s*\$inventory\.List\b' -and
+        $build -match '(?m)^\s*\$lockedRows\s*=\s*\$prevDoc\.locked\b')
+    Yes 'a merge release needs no website feed or locked asset' ($build -notmatch 'New-FeedRoot|Feed-Store|Get-FeedAssetFile|Read-SiteFeed')
 } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
 
 Write-Host ''

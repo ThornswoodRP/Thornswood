@@ -189,6 +189,20 @@ exit $LASTEXITCODE
         foreach ($path in $support) {
             if ($path -cnotin $j.files.path) { throw "FAIL  did not carry $path" }
         }
+        $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $stage 'out/game.zip'))
+        try {
+            foreach ($expected in $locked) {
+                $path = $expected.path
+                $rows = @($j.locked | Where-Object { $_.path -ceq $path })
+                if ($rows.Count -ne 1 -or $rows[0].size -ne $expected.size -or $rows[0].sha256 -cne $expected.sha256) {
+                    throw "FAIL  $Case changed the locked entry for $path"
+                }
+                if ($path -in $j.files.path -or $path -in $j.gone.path -or $path -in $zip.Entries.FullName -or
+                    (Test-Path -LiteralPath (Join-Path $stage "root/Game/$path"))) {
+                    throw "FAIL  $Case staged, published or removed the locked file $path"
+                }
+            }
+        } finally { $zip.Dispose() }
         Write-Host 'PASS  build stages the four public files only, leaves the old script gone and carries sign-in metadata offline'
     }
     Test-Stage 'clean'
