@@ -77,7 +77,9 @@
     the bot         their join number (joins.json; the last number given out
                     stays, so nobody is handed theirs again), and in the
                     joins.json-before-restore-<stamp> copies a restore set
-                    aside beside it, and their open ticket (open-tickets.json).
+                    aside beside it, their open ticket (open-tickets.json),
+                    and their reaction to the rules carried over when the
+                    rules message was sent again (rules-carried.json, #10998).
                     Their ticket threads in the
                     Discord and the bot's lines about them in the staff
                     ticket log stay until their 365 days are up (Patrick's B
@@ -1078,6 +1080,15 @@ for (const person of people) {
   const tickets = json(path.join(bd, 'open-tickets.json'), 'bot');
   if (want(tickets, 'object')) {
     for (const k of Object.keys(tickets.value)) if (k.split(':').pop() === id) { delete tickets.value[k]; dirty(tickets); removed('bot: open ticket', 1); }
+  }
+  // The reactions to the rules carried over when the rules message was sent
+  // again (bot_rules_gate.py): a list of Discord ids for each server (#10998).
+  const carried = json(path.join(bd, 'rules-carried.json'), 'bot');
+  if (want(carried, 'object')) {
+    for (const [gk, gv] of Object.entries(carried.value)) {
+      if (!Array.isArray(gv) || !gv.map(String).includes(id)) continue;
+      carried.value[gk] = gv.filter((x) => String(x) !== id); dirty(carried); removed('bot: reaction to the rules carried over', 1);
+    }
   }
 
   // The site, voice and the bot are asked for whatever of theirs is in their
