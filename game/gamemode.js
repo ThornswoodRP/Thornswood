@@ -77190,6 +77190,21 @@ function lineOf(r, n) {
   return -1;
 }
 
+/*
+  The lines bought or taken back whole whose pack is not saved yet (#10989).
+  Each is off the stall but keeps its room: a pack that is not saved puts it
+  back as its own line (returnToStall), so a line laid out in that room would
+  leave the stall past MAX_LINES, and a book like that does not read.
+*/
+function onTheirWay(state, id, r) {
+  var n = {};
+  (state.debits || []).forEach(function (d) {
+    if ((d.kind === 'buy' || d.kind === 'back') && isObj(d.data) && d.data.id === id && isObj(d.data.line) &&
+        whole(d.data.line.n) && lineOf(r, d.data.line.n) < 0) { n[d.data.line.n] = true; }
+  });
+  return Object.keys(n).length;
+}
+
 /* A piece out of the keeper's pack, onto the stall at a price. Onto its own line, or the line of the same piece at the same price. */
 function lay(state, id, who, piece, price) {
   var r = mine(state, id, who);
@@ -77209,7 +77224,7 @@ function lay(state, id, who, piece, price) {
       return l.n;
     }
   }
-  if (r.lines.length >= MAX_LINES) { throw new Error('The stall holds ' + MAX_LINES + ' lines at most.'); }
+  if (r.lines.length + onTheirWay(state, id, r) >= MAX_LINES) { throw new Error('The stall holds ' + MAX_LINES + ' lines at most.'); }
   var n = state.next++;
   r.lines.push({ n: n, entry: entry, count: piece.count, price: p });
   return n;
