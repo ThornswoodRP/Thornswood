@@ -723,6 +723,27 @@ one drops it from the queue.
   build a release or a merge group waits for, and one that runs when such a
   build comes into line is ended and starts again after it (#7624).
 
+### What the gate reads of the asks
+
+The gate lets a content build that a release or a merge group waits for go
+before a trial, so it has to know which asks have no answer and which merges
+the queue holds. It signs in to nothing, and GitHub gives an unsigned box 60
+calls an hour, which a trial that waited its turn used up (#10818). So the
+service, which is signed in, keeps them in
+`C:\Thornswood-Agent\state\content-asks.json`:
+
+- `read`, when the read of GitHub it holds began (UTC), and `everySeconds`,
+  how often it is read (`pollSeconds`), so its reader can tell an old one.
+- `heads`, the commits of the merge groups the queue holds.
+- `asks`, the newest 100 Deployments to Content, newest first, each with its
+  `id`, `task`, `payload` and whether it is `answered`.
+
+A loop of its own reads it, from the service's start, so a long build or a
+deploy never holds it up. When GitHub does not answer, the file stays as it
+was with its own time, and the agent's log says so. The agent is the one that
+answers these asks, and it writes each answer in the file before it asks the
+gate for the build. Only SYSTEM and Administrators may write in that folder.
+
 ### A hotfix's content
 
 A hotfix (#9810) is a commit of the build Main runs plus a fix, on no branch,
