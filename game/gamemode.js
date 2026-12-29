@@ -31,7 +31,7 @@
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
 "dungeon-claims.json":{
-  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. game/gamemode/dungeon-claims.ts reads it.",
+  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. home: a house that stands whole outdoors with no room of its own, which staff give at one of its doors (#10801); its rooms are its swinging doors, and its beds, benches and chests are those on its ground. game/gamemode/dungeon-claims.ts reads it.",
   "places": [
     {"name": "Bleakwind Basin", "area": {"world": "3c:Skyrim.esm", "at": [917, 2351], "reach": 3840}, "hold": "whiterun"},
     {"name": "Halted Stream Camp", "rooms": ["43fab:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [16100, 19048], "reach": 3584}, "clear": {"times": 1}, "people": 3, "factions": ["Bandits"], "hold": "whiterun"},
@@ -58,7 +58,8 @@ const STAFF_DATA = {
     {"name": "Cracked Tusk Keep", "rooms": ["1526a:Skyrim.esm", "65ab6:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-54828, -87436], "reach": 3328}, "clear": {"tier": 4, "times": 3, "hours": 24}, "hold": "falkreath"},
     {"name": "Dark Brotherhood Sanctuary", "rooms": ["ad5a1:Skyrim.esm"], "people": 5, "factions": ["Dark Brotherhood"], "hold": "falkreath"},
     {"name": "Ilinalta's Deep", "rooms": ["15258:Skyrim.esm", "3fc8f:Skyrim.esm"], "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 2, "hold": "falkreath"},
-    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"}
+    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"},
+    {"name": "Hunter's Treehouse", "home": true, "rooms": ["81e:LittleForestTreehouseHome.esp", "899:LittleForestTreehouseHome.esp"], "area": {"world": "3c:Skyrim.esm", "at": [-61912, -66935], "reach": 1024}, "hold": "falkreath"}
   ]
 },
 "dungeon-tiers.json":{
@@ -37321,6 +37322,12 @@ module.exports = {
   claimed at a chest standing there and keyed "camp:" and its name. At
   Blizzard Rest only the chest is claimed, as storage, and the giants stay.
 
+  A HOME OUTDOORS (#10801) is a building with no room of its own: a house
+  that stands whole in the world, whose doors swing. Its rooms are its doors,
+  the first the one its claim is kept under, and its beds, benches and chests
+  are those on its ground. Staff give it, at one of its doors, so nobody
+  claims it and it is never the one property its holder claims of their own.
+
   WHILE IT IS HELD nothing fights there: what the population keeps outdoors
   there, or in a room with no tier, is switched off here with a private mark,
   and comes back when the claim ends. The rooms with a tier are the dungeon
@@ -37365,12 +37372,17 @@ module.exports = {
   /* The one building a claim on this room is kept under: the place's, or the room itself. */
   function wholeOf(building) { const p = placeOf(building); return p ? p.key : building; }
   function isCamp(building) { const p = placeOf(building); return !!p && !p.rooms.length; }
+  /* A home that stands outdoors, by its key or one of its doors. */
+  function isHome(building) { const p = placeOf(building); return !!p && !!p.rule.home; }
   function onGround(place, world, pos) {
     const a = place.rule.area;
     return !!a && !!pos && a.world === world && Math.hypot(pos[0] - a.at[0], pos[1] - a.at[1]) <= a.reach;
   }
   /* The place whose ground outdoors this spot is on, or null. */
   function groundAt(world, pos) { return PLACES.find(function (p) { return onGround(p, world, pos); }) || null; }
+
+  /* The home whose ground this spot is on, or null. */
+  function homeAt(world, pos) { const p = groundAt(world, pos); return p && p.rule.home ? p : null; }
 
   // ----------------------------------------------------------- the clears --
   /* { slug: { times, open, down: { tier: [refs killed since the last clear] } } } */
@@ -37469,6 +37481,7 @@ module.exports = {
   function whyNot(place) {
     const rule = place.rule, clear = rule.clear, what = rule.chest ? 'A chest at ' + place.name : place.name;
     if (rule.nobody) { return rule.nobody; }
+    if (rule.home) { return 'Staff give ' + place.name + ' to somebody, so nobody claims it.'; }
     if (!clear) { return ''; }
     const done = timesOf(place), left = done < clear.times ? 0 : state[place.slug].open - Date.now();
     if (done < clear.times) {
@@ -37592,7 +37605,7 @@ module.exports = {
   }
 
   g.__thornswoodDungeonClaims = {
-    PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, groundAt: groundAt,
+    PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, isHome: isHome, groundAt: groundAt, homeAt: homeAt,
     whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, claimed: claimed, ended: ended, settle: settle,
     heldRoom: heldRoom, onDeath: onDeath, state: function () { return state; }
   };
@@ -39194,6 +39207,21 @@ module.exports = {
   */
   function cleared() { return g.__thornswoodDungeonClaims; }
 
+  /*
+    THE BUILDING A SPOT IS IN (#10801). A building is its room, so what stands
+    in one is known by its cell. A home that stands outdoors has no room, only
+    ground (dungeon-claims.json, home), so what stands on that ground is in
+    it: its beds, its benches, its chests and whoever is there. Anywhere else
+    the answer is the room or the world itself.
+  */
+  function buildingAround(cell, pos) {
+    var home = cleared().homeAt(cell, pos);
+    return home ? home.key : cell;
+  }
+  function buildingRound(id) {
+    try { return buildingAround(String(mp.get(id, 'worldOrCellDesc') || ''), mp.get(id, 'pos')); } catch (e) { return ''; }
+  }
+
   function isPublicDungeon(building) {
     // Pinewatch's claim is the cabin. Its encounter uses the same tier table.
     if (building === '1522f:Skyrim.esm') { return false; }
@@ -39323,6 +39351,8 @@ module.exports = {
 
   /** The hold a building is in, in the offices' town keys, or null. */
   function holdOfBuilding(building) {
+    // A home staff give answers to staff, so no Steward settles it.
+    if (cleared().isHome(building)) { return null; }
     if (cleared().isCamp(building)) { return cleared().placeOf(building).rule.hold; }
     // A hold's gate says whose it is, also where the plugins give its ground no hold (Rorikstead's).
     if (HOLDS_OWN.test(placeIs(building))) { return placeIs(building).split(':')[1]; }
@@ -40151,7 +40181,7 @@ module.exports = {
     }
     building = keyBuilding(building);
     var how = settleAs(profileId, building, cmd);
-    var why = how.why || nobodysPlace(building) || notGiven(building);
+    var why = how.why || (how.as === 'staff' && cleared().isHome(building) ? '' : nobodysPlace(building) || notGiven(building));
     if (!why && isStewardsClaim(building) && !canClaimStewardsClaim(profileId, building)) {
       why = 'Only the Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'its hold') + ' gives ' + stewardsClaimIs(building) + '.';
     }
@@ -40331,6 +40361,7 @@ module.exports = {
 
   /* What Places, under Office, offers for a place of the hold: Give, and taking it into the Steward's own hands. */
   function mayGive(profileId, building) {
+    if (cleared().isHome(building)) { return isStaffHere(profileId); }
     return !nobodysPlace(building) && !notGiven(building) && (!!holderOf(building) || !heldAround(building)) &&
       (!isStewardsClaim(building) || canClaimStewardsClaim(profileId, building));
   }
@@ -41879,11 +41910,11 @@ module.exports = {
     asked again there, because the building may have changed hands since.
 
     "Chests you own in the same building" is read the way the property rules
-    read storage: every container standing in the bench's cell, when the cell
-    is a building and the person pressing holds it (holderOf, so a lapsed
+    read storage: every container standing in the bench's building, when the
+    person pressing holds it (holderOf, so a lapsed
     claim is no claim). A partner with the master key or a guest is not the
-    holder, and a bench outdoors is in no building, so both get the pack
-    alone. Furniture chests the holder set down are containers in the cell
+    holder, and a bench outdoors is in no building, unless it stands on the
+    ground of a home there (buildingAround), so both get the pack alone. Furniture chests the holder set down are containers in the cell
     like the rest. The nearest chest to the bench is drawn from first.
 
     A press on anything that is not a bench leaves the last one named, and
@@ -41902,7 +41933,7 @@ module.exports = {
       pos = mp.get(benchId, 'pos');
     } catch (e) { return []; }
     if (!cell || !pos) { return []; }
-    var held = holderOf(cell);
+    var room = buildingAround(cell, pos), held = holderOf(room);
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (!held || !pid || held.by !== pid) { return []; }
@@ -41918,7 +41949,7 @@ module.exports = {
         base = String(mp.get(id, 'baseDesc') || '');
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
-      if (its !== cell || !at || !kindIsContainer(base)) { continue; }
+      if (its !== cell || !at || buildingAround(its, at) !== room || !kindIsContainer(base)) { continue; }
       // Storage somebody else claimed in this building is theirs, not the bench's (#7471),
       // and a group's coffer is the group's.
       var claimedBy = storageHolder(containerDesc(id));
@@ -41971,9 +42002,7 @@ module.exports = {
     if (!s || !s.open || Number(s.bench) !== Number(benchId) || !Array.isArray(s.from)) {
       return { from: [], refusal: '' };
     }
-    var cell = '';
-    try { cell = String(mp.get(benchId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-    var held = cell ? holderOf(cell) : null;
+    var room = buildingRound(benchId), held = room ? holderOf(room) : null;
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (held && pid && held.by === pid) { return { from: s.from.slice(), refusal: '' }; }
@@ -44298,10 +44327,10 @@ module.exports = {
     try { return String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
   }
 
-  /* The building a bed stands in, which is its cell when that is one. */
+  /* The building a bed stands in, or ''. */
   function bedBuilding(refrId) {
-    var cell = bedCell(refrId);
-    return isBuilding(cell) ? cell : '';
+    var building = buildingRound(refrId);
+    return isBuilding(building) ? building : '';
   }
 
   /* This person's night at this building, or null. See the block. */
@@ -44633,8 +44662,8 @@ module.exports = {
     /sleephere stop <profile> <building> beside each guest's name. Nobody
     types either, and help never names them.
 
-    Everything is measured here: the building is the cell the holder stands
-    in, the holder is the register's, and the guest is in that same cell.
+    Everything is measured here: the building is the one the holder stands
+    in, the holder is the register's, and the guest is in it with them.
   */
   function sleepHere(parts, actorId, profileId, toProfile) {
     var raw = String((parts && parts[1]) || '');
@@ -44642,7 +44671,7 @@ module.exports = {
     var them = /^[0-9a-f]{1,8}$/i.test(raw) ? parseInt(raw, 16) : 0;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-    var building = isBuilding(cell) ? cell : '';
+    var around = buildingRound(actorId), building = isBuilding(around) ? around : '';
     var held = building ? holderOf(building) : null;
     if (!held || !profileId || held.by !== profileId) {
       toProfile(profileId, building
@@ -44656,7 +44685,7 @@ module.exports = {
     if (them && them !== actorId && online.indexOf(them) !== -1) {
       try { theirs = String(mp.get(them, 'worldOrCellDesc') || ''); } catch (e) { theirs = ''; }
     }
-    var pid = (theirs === cell) ? profileOf(them) : 0;
+    var pid = (theirs === cell && buildingRound(them) === building) ? profileOf(them) : 0;
     var name = nameOf(building);
     if (!pid || pid === profileId) {
       toProfile(profileId, 'Look at somebody inside ' + name + ' with you, then press the key.');
@@ -44713,7 +44742,7 @@ module.exports = {
 
   g.__thornswoodBeds = {
     touched: bedTouched, rest: bedRest, off: bedOff, tick: bedTick,
-    sleepHere: sleepHere, mark: sleepMark, guestsOf: guestsOf,
+    sleepHere: sleepHere, mark: sleepMark, buildingAround: buildingAround, guestsOf: guestsOf,
     kindOf: bedKind, verdict: bedVerdict, book: function () { return bedBook; },
     // An inn or a temple, by the room's records (#2246).
     placeOf: restPlaceOf,
@@ -49269,8 +49298,8 @@ module.exports = {
     var called = shippedName(cellar).replace(/^the /i, '').split(' ')[0];
     return near.find(function (b) { return shippedName(b).replace(/^the /i, '').split(' ')[0] === called; }) || near[0] || '';
   }
-  /* A gate is named after a door of its own, and a room never is. */
-  function isGate(site) { return site.indexOf('gate:') === 0 || BUILDING_BY_DOOR[site] === site; }
+  /* A gate is named after a door of its own, and a room never is. A home outdoors is named after its door too, and is no gate. */
+  function isGate(site) { return site.indexOf('gate:') === 0 || (BUILDING_BY_DOOR[site] === site && !cleared().isHome(site)); }
   function isRoom(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
   /* The building a room goes with, or ''. */
   function outerRoom(room) { return doorsStand().outer[room] || ''; }
@@ -98095,7 +98124,7 @@ module.exports = {
           m: s.muted[them.pid] ? 1 : 0,
           h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
-          s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, me.cell) : 0
+          s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, beds.buildingAround(me.cell, me.pos)) : 0
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }

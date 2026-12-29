@@ -15,7 +15,7 @@ rule to gates and doors made here, without the game:
   3  a gate nearer an entrance than any building is part of the walls;
   4  a gate goes with the nearest building within reach, less far inside a
      walled city, a step up counting twice, and with no dungeon that has no
-     claim rule;
+     claim rule. The door of a home outdoors is its claim rule's;
   5  what is left is the hold's in a town, a building's of its location outside
      one, and nobody's in the wild or with no hold;
   6  a building listed by hand is its kind's of its hold, or nobody's, and the
@@ -98,6 +98,8 @@ yes('4  the nearest door has it', whose(door('g', 1100), house + [street('other'
 yes('4  a dungeon\'s door nearer than any house makes it no house\'s',
     whose(door('g', 1500), house + [street('cave', 1600)], dungeon=['cave']) == 'nobody')
 yes('4  unless the dungeon has a claim rule', whose(door('g', 1500), house + [street('ruled', 1600)], dungeon=['ruled'], ruled=['ruled']) == 'ruled')
+yes('4  the door of a home a claim rule names is left to the rule, in reach of a house or in its location',
+    'g' not in hp.decide({'g': [door('g', 1100, loc='keep')]}, house + [street('keep', 9000, loc='keep')], HOLDS, (), ['g']))
 yes('5  a gate in a town by no house is the hold\'s', whose(door('g', 9000, town=True), house) == 'hold:whiterun')
 yes('5  one in the location of a building is that building\'s, however far',
     whose(door('g', 9000, loc='keep'), house + [street('keep', 1100, loc='keep')]) == 'keep')

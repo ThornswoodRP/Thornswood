@@ -31,7 +31,7 @@
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
 "dungeon-claims.json":{
-  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. game/gamemode/dungeon-claims.ts reads it.",
+  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. home: a house that stands whole outdoors with no room of its own, which staff give at one of its doors (#10801); its rooms are its swinging doors, and its beds, benches and chests are those on its ground. game/gamemode/dungeon-claims.ts reads it.",
   "places": [
     {"name": "Bleakwind Basin", "area": {"world": "3c:Skyrim.esm", "at": [917, 2351], "reach": 3840}, "hold": "whiterun"},
     {"name": "Halted Stream Camp", "rooms": ["43fab:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [16100, 19048], "reach": 3584}, "clear": {"times": 1}, "people": 3, "factions": ["Bandits"], "hold": "whiterun"},
@@ -58,7 +58,8 @@ const STAFF_DATA = {
     {"name": "Cracked Tusk Keep", "rooms": ["1526a:Skyrim.esm", "65ab6:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-54828, -87436], "reach": 3328}, "clear": {"tier": 4, "times": 3, "hours": 24}, "hold": "falkreath"},
     {"name": "Dark Brotherhood Sanctuary", "rooms": ["ad5a1:Skyrim.esm"], "people": 5, "factions": ["Dark Brotherhood"], "hold": "falkreath"},
     {"name": "Ilinalta's Deep", "rooms": ["15258:Skyrim.esm", "3fc8f:Skyrim.esm"], "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 2, "hold": "falkreath"},
-    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"}
+    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"},
+    {"name": "Hunter's Treehouse", "home": true, "rooms": ["81e:LittleForestTreehouseHome.esp", "899:LittleForestTreehouseHome.esp"], "area": {"world": "3c:Skyrim.esm", "at": [-61912, -66935], "reach": 1024}, "hold": "falkreath"}
   ]
 },
 "dungeon-tiers.json":{

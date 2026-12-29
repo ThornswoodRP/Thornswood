@@ -36,7 +36,9 @@ THE RULE, the first that answers
      BUILDING'S, however far off it is (Volkihar Keep's bailey).
   7. The rest are NOBODY'S: lifts, shrines and gates in the wild.
 
-  A gate that is a dungeon place already (DUNGEON_PLACE) is left to that.
+  A gate that is a dungeon place already (DUNGEON_PLACE) is left to that, and
+  one a claim rule names, the door of a home that stands outdoors (#10801), to
+  its rule.
 
   A hold's gate answers to the hold BUILDING_HOLD gives it, else to the hold
   of the nearest building. One with neither is nobody's.
@@ -153,6 +155,8 @@ def decide(gates, street, holds, dungeon=(), ruled=()):
         return found[0] if found else (math.inf, '')
 
     for site, doors in sorted(gates.items()):
+        if site in ruled:
+            continue
         door = min(doors, key=near)
         far, building = near(door)
         hold = holds.get(site) or holds.get(building)
@@ -282,7 +286,7 @@ def problems(found, buildings):
 
 
 def ruled_rooms(claims):
-    """Every room of a dungeon somebody may claim by a rule (dungeon-claims.json)."""
+    """Every room of a place with a claim rule, a home's own doors with them (dungeon-claims.json)."""
     return set(r for p in claims['places'] for r in p.get('rooms', []))
 
 

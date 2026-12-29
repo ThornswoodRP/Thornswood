@@ -1594,6 +1594,21 @@
   */
   function cleared() { return g.__thornswoodDungeonClaims; }
 
+  /*
+    THE BUILDING A SPOT IS IN (#10801). A building is its room, so what stands
+    in one is known by its cell. A home that stands outdoors has no room, only
+    ground (dungeon-claims.json, home), so what stands on that ground is in
+    it: its beds, its benches, its chests and whoever is there. Anywhere else
+    the answer is the room or the world itself.
+  */
+  function buildingAround(cell, pos) {
+    var home = cleared().homeAt(cell, pos);
+    return home ? home.key : cell;
+  }
+  function buildingRound(id) {
+    try { return buildingAround(String(mp.get(id, 'worldOrCellDesc') || ''), mp.get(id, 'pos')); } catch (e) { return ''; }
+  }
+
   function isPublicDungeon(building) {
     // Pinewatch's claim is the cabin. Its encounter uses the same tier table.
     if (building === '1522f:Skyrim.esm') { return false; }
@@ -1723,6 +1738,8 @@
 
   /** The hold a building is in, in the offices' town keys, or null. */
   function holdOfBuilding(building) {
+    // A home staff give answers to staff, so no Steward settles it.
+    if (cleared().isHome(building)) { return null; }
     if (cleared().isCamp(building)) { return cleared().placeOf(building).rule.hold; }
     // A hold's gate says whose it is, also where the plugins give its ground no hold (Rorikstead's).
     if (HOLDS_OWN.test(placeIs(building))) { return placeIs(building).split(':')[1]; }
@@ -2551,7 +2568,7 @@
     }
     building = keyBuilding(building);
     var how = settleAs(profileId, building, cmd);
-    var why = how.why || nobodysPlace(building) || notGiven(building);
+    var why = how.why || (how.as === 'staff' && cleared().isHome(building) ? '' : nobodysPlace(building) || notGiven(building));
     if (!why && isStewardsClaim(building) && !canClaimStewardsClaim(profileId, building)) {
       why = 'Only the Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'its hold') + ' gives ' + stewardsClaimIs(building) + '.';
     }
@@ -2731,6 +2748,7 @@
 
   /* What Places, under Office, offers for a place of the hold: Give, and taking it into the Steward's own hands. */
   function mayGive(profileId, building) {
+    if (cleared().isHome(building)) { return isStaffHere(profileId); }
     return !nobodysPlace(building) && !notGiven(building) && (!!holderOf(building) || !heldAround(building)) &&
       (!isStewardsClaim(building) || canClaimStewardsClaim(profileId, building));
   }
@@ -4279,11 +4297,11 @@
     asked again there, because the building may have changed hands since.
 
     "Chests you own in the same building" is read the way the property rules
-    read storage: every container standing in the bench's cell, when the cell
-    is a building and the person pressing holds it (holderOf, so a lapsed
+    read storage: every container standing in the bench's building, when the
+    person pressing holds it (holderOf, so a lapsed
     claim is no claim). A partner with the master key or a guest is not the
-    holder, and a bench outdoors is in no building, so both get the pack
-    alone. Furniture chests the holder set down are containers in the cell
+    holder, and a bench outdoors is in no building, unless it stands on the
+    ground of a home there (buildingAround), so both get the pack alone. Furniture chests the holder set down are containers in the cell
     like the rest. The nearest chest to the bench is drawn from first.
 
     A press on anything that is not a bench leaves the last one named, and
@@ -4302,7 +4320,7 @@
       pos = mp.get(benchId, 'pos');
     } catch (e) { return []; }
     if (!cell || !pos) { return []; }
-    var held = holderOf(cell);
+    var room = buildingAround(cell, pos), held = holderOf(room);
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (!held || !pid || held.by !== pid) { return []; }
@@ -4318,7 +4336,7 @@
         base = String(mp.get(id, 'baseDesc') || '');
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
-      if (its !== cell || !at || !kindIsContainer(base)) { continue; }
+      if (its !== cell || !at || buildingAround(its, at) !== room || !kindIsContainer(base)) { continue; }
       // Storage somebody else claimed in this building is theirs, not the bench's (#7471),
       // and a group's coffer is the group's.
       var claimedBy = storageHolder(containerDesc(id));
@@ -4371,9 +4389,7 @@
     if (!s || !s.open || Number(s.bench) !== Number(benchId) || !Array.isArray(s.from)) {
       return { from: [], refusal: '' };
     }
-    var cell = '';
-    try { cell = String(mp.get(benchId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-    var held = cell ? holderOf(cell) : null;
+    var room = buildingRound(benchId), held = room ? holderOf(room) : null;
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (held && pid && held.by === pid) { return { from: s.from.slice(), refusal: '' }; }
@@ -6698,10 +6714,10 @@
     try { return String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
   }
 
-  /* The building a bed stands in, which is its cell when that is one. */
+  /* The building a bed stands in, or ''. */
   function bedBuilding(refrId) {
-    var cell = bedCell(refrId);
-    return isBuilding(cell) ? cell : '';
+    var building = buildingRound(refrId);
+    return isBuilding(building) ? building : '';
   }
 
   /* This person's night at this building, or null. See the block. */
@@ -7033,8 +7049,8 @@
     /sleephere stop <profile> <building> beside each guest's name. Nobody
     types either, and help never names them.
 
-    Everything is measured here: the building is the cell the holder stands
-    in, the holder is the register's, and the guest is in that same cell.
+    Everything is measured here: the building is the one the holder stands
+    in, the holder is the register's, and the guest is in it with them.
   */
   function sleepHere(parts, actorId, profileId, toProfile) {
     var raw = String((parts && parts[1]) || '');
@@ -7042,7 +7058,7 @@
     var them = /^[0-9a-f]{1,8}$/i.test(raw) ? parseInt(raw, 16) : 0;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-    var building = isBuilding(cell) ? cell : '';
+    var around = buildingRound(actorId), building = isBuilding(around) ? around : '';
     var held = building ? holderOf(building) : null;
     if (!held || !profileId || held.by !== profileId) {
       toProfile(profileId, building
@@ -7056,7 +7072,7 @@
     if (them && them !== actorId && online.indexOf(them) !== -1) {
       try { theirs = String(mp.get(them, 'worldOrCellDesc') || ''); } catch (e) { theirs = ''; }
     }
-    var pid = (theirs === cell) ? profileOf(them) : 0;
+    var pid = (theirs === cell && buildingRound(them) === building) ? profileOf(them) : 0;
     var name = nameOf(building);
     if (!pid || pid === profileId) {
       toProfile(profileId, 'Look at somebody inside ' + name + ' with you, then press the key.');
@@ -7113,7 +7129,7 @@
 
   g.__thornswoodBeds = {
     touched: bedTouched, rest: bedRest, off: bedOff, tick: bedTick,
-    sleepHere: sleepHere, mark: sleepMark, guestsOf: guestsOf,
+    sleepHere: sleepHere, mark: sleepMark, buildingAround: buildingAround, guestsOf: guestsOf,
     kindOf: bedKind, verdict: bedVerdict, book: function () { return bedBook; },
     // An inn or a temple, by the room's records (#2246).
     placeOf: restPlaceOf,
@@ -11669,8 +11685,8 @@
     var called = shippedName(cellar).replace(/^the /i, '').split(' ')[0];
     return near.find(function (b) { return shippedName(b).replace(/^the /i, '').split(' ')[0] === called; }) || near[0] || '';
   }
-  /* A gate is named after a door of its own, and a room never is. */
-  function isGate(site) { return site.indexOf('gate:') === 0 || BUILDING_BY_DOOR[site] === site; }
+  /* A gate is named after a door of its own, and a room never is. A home outdoors is named after its door too, and is no gate. */
+  function isGate(site) { return site.indexOf('gate:') === 0 || (BUILDING_BY_DOOR[site] === site && !cleared().isHome(site)); }
   function isRoom(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
   /* The building a room goes with, or ''. */
   function outerRoom(room) { return doorsStand().outer[room] || ''; }

@@ -13,6 +13,7 @@ court's, and the server does not pick a side.
 - [A claim](#a-claim)
 - [What nobody may hold](#what-nobody-may-hold)
 - [Dungeons and camps that may be claimed](#dungeons-and-camps-that-may-be-claimed)
+- [A home outdoors](#a-home-outdoors)
 - [City entrances, palaces and jails](#city-entrances-palaces-and-jails)
 - [A jail's guards](#a-jails-guards)
 - [A faction's base](#a-factions-base)
@@ -159,7 +160,8 @@ is, and a claim that is refused says what is missing.
 | Shrine of Mehrunes Dagon | a party of 5 of the Daedric Cults | one clear at tier 5, then 24 hours |
 | Dawnstar Sanctuary | a party of 5 of the Dark Brotherhood | three clears at tier 5, then 24 hours |
 
-Fort Greymoor is the Skyrim Army's, so nobody claims it.
+Fort Greymoor is the Skyrim Army's, so nobody claims it. Hunter's Treehouse
+has a row too, and staff give it ([A home outdoors](#a-home-outdoors)).
 
 - **A clear** is everything that fights there killed since the last one, with
   none of it up again: at the lowest tier the place's own rooms and its yard,
@@ -181,6 +183,25 @@ The tiers of Bloodlet Throne, Fellglow Keep, Knifepoint Ridge, Nightcaller
 Temple, Dawnstar Sanctuary, the Shrine of Mehrunes Dagon and Hela's Folly that
 their rules ask for are not built yet, nor are the dead at Kjenstag Ruins, so
 nobody can claim those until they are.
+
+## A home outdoors
+
+A building is the room its doors lead into. Hunter's Treehouse, a mod's house
+in the pines between Knifepoint Ridge and Bannermist Tower, has no such room:
+it stands whole in the world, and its two doors swing. Its row in
+`game/data/dungeon-claims.json` says `home`, with its doors and its ground, and
+with that it is one home like any other (#10801):
+
+- **Staff give it.** Nobody claims it and no Steward gives it, because it goes
+  to somebody as a reward. Staff open one of its doors, then Esc, Staff,
+  Claims, and Give beside whoever stands near them. It is not the one property
+  its holder claims of their own, and a claim on it that lapses leaves it for
+  staff to give again.
+- **Both its doors are one lock.** Locked, neither opens from either side.
+- **What stands on its ground is in it**: its chests and barrels are its
+  holder's storage, its beds are the holder's own to sleep in and to lend with
+  Let sleep here, and its benches draw from its chests.
+- **Furniture** of the holder's own is set down in rooms only, so not there.
 
 ## City entrances, palaces and jails
 

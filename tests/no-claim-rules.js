@@ -8,7 +8,9 @@ module.exports = {
   placeOf: function () { return null; },
   wholeOf: function (building) { return building; },
   isCamp: function () { return false; },
+  isHome: function () { return false; },
   groundAt: function () { return null; },
+  homeAt: function () { return null; },
   heldRoom: function () { return false; },
   doorLine: function () { return ''; },
   ended: function () { }

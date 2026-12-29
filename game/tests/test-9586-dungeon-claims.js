@@ -72,7 +72,11 @@ const copyOf = (r, tier) => { const p = TIERS.filter(q => q.cells.some(c => (r.r
 
 // ------------------------------------------------------------ T. the table --
 const rooms = [].concat.apply([], RULES.map(r => r.rooms || []));
-yes('T1 every room is a building of the door table (' + rooms.filter(r => !NAMES[r]).join(', ') + ')', rooms.length > 30 && rooms.every(r => NAMES[r]));
+// A home outdoors is in the table once the plugin that places it is in the load order the table was built of (#10801).
+const LOADED = require('../data/last-plugin.json').loadOrder, away = r => !LOADED.includes(r.split(':')[1]);
+const homes = [].concat.apply([], RULES.filter(r => r.home).map(r => r.rooms));
+const lost = rooms.filter(r => !NAMES[r] && !(homes.includes(r) && away(r)));
+yes('T1 every room is a building of the door table (' + lost.join(', ') + ')', rooms.length > 30 && lost.length === 0);
 yes('T2 no room is in two rows', new Set(rooms).size === rooms.length);
 yes('T3 every trade, tier, count and hold is one the server knows', RULES.every(r => (!r.expert || ['miner', 'blacksmith', 'mage'].includes(r.expert)) &&
   (!r.clear || (r.clear.times >= 1 && (r.clear.tier === undefined || (r.clear.tier >= 1 && r.clear.tier <= 5)))) && (!r.people || r.people <= 6) &&

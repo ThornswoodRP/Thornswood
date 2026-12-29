@@ -475,7 +475,7 @@
           m: s.muted[them.pid] ? 1 : 0,
           h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
-          s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, me.cell) : 0
+          s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, beds.buildingAround(me.cell, me.pos)) : 0
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }

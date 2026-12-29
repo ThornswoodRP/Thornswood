@@ -36,6 +36,12 @@
   claimed at a chest standing there and keyed "camp:" and its name. At
   Blizzard Rest only the chest is claimed, as storage, and the giants stay.
 
+  A HOME OUTDOORS (#10801) is a building with no room of its own: a house
+  that stands whole in the world, whose doors swing. Its rooms are its doors,
+  the first the one its claim is kept under, and its beds, benches and chests
+  are those on its ground. Staff give it, at one of its doors, so nobody
+  claims it and it is never the one property its holder claims of their own.
+
   WHILE IT IS HELD nothing fights there: what the population keeps outdoors
   there, or in a room with no tier, is switched off here with a private mark,
   and comes back when the claim ends. The rooms with a tier are the dungeon
@@ -80,12 +86,17 @@
   /* The one building a claim on this room is kept under: the place's, or the room itself. */
   function wholeOf(building) { const p = placeOf(building); return p ? p.key : building; }
   function isCamp(building) { const p = placeOf(building); return !!p && !p.rooms.length; }
+  /* A home that stands outdoors, by its key or one of its doors. */
+  function isHome(building) { const p = placeOf(building); return !!p && !!p.rule.home; }
   function onGround(place, world, pos) {
     const a = place.rule.area;
     return !!a && !!pos && a.world === world && Math.hypot(pos[0] - a.at[0], pos[1] - a.at[1]) <= a.reach;
   }
   /* The place whose ground outdoors this spot is on, or null. */
   function groundAt(world, pos) { return PLACES.find(function (p) { return onGround(p, world, pos); }) || null; }
+
+  /* The home whose ground this spot is on, or null. */
+  function homeAt(world, pos) { const p = groundAt(world, pos); return p && p.rule.home ? p : null; }
 
   // ----------------------------------------------------------- the clears --
   /* { slug: { times, open, down: { tier: [refs killed since the last clear] } } } */
@@ -184,6 +195,7 @@
   function whyNot(place) {
     const rule = place.rule, clear = rule.clear, what = rule.chest ? 'A chest at ' + place.name : place.name;
     if (rule.nobody) { return rule.nobody; }
+    if (rule.home) { return 'Staff give ' + place.name + ' to somebody, so nobody claims it.'; }
     if (!clear) { return ''; }
     const done = timesOf(place), left = done < clear.times ? 0 : state[place.slug].open - Date.now();
     if (done < clear.times) {
@@ -307,7 +319,7 @@
   }
 
   g.__thornswoodDungeonClaims = {
-    PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, groundAt: groundAt,
+    PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, isHome: isHome, groundAt: groundAt, homeAt: homeAt,
     whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, claimed: claimed, ended: ended, settle: settle,
     heldRoom: heldRoom, onDeath: onDeath, state: function () { return state; }
   };
