@@ -383,7 +383,7 @@ try {
     $game = Read-ThornswoodRecord -Path (Join-Path $repo 'records/skyrim-files.json') -Kind skyrim-files
     $required = @($order.Names | Where-Object { $_ -notin $ThornswoodRepoPlugins -and -not $game.files.PSObject.Properties["Data\$_"] })
     # The record is the built commit's. Only main's own scripts may fetch it.
-    $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -RequiredPlugins $required -Fetch {
+    $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -RequiredPlugins $required -CheckIdentity:($Server -eq 'dev') -Fetch {
         param($w, $h) Invoke-ThornswoodCollectionFetch -Work $w -Head $h -Repo $mainRepo
     } -Say { param($m) Write-Host $m }).Dir
 } catch { Stop-Build ('the record''s plugins are not on the box: ' + $_.Exception.Message + ' Nothing was built or reused.') }

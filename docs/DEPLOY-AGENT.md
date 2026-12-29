@@ -621,6 +621,17 @@ release runs on GitHub, which has no game data, so it takes them from a
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
   made again.
+- A complete content draft skips the Content Deployment. Before a Dev
+  trial or deployment, the service checks any new or changed collection
+  plugin it needs against the signed Release commit's record. It also
+  checks a private copy of the script pack against its record and the
+  revision's `store.json`. If the server and store lack a required plugin
+  or the pack fails those checks, the service asks the gate once for
+  `Build-Content -Server dev -Commit <release commit>` (#9605).
+  The gate must confirm that checkout and its input key. The agent checks
+  the files again before the bot pass. A lost response or a bad replacement
+  stops that attempt. This request publishes nothing and never runs on a
+  Main promotion, a hotfix or a deploy by tag.
 - When main moved past the Deployment's commit, the build is of main's
   newest, and its draft is named by what was built; the status says so.
 - The newest 16 drafts of each server are kept.

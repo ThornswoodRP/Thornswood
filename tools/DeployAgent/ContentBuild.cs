@@ -133,6 +133,45 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         return (key, server, queued, hotfix);
     }
 
+    // A whole content draft on GitHub avoids a Content Deployment. It
+    // supplies generated files but neither the plugins Stage copies nor
+    // the script pack. The box can have lost either since the build (#9605).
+    static readonly Regex Inputs = new(@"^inputs: [0-9]+ files at ([0-9a-f]{40}), against the dev server's plugins; key ([0-9a-f]{64})$");
+
+    internal async Task<string> DevPart(string commit, string storeRoot, ServerOrder.Collection record, string work,
+        string? missingPlugin, Action<string> logf, CancellationToken ct)
+    {
+        var part = Path.Combine(work, "collection", ServerScripts.CollectionPart);
+        if (missingPlugin == null && ServerScripts.CopyPart(storeRoot, record, part)) return part;
+
+        // Only the signed Release commit, which the broker must also find
+        // on main. Do not post a Deployment the same service must answer,
+        // or publish or remove any draft. One request even on a lost pipe.
+        if (commit.Length != 40 || !CommitShape.IsMatch(commit)) throw new InvalidDataException("the Release has no commit to build from");
+        var which = $"{record.Slug} revision {record.Revision}";
+        logf($"collection: {which} needs {missingPlugin ?? ServerScripts.CollectionPart}, asking Build-Content for Dev at {commit}");
+        // A deploy log is public. Keep the builder's private output out of it.
+        var run = await gate.Run($"Build-Content -Server dev -Commit {commit}", GateWait, _ => { }, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!run.Taken || !run.Ended || run.Code != 0)
+        {
+            var why = !run.Taken ? "the gate did not take the request" : !run.Ended ? "the gate lost contact" : $"exit {run.Code}";
+            throw new InvalidDataException($"Build-Content did not finish successfully for {which} at {Short(commit)} ({why})");
+        }
+
+        // REUSED may be FROM another commit with identical inputs. Check
+        // the checkout and its key, then the actual files, never FROM alone.
+        var inputs = run.Lines.Select(l => Inputs.Match(l)).LastOrDefault(m => m.Success);
+        var made = run.Lines.Select(l => Made.Match(l)).LastOrDefault(m => m.Success);
+        var from = run.Lines.Select(l => From.Match(l)).LastOrDefault(m => m.Success);
+        if (inputs == null || made == null || from == null || inputs.Groups[1].Value != commit ||
+            inputs.Groups[2].Value != made.Groups[2].Value || (made.Groups[1].Value == "BUILT" && from.Groups[1].Value != commit))
+            throw new InvalidDataException($"Build-Content did not confirm Dev's inputs at {Short(commit)}");
+        if (!ServerScripts.CopyPart(storeRoot, record, part))
+            throw new InvalidDataException($"the script pack for {which} is missing or does not match its records after Build-Content");
+        return part;
+    }
+
     /// <summary>Builds what the Deployment asks for and puts it on its draft.
     /// The gate builds from main as it is now, which may be past the
     /// Deployment's commit: what is put up is named by what was built, and

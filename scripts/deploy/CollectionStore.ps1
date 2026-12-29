@@ -168,10 +168,16 @@ function Get-ThornswoodCollectionScriptPartProblems($Head, [string]$Dir, $Doc = 
 
 # Why the store at $Dir does not hold its revision's script part as its
 # store.json lists it; none when it does.
-function Get-ThornswoodCollectionStoreScriptProblems($Head, [string]$Dir) {
+function Get-ThornswoodCollectionStoreScriptProblems($Head, [string]$Dir, [switch]$CheckIdentity) {
     $doc = $null
     try { $doc = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText((Join-Path $Dir 'store.json'))) (Join-Path $Dir 'store.json') } catch { return @('its store.json does not read: ' + $_.Exception.Message) }
     if ([int]$doc.version -lt 3 -or -not $doc.PSObject.Properties['scripts']) { return @('it was made before the store held the revision''s scripts') }
+    # A Dev trial reads both records of the script part, even when every
+    # plugin it needs is already on the server (#9605).
+    if ($CheckIdentity -and (-not $doc.PSObject.Properties['collection'] -or -not $doc.PSObject.Properties['revision'] -or
+        [string]$doc.collection -cne $Head.Slug -or [string]$doc.revision -cne [string]$Head.Revision)) {
+        return @("store.json does not name collection $($Head.Slug) revision $($Head.Revision)")
+    }
     return @(Get-ThornswoodCollectionScriptPartProblems $Head (Join-Path $Dir $ThornswoodCollectionScriptDir) $doc)
 }
 
@@ -209,14 +215,15 @@ function Get-ThornswoodCollectionStore {
         [string]$Root = $ThornswoodCollectionStoreRoot,
         [Parameter(Mandatory = $true)][scriptblock]$Fetch,
         [scriptblock]$Say = { param($m) Write-Host $m },
-        [string[]]$RequiredPlugins = @()
+        [string[]]$RequiredPlugins = @(),
+        [switch]$CheckIdentity
     )
     $head = Read-ThornswoodCollectionRecordHead $RecordPath
     $dir = Get-ThornswoodCollectionStoreDir $Root $head.Slug $head.Revision
     if (Test-Path -LiteralPath (Join-Path $dir 'store.json') -PathType Leaf) {
         $bad = @(Get-ThornswoodCollectionStoreProblems $head $dir -RequiredPlugins $RequiredPlugins)
         if (-not $bad.Count) { $bad = @(Get-ThornswoodCollectionStoreMenuProblems $dir) }
-        if (-not $bad.Count) { $bad = @(Get-ThornswoodCollectionStoreScriptProblems $head $dir) }
+        if (-not $bad.Count) { $bad = @(Get-ThornswoodCollectionStoreScriptProblems $head $dir -CheckIdentity:$CheckIdentity) }
         if (-not $bad.Count) {
             $n = @(Get-ThornswoodCollectionStoreFiles $dir).Count
             & $Say ('  the box holds collection ' + $head.Slug + ' revision ' + $head.Revision + '''s ' + $n + ' plugins, each the record''s bytes, what SkyUI''s menu check reads, and its scripts (' + $dir + ')')
@@ -274,7 +281,7 @@ function Get-ThornswoodCollectionStore {
             scripts    = [ordered]@{ file = ($ThornswoodCollectionScriptDir + '\' + $ThornswoodCollectionScriptPart); size = [int64]$partRec.bytes; sha256 = ([string]$partRec.sha256).ToLowerInvariant(); scripts = [int]$partRec.scripts; modlist = [string]$partRec.modlist }
         }
         [IO.File]::WriteAllText((Join-Path $stage 'store.json'), ($doc | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
-        $bad = @(Get-ThornswoodCollectionStoreProblems $head $stage -RequiredPlugins $RequiredPlugins) + @(Get-ThornswoodCollectionStoreMenuProblems $stage) + @(Get-ThornswoodCollectionStoreScriptProblems $head $stage)
+        $bad = @(Get-ThornswoodCollectionStoreProblems $head $stage -RequiredPlugins $RequiredPlugins) + @(Get-ThornswoodCollectionStoreMenuProblems $stage) + @(Get-ThornswoodCollectionStoreScriptProblems $head $stage -CheckIdentity:$CheckIdentity)
         if ($bad.Count) { throw ("what was copied into $stage is not what was fetched: " + ($bad -join '; ')) }
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
         Move-Item -LiteralPath $stage -Destination $dir

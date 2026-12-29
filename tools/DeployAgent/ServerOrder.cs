@@ -367,6 +367,22 @@ public static class ServerOrder
         return o;
     }
 
+    /// <summary>Of the new or stale plugins Stage will need, the first
+    /// collection file neither the server nor this revision's store has.
+    /// The Release and the game's archive store supply their own files.
+    /// Stage checks the bytes again, including the copy it actually puts in.</summary>
+    internal static string? MissingSource(string root, string storeRoot, Collection record, IEnumerable<string> needed,
+        IReadOnlyCollection<string> ours, IReadOnlyDictionary<string, Creation> creation, IReadOnlySet<string> game)
+    {
+        var store = Path.Combine(storeRoot, record.Slug + "-" + record.Revision);
+        foreach (var n in needed)
+        {
+            if (ours.Contains(n, StringComparer.OrdinalIgnoreCase) || creation.ContainsKey(n) || game.Contains(n)) continue;
+            if (record.Rows.TryGetValue(n, out var row) && !Is(Path.Combine(root, ServerPlugins.Dir, n), row) && !Is(Path.Combine(store, n), row)) return n;
+        }
+        return null;
+    }
+
     /// <summary>Stages the move of the server at root to want: its settings
     /// with the new loadOrder, and each plugin the order adds that the server
     /// does not hold at the record's bytes, from the store. ours are the
