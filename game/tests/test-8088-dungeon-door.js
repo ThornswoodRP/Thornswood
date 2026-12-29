@@ -359,8 +359,8 @@ if (block) {
       t2.tier === 2 && t2.enemyKinds === 'Possible enemies: frostbite spiders and skeevers.' &&
       !('chests' in t2) && !('lock' in t2) && !('people' in t2) && !('foes' in t2));
   MINE_PLACE.quiet = true;
-  yes('F2e a place made for stealth says so', picked(3).enemyKinds.endsWith('bandits. Some walk a round here, and none fights ' +
-      'you until it sees or hears you: crouch, and keep behind them.'));
+  yes('F2e a place made for stealth says so', picked(3).enemyKinds.endsWith('bandits. Most of them walk a round here, so ' +
+      'you can slip past: crouch, and keep behind them.'));
   delete MINE_PLACE.quiet;
   picked(2);
   const said = [];
