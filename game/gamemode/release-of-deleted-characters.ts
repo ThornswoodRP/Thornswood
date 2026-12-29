@@ -50,8 +50,9 @@
     embassy   the embassy and remnant rolls (the embassy block)
     dungeon   the character on each dungeon chest's reservation (dungeon loot)
     cargo     the character on every line and hand out of the trade ships'
-              manifest, every piece kept where it was (the trade ships
-              block, #511)
+              manifest, every piece kept where it was, and their loads onto a
+              ship or cart still waiting on a pack save, settled or struck
+              off (the trade ships block, #511, #10995)
     stalls    every market stall the character kept ends, and what was on
               it goes to the hold's drop box with no name on it (the market
               stalls block, #3160)
