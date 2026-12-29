@@ -65,7 +65,9 @@ function Test-ThornswoodLocalGamemodeCommit([string]$RepoDir, [string]$Commit, [
     $head = Invoke-ThornswoodArtifactGit $RepoDir @('rev-parse', '--verify', "$Commit^{commit}")
     $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
     Initialize-ThornswoodArtifactType
-    $bytes = Get-ThornswoodArtifactGamemode -RepoDir $RepoDir -Commit $head -Git $git -OutDir ([IO.Path]::GetTempPath())
+    # The builder creates and cleans its own unique folder under this root.
+    $scratch = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') 'gamemode-stamp'
+    $bytes = Get-ThornswoodArtifactGamemode -RepoDir $RepoDir -Commit $head -Git $git -OutDir (Split-Path -Parent $scratch)
     return (Get-ThornswoodSha256Hex $bytes) -eq $Sha
   } catch {
     Write-Warning "Could not verify the gamemode against $Commit. The stamp leaves the match unknown. $($_.Exception.Message)"

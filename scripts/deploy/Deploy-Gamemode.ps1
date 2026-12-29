@@ -335,7 +335,7 @@ try {
         # --built joins the parts without rewriting a bundle, a part or any
         # gamemode.js a developer may have left in the checkout (#5348).
         $gameDir = Join-Path $repoRoot 'game'
-        $Gamemode = Join-Path ([IO.Path]::GetTempPath()) ('gamemode-' + [Guid]::NewGuid().ToString('N') + '.js')
+        $Gamemode = & (Join-Path $Here '..\release\Get-ScratchDir.ps1') ('gamemode-' + [Guid]::NewGuid().ToString('N') + '.js')
         & node (Join-Path $Here '..\dev\Build-Gamemode.js') --source (Join-Path $gameDir 'gamemode') --built $Gamemode
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Gamemode -PathType Leaf)) {
             throw 'Cannot build gamemode.js from game\gamemode. Nothing was written into the build.'

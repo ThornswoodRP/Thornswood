@@ -57,6 +57,7 @@
 param([string]$Repo)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Repo) { $Repo = Split-Path -Parent $Here }
@@ -273,7 +274,7 @@ try {
     function New-Tree([string]$name, [string]$record) {
         $t = Join-Path $scratch $name
         foreach ($rel in 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\deploy\MaxOnline.ps1', 'scripts\deploy\ServerOrder.ps1', 'scripts\deploy\LastPluginRecipe.ps1',
-                         'scripts\release\BuildStamp.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
+                         'scripts\release\BuildStamp.ps1', 'scripts\release\Get-ScratchDir.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
                          'records\most-online.json') {
             $from = Join-Path $Repo $rel
             if (-not (Test-Path -LiteralPath $from)) { continue }
@@ -398,7 +399,7 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     Yes 'a mistaken -Dist pointing at the source leaves the original program and tables alone' (
         $r.Code -ne 0 -and [IO.File]::ReadAllText($joined) -ceq '// stale' -and
         (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')))
-    $link = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+    $link = if ($OnWindows) { 'Junction' } else { 'SymbolicLink' }
     $alias = Join-Path $t 'alias of game'
     New-Item -ItemType $link -Path $alias -Target (Join-Path $t 'game') | Out-Null
     $r = Invoke-Copy $t -Gamemode '' -Dist $alias

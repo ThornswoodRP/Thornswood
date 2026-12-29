@@ -96,21 +96,22 @@ async function check() {
   pass('two concurrent publishers agree on the complete file');
   // Replace a matching file after the reader has opened it. Even a good
   // read on the old handle cannot establish what is at that name now.
-  const replacement = path.join(tmp, 'replacement.js');
-  fs.writeFileSync(replacement, 'x'.repeat(Buffer.byteLength(good)), { flag: 'wx' });
-  const read = fs.readFileSync;
-  let replaced = false;
+  // Windows refuses a rename over an open file. Keep the old file under
+  // a different name and return its handle to reproduce that exact state.
+  const saved = path.join(tmp, 'previous-output.js');
+  fs.renameSync(output, saved);
+  fs.writeFileSync(output, 'x'.repeat(Buffer.byteLength(good)), { flag: 'wx' });
+  const open = fs.openSync;
+  let openedOld = false;
   try {
-    fs.readFileSync = function (file, ...args) {
-      if (typeof file === 'number' && !replaced) {
-        replaced = true;
-        fs.renameSync(replacement, output);
-      }
-      return read.call(this, file, ...args);
+    fs.openSync = function (file, ...args) {
+      if (file !== output) return open.call(this, file, ...args);
+      openedOld = true;
+      return open.call(this, saved, ...args);
     };
     assert.equal(source.matchesBuilt(output, Buffer.from(good)), false);
-    assert.equal(replaced, true);
-  } finally { fs.readFileSync = read; }
+    assert.equal(openedOld, true);
+  } finally { fs.openSync = open; }
   assert.equal(prepare(), reordered);
   pass('a read from an old handle cannot confirm a replacement file');
   const cli = path.join(dev, 'Build-Gamemode.js');

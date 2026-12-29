@@ -48,7 +48,7 @@ function Refused($run, $reason, $what = $run) {
 
 try {
     $env:LOCALAPPDATA = Join-Path $tmp 'local'
-    foreach ($name in 'release/BuildStamp.ps1', 'release/Where.ps1', 'release/MergeRelease.ps1',
+    foreach ($name in 'release/BuildStamp.ps1', 'release/Get-ScratchDir.ps1', 'release/Where.ps1', 'release/MergeRelease.ps1',
         'deploy/Artifact.ps1', 'vps/Vps.ps1', 'vps/Send-Script.ps1', 'vps/Lock-Folder.ps1',
         'dev/Build-Gamemode.js', 'dev/gamemode-source.js') {
         Put "scripts/$name" ([IO.File]::ReadAllText((Join-Path $repo "scripts/$name")))
