@@ -213,7 +213,7 @@ Yes '  the trace is opens and process starts and ends, and it neither sleeps, re
     }
     $at = [datetime]::new(2026, 11, 1, 1, 0, 32, [DateTimeKind]::Utc)
     $trace = @{ Etl = 'fixture'; MoveBeganUtc = $at; MoveEndedUtc = $at.AddTicks(1200) }
-    $path = Join-Path $Repo 'Thornswood-Server'
+    $path = Join-Path ([IO.Path]::GetTempPath()) 'Thornswood-Server'
     $file = '\Device\HarddiskVolume2\Thornswood-Server'
     $events = @(
         TraceRecord ($at.AddSeconds(-2)) 1 4 @{ ProcessID = 90000010; ImageName = 'near.exe' }
