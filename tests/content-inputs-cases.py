@@ -20,8 +20,9 @@ reader's own rules:
      builder ahead of the chain (scripts/mods/Add-ContentRecords.py) are
      inputs, and so is every module of the repository each one imports,
      as Python's modulefinder follows them.
-  2. scripts/dev as a folder is no input, and a file of it that nothing
-     loads or names is not one either.
+  2. scripts/dev and records as folders are no input, and a file of them
+     that nothing loads or names is not one either: a release note's picture
+     record is no input, the habitat record Build-NpcPopulation.py reads is.
   3. A builder that names another file of scripts/dev in a quoted string
      (one it runs, or a list it reads) makes that file an input, in a
      scratch copy where a builder is given such a line; a name in a comment
@@ -104,6 +105,10 @@ check('1. every Python builder (%d) and every module of the repository it import
 dev = sorted(p for p in paths if p.startswith('scripts/dev/'))
 check('2. scripts/dev as a folder is no input, only %d of its files' % len(dev), 'scripts/dev' not in paths and len(dev) > 0)
 check('2. a file of it that nothing loads is no input (Audit-Temperature.js)', 'scripts/dev/Audit-Temperature.js' not in paths)
+check('2. records as a folder is no input, and its picture records are not either',
+      'records' not in paths and not any(p.startswith('records/news-pictures') for p in paths))
+check('2. a record a builder reads is one (npc-habitats.json, load-order.json, asset-provenance.json)',
+      all(r in paths for r in ['records/npc-habitats.json', 'records/load-order.json', 'records/asset-provenance.json']))
 
 # 3. A file a builder names becomes one.
 with tempfile.TemporaryDirectory() as tmp:

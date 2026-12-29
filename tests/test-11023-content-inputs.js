@@ -41,4 +41,4 @@ if (PY) {
   if (r.status !== 0) console.log(said.split(/\r?\n/).map((l) => '      ' + l).join('\n'));
 }
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

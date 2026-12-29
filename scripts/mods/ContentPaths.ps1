@@ -23,8 +23,8 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
   The repository paths a content run reads, -Paths, and the paths it may
   write, -Watch, for the chain of content-tables.json and -Tool, at -Repo.
 
-  Paths: scripts\mods, game\content, game\data, records and layout.json,
-  and whatever else a builder of the chain reads, uses or
+  Paths: scripts\mods, game\content, game\data and layout.json, and
+  whatever else a builder of the chain reads, uses or
   writes. Until #2962 the artifact held only those folders, so every builder
   that writes its table into game\gamemode.js stopped on the box with "No
   such file" for gamemode.js, and the one that reads docs\systems\cut-items.json
@@ -35,8 +35,10 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
   builder, or -Tool, loads from beside it outside those folders, and what
   that one loads in turn: a .ps1's . (Join-Path $PSScriptRoot '<path>'),
   a .js's require('./<path>'), a .py's import of a module of the repository,
-  and a file of scripts\dev a loaded script names in a quoted string. Until
-  #11023 all of scripts\dev was one input. Build-RecipeTable.ps1 loads
+  and a file or folder of scripts\dev or records a loaded script names in a
+  quoted string. Until #11023 all of scripts\dev and all of records were
+  inputs, so a release note's picture record (records\news-pictures) or a
+  build record the launcher's release writes made the box build again. Build-RecipeTable.ps1 loads
   scripts\deploy\ServerOrder.ps1, which loads scripts\release\Read-JsonFile.ps1;
   game\merchant-commissions.js requires .\merchant-commission-state.js.
 
@@ -63,7 +65,7 @@ function Get-ThornswoodContentPaths {
     # artifact and gate share, and the pipelines took 0.3 to 0.6 s a call
     # (#9635). The same lists in the same order.
     $paths = New-Object 'Collections.Generic.List[string]'
-    foreach ($p in @('scripts/mods', 'game/content', 'game/data', 'records', 'layout.json')) { $paths.Add($p) }
+    foreach ($p in @('scripts/mods', 'game/content', 'game/data', 'layout.json')) { $paths.Add($p) }
     $kept = New-Object 'Collections.Generic.List[object]'
     foreach ($s in @($chain['steps'])) { if ($Without -cnotcontains [string]$s['tool']) { $kept.Add($s) } }
     foreach ($s in $kept) {
@@ -91,24 +93,38 @@ function Get-ThornswoodContentPaths {
     foreach ($s in $kept) { $load.Enqueue([string]$s['tool']) }
     foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1' -or $u -like '*.py')) { $load.Enqueue([string]$u) } } }
     if ($Tool) { $load.Enqueue($Tool) }
-    # scripts\dev is not one folder of inputs (#11023): it holds 255 files and
-    # the chain runs about 90 of them, so a change to any of the others gave
-    # the box a new key and a whole 13 to 17 minute build. What the chain
-    # loads from it is found here: a .ps1's dot-source, a .js's require, a
-    # .py's import of a module beside it, in scripts\dev or in scripts\mods
-    # (the folders the Python builders put on their path), and every file of
-    # scripts\dev a loaded script names inside a quoted string, the way a
-    # builder runs another (node, python, & or a path it joins) or reads a
-    # list kept beside it. A name in a comment loads nothing and is no input.
+    # The box build itself (Build-ContentOnBox.ps1 runs the plugin builder,
+    # then Rebuild-ContentTables.ps1 runs the chain): what they load and the
+    # records they name are inputs too (#11023).
+    $load.Enqueue('scripts/mods/Build-ContentOnBox.ps1')
+    $load.Enqueue('scripts/mods/Rebuild-ContentTables.ps1')
+    # scripts\dev and records are not whole folders of inputs (#11023):
+    # scripts\dev holds 255 files and the chain runs about 100 of them, and
+    # records holds release and picture records no builder reads, so a
+    # change to any of the others gave the box a new key and a whole 13 to
+    # 17 minute build. What the chain loads is found here: a .ps1's
+    # dot-source, a .js's require, a .py's import of a module beside it, in
+    # scripts\dev or in scripts\mods (the folders the Python builders put on
+    # their path), and every file or folder of scripts\dev or records a
+    # loaded script names inside a quoted string, the way a builder runs
+    # another (node, python, & or a path it joins) or reads a record. A name
+    # in a comment loads nothing and is no input.
     # tests\content-inputs-cases.py holds this to what Python's own
     # modulefinder says the builders import.
     $devByName = @{}
-    $devDir = Join-Path $Repo 'scripts/dev'
-    if ([IO.Directory]::Exists($devDir)) {
-        foreach ($f in [IO.Directory]::GetFiles($devDir, '*', [IO.SearchOption]::AllDirectories)) {
+    foreach ($top in @('scripts/dev', 'scripts/mods', 'records')) {
+        $topDir = Join-Path $Repo $top
+        if (-not [IO.Directory]::Exists($topDir)) { continue }
+        foreach ($f in [IO.Directory]::GetFiles($topDir, '*', [IO.SearchOption]::AllDirectories)) {
             $n = [IO.Path]::GetFileName($f)
             if (-not $devByName.ContainsKey($n)) { $devByName[$n] = New-Object 'Collections.Generic.List[string]' }
-            $devByName[$n].Add('scripts/dev/' + [IO.Path]::GetRelativePath($devDir, $f).Replace('\', '/'))
+            $devByName[$n].Add($top + '/' + [IO.Path]::GetRelativePath($topDir, $f).Replace('\', '/'))
+        }
+        # A folder a script names is read whole (records\signing, scripts\dev\makers-waiting).
+        foreach ($d in [IO.Directory]::GetDirectories($topDir, '*', [IO.SearchOption]::AllDirectories)) {
+            $n = [IO.Path]::GetFileName($d)
+            if (-not $devByName.ContainsKey($n)) { $devByName[$n] = New-Object 'Collections.Generic.List[string]' }
+            $devByName[$n].Add($top + '/' + [IO.Path]::GetRelativePath($topDir, $d).Replace('\', '/'))
         }
     }
     # The Python modules of the two folders the Python builders import from.
