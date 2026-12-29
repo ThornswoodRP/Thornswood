@@ -11776,40 +11776,39 @@
 
   /*
     The rooms the dungeon rule had opened to everybody in the build Main ran
-    before these rules (1.3.288): the ones its tier table and its population
-    table named. They are written out because both tables name more rooms now
-    (#10823 has every room of a tier listed as a dungeon's), and what lies in
-    one of those is still somebody's. The step below reads this and takes it
-    along when it goes.
+    before these rules (1.3.288): every room of its tier table, and every
+    dungeon room of its population table. They are written out because both
+    tables name more rooms now (#10823), and what lies in one of those is
+    still somebody's. Dev opened one room more, White River Watch, and its
+    own step has ended the storage there. The step below reads this and takes
+    it along when it goes.
   */
   var OPEN_BEFORE = {
     'dawnguard.esm':
-      'eb7 eb8 140a 1db9 285a 285b 285d 37d7 3bf0 4346 5734 5eaa 5eab 6429 7066 8995 8e52 ' +
-      'a903 10a8b',
+      'eb7 eb8 140a 285a 285b 285d 3bf0 4346 5734 5eaa 5eab 6429 7066 8995 8e52 a903 10a8b',
     'dragonborn.esm':
       '142e2 142ed 142ee 142ef 142f0 142f1 142f3 142f4 142f6 142f7 142f8 142f9 142fa 142fb ' +
       '142fc 173b2 173b3 184f0 19cd7 1a7a8 1bbfb 1be37 1c080 1d502 1dd03 1dd04 1e8cc 1ede2 ' +
       '24cad 26e93 3109d 3377b 34fd2 35a22 36798 3929e 39eac 3b065 3c7f5',
     'skyrim.esm':
-      '1382e 13901 13909 13978 13a8a 151f2 151f3 151f4 151f5 151f6 151f9 151fa 151fb 151fc ' +
-      '15201 15206 15208 1520a 15210 15215 1521b 1521c 15220 15223 15224 15226 15227 15229 ' +
-      '1522a 1522f 15230 15231 15233 15235 15237 15239 1523c 1523d 1523f 15251 15253 15254 ' +
-      '15255 15257 15258 1525d 1525f 15261 15262 15265 15267 15268 15269 1526a 1526b 1526c ' +
-      '1526d 1526e 1526f 15274 15275 1527e 1527f 15280 15281 15282 15283 15284 15288 1528a ' +
-      '1528c 15290 15294 15295 15296 1529c 1529d 1529f 152a0 152a1 152a2 152a5 152a7 152a8 ' +
-      '152ad 152ae 152af 152b1 152b7 152ba 152bb 152be 152c0 152c1 152c3 161e7 161f5 161f6 ' +
-      '16200 16ea1 198dd 1ab5f 1ab60 1aec3 1b147 1b7c0 1cdd9 1d09a 1db4e 1f358 1f359 1fc66 ' +
-      '2031a 21594 216bb 227b9 22f52 22f53 2471a 25195 25e24 261c6 263ef 275d8 275d9 27d1c ' +
-      '27f1a 28edf 2954c 2954d 2a03a 2bcd7 2c778 2c779 2d4e3 2d524 2d525 2d5d1 2e760 2f83d ' +
-      '2f83e 2fd85 30442 317e7 336fb 33779 33d68 34864 3486e 35299 3538d 35604 361f9 361fa ' +
-      '362d8 371dd 371de 37b76 3b696 3b698 3cbcb 3dd34 3e908 3fc8f 3ff10 41777 4401b 446bf ' +
-      '4624f 466cb 471dc 47817 4b8fb 4c6dd 52390 5258c 527f2 52cb5 52feb 54226 54b6f 54b70 ' +
-      '54d0e 55215 56c1b 571b4 58663 58b4c 58b4d 5912d 59398 597d4 5a01a 5a856 5a857 5b88b ' +
-      '5f536 65ab6 67f2a 681dd 68b99 69858 6ccbb 6daa0 6e2ac 7144c 7284e 75669 7614c 78124 ' +
-      '79f9f 7bc27 7bef7 7bef8 7fcdd 81972 81dec 83559 8b84d 8cdee 91872 94322 94bab 9aa4a ' +
-      'a013b a0877 a1a61 a1bfd a5a71 a73f4 a87c5 a9194 aa20c ab531 abd31 ac5d2 ae783 af227 ' +
-      'b29d4 b29d5 b29d6 b6be6 bbb2f be46a c9dab d9dc7 dbf12 dd216 ddf7c ed8e0 eec53 eec55 ' +
-      'f2cab',
+      '1382e 13901 13909 13978 13a8a 151f2 151f3 151f4 151f5 151f6 151fa 151fb 151fc 15201 ' +
+      '15206 15208 1520a 15210 15215 1521b 1521c 15220 15223 15224 15226 15227 15229 1522a ' +
+      '1522f 15230 15231 15233 15235 15237 15239 1523c 1523d 1523f 15251 15253 15254 15255 ' +
+      '15257 15258 1525d 1525f 15261 15262 15265 15267 15268 15269 1526a 1526b 1526c 1526d ' +
+      '1526e 1526f 15274 1527e 1527f 15280 15281 15282 15283 15284 15288 1528a 1528c 15290 ' +
+      '15294 15295 15296 1529c 1529d 1529f 152a0 152a1 152a2 152a5 152a7 152a8 152ad 152ae ' +
+      '152af 152b1 152b7 152ba 152bb 152be 152c0 152c1 152c3 161e7 161f5 161f6 16200 16ea1 ' +
+      '198dd 1aec3 1b147 1b7c0 1cdd9 1d09a 1f358 1f359 1fc66 2031a 21594 216bb 227b9 22f52 ' +
+      '22f53 2471a 25195 25e24 261c6 263ef 275d8 275d9 27d1c 27f1a 28edf 2954c 2954d 2a03a ' +
+      '2bcd7 2c778 2c779 2d4e3 2d524 2d525 2d5d1 2e760 2f83d 2f83e 2fd85 30442 317e7 336fb ' +
+      '33779 33d68 35299 3538d 35604 361f9 361fa 371dd 371de 37b76 3b696 3b698 3cbcb 3dd34 ' +
+      '3e908 3fc8f 3ff10 41777 4401b 446bf 4624f 466cb 471dc 47817 4b8fb 4c6dd 52390 5258c ' +
+      '527f2 52cb5 52feb 54226 54b6f 54b70 54d0e 55215 56c1b 571b4 58663 58b4c 58b4d 5912d ' +
+      '59398 597d4 5a01a 5a856 5a857 5f536 65ab6 67f2a 681dd 68b99 69858 6ccbb 6e2ac 7144c ' +
+      '7284e 75669 7614c 78124 79f9f 7bc27 7bef7 7bef8 7fcdd 81972 81dec 83559 8b84d 8cdee ' +
+      '91872 94322 94bab 9aa4a a013b a0877 a1a61 a1bfd a5a71 a73f4 a87c5 a9194 aa20c ab531 ' +
+      'abd31 ac5d2 ae783 af227 b29d4 b29d5 b29d6 b6be6 bbb2f be46a c9dab d9dc7 dbf12 dd216 ' +
+      'ddf7c ed8e0 eec53 eec55 f2cab',
     'thornswood-content.esp':
       '200000 204000 204001 208000 208001 20c000 210000 214000 218000 218001 21c000 220000 ' +
       '224000 224001 228000 228001 22c000 22c001 230000 230001 234000 234001 238000 23c000 ' +
