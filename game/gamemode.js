@@ -68901,7 +68901,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   already as tough as the rest.
 
   WHO IS AT IT. Every second each person outdoors is measured against the
-  camps. Within ask of an enemy's spot along both axes they are at the camp:
+  camps, from where the dungeons' own tick just read they are (dungeons.ts). Within ask of an enemy's spot along both axes they are at the camp:
   the panel comes up (dungeon-entry.ts, approach), once, until they have been
   past leave. That is farther than anybody is sent an NPC (two of the engine's
   4,096 unit squares), so nobody sees a tier's enemies come. They are in it
@@ -69148,13 +69148,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return { axis: axis, flight: flight };
   }
   var WORLD_LOWER = lower(WORLD);
-  function measure(actorId) {
-    try {
-      if (lower(mp.get(actorId, 'worldOrCellDesc')) !== WORLD_LOWER || !(Number(mp.get(actorId, 'profileId')) > 0)) return null;
-      var pos = mp.get(actorId, 'pos');
-      return Array.isArray(pos) ? pos : null;
-    } catch (e) { return null; }
-  }
   /* The camp this person is at: the one they were at until they are past leave, or in another. */
   function nearestCamp(pos, was) {
     var best = null, at = null;
@@ -69180,19 +69173,21 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var e = entry();
     if (was && e && e.leftCamp) e.leftCamp(Number(actorId), was.room);
   }
-  function look() {
-    var online = mp.get(0, 'onlinePlayers') || [], here = {}, e = entry();
-    online.forEach(function (id) {
+  /* online: everybody, as { id, cell, pos }. */
+  function look(online) {
+    if (!ok) return;
+    var here = {}, e = entry();
+    online.forEach(function (person) {
+      var id = person.id, was = people[id], at = lower(person.cell) === WORLD_LOWER ? nearestCamp(person.pos, was && was.room) : null;
       here[id] = true;
-      var was = people[id], pos = measure(id), at = pos && nearestCamp(pos, was && was.room);
       if (!at) { if (was) gone(id); return; }
       if (was && was.room !== at.camp.room) { gone(id); was = null; }
       var p = was || (people[id] = { room: at.camp.room, joined: false, inside: false, asked: false, offer: '' });
       p.inside = at.reach.flight <= DOC.inside;
     });
     Object.keys(people).forEach(function (id) { if (!here[id]) gone(id); });
-    online.forEach(function (id) {
-      var p = people[id];
+    online.forEach(function (person) {
+      var id = person.id, p = people[id];
       if (!p || !isActive(p.room)) return;
       if (p.inside && !p.joined) { p.joined = true; p.asked = true; if (e && e.leftCamp) e.leftCamp(id, p.room); return; }
       if (p.joined || !e || !e.approach) return;
@@ -69244,17 +69239,14 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   if (g.__thornswoodCampTimer) clearInterval(g.__thornswoodCampTimer);
-  function tick() {
-    if (!ok) return;
-    if (!toKeep || toKeep.length) keep();
-    look();
-  }
-  g.__thornswoodCampTimer = setInterval(function () {
-    try { tick(); } catch (e) { clog('tick threw:', String(e && e.stack || e)); }
-  }, TICK_MS);
+  /* Stands the camps' enemies up, and ends once each camp has its own. */
+  g.__thornswoodCampTimer = ok ? setInterval(function () {
+    try { keep(); } catch (e) { clog('standing them up threw:', String(e && e.stack || e)); }
+    if (toKeep && !toKeep.length) { clearInterval(g.__thornswoodCampTimer); g.__thornswoodCampTimer = null; }
+  }, TICK_MS) : null;
 
   g.__thornswoodDungeonCamps = {
-    DOC: DOC, MARK: MARK, tick: tick,
+    DOC: DOC, MARK: MARK, look: look,
     rooms: function () { return Object.keys(ready); },
     has: function (room) { return !!campAt(room); },
     placeOf: function (room) { var c = campAt(room); return c && c.place; },
@@ -73209,6 +73201,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    // Who is at an outdoor camp (dungeon-camps.ts), before what glows for them.
+    var camps = g.__thornswoodDungeonCamps;
+    if (camps) camps.look(players);
     if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
