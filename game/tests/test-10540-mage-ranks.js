@@ -193,12 +193,17 @@ mage(srv, HURT, 13, ['alteration', 'illusion']);
   yes('C6 a day later they count again', srv.work(TEACHER, 'restoration') === 6);
   heal(HURT, TEACHER, FLAMES, 20);
   yes('C7 a spell of another school heals nobody for work', srv.work(TEACHER, 'restoration') === 6);
+  const perks = srv.ctx.__thornswoodPerks, shares = [];
+  srv.ctx.__thornswoodPerks = Object.assign({}, perks, { healed: function (who, by, spell, given) { shares.push([who, by, spell, given]); } });
+  heal(HURT, TEACHER, HANDS, 20);
+  srv.ctx.__thornswoodPerks = perks;
+  yes('C8 the same heal is told to the skill tree, for Mender (#9823)', JSON.stringify(shares) === JSON.stringify([[HURT, TEACHER, HANDS, 20]]));
   const jobs = [];
   srv.ctx.__thornswoodMageWork = { healed: function (by, who) { jobs.push([by, who]); } };
   heal(HURT, TEACHER, HANDS, 0); heal(TEACHER, TEACHER, HANDS, 20); heal(HURT, TEACHER, HANDS, 20);
-  yes('C8 a healing job hears of every heal of somebody else, healer first', JSON.stringify(jobs) === JSON.stringify([[TEACHER, HURT]]) && srv.work(TEACHER, 'restoration') === 6);
+  yes('C9 a healing job hears of every heal of somebody else, healer first', JSON.stringify(jobs) === JSON.stringify([[TEACHER, HURT]]) && srv.work(TEACHER, 'restoration') === 6);
   delete srv.ctx.__thornswoodMageWork;
-  yes('C9 no handler threw (' + srv.errors.join('; ') + ')', srv.errors.length === 0);
+  yes('C10 no handler threw (' + srv.errors.join('; ') + ')', srv.errors.length === 0);
 }
 
 // ----------------------------------------------------------- D. a dungeon --
