@@ -86,11 +86,12 @@ async function check() {
   const reordered = prepare();
   assert.notEqual(reordered, edited);
   fs.appendFileSync(compiler, '\n// next compiler version\n');
-  assert.notEqual(prepare(), reordered);
+  const rebuilt = prepare();
+  assert.notEqual(rebuilt, reordered);
   pass('exact source, order and builder changes have separate build keys');
   fs.unlinkSync(output);
   const writers = await Promise.all([1, 2].map(() => exec(process.execPath, [helper, root], { windowsHide: true })));
-  assert.equal(key(writers[0].stdout), key(writers[1].stdout));
+  for (const writer of writers) assert.equal(key(writer.stdout), rebuilt);
   const good = source.build(parts);
   assert.equal(fs.readFileSync(output, 'utf8'), good);
   pass('two concurrent publishers agree on the complete file');
@@ -112,7 +113,7 @@ async function check() {
     assert.equal(source.matchesBuilt(output, Buffer.from(good)), false);
     assert.equal(openedOld, true);
   } finally { fs.openSync = open; }
-  assert.equal(prepare(), reordered);
+  assert.equal(prepare(), rebuilt);
   pass('a read from an old handle cannot confirm a replacement file');
   const cli = path.join(dev, 'Build-Gamemode.js');
   const previous = path.join(tmp, 'previous.js');
