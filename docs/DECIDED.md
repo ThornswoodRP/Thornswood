@@ -1385,6 +1385,14 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A measurement on the box (a station trial or a limited build) gets a sure
+  turn at the gate: it lets the content builds already waiting go first, then
+  runs to its end, and builds asked after that wait behind it, about 20
+  minutes at most.** It replaces the 22 Dec rule that a measurement gave way
+  to every release's and merge group's build, newer ones included, which on
+  28 Dec kept one that a Dev release needed from starting for over half an
+  hour (q-10833-measurement-turn: A). 28 Dec 2026,
+  [#10833](https://github.com/ThornswoodRP/Thornswood/issues/10833).
 - **A Dev release uses the content build the merge queue already made when
   its key is the same, and builds its own when it is not.**
   (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,

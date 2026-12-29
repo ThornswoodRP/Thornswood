@@ -321,7 +321,7 @@ if (social && trade && branch) {
   // Leave.
   w.send(C, '/party leave');
   yes('S8 Leave takes you out, and a party of one ends',
-      /You left the party/.test(w.last(C)) && !w.soc.partyOf(703) && !w.soc.partyOf(702));
+      !w.soc.partyOf(703) && !w.soc.partyOf(702));
 
   // Disband.
   w.send(A, '/party ff000004');

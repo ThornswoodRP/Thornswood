@@ -756,7 +756,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   not read.
     onSpellHealed A spell gave health back to somebody other than its caster
                   (fork SpellHealedEvent, #10541): (target, caster, spell,
-                  health given back). It cannot refuse; nothing here hears it.
+                  health given back). It cannot refuse; mp.onSpellHealed in
+                  the magic for others block counts it as a mage's work.
     onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
                   rallies somebody (fork SpellHoldEvent, #10534): (target,
                   who caused it, which of the five, seconds, the spell,

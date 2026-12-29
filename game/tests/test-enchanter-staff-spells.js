@@ -258,7 +258,7 @@ const E1 = 0xff000111;
   yes('  and it spends one staff spell point (2 -> ' + P.staffPoints(st) + ')', P.staffPoints(st) === 1);
   yes('  and puts Flames on the character, so the crafting menu lists its staves',
       srv.granted.length === 1 && srv.granted[0].desc === FLAMES && srv.granted[0].on === true);
-  yes('  and says so (' + said.join(' | ') + ')', /You unlock Flames for staves/.test(said.join(' ')) && /1 staff spell point left/.test(said.join(' ')));
+  yes('  and the chat does not repeat it (' + said.join(' | ') + ')', said.length === 0);
   const again = srv.pick(E1, 'staffspell Flames');
   yes('the same spell twice is refused and spends nothing', /already unlocked Flames/.test(again.join(' ')) && P.staffPoints(srv.C.stateOf(E1)) === 1);
 

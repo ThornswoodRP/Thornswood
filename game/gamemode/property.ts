@@ -3035,6 +3035,8 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base lets its people in (#8110). See A FACTION'S BASE.
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // The College's halls let its members in (#10546, college-office.ts).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -3048,8 +3050,8 @@
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed, a master key and the people of a faction's base lock as
-    they unlock.
+    a key, the deed, a master key, the people of a faction's base and the
+    College's members lock as they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
@@ -3057,10 +3059,16 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base is locked by its people as by its holder (#8110).
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // And the College's halls by its members (#10546).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }
     return false;
+  }
+  function collegeOpens(profileId, building, held) {
+    var college = g.__thornswoodCollegeOffice;
+    return !!college && college.opens(profileId, building, held.by);
   }
 
   /** Whether this person may turn the building's lock to on (lock) or off (unlock). */
@@ -8546,7 +8554,7 @@
         toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
       }
       var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days, { pid: profileId, name: personName(actorId) });
-      toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
+      if (!result.ok) { toProfile(profileId, result.why); } refreshPanel(actorId); return true;
     }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
         (kind === 'notice' && reward !== 0) || typeof title !== 'string' || typeof body !== 'string') {
@@ -8772,7 +8780,7 @@
       var oldFees = Object.assign({}, boardFees[feeHold]);
       BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[feeHold][type] = Number(amounts[i]); });
       if (!save(true)) { boardFees[feeHold] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
-      toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
+      refreshPanel(actorId); return true;
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
     if (arg === 'reopen') { return reopenBounty(standing, parts, actorId, profileId, toProfile); }
@@ -9057,7 +9065,6 @@
     n.taken = 0; n.takenName = null;
     if (save() === false) { Object.assign(n, had); toProfile(profileId, 'Could not save that. The bounty is still taken.'); return true; }
     plog('law:', personName(actorId), 'put a bounty in', hold, 'back up:', n.title, 'that', had.takenName, 'had');
-    toProfile(profileId, 'The bounty is back up: ' + n.title + '.');
     if (Number(had.taken) !== Number(profileId) && onlineActorOf(Number(had.taken))) {
       toProfile(had.taken, 'The bounty you took in ' + boardPlace(hold) + ' is back on the board: ' + n.title + '.');
     }
@@ -9127,7 +9134,6 @@
     }
     if(save()===false){Object.assign(n,previous);toProfile(profileId,'Could not safely put that job back.');return true;}
     plog(profileId, 'gave a job back in', hold);
-    toProfile(profileId, 'You put it back on the board.');
     refreshPanel(actorId);
     return true;
   }
@@ -10900,8 +10906,6 @@
     officeRedraw(actorId, had ? had.pid : 0);
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-    toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
-              officeDoes(office, hold));
     return true;
   }
 
@@ -10959,7 +10963,6 @@
       var had = holdHere(office, hold, pid, who);
       plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
            role + ', a role their account holds' + (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-      toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
       told();
       done(true);

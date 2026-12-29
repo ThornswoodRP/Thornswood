@@ -1404,7 +1404,7 @@
       var partyAnswer = !partyValid ? 'That party request is invalid. Review the party and press again.'
         : !partyApi ? 'Party actions are not available right now.'
         : partyApi.confirmPartyAction(partyApi.profileOf(actorId), partyMatch[1], partyMatch[2], partyMatch[3], partyTarget);
-      toProfile(profileId, partyAnswer || (partyMatch[1] === 'kick' ? 'They left the party.' : 'The party is ended.'));
+      if (partyAnswer) { toProfile(profileId, partyAnswer); }
       if (partyApi) partyApi.push(actorId, true);
       return;
     }
@@ -1414,7 +1414,7 @@
       var questApi=g.__thornswoodQuests;
       if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
         var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
-        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+        if(!left.ok)toProfile(profileId,'That work could not be handed back.');
       }
       if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===5&&/^\d+$/.test(parts[3])){
         g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2],parts[4]],actorId,profileId,toProfile);
@@ -1882,7 +1882,6 @@
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
-          toProfile(profileId, 'You turned ' + o.fromName + ' down.');
           // A book's owner asked by name, so the book's answers say it (#7476).
           if (themActor) {
             say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
@@ -1925,7 +1924,6 @@
         } else if (o.kind === 'party') {
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
-          toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
           say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
@@ -1952,6 +1950,20 @@
           var tookOn = chAp.acceptApprentice(actorId, themActor, o);
           toProfile(profileId, tookOn.learner);
           if (tookOn.master) { say(themActor, tookOn.master); }
+        } else if (o.kind === 'college') {
+          /* The Archmage asked this person into the College (#10546). */
+          var coYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCollegeOffice;
+          if (!coYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var joinedCollege = coYes.accept(mine, o.from, soc.nameOfPerson(actorId));
+          toProfile(profileId, joinedCollege.text);
+          if (joinedCollege.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined the College.'); }
+        } else if (o.kind === 'teach') {
+          /* A mage offered to teach this person a spell (#10541). */
+          var moYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMagicForOthers;
+          if (!moYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var lesson = moYes.accept(actorId, themActor, o);
+          toProfile(profileId, lesson.learner);
+          if (lesson.teacher) { say(themActor, lesson.teacher); }
         }
         soc.push(actorId);
         if (themActor) { soc.push(themActor); }
@@ -1989,14 +2001,13 @@
         return true;
       }
       if (word === '/party' && rest === 'leave') {
-        if (soc.leaveParty(mine)) { toProfile(profileId, 'You left the party.'); }
-        else { toProfile(profileId, 'You are not in a party.'); }
+        if (!soc.leaveParty(mine)) { toProfile(profileId, 'You are not in a party.'); }
         soc.push(actorId);
         return true;
       }
       if (word === '/party' && rest === 'disband') {
         var ended = soc.disbandParty(mine);
-        toProfile(profileId, ended || 'The party is ended.');
+        if (ended) { toProfile(profileId, ended); }
         soc.push(actorId);
         return true;
       }
@@ -2006,7 +2017,7 @@
         var member = soc.partyMember(actorId, whom);
         if (!member.pid) { toProfile(profileId, member.why); return true; }
         var did = handing ? soc.leadParty(mine, member.pid) : soc.kickParty(mine, member.pid);
-        toProfile(profileId, did || (handing ? 'They lead the party now.' : 'They left the party.'));
+        if (did) { toProfile(profileId, did); }
         soc.push(actorId);
         return true;
       }
@@ -2039,9 +2050,7 @@
       if (word === '/mute' && rest.indexOf('text ') === 0) {
         var textWho = soc.resolveKnown(actorId, rest.slice(5).trim());
         if (!textWho.pid) { toProfile(profileId, textWho.why); return true; }
-        var textOn = soc.toggleText(actorId, textWho.pid, textWho.name);
-        toProfile(profileId, textOn ? ('You will not read ' + textWho.name + '.')
-                                    : ('You will read ' + textWho.name + ' again.'));
+        soc.toggleText(actorId, textWho.pid, textWho.name);
         soc.push(actorId);
         return true;
       }
@@ -2057,17 +2066,14 @@
         return true;
       }
       if (word === '/hidename' && rest === 'all') {
-        var allOn = soc.toggleNamesAll(actorId);
-        toProfile(profileId, allOn ? 'Every name above a head is hidden.' : 'Names above heads are shown again.');
+        soc.toggleNamesAll(actorId);
         soc.push(actorId);
         return true;
       }
       if (word === '/hidename') {
         var nameWho = soc.resolveKnown(actorId, rest);
         if (!nameWho.pid) { toProfile(profileId, nameWho.why); return true; }
-        var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
-        toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
-                                    : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.toggleName(actorId, nameWho.pid, nameWho.name);
         soc.push(actorId);
         return true;
       }
@@ -2080,12 +2086,7 @@
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
         if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
-        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
-        toProfile(profileId, capM[1] === 'share'
-          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
-                   : 'Your voice no longer shows as words.')
-          : (capOn ? 'You see other people\'s voices as words above their heads.'
-                   : 'You no longer see other people\'s voices as words.'));
+        soc.setCaptions(actorId, capM[1], capM[2] === 'on');
         soc.push(actorId);
         return true;
       }
@@ -2106,20 +2107,18 @@
           var blockPid = Number(blockCommand[2]);
           var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
             soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
-          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
-            'Could not change the block.');
+          if (!blockResult) { toProfile(profileId, 'Could not change the block.'); }
           soc.push(actorId); return true;
         }
         // Mute all strangers on Online in the Esc menu: the state its button names.
         var strangers = /^strangers (on|off)$/.exec(rest);
         if (strangers) {
-          toProfile(profileId, soc.setStrangersOff(actorId, strangers[1] === 'on') ? 'Strangers muted.' : 'Strangers unmuted.');
+          soc.setStrangersOff(actorId, strangers[1] === 'on');
           soc.push(actorId); return true;
         }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
-        var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
-        toProfile(profileId, on ? ('You muted ' + muteWho.name + '.') : ('You unmuted ' + muteWho.name + '.'));
+        soc.toggleMute(actorId, muteWho.pid, muteWho.name);
         soc.push(actorId);
         return true;
       }
@@ -2131,10 +2130,7 @@
         var gonePid = Number(rest.slice(7));
         var sfp = soc.stateOf(actorId);
         if (!sfp.friends[gonePid]) { toProfile(profileId, 'They are not on your friends list.'); return true; }
-        var goneActor = soc.actorForProfile(gonePid);
-        var goneName = goneActor ? soc.nameOfPerson(goneActor) : String(sfp.friends[gonePid].name || 'That friend');
         soc.dropFriend(actorId, gonePid);
-        toProfile(profileId, goneName + ' is no longer on your list.');
         soc.push(actorId);
         return true;
       }
@@ -2153,7 +2149,7 @@
             break;
           }
         }
-        toProfile(profileId, dropped ? (dropped + ' is no longer on your list.') : 'Nobody on your list by that name.');
+        if (!dropped) { toProfile(profileId, 'Nobody on your list by that name.'); }
         soc.push(actorId);
         return true;
       }
@@ -2235,7 +2231,6 @@
       // or the ask would take them off the list and give them away.
       if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
         soc.dropFriend(actorId, theirPid);
-        toProfile(profileId, theirName + ' is no longer on your list.');
         soc.push(actorId);
         return true;
       }

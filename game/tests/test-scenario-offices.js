@@ -81,12 +81,9 @@ yes('A1 Corvin cannot name anybody to anything (' + last(CORVIN) + ')', /Only th
 w.say(SVANA, '/office hold jarl windhelm');
 yes('A2 Svana chooses this character for Jarl of Windhelm (' + last(SVANA) + ')', P().isJarlOf(3000, 'windhelm'));
 yes('A2 Torvar is no guard until somebody puts a character in the office', !P().isGuard(3001, 'windhelm'));
-// #4836: no office holds the jail building since #7071, so the Jarl is not told they claim it.
-yes('A2 what the Jarl office does names no jail claim (' + last(SVANA) + ')',
-    /You name and remove Windhelm's Court, Steward and Guards/.test(last(SVANA)) && !/jail/.test(last(SVANA)));
 w.say(SVANA, '/office guard windhelm 3001');
 yes('A3 she names Torvar Guard of Windhelm, a role his account holds (' + last(SVANA) + ')',
-    /Torvar holds Guard of Windhelm now/.test(last(SVANA)) && P().isGuard(3001, 'windhelm'));
+    P().isGuard(3001, 'windhelm'));
 yes('A3 and he is told', w.heard(TORVAR).some(function (l) { return /names this character Guard of Windhelm/.test(l); }));
 
 // ------------------------------------------------------------- B. a cell --

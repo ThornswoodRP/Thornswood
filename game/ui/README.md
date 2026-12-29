@@ -80,6 +80,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: Your office and Drop box in a hold's court, and which office has which tab there |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
+| `thornswood-menu-college.js` | Office, The College: the Archmage, the Master Wizards, the members, the halls and the open lessons |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
 | `thornswood-menu-doors.js` | Office, Door in a hold's court: its buildings and stalls, their rent and who holds them |

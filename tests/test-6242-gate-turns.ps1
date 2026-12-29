@@ -27,19 +27,22 @@
        lane first) each say they wait their turn, and for what, and both
        are answered once the read ends, instead of being refused after
        Gate.ps1's 20 seconds (13 Dec 2026);
-    6. a station trial (Build-Content -Stations) steps behind the content
-       build a release waits for (#10053): an ask on GitHub that no caller
-       has brought yet, or a build in line behind it. Others in line run
-       meanwhile, a newer ask goes before it too, and it then runs. A queued
-       merge's ask does not hold it while the queue holds no group of that
-       merge, and when GitHub does not answer it is refused. GitHub here is
-       a stand-in on this machine;
-    7. a merge group waits for its build too (#9130): a trial steps behind
-       the ask of a merge the queue holds, and a trial that runs gives way,
-       ended and told why, to a release's build or such a merge's that comes
-       into line, then runs again from the beginning once that build ends.
-       A queued merge's build whose group has left the queue does not end it.
-       A limited measurement (Build-Content -Limited) is a trial too (#7624).
+    6. a trial (Build-Content -Stations) lets what waits go first, then
+       runs to its end (#10833): a release's ask on GitHub that no caller has
+       brought yet, or a build in line before it. Others in line run
+       meanwhile, it runs as soon as those have ended, though one is still
+       being put up, and a newer ask waits behind it. Under a steady stream
+       of builds (main's again, a held merge's, a new ask, all asked after
+       its first turn) it runs next and they run after it. A queued merge's
+       ask does not hold it while the queue holds no group of that merge,
+       and when GitHub does not answer it is refused. GitHub here is a
+       stand-in on this machine;
+    7. a merge group's build goes first too (#9130): a trial steps behind the
+       ask of a merge the queue holds and runs once that build has ended. A
+       trial that runs is never ended for a build that comes into line; a
+       limited measurement (Build-Content -Limited) is a trial too (#7624).
+       An ask it let go first that the deploy agent answers with no turn
+       here frees it within a minute of an empty line.
 
   WHAT HELD IT (#10006). On 23 Dec 2026 one clone here took 1.8 s and the
   next 20.3 s, and 16 s passed in no step gate.log names. So git's own trace
@@ -83,7 +86,7 @@ $work = Join-Path $scratch 'work'
 $broker = $null
 # GitHub's answers for the Deployments to Content: the asks, newest first,
 # and the ids of those that have a status.
-$hub = [hashtable]::Synchronized(@{ Asks = @(); Said = @(); Heads = @(); Down = $false; Stop = $false; Ready = $false })
+$hub = [hashtable]::Synchronized(@{ Asks = @(); Said = @(); Ended = @(); Heads = @(); Down = $false; Stop = $false; Ready = $false })
 $utf8 = New-Object Text.UTF8Encoding($false)
 
 # Until $test is true or $seconds pass; returns whether it came true.
@@ -247,6 +250,7 @@ try {
             if ($hub.Down) { $c.Response.StatusCode = 503 }
             elseif ($at -eq '/deployments') { $body = ConvertTo-Json @($hub.Asks) -Depth 4 }
             elseif ($at -eq '/git/matching-refs/heads/gh-readonly-queue/main/') { $body = ConvertTo-Json @($hub.Heads | ForEach-Object { @{ ref = 'refs/heads/gh-readonly-queue/main/pr-1-' + $_; object = @{ sha = $_ } } }) -Depth 4 }
+            elseif ($at -match '^/deployments/(\d+)/statuses$' -and $hub.Ended -contains [int]$Matches[1]) { $body = '[{"state":"success"}]' }
             elseif ($at -match '^/deployments/(\d+)/statuses$' -and $hub.Said -contains [int]$Matches[1]) { $body = '[{"state":"in_progress"}]' }
             $b = [Text.Encoding]::UTF8.GetBytes($body)
             $c.Response.ContentType = 'application/json'
@@ -355,23 +359,28 @@ try {
     Yes '  the ping says the gate is ready, after its turn came' ((Code-Of 'p') -eq 0 -and (Out-Of 'p') -match '(?s)\| its turn has come.*\| GATE READY')
     Yes '  and the verb runs on the other lane and ends 0' ((Code-Of 'e') -eq 0 -and (Out-Of 'e') -match '(?m)^\| ran e$' -and ((@(Order) -join ',') -match 'r started,e started$'))
 
-    # ---- 6. a trial steps behind a release's content build -------------------
+    # ---- 6. a trial lets what waits go first, then runs to its end ----------
     $ask = { param([int]$id, $more) $p = @{ content = 'a' * 64; server = 'dev' }; if ($more) { $p += $more }; return @{ id = $id; task = 'deploy'; payload = $p } }
     $go = { param([string]$n) [IO.File]::WriteAllText((Join-Path $seen ($n + '.go')), 'go') }
     $since = { param([string]$n) $o = @(Order); return ($o[([Math]::Max(0, [Array]::IndexOf($o, $n + ' started')))..($o.Count - 1)] -join ',') }
+    $count = { param([string]$n) @(Order | Where-Object { $_ -eq ($n + ' started') }).Count }
+    $qa = 'a' * 40; $qb = 'b' * 40
     # As on 22 Dec: a build holds the lane, a trial comes, and main's ask
-    # is on GitHub, where only the deploy agent reads it.
+    # is on GitHub, where only the deploy agent reads it. A queued merge's
+    # ask whose group is not in the queue holds nothing up.
     [void](Start-Caller 'ha' 'Hold -Name ha')
     Must 'a verb holds the lane again' (Wait-Until { (Order) -contains 'ha started' } 60)
     [void](Start-Caller 'ta' 'Build-Content -Stations -Name ta')
     Must 'a trial waits in line' (Wait-Until { (Out-Of 'ta') -match 'waits its turn: the gate runs' } 40)
-    $hub.Asks = @((& $ask 12 @{ queued = 'b' * 40 }), (& $ask 11), (& $ask 10))
+    $hub.Asks = @((& $ask 12 @{ queued = $qb }), (& $ask 11), (& $ask 10))
     & $go 'ta'; & $go 'ha'
-    Yes 'a trial whose turn comes while main''s ask has no answer yet steps behind it, and says so' (Wait-Until { (Out-Of 'ta') -match '(?m)^\| steps behind the content build a release asked for \(Deployment 11\), which the deploy agent has yet to bring here; it has the next turn once that build has ended$' } 60)
+    Yes 'a trial whose turn comes while main''s ask has no answer yet steps behind it, and says so' (Wait-Until { (Out-Of 'ta') -match '(?m)^\| steps behind the content build a release asked for \(Deployment 11\), which the deploy agent has yet to bring here; it lets the builds that waited go first, then runs to its end, and builds asked after this wait behind it$' } 60)
+    Yes '  and not behind the ask of a merge whose group is not in the queue' ((Out-Of 'ta') -notmatch 'Deployment 12' -and (Out-Of 'ta') -notmatch 'more build')
     [void](Start-Caller 'na' 'Note -Name na')
     Yes '  others run meanwhile' ((Wait-Until { $null -ne (Code-Of 'na') } 60) -and (Code-Of 'na') -eq 0)
     $p = Ping
-    Yes '  and a ping says it stands there' (($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now, and 1 behind a release''s content build$')
+    Yes '  and a ping says it stands there' (($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now, and 1 behind the builds that waited before it$')
+    # The agent takes ask 11 and brings its build.
     $hub.Said = @(11)
     [void](Start-Caller 'ma' 'Build-Content -Name ma')
     Must '  main''s build runs before it' (Wait-Until { (Order) -contains 'ma started' } 60)
@@ -380,86 +389,72 @@ try {
     [void](Start-Caller 'nb' 'Note -Name nb')
     [void](Wait-Until { (Out-Of 'nb') -match 'waits its turn: the gate runs' } 40)
     & $go 'ma'
-    Yes '  a newer ask goes before it too' (Wait-Until { (Out-Of 'ta') -match 'steps behind the content build a release asked for \(Deployment 13\)' } 60)
-    $hub.Said = @(11, 13)
-    & $go 'mb'
-    [void](Start-Caller 'mb' 'Build-Content -Name mb')
-    Yes '  and it runs once no release waits, though the last build is still being put up' ((Wait-Until { $null -ne (Code-Of 'ta') } 60) -and (Code-Of 'ta') -eq 0 -and (Out-Of 'ta') -match '(?m)^\| ran ta$')
-    Yes '  in that order' ((& $since 'ha') -eq 'ha started,na started,ma started,nb started,mb started,ta started')
+    Yes '  then it runs, though ask 11''s build is still being put up, and a newer ask waits behind it' ((Wait-Until { $null -ne (Code-Of 'ta') } 60) -and (Code-Of 'ta') -eq 0 -and (Out-Of 'ta') -match '(?m)^\| ran ta$' -and (Out-Of 'ta') -match '(?m)^\| the builds that waited before it have ended; it runs now, to its end$' -and (Out-Of 'ta') -notmatch 'Deployment 13')
+    Yes '  in that order' ((Wait-Until { $null -ne (Code-Of 'nb') } 60) -and (& $since 'ha') -eq 'ha started,na started,ma started,ta started,nb started')
+    $hub.Said = @(); $hub.Ended = @(10, 11, 13)
 
-    # The agent's build is in line already, behind the trial. The one ask with
-    # no status is a queued merge's.
+    # A steady stream (#10833): main's build is in line behind the trial when
+    # its turn comes, and builds keep coming while that build runs: another of
+    # main's, a held merge's, and an ask on GitHub. None goes before the trial.
+    $hub.Heads = @($qa)
     [void](Start-Caller 'hc' 'Hold -Name hc')
     Must 'a verb holds the lane once more' (Wait-Until { (Order) -contains 'hc started' } 60)
-    & $go 'tc'; & $go 'mc'
+    & $go 'tc'; & $go 'mx'; & $go 'my'
     [void](Start-Caller 'tc' 'Build-Content -Stations -Name tc')
     [void](Wait-Until { (Out-Of 'tc') -match 'waits its turn: the gate runs' } 40)
     [void](Start-Caller 'mc' 'Build-Content -Name mc')
     Must 'main''s build waits in line behind a trial' (Wait-Until { (Out-Of 'mc') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
     & $go 'hc'
-    Yes 'a trial steps behind a build in line, and a queued merge''s ask does not hold it' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Code-Of 'mc') -eq 0 -and (& $since 'hc') -eq 'hc started,mc started,tc started' -and (Out-Of 'tc') -match 'steps behind the content build a release waits for, which is in line here')
+    Yes 'a trial steps behind a build in line before it' (Wait-Until { (Out-Of 'tc') -match '(?m)^\| steps behind the content build a release waits for, which is in line here; it lets the builds that waited go first' } 60)
+    Must '  which runs' (Wait-Until { (Order) -contains 'mc started' } 60)
+    [void](Start-Caller 'mx' 'Build-Content -Name mx')
+    [void](Wait-Until { (Out-Of 'mx') -match 'waits its turn: the gate runs' } 40)
+    [void](Start-Caller 'my' ('Build-Content -Queued ' + $qa + ' -Name my'))
+    [void](Wait-Until { (Out-Of 'my') -match 'waits its turn: the gate runs' } 40)
+    $hub.Asks = @((& $ask 14)) + $hub.Asks
+    & $go 'mc'
+    Yes 'builds asked after a trial let what waited go first do not go before it: it runs next, to its end' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Out-Of 'tc') -notmatch 'still steps behind')
+    Yes '  and they run after it, in the order they came' ((Wait-Until { $null -ne (Code-Of 'my') } 60) -and (Code-Of 'mx') -eq 0 -and (Code-Of 'my') -eq 0 -and (& $since 'hc') -eq 'hc started,mc started,tc started,mx started,my started')
+    $hub.Ended = @($hub.Ended) + 14
 
-    # ---- 7. a merge group waits for its build too (#9130) --------------------
-    $qa = 'a' * 40; $qb = 'b' * 40
-    $count = { param([string]$n) @(Order | Where-Object { $_ -eq ($n + ' started') }).Count }
+    # ---- 7. a merge group's build goes first too (#9130) ---------------------
     # A trial's turn comes while a merge the queue holds has asked for its build.
-    $hub.Heads = @($qa)
     $hub.Asks = @((& $ask 21 @{ queued = $qa })) + $hub.Asks
     [void](Start-Caller 'hq' 'Hold -Name hq')
     Must 'a verb holds the lane for the queued merge''s turn' (Wait-Until { (Order) -contains 'hq started' } 60)
     [void](Start-Caller 'tq' 'Build-Content -Stations -Name tq')
     [void](Wait-Until { (Out-Of 'tq') -match 'waits its turn: the gate runs' } 40)
     & $go 'tq'; & $go 'hq'
-    Yes 'a trial steps behind the ask of a merge the queue holds, and says so' (Wait-Until { (Out-Of 'tq') -match '(?m)^\| steps behind the content build of a merge the merge queue holds \(Deployment 21\), which the deploy agent has yet to bring here; it has the next turn once that build has ended$' } 60)
-    $hub.Said = @($hub.Said) + 21
+    Yes 'a trial steps behind the ask of a merge the queue holds, and says so' (Wait-Until { (Out-Of 'tq') -match '(?m)^\| steps behind the content build of a merge the merge queue holds \(Deployment 21\), which the deploy agent has yet to bring here; it lets the builds that waited go first' } 60)
+    $hub.Said = @(21)
     & $go 'mq'
     [void](Start-Caller 'mq' ('Build-Content -Queued ' + $qa + ' -Name mq'))
     Yes '  and runs once that merge''s build has ended' ((Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0 -and (& $since 'hq') -eq 'hq started,mq started,tq started')
+    $hub.Said = @(); $hub.Ended = @($hub.Ended) + 21
 
-    # A running trial gives way to a release's build that comes into line.
-    [void](Start-Caller 'te' 'Build-Content -Stations -Name te')
-    Must 'a trial runs' (Wait-Until { (Order) -contains 'te started' } 60)
+    # A trial that runs is never ended: a release's build and a held merge's
+    # that come into line wait behind it. A limited measurement is a trial too.
+    [void](Start-Caller 'te' 'Build-Content -Limited -Name te')
+    Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'te started' } 60)
     [void](Start-Caller 'me' 'Build-Content -Name me')
-    Yes 'a running trial is ended when a release''s build comes into line, and is told why' (Wait-Until { (Out-Of 'te') -match '(?m)^\| the gate ended it: the content build a release waits for, which is in line here goes first$' -and (Out-Of 'te') -match '(?m)^\| steps behind the content build a release waits for, which is in line here; it has the next turn once that build has ended, and starts again from the beginning$' } 60)
-    Yes '  and that build runs' (Wait-Until { (Order) -contains 'me started' } 60)
-    & $go 'me'
-    Yes '  then the trial runs again from the beginning' (Wait-Until { (& $count 'te') -eq 2 } 60)
-    & $go 'te'
-    Yes '  and ends as a trial that ran once would' ((Wait-Until { $null -ne (Code-Of 'te') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Out-Of 'te') -match '(?m)^\| ran te$' -and (& $since 'te') -eq 'te started,me started,te started')
-    Yes '  and gate.log says it was ended for that build' ((Read-Text $log) -match 'BEHIND \S+ ended for the content build a release waits for')
-
-    # A limited measurement gives way the same (#7624).
-    [void](Start-Caller 'tl' 'Build-Content -Limited -Name tl')
-    Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'tl started' } 60)
-    [void](Start-Caller 'ml' 'Build-Content -Name ml')
-    Yes 'a running limited measurement is ended when a release''s build comes into line, and is told why' (Wait-Until { (Out-Of 'tl') -match '(?m)^\| the gate ended it: the content build a release waits for, which is in line here goes first$' } 60)
-    Yes '  and that build runs' (Wait-Until { (Order) -contains 'ml started' } 60)
-    & $go 'ml'
-    Yes '  then the measurement runs again from the beginning' (Wait-Until { (& $count 'tl') -eq 2 } 60)
-    & $go 'tl'
-    Yes '  and ends 0' ((Wait-Until { $null -ne (Code-Of 'tl') } 60) -and (Code-Of 'tl') -eq 0 -and (Code-Of 'ml') -eq 0 -and (& $since 'tl') -eq 'tl started,ml started,tl started')
-
-    # The same for the build of a merge the queue holds.
-    [void](Start-Caller 'tf' 'Build-Content -Stations -Name tf')
-    Must 'another trial runs' (Wait-Until { (Order) -contains 'tf started' } 60)
     [void](Start-Caller 'mf' ('Build-Content -Queued ' + $qa + ' -Name mf'))
-    Yes 'a running trial gives way to the build of a merge the queue holds' (Wait-Until { (Out-Of 'tf') -match '(?m)^\| the gate ended it: the content build of a merge the merge queue holds, which is in line here goes first$' } 60)
-    Yes '  which runs' (Wait-Until { (Order) -contains 'mf started' } 60)
-    & $go 'mf'
-    Yes '  and the trial runs again after it' (Wait-Until { (& $count 'tf') -eq 2 } 60)
-    & $go 'tf'
-    Yes '  and ends 0' ((Wait-Until { $null -ne (Code-Of 'tf') } 60) -and (Code-Of 'tf') -eq 0 -and (Code-Of 'mf') -eq 0)
-
-    # A queued merge whose group has left the queue holds nothing up.
-    $hub.Heads = @()
-    [void](Start-Caller 'tg' 'Build-Content -Stations -Name tg')
-    Must 'a third trial runs' (Wait-Until { (Order) -contains 'tg started' } 60)
-    [void](Start-Caller 'mg' ('Build-Content -Queued ' + $qb + ' -Name mg'))
-    [void](Wait-Until { (Out-Of 'mg') -match 'waits its turn: the gate runs' } 40)
+    [void](Wait-Until { (Out-Of 'mf') -match 'waits its turn: the gate runs' } 40)
     Start-Sleep -Seconds 12
-    Yes 'a queued merge''s build whose group left the queue does not end a running trial' ((& $count 'tg') -eq 1 -and $null -eq (Code-Of 'tg') -and (Out-Of 'tg') -notmatch 'the gate ended it')
-    & $go 'tg'; & $go 'mg'
-    Yes '  and runs after it' ((Wait-Until { $null -ne (Code-Of 'mg') } 60) -and (Code-Of 'tg') -eq 0 -and (Code-Of 'mg') -eq 0 -and (& $since 'tg') -eq 'tg started,mg started')
+    Yes 'a running trial is not ended when a release''s build or a held merge''s comes into line' ((& $count 'te') -eq 1 -and $null -eq (Code-Of 'te') -and (Out-Of 'te') -notmatch 'the gate ended it' -and (Order) -notcontains 'me started')
+    & $go 'te'; & $go 'me'; & $go 'mf'
+    Yes '  it ends, and they run after it' ((Wait-Until { $null -ne (Code-Of 'mf') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Code-Of 'mf') -eq 0 -and (& $since 'te') -eq 'te started,me started,mf started')
+
+    # An ask a trial let go first that the agent answers with no turn here
+    # (made inactive by a newer ask) frees it within a minute of an empty line.
+    [void](Start-Caller 'hg' 'Hold -Name hg')
+    Must 'a verb holds the lane for the last trial' (Wait-Until { (Order) -contains 'hg started' } 60)
+    [void](Start-Caller 'tg' 'Build-Content -Stations -Name tg')
+    [void](Wait-Until { (Out-Of 'tg') -match 'waits its turn: the gate runs' } 40)
+    $hub.Asks = @((& $ask 22)) + $hub.Asks
+    & $go 'tg'; & $go 'hg'
+    Must 'the trial steps behind main''s ask' (Wait-Until { (Out-Of 'tg') -match 'steps behind the content build a release asked for \(Deployment 22\)' } 60)
+    $hub.Ended = @($hub.Ended) + 22
+    Yes 'once that ask is answered with no build, the trial runs within a minute of an empty line' ((Wait-Until { $null -ne (Code-Of 'tg') } 90) -and (Code-Of 'tg') -eq 0 -and (Out-Of 'tg') -match '(?m)^\| ran tg$')
 
     $hub.Down = $true
     [void](Start-Caller 'td' 'Build-Content -Stations -Name td')
@@ -492,7 +487,7 @@ finally {
     # Each caller's exit code with what it printed. One that printed no @END
     # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
     # Gate.ps1 always says how it ended unless its process is ended.
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'mb', 'hc', 'tc', 'mc', 'hq', 'tq', 'mq', 'te', 'me', 'tl', 'ml', 'tf', 'mf', 'tg', 'mg', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'hc', 'tc', 'mc', 'mx', 'my', 'hq', 'tq', 'mq', 'te', 'me', 'mf', 'hg', 'tg', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

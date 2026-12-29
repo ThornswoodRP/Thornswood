@@ -266,6 +266,7 @@ yes('  and moves the same board there, inside the walls, turned as it was put do
 const off270 = W.boxOffset(270);
 yes('  and the same box with it', moved.boxRef === before.box && world[moved.boxRef].worldOrCellDesc === WHITERUN_WORLD &&
     near(world[moved.boxRef].pos, [100 + off270[0], 200 + off270[1], -50 + off270[2]]) && placed.length === 5);
+yes('  and the chat says nothing, as the board is seen to move', said.length === 0);
 
 // -------------------------------------------------------------- the click
 world[ALICE.a].worldOrCellDesc = WHITERUN_WORLD;

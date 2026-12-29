@@ -165,6 +165,10 @@ property claim. Nobody claims a room of such a Legend for themselves;
 once it is cleared and held by nobody, a Leader of one of its factions
 claims it at the door, for the faction.
 
+The four halls of the College are ordinary claims with one rule more: a
+member of the College opens and locks each one the Archmage holds. See
+[The Archmage](magic.md#the-archmage).
+
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property

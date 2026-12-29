@@ -521,7 +521,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     s.say(BOB, '/take 1');
     const back = s.say(BOB, '/dropjob 1');
     yes('U3 /dropjob puts the letter back on the board',
-        /put it back/.test(back) && !s.notices().whiterun[0].taken);
+        !back && !s.notices().whiterun[0].taken);
     yes('U4 only the sender takes it down', /not yours/.test(s.say(CYRUS, '/unpin 1')));
     const down = s.say(ALICE, '/unpin 1');
     yes('U5 /unpin before delivery returns the 15 and keeps the fee',
@@ -602,7 +602,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   w.befriend(ALICE,LYDIA);
   const api=boot(reg,w,{stewards:[ALICE.pid]});
   w.move(ALICE,WHITERUN_WORLD,WHITERUN);
-  yes('steward sets the letter fee at the physical hold board',/Board fees set/.test(api.say(ALICE,'/board fees whiterun 20,30,7,20,30')));
+  yes('steward sets the letter fee at the physical hold board',!api.say(ALICE,'/board fees whiterun 20,30,7,20,30')&&reg.boardFees.whiterun.letter===7);
   const said=api.letter(ALICE,LYDIA,'A short note.');
   yes('actual letter debit and receipt use the hold-specific fee',/That cost 22 gold: 7 for the board/.test(said)&&reg.boardFees.whiterun.letter===7);
 }

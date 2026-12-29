@@ -56,7 +56,7 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setCharacter({ creating: false, identity: { name: 'Ada', profile: 41 } });
   menu.open();
   root = document.getElementById('ts-menu');
-  var before, K;
+  var before;
 
   // ---- who sees what
   view([court()]);
@@ -166,9 +166,7 @@ const expression = C.readText + ';(' + (function (sources) {
     boards: [{ hold: 'whiterun', where: 'whiterun', near: '', facing: 0, moved: 0, fees: [] }], stand: { near: '', facing: 0 },
     jails: [hall('whiterun', 'Dragonsreach Dungeon', 'c1'), hall('riften', 'Riften Jail', 'c2')], courtBoxes: [{ hold: 'whiterun', where: 'Whiterun', rows: [], records: [], fares: [], rent: 0, gold: 0 }] };
   var book1 = { key: 'book:c', kind: 'faction', name: 'Mages of the North', faction: 'College of Winterhold', read: true, people: [], look: {}, roles: [], priceList: [], submitted: [], notes: [], chat: [] };
-  K = window.thornswoodMenuKit;
-  K.groupTab({ name: 'college', label: 'College', kinds: ['college'], draw: function (r) { K.groups.head(r); } });
-  var college = { key: 'college:winterhold', kind: 'college', name: 'The College', within: 'College of Winterhold', look: {}, people: [] };
+  var college = { key: 'college:winterhold', kind: 'college', name: 'The College', within: 'College of Winterhold', look: {}, people: [], schools: [], halls: [], lessons: [] };
   menu.setOffice(office); view([court(), book1, college], { can: { business: true } });
   menu.openTab('office-jail');
   yes('each court and faction is one entry, with New Group last (' + sections() + ')', sections() === 'Whiterun Court | Mages of the North | Riften Court | New Group');

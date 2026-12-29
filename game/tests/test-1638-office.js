@@ -458,7 +458,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const moved = srv.say(JARL2, '/office hold jarl whiterun');
     yes('K4 Hold it here moves the office to this character, saved, and both pages are written again (' + moved.told + ')',
         srv.isJarlOf(P_JARL2, 'whiterun') && !srv.isJarlOf(P_JARL, 'whiterun') && srv.reg.lawSaves >= 1 &&
-        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && /in place of Balgruuf/.test(moved.told));
+        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && !moved.told);
     yes('K5 and nobody whose account does not hold the role can', /does not hold the Jarl of Whiterun role/.test(
         srv.say(NOBODY, '/office hold jarl whiterun').told) && !srv.isJarlOf(P_NOBODY, 'whiterun'));
 
@@ -479,8 +479,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const asked = srv.site.asked.length;
     const r = srv.say(JARL2, '/office guard whiterun ' + P_NOB2);
     yes('K8 naming another character of an account that holds the role moves the office there, and Discord is not asked (' +
-        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 &&
-        /holds Guard of Whiterun now, in place of Nobody/.test(r.told));
+        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 && !r.told);
 
     // The role taken away in Discord: the next read of the roles ends the office, and says so.
     srv.roles[P_NOBODY].guard = []; srv.roles[P_NOB2].guard = [];
