@@ -18,7 +18,11 @@
        the two in groups of their own, says the task may delete server.log
        and may not delete server.log.3, says server.log.3 is read-only,
        marks the rules that reach the task, says the folder does not let it
-       delete what is in it, and stops when the folder is not there.
+       delete what is in it, and stops when the folder is not there;
+    3. on Windows, an install's own order on that folder: the grant, then
+       the roll. A numbered log the roll cuts to 30 days keeps its owner and
+       the task's rule, so the task may still delete it. Until this was
+       fixed the cut put a new file in its place, with neither.
 
   Nothing connects anywhere. Everything it writes is in its own temp folder,
   which it removes.
@@ -111,6 +115,30 @@ try {
     Yes '  which inherits nothing and is read-only' ($g3.Count -eq 1 -and $g3[0].Contains('inherits nothing from its folder') -and $g3[0].Contains('attributes ReadOnly'))
     Yes 'the folder does not let the task delete what is in it' ($text.Contains('the task may delete what is in it (DELETE_CHILD): no; make files in it: yes'))
     Yes 'nothing from inside a log is printed' (-not $text.Contains('an old line'))
+
+    # ---- 3. an install's grant, then its roll ----------------------------------------
+    # In the order Register-ServerTask and Roll-ServerLog run: the task gets
+    # Modify on every log, then server-log.js --roll, run as this account,
+    # cuts the ones that reach back past 30 days. The numbered log starts
+    # with this account's rule alone, as the old roller left it.
+    . (Join-Path $repo 'scripts/deploy/ServiceAccount.ps1')
+    $at = { param([double]$days) (Get-Date).AddDays(-$days).ToString('yyyy-MM-dd HH:mm:ss') }
+    $young = '[' + (& $at 27) + '] the one line inside the 30 days'
+    (Get-Item -LiteralPath $log3).Attributes = 'Normal'
+    [IO.File]::WriteAllText($log3, '[' + (& $at 40) + "] an old line`n" + $young + "`n")
+    $log4 = Join-Path $root 'server.log.4'
+    [IO.File]::WriteAllText($log4, '[' + (& $at 50) + "] all of it old`n")
+    $before = Get-Acl -LiteralPath $log3
+    Yes 'the numbered log starts with no rule for the task' (-not @($before.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -eq $task.Value }).Count)
+    $null = Grant-ThornswoodServiceFolder -Root $root -Sid $task.Value -Files '*.log', '*.log.*'
+    $granted = (Get-Acl -LiteralPath $log3).GetSecurityDescriptorSddlForm('Owner, Access')
+    $rolled = @(& node (Join-Path $repo 'scripts/vps/Server-Log.js') --log (Join-Path $root 'server.log') --roll 2>&1 | ForEach-Object { [string]$_ })
+    Yes ('the install''s roll cuts it to the line inside the 30 days (' + ($rolled -join ' / ') + ')') ($LASTEXITCODE -eq 0 -and [IO.File]::ReadAllText($log3) -eq ($young + "`n"))
+    Yes '  and deletes the one with nothing left' (-not (Test-Path -LiteralPath $log4))
+    Yes '  the cut log keeps its owner and every rule the grant gave it' ((Get-Acl -LiteralPath $log3).GetSecurityDescriptorSddlForm('Owner, Access') -eq $granted)
+    $out = @(& $ps -NoProfile -NonInteractive -File $reader -Root $root -Sid $task.Value 2>&1 | ForEach-Object { [string]$_ })
+    $g3 = @((($out -join "`n") -split '(?m)^  group ') | Where-Object { $_ -match '(?m)^    - server\.log\.3  ' })
+    Yes '  so the task may delete it once that line is past 30 days too' ($g3.Count -eq 1 -and $g3[0].Contains('the task may delete it: yes; write its attributes: yes; write to it: yes; read-only: no'))
 
     $out = @(& $ps -NoProfile -NonInteractive -File $reader -Root (Join-Path $tmp 'not-there') -Sid $task.Value 2>&1 | ForEach-Object { [string]$_ })
     Yes 'it stops, 1, when the folder is not there' ($LASTEXITCODE -eq 1 -and ($out -join "`n").Contains('STOP. There is no'))

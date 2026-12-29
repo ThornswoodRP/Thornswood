@@ -101,7 +101,15 @@ try {
   fs.writeFileSync(log + '.bak', allOld);
   fs.writeFileSync(log, stamp(now) + 'today\n');
 
+  const written = new Date(now - 3 * DAY);
+  fs.utimesSync(log + '.3', written, written);
+  const was = fs.statSync(log + '.3', { bigint: true });
+
   const said = W.sweep(log, now);
+  const is = fs.statSync(log + '.3', { bigint: true });
+  yes('a cut file is the same file, not a new one in its place, so its owner and rules stay (#6219)',
+    is.ino === was.ino && !fs.readdirSync(dir).some((n) => n.indexOf('.cut-') >= 0));
+  yes('  and still says when it was last written', Math.abs(Number(is.mtimeMs) - written.getTime()) < 2000);
   yes('a rolled file with every line past 30 days is deleted', !fs.existsSync(log + '.20260901000000000'));
   const cut = rd(log + '.3') || '';
   yes('a rolled file with old and new lines keeps only the new ones',
@@ -117,6 +125,25 @@ try {
   yes('the sweep says what it deleted and cut', said.length === 1 && /2 rolled logs deleted, 1 cut/.test(said[0]));
   yes('no address older than 30 days is left in any rolled log',
     W.rolledFiles(log).every((f) => (rd(f) || '').indexOf('203.0.113.9') < 0 && (rd(f) || '').indexOf('203.0.113.10') < 0));
+
+  // A cut that stops part way, once the old lines are blanked: no old line
+  // is left, no new one is lost, and the sweep says it could not finish.
+  const torn = path.join(tmp, 'torn');
+  fs.mkdirSync(torn);
+  const tornLog = path.join(torn, 'server.log');
+  fs.writeFileSync(tornLog + '.3', mixed);
+  const realWrite = fs.writeSync;
+  let calls = 0;
+  let tornSaid = [];
+  fs.writeSync = function () {
+    if (++calls === 2) throw Object.assign(new Error('EIO: a stand-in'), { code: 'EIO' });
+    return realWrite.apply(fs, arguments);
+  };
+  try { tornSaid = W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; }
+  const left = rd(tornLog + '.3') || '';
+  yes('a cut that stops part way leaves no old line and loses no new one',
+    left.indexOf('203.0.113.10') < 0 && left.indexOf('at old') < 0 && left.indexOf('203.0.113.11') >= 0 && left.indexOf('listening') >= 0);
+  yes('  and is said', tornSaid.some((l) => /could not take the lines/.test(l) && l.indexOf('EIO') >= 0));
 
   // A file the sweep cannot change is said, not passed over.
   if (process.platform === 'win32') {
