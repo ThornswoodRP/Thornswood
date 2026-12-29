@@ -110887,7 +110887,9 @@ module.exports = {
     var mineFull = !mine.friends[theirPid] && Object.keys(mine.friends).length >= SOCIAL.mostFriends;
     var theirsFull = !theirs.friends[myPid] && Object.keys(theirs.friends).length >= SOCIAL.mostFriends;
     if (mineFull) {
-      return { mine: 'Your friends list is full.', theirs: nameOfPerson(actorId) + '\'s friends list is full.' };
+      // Said to the asker, who learns the name only when they are friends
+      // (#7476), and this refusal makes them none (#10963).
+      return { mine: 'Your friends list is full.', theirs: nameInLine(otherActor, actorId, true) + '\'s friends list is full.' };
     }
     if (theirsFull) {
       return { mine: nameOfPerson(otherActor) + '\'s friends list is full.', theirs: 'Your friends list is full.' };
