@@ -274,7 +274,9 @@ Shadow Weave, Conjure Dread Shade and Shadow Legion.
 The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
 Familiar, Troll's Blood, Poison Strikes and Poison Nova.
 
-The Daedric Cults are not one of the sixteen factions yet. Patrick
+A Daedric cult [a party founded](factions.md#founding-one-from-a-party) has
+this list from the day staff approve it. The Daedric Cults themselves are not
+one of the sixteen factions yet. Patrick
 decided on 13 December that they come in the way any new faction does,
 through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,

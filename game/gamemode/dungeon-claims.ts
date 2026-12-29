@@ -32,6 +32,18 @@
   claims is held for the faction, as a faction's base is (property.ts, A
   FACTION'S BASE). Any other is the one property its holder claims of their own.
 
+  A FACTION A PARTY FOUNDED (founding.ts, #10471) counts by its kind: a bandit
+  gang where the rule says Bandits, a Daedric cult where it says Daedric Cults,
+  any of them where any faction may. Everybody counted is of the same one, and
+  it is held under that one's key ("book:" and its id). Patrick, 27 December
+  2026: a bandit camp nobody holds is theirs once it is cleared and claimed;
+  any other place, and any place somebody holds, is theirs once staff approve
+  the request their claim sends.
+
+  TAKING A HELD PLACE (TAKING, below) is how such a request comes about: they
+  stand in it with as many as its rule asks for and none of its holders, claim
+  it, and keep it for thirty minutes. The holders are told at once.
+
   A PLACE IS ONE CLAIM, whatever number of rooms it has: the register keys it
   by the first of its rooms, and property.ts reads every other room and every
   door of it as that one (wholeOf). A camp outdoors has no door, so it is
@@ -189,13 +201,15 @@
   }
 
   // ----------------------------------------------------- the rule in words --
-  function theFaction(name) { return /^the /i.test(name) ? name : 'the ' + name; }
+  // What a rule calls the factions that count by their kind.
+  const BY_KIND = { 'Bandits': 'one bandit gang', 'Daedric Cults': 'one Daedric cult' };
+  function theFaction(name) { return BY_KIND[name] || property().factionName(name); }
   function who(place) {
     const rule = place.rule, expert = rule.expert ? 'an ' + TRADES[rule.expert] : '';
     const whose = rule.factions === 'any' ? ' of one faction' : rule.factions ? ' of ' + rule.factions.map(theFaction).join(' or ') : '';
     if (rule.leader) { return 'a Leader' + whose; }
     if (rule.people) { return 'the leader of a party of ' + rule.people + ' or more' + whose + (expert ? ', one of them ' + expert + ',' : ''); }
-    return expert || (whose ? 'anybody' + whose : 'anybody');
+    return expert || (rule.factions && BY_KIND[rule.factions[0]] ? 'anybody in ' + BY_KIND[rule.factions[0]].replace('one ', 'a ') : 'anybody' + whose);
   }
   function times(n) { return n === 1 ? 'once' : n + ' times'; }
   function wait(ms) {
@@ -242,15 +256,29 @@
     const keys = trade === 'miner' ? ['miner'] : P.halvesOf(trade === 'mage' ? 'mage' : 'smith');
     return keys.some(function (key) { return ['expert', 'master'].indexOf(g.__thornswoodCharacter.rankOf(actorId, key)) >= 0; });
   }
+  /* Whether the place is held for a faction, or is the one property of whoever claims it. */
+  function forFaction(rule) { return !!rule.factions && ((rule.people || 1) > 1 || !!rule.leader); }
+  /* The faction of this person's that a party founded, where the rule counts it: { key, as, name }, or null. */
+  function foundedFor(rule, profileId) {
+    const theirs = rule.factions && g.__thornswoodBooks ? g.__thornswoodBooks.foundedOf(profileId) : null;
+    return theirs && (rule.factions === 'any' || rule.factions.indexOf(theirs.as) >= 0) ? theirs : null;
+  }
   /*
-    Whether this person may claim the place now: { why, faction }. why is ''
-    when they may, and faction the one it is held for, if any.
+    Whether this person may claim the place now: { why, faction, staff }. why
+    is '' when they may, faction the one it is held for, if any, and staff
+    whether staff approve it first.
   */
   function mayClaim(place, actorId, profileId) {
+    const shut = whyNot(place);
+    if (shut) { return { why: shut, faction: '', staff: false }; }
+    const may = mayStand(place, actorId, profileId), founded = foundedFor(place.rule, profileId);
+    may.staff = !may.why && !!founded && founded.key === may.faction && (place.rule.factions === 'any' || place.rule.factions.indexOf('Bandits') < 0);
+    return may;
+  }
+  /* The part of the rule about who stands there: { why, faction }. */
+  function mayStand(place, actorId, profileId) {
     const rule = place.rule, need = rule.people || 1, P = property();
     const refuse = function (why) { return { why: why, faction: '' }; };
-    const shut = whyNot(place);
-    if (shut) { return refuse(shut); }
     let here = standingBy(actorId, profileId), faction = '';
     if (need > 1) {
       const party = g.__thornswoodSocial.partyOf(profileId);
@@ -259,11 +287,12 @@
       }
     }
     if (rule.factions) {
-      const names = rule.factions === 'any' ? g.__thornswoodFactionsOf(profileId) : rule.factions;
+      const founded = foundedFor(rule, profileId);
+      const names = (rule.factions === 'any' ? g.__thornswoodFactionsOf(profileId) : rule.factions).concat(founded ? founded.key : []);
       const theirs = names.filter(function (f) { return P.factionMember(profileId, f) && (!rule.leader || P.leadsFaction(profileId, f)); });
       if (!theirs.length) {
         return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + ', and you are ' +
-          (rule.leader ? 'no Leader of theirs.' : rule.factions === 'any' ? 'of no faction.' : 'not one of them.'));
+          (rule.leader ? 'no Leader of theirs.' : rule.factions === 'any' ? 'of no faction.' : need > 1 ? 'not of one.' : 'in none.'));
       }
       const withThem = function (f) { return here.filter(function (p) { return P.factionMember(p.pid, f); }); };
       faction = theirs.sort(function (a, b) { return withThem(b).length - withThem(a).length; })[0];
@@ -271,14 +300,102 @@
     }
     if (here.length < need) {
       return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + '. ' +
-        (here.length === 1 ? 'Only you are' : here.length + ' of you are') + ' here' + (faction ? ' from ' + theFaction(faction) : '') + '.');
+        (here.length === 1 ? 'Only you are' : here.length + ' of you are') + ' here' + (faction ? ' from ' + P.factionName(faction, profileId) : '') + '.');
     }
     if (rule.expert && !here.some(function (p) { return isExpert(p.id, rule.expert); })) {
       return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + '. ' +
         (need > 1 ? 'None of you here is one.' : 'You are not one.'));
     }
-    return { why: '', faction: need > 1 || rule.leader ? faction : '' };
+    return { why: '', faction: forFaction(rule) ? faction : '' };
   }
+
+  // ------------------------------------------------------------- taking it --
+  /*
+    TAKING A PLACE SOMEBODY HOLDS (page cards, 27 December 2026). One row a
+    place, in memory only: a restart leaves nobody standing there. A place one
+    person claims alone is that person's own property, and nobody takes it.
+
+    It is over when fewer of them are in it, alive, than its rule asks for,
+    or when whoever held it does no more. While one of its holders is in it
+    alive the thirty minutes stand still. Once they are kept, the request goes
+    to staff, and the place is its holders' until staff say yes.
+  */
+  const TAKE_MS = 30 * 60000, TAKE_TICK_MS = 5000;
+  let taking = {};
+  function minutes(ms) { const n = Math.ceil(ms / 60000); return n + (n === 1 ? ' minute' : ' minutes'); }
+  /* In one of its rooms, or on its ground outdoors. */
+  function standsIn(place, id) {
+    const cell = mp.get(id, 'worldOrCellDesc');
+    return place.rooms.some(function (r) { return lower(r) === lower(cell); }) || onGround(place, cell, mp.get(id, 'pos'));
+  }
+  function isHolder(claim, pid) { return claim.by === pid || (!!claim.faction && property().factionMember(pid, claim.faction)); }
+  function inWorld() {
+    return mp.get(0, 'onlinePlayers').map(function (id) { return { id: id, pid: Number(mp.get(id, 'profileId')) }; }).filter(function (p) { return p.pid > 0; });
+  }
+  function tellAll(people, text) { people.forEach(function (p) { g.__thornswoodToProfile(p.pid, text); }); }
+  /* Whether a Claim here would begin to take the place from whoever holds it. */
+  function takeable(place, actorId, profileId) {
+    const claim = place && forFaction(place.rule) ? property().holderOf(place.key) : null, theirs = claim && foundedFor(place.rule, profileId);
+    return !!theirs && !isHolder(claim, profileId) && standsIn(place, actorId);
+  }
+  /* A Claim at a place somebody holds. What whoever pressed it is told, or '' when it is not theirs to take. */
+  function take(place, actorId, profileId) {
+    const claim = property().holderOf(place.key), theirs = foundedFor(place.rule, profileId);
+    if (!claim || !theirs || !forFaction(place.rule) || isHolder(claim, profileId)) { return ''; }
+    const need = place.rule.people || 1;
+    if (g.__thornswoodBooks.placeAsked(theirs.key, place.key)) { return 'Your request for ' + place.name + ' is with staff.'; }
+    if (taking[place.slug]) {
+      return taking[place.slug].faction === theirs.key ? 'You are taking ' + place.name + '. ' + minutes(TAKE_MS - taking[place.slug].kept) + ' left.'
+        : 'Somebody else is taking ' + place.name + '.';
+    }
+    if (!standsIn(place, actorId)) { return place.name + ' is held by ' + property().factionHolder(claim, profileId) + '. Stand in it with ' + need + ' of you and none of them to take it.'; }
+    const may = mayStand(place, actorId, profileId), all = inWorld();
+    if (may.why) { return may.why; }
+    const holders = all.filter(function (p) { return isHolder(claim, p.pid); });
+    if (holders.some(function (p) { return !read(p.id, 'isDead') && standsIn(place, p.id); })) { return 'Its holders are in ' + place.name + '.'; }
+    taking[place.slug] = { pid: profileId, faction: theirs.key, of: theirs.of, at: claim.at, kept: 0, last: Date.now(), shared: false, met: holders.length };
+    tellAll(holders, 'Somebody is taking ' + place.name + ' from you. If they keep it for ' + minutes(TAKE_MS) + ', they ask staff for it.');
+    tellAll(all.filter(function (p) { return p.pid !== profileId && property().factionMember(p.pid, theirs.key) && standsIn(place, p.id); }),
+      'You are taking ' + place.name + '. Keep ' + need + ' of you in it, and its holders out, for ' + minutes(TAKE_MS) + '.');
+    clog(theirs.name, 'began to take', place.name, 'from', claim.name, '(profile ' + claim.by + ')');
+    return 'You are taking ' + place.name + '. Keep ' + need + ' of you in it, and its holders out, for ' + minutes(TAKE_MS) + '. Then it goes to staff.';
+  }
+  function tickTaking(now) {
+    PLACES.forEach(function (place) {
+      const row = taking[place.slug];
+      if (!row) { return; }
+      const claim = property().holderOf(place.key), all = inWorld(), need = place.rule.people || 1;
+      const theirs = all.filter(function (p) { return property().factionMember(p.pid, row.faction); });
+      const holders = claim ? all.filter(function (p) { return isHolder(claim, p.pid); }) : [];
+      const here = function (p) { return !read(p.id, 'isDead') && standsIn(place, p.id); };
+      const over = function (why, toHolders) {
+        delete taking[place.slug];
+        tellAll(theirs, why);
+        tellAll(holders, toHolders);
+        clog('taking', place.name, 'is over:', why);
+      };
+      if (!claim || claim.at !== row.at) { over('Whoever held ' + place.name + ' does not any more, so there is nobody to take it from.', ''); return; }
+      if (theirs.filter(here).length < need) {
+        over('Fewer than ' + need + ' of you are in ' + place.name + ', so you are not taking it any more.', 'Nobody is taking ' + place.name + ' from you any more.');
+        return;
+      }
+      const shared = holders.some(here);
+      if (!shared && !row.shared) { row.kept += now - row.last; }
+      if (shared !== row.shared) {
+        tellAll(theirs, shared ? 'One of its holders is in ' + place.name + '. ' + minutes(TAKE_MS - row.kept) + ' left once they are out.'
+          : 'Its holders are out of ' + place.name + '. ' + minutes(TAKE_MS - row.kept) + ' left.');
+      }
+      row.shared = shared;
+      row.last = now;
+      row.met = Math.max(row.met, holders.length);
+      if (row.kept < TAKE_MS) { return; }
+      const said = g.__thornswoodBooks.askPlace(row.faction, row.pid, place, claim.at,
+        'They kept it for 30 minutes. ' + (row.met ? row.met + ' of its holders ' + (row.met === 1 ? 'was' : 'were') + ' in the world.' : 'None of its holders was in the world.'));
+      over('You kept ' + place.name + ' for 30 minutes. ' + said, place.name + ' was kept from you for 30 minutes, and staff are asked for it. It is yours until they answer.');
+    });
+  }
+  if (g.__thornswoodTakingTimer) { clearInterval(g.__thornswoodTakingTimer); }
+  g.__thornswoodTakingTimer = setInterval(function () { tickTaking(Date.now()); }, TAKE_TICK_MS);
 
   // ------------------------------------------------------- while it is held --
   function held(place) { return !place.rule.chest && !!property().holderOf(place.key); }
@@ -336,7 +453,7 @@
 
   g.__thornswoodDungeonClaims = {
     PLACES: PLACES, placeOf: placeOf, wholeOf: wholeOf, isCamp: isCamp, groundAt: groundAt,
-    whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, claimed: claimed, ended: ended, settle: settle,
+    whyNot: whyNot, doorLine: doorLine, mayClaim: mayClaim, take: take, takeable: takeable, claimed: claimed, ended: ended, settle: settle,
     heldRoom: heldRoom, onDeath: onDeath, state: function () { return state; }
   };
 })();

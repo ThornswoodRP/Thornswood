@@ -62,7 +62,7 @@ Only the leader can do these three, with the buttons on the Party page:
 | Button | What it does |
 | --- | --- |
 | Remove, beside a name | That person leaves. If two or more remain, the party stays. |
-| Make leader, beside a name | That person becomes the leader. They have to be in the party. |
+| Make Leader, beside a name | That person becomes the leader. They have to be in the party. |
 | Disband | The party ends for everyone in it. |
 
 Remove, Leave and Disband ask for a second press. If the party changes
@@ -81,7 +81,7 @@ The dot has the same two colours. Somebody in another place is
 inside have their own coordinates. Settings hides the strip and
 the dots (`PartyStrip = 0` in Thornswood.ini).
 
-Map markers and Compass markers on the Party page turn each off, for
+Map Markers and Compass Markers on the Party page turn each off, for
 you alone.
 
 Hiding their name, on [Voice](voice.md), hides the green name. The

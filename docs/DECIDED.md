@@ -1962,6 +1962,17 @@ issue where the card did.
 - **A Thane is an honour only, and a Jarl may name several. A Housecarl and a
   Court wizard are of the Court.** 21 Dec 2026,
   [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **Five or more of a party found a faction of their own in the game: a bandit
+  gang, a Daedric cult or another kind. They agree standing together, a
+  Gamemaster, a Loremaster or the Council approves it, and it costs nothing.
+  It has no Discord role, and it ends after 30 days with nobody of it in the
+  world.** The kind is how the game knows a bandit. (q-10471-fac-01 to 15)
+  27 Dec 2026, [#10471](https://github.com/ThornswoodRP/Thornswood/issues/10471).
+- **A bandit camp nobody holds is a founded gang's once they cleared it. A
+  fort, and a place somebody else holds, needs staff's yes. A held place is
+  taken by standing in it without its holders for 30 minutes, and they are
+  told at once.** (q-10471-fac-11, 16 and 17) 27 Dec 2026,
+  [#10471](https://github.com/ThornswoodRP/Thornswood/issues/10471).
 - **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
   set time instead of a ban. The time runs on the real clock, like /ban;
   dying and /stuck leave them there, staff can end it early, and then they go

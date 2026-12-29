@@ -32,6 +32,9 @@
                           what the provider adds to the view; off is whose words
                           this person turned off
       command(verb, key, args, who)   its own lines; undefined when not its
+      beside(pid, actorId)            more of the view that is no one group's
+      ask(verb, args, who)            a line about no group yet; undefined when
+                                      not its (founding.ts)
     })
 
   THE COFFER IS THE GOLD IN ONE CHEST. Nothing here counts it: the balance is
@@ -505,6 +508,7 @@ function thornswoodOffice(env) {
       p.keys(pid, actorId).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, false)); });
       if (p.staffKeys) { p.staffKeys(pid).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, true)); }); }
       if (p.may) { Object.assign(out.can, p.may(pid)); }
+      if (p.beside) { Object.assign(out, p.beside(pid, actorId)); }
     }
     return out;
   }
@@ -525,6 +529,8 @@ function thornswoodOffice(env) {
     var verb = args[0], key = args[1], rest = args.slice(2);
     if (verb === 'view') { env.show(actorId, true); return ''; }
     if (error) { return error; }
+    var asked = providers.book && providers.book.ask ? providers.book.ask(verb, args.slice(1), { actorId: actorId, pid: pid }) : undefined;
+    if (asked !== undefined) { env.show(actorId, true); return asked; }
     if (verb === 'found') {
       var made = providers.book ? providers.book.found({ actorId: actorId, pid: pid }, String(args[1]), args[2]) : 'Groups are not running on this server.';
       env.show(actorId, true);
