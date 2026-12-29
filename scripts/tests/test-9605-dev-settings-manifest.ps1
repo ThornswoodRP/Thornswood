@@ -37,12 +37,14 @@ function New-Probe([hashtable]$options) {
     if ($LASTEXITCODE -ne 0) { throw "Manifest writer exited $LASTEXITCODE" }
     Get-Content -LiteralPath (Join-Path $outDir 'files/manifest.json') -Raw | ConvertFrom-Json
 }
-function Assert-Refused([string]$what, [hashtable]$options) {
+function Assert-Refused([string]$what, [hashtable]$options, [string]$expectedFile = 'dev-settings.json') {
     $why = ''
     try { $null = New-Probe $options } catch { $why = $_.Exception.Message }
-    Assert-Record $what ($why -match 'settings\.json' -and $why -notmatch 'PRIVATE' -and
+    # The refusal calls server-settings.json private. Check for the actual
+    # fixture key and value so that ordinary wording cannot match either.
+    Assert-Record $what ($why.Contains($expectedFile) -and $why -notmatch 'TW9605-HIDDEN-(KEY|VALUE)' -and
         -not (Test-Path -LiteralPath (Join-Path $outDir 'assets/manifest.json')) -and
-        -not @(Get-ChildItem -LiteralPath $outDir -Recurse -File -Filter '*settings.json').Count)
+        -not @(Get-ChildItem -LiteralPath $outDir -Recurse -File | Where-Object { $_.Name -like '*settings.json' }).Count)
 }
 
 try {
@@ -67,8 +69,8 @@ try {
 
     foreach ($case in @(
         @('another schema', '"schema":1', '"schema":2'),
-        @('unknown fields', '}', ',"PRIVATE":"PRIVATE"}'),
-        @('malformed input', '}', ',"PRIVATE":PRIVATE}'),
+        @('unknown fields', '}', ',"TW9605-HIDDEN-KEY":"TW9605-HIDDEN-VALUE"}'),
+        @('malformed input', '}', ',"TW9605-HIDDEN-KEY":TW9605-HIDDEN-VALUE}'),
         @('missing fields', '"npcEnabled":false,', ''),
         @('case aliases', '"npcEnabled"', '"NpcEnabled"'),
         @('repeated fields', '"schema":1', '"schema":1,"schema":1'),
@@ -87,21 +89,25 @@ try {
 
     [IO.File]::WriteAllText($record, $sample)
     $private = Join-Path $scratch 'server-settings.json'
-    [IO.File]::WriteAllText($private, '{"PRIVATE":"PRIVATE"}')
+    [IO.File]::WriteAllText($private, '{"TW9605-HIDDEN-KEY":"TW9605-HIDDEN-VALUE"}')
+    $privateOptions = $argsForBuild.Clone()
+    $privateOptions.Files = @($gm, $private)
+    Assert-Refused 'refuse the private server settings file' $privateOptions 'server-settings.json'
     $aliasDir = [IO.Directory]::CreateDirectory((Join-Path $scratch 'alias'))
     $alias = Join-Path $aliasDir.FullName 'DEV-SETTINGS.JSON'
     [IO.File]::WriteAllText($alias, $sample)
-    foreach ($change in @(
-        @{ Files = @($gm, $private) },
-        @{ Files = @($gm, $alias) },
-        @{ Files = @($gm); BotFiles = @($record) },
-        @{ Files = @($gm); Add = @("main=$record") },
-        @{ Part = 'agent'; Tag = 'agent-v1.0.1'; Version = '1.0.1' },
-        @{ HotfixOf = 'build-1.3.122'; HotfixFixes = @(('b' * 40)) }
-    )) {
+    $misplaced = [ordered]@{
+        'a filename alias' = @{ Files = @($gm, $alias) }
+        'the bot part' = @{ Files = @($gm); BotFiles = @($record) }
+        'the held Main package' = @{ Files = @($gm); Add = @("main=$record") }
+        'the agent release' = @{ Part = 'agent'; Tag = 'agent-v1.0.1'; Version = '1.0.1' }
+        'a hotfix' = @{ HotfixOf = 'build-1.3.122'; HotfixFixes = @(('b' * 40)) }
+    }
+    foreach ($caseName in $misplaced.Keys) {
+        $change = $misplaced[$caseName]
         $options = $argsForBuild.Clone()
         foreach ($key in $change.Keys) { $options[$key] = $change[$key] }
-        Assert-Refused ("refuse misplaced settings for " + ($change.Keys -join ', ')) $options
+        Assert-Refused "refuse Dev settings in $caseName" $options
     }
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force
