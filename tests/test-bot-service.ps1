@@ -400,7 +400,11 @@ function Log([string]$root) { return (ReadShared (Join-Path $root 'data\bot.log'
 # number alone may be another harness's process by now (#8140).
 function Alive([string]$pidFile) {
     if (-not (Test-Path -LiteralPath $pidFile)) { return $false }
-    $id = [int]((Get-Content -LiteralPath $pidFile -Raw).Trim())
+    # Python makes the file first and writes the number into it when it closes
+    # it, so a file with no number in it names nobody yet.
+    $said = [string](Get-Content -LiteralPath $pidFile -Raw)
+    if ($said -notmatch '^\s*\d+\s*$') { return $false }
+    $id = [int]$said.Trim()
     $q = Get-Process -Id $id -EA SilentlyContinue
     if (-not $q) { return $false }
     try {

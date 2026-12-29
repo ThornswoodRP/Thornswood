@@ -4,6 +4,7 @@
 // table that declares it (test-2553-salvaged-gone, test-merchant-content).
 // Each had its own, and each missed the next kind of thing a place may name
 // (#10086). test-8100-tier-copies.py holds OUTSIDE to the copier's own list.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -15,6 +16,15 @@ const INITIALLY_DISABLED = 0x800;
 // XLOC: level 255, no key.
 const SHUT = Buffer.from([255].concat(new Array(19).fill(0)));
 
+// How many ids a room of our own may use (own_rooms.py, STEP).
+const OWN_ROOM_IDS = 0x4000;
+
+// The id scripts/mods/content_ids.py works out from a name (from_name). No
+// thing given to a dungeon is in its hand picked list.
+const FIRST = 0x600000, LAST = 0xDAFFFF;
+const ownId = name => 0x05000000 + FIRST +
+  Number(crypto.createHash('sha256').update(name).digest().readBigUInt64BE(0) % BigInt(LAST - FIRST + 1));
+
 // toId turns a "hex:plugin" descriptor into the plugin's own form id. A record
 // is {fid, flags, groups: [[label, type]]}.
 function placements(root, toId) {
@@ -22,10 +32,11 @@ function placements(root, toId) {
   // An end chest Skyrim stands outdoors (endChest), with the lock its place's
   // lowest tier has: written over where it stands (THE END CHEST OUTDOORS).
   const ends = new Map();
-  const sets = { out, shut, open };
+  const sets = { out, shut, open }, lowest = new Map();
   const table = JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-tiers.json'), 'utf8'));
   for (const place of table.places) {
-    if (place.endChest) { ends.set(toId(place.endChest.ref), table.enemies.endChestLock[String(place.tiers[0])]); }
+    lowest.set(place.name, place.tiers[0]);
+    if (place.endChest) { ends.set(toId(place.endChest.ref), { ...table.enemies.endChestLock, ...place.endChestLock }[String(place.tiers[0])]); }
     for (const c of place.cells || []) { rooms.add(toId(c)); }
     for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); } }
     for (const key of Object.keys(OUTSIDE)) { for (const d of Object.keys(place[key] || {})) { sets[OUTSIDE[key]].add(toId(d)); } }
@@ -33,16 +44,29 @@ function placements(root, toId) {
     // where it stands, outside the rooms (A WAY BACK INTO A TIER).
     for (const [d, way] of Object.entries(place.waysOut || {})) { if (way && way.tier) { back.add(toId(d)); } }
   }
+  // What a place is given that Skyrim never placed there (dungeon-added.json,
+  // #10368): in its lowest tier it stands in the place's own rooms.
+  const added = new Map();
+  const given = JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-added.json'), 'utf8')).places;
+  for (const [name, place] of Object.entries(given)) {
+    for (const r of place.things) { if (r.tiers.includes(lowest.get(name))) { added.set(ownId('dungeon ' + r.key + ' tier ' + lowest.get(name)), new Set([toId(r.room)])); } }
+  }
+  // The rooms of Thornswood's own (own_rooms.py, #10494): what stands in one
+  // keeps to that room's range of ids, and each way into one stands in the
+  // cell or worldspace it names.
+  const own = JSON.parse(fs.readFileSync(path.join(root, 'game/data/own-rooms.json'), 'utf8'));
+  const ownRooms = own.rooms.map(r => ({ cell: new Set([toId(r.cell)]), from: toId(r.cell), to: toId(r.cell) + OWN_ROOM_IDS }));
+  for (const way of own.ways) { added.set(toId(way.ref), new Set([toId(way.cell || way.world)])); }
   // A room is a cell, or a worldspace (A WORLDSPACE ROOM) whose children group
   // holds every cell of it.
   const inCell = (r, cells) => r.groups.some(g => (g[1] === 1 || g[1] === 8 || g[1] === 9) && cells.has(g[0]));
   const mastersOwn = r => (r.fid >>> 24) < 5;
   return {
-    rooms, copies, out, shut, open, ends, back, inCell,
-    // A thing in a copied room, a thing of Skyrim's written over in a place's
-    // own rooms (its lowest tier), one outside that a place names, its end
-    // chest outdoors, or a way back into a tier.
-    declares: r => inCell(r, copies) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) || ends.has(r.fid) ||
+    rooms, copies, out, shut, open, ends, back, added, inCell,
+    // A thing in a copied room or one of our own, a thing a place is given or a way into a room of our own, a thing of Skyrim's written over in a place's
+    // own rooms (its lowest tier), one outside that a place names, its end chest
+    // outdoors, or a way back into a tier.
+    declares: r => inCell(r, copies) || ownRooms.some(o => r.fid > o.from && r.fid < o.to && inCell(r, o.cell)) || (added.has(r.fid) && inCell(r, added.get(r.fid))) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) || ends.has(r.fid) ||
       (mastersOwn(r) && (back.has(r.fid) || inCell(r, rooms))),
     // The things outside that are not as the table says: missing, not the
     // masters' record, not switched off, without the lock, opened and still

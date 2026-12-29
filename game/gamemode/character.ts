@@ -726,9 +726,13 @@
   }
 
   /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
-  function collegeView(s) {
+  function collegeView(actorId, s) {
     var co = g.__thornswoodCollege;
-    return (co && co.view) ? co.view(s) : null;
+    var v = (co && co.view) ? co.view(s) : null;
+    // The lessons they may see, and could open where they stand (#10543).
+    var lessons = g.__thornswoodLessons;
+    if (v && actorId && lessons) { v.lessons = lessons.viewFor(actorId, s); }
+    return v;
   }
 
   /*
@@ -944,7 +948,7 @@
       spellPoints: P.spellPoints(s),
       spellFrom: s.spellFrom || {},
       // The College page: absent for somebody magic is not open to.
-      college: collegeView(s),
+      college: collegeView(actorId, s),
       // Rank and progress per key. See workView.
       work: workView(s),
       home: s.home || null,
@@ -2650,24 +2654,18 @@
       */
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
-        var hid = false;
         var firstAction = String(parts[2] || '').toLowerCase();
         try {
-          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
-          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+          if (FSH && firstAction === 'hide' && FSH.hide) FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) FSH.show(actorId);
         }
-        catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
+        catch (eHide) { clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
-        var pushed = false;
-        try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
-        catch (e) { pushed = false; }
-        toProfile(profileId, pushed
-          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
-          : 'Closed. Press Escape to open it again.');
+        try { if (chargen && chargen.remindLater) { chargen.remindLater(actorId); } }
+        catch (e) { clog('could not put creation off:', e); }
         return true;
       }
       /*
@@ -2691,6 +2689,19 @@
         if (s.note) { s.note = null; writeState(actorId, s, true); }
         toProfile(profileId, used.line);
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
+        return true;
+      }
+      /*
+        Teach a spell (#10541), and the lessons of a master (#10543): each
+        answers with its own line and writes what it changes itself.
+      */
+      if (what === 'teach' || what === 'lesson') {
+        var MAG = what === 'teach' ? g.__thornswoodMagicForOthers : g.__thornswoodLessons;
+        var answered = MAG ? MAG.pick(actorId, parts.slice(2)) : { ok: false, why: 'the College is not running on this server right now' };
+        var after = stateOf(actorId);
+        after.note = answered.ok ? null : { text: answered.why, at: Date.now(), about: what };
+        writeState(actorId, after, true);
+        toProfile(profileId, answered.ok ? answered.line : 'No: ' + answered.why + '.');
         return true;
       }
       if (what === 'changeclass' || what === 'changeprofession') {
@@ -2993,7 +3004,6 @@
 
     if (spellPicked) {
       grantSpell(actorId, spellPicked, true);
-      toProfile(profileId, 'You learn ' + spellPicked + '.');
       // The hours a spell is worth in its school can be the ones that reach
       // a threshold, and a rank reached is something a person is told.
       var climbed = raiseLines(actorId, r);
@@ -3011,10 +3021,6 @@
       } catch (eStaff) {
         clog('could not put staff spell', staffPicked.desc, 'on', actorId.toString(16), eStaff);
       }
-      var left = P.staffPoints(st);
-      toProfile(profileId, 'You unlock ' + staffPicked.name + ' for staves, and you can bind it into a staff ' +
-                'at a staff enchanter now. ' + (left ? left + ' staff spell point' + (left === 1 ? '' : 's') + ' left.'
-                                                      : 'No staff spell points left; more come with every Bladebinder rank.'));
     }
 
     // The home is the one pick that ends creation. Class and profession may

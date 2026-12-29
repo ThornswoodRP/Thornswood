@@ -597,8 +597,13 @@ try {
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const file = path.join(__dirname, 'test-nowhere.js');\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-said.js'), "// the gamemode-tables folder is the build's; this reads none of it\nconst t = 'gamemode-tables';\n");
+    // test-4233-tests-cannot-pass-blind.ps1: runs another PowerShell harness (#9569).
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-tables.ps1'), "$generated = Join-Path $Repo 'game\\gamemode-tables'\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs.ps1'), "$other = Join-Path $PSScriptRoot 'test-tables.ps1'\n& $Shell -File $other\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs-js.ps1'), "node (Join-Path $PSScriptRoot 'test-page.js')\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-product.ps1'), "$gm = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\\game\\gm.js'))\n");
     const name = (n) => rel + '/tests/' + n;
-    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js'].map(name);
+    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js', 'test-runs.ps1', 'test-runs-js.ps1', 'test-product.ps1'].map(name);
     for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
     const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
     const why = (n) => s10.why[name(n)] || 'not held', held = (n) => s10.run.indexOf(name(n)) >= 0;
@@ -608,6 +613,11 @@ try {
         held('test-intent.js') && new RegExp('names game/gamemode-tables through ' + rel + '/tests/test-page\\.js').test(why('test-intent.js')));
     yes('  and one that runs another\'s fixture from its path parts (' + why('test-vm.js') + ')',
         held('test-vm.js') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-vm.js')));
+    yes('  and a PowerShell one that runs another that names them (' + why('test-runs.ps1') + ')',
+        held('test-runs.ps1') && new RegExp('through ' + rel + '/tests/test-tables\\.ps1').test(why('test-runs.ps1')));
+    yes('  or runs a JavaScript one that does (' + why('test-runs-js.ps1') + ')',
+        held('test-runs-js.ps1') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-runs-js.ps1')));
+    yes('  a PowerShell one that reads product code as text is not (' + why('test-product.ps1') + ')', !held('test-product.ps1'));
     yes('  one that reads product code as text is not, though that code names the tables (' + why('test-text.js') + ')', !held('test-text.js'));
     yes('  nor one that reads only a data file by path (' + why('test-rows.js') + ')', !held('test-rows.js'));
     yes('  nor one whose named code file is not there', !held('test-missing.js'));

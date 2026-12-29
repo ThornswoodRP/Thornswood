@@ -67,10 +67,14 @@ yes('and the server lists the bucket as the well activator', /wellActivators: \[
 const water = recs.find(function (r) { return r.tag === 'ACTI' && r.fid === 0x5018031; });
 yes('the plugin has the water bucket activator, saying Draw Water', !!water &&
   String(water.subs.EDID).indexOf('ThornswoodActivatorWaterBucket') === 0 && String(water.subs.RNAM).indexOf('Draw Water') === 0);
-const banks = Object.keys(sites.sites).filter(function (k) { return sites.sites[k].kind === 'river'; }).map(function (k) { return sites.sites[k]; });
+const benches = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'woodworking-benches.json'), 'utf8')).benches;
+const expectedBanks = Object.keys(benches).map((town) => 'river-' + town).sort();
+const bankNames = Object.keys(sites.sites).filter((k) => sites.sites[k].kind === 'river');
+const banks = bankNames.map((k) => sites.sites[k]);
 const bankLeft = Object.keys(sites.skipped).filter(function (k) { return sites.skipped[k].kind === 'river'; });
-yes('one site for each of the nine towns with a forge, placed or left out (' + banks.length + ' + ' + bankLeft.length + ')',
-  banks.length > 0 && banks.length + bankLeft.length === 9);
+yes('one site per active bench town, measured from its own forge or skipped (' + banks.length + ' + ' + bankLeft.length + ')',
+  banks.length > 0 && JSON.stringify(bankNames.concat(bankLeft).sort()) === JSON.stringify(expectedBanks) &&
+  bankNames.every((k) => sites.sites[k].point === benches[k.slice('river-'.length)].forge));
 const onBank = recs.filter(function (r) { return r.tag === 'REFR' && r.subs.NAME && r.subs.NAME.readUInt32LE(0) === 0x5018031; });
 yes('the plugin places one water bucket for each row (' + onBank.length + ')', onBank.length === banks.length &&
   banks.every(function (r) { return onBank.some(function (p) { return p.fid === ((5 << 24) | parseInt(r.ref, 16)); }); }));

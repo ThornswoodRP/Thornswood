@@ -57,7 +57,38 @@ const OUTSIDE = {
   '15e11:Skyrim.esm': [-31200, -49163], '715a9:Skyrim.esm': [30848, 61832], '52625:Skyrim.esm': [29417, 59802],
   '525f7:Skyrim.esm': [28027, 59563], '525e9:Skyrim.esm': [28654, 63445], '525e5:Skyrim.esm': [27013, 63004],
   '52479:Skyrim.esm': [29370, 63938], '15dd3:Skyrim.esm': [27664, 60701], '44740:Skyrim.esm': [43545, 70943],
-  '15dd5:Skyrim.esm': [43985, 70770]
+  '15dd5:Skyrim.esm': [43985, 70770],
+  // White River Watch, Bloated Man's Grotto and the hold lists (#9578, #9579, #9582 to #9585).
+  '71aa3:Skyrim.esm': [62496, 8816], // Fellglow Keep
+  'b6048:Skyrim.esm': [81511, -1211], // Darkshade
+  'a312f:Skyrim.esm': [15423, 20639], // Halted Stream Camp
+  '60777:Skyrim.esm': [77240, 24822], // Irkngthand
+  '56c25:Skyrim.esm': [-1712, 118925], // Wreck of the Brinehammer
+  '7a1b4:Skyrim.esm': [-72207, -69203], // Knifepoint Ridge
+  '16eb1:Skyrim.esm': [476, -110576], // Bloodlet Throne
+  '485a6:Skyrim.esm': [20961, -70037], // North Skybound Watch
+  '1bb3a:Skyrim.esm': [-37241, -37801], // Bloated Man's Grotto
+  '5fc0e:Skyrim.esm': [2466, -91989], // Bonechill Passage
+  '42477:Skyrim.esm': [-45041, 1474], // Swindler's Den
+  '1951a:Skyrim.esm': [31558, 113673], // Dawnstar Sanctuary
+  '2e762:Skyrim.esm': [-4037, 64619], // Rockwallow Mine
+  '1d437:Skyrim.esm': [-12494, 47249], // Lost Valkygg
+  '240ec:Skyrim.esm': [-826, 51502], // Shrine of Mehrunes Dagon
+  '15d6b:Skyrim.esm': [31731, -106978], // Southfringe Sanctum
+  '15d7b:Skyrim.esm': [-22755, 87923], // Ustengrav
+  '15dbb:Skyrim.esm': [47039, 60429], // Duskglow Crevice
+  '15df1:Skyrim.esm': [15389, -91253], // Greywater Grotto
+  '15dfd:Skyrim.esm': [-43672, -95614], // Halldir's Cairn
+  '15e03:Skyrim.esm': [-18802, 105830], // High Gate Ruins
+  '15e05:Skyrim.esm': [9806, 31726], // Volunruud
+  '15e4d:Skyrim.esm': [-56343, -48828], // Moss Mother Cavern
+  '15e71:Skyrim.esm': [-45209, 27191], // Rannveig's Fast
+  '15e9a:Skyrim.esm': [58994, 43947], // Shrouded Grove
+  '15ea0:Skyrim.esm': [2891, 14774], // Silent Moons Camp
+  '15ed2:Skyrim.esm': [42654, -14295], // White River Watch
+  '15edc:Skyrim.esm': [57668, 116020], // Yngvild
+  '48d7:Dawnguard.esm': [-12724, -96503], // Ancestor Glade
+  '2801:Dawnguard.esm': [-101868, 4775], // Moldering Ruins
 };
 
 function world(hidden) {
@@ -137,7 +168,7 @@ if (block) {
     return Object.keys(told).length > 1;
   })());
   yes('R6 a reference that is no guild trader tells nothing', R.rumour('1:Skyrim.esm', 0) === '');
-  yes('R7 a tier 5 place says it offers tier 5 only', /tier 5 only\.$/.test(R.rumour(refIn('Winterhold'), 0)));
+  yes('R7 a tier 5 place says it offers tier 5 only', /tier 5 only\.$/.test(R.rumour(refIn('Winterhold'), DAY))); // Snow Veil Sanctum's turn
 
   const first = R.clue('1382e:Skyrim.esm', 1);
   yes('C1 the chest that counts a tier 1 run holds a clue naming the nearest place that goes to tier 3 or deeper',

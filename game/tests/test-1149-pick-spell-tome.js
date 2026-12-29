@@ -209,7 +209,7 @@ yes('B  and the Sparks tome teaches it', read(SMITH, 't-sparks:Skyrim.esm') === 
     Object.keys(x).forEach(function (k) { s[k] = x[k]; });
   });
   const got = pick(MAGE, 'spell Flames');
-  yes('C  and through the panel\'s line: You learn Flames (' + got + ')', /You learn Flames\./.test(got) &&
+  yes('C  and through the panel\'s line, which the chat does not repeat (' + got + ')', got === '' &&
       book(MAGE).indexOf('Flames') !== -1 && (learned[actorDesc(MAGE)] || []).indexOf('12fcd:Skyrim.esm') !== -1);
 }
 
