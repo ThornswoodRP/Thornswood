@@ -131,8 +131,9 @@ w.moveTo(CORVIN, AT_CAMP.cell, at(1));
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' bandage');
 h0 = hp(BRENNA);
 w.run(5000);
+// Brenna and Corvin have not met, so each reads the other as a stranger (#10881).
 yes('B3 beside her, his bandage stops the bleeding and comes out of his pack (' + answer + ', ' + last(BRENNA) + ', ' + h0 + ' -> ' + hp(BRENNA) + ')',
-  answer === 'You bandage Brenna\'s cut. The bleeding stops.' && last(BRENNA) === 'Corvin bandages your cut. The bleeding stops.' &&
+  answer === 'You bandage Stranger\'s cut. The bleeding stops.' && last(BRENNA) === 'Stranger bandages your cut. The bleeding stops.' &&
   hp(BRENNA) === h0 && w.count(CORVIN, w.idOf(BANDAGE)) === 1);
 
 // ------------------------------------------------------------ C. fever --
@@ -166,11 +167,11 @@ answer = last(BRENNA);
 yes('D1 a power attack with a mace breaks a limb (' + answer + ')',
   answer === 'Your arm is broken.' && wounds(BRENNA, 'break').length === 1 && wounds(BRENNA, 'break')[0].limb === 'arm');
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' splint');
-yes('D2 Corvin splints it (' + answer + ')', /^You splint Brenna's/.test(answer) && wounds(BRENNA, 'break')[0].splint === true && w.count(CORVIN, w.idOf(SPLINT)) === 0);
+yes('D2 Corvin splints it (' + answer + ')', /^You splint Stranger's/.test(answer) && wounds(BRENNA, 'break')[0].splint === true && w.count(CORVIN, w.idOf(SPLINT)) === 0);
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' set');
 yes('D3 he cannot set it (' + answer + ')', answer === 'Only a physicker sets a bone, or a shrine in a temple.' && !wounds(BRENNA, 'break')[0].set);
 answer = say(DAGNY, '/treat ' + hex(BRENNA) + ' set');
-yes('D4 Dagny the physicker sets it (' + answer + ')', /^You set the broken arm for Brenna\. A set break heals in 3 days\.$/.test(answer) && wounds(BRENNA, 'break')[0].set > 0);
+yes('D4 Dagny the physicker sets it (' + answer + ')', /^You set the broken arm for Stranger\. A set break heals in 3 days\.$/.test(answer) && wounds(BRENNA, 'break')[0].set > 0);
 
 // ------------------------------------------------------------- E. a bite --
 w.hit(BRENNA, WOLF, 0, { damage: 8 });

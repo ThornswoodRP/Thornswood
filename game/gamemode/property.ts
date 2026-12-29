@@ -13362,7 +13362,64 @@
     return { counts: c, saved: saved };
   }
 
+  /*
+    A STAFF RENAME REACHES WHAT THEY HOLD NOW (#10894). A claim, a storage
+    claim, an office, a bed they may sleep in, rent they still owe and the
+    tax a hold counts against them each copied the holder's name when it
+    was made, and /rename wrote only the appearance, so a door went on
+    saying "held by" the old name. staff-rename.ts asks every part that
+    keeps such a copy, after the appearance is written, and this is this
+    block's part: the rows naming this profile as their holder now carry
+    the new name. What was written at the time keeps the name it was
+    written under: a notice board post, a letter, the drop box and its
+    record.
+  */
+  function renamed(pid, name) {
+    var p = Number(pid) || 0, n = String(name || '');
+    var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+    var c = { claims: 0, storage: 0, offices: 0, guests: 0, owing: 0, taxes: 0 };
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var reg = false, lawChanged = false, beds = false;
+    for (var b in claims) {
+      if (has(claims, b) && Number(claims[b].by) === p && claims[b].name !== n) { claims[b].name = n; c.claims++; reg = true; }
+    }
+    for (var sd in storage) {
+      if (has(storage, sd) && Number(storage[sd].by) === p && storage[sd].name !== n) { storage[sd].name = n; c.storage++; reg = true; }
+    }
+    for (var ab in arrears) {
+      if (!has(arrears, ab)) { continue; }
+      arrears[ab].forEach(function (x) { if (Number(x.by) === p && x.name !== n) { x.name = n; c.owing++; reg = true; } });
+    }
+    for (var ch in courtBook.holds) {
+      var owed = courtBook.holds[ch].owed;
+      if (has(owed, String(p)) && owed[p].name !== n) { owed[p].name = n; c.taxes++; reg = true; }
+    }
+    var office = n.slice(0, 60);
+    for (var key in law.held) {
+      if (!has(law.held, key)) { continue; }
+      var accts = law.held[key];
+      for (var acct in accts) {
+        if (has(accts, acct) && accts[acct] && Number(accts[acct].pid) === p && accts[acct].name !== office) {
+          accts[acct].name = office; c.offices++; lawChanged = true;
+        }
+      }
+    }
+    var guest = n.slice(0, GUEST_NAME_MAX);
+    for (var bb in bedBook.guests) {
+      if (!bedHas(bedBook.guests, bb)) { continue; }
+      var row = bedBook.guests[bb];
+      if (bedHas(row, String(p)) && row[p].name !== guest) { row[p].name = guest; c.guests++; beds = true; }
+    }
+    var saved = true;
+    if (reg && !save()) { saved = false; }
+    if (lawChanged && !saveLaw()) { saved = false; }
+    if (beds && !saveBedBook()) { saved = false; }
+    if (c.claims || c.storage) { pushAll(); }
+    return { counts: c, saved: saved };
+  }
+
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).property = renamed;
   rolesRead();
 
   ready();
