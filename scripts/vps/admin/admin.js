@@ -44,12 +44,11 @@
     settings        reads, and changes nothing (#3534): the Actions settings
                     (on or off, which actions may run, the workflow token's
                     default, sharing, log and artifact retention, fork pull
-                    requests), the runners, and the names (never the values,
-                    which GitHub never gives) of the secrets and variables of
-                    the repository and of each environment
-                    records/github-settings.json on main names. A name the
-                    App has no permission to read is said, with the
-                    permission it needs, instead of being read.
+                    requests), the runners, and the secret and variable
+                    names for the repository and each environment listed in
+                    records/github-settings.json on main. Values stay out
+                    of the report. It names missing permissions and marks
+                    incomplete lists unread. Other lists keep their results.
     installation-repos
                     the repositories the App is installed on, read with a
                     token that can read their metadata and nothing more, and
@@ -1032,17 +1031,43 @@ async function mainSettingsRecord(token) {
   return { environments: envs };
 }
 
-// Every name on every page of a list GitHub pages, key being the array's
-// name in the answer (secrets, variables, runners).
-async function pagedNames(token, pathPart, key, pick) {
+// The weekly review compares each list as a set. A missing row looks like
+// a removed setting, so require the advertised number of distinct rows
+// before returning any of them (#3534). Never echo the reply in an error.
+async function pagedNames(token, pathPart, key) {
+  const unread = why => ({ ok: false, why: 'GET ' + pathPart + ' ' + why });
+  const named = row => row && typeof row.name === 'string' && row.name.trim().length > 0;
+  const runner = key === 'runners';
+  const seen = new Set();
   const out = [];
-  for (let page = 1; page <= 20; page++) {
-    const a = await call('GET', API + '/repos/' + REPO + '/' + pathPart + (pathPart.indexOf('?') >= 0 ? '&' : '?') + 'per_page=100&page=' + page, { Authorization: 'Bearer ' + token });
-    if (a.status !== 200 || !a.body || !Array.isArray(a.body[key])) return { ok: false, why: 'GET ' + pathPart + ' answered ' + said(a) };
-    for (const x of a.body[key]) out.push(pick ? pick(x) : x.name);
-    if (a.body[key].length < 100) break;
+  const pageSize = 100, maxPages = 20;
+  let total;
+  for (let page = 1; page <= maxPages; page++) {
+    const url = API + '/repos/' + REPO + '/' + pathPart + '?per_page=' + pageSize + '&page=' + page;
+    let a;
+    try { a = await call('GET', url, { Authorization: 'Bearer ' + token }); }
+    catch { return unread('failed on page ' + page); }
+    if (a.status !== 200) return unread('answered HTTP ' + a.status + ' on page ' + page);
+    const rows = a.body && a.body[key];
+    if (!Array.isArray(rows) || rows.length > pageSize) return unread('returned no valid list on page ' + page);
+    const count = a.body.total_count;
+    if (!Number.isSafeInteger(count) || count < 0) return unread('returned no valid total_count on page ' + page);
+    if (page === 1) total = count;
+    if (count !== total) return unread('changed the total from ' + total + ' to ' + count);
+    if (total > pageSize * maxPages) return unread('reports ' + total + ' entries, over the ' + maxPages + ' page limit');
+    for (const row of rows) {
+      if (!named(row)) return unread('returned an entry without a name on page ' + page);
+      if (runner && (!Number.isSafeInteger(row.id) || row.id < 1 || typeof row.status !== 'string' || !row.status.trim() ||
+          !Array.isArray(row.labels) || !row.labels.every(named))) return unread('returned an incomplete runner on page ' + page);
+      const id = runner ? row.id : row.name.toUpperCase();
+      if (seen.has(id)) return unread('repeated an entry on page ' + page);
+      seen.add(id);
+      out.push(runner ? { name: row.name, status: row.status, labels: row.labels.map(l => l.name).sort() } : row.name);
+    }
+    if (out.length === total) return { ok: true, items: out };
+    if (rows.length < pageSize || out.length > total) break;
   }
-  return { ok: true, items: out };
+  return unread('returned ' + out.length + ' of ' + total + ' entries');
 }
 
 // The settings, read and never changed: { ok, readings, unread }. unread
@@ -1062,7 +1087,7 @@ async function readSettings(token, held) {
   await one('sharing', 'actions/permissions/access');
   await one('retention', 'actions/permissions/artifact-and-log-retention');
   await one('fork_pull_requests', 'actions/permissions/fork-pr-workflows-private-repos');
-  const runners = await pagedNames(token, 'actions/runners', 'runners', r => ({ name: r.name, status: r.status, labels: (r.labels || []).map(l => l.name).sort() }));
+  const runners = await pagedNames(token, 'actions/runners', 'runners');
   if (runners.ok) readings.runners = runners.items; else unread.push('runners: ' + runners.why);
 
   const has = p => held[p] === 'read' || held[p] === 'write';
