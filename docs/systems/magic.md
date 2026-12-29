@@ -178,8 +178,8 @@ Whoever holds the doors of the Hall of the Elements is the Archmage.
 How they came to hold it is roleplay, and the same rules work whoever
 it is (issue 10546).
 
-The Archmage has a page, The College, under Office in the Esc menu.
-There they name up to five Master Wizards, one for each school, and
+The Archmage has a page, The College, under Office in the Esc menu,
+a tab in the College of Winterhold's own section. There they name up to five Master Wizards, one for each school, and
 invite and remove members. They invite somebody standing beside them,
 who accepts or refuses on the prompt. A Master Wizard is a member
 first.
