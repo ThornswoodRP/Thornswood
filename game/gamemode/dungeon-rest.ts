@@ -411,15 +411,17 @@
   function profileOf(id) { return Number(mp.get(id, 'profileId')) || 0; }
   /*
     Switches off everything that fights in a place, each with its mark. One
-    that has its mark is off here already, and keeps it. bodies leaves the
-    dead lying: those who cleared the place are inside still.
+    that has its mark is off here already, and keeps it. One that ran from its
+    last fight (npc-fight-world.ts) is off for that alone, and comes back on.
+    bodies leaves the dead lying: those who cleared the place are inside still.
   */
   function switchOff(place, bodies) {
     if (place.camp) { campOf(place.key).shut(place.key, bodies); return; }
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK) || bodies && mp.get(id, 'isDead') === true) return;
-        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        var ran = g.__thornswoodNpcFight;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });

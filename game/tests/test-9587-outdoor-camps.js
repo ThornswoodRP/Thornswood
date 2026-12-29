@@ -144,6 +144,15 @@ yes('A5 every spot has one of its own, at its spot, of its NPC', DOC.camps.every
   return c.spots.every(function (s) { return cast[s.key] && cast[s.key].length === 1 && w.row(cast[s.key][0]).baseDesc === s.base &&
     Math.hypot(w.row(cast[s.key][0]).pos[0] - s.pos[0], w.row(cast[s.key][0]).pos[1] - s.pos[1]) < 1; });
 }));
+// npc-fight-moves.ts and npc-boss-moves.ts go by these: who comes to a friend's call, who runs and what a boss can do.
+const strays = [].concat.apply([], DOC.camps.map(function (c) {
+  const cast = castOf(c), box = w.box();
+  return c.spots.filter(function (s) {
+    const id = cast[s.key][0], p = box.__thornswoodNpcPopulation.configure(id, w.mp().getNpcAIState(id));
+    return !p || p.kind !== 'enemy' || !s.species || p.species !== s.species || p.boss !== (s.boss === true) || p.swims !== (DOC.kinds[s.kind].swims === true);
+  }).map(function (s) { return s.key; });
+}));
+yes('A6 each fights as what it is, and a camp\'s boss as a boss (' + strays.slice(0, 3).join() + ')', strays.length === 0);
 yes('A6 the camps are active, and the easiest tier\'s enemies stand there and nobody else', DOC.camps.every(function (c) {
   return R().isActive(endOf(c)) && same(on(c), wants(c, Math.min.apply(null, Object.keys(c.wants).map(Number))));
 }));
@@ -212,7 +221,10 @@ const ledger = function () { return w.readPrivate('dungeon-rewards-ledger.json')
 const search = function (a, id) { w.moveTo(a, WORLD, w.row(id).pos); return L().onBody(a, id); };
 yes('E2 a body there is searched', search(ANN, firstBody) === '');
 yes('E3 at the camp\'s tier: it is a dungeon\'s, not the wild\'s', L().tierOf(endOf(GORGE)) === 2);
-foes.forEach(function (s) { const id = idOfSpot(GORGE, s); if (!s.boss && !w.row(id).isDead) { w.die(id, ANN, null); } });
+const ran = idOfSpot(GORGE, foes.filter(function (s) { return !s.boss && s.tiers.indexOf(1) >= 0 && !w.row(idOfSpot(GORGE, s)).isDead; }).pop());
+foes.forEach(function (s) { const id = idOfSpot(GORGE, s); if (!s.boss && id !== ran && !w.row(id).isDead) { w.die(id, ANN, null); } });
+// One that got away counts as beaten (npc-fight-world.ts).
+w.box().__thornswoodNpcFight.options.gone(ran);
 yes('E4 all but the boss dead: still active', R().isActive(endOf(GORGE)));
 w.die(idOfSpot(GORGE, boss), ANN, null);
 yes('E5 the boss too, and the end chest shut: still active', R().isActive(endOf(GORGE)));
@@ -221,7 +233,7 @@ yes('E7 and pays', chest(endOf(GORGE), ANN) > 0);
 
 // ----------------------------------------------------------------- F --
 yes('F1 cleared: it is inactive at once', !R().isActive(endOf(GORGE)));
-const bodies = foes.map(function (s) { return idOfSpot(GORGE, s); });
+const bodies = foes.map(function (s) { return idOfSpot(GORGE, s); }).filter(function (id) { return id !== ran; });
 yes('F2 the dead lie there still', bodies.every(function (id) { return w.row(id).isDead && w.row(id).isDisabled !== true; }));
 yes('F3 and Bob, who fought, may search them', search(BOB, bodies[1]) === '');
 go(CID, west(GORGE, 118 * 70));
@@ -242,6 +254,7 @@ go(CID, FAR);
 w.run(5 * MIN);
 yes('G3 nobody there and its cooldown over: active again, at tier 1, everybody alive', R().isActive(endOf(GORGE)) && C().tier(endOf(GORGE)) === 1 &&
     same(on(GORGE), wants(GORGE, 1)) && on(GORGE).every(function (s) { return !w.row(idOfSpot(GORGE, s)).isDead; }));
+yes('G3b the one that got away is there again too', w.row(ran).isDead !== true && w.row(ran).isDisabled !== true && !w.box().__thornswoodNpcFight.isGone(ran));
 yes('G4 its chest is full again', !ledger()[endOf(GORGE)]);
 
 // ----------------------------------------------------------------- H --

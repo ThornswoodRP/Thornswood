@@ -403,7 +403,7 @@
     ruleOf: function (mark) {
       var camp = mark && byId[mark.camp], spot = camp && camp.spots.filter(function (s) { return s.key === mark.spot; })[0];
       if (!spot) return null;
-      return { room: camp.room, key: spot.key, base: spot.base, world: WORLD, pos: spot.pos.slice(), leash: DOC.leash, swims: DOC.kinds[spot.kind].swims === true, kind: spot.kind };
+      return { room: camp.room, key: spot.key, base: spot.base, world: WORLD, pos: spot.pos.slice(), leash: DOC.leash, swims: DOC.kinds[spot.kind].swims === true, boss: spot.boss === true, species: spot.species };
     }
   };
 })();

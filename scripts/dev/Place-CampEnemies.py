@@ -23,6 +23,10 @@ chosen is the one nearest the middle that a hash of the key puts next, so a
 second run gives the same. A boss stands where Skyrim's did, (bossAt), or beside
 the end chest (bossBy).
 
+WHAT EACH IS. species comes from the NPC's own race, named as the catalogue
+names it (Build-NpcPopulation.py), since who comes to a friend's call and who
+runs goes by it.
+
 WHERE STAFF ARE PUT. front is the spot the Teleport button of Staff, Content,
 Dungeons goes to: dry ground on the shortest walk to the camp, just past where
 its panel opens (ask) and past every other camp's, turned to face it.
@@ -65,6 +69,46 @@ import dungeon_copies as DC  # noqa: E402
 
 PLACE = module('place_dungeon_things', os.path.join(HERE, 'Place-DungeonThings.py'))
 LAST = module('build_last_plugin', os.path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py'))
+NPCS = module('build_npc_population', os.path.join(HERE, 'Build-NpcPopulation.py'))
+USE_TRAITS = 1
+
+
+def species_by_base(masters_dir):
+    """What each NPC is, by the word the NPC catalogue has for its race: who
+    comes when it is hit, whether it runs and how it fights as a boss go by it
+    (npc-fight-moves.ts)."""
+    names = [m.lower() for m in PLACE.MASTERS]
+    npcs, lists, races = {}, {}, {}
+    for i, m in enumerate(PLACE.MASTERS):
+        src = LAST.Plugin(os.path.join(masters_dir, m), m, i)
+
+        def ours(fid, src=src):
+            g = src.gid(fid)
+            return (names.index(g[0]) << 24) | g[1]
+        for e in src.walk({b'NPC_', b'LVLN', b'RACE'}):
+            subs = DC.subrecords(src.data(e))
+            p, f = dict(subs), ours(e.fid)
+            if e.tag == b'RACE':
+                races[f] = p[b'EDID'].rstrip(b'\0').decode('latin-1')
+            elif e.tag == b'LVLN':
+                lists[f] = [ours(struct.unpack_from('<I', d, 4)[0]) for t, d in subs if t == b'LVLO']
+            else:
+                takes = struct.unpack_from('<H', p[b'ACBS'], 18)[0] & USE_TRAITS
+                template = ours(struct.unpack('<I', p[b'TPLT'])[0]) if takes and b'TPLT' in p else 0
+                npcs[f] = (ours(struct.unpack('<I', p[b'RNAM'])[0]), template)
+
+    def of(desc):
+        low, plugin = desc.split(':')
+        f = (names.index(plugin.lower()) << 24) | int(low, 16)
+        for _ in range(16):
+            if f in lists:
+                f = lists[f][0]
+            elif npcs[f][1]:
+                f = npcs[f][1]
+            else:
+                return NPCS.species_of(races[npcs[f][0]])
+        raise ValueError('%s goes round in its templates' % desc)
+    return of
 
 
 def corner(n):
@@ -163,7 +207,7 @@ def squares_of(camp, past=512):
     return {(i, j) for i in range(corner(x - r), corner(x + r) + 1) for j in range(corner(y - r), corner(y + r) + 1)}
 
 
-def spots_for(camp, kinds, ground):
+def spots_for(camp, kinds, ground, species):
     """The rows of one camp, from its wants."""
     mesh = PLACE.Mesh(ground, squares_of(camp))
     middle, reach = camp['at'], camp['reach']
@@ -229,7 +273,8 @@ def spots_for(camp, kinds, ground):
                       0.9 * PLACE.chance('%s %d %d' % (key, p[0], p[1]), 1))
         else:
             raise ValueError('%s has no room for %s' % (camp['name'], key))
-        row = {'key': key, 'kind': kind, 'base': kinds[kind]['base'][n % len(kinds[kind]['base'])], 'tiers': tiers,
+        base = kinds[kind]['base'][n % len(kinds[kind]['base'])]
+        row = {'key': key, 'kind': kind, 'base': base, 'species': species(base), 'tiers': tiers,
                'pos': [round(v, 1) for v in pos]}
         if boss:
             row['boss'] = True
@@ -291,9 +336,9 @@ def main(argv=None):
     squares = set()
     for c in doc['camps']:
         squares |= squares_of(c, doc['ask'] + 4096)
-    ground = Ground(args.masters, squares)
+    ground, species = Ground(args.masters, squares), species_by_base(args.masters)
     for c in doc['camps']:
-        c['spots'], dry, wet = spots_for(c, doc['kinds'], ground)
+        c['spots'], dry, wet = spots_for(c, doc['kinds'], ground, species)
         print('%-24s %3d spots, %4d dry and %4d wet to choose from; %s' % (
             c['name'], len(c['spots']), dry, wet,
             ', '.join('tier %s: %d' % (t, sum(int(t) in s['tiers'] for s in c['spots'])) for t in c['wants'])))

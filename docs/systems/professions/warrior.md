@@ -61,7 +61,7 @@ The strength table wins over the hunter list on
 [Hunter](../classes/hunter.md) where the two disagree (Patrick, 4 Oct).
 A bull netch or a betty netch is a grown netch, 8, though the hunter
 list calls them advanced. A vale sabre cat and a snowy sabre cat are
-sabre cats, 2. An ice wolf is a wolf, 1. Karhu is a bear, 4. A named
+sabre cats, 2. An ice wolf is a wolf, 1. A named
 animal uses the rank of its kind: a pit wolf is still a wolf. A
 body's own hunter rank counts only when no line on this page names
 its race.

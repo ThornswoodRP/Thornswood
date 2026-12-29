@@ -457,7 +457,7 @@ if (loaded && L && S) {
     r0 = rows().length;
     const before = at(B1);
     const refusedTp = [
-      [{ place: 'temple' }, /^Which one: /],
+      [{ place: 'temple of' }, /^Which one: /],
       [{ place: 'qqq no such place' }, /^No place called that/],
       [{ place: 'dragonsreach' }, /cannot find a door into it/],
       [{ toPid: BJ }, /same person/],

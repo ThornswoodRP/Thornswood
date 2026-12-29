@@ -235,37 +235,37 @@ const STAFF_DATA = {
       "bossAt": [-18660.0, 22127.3, -6847.6],
       "front": {"pos": [-18026.7, 12650.7, -7310.5], "rot": [0, 0, 356.2]},
       "spots": [
-        {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
-        {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
-        {"key": "hamvirs-rest-skeever-2", "kind": "skeever", "base": "23ab7:Skyrim.esm", "tiers": [1], "pos": [-18879.9, 21282.8, -6863.3]},
-        {"key": "hamvirs-rest-skeever-3", "kind": "skeever", "base": "23ab7:Skyrim.esm", "tiers": [1], "pos": [-19257.8, 21672.5, -6870.8]},
-        {"key": "hamvirs-rest-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2], "pos": [-18704, 21892, -6858.6]},
-        {"key": "hamvirs-rest-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [1, 2], "pos": [-18896, 21892, -6859.7]},
-        {"key": "hamvirs-rest-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [1, 2], "pos": [-18512, 21796, -6876.1]},
-        {"key": "hamvirs-rest-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-18399.4, 21582.9, -6876.2]},
-        {"key": "hamvirs-rest-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-18879.9, 21282.8, -6863.3]},
-        {"key": "hamvirs-rest-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-19257.8, 21672.5, -6870.8]},
-        {"key": "hamvirs-rest-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-18608, 21508, -6876.7]},
-        {"key": "hamvirs-rest-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-19088, 21220, -6871.5]},
-        {"key": "hamvirs-rest-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [2], "pos": [-18800, 21508, -6858.8]},
-        {"key": "hamvirs-rest-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [-19280, 21892, -6836.3]},
-        {"key": "hamvirs-rest-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [-19088, 21508, -6872.3]},
-        {"key": "hamvirs-rest-draugr-6", "kind": "draugr", "base": "38922:Skyrim.esm", "tiers": [3, 4], "pos": [-18896, 21700, -6875.1]},
-        {"key": "hamvirs-rest-draugr-7", "kind": "draugr", "base": "5593b:Skyrim.esm", "tiers": [3, 4], "pos": [-18992, 21988, -6848.1]},
-        {"key": "hamvirs-rest-draugr-8", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "tiers": [3, 4], "pos": [-18704, 21892, -6858.6]},
-        {"key": "hamvirs-rest-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3, 4], "pos": [-18992, 21508, -6864.5]},
-        {"key": "hamvirs-rest-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3, 4], "pos": [-18800, 21508, -6858.8]},
-        {"key": "hamvirs-rest-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3, 4], "pos": [-19184, 21892, -6846.4]},
-        {"key": "hamvirs-rest-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3, 4], "pos": [-18512, 21796, -6876.1]},
-        {"key": "hamvirs-rest-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3, 4], "pos": [-19184, 21412, -6878.5]},
-        {"key": "hamvirs-rest-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3], "pos": [-18224, 21796, -6877.1]},
-        {"key": "hamvirs-rest-spider-7", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3], "pos": [-18512, 21988, -6849.6]},
-        {"key": "hamvirs-rest-draugr-9", "kind": "draugr", "base": "387c7:Skyrim.esm", "tiers": [4], "pos": [-19376, 21508, -6882.3]},
-        {"key": "hamvirs-rest-necromancer-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "tiers": [4], "pos": [-18224, 21796, -6877.1]},
-        {"key": "hamvirs-rest-necromancer-2", "kind": "necromancer", "base": "551b8:Skyrim.esm", "tiers": [4], "pos": [-18608, 21220, -6871.9]},
-        {"key": "hamvirs-rest-necromancer-3", "kind": "necromancer", "base": "551b1:Skyrim.esm", "tiers": [4], "pos": [-19376, 21220, -6872.7]},
-        {"key": "hamvirs-rest-necromancer-4", "kind": "necromancer", "base": "551bb:Skyrim.esm", "tiers": [4], "pos": [-18416, 21220, -6877.6]},
-        {"key": "hamvirs-rest-necromancer-5", "kind": "necromancer", "base": "551b0:Skyrim.esm", "tiers": [4], "pos": [-18512, 21988, -6849.6]}
+        {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
+        {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-skeever-2", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-skeever-3", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18896, 21892, -6859.7]},
+        {"key": "hamvirs-rest-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18608, 21508, -6876.7]},
+        {"key": "hamvirs-rest-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19088, 21220, -6871.5]},
+        {"key": "hamvirs-rest-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19280, 21892, -6836.3]},
+        {"key": "hamvirs-rest-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19088, 21508, -6872.3]},
+        {"key": "hamvirs-rest-draugr-6", "kind": "draugr", "base": "38922:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18896, 21700, -6875.1]},
+        {"key": "hamvirs-rest-draugr-7", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18992, 21988, -6848.1]},
+        {"key": "hamvirs-rest-draugr-8", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18992, 21508, -6864.5]},
+        {"key": "hamvirs-rest-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21892, -6846.4]},
+        {"key": "hamvirs-rest-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21412, -6878.5]},
+        {"key": "hamvirs-rest-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-spider-7", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18512, 21988, -6849.6]},
+        {"key": "hamvirs-rest-draugr-9", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [4], "pos": [-19376, 21508, -6882.3]},
+        {"key": "hamvirs-rest-necromancer-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-necromancer-2", "kind": "necromancer", "base": "551b8:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18608, 21220, -6871.9]},
+        {"key": "hamvirs-rest-necromancer-3", "kind": "necromancer", "base": "551b1:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-19376, 21220, -6872.7]},
+        {"key": "hamvirs-rest-necromancer-4", "kind": "necromancer", "base": "551bb:Skyrim.esm", "species": "darkelf", "tiers": [4], "pos": [-18416, 21220, -6877.6]},
+        {"key": "hamvirs-rest-necromancer-5", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18512, 21988, -6849.6]}
       ]
     },
     {
@@ -282,18 +282,18 @@ const STAFF_DATA = {
       "bossBy": [-18486.4, 71788.4, -13088.8],
       "front": {"pos": [-18154.7, 81237.3, -13965.8], "rot": [0, 0, 181.5]},
       "spots": [
-        {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
-        {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
-        {"key": "kjenstag-ruins-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "tiers": [2], "pos": [-18604, 72004, -13096.0]},
-        {"key": "kjenstag-ruins-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "tiers": [2], "pos": [-18412, 72196, -13095.0]},
-        {"key": "kjenstag-ruins-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "tiers": [2], "pos": [-18508, 72388, -13094.2]},
-        {"key": "kjenstag-ruins-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "tiers": [2], "pos": [-18028, 72004, -13094.6]},
-        {"key": "kjenstag-ruins-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [-17836, 72292, -13096.1]},
-        {"key": "kjenstag-ruins-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [-18124, 72484, -13098.3]},
-        {"key": "kjenstag-ruins-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2], "pos": [-18412, 72676, -13091.5]},
-        {"key": "kjenstag-ruins-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [2], "pos": [-18316, 72484, -13100.2]},
-        {"key": "kjenstag-ruins-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [-18316, 71524, -13096.0]},
-        {"key": "kjenstag-ruins-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [-17836, 72100, -13095.5]}
+        {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
+        {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
+        {"key": "kjenstag-ruins-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18604, 72004, -13096.0]},
+        {"key": "kjenstag-ruins-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 72196, -13095.0]},
+        {"key": "kjenstag-ruins-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18508, 72388, -13094.2]},
+        {"key": "kjenstag-ruins-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18028, 72004, -13094.6]},
+        {"key": "kjenstag-ruins-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72292, -13096.1]},
+        {"key": "kjenstag-ruins-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18124, 72484, -13098.3]},
+        {"key": "kjenstag-ruins-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18412, 72676, -13091.5]},
+        {"key": "kjenstag-ruins-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 72484, -13100.2]},
+        {"key": "kjenstag-ruins-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 71524, -13096.0]},
+        {"key": "kjenstag-ruins-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72100, -13095.5]}
       ]
     },
     {
@@ -310,22 +310,22 @@ const STAFF_DATA = {
       "bossAt": [-79065.2, 45424.6, -11752.6],
       "front": {"pos": [-90517.3, 48640.0, -12318.7], "rot": [0, 0, 105.7]},
       "spots": [
-        {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
-        {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
-        {"key": "robbers-gorge-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-79957.9, 46477.4, -11647.1]},
-        {"key": "robbers-gorge-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-80308.9, 48745.8, -12109.5]},
-        {"key": "robbers-gorge-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-81409.9, 46571.2, -11966.3]},
-        {"key": "robbers-gorge-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-81964.2, 47127.2, -12254.8]},
-        {"key": "robbers-gorge-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-80204, 46600, -11894.9]},
-        {"key": "robbers-gorge-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "tiers": [2, 3], "pos": [-80684, 46408, -12422.0]},
-        {"key": "robbers-gorge-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "tiers": [2, 3], "pos": [-80684, 46696, -12433.0]},
-        {"key": "robbers-gorge-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2, 3], "pos": [-80876, 46792, -12436.4]},
-        {"key": "robbers-gorge-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [2, 3], "pos": [-80780, 46984, -12428.8]},
-        {"key": "robbers-gorge-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [2, 3], "pos": [-80300, 46792, -11886.8]},
-        {"key": "robbers-gorge-bandit-12", "kind": "bandit", "base": "39d03:Skyrim.esm", "tiers": [3], "pos": [-80780, 47272, -12435.6]},
-        {"key": "robbers-gorge-bandit-13", "kind": "bandit", "base": "37c02:Skyrim.esm", "tiers": [3], "pos": [-80972, 46600, -12422.5]},
-        {"key": "robbers-gorge-bandit-14", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "tiers": [3], "pos": [-80876, 46312, -12425.4]},
-        {"key": "robbers-gorge-bandit-15", "kind": "bandit", "base": "3de70:Skyrim.esm", "tiers": [3], "pos": [-80108, 47080, -11814.6]}
+        {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
+        {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
+        {"key": "robbers-gorge-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-79957.9, 46477.4, -11647.1]},
+        {"key": "robbers-gorge-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80308.9, 48745.8, -12109.5]},
+        {"key": "robbers-gorge-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2, 3], "pos": [-81409.9, 46571.2, -11966.3]},
+        {"key": "robbers-gorge-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-81964.2, 47127.2, -12254.8]},
+        {"key": "robbers-gorge-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80204, 46600, -11894.9]},
+        {"key": "robbers-gorge-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2, 3], "pos": [-80684, 46408, -12422.0]},
+        {"key": "robbers-gorge-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2, 3], "pos": [-80684, 46696, -12433.0]},
+        {"key": "robbers-gorge-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80876, 46792, -12436.4]},
+        {"key": "robbers-gorge-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80780, 46984, -12428.8]},
+        {"key": "robbers-gorge-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2, 3], "pos": [-80300, 46792, -11886.8]},
+        {"key": "robbers-gorge-bandit-12", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80780, 47272, -12435.6]},
+        {"key": "robbers-gorge-bandit-13", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [3], "pos": [-80972, 46600, -12422.5]},
+        {"key": "robbers-gorge-bandit-14", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [3], "pos": [-80876, 46312, -12425.4]},
+        {"key": "robbers-gorge-bandit-15", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80108, 47080, -11814.6]}
       ]
     },
     {
@@ -342,30 +342,30 @@ const STAFF_DATA = {
       "bossBy": [-42106.6, 35160.9, 2587.7],
       "front": {"pos": [-32061.8, 34183.8, -2163.2], "rot": [0, 0, 276.5]},
       "spots": [
-        {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
-        {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
-        {"key": "eldersblood-peak-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [-41300, 35300, 2638.6]},
-        {"key": "eldersblood-peak-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [-41492, 35300, 2653.4]},
-        {"key": "eldersblood-peak-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2], "pos": [-41012, 35108, 2606.8]},
-        {"key": "eldersblood-peak-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [2], "pos": [-41204, 35492, 2522.8]},
-        {"key": "eldersblood-peak-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [-41492, 35012, 2655.2]},
-        {"key": "eldersblood-peak-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [-40820, 35684, 2498.5]},
-        {"key": "eldersblood-peak-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2], "pos": [-41012, 35396, 2492.6]},
-        {"key": "eldersblood-peak-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [-41588, 35588, 2521.9]},
-        {"key": "eldersblood-peak-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [-41012, 35684, 2502.5]},
-        {"key": "eldersblood-peak-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [-41684, 35300, 2653.4]},
-        {"key": "eldersblood-peak-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [-41300, 35684, 2508.0]},
-        {"key": "eldersblood-peak-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3], "pos": [-41396, 35492, 2525.9]},
-        {"key": "eldersblood-peak-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3], "pos": [-41108, 35492, 2511.0]},
-        {"key": "eldersblood-peak-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3], "pos": [-41492, 35204, 2653.4]},
-        {"key": "eldersblood-peak-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3], "pos": [-41012, 35300, 2512.8]},
-        {"key": "eldersblood-peak-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "tiers": [3], "pos": [-41588, 35876, 2496.2]},
-        {"key": "eldersblood-peak-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "tiers": [3], "pos": [-41300, 35300, 2638.6]},
-        {"key": "eldersblood-peak-frost-troll-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41684, 35012, 2661.5]},
-        {"key": "eldersblood-peak-frost-troll-2", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41588, 34820, 2656.3]},
-        {"key": "eldersblood-peak-frost-troll-3", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41012, 35108, 2606.8]},
-        {"key": "eldersblood-peak-frost-troll-4", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41396, 35876, 2493.9]},
-        {"key": "eldersblood-peak-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [3], "pos": [-40916, 35492, 2493.0]}
+        {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35300, 2653.4]},
+        {"key": "eldersblood-peak-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41204, 35492, 2522.8]},
+        {"key": "eldersblood-peak-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35012, 2655.2]},
+        {"key": "eldersblood-peak-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-40820, 35684, 2498.5]},
+        {"key": "eldersblood-peak-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35396, 2492.6]},
+        {"key": "eldersblood-peak-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41588, 35588, 2521.9]},
+        {"key": "eldersblood-peak-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41012, 35684, 2502.5]},
+        {"key": "eldersblood-peak-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41684, 35300, 2653.4]},
+        {"key": "eldersblood-peak-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41300, 35684, 2508.0]},
+        {"key": "eldersblood-peak-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41396, 35492, 2525.9]},
+        {"key": "eldersblood-peak-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41108, 35492, 2511.0]},
+        {"key": "eldersblood-peak-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41492, 35204, 2653.4]},
+        {"key": "eldersblood-peak-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41012, 35300, 2512.8]},
+        {"key": "eldersblood-peak-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41588, 35876, 2496.2]},
+        {"key": "eldersblood-peak-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-frost-troll-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41684, 35012, 2661.5]},
+        {"key": "eldersblood-peak-frost-troll-2", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41588, 34820, 2656.3]},
+        {"key": "eldersblood-peak-frost-troll-3", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-frost-troll-4", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41396, 35876, 2493.9]},
+        {"key": "eldersblood-peak-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [-40916, 35492, 2493.0]}
       ]
     },
     {
@@ -382,26 +382,26 @@ const STAFF_DATA = {
       "bossAt": [-4981.5, 48096.3, 331.3],
       "front": {"pos": [-8234.7, 38379.3, -2965.6], "rot": [0, 0, 18.5]},
       "spots": [
-        {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
-        {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
-        {"key": "skyborn-altar-ice-wraith-2", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-5838.9, 47094.2, 361.7]},
-        {"key": "skyborn-altar-ice-wraith-3", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-4120.7, 47920.3, 629.0]},
-        {"key": "skyborn-altar-wisp-1", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-5100, 48292, 368.6]},
-        {"key": "skyborn-altar-wisp-2", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-5292, 48004, 355.8]},
-        {"key": "skyborn-altar-ice-wraith-4", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-5292, 48580, 350.8]},
-        {"key": "skyborn-altar-ice-wraith-5", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-5484, 48004, 346.1]},
-        {"key": "skyborn-altar-ice-wraith-6", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-4812, 48004, 363.5]},
-        {"key": "skyborn-altar-wisp-3", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-5676, 48100, 344.7]},
-        {"key": "skyborn-altar-wisp-4", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-5004, 48484, 373.9]},
-        {"key": "skyborn-altar-wisp-5", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-5388, 47716, 351.1]},
-        {"key": "skyborn-altar-ice-wraith-7", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [3, 4], "pos": [-5004, 48772, 353.1]},
-        {"key": "skyborn-altar-ice-wraith-8", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [3, 4], "pos": [-5580, 48292, 371.9]},
-        {"key": "skyborn-altar-wisp-6", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [3, 4], "pos": [-5484, 48580, 356.6]},
-        {"key": "skyborn-altar-wisp-7", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [3, 4], "pos": [-5676, 47908, 343.8]},
-        {"key": "skyborn-altar-ice-wraith-9", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [4], "pos": [-5484, 47524, 354.0]},
-        {"key": "skyborn-altar-ice-wraith-10", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [4], "pos": [-5676, 47620, 355.4]},
-        {"key": "skyborn-altar-wisp-8", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [4], "pos": [-5580, 48868, 349.4]},
-        {"key": "skyborn-altar-wisp-9", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "tiers": [4], "pos": [-5676, 48676, 347.0]}
+        {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "species": "wisp", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
+        {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
+        {"key": "skyborn-altar-ice-wraith-2", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5838.9, 47094.2, 361.7]},
+        {"key": "skyborn-altar-ice-wraith-3", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-4120.7, 47920.3, 629.0]},
+        {"key": "skyborn-altar-wisp-1", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5100, 48292, 368.6]},
+        {"key": "skyborn-altar-wisp-2", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5292, 48004, 355.8]},
+        {"key": "skyborn-altar-ice-wraith-4", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5292, 48580, 350.8]},
+        {"key": "skyborn-altar-ice-wraith-5", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5484, 48004, 346.1]},
+        {"key": "skyborn-altar-ice-wraith-6", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-4812, 48004, 363.5]},
+        {"key": "skyborn-altar-wisp-3", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5676, 48100, 344.7]},
+        {"key": "skyborn-altar-wisp-4", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5004, 48484, 373.9]},
+        {"key": "skyborn-altar-wisp-5", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5388, 47716, 351.1]},
+        {"key": "skyborn-altar-ice-wraith-7", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5004, 48772, 353.1]},
+        {"key": "skyborn-altar-ice-wraith-8", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5580, 48292, 371.9]},
+        {"key": "skyborn-altar-wisp-6", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5484, 48580, 356.6]},
+        {"key": "skyborn-altar-wisp-7", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5676, 47908, 343.8]},
+        {"key": "skyborn-altar-ice-wraith-9", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5484, 47524, 354.0]},
+        {"key": "skyborn-altar-ice-wraith-10", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5676, 47620, 355.4]},
+        {"key": "skyborn-altar-wisp-8", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5580, 48868, 349.4]},
+        {"key": "skyborn-altar-wisp-9", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5676, 48676, 347.0]}
       ]
     },
     {
@@ -418,18 +418,18 @@ const STAFF_DATA = {
       "bossBy": [-88250.1, 82775.6, -13581.9],
       "front": {"pos": [-79270.0, 84594.1, -13863.1], "rot": [0, 0, 259.2]},
       "spots": [
-        {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
-        {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
-        {"key": "riverside-bandit-camp-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [2], "pos": [-88178, 83172, -13643.5]},
-        {"key": "riverside-bandit-camp-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [2], "pos": [-88466, 83364, -13636.9]},
-        {"key": "riverside-bandit-camp-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "tiers": [2], "pos": [-88274, 83460, -13691.6]},
-        {"key": "riverside-bandit-camp-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "tiers": [2], "pos": [-88370, 82596, -13254.8]},
-        {"key": "riverside-bandit-camp-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "tiers": [2], "pos": [-88562, 83172, -13580.6]},
-        {"key": "riverside-bandit-camp-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "tiers": [2], "pos": [-88178, 82692, -13238.7]},
-        {"key": "riverside-bandit-camp-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "tiers": [2], "pos": [-87986, 83172, -13673.5]},
-        {"key": "riverside-bandit-camp-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2], "pos": [-88274, 82404, -13260.5]},
-        {"key": "riverside-bandit-camp-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [2], "pos": [-88082, 83460, -13727.0]},
-        {"key": "riverside-bandit-camp-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [2], "pos": [-87890, 83364, -13719.5]}
+        {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
+        {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
+        {"key": "riverside-bandit-camp-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88178, 83172, -13643.5]},
+        {"key": "riverside-bandit-camp-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88466, 83364, -13636.9]},
+        {"key": "riverside-bandit-camp-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88274, 83460, -13691.6]},
+        {"key": "riverside-bandit-camp-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88370, 82596, -13254.8]},
+        {"key": "riverside-bandit-camp-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88562, 83172, -13580.6]},
+        {"key": "riverside-bandit-camp-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88178, 82692, -13238.7]},
+        {"key": "riverside-bandit-camp-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [-87986, 83172, -13673.5]},
+        {"key": "riverside-bandit-camp-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88274, 82404, -13260.5]},
+        {"key": "riverside-bandit-camp-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88082, 83460, -13727.0]},
+        {"key": "riverside-bandit-camp-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-87890, 83364, -13719.5]}
       ]
     },
     {
@@ -446,13 +446,13 @@ const STAFF_DATA = {
       "bossAt": [-72285.0, 22582.1, -5332.4],
       "front": {"pos": [-71530.7, 13525.3, -5115.4], "rot": [0, 0, 355.2]},
       "spots": [
-        {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
-        {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
-        {"key": "talking-stone-camp-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "tiers": [2, 3], "pos": [-68364.0, 24221.9, -6655.6]},
-        {"key": "talking-stone-camp-mammoth-2", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "tiers": [2, 3], "pos": [-66479.6, 23548.3, -6705.4]},
-        {"key": "talking-stone-camp-mammoth-3", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "tiers": [2, 3], "pos": [-70872, 22112, -5491.9]},
-        {"key": "talking-stone-camp-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "tiers": [3], "pos": [-70776, 22496, -5482.1]},
-        {"key": "talking-stone-camp-mammoth-4", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "tiers": [3], "pos": [-70968, 22304, -5471.2]}
+        {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
+        {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
+        {"key": "talking-stone-camp-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-68364.0, 24221.9, -6655.6]},
+        {"key": "talking-stone-camp-mammoth-2", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-66479.6, 23548.3, -6705.4]},
+        {"key": "talking-stone-camp-mammoth-3", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-70872, 22112, -5491.9]},
+        {"key": "talking-stone-camp-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [-70776, 22496, -5482.1]},
+        {"key": "talking-stone-camp-mammoth-4", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [-70968, 22304, -5471.2]}
       ]
     },
     {
@@ -469,18 +469,18 @@ const STAFF_DATA = {
       "bossBy": [94424.8, 53799.3, -3546.2],
       "front": {"pos": [85354.7, 49856.0, -6526.7], "rot": [0, 0, 68.1]},
       "spots": [
-        {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
-        {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
-        {"key": "yorgrim-overlook-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [1, 2], "pos": [93926.3, 53420.7, -3544.2]},
-        {"key": "yorgrim-overlook-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [1, 2], "pos": [94496, 53300, -3537.9]},
-        {"key": "yorgrim-overlook-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [1, 2], "pos": [94592, 53012, -3554.0]},
-        {"key": "yorgrim-overlook-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2], "pos": [94208, 53108, -3542.8]},
-        {"key": "yorgrim-overlook-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [1, 2], "pos": [94208, 52628, -3620.5]},
-        {"key": "yorgrim-overlook-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2], "pos": [94304, 53300, -3537.2]},
-        {"key": "yorgrim-overlook-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [2], "pos": [94112, 53300, -3539.7]},
-        {"key": "yorgrim-overlook-skeleton-9", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [2], "pos": [94208, 52820, -3602.5]},
-        {"key": "yorgrim-overlook-skeleton-10", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [2], "pos": [94016, 52724, -3611.4]},
-        {"key": "yorgrim-overlook-skeleton-11", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2], "pos": [94688, 53300, -3542.7]}
+        {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
+        {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
+        {"key": "yorgrim-overlook-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [93926.3, 53420.7, -3544.2]},
+        {"key": "yorgrim-overlook-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94496, 53300, -3537.9]},
+        {"key": "yorgrim-overlook-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94592, 53012, -3554.0]},
+        {"key": "yorgrim-overlook-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 53108, -3542.8]},
+        {"key": "yorgrim-overlook-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 52628, -3620.5]},
+        {"key": "yorgrim-overlook-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94304, 53300, -3537.2]},
+        {"key": "yorgrim-overlook-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94112, 53300, -3539.7]},
+        {"key": "yorgrim-overlook-skeleton-9", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94208, 52820, -3602.5]},
+        {"key": "yorgrim-overlook-skeleton-10", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94016, 52724, -3611.4]},
+        {"key": "yorgrim-overlook-skeleton-11", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94688, 53300, -3542.7]}
       ]
     },
     {
@@ -497,10 +497,10 @@ const STAFF_DATA = {
       "bossAt": [17726.0, 44454.3, -1659.9],
       "front": {"pos": [18410.7, 32234.7, -2501.3], "rot": [0, 0, 356.8]},
       "spots": [
-        {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
-        {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
-        {"key": "stonehill-bluff-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "tiers": [3], "pos": [17300, 43900, -1673.7]},
-        {"key": "stonehill-bluff-giant-3", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [17492, 43804, -1682.0]}
+        {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
+        {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
+        {"key": "stonehill-bluff-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17300, 43900, -1673.7]},
+        {"key": "stonehill-bluff-giant-3", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17492, 43804, -1682.0]}
       ]
     },
     {
@@ -517,18 +517,18 @@ const STAFF_DATA = {
       "bossBy": [20659.1, 79721.0, -10283.5],
       "front": {"pos": [12043.3, 81976.4, -10538.4], "rot": [0, 0, 103.0]},
       "spots": [
-        {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
-        {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
-        {"key": "red-road-pass-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [1, 2], "pos": [21158.7, 81366.6, -10270.4]},
-        {"key": "red-road-pass-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [1, 2], "pos": [21305, 80286, -10236.8]},
-        {"key": "red-road-pass-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "tiers": [1, 2], "pos": [21017, 80094, -10260.3]},
-        {"key": "red-road-pass-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "tiers": [1, 2], "pos": [21017, 80286, -10256.4]},
-        {"key": "red-road-pass-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "tiers": [1, 2], "pos": [21017, 79806, -10256.4]},
-        {"key": "red-road-pass-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "tiers": [2], "pos": [21497, 80190, -10226.9]},
-        {"key": "red-road-pass-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "tiers": [2], "pos": [21497, 80382, -10230.2]},
-        {"key": "red-road-pass-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2], "pos": [20825, 80094, -10274.7]},
-        {"key": "red-road-pass-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [2], "pos": [21113, 80478, -10244.9]},
-        {"key": "red-road-pass-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [2], "pos": [21977, 79902, -10195.7]}
+        {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
+        {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
+        {"key": "red-road-pass-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21158.7, 81366.6, -10270.4]},
+        {"key": "red-road-pass-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21305, 80286, -10236.8]},
+        {"key": "red-road-pass-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [21017, 80094, -10260.3]},
+        {"key": "red-road-pass-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21017, 80286, -10256.4]},
+        {"key": "red-road-pass-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21017, 79806, -10256.4]},
+        {"key": "red-road-pass-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [21497, 80190, -10226.9]},
+        {"key": "red-road-pass-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [21497, 80382, -10230.2]},
+        {"key": "red-road-pass-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [20825, 80094, -10274.7]},
+        {"key": "red-road-pass-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [21113, 80478, -10244.9]},
+        {"key": "red-road-pass-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [21977, 79902, -10195.7]}
       ]
     },
     {
@@ -545,18 +545,18 @@ const STAFF_DATA = {
       "bossBy": [19247.3, 93811.0, -11847.8],
       "front": {"pos": [19328.6, 102485.3, -12901.3], "rot": [0, 0, 180.5]},
       "spots": [
-        {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
-        {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
-        {"key": "windward-ruins-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [1, 2], "pos": [19462.7, 93712.9, -11845.8]},
-        {"key": "windward-ruins-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [1, 2], "pos": [19542, 93492, -11524.2]},
-        {"key": "windward-ruins-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "tiers": [1, 2], "pos": [19542, 93012, -11815.0]},
-        {"key": "windward-ruins-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "tiers": [1, 2], "pos": [19254, 93108, -11792.4]},
-        {"key": "windward-ruins-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "tiers": [1, 2], "pos": [19734, 93492, -11543.4]},
-        {"key": "windward-ruins-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "tiers": [2], "pos": [19446, 93300, -11851.5]},
-        {"key": "windward-ruins-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "tiers": [2], "pos": [19638, 93684, -11612.0]},
-        {"key": "windward-ruins-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2], "pos": [19350, 93492, -11527.4]},
-        {"key": "windward-ruins-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "tiers": [2], "pos": [18966, 93588, -11647.1]},
-        {"key": "windward-ruins-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "tiers": [2], "pos": [19638, 93204, -11841.5]}
+        {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
+        {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
+        {"key": "windward-ruins-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19462.7, 93712.9, -11845.8]},
+        {"key": "windward-ruins-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19542, 93492, -11524.2]},
+        {"key": "windward-ruins-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [19542, 93012, -11815.0]},
+        {"key": "windward-ruins-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19254, 93108, -11792.4]},
+        {"key": "windward-ruins-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19734, 93492, -11543.4]},
+        {"key": "windward-ruins-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [19446, 93300, -11851.5]},
+        {"key": "windward-ruins-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [19638, 93684, -11612.0]},
+        {"key": "windward-ruins-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [19350, 93492, -11527.4]},
+        {"key": "windward-ruins-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [18966, 93588, -11647.1]},
+        {"key": "windward-ruins-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [19638, 93204, -11841.5]}
       ]
     },
     {
@@ -573,31 +573,31 @@ const STAFF_DATA = {
       "bossBy": [51458.4, 121957.9, -13911.4],
       "front": {"pos": [60458.7, 122112.0, -13942.2], "rot": [0, 0, 269.9]},
       "spots": [
-        {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
-        {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "tiers": [1], "pos": [51554, 122100, -13897.7]},
-        {"key": "helas-folly-mudcrab-2", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "tiers": [1], "pos": [51554, 121716, -13961.0]},
-        {"key": "helas-folly-mudcrab-3", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "tiers": [1], "pos": [51170, 121908, -13930.8]},
-        {"key": "helas-folly-mudcrab-4", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "tiers": [1], "pos": [51362, 121716, -13978.1]},
-        {"key": "helas-folly-mudcrab-5", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "tiers": [1], "pos": [51842, 122388, -13839.3]},
-        {"key": "helas-folly-argonian-bandit-1", "kind": "argonian-bandit", "base": "c3c9f:Skyrim.esm", "tiers": [1], "pos": [50978, 122292, -13930.2]},
-        {"key": "helas-folly-slaughterfish-1", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [2, 3, 4], "pos": [50114, 122100, -14120.0]},
-        {"key": "helas-folly-slaughterfish-2", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [2, 3, 4], "pos": [50978, 120852, -14120.0]},
-        {"key": "helas-folly-slaughterfish-3", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [2, 3, 4], "pos": [50210, 122484, -14120.0]},
-        {"key": "helas-folly-slaughterfish-4", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [2, 3, 4], "pos": [50498, 123060, -14120.0]},
-        {"key": "helas-folly-slaughterfish-5", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [2, 3, 4], "pos": [51554, 123348, -14120.0]},
-        {"key": "helas-folly-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2, 3, 4], "pos": [51650, 122196, -13894.5]},
-        {"key": "helas-folly-slaughterfish-6", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [3, 4], "pos": [50306, 121620, -14120.0]},
-        {"key": "helas-folly-horker-1", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51746, 122484, -13872.3]},
-        {"key": "helas-folly-horker-2", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51266, 121812, -13954.5]},
-        {"key": "helas-folly-horker-3", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51170, 122580, -13945.8]},
-        {"key": "helas-folly-horker-4", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51458, 121812, -13939.6]},
-        {"key": "helas-folly-horker-5", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51362, 122676, -13926.9]},
-        {"key": "helas-folly-horker-6", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [3, 4], "pos": [51554, 122484, -13902.0]},
-        {"key": "helas-folly-slaughterfish-7", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [4], "pos": [51266, 123444, -14120.0]},
-        {"key": "helas-folly-slaughterfish-8", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "tiers": [4], "pos": [50210, 121332, -14120.0]},
-        {"key": "helas-folly-horker-7", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [4], "pos": [50882, 121812, -14016.3]},
-        {"key": "helas-folly-horker-8", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [4], "pos": [51074, 121908, -13949.4]},
-        {"key": "helas-folly-horker-9", "kind": "horker", "base": "23ab1:Skyrim.esm", "tiers": [4], "pos": [50978, 122388, -13940.3]}
+        {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
+        {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 122100, -13897.7]},
+        {"key": "helas-folly-mudcrab-2", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 121716, -13961.0]},
+        {"key": "helas-folly-mudcrab-3", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51170, 121908, -13930.8]},
+        {"key": "helas-folly-mudcrab-4", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51362, 121716, -13978.1]},
+        {"key": "helas-folly-mudcrab-5", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51842, 122388, -13839.3]},
+        {"key": "helas-folly-argonian-bandit-1", "kind": "argonian-bandit", "base": "c3c9f:Skyrim.esm", "species": "argonian", "tiers": [1], "pos": [50978, 122292, -13930.2]},
+        {"key": "helas-folly-slaughterfish-1", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50114, 122100, -14120.0]},
+        {"key": "helas-folly-slaughterfish-2", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50978, 120852, -14120.0]},
+        {"key": "helas-folly-slaughterfish-3", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50210, 122484, -14120.0]},
+        {"key": "helas-folly-slaughterfish-4", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50498, 123060, -14120.0]},
+        {"key": "helas-folly-slaughterfish-5", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [51554, 123348, -14120.0]},
+        {"key": "helas-folly-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3, 4], "pos": [51650, 122196, -13894.5]},
+        {"key": "helas-folly-slaughterfish-6", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [3, 4], "pos": [50306, 121620, -14120.0]},
+        {"key": "helas-folly-horker-1", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51746, 122484, -13872.3]},
+        {"key": "helas-folly-horker-2", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51266, 121812, -13954.5]},
+        {"key": "helas-folly-horker-3", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51170, 122580, -13945.8]},
+        {"key": "helas-folly-horker-4", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51458, 121812, -13939.6]},
+        {"key": "helas-folly-horker-5", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51362, 122676, -13926.9]},
+        {"key": "helas-folly-horker-6", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51554, 122484, -13902.0]},
+        {"key": "helas-folly-slaughterfish-7", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [51266, 123444, -14120.0]},
+        {"key": "helas-folly-slaughterfish-8", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [50210, 121332, -14120.0]},
+        {"key": "helas-folly-horker-7", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50882, 121812, -14016.3]},
+        {"key": "helas-folly-horker-8", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [51074, 121908, -13949.4]},
+        {"key": "helas-folly-horker-9", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50978, 122388, -13940.3]}
       ]
     },
     {
@@ -614,22 +614,22 @@ const STAFF_DATA = {
       "bossBy": [68817.0, 29984.9, -7047.8],
       "front": {"pos": [77342.5, 33981.0, -8265.0], "rot": [0, 0, 245.8]},
       "spots": [
-        {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
-        {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
-        {"key": "tumble-arch-pass-snow-sabre-cat-2", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [2, 3], "pos": [67622, 30316, -6995.8]},
-        {"key": "tumble-arch-pass-snow-sabre-cat-3", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [2, 3], "pos": [67334, 30700, -7104.4]},
-        {"key": "tumble-arch-pass-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [67142, 30604, -7083.0]},
-        {"key": "tumble-arch-pass-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [67430, 30412, -7010.6]},
-        {"key": "tumble-arch-pass-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [66950, 30412, -6982.6]},
-        {"key": "tumble-arch-pass-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [67142, 30412, -6982.1]},
-        {"key": "tumble-arch-pass-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [2, 3], "pos": [67430, 31180, -7180.1]},
-        {"key": "tumble-arch-pass-snow-bear-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "tiers": [2, 3], "pos": [67238, 30988, -7138.5]},
-        {"key": "tumble-arch-pass-snow-bear-2", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "tiers": [2, 3], "pos": [66950, 30892, -7112.5]},
-        {"key": "tumble-arch-pass-snow-sabre-cat-4", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [3], "pos": [67622, 30988, -7160.0]},
-        {"key": "tumble-arch-pass-snow-sabre-cat-5", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [3], "pos": [67142, 30796, -7111.3]},
-        {"key": "tumble-arch-pass-ice-wolf-6", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [3], "pos": [67238, 31180, -7161.2]},
-        {"key": "tumble-arch-pass-ice-wolf-7", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "tiers": [3], "pos": [67526, 30604, -7057.5]},
-        {"key": "tumble-arch-pass-snow-bear-3", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "tiers": [3], "pos": [66758, 30796, -7114.7]}
+        {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
+        {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-2", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67622, 30316, -6995.8]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-3", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67334, 30700, -7104.4]},
+        {"key": "tumble-arch-pass-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30604, -7083.0]},
+        {"key": "tumble-arch-pass-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 30412, -7010.6]},
+        {"key": "tumble-arch-pass-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [66950, 30412, -6982.6]},
+        {"key": "tumble-arch-pass-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30412, -6982.1]},
+        {"key": "tumble-arch-pass-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 31180, -7180.1]},
+        {"key": "tumble-arch-pass-snow-bear-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [67238, 30988, -7138.5]},
+        {"key": "tumble-arch-pass-snow-bear-2", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [66950, 30892, -7112.5]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-4", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67622, 30988, -7160.0]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-5", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67142, 30796, -7111.3]},
+        {"key": "tumble-arch-pass-ice-wolf-6", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67238, 31180, -7161.2]},
+        {"key": "tumble-arch-pass-ice-wolf-7", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67526, 30604, -7057.5]},
+        {"key": "tumble-arch-pass-snow-bear-3", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [3], "pos": [66758, 30796, -7114.7]}
       ]
     },
     {
@@ -646,10 +646,10 @@ const STAFF_DATA = {
       "bossAt": [38920.6, 38885.2, -8581.1],
       "front": {"pos": [40768.0, 47445.3, -8781.3], "rot": [0, 0, 192.2]},
       "spots": [
-        {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
-        {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
-        {"key": "blizzard-rest-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "tiers": [3], "pos": [39988.8, 37792.4, -9274.2]},
-        {"key": "blizzard-rest-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "tiers": [3], "pos": [38633, 38885, -8550.2]}
+        {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
+        {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
+        {"key": "blizzard-rest-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39988.8, 37792.4, -9274.2]},
+        {"key": "blizzard-rest-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [38633, 38885, -8550.2]}
       ]
     },
     {
@@ -666,23 +666,23 @@ const STAFF_DATA = {
       "bossBy": [-35249.2, -72989.6, 1449.8],
       "front": {"pos": [-36787.8, -63852.9, 699.9], "rot": [0, 0, 169.7]},
       "spots": [
-        {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
-        {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
-        {"key": "falkreath-watchtower-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35123, -72941, 1053.3]},
-        {"key": "falkreath-watchtower-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35219, -72653, 731.6]},
-        {"key": "falkreath-watchtower-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35123, -72557, 1389.9]},
-        {"key": "falkreath-watchtower-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35219, -72845, 1474.9]},
-        {"key": "falkreath-watchtower-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35315, -73037, 862.8]},
-        {"key": "falkreath-watchtower-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-35219, -73229, 461.0]},
-        {"key": "falkreath-watchtower-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "tiers": [2, 3], "pos": [-35507, -72845, 703.0]},
-        {"key": "falkreath-watchtower-ghost-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [2, 3], "pos": [-35027, -72749, 1143.9]},
-        {"key": "falkreath-watchtower-ghost-2", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [2, 3], "pos": [-35411, -72653, 723.6]},
-        {"key": "falkreath-watchtower-ghost-3", "kind": "ghost", "base": "e77da:Skyrim.esm", "tiers": [2, 3], "pos": [-35507, -73229, 443.9]},
-        {"key": "falkreath-watchtower-ghost-4", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [2, 3], "pos": [-35411, -72557, 1499.8]},
-        {"key": "falkreath-watchtower-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "tiers": [3], "pos": [-35507, -72461, 740.1]},
-        {"key": "falkreath-watchtower-ghost-5", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [3], "pos": [-35795, -73229, 396.8]},
-        {"key": "falkreath-watchtower-ghost-6", "kind": "ghost", "base": "e77da:Skyrim.esm", "tiers": [3], "pos": [-35507, -73037, 724.6]},
-        {"key": "falkreath-watchtower-ghost-7", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [3], "pos": [-35987, -72557, 678.7]}
+        {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72941, 1053.3]},
+        {"key": "falkreath-watchtower-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72653, 731.6]},
+        {"key": "falkreath-watchtower-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72557, 1389.9]},
+        {"key": "falkreath-watchtower-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72845, 1474.9]},
+        {"key": "falkreath-watchtower-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35315, -73037, 862.8]},
+        {"key": "falkreath-watchtower-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -73229, 461.0]},
+        {"key": "falkreath-watchtower-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2, 3], "pos": [-35507, -72845, 703.0]},
+        {"key": "falkreath-watchtower-ghost-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35027, -72749, 1143.9]},
+        {"key": "falkreath-watchtower-ghost-2", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72653, 723.6]},
+        {"key": "falkreath-watchtower-ghost-3", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35507, -73229, 443.9]},
+        {"key": "falkreath-watchtower-ghost-4", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72557, 1499.8]},
+        {"key": "falkreath-watchtower-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [3], "pos": [-35507, -72461, 740.1]},
+        {"key": "falkreath-watchtower-ghost-5", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35795, -73229, 396.8]},
+        {"key": "falkreath-watchtower-ghost-6", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35507, -73037, 724.6]},
+        {"key": "falkreath-watchtower-ghost-7", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35987, -72557, 678.7]}
       ]
     },
     {
@@ -700,25 +700,25 @@ const STAFF_DATA = {
       "made": {"base": "20667:Skyrim.esm", "cell": "9be0:Skyrim.esm", "pos": [-51559, -68565, -957.5], "turn": 130},
       "front": {"pos": [-60368.3, -67425.7, -452.2], "rot": [0, 0, 96.3]},
       "spots": [
-        {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
-        {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
-        {"key": "evergreen-grove-timber-wolf-1", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-50074.9, -68564.9, -835.2]},
-        {"key": "evergreen-grove-timber-wolf-2", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-50904, -68196, -1007.0]},
-        {"key": "evergreen-grove-timber-wolf-3", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-51096, -68004, -1009.0]},
-        {"key": "evergreen-grove-timber-wolf-4", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-51096, -68196, -1002.9]},
-        {"key": "evergreen-grove-timber-wolf-5", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-50904, -67716, -1023.9]},
-        {"key": "evergreen-grove-timber-wolf-6", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [1, 2], "pos": [-51288, -67908, -1008.7]},
-        {"key": "evergreen-grove-timber-wolf-7", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [2], "pos": [-50712, -67908, -1030.7]},
-        {"key": "evergreen-grove-timber-wolf-8", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [2], "pos": [-50712, -68100, -1031.2]},
-        {"key": "evergreen-grove-timber-wolf-9", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [2], "pos": [-51000, -68388, -983.5]},
-        {"key": "evergreen-grove-timber-wolf-10", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "tiers": [2], "pos": [-50904, -67908, -1022.0]},
-        {"key": "evergreen-grove-spriggan-1", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-50074.9, -68564.9, -835.2]},
-        {"key": "evergreen-grove-spriggan-2", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-51000, -68292, -994.6]},
-        {"key": "evergreen-grove-spriggan-3", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-51192, -68388, -978.4]},
-        {"key": "evergreen-grove-spriggan-4", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-51000, -68100, -1008.7]},
-        {"key": "evergreen-grove-spriggan-5", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-50808, -68100, -1015.7]},
-        {"key": "evergreen-grove-spriggan-6", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-51288, -67908, -1008.7]},
-        {"key": "evergreen-grove-spriggan-7", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "tiers": [3], "pos": [-51000, -67812, -1018.9]}
+        {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "species": "bear", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "species": "sprigganmatron", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-timber-wolf-1", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-timber-wolf-2", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -68196, -1007.0]},
+        {"key": "evergreen-grove-timber-wolf-3", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68004, -1009.0]},
+        {"key": "evergreen-grove-timber-wolf-4", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68196, -1002.9]},
+        {"key": "evergreen-grove-timber-wolf-5", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -67716, -1023.9]},
+        {"key": "evergreen-grove-timber-wolf-6", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-timber-wolf-7", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -67908, -1030.7]},
+        {"key": "evergreen-grove-timber-wolf-8", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -68100, -1031.2]},
+        {"key": "evergreen-grove-timber-wolf-9", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-51000, -68388, -983.5]},
+        {"key": "evergreen-grove-timber-wolf-10", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50904, -67908, -1022.0]},
+        {"key": "evergreen-grove-spriggan-1", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-spriggan-2", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68292, -994.6]},
+        {"key": "evergreen-grove-spriggan-3", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51192, -68388, -978.4]},
+        {"key": "evergreen-grove-spriggan-4", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68100, -1008.7]},
+        {"key": "evergreen-grove-spriggan-5", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50808, -68100, -1015.7]},
+        {"key": "evergreen-grove-spriggan-6", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-spriggan-7", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -67812, -1018.9]}
       ]
     }
   ]
@@ -24218,16 +24218,40 @@ function takeItem(actorId, itemDesc, count) {
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
   const inv = mp.get(actorId, 'inventory') || { entries: [] };
-  const entries = inv.entries || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) continue;
-    if (entries[i].count < count) return false;
-    entries[i].count -= count;
-    if (entries[i].count <= 0) entries.splice(i, 1);
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
+  const entries = takeFromStacks(inv.entries || [], baseId, count);
+  if (!entries) return false;
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
+}
+
+/*
+  The pack's entries with count of baseId taken out, or null when there are
+  fewer than count (#10675). A stolen piece, or one with any other mark, keeps
+  a stack of its own, so the count is over every stack of the item no block
+  holds as its own, and the plain stacks are taken from first: a take that is
+  given back is given back as a plain stack. It used to take the whole count
+  from the first stack it found and say there were too few when that one
+  stack was short, so two iron ingots in two stacks cut no master key.
+*/
+function takeFromStacks(entries, baseId, count) {
+  if (!(count > 0)) return null;
+  const mine = (e) => e && e.baseId === baseId && !mintedEntry(e);
+  const plain = (e) => Object.keys(e).every((k) => k === 'baseId' || k === 'count' ||
+    e[k] === undefined || e[k] === null || e[k] === false || e[k] === '');
+  let held = 0;
+  for (const e of entries) { if (mine(e)) held += Number(e.count) || 0; }
+  if (held < count) return null;
+  let left = count;
+  for (const pass of [true, false]) {
+    for (const e of entries) {
+      if (!left) break;
+      if (!mine(e) || plain(e) !== pass || !(e.count > 0)) continue;
+      const take = Math.min(e.count, left);
+      e.count -= take;
+      left -= take;
+    }
   }
-  return false;
+  return entries.filter((e) => !(e && e.baseId === baseId && e.count <= 0));
 }
 
 /*
@@ -24246,16 +24270,10 @@ function takeItemById(actorId, baseId, count) {
   } catch (e) {
     return false;
   }
-  const entries = (inv && inv.entries) || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) { continue; }
-    if (entries[i].count < count) { return false; }
-    entries[i].count -= count;
-    if (entries[i].count <= 0) { entries.splice(i, 1); }
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
-  }
-  return false;
+  const entries = takeFromStacks((inv && inv.entries) || [], baseId, count);
+  if (!entries) { return false; }
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
 }
 
 function randInt(min, max) {
@@ -28922,7 +28940,7 @@ startChargenTimer();
   October: where the two disagree, the strength table is the one that counts.
   So a bull netch is a grown netch, 8, though the hunter list calls it
   advanced; a vale sabre cat and a snowy one are sabre cats, 2; an ice wolf is
-  a wolf, 1; and Karhu is a bear, 4. The hunter list's own rank (novice 1,
+  a wolf, 1. The hunter list's own rank (novice 1,
   advanced 2, expert 4, master 8) counts only for a body on it whose race no
   line here names, which today is none: every race in the load order has a
   line, and the harness holds that.
@@ -28942,17 +28960,16 @@ const WARRIOR_KILL = {
   byRank: { novice: 1, advanced: 2, expert: 4, master: 8 },
   kinds: [
     // The strength table: novice, advanced, expert, master animal.
-    ['chicken', 1, ['ChickenRace', 'EE_ChickenAnimalRace01', 'OR_ChickenRace']],
+    ['chicken', 1, ['ChickenRace']],
     ['rabbit', 1, ['HareRace']],
     ['fox', 1, ['FoxRace']],
     ['deer', 1, ['DeerRace', 'DLC1DeerGlowRace', 'ElkRace', 'WhiteStagRace']],
     ['wolf', 1, ['WolfRace', 'C06WolfSpiritRace', 'ccBGSSSE036_BoneWolfCompanionRace']],
     ['skeever', 1, ['SkeeverRace', 'SkeeverWhiteRace']],
-    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace',
-                    'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
+    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
                     'ccBGSSSE001_ViriyaMudcrabPetRace']],
-    ['goat', 1, ['GoatRace', 'GoatDomesticsRace', 'EE_GoatAnimalRace01']],
-    ['cow', 1, ['CowRace', 'EE_CowAnimalRace01']],
+    ['goat', 1, ['GoatRace', 'GoatDomesticsRace']],
+    ['cow', 1, ['CowRace']],
     ['dog', 1, ['DogRace', 'DogCompanionRace', 'MG07DogRace', 'DA03BarbasDogRace', 'DLC1HuskyBareRace',
                 'DLC1HuskyArmoredRace', 'DLC1HuskyBareCompanionRace', 'DLC1HuskyArmoredCompanionRace']],
     ['sabre cat', 2, ['SabreCatRace', 'SabreCatSnowyRace', 'DLC1SabreCatGlowRace']],
@@ -28985,7 +29002,7 @@ const WARRIOR_KILL = {
     ['centurion', 8, ['DwarvenCenturionRace', 'DLC1LD_ForgemasterRace']],
     ['lurker', 8, ['DLC2LurkerRace']],
     ['dragon', 16, ['AlduinRace', 'DragonRace', 'DragonBlackRace', 'DLC2DragonBlackRace', 'UndeadDragonRace',
-      'DLC1UndeadDragonRace', 'dlc2SpectralDragonRace', 'DragonRaceLokjun']]
+      'DLC1UndeadDragonRace', 'dlc2SpectralDragonRace']]
   ],
   unnamed: [
     // With the novice line.
@@ -29002,16 +29019,7 @@ const WARRIOR_KILL = {
       'ODN_Con_Daedra_Race_ConjureClannfear', 'ODN_Con_Daedra_Race_ConjureClannroth',
       'ODN_Con_Daedra_Race_ConjureDaedroth', 'ODN_Con_Daedra_Race_ConjureXivilai',
       'ODN_Con_Undead_Race_ConjureDreadShade', 'ODN_Con_Undead_Race_ConjureGloomWraith',
-      'ODN_Con_Undead_Race_ConjureSanctifiedWraith', 'TVR_Demon_Race_ConjureGremlin',
-      'TVR_Demon_Race_ConjureLeviathan', 'TVR_Demon_Race_ConjureOathbreaker', 'TVR_Demon_Race_ConjureRavagor',
-      'TVR_Demon_Race_ConjureTempleGrim', 'TVR_Primal_Race_CallHoundOfHircine', 'TVR_Primal_Race_CallRaven',
-      'TVR_Primal_Race_CallSnakes', 'TVR_Primal_Race_CallSnowLeopard', 'TVR_Primal_Race_CallWolf',
-      'TVR_Totem_Race_EyesInTheSky', 'TVR_Totem_Race_Totem', 'TVR_Verdant_Race_ForceOfNature',
-      'TVR_Verdant_Race_Wildshape', 'TVR_Warrior_Race_Fylgja', 'TVR_Warrior_Race_FylgjaStorm',
-      'WB_ConjureBearTotem_Race', 'WB_ConjureCatTotem_Race', 'WB_ConjureCraftlord_Race',
-      'WB_ConjureDeadeyeCaptain_Race', 'WB_ConjureKyrkrim_Race', 'WB_FeralSpirit_Race', 'WB_Lich_Race',
-      'WB_NetherLich_Race', 'WB_Skinwalker_Race', '0_CombatBlue', '0_JarBOMBA', '0_PuppetmanRace',
-      '0_SkeleGiantRace']],
+      'ODN_Con_Undead_Race_ConjureSanctifiedWraith']],
     ['a race that is not a creature', 1, ['DefaultRace', 'TestRace', 'InvisibleRace', 'dunMiddenEmptyRace',
       'DLC2FakeCoffinRace', 'DLC2dunInstrumentsRace']],
     // With the advanced line and the people's line.
@@ -29499,6 +29507,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  // One a boss raises in its fight stands up at once, its body's loot kept (npc-fight-world.ts).
+  const fight = globalThis.__thornswoodNpcFight;
+  if (fight && fight.isRaising(actorId)) {
+    log('respawn', actorId, 'raised by its boss');
+    return;
+  }
   /*
     A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
     events block puts its slot on the dead list and takes it out of the world,
@@ -29548,6 +29562,8 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
   const sp = mp.get(actorId, 'spawnPoint');
   log('respawn', actorId, 'at', sp && sp.cellOrWorldDesc);
   if (!(Number(mp.get(actorId, 'profileId')) > 0)) {
+    // One that ran from its last fight was switched off with it.
+    if (fight) { fight.stood(actorId); }
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onStand) bodyLoot.onStand(actorId);
@@ -32892,16 +32908,16 @@ function createCarcassWork(env) {
     are people's races, put with the bull elk at 3.
   */
   const SIZE_BY_RACE = {
-    ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
+    ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
     SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
     ccBGSSSE001_MudcrabRaceFlamingPot: 1, ccBGSSSE001_MudcrabRaceFrenzied: 1,
-    DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
+    DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
     DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2, DLC2BoarRace: 2,
     BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
-    DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
+    DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3,
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
@@ -42228,7 +42244,7 @@ log('gamemode loaded:',
       conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
-      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      sneak:       { name: 'Sneak',        perk: 'lightstep' },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
@@ -61326,25 +61342,56 @@ module.exports = {
   }
 
   /*
-    The rooms that had a tier in the build Main ran before these rules
-    (1.3.288) and that isDungeonRoom does not name. The step below reads it
-    and takes it along when it goes.
+    The rooms the dungeon rule had opened to everybody in the build Main ran
+    before these rules (1.3.288): every room of its tier table, and every
+    dungeon room of its population table. They are written out because both
+    tables name more rooms now (#10823), and what lies in one of those is
+    still somebody's. Dev opened one room more, White River Watch, and its
+    own step has ended the storage there. The step below reads this and takes
+    it along when it goes.
   */
   var OPEN_BEFORE = {
-    '15224:skyrim.esm': 1, '15233:skyrim.esm': 1, '1526a:skyrim.esm': 1, '15275:skyrim.esm': 1,
-    '15284:skyrim.esm': 1, '1ab5f:skyrim.esm': 1, '1ab60:skyrim.esm': 1, '1cdd9:skyrim.esm': 1,
-    '1db4e:skyrim.esm': 1, '1db9:dawnguard.esm': 1, '240000:thornswood-content.esp': 1,
-    '244000:thornswood-content.esp': 1, '248000:thornswood-content.esp': 1,
-    '298000:thornswood-content.esp': 1, '29c000:thornswood-content.esp': 1,
-    '2a0000:thornswood-content.esp': 1, '2c8000:thornswood-content.esp': 1,
-    '2c8001:thornswood-content.esp': 1, '2cc000:thornswood-content.esp': 1,
-    '2cc001:thornswood-content.esp': 1, '2d0000:thornswood-content.esp': 1,
-    '2d0001:thornswood-content.esp': 1, '2ec002:thornswood-content.esp': 1,
-    '2f0002:thornswood-content.esp': 1, '2f4002:thornswood-content.esp': 1,
-    '2f8002:thornswood-content.esp': 1, '308000:thornswood-content.esp': 1, '34864:skyrim.esm': 1,
-    '3486e:skyrim.esm': 1, '362d8:skyrim.esm': 1, '37d7:dawnguard.esm': 1, '5b88b:skyrim.esm': 1,
-    '65ab6:skyrim.esm': 1, '6daa0:skyrim.esm': 1
+    'dawnguard.esm':
+      'eb7 eb8 140a 285a 285b 285d 3bf0 4346 5734 5eaa 5eab 6429 7066 8995 8e52 a903 10a8b',
+    'dragonborn.esm':
+      '142e2 142ed 142ee 142ef 142f0 142f1 142f3 142f4 142f6 142f7 142f8 142f9 142fa 142fb ' +
+      '142fc 173b2 173b3 184f0 19cd7 1a7a8 1bbfb 1be37 1c080 1d502 1dd03 1dd04 1e8cc 1ede2 ' +
+      '24cad 26e93 3109d 3377b 34fd2 35a22 36798 3929e 39eac 3b065 3c7f5',
+    'skyrim.esm':
+      '1382e 13901 13909 13978 13a8a 151f2 151f3 151f4 151f5 151f6 151fa 151fb 151fc 15201 ' +
+      '15206 15208 1520a 15210 15215 1521b 1521c 15220 15223 15224 15226 15227 15229 1522a ' +
+      '1522f 15230 15231 15233 15235 15237 15239 1523c 1523d 1523f 15251 15253 15254 15255 ' +
+      '15257 15258 1525d 1525f 15261 15262 15265 15267 15268 15269 1526a 1526b 1526c 1526d ' +
+      '1526e 1526f 15274 1527e 1527f 15280 15281 15282 15283 15284 15288 1528a 1528c 15290 ' +
+      '15294 15295 15296 1529c 1529d 1529f 152a0 152a1 152a2 152a5 152a7 152a8 152ad 152ae ' +
+      '152af 152b1 152b7 152ba 152bb 152be 152c0 152c1 152c3 161e7 161f5 161f6 16200 16ea1 ' +
+      '198dd 1aec3 1b147 1b7c0 1cdd9 1d09a 1f358 1f359 1fc66 2031a 21594 216bb 227b9 22f52 ' +
+      '22f53 2471a 25195 25e24 261c6 263ef 275d8 275d9 27d1c 27f1a 28edf 2954c 2954d 2a03a ' +
+      '2bcd7 2c778 2c779 2d4e3 2d524 2d525 2d5d1 2e760 2f83d 2f83e 2fd85 30442 317e7 336fb ' +
+      '33779 33d68 35299 3538d 35604 361f9 361fa 371dd 371de 37b76 3b696 3b698 3cbcb 3dd34 ' +
+      '3e908 3fc8f 3ff10 41777 4401b 446bf 4624f 466cb 471dc 47817 4b8fb 4c6dd 52390 5258c ' +
+      '527f2 52cb5 52feb 54226 54b6f 54b70 54d0e 55215 56c1b 571b4 58663 58b4c 58b4d 5912d ' +
+      '59398 597d4 5a01a 5a856 5a857 5f536 65ab6 67f2a 681dd 68b99 69858 6ccbb 6e2ac 7144c ' +
+      '7284e 75669 7614c 78124 79f9f 7bc27 7bef7 7bef8 7fcdd 81972 81dec 83559 8b84d 8cdee ' +
+      '91872 94322 94bab 9aa4a a013b a0877 a1a61 a1bfd a5a71 a73f4 a87c5 a9194 aa20c ab531 ' +
+      'abd31 ac5d2 ae783 af227 b29d4 b29d5 b29d6 b6be6 bbb2f be46a c9dab d9dc7 dbf12 dd216 ' +
+      'ddf7c ed8e0 eec53 eec55 f2cab',
+    'thornswood-content.esp':
+      '200000 204000 204001 208000 208001 20c000 210000 214000 218000 218001 21c000 220000 ' +
+      '224000 224001 228000 228001 22c000 22c001 230000 230001 234000 234001 238000 23c000 ' +
+      '240000 244000 248000 24c000 250000 254000 258000 258001 25c000 25c001 260000 264000 ' +
+      '268000 26c000 270000 274000 278000 27c000 280000 284000 288000 28c000 290000 294000 ' +
+      '298000 29c000 2a0000 2a4000 2a4001 2a8000 2ac000 2b0000 2b4000 2b8000 2bc000 2c0000 ' +
+      '2c4000 2c8000 2c8001 2cc000 2cc001 2d0000 2d0001 2d4000 2d8000 2dc000 2e0000 2e0001 ' +
+      '2e4000 2e4001 2e8000 2e8001 2ec000 2ec001 2ec002 2f0000 2f0001 2f0002 2f4000 2f4001 ' +
+      '2f4002 2f8000 2f8001 2f8002 2fc000 2fc001 2fc002 2fc003 300000 300001 300002 300003 ' +
+      '304000 304001 304002 304003 308000 308001 30c000 30c001 310000 310001 314000 314001 ' +
+      '318000 31c000 31c001 320000 324000 328000 328001'
   };
+  function openBefore(cell) {
+    var at = String(cell).toLowerCase().split(':');
+    return (' ' + (OPEN_BEFORE[at[1]] || '') + ' ').indexOf(' ' + at[0] + ' ') >= 0;
+  }
 
   /*
     THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
@@ -61357,9 +61404,9 @@ module.exports = {
       - a chest claimed in a dungeon ends. One that was somebody's until now
         is given back what is in it; one the dungeon rule already opened to
         everybody holds the dungeon's own loot, which stays. Which rooms that
-        rule had opened is read from OPEN_BEFORE and isDungeonRoom, never
-        from today's tier table: a room that got its tier after these rules
-        was still somebody's storage when they came;
+        rule had opened is read from OPEN_BEFORE, never from today's tables:
+        a room that became a dungeon's after these rules was still
+        somebody's storage when they came;
       - a chest in or on the porch of a building somebody holds goes with the
         building, and what is in it goes back (houseTakesStorage).
     A jail somebody holds without being its Steward stays theirs until it
@@ -61379,7 +61426,7 @@ module.exports = {
     Object.keys(storage).forEach(function (desc) {
       var c = storageHolder(desc);
       if (!c || !idOf(desc) || !inDungeon(idOf(desc), c.cell)) { return; }
-      if (!OPEN_BEFORE[c.cell.toLowerCase()] && !isDungeonRoom(c.cell)) {
+      if (!openBefore(c.cell)) {
         storageBack(desc, c.label + ' is in a dungeon, which nobody claims now. What was in it is in your pack.');
         return;
       }
@@ -62652,6 +62699,15 @@ module.exports = {
              (no ? ' has the new master key.' : ' is handed the new master key at its door.'),
              who: held.by, whoName: held.name, note: settleWhere(building) };
   }
+  /*
+    Who a place went to, as the holder it was taken from knows them: the name
+    of a friend, and a stranger's never (#7476). A handover is not a way to
+    learn somebody's name (#10846).
+  */
+  function nameToHolder(pid, them) {
+    var soc = g.__thornswoodSocial, reader = onlineActorOf(pid);
+    return reader && soc && soc.nameInLine ? soc.nameInLine(reader, them, false) : 'a stranger';
+  }
   /* The claim goes to somebody else in the world, with a new deed. What the last holder owed stays theirs. */
   function staffAssign(building, pid, by, byName) {
     var held = holderOf(building), them = onlineActorOf(pid);
@@ -62673,7 +62729,7 @@ module.exports = {
     }
     pushAll();
     var handed = giveDeed(them, building), no = handed ? issueMaster(them, building, claims[building]) : 0;
-    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + name + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
+    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + nameToHolder(held.by, them) + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
     tellPid(pid, 'Staff gave you ' + nameOf(building) + '. ' + (handed ? 'The deed is in your pack. ' : 'The deed could not be handed over: tell staff. ') +
             (no ? masterHandedLine(building) : ''));
     return { ok: true, said: nameOf(building) + ' is ' + name + '\'s now.' + (handed ? '' : ' The deed could not be put in their pack.'),
@@ -62716,7 +62772,7 @@ module.exports = {
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
-    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
+    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + nameToHolder(c.by, them) + '.');
     tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
@@ -63968,8 +64024,8 @@ module.exports = {
       seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
-      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
+      pos: [26827, 101305.6, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [27070.5, 101265.2, -13241.3], rot: [4, 3, 201.3] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [110568, 99564.5, -9024], rot: 54.4,
@@ -63986,10 +64042,10 @@ module.exports = {
       pos: [-98560.9, 79317.5, -13937.9], rot: 319.9 },
     { key: 'coast:morthal', line: 'coast', name: 'Morthal', hold: 'morthal', driver: 'Radding',
       ref: 'aa0c:CFTO.esp', base: 'aa0b:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-36995.1, 65794.9, -13940.7], rot: 189.1 },
+      pos: [-36760.3, 65864.9, -13940.7], rot: 85.9 },
     { key: 'coast:dawnstar', line: 'coast', name: 'Dawnstar', hold: 'dawnstar', driver: 'Harlaug',
       ref: '14ca2:CFTO.esp', base: 'aa07:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [31548.2, 105974.5, -13913.5], rot: 308.4 },
+      pos: [31426.5, 105934.5, -13955.6], rot: 159.5 },
     { key: 'coast:winterhold', line: 'coast', name: 'Winterhold', hold: 'winterhold', driver: 'Jollsen',
       ref: '153f0c:CFTO.esp', base: '158ffc:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [102132.8, 113494, -13955], rot: 149 },
@@ -64005,7 +64061,7 @@ module.exports = {
       pos: [134591.4, -95769.6, 10668.8], rot: 90 },
     { key: 'honrich:ivarstead', line: 'honrich', name: 'Ivarstead', hold: 'riften', driver: 'Haennr',
       ref: '14c53:CFTO.esp', base: '14c52:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [77503.8, -68732.0, 10655.9], rot: 256.9 },
+      pos: [78620.3, -68798.6, 10638.9], rot: 291.2 },
     // The Lake Ilinalta ferry.
     { key: 'ilinalta:brittleshinpass', line: 'ilinalta', name: 'Brittleshin Pass', hold: 'falkreath', driver: 'Rinlen',
       ref: '2e1e7:CFTO.esp', base: '2e1e6:CFTO.esp', world: '3c:Skyrim.esm',
@@ -69474,7 +69530,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     ruleOf: function (mark) {
       var camp = mark && byId[mark.camp], spot = camp && camp.spots.filter(function (s) { return s.key === mark.spot; })[0];
       if (!spot) return null;
-      return { room: camp.room, key: spot.key, base: spot.base, world: WORLD, pos: spot.pos.slice(), leash: DOC.leash, swims: DOC.kinds[spot.kind].swims === true, kind: spot.kind };
+      return { room: camp.room, key: spot.key, base: spot.base, world: WORLD, pos: spot.pos.slice(), leash: DOC.leash, swims: DOC.kinds[spot.kind].swims === true, boss: spot.boss === true, species: spot.species };
     }
   };
 })();
@@ -69892,15 +69948,17 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function profileOf(id) { return Number(mp.get(id, 'profileId')) || 0; }
   /*
     Switches off everything that fights in a place, each with its mark. One
-    that has its mark is off here already, and keeps it. bodies leaves the
-    dead lying: those who cleared the place are inside still.
+    that has its mark is off here already, and keeps it. One that ran from its
+    last fight (npc-fight-world.ts) is off for that alone, and comes back on.
+    bodies leaves the dead lying: those who cleared the place are inside still.
   */
   function switchOff(place, bodies) {
     if (place.camp) { campOf(place.key).shut(place.key, bodies); return; }
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK) || bodies && mp.get(id, 'isDead') === true) return;
-        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        var ran = g.__thornswoodNpcFight;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
@@ -123858,8 +123916,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   // A trader holding something of theirs while a trade with somebody else
   // is still waiting is not changed at all: that trade's saved snapshots
   // and terms are what the trader's state is checked against, so taking
-  // the row out of the state alone would stop every trade. The part says so
-  // and waits for the next start, by when that trade has settled.
+  // the row out of the state alone would stop every trade. The release
+  // list keeps this part open until that trade settles.
   // Every changed entry goes out in one acknowledged save, as
   // compareAndCommit's are, before the ledger in memory changes; a save
   // that fails revokes this service, as a failed commit does.
@@ -123905,10 +123963,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         const row=JSON.parse(JSON.parse(key)[0]);
         return !!(who.profile(row[2]) || (!row[1] && theirs(row[0],0)));
       };
-      // Whether a trader's saved copy still names them: a supply wait, a
-      // commission promise or one cooling down, or a trade waiting on them.
+      // A supply wait, a commission promise or one cooling down.
       // A key that does not read names nobody.
-      const names=copy=>{
+      const snapshotNames=copy=>{
         if(!copy || typeof copy!=='object') return false;
         const supply=copy.supply && typeof copy.supply==='object' ? Object.keys(copy.supply) : [];
         if(supply.some(k=>{
@@ -123917,12 +123974,16 @@ function createNpcMerchantPurses(api,data,storage,engine) {
           return Array.isArray(owner) && owner.length===3 && theirs(owner[0],owner[1]);
         })) return true;
         const books=copy.commissions && typeof copy.commissions==='object' ? copy.commissions : {};
-        if(['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
+        return ['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
           try {return promisedTo(k);} catch(error) {return false;}
-        }))) return true;
-        const pending=copy.pending;
-        return !!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+        }));
       };
+      // Paying a commission prunes expired cooldowns, but the credit still
+      // needs the previous book to verify its terms. Check both snapshots
+      // in the ledger and in a trader's copy that may lag behind it (#5042).
+      const tradeWith=pending=>!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+      const pendingNames=pending=>!!(pending && (snapshotNames(pending.previous) || snapshotNames(pending.next)));
+      const names=copy=>!!(copy && (snapshotNames(copy) || tradeWith(copy.pending) || pendingNames(copy.pending)));
       const next=JSON.parse(JSON.stringify(ledger)),changed=[];
       let busy=0;
       for(const [id,identity] of catalogue) {
@@ -123941,10 +124002,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
             }
           }
         }
-        const pending=state.pending;
-        const trade=!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
-        if(!trade && !rows) continue;
-        if(pending && !trade) {busy++;continue;}
+        const trade=tradeWith(state.pending);
+        if(!trade && !rows && !pendingNames(state.pending)) continue;
+        if(state.pending && !trade) {busy++;continue;}
         if(trade) {state.pending=null;counts.trades++;}
         if(!valid(state,identity)) throw new Error('Merchant state cannot be verified');
         const revision=state.revision || 0;
@@ -124309,7 +124369,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const holder=patrolSlots.get('camp:'+spot.key);
     if(holder!==undefined && holder!==id) return 'discard';
     return {cell:resolve(spot.world,call),camp:spot.room,slot:'camp:'+spot.key,bucket:'camp:'+spot.room,
-      row:[null,spot.base,spot.world,spot.pos,spot.leash,45,'enemy','camp',null,null,'camp:'+spot.room,spot.swims ? 1 : 0,spot.kind]};
+      row:[null,spot.base,spot.world,spot.pos,spot.leash,45,'enemy','camp',null,null,'camp:'+spot.room,(spot.swims ? 1 : 0)|(spot.boss ? 4 : 0),spot.species]};
   }
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -124529,7 +124589,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
     const policy={home:home || rule.row[3].slice(),cell:rule.cell,leash:rule.row[4],
-      swims:!!(flags&1),ambush:!!(flags&2)};
+      swims:!!(flags&1),ambush:!!(flags&2),
+      // What it is and whether it is its place's boss (4), for how it fights (#10552).
+      kind:rule.row[6],species:rule.row[12] || '',boss:!!(flags&4)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
     if(rule.side) policy.side=rule.side;
@@ -124683,6 +124745,157 @@ const NPC_POPULATION_DATA = table('NPC_POPULATION_DATA');
 // engine, which swings a server NPC only by it.
 const ATTACK_TIMINGS = table('ATTACK_TIMINGS');
 // NPC SERVER RUNTIME BEGIN
+/*
+  HOW AN ENEMY FIGHTS, BY TIER AND BY KIND (#10552). What the shared NPC
+  runtime (npc-server-runtime.ts, whose block starts here) asks when it
+  chooses a blow, looks for friends or loses heart. Only rules and numbers:
+  what is done with them is the runtime's.
+
+  Patrick, 27 Dec 2026: "Tier 1 and the open world: plain swings, now and then
+  a shield goes up. Tier 2 and 3: power attacks you can see coming. Tier 4 and
+  up: they also bash you when you hide behind your shield." Until then every
+  enemy made one plain swing after another in every tier.
+*/
+// Whose friend an enemy is, from its species in the population catalogue:
+// those of one kind come when one of them calls.
+const NPC_PEOPLE=/^(argonian|breton|darkelf|elder|highelf|imperial|khajiit|nord|orc|redguard|woodelf)$/;
+const NPC_KIN=[[/vampire/,'vampire'],[NPC_PEOPLE,'people'],[/^(draugr|skeleton|dragonpriest)/,'undead'],
+  [/^(falmer|chaurus)/,'falmer'],[/^dwarven/,'dwarven'],[/riekling/,'riekling'],[/^spriggan/,'spriggan'],[/wolf|deathhound/,'wolf']];
+function npcKin(species) {
+  const name=String(species || '').toLowerCase();
+  const found=NPC_KIN.find(([names])=>names.test(name));
+  return found ? found[1] : name;
+}
+// How often its next blow is a raised shield or a power attack, by tier: 0 is
+// a place without one, which is the open world.
+const NPC_BLOWS=[[2,{guard:0.12,power:0}],[4,{guard:0.18,power:0.25}],[Infinity,{guard:0.22,power:0.35}]];
+const NPC_BASHES_FROM=4;
+// What it does next. moves is what its race, its weapon and its shield allow
+// (getServerNpcMoves), roll a number from 0 up to 1.
+function npcNextBlow(tier,moves,roll) {
+  const odds=NPC_BLOWS.find(([below])=>tier<below)[1];
+  if(moves.shield && roll<odds.guard) return 'guard';
+  if(moves.power && roll>=1-odds.power) return 'power';
+  return 'swing';
+}
+// How long a shield stays up, in ms.
+const npcGuardFor=roll=>1200+Math.round(roll*1300);
+/*
+  WHEN SOMEBODY RUNS (Patrick, 27 Dec 2026: "They only run. Nobody kneels").
+  People only, and only when alone or nearly dead: the share of its health it
+  has left at which one runs with no friend near, and with friends, by how
+  brave the game made it (confidence, 1 cautious to 4 foolhardy; 0, cowardly,
+  runs from the start and always did). The undead, machines and beasts never
+  give up.
+*/
+const NPC_RUNS=[null,{alone:0.6,among:0.3},{alone:0.5,among:0.2},{alone:0.4,among:0.15},{alone:0.3,among:0.1}];
+function npcRuns(confidence,health,alone) {
+  const at=NPC_RUNS[confidence];
+  return !!at && health<=(alone ? at.alone : at.among);
+}
+/*
+  THE BOSSES' OWN MOVES (#10553). Patrick, 27 Dec 2026, on bosses that fight
+  like the enemies in the hall before them: "Tiers 4 and 5 together. Four or
+  five moves, shared by all of them, so a draugr lord always fights like a
+  draugr lord." Which of the five a boss has goes by its kind:
+
+    call   once, at half its health: the undead raise up to two of their dead
+           that lie near, anybody else calls up to three friends of the room
+    slam   a power attack that throws down everybody close to it as it lands
+    burst  the same from somebody with no power attack, a dragon priest: it
+           stands still for a moment and throws everybody back from it
+    rush   it leaves whoever is in front of it for somebody who stands far
+           off, and strikes them down when it gets there
+    guard  its shield stays up for a while, and it bashes out of it
+    fury   in the last quarter of its health, power attacks and nothing else
+
+  The runtime asks act() before an ordinary blow, in a fight, for a boss of
+  tier 4 or 5 (the engine's difficultyTier). true: the boss is busy with a
+  move and does nothing else this step. What a boss has going is on its actor
+  as plain data (a.boss), so a gamemode reload carries it on.
+*/
+const NPC_BOSS_FROM=4;
+const NPC_BOSS_KINDS={undead:['call','slam','fury'],dragonpriest:['call','burst'],people:['call','rush','guard','fury'],
+  falmer:['call','rush','guard'],vampire:['call','rush','fury'],dwarven:['slam','rush'],other:['slam','rush','fury']};
+const NPC_BOSS_CALLS=0.5,NPC_BOSS_FURY=0.25,NPC_BOSS_RAISES=2;
+const NPC_BOSS_CLOSE=220,NPC_BOSS_BURST=350,NPC_BOSS_FAR=700;
+// ms: between two of one move, how long a burst is seen coming, how long a
+// boss stays behind its shield and how long it is after somebody far off.
+const NPC_BOSS_EVERY={slam:12000,burst:14000,rush:20000,guard:15000},NPC_BOSS_WARNS=1200,NPC_BOSS_GUARDS=2500,NPC_BOSS_CHASES=8000;
+function npcBossMoves(species) {
+  const kin=npcKin(species);
+  return /^dragonpriest/.test(String(species || '').toLowerCase()) ? NPC_BOSS_KINDS.dragonpriest : NPC_BOSS_KINDS[kin] || NPC_BOSS_KINDS.other;
+}
+/*
+  tools, from the runtime:
+    strike(a,target,blow)   the engine's swing, power attack or bash
+    guard(a,ms)             raises its shield for that long; false when it can't
+    near(a,range)           the people within range of it that it can fight, nearest first: {id,d}
+    throwDown(id,by)        the combat blocks' (__thornswoodBlows)
+    call(a,most)            brings living friends of the room
+    raise(a,most)           stands dead friends up; how many
+    after(a,id,ms)          makes it go for this person for that long
+*/
+function createNpcBossMoves(tools) {
+  const throwAll=(a,range)=>tools.near(a,range).forEach(({id})=>tools.throwDown(id,a.id));
+  function act(a,s,target,info) {
+    const has=npcBossMoves(a.policy.species),at=info.at;
+    // The first of each comes a few seconds into the fight.
+    const b=a.boss || (a.boss={called:false,slam:at+4000,burst:at+4000,rush:at+8000,guard:at+6000,blow:null,warned:0,after:0});
+    // A slam under way: everybody close is thrown as its blow lands. A
+    // stagger ends the swing, and with it the throw.
+    if(b.blow) {
+      if(s.swingEndsIn>0 && s.swingHitsIn>0) return true;
+      const landed=s.swingEndsIn>0,only=b.blow.only;
+      b.blow=null;
+      if(landed) {
+        if(!only) throwAll(a,NPC_BOSS_CLOSE);
+        else if(tools.near(a,NPC_BOSS_CLOSE).some(p=>p.id===only)) tools.throwDown(only,a.id);
+        return true;
+      }
+    }
+    if(b.warned) {
+      if(at-b.warned<NPC_BOSS_WARNS) return true;
+      b.warned=0;throwAll(a,NPC_BOSS_BURST);
+      return true;
+    }
+    if(has.includes('call') && !b.called && info.health<=NPC_BOSS_CALLS) {
+      b.called=true;
+      const undead=npcKin(a.policy.species)==='undead';
+      if(!undead || !tools.raise(a,NPC_BOSS_RAISES)) tools.call(a,3);
+    }
+    if(has.includes('burst') && at>=b.burst && tools.near(a,NPC_BOSS_BURST).length) {
+      b.burst=at+NPC_BOSS_EVERY.burst;b.warned=at;
+      return true;
+    }
+    if(b.after && (b.after!==target || at>=b.chaseUntil)) b.after=0;
+    if(has.includes('rush') && !b.after && at>=b.rush) {
+      const far=tools.near(a,Infinity).filter(p=>p.id!==target && p.d>=NPC_BOSS_FAR).pop();
+      if(far && tools.after(a,far.id,NPC_BOSS_CHASES)) {
+        b.rush=at+NPC_BOSS_EVERY.rush;b.after=far.id;b.chaseUntil=at+NPC_BOSS_CHASES;
+        return false;
+      }
+    }
+    if(!info.arrived || s.swingEndsIn>0) return false;
+    const heavy=info.moves.power;
+    if(b.after && heavy && tools.strike(a,target,'power')) {b.blow={only:target};b.after=0;return true;}
+    if(has.includes('slam') && heavy && at>=b.slam && tools.strike(a,target,'power')) {
+      b.slam=at+NPC_BOSS_EVERY.slam;b.blow={only:0};
+      return true;
+    }
+    if(has.includes('fury') && heavy && info.health<=NPC_BOSS_FURY) {
+      tools.strike(a,target,'power');
+      return true;
+    }
+    if(has.includes('guard') && at>=b.guard && info.moves.shield && tools.guard(a,NPC_BOSS_GUARDS)) {
+      b.guard=at+NPC_BOSS_EVERY.guard;a.next=info.moves.bash ? 'bash' : 'swing';
+      return true;
+    }
+    return false;
+  }
+  return {act};
+}
+// The block begins in npc-fight-moves.ts, with npc-boss-moves.ts between.
 // Shared navigation keeps a spatial index and verifies each reciprocal edge.
 // External links are resolved through the winning record's master mapping.
 // Each NAVM is kept as its NVNM vertex and triangle bytes. A triangle becomes
@@ -124739,13 +124952,26 @@ function* npcReadMeshWork(id, lookup, linksFor) {
       if(i%128===127) yield {cost:128};
     }
   }
+  // The triangles a door stands on, each with its door (#10552): what cuts
+  // sight and sound while that door is shut. Ten bytes each: the triangle, a
+  // word the game keeps for itself, and the door's own form.
+  const doors = [];
+  if (off+4 <= b.length) {
+    const count = b.readUInt32LE(off); off += 4;
+    if (count > 100000 || off+count*10 > b.length) throw new Error('Invalid door triangles');
+    for (let i=0;i<count;i++,off+=10) {
+      const door=b.readUInt32LE(off+6);
+      doors.push(b.readUInt16LE(off),lookup.toGlobalRecordId ? lookup.toGlobalRecordId(door) : door);
+    }
+    yield {cost:Math.min(128,count)};
+  }
   // Keep only the vertices and triangles; the rest of the record is not read
   // again. Its own allocation, so a small mesh cannot hold a shared Buffer
   // pool block that also holds the discarded record copies.
   const kept = Buffer.allocUnsafeSlow(at+4+nt*16);
   b.copy(kept,0,0,at+4+nt*16);
   const geometry = {bytes:kept,triangles:at+4,linksFor};
-  return {id,count:nt,geometry,externals,nodes:new Map()};
+  return {id,count:nt,geometry,externals,doors,nodes:new Map()};
 }
 function npcExternal(mesh, edge) {
   if (!(edge>=0 && edge*3<mesh.externals.length)) return undefined;
@@ -125118,7 +125344,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   let stopped=false,running=!options || options.suspended!==true,cursor=kept.cursor,total=kept.total,loaded=kept.loaded,nearCursor=0;
   const ready=[];
-  let humans=new Map(),near=new Set(),nearOrder=[],moved=0,attacks=0,shots=0,background=0,failed=0,lastReport=now();
+  let humans=new Map(),humansRead=0,near=new Set(),nearOrder=[],moved=0,attacks=0,shots=0,background=0,failed=0,lastReport=now();
   function schedule(fn, delay) {
     if (stopped) return;
     const callback=()=>{
@@ -125276,10 +125502,124 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const a=actors.get(id);
     if(!a) return false;
     const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
-    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
+    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld || oneSide(a,person)) return false;
     if(s.combatTarget===person) return true;
     return !spares(a,person) && hostile(s,p,distance(s.pos,p.pos),a.target===person);
   }
+  /*
+    SIGHT AND HEARING. Patrick, 6 Dec 2026: "A few dungeons are specifically
+    designed for stealth and escape. Some enemies patrol rather than
+    immediately attack." And on 27 Dec, for every enemy (#10552): walls,
+    light, which way it faces, crouching and points in Sneak. Until then
+    hostile() alone started a fight outside those few dungeons: anybody within
+    SIGHT, behind the enemy's back, crouched or past a wall.
+    An NPC has to notice a person before it fights or flees them, by sight or
+    by ear, and either needs open floor between the two: a straight line that
+    stays on the navmesh, which walls, shut gates and shut doors cut.
+      sight    inside CONE degrees of where it faces: SIGHT to somebody
+               upright, CROUCHED to somebody crouched, both shorter in the
+               dark
+      ear      any side: a run, a walk, or somebody still or crouched
+    options.stealth says who is crouched, what their points in Sneak leave of
+    those distances then (ease), whether their steps make no sound at all
+    (quiet) and what the light where they stand leaves of sight (light).
+    options.unseen names somebody nobody can notice, an invisible person, and
+    options.sight says what a spell leaves of an enemy's own sight. To
+    somebody who stands off the navmesh, on a rock or a table, the line may
+    leave the floor where what they stand on begins.
+    It loses somebody it can neither see nor hear, all round now that it hunts
+    them, for LOSE ms, looks for them where it last saw them for LOOK ms and
+    goes back (Patrick, 27 Dec: "You can lose them"). A blow is answered
+    whoever it saw.
+  */
+  const CONE=70,CROUCHED=450,RUN_HEARD=700,WALK_HEARD=300,STILL_HEARD=100,RUNS=200,WALKS=20,LOSE=10000,LOOK=20000,LOOK_AROUND=400;
+  const stealth=options && options.stealth || (()=>({crouched:false,ease:1,light:1}));
+  const unseen=options && options.unseen || (()=>false),sight=options && options.sight || (()=>1);
+  // Asked once a step, and only by one that would see somebody.
+  function sightOf(a) {
+    if(a.sightRead!==a.last) {a.sightRead=a.last;a.sight=sight(a.id);}
+    return a.sight;
+  }
+  // The doors that stand on a triangle, less those that lead to another room:
+  // somebody in front of one of these is in plain sight, and it ends the floor.
+  const nodeDoors=new Map(),doorStates=new Map(),DOOR_READ_EVERY=1000;
+  function doorsOn(n) {
+    if(!nodeDoors.has(n)) {
+      const mesh=navigation.meshes.get(n.mesh),doors=[],all=mesh && mesh.doors || [];
+      for(let i=0;i<all.length;i+=2) if(all[i]===n.index) {
+        const record=nativeCall('lookupEspmRecordById',all[i+1]);
+        if(record && record.record && !record.record.fields.some(f=>f.type==='XTEL')) doors.push(all[i+1]);
+      }
+      nodeDoors.set(n,doors);
+    }
+    return nodeDoors.get(n);
+  }
+  function doorShut(n) {
+    return doorsOn(n).some(id=>{
+      const at=now(),known=doorStates.get(id);
+      if(known && at-known.at<DOOR_READ_EVERY) return known.shut;
+      const shut=!nativeCall('get',id,'isDisabled') && nativeCall('get',id,'isOpen')!==true;
+      doorStates.set(id,{at,shut});
+      return shut;
+    });
+  }
+  // Whether the straight line between two points of the floor stays on it.
+  // node is the triangle from is in. The last off of it need not be floor.
+  function clearLine(a,node,from,to,off=0) {
+    const steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/32));
+    let point=from;
+    const at=n=>npcSurface(n,point)!==null;
+    const beside=(points,p)=>{const on=npcNearestOn(points,p);return !!on && Math.hypot(on[0]-p[0],on[1]-p[1])<=32;};
+    const open=n=>n.links.map(l=>l.node).filter(m=>a.bank.meshes.has(m.mesh) && passable(a,m) &&
+      (npcSurface(m,to)!==null || !doorShut(m)));
+    for(let i=1;i<=steps;i++) {
+      point=from.map((v,j)=>v+(to[j]-v)*i/steps);
+      if(at(node)) continue;
+      // Next to a corner many triangles share, the line crosses several of
+      // them in one stride: whatever joins on within a stride is looked at.
+      let next=null,ring=[node];
+      const known=new Set(ring);
+      while(ring.length && !next) {
+        ring=ring.flatMap(open).filter(m=>!known.has(m) && known.add(m) && beside(m.points,point));
+        next=ring.find(at) || null;
+      }
+      if(!next) return off>0 && Math.hypot(to[0]-point[0],to[1]-point[1])<=off;
+      node=next;
+    }
+    return Math.abs(npcSurface(node,to)-to[2])<96;
+  }
+  // The floor somebody stands on or nearest to, in one reading of where they
+  // stand (humanTick): its triangle, the point on it, them at its height (to)
+  // and how much of a line to them need not be floor. null far from any.
+  const ROCK_EDGE=100;
+  function floorOf(a,h) {
+    if(h.floor===undefined) {
+      const node=locate(a.bank,h.pos,a.state);
+      if(node) {const pos=[h.pos[0],h.pos[1],npcSurface(node,h.pos)];h.floor={node,pos,to:pos,off:0};}
+      else {
+        const job=search(a.bank,h.pos,a.state);
+        while(!job.step(now()));
+        const found=job.result();
+        h.floor=found ? {node:found.node,pos:found.pos,to:[h.pos[0],h.pos[1],found.pos[2]],
+          off:Math.hypot(h.pos[0]-found.pos[0],h.pos[1]-found.pos[1])+ROCK_EDGE} : null;
+      }
+    }
+    return h.floor;
+  }
+  function notices(a,id,h,hunting) {
+    const d=distance(a.pos,h.pos);
+    if(h.cellOrWorld!==a.cell || d>SIGHT || unseen(id)) return false;
+    // Asked once for each reading of where people stand (humanTick).
+    const how=h.stealth || (h.stealth=stealth(id)),light=how.light===undefined ? 1 : how.light;
+    const seen=(how.crouched ? CROUCHED*how.ease : SIGHT)*light;
+    const heard=how.quiet ? 0 : how.crouched ? STILL_HEARD*how.ease : h.pace>RUNS ? RUN_HEARD : h.pace>WALKS ? WALK_HEARD : STILL_HEARD;
+    const x=h.pos[0]-a.pos[0],y=h.pos[1]-a.pos[1],flat=Math.hypot(x,y),turned=a.state.rot[2]*Math.PI/180;
+    const ahead=hunting || flat<1 || (x*Math.sin(turned)+y*Math.cos(turned))/flat>=Math.cos(CONE*Math.PI/180);
+    if(d>heard && !(ahead && d<=seen && d<=seen*sightOf(a))) return false;
+    const floor=floorOf(a,h);
+    return !!floor && inView(a,floor);
+  }
+  const inView=(a,floor,node=a.node,from=a.pos)=>clearLine(a,node,from,floor.to,floor.off);
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
       s.pos.length===3 && s.pos.every(Number.isFinite) && Array.isArray(s.rot) &&
@@ -125558,10 +125898,13 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     connected leaves it standing; the pets block takes it out of the world.
   */
   const FOLLOW_CLOSE=192,FOLLOW_RUN=640,FOLLOW_LOST=2048;
+  const follows=a=>a.command ? a.command.caster : a.policy && a.policy.follow || 0;
   function ownerOf(a) {
     try {
-      const o=nativeCall('getNpcAIState',a.policy.follow);
-      return validState(o) && o.isConnected && !o.isDisabled ? o : null;
+      const id=follows(a),o=nativeCall('getNpcAIState',id);
+      // A person who is here, or the living NPC that summoned it (#10536).
+      const here=actors.has(id) ? !o.isDead : o.isConnected;
+      return validState(o) && here && !o.isDisabled ? o : null;
     } catch(e) {return null;}
   }
   function halt(a) {
@@ -125577,29 +125920,40 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function followPlan(a,s,o) {
     const apart=o.cellOrWorld===a.cell ? distance(o.pos,a.pos) : Infinity;
     a.mode='follow';a.target=0;a.dwell=0;a.hurry=apart>FOLLOW_RUN;
-    if(apart>FOLLOW_LOST) {besideOwner(a,o);return false;}
+    // One under command goes on foot, in its own cell, and has its way home
+    // from there; it is never set down anywhere (#10588).
+    const onFoot=!(a.policy && a.policy.follow);
+    if(onFoot && apart===Infinity) {a.path=[];a.goal=null;return true;}
+    if(apart>FOLLOW_LOST && !onFoot) {besideOwner(a,o);return false;}
     if(apart<=FOLLOW_CLOSE) {a.path=[];a.goal=null;return true;}
     if(a.path.length && a.goal && distance(a.goal,o.pos)<=FOLLOW_CLOSE) return true;
     const tn=locate(a.bank,o.pos,s);
-    const route=tn && pathTo(a,tn,[o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift]);
+    const beside=tn && [o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift];
+    const route=tn && (onFoot ? wayTo(a,tn,beside,withinCell,now()) : pathTo(a,tn,beside));
     if(route) {a.path=route;a.goal=o.pos.slice();return true;}
-    if(apart>FOLLOW_RUN) {besideOwner(a,o);return false;}
+    if(apart>FOLLOW_RUN && !onFoot) {besideOwner(a,o);return false;}
     a.path=[];a.goal=null;
     return true;
   }
   function humanTick() {
-    const next=new Map();
+    const next=new Map(),read=now();
     let everybody=true;
     try {
       for(const id of nativeCall('get',0,'onlinePlayers') || []) {
         try {
           const s=factionData(nativeCall('getNpcAIState',id));
-          if(validState(s) && !s.isDead && !s.isDisabled) {s.isDown=downOf(id);next.set(id,s);}
+          if(validState(s) && !s.isDead && !s.isDisabled) {
+            s.isDown=downOf(id);
+            // How fast they go, for an enemy to hear.
+            const was=humans.get(id),since=read-humansRead;
+            s.pace=was && since>0 && was.cellOrWorld===s.cellOrWorld ? distance(was.pos,s.pos)*1000/since : 0;
+            next.set(id,s);
+          }
         }
         catch(e) { everybody=false;report('NPC observer state unavailable for '+id.toString(16)); }
       }
     } catch(e) { everybody=false;report('NPC observer list unavailable: '+e); }
-    humans=next;near=new Set();
+    humans=next;humansRead=read;near=new Set();
     // Nobody is set down unseen unless this tick knows where everybody is.
     if(everybody) settleHeld();
     for(const s of humans.values()) {
@@ -125718,7 +126072,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     log. One line when a fight with a person ends, naming the reason, the
     distance and the leash, so the next report says which rule it was.
   */
-  const PATH_LIMIT=128;
+  const PATH_LIMIT=128,LONG_LIMIT=1024,LONG_EVERY=1000;
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
@@ -125745,6 +126099,58 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function lostTarget(a,t,room,live) {
     return t.isDead || t.isHuman && t.isDown || t.isDisabled || live && t.isHuman && !t.isConnected ||
       t.cellOrWorld!==a.cell || distance(a.pos,t.pos)>4096 || !room(a,t.pos);
+  }
+  /*
+    THE WAY OVER A LONGER DISTANCE (#10552). pathTo spreads evenly to every
+    side, so its triangles run out long before it is across a big hall, and an
+    enemy there counted as out of reach. This one takes next, each time, the
+    triangle on the shortest way so far, counting what is left as the crow
+    flies, and looks at no more than LONG_LIMIT.
+  */
+  function longWay(a,targetNode,targetPos,inside=withinCell,enter=passable) {
+    if(!inside(a,targetPos)) return null;
+    const open=[],known=new Map(),done=new Set();
+    const add=(n,from,middle,gone)=>{
+      const old=known.get(n);
+      if(old && old.gone<=gone) return;
+      const at=n===a.node ? a.pos : middle,entry={n,from,middle,gone,at,all:gone+distance(at,targetPos)};
+      known.set(n,entry);
+      let lo=0,hi=open.length;
+      while(lo<hi) {const mid=(lo+hi)>>1;if(open[mid].all>entry.all) lo=mid+1;else hi=mid;}
+      open.splice(lo,0,entry);
+    };
+    add(a.node,null,null,0);
+    while(open.length && done.size<LONG_LIMIT) {
+      const entry=open.pop(),n=entry.n;
+      if(done.has(n)) continue;
+      done.add(n);
+      if(n===targetNode) {
+        const way=[targetPos];
+        for(let e=entry;e.from;e=e.from) way.push(standAt(a,e.middle));
+        return way.reverse();
+      }
+      for(const link of n.links) {
+        const m=link.node;
+        if(done.has(m) || !a.bank.meshes.has(m.mesh) || !walkable(m,a.state)) continue;
+        const middle=link.middle;
+        if(inside(a,standAt(a,middle)) && inside(a,standAt(a,m.center)) && enter(a,m))
+          add(m,entry,middle,entry.gone+distance(entry.at,middle));
+      }
+    }
+    return null;
+  }
+  // The way in a fight: the near one every step, the long one once in
+  // LONG_EVERY, walked until the next.
+  function wayTo(a,node,pos,room,at) {
+    const short=pathTo(a,node,pos,room);
+    if(short) {a.long=false;return short;}
+    if(at>=(a.longAt || 0)) {
+      a.longAt=at+LONG_EVERY;
+      const way=longWay(a,node,pos,room);
+      a.long=!!way;
+      return way;
+    }
+    return a.long && a.path.length ? a.path : null;
   }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
@@ -125949,17 +126355,61 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     any blow (combatTarget, in update). With nobody to fight it follows its
     caster the way a pet follows its owner: its policy's follow names the
     caster (npc-population-policy.ts), and followPlan takes it there.
+
+    AN ENEMY'S CREATURE (#10536): the caster is one of the NPCs here. It is on
+    that NPC's side and fights whoever that NPC fights now, a person too. What
+    either of the two knows of where that person is, the creature goes by. It
+    and its caster, and its caster's own kind, never turn on one another.
+
+    UNDER COMMAND (#10588): while options.heldBy says 'command', an NPC is the
+    creature of the person options.heldFrom names, and fights by the rules
+    above. It turns on nobody in that person's party, nor on their creatures,
+    nor they on it. When it begins and when it ends, the NPC forgets the fight
+    it was in, and nobody answers a blow it struck while it was commanded.
   */
+  const party=options && options.party || (()=>false);
+  const summonOf=a=>a.command || a.policy && a.policy.summon || null;
+  function command(a,by,at) {
+    if((a.command ? a.command.caster : 0)===by) return;
+    a.command=by ? {caster:by} : null;
+    calmDown(a);
+    a.running=false;a.search=null;a.boss=null;a.path=[];a.goal=null;a.dwell=0;a.target=0;a.engaged=0;
+    a.lostAt=at;a.freedAt=at;
+  }
+  // Who is behind an actor in the end: a commanded mage's creature is the
+  // commander's too. Itself, when nobody is.
+  function topOf(id) {
+    for(let a=actors.get(id),by;a && (by=summonOf(a));a=actors.get(id)) id=by.caster;
+    return id;
+  }
+  function casterOf(summon) {
+    const person=humans.get(summon.caster),npc=person ? null : actors.get(summon.caster);
+    return person || (npc && !npc.state.isDead && !npc.state.isDisabled ? npc.state : null);
+  }
   function sideOf(other) {
-    const summon=other.policy && other.policy.summon;
-    return summon ? humans.get(summon.caster) || null : other.state;
+    return summonOf(other) ? casterOf({caster:topOf(other.id)}) : other.state;
+  }
+  // Whether an actor and somebody, a person too, never fight each other.
+  function oneSide(a,id) {
+    const b=actors.get(id),by=summonOf(a),of=b && summonOf(b);
+    if(!by && !of) return false;
+    const p=topOf(a.id),q=topOf(id);
+    if(p===q) return true;
+    const one=actors.get(p),other=actors.get(q);
+    if(one || other) return !!one && !!other && kin(one,other);
+    return !!(a.command || b && b.command) && party(p,q);
   }
   // Whose side a target is on, read now: a summon's is its caster's.
   function liveSide(id,live) {
-    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
-    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+    const other=actors.get(id);
+    return other && summonOf(other) ? sideOf(other) || {factions:[],isHuman:false} : factionData(live);
   }
   function casterFoe(a,casterId,caster) {
+    const npc=actors.get(casterId);
+    if(npc && (npc.mode==='combat' || npc.mode==='cover') && npc.target!==a.id) {
+      const foe=humans.get(npc.target) || (actors.has(npc.target) ? actors.get(npc.target).state : null);
+      if(foe && !oneSide(a,npc.target)) return {target:npc.target,targetState:foe};
+    }
     let target=0,targetState=null,best=Infinity;
     const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
     let inspected=0;
@@ -125967,11 +126417,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
         if(id===a.id) continue;
         const other=actors.get(id);
-        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        if(!other || other.state.isDead || other.state.isDisabled || oneSide(a,id)) continue;
         const near=distance(other.pos,caster.pos);
         if(near>SIGHT) continue;
         const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
-          hostile(other.state,caster,near);
+          hostile(other.state,sideOf(a) || caster,near);
         const d=distance(other.pos,a.pos);
         if(fights && d<best) {target=id;targetState=other.state;best=d;}
         if(++inspected>=48) break search;
@@ -125994,11 +126444,297 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     a.shopIdle=false;
     shopGesture(a,'IdleForceDefaultState');
   }
+  /*
+    FRIENDS (#10552). Patrick, 27 Dec 2026: "An attacked enemy brings friends
+    of its own kind within about 15 metres, and only in the same room. A quiet
+    kill brings nobody", at most three to a call and never through a shut
+    door. Until then two bandits at one fire watched the third one die. One
+    that takes a blow from a person and lives calls once a fight. Who comes
+    does not call in turn, or one arrow would bring the whole camp; one that
+    is hit itself does.
+  */
+  const CALL=1050,CALLED_MOST=3;
+  // Those of a's own kind, by the catalogue's species; without one (staff's
+  // spawns), by a faction they share. Nobody's pet, nobody's summon.
+  function kin(a,b) {
+    const p=a.policy || {},q=b.policy || {};
+    if(q.docile || p.docile || summonOf(a) || summonOf(b)) return false;
+    if(p.species && q.species) return npcKin(p.species)===npcKin(q.species);
+    return a.state.factions.some(f=>b.state.factions.some(g=>g.id===f.id));
+  }
+  function kinNear(a,range,fits=b=>!b.state.isDead && !b.state.isDisabled) {
+    const found=[],x=Math.floor(a.pos[0]/512),y=Math.floor(a.pos[1]/512),wide=Math.ceil(range/512);
+    for(let dx=-wide;dx<=wide;dx++) for(let dy=-wide;dy<=wide;dy++) {
+      for(const id of npcTiles.get(a.cell+':'+(x+dx)+':'+(y+dy)) || []) {
+        const b=actors.get(id);
+        if(!b || b===a || !kin(a,b) || !fits(b)) continue;
+        const d=distance(a.pos,b.pos);
+        if(d<=range) found.push({b,d});
+      }
+    }
+    return found.sort((p,q)=>p.d-q.d).map(({b})=>b);
+  }
+  const lengthOf=(from,path)=>path.reduce((sum,p,i)=>sum+distance(p,i ? path[i-1] : from),0);
+  function callFriends(a,target,seenAt,at,most,range=CALL) {
+    let came=0;
+    for(const b of kinNear(a,range)) {
+      if(came===most) break;
+      if(b.paused || b.running || b.mode==='combat' || b.mode==='flee' || b.mode==='cover' || spares(b,target)) continue;
+      const way=longWay(b,a.node,a.pos,withinCell,(c,n)=>passable(c,n) && !doorShut(n));
+      if(!way || lengthOf(b.pos,way)>range*1.5) continue;
+      b.mode='combat';b.target=target;b.engaged=target;b.awareOf=target;b.awareAt=at;b.lastSeen=seenAt.slice();
+      b.called=true;b.search=null;b.path=[];b.dwell=0;came++;
+    }
+    return came;
+  }
+  /*
+    SOMEWHERE OUT OF SIGHT (#10552), for one that runs and one that can't
+    reach whoever it fights: the way to the nearest floor, in triangles from
+    where it stands, that has no clear line to them and is at least least
+    away from them, and without any, to the furthest there is, when that is
+    further than now. It never goes past them. Each look at a line costs
+    something, so a search goes on from step to step, HIDE_WORK ms at a time.
+  */
+  const HIDE_LIMIT=1000,HIDE_WORK=2,HIDE_PAST=250;
+  const hiding=new Map();
+  function* hideouts(a,floor,least) {
+    const queue=[a.node],previous=new Map([[a.node,null]]),threat=floor.to,d0=distance(a.pos,threat);
+    const way=n=>{
+      const points=[standAt(a,n.center)];let at=n;
+      while(previous.get(at)) {const edge=previous.get(at);points.push(standAt(a,edge.middle));at=edge.from;}
+      return points.reverse();
+    };
+    let far=null;
+    for(let i=0;i<queue.length && i<HIDE_LIMIT;i++) {
+      const n=queue[i],c=n.center,d=distance(c,threat);
+      if(i && d>=least) {
+        if(!inView(a,floor,n,c)) return way(n);
+        yield;
+      }
+      if(i && (!far || d>far.d)) far={n,d};
+      for(const link of n.links) {
+        const m=link.node;
+        if(previous.has(m) || !a.bank.meshes.has(m.mesh) || !walkable(m,a.state) || !passable(a,m) ||
+            !withinCell(a,m.center) || distance(m.center,threat)<Math.min(HIDE_PAST,d0)) continue;
+        previous.set(m,{from:n,middle:link.middle});queue.push(m);
+      }
+    }
+    return far && far.d>d0+200 ? way(far.n) : null;
+  }
+  // The way there, null when there is none, undefined while it is looked for.
+  function hideout(a,floor,least) {
+    const job=hiding.get(a.id) || hideouts(a,floor,least),begin=now();
+    hiding.set(a.id,job);
+    do {
+      const step=job.next();
+      if(step.done) {hiding.delete(a.id);return step.value;}
+    } while(now()-begin<HIDE_WORK);
+    return undefined;
+  }
+  // The people in its cell that see where it stands, nearest first.
+  function watchers(a) {
+    return [...humans.values()].filter(h=>h.cellOrWorld===a.cell && distance(h.pos,a.pos)<=4096)
+      .sort((p,q)=>distance(p.pos,a.pos)-distance(q.pos,a.pos))
+      .filter(h=>{const floor=floorOf(a,h);return floor && inView(a,floor);});
+  }
+  /*
+    THEY ONLY RUN (#10552; npcRuns says who and when), and nobody runs while
+    a Courage or a Rally holds them there. It runs out of the sight of
+    everybody in its room, and is gone: options.gone takes it out of
+    the world as beaten, until its own time to come back. With nowhere to run
+    it turns and fights to the end. false once it is not running any more.
+  */
+  const RUN_LEAST=1200;
+  function runAway(a) {
+    if(a.path.length) return true;
+    const seers=watchers(a);
+    if(!seers.length) {
+      hiding.delete(a.id);a.running=false;options.gone(a.id);
+      return true;
+    }
+    const way=hideout(a,floorOf(a,seers[0]),RUN_LEAST);
+    if(way===null) {a.running=false;a.cornered=true;return false;}
+    a.path=way || [];
+    return true;
+  }
+  function wantsAway(a,s,at) {
+    const p=a.policy;
+    if(!p || !options || !options.gone || a.cornered || p.kind!=='enemy' || p.boss || bossToo(a.id) ||
+        npcKin(p.species)!=='people' || s.isRallied || at<(a.hold ? a.hold.until : 0)) return false;
+    const health=healthOf(a.id);
+    return npcRuns(s.confidence,health,false) || npcRuns(s.confidence,health,true) && !kinNear(a,CALL).length;
+  }
+  function healthOf(id) {
+    const p=nativeCall('get',id,'percentages');
+    return p && Number.isFinite(p.health) ? p.health : 1;
+  }
+  /*
+    OUT OF REACH (#10552). Patrick, 27 Dec 2026, on somebody who shoots from a
+    rock: "After 3 seconds it walks behind the nearest cover or out of your
+    range, and comes back when you are down." Until then it gave up and stood
+    there. It stands and faces them for OFF_WAIT, then goes where they can't
+    see it, and further once they can again. It holds on to the fight
+    meanwhile, and is back in it the moment there is a way to them. One that
+    can shoot or cast from where it stands does that instead.
+  */
+  const OFF_WAIT=3000,OFF_LOOK=1000;
+  function takeCover(a,at,floor) {
+    if(!a.offSince) {a.offSince=at;a.path=[];}
+    if(at-a.offSince<OFF_WAIT) return;
+    if(a.mode!=='cover') {a.mode='cover';a.path=[];a.coverLook=0;}
+    if(a.path.length || !floor || at<a.coverLook) return;
+    if(!inView(a,floor)) {a.coverLook=at+OFF_LOOK;return;}
+    const way=hideout(a,floor,0);
+    if(way===undefined) return;
+    a.coverLook=at+OFF_LOOK;a.path=way || [];
+  }
+  /*
+    LOOKING FOR SOMEBODY IT LOST (#10552; SIGHT AND HEARING above): to where
+    it last saw them at a run, then about there at a walk for LOOK ms. false
+    when it is done, and goes back to what it did.
+  */
+  function lookFor(a,at) {
+    const s=a.search;
+    if(!s.until) {
+      if(a.path.length) return true;
+      const node=locate(a.bank,s.pos,a.state);
+      const way=!s.went && node && longWay(a,node,standAt(a,[s.pos[0],s.pos[1],npcSurface(node,s.pos)]));
+      s.went=true;
+      if(way) {a.path=way;return true;}
+      s.until=at+LOOK;a.dwell=at+1000;
+      return true;
+    }
+    if(at>=s.until) {a.search=null;a.path=[];a.dwell=0;return false;}
+    if(!a.path.length && at>=a.dwell) {
+      const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) && passable(a,l.node) &&
+        withinCell(a,l.node.center) && distance(l.node.center,s.pos)<=LOOK_AROUND);
+      const link=links[Math.floor(roll()*links.length)];
+      a.dwell=at+1500;
+      if(link) a.path=[standAt(a,link.middle),standAt(a,link.node.center)];
+    }
+    return true;
+  }
+  /*
+    ONE BLOW AT A TIME (#10552; npcNextBlow has the odds by tier). What comes
+    next is chosen as a blow begins, so it is what follows that one. From tier
+    4 on, somebody who hides behind a shield is bashed.
+  */
+  const roll=options && options.random || Math.random;
+  const movesOf=a=>a.moves || (a.moves=nativeCall('getServerNpcMoves',a.id));
+  function lowerGuard(a) {
+    if(!a.guardUntil) return;
+    a.guardUntil=0;nativeCall('setNpcBlocking',a.id,false);
+  }
+  function raiseGuard(a,at,ms) {
+    if(!nativeCall('setNpcBlocking',a.id,true)) return false;
+    a.guardUntil=at+ms;
+    return true;
+  }
+  function strike(a,target,blow) {
+    if(!nativeCall('serverNpcAttack',a.id,target,blow)) return false;
+    attacks++;a.guardUntil=0;
+    return true;
+  }
+  function fightOn(a,s,target,t,at) {
+    const moves=movesOf(a),tier=s.difficultyTier || 0;
+    if(a.guardUntil) {
+      if(at<a.guardUntil) return;
+      if(a.next==='bash') {if(strike(a,target,'bash')) a.next='swing';else lowerGuard(a);return;}
+      lowerGuard(a);
+    }
+    if(a.next==='guard') {
+      if(s.swingEndsIn>0) return;
+      a.next='swing';
+      if(raiseGuard(a,at,npcGuardFor(roll()))) return;
+    }
+    const bash=moves.bash && (a.next==='bash' || tier>=NPC_BASHES_FROM && t.isBlocking);
+    if(strike(a,target,bash ? 'bash' : a.next==='power' ? 'power' : 'swing')) a.next=npcNextBlow(tier,moves,roll());
+  }
+  // The five moves of the bosses of tiers 4 and 5 (npc-boss-moves.ts).
+  const bossToo=options && options.bossToo || (()=>false),throwDown=options && options.throwDown || (()=>false);
+  const bossMoves=createNpcBossMoves({
+    strike,throwDown,
+    guard:(a,ms)=>raiseGuard(a,now(),ms),
+    near:(a,range)=>[...humans].filter(([,h])=>h.cellOrWorld===a.cell && !h.isDown).map(([id,h])=>({id,d:distance(h.pos,a.pos)}))
+      .filter(({d})=>d<=Math.min(range,4096)).sort((p,q)=>p.d-q.d),
+    call:(a,most)=>callFriends(a,a.target,a.lastSeen,now(),most,CALL*2),
+    // Its dead stand up where they fell, as the engine stands anybody up.
+    raise:(a,most)=>options && options.raise ? kinNear(a,CALL*2,b=>b.state.isDead && !b.state.isDisabled)
+      .filter(b=>!(b.policy && b.policy.boss)).slice(0,most).filter(b=>options.raise(b.id)).length : 0,
+    after(a,id,ms) {
+      const h=humans.get(id),floor=h && notices(a,id,h,true) && floorOf(a,h);
+      if(!floor || !longWay(a,floor.node,standAt(a,floor.pos))) return false;
+      hold(a.id,id,ms);
+      return true;
+    }
+  });
+  /*
+    HELD ON SOMEBODY (#10552). Patrick, 27 Dec 2026: "An enemy a Bulwark hit
+    or bashed stays on them for 6 seconds, whoever else hits it." The combat
+    blocks tell which blow was a Bulwark's (__thornswoodNpcHold.hit).
+  */
+  const HOLD=6000;
+  function hold(id,person,ms=HOLD) {
+    const a=actors.get(id),h=humans.get(person);
+    if(!a || !h || a.policy && a.policy.docile || summonOf(a) && !actors.has(topOf(id))) return false;
+    a.hold={id:person,until:now()+ms};a.awareOf=person;a.awareAt=now();a.lastSeen=h.pos.slice();
+    return true;
+  }
+  /*
+    SPELLS (#10552, with the magic blocks). options.casting is what an enemy's
+    spells do: rangeOf(npc) is how far they carry, 0 without any, and
+    act(npc,target,info) casts what fits now and says for how many ms that
+    keeps it standing, 0 for nothing. options.heldBy says what holds an NPC
+    now: 'frozen' does nothing at all, 'calm' fights nobody, 'fear' runs from
+    options.heldFrom, 'frenzy' goes for whoever is nearest, its friends too, and
+    'command' has it fight for options.heldFrom (UNDER COMMAND, above).
+  */
+  const casting=options && options.casting || null,KEEPS_OFF=350,CAST_WAIT=6000;
+  const heldBy=options && options.heldBy || (()=>''),heldFrom=options && options.heldFrom || (()=>0);
+  // One step away from whoever is close, still facing them: a triangle
+  // beside its own that is further off and that it can see them from.
+  function stepBack(a,from) {
+    const d=distance(a.pos,from);
+    const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) && passable(a,l.node) &&
+      withinCell(a,l.node.center) && distance(standAt(a,l.node.center),from)>d+20)
+      .sort((p,q)=>distance(q.node.center,from)-distance(p.node.center,from));
+    if(!links.length) return false;
+    a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
+    return true;
+  }
+  function nearestTo(a) {
+    let target=0,targetState=null,best=SIGHT;
+    for(const [id,h] of humans) {
+      const d=h.cellOrWorld===a.cell && !h.isDown ? distance(h.pos,a.pos) : Infinity;
+      if(d<best) {target=id;targetState=h;best=d;}
+    }
+    const x=Math.floor(a.pos[0]/512),y=Math.floor(a.pos[1]/512);
+    for(let dx=-2;dx<=2;dx++) for(let dy=-2;dy<=2;dy++) for(const id of npcTiles.get(a.cell+':'+(x+dx)+':'+(y+dy)) || []) {
+      const b=actors.get(id);
+      if(!b || b===a || b.state.isDead || b.state.isDisabled || b.policy && b.policy.docile) continue;
+      const d=distance(b.pos,a.pos);
+      if(d<best) {target=id;targetState=b.state;best=d;}
+    }
+    return {target,targetState};
+  }
+  // A blow it took since the last step, from the engine's memory of it.
+  function tookBlow(a,s,at) {
+    if(!s.combatTarget) return false;
+    const when=at-(s.combatTargetAge || 0);
+    if(a.blowBy===s.combatTarget && when<=a.blowAt+200) return false;
+    a.blowBy=s.combatTarget;a.blowAt=when;
+    return true;
+  }
+  // What a fight kept, let go when it ends.
+  function calmDown(a) {
+    lowerGuard(a);hiding.delete(a.id);
+    a.called=false;a.cornered=false;a.moves=null;a.next='swing';a.offSince=0;a.hold=null;a.castUntil=0;a.castAt=0;a.castFrom=0;a.awareOf=0;
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
-    if(s.isStaggered) {endShopIdle(a);return;}
+    if(s.isStaggered) {endShopIdle(a);a.guardUntil=0;return;}
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -126007,16 +126743,28 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
     // A summoned creature (#9538): whose side it is on, and its caster now.
-    const summon=a.policy && a.policy.summon;
-    const caster=summon ? humans.get(summon.caster) : null;
+    // One under command is that person's creature (#10588); a pet never is.
+    const kept=s.isDead ? '' : heldBy(a.id),by=kept==='command' && !(a.policy && a.policy.docile) ? heldFrom(a.id) : 0;
+    const spell=kept==='command' ? '' : kept;
+    command(a,by && !actors.has(by) ? by : 0,at);
+    const summon=summonOf(a);
+    const caster=summon ? casterOf(summon) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
       if(s.isDead || s.isDisabled) a.shopIdle=false;
       else endShopIdle(a);
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
-      a.paused=true;a.path=[];a.target=0;return;
+      a.paused=true;a.path=[];a.target=0;
+      if(s.isDead) {calmDown(a);a.running=false;a.search=null;a.boss=null;}
+      return;
     }
-    const owner=a.policy && a.policy.follow ? ownerOf(a) : null;
-    if(a.policy && a.policy.follow && !owner) {halt(a);return;}
+    // Frozen, it stands as it is until that is over (#10552).
+    if(spell==='frozen') {
+      if(!a.frozen) {a.frozen=true;endShopIdle(a);lowerGuard(a);nativeCall('updateNpcMovement',a.id,a.pos.slice(),s.rot,0);}
+      return;
+    }
+    a.frozen=false;
+    const owner=follows(a) ? ownerOf(a) : null;
+    if(follows(a) && !owner) {halt(a);return;}
     a.paused=false;
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
@@ -126043,7 +126791,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(s.cellOrWorld!==a.cell || distance(s.pos,a.pos)>2) {
       const bank=ensureBank(s.cellOrWorld,s.pos);wake();
       const node=bank.ready && locate(bank,s.pos,s);
-      if(!node && owner) {
+      if(!node && owner && !a.command) {
         // A pet set down beside its owner where no navmesh is read yet, or
         // none is under their feet: it stands, and goes to them again once
         // they have moved on (#8109).
@@ -126058,6 +126806,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
+    const shotAt=a.mode==='combat' ? a.target : 0;
     if(owner && !followPlan(a,s,owner)) return;
     /*
       HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
@@ -126078,14 +126827,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,facing=null;
-    const docile=!!(a.policy && a.policy.docile);
-    if(docile) {
+    let target=0,targetState=null,retaliation=false,engaged=false,facing=null,backing=false;
+    const docile=!!(a.policy && a.policy.docile),blow=!docile && tookBlow(a,s,at);
+    // Somebody down is out of the fight (#10522), so a blow they landed
+    // before is answered no more, and whoever else is there is fought.
+    const there=id=>humans.has(id) ? !humans.get(id).isDown : actors.has(id);
+    const held=a.hold && at<a.hold.until && there(a.hold.id) ? a.hold.id : 0;
+    // A blow from before it lost whoever struck it is over with (#10552), and
+    // so is one struck under a command that has begun or ended (#10588).
+    const striker=actors.get(s.combatTarget);
+    const answers=s.combatTarget && s.combatTarget!==(summon && summon.caster) && there(s.combatTarget) &&
+      !oneSide(a,s.combatTarget) && !(a.lostAt>=a.blowAt) && !(striker && striker.freedAt>=a.blowAt) ? s.combatTarget : 0;
+    if(docile || spell==='calm') {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
+      // Nor has anybody a spell calmed.
+    } else if(a.running) {
+      // It runs, whoever is there (#10552).
+    } else if(spell==='fear' && there(heldFrom(a.id))) {
+      target=heldFrom(a.id);
+      retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(spell==='frenzy') {
+      retaliation=true;
+      ({target,targetState}=nearestTo(a));
     // A summon never turns on its caster, whatever blow it took (#9538).
-    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
-        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
-      target=s.combatTarget;
+    } else if(held || answers) {
+      target=held || answers;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
@@ -126098,7 +126865,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && !h.isDown && hostile(s,h,d) && !spares(a,id)) {target=id;targetState=h;best=d;}
+        if(d<best && !h.isDown && hostile(s,h,d) && !spares(a,id) && notices(a,id,h)) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -126110,7 +126877,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
-          if(other.policy && other.policy.docile) continue;
+          if(other.policy && other.policy.docile || oneSide(a,id)) continue;
           // One world event's members are one side (#10494): necromancers
           // stand among draugr, and cultists of Peryite among both.
           if(other.policy && a.policy && a.policy.side && a.policy.side===other.policy.side) continue;
@@ -126129,8 +126896,31 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 1,536, stood still until it died. A fight still only starts inside the
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
-    const room=fighting ? withinCell : withinHome;
-    if(targetState && lostTarget(a,targetState,room)) {target=0;targetState=null;}
+    const room=fighting || a.command ? withinCell : withinHome;
+    // stays: it would start this fight itself, so it goes on with it when the
+    // engine has forgotten the blow it answers.
+    let seen=true,lost=null,stays=false;
+    if(targetState) {
+      let over=lostTarget(a,targetState,room);
+      if(!over && targetState.isHuman && !summon && !spell) {
+        // Just noticed, just struck, or hidden from somebody it can't reach:
+        // it knows where they are. Else it has to see or hear them.
+        if(!engaged && !retaliation || blow && answers===target || a.awareOf!==target || a.mode==='cover' ||
+            notices(a,target,targetState,true)) a.awareAt=at;
+        a.awareOf=target;seen=a.awareAt===at;
+        if(!seen && (unseen(target) || at-a.awareAt>LOSE)) {
+          over=true;a.lostAt=at;
+          if(s.confidence!==0 && a.lastSeen) lost={pos:a.lastSeen,until:0,went:false};
+        }
+      }
+      // An enemy's creature that sees nobody goes where its caster last did.
+      const master=summon && !retaliation ? actors.get(summon.caster) : null;
+      if(!over && targetState.isHuman && master && master.target===target) {
+        seen=notices(a,target,targetState,true) || master.awareAt===master.last;
+        if(!seen && master.lastSeen) a.lastSeen=master.lastSeen.slice();
+      }
+      if(over) {target=0;targetState=null;}
+    }
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
@@ -126139,8 +126929,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           !retaliation && !summon && (spares(a,target) || !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged))) {
           target=0;targetState=null;
         }
-        else targetState=live;
+        else {
+          stays=retaliation && !spell && !summon && !spares(a,target) && hostile(s,liveSide(target,live),0);
+          targetState=live;
+          if(seen) a.lastSeen=live.pos.slice();
+          // Out of its sight, it goes to where it last saw them (#10552).
+          else targetState.pos=a.lastSeen.slice();
+        }
       } catch(e) {target=0;targetState=null;}
+    }
+    if(targetState && targetState.isHuman && !summon && !spell) {
+      if(blow && answers===target && !a.called) {a.called=true;callFriends(a,target,a.lastSeen,at,CALLED_MOST);}
+      if(wantsAway(a,s,at)) {
+        a.running=true;a.path=[];a.search=null;lowerGuard(a);hiding.delete(a.id);
+      }
+    }
+    if(a.running && !docile && !spell) {
+      if(runAway(a)) {
+        target=0;targetState=null;a.mode='flee';a.target=0;
+        // Taken out of the world by options.gone.
+        if(!a.running) {a.path=[];return;}
+      }
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -126156,7 +126965,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // pathTo looks at no more than 128 triangles: on navmesh 50 units
       // across, a fox with an attack radius of 500 never fled a person 400
       // away, and wandered around them instead.
-      const flee=s.confidence===0;
+      const flee=s.confidence===0 && !a.command || spell==='fear';
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
       /*
@@ -126169,36 +126978,63 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         shot keeps it busy. Within reach of a blow it takes the blade it
         carries (s.spareBlade), and with none uses the bow as before.
       */
-      const shooting=!flee && a.mode==='combat' && a.target===target && at<a.shotUntil;
+      const shooting=!flee && shotAt===target && at<a.shotUntil;
       const far=distance(a.pos,targetState.pos);
-      const shoots=shooting || !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && tn &&
-        clearShot(a,tn,targetState.pos);
-      const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
+      const toward=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+      // Somebody on a rock stands off the navmesh: a shot or a spell goes to
+      // them wherever they are in view (#10552).
+      let clear;
+      const inTheOpen=()=>{
+        if(clear===undefined) {
+          const floor=!tn && targetState.isHuman && floorOf(a,humans.get(target) || targetState);
+          clear=seen && !flee && (tn ? clearShot(a,tn,targetState.pos) : !!floor && inView(a,floor));
+        }
+        return clear;
+      };
+      const shoots=shooting || seen && !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && inTheOpen();
+      // What spells it has, before a blow or a shot of its own (#10552).
+      const carries=!flee && casting && !shooting ? casting.rangeOf(a.id) : 0;
+      let casts=carries>0 && at<a.castUntil;
+      if(carries>0 && !casts && !(s.swingEndsIn>0)) {
+        const busy=casting.act(a.id,target,{distance:far,clear:seen && far<=carries && inTheOpen(),seen,health:healthOf(a.id),
+          tier:s.difficultyTier || 0,get friends() {return kinNear(a,CALL).length;},sinceCast:a.castAt ? at-a.castAt : Infinity,sinceHurt:a.blowAt ? at-a.blowAt : Infinity});
+        if(busy>0) {a.castAt=at;a.castUntil=at+busy;casts=true;}
+      }
+      const begins=!flee && humans.has(target) && !((a.mode==='combat' || a.mode==='cover') && a.target===target);
+      const route=!shoots && !casts && (flee || tn && reachable && wayTo(a,tn,destination,room,at));
       // Its bow again (s.spareShotRange is what the one in its pack carries)
       // once they are further off than it could run in the time the bow takes
       // to come out, or stand where it can't get to. Nearer than that the
       // blade is on them sooner than an arrow would be.
-      const takesBow=!shoots && !flee && s.spareShotRange>0 && far>attackDistance && far<=s.spareShotRange && tn &&
-        (!route || far>attackDistance+s.runSpeed*BOW_OUT/1000) && clearShot(a,tn,targetState.pos);
-      if(shoots) {
+      const takesBow=!shoots && !casts && seen && !flee && s.spareShotRange>0 && far>attackDistance && far<=s.spareShotRange &&
+        (!route || far>attackDistance+s.runSpeed*BOW_OUT/1000) && inTheOpen();
+      if(shoots || casts) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
-        a.mode='combat';a.target=target;a.path=[];
-        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
-        if(!shooting) {
+        a.mode='combat';a.target=target;a.path=[];a.offSince=0;lowerGuard(a);
+        facing=toward;
+        if(!shooting && !casts) {
           const busy=nativeCall('serverNpcShoot',a.id,target);
           if(busy>0) {a.shotUntil=at+busy;shots++;}
         }
+      } else if(carries>0 && far<=carries && at-Math.max(a.castAt || 0,a.castFrom || (a.castFrom=at))<CAST_WAIT && inTheOpen()) {
+        // Between two spells a mage keeps off, and stands its ground where it
+        // has a clear cast; it strikes only at who is within its reach. With
+        // nothing to cast for CAST_WAIT it fights as anybody else.
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        if(a.mode!=='combat' || a.target!==target || !a.backs) a.path=[];
+        a.mode='combat';a.target=target;a.offSince=0;facing=toward;
+        a.backs=!!a.path.length || far<KEEPS_OFF && stepBack(a,targetState.pos);
+        backing=a.backs;
+        if(!backing && far<=attackDistance) fightOn(a,s,target,targetState,at);
       } else if(takesBow) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
-        a.mode='combat';a.target=target;a.path=[];
-        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+        a.mode='combat';a.target=target;a.path=[];a.offSince=0;lowerGuard(a);
+        facing=toward;
         nativeCall('serverNpcSwapWeapon',a.id);
       } else if(route) {
+        a.offSince=0;
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
-        const begins=!flee && humans.has(target) && !(a.mode==='combat' && a.target===target);
         a.mode=flee ? 'flee' : 'combat';a.target=target;
-        // Somebody was seen (#10494): the world events block says what that means.
-        if(begins && a.policy && a.policy.side && fightBegan) fightBegan(a.id,target);
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
           const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;
@@ -126226,29 +127062,52 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           // neither moved nor attacked for the whole two minutes).
           const ahead=route.slice();
           while(ahead.length && distance(a.pos,aim(ahead[0]))<0.01) ahead.shift();
-          if(!ahead.length || a.node===tn && distance(a.pos,targetState.pos)<=attackDistance) {
-            a.path=[];
-            if(s.spareBlade) nativeCall('serverNpcSwapWeapon',a.id);
-            else if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
-          } else a.path=ahead;
+          const arrived=!ahead.length || a.node===tn && far<=attackDistance;
+          a.path=arrived ? [] : ahead;
+          // There, with nobody to see: it looks about it until it has lost
+          // them or sees them again.
+          if(arrived) facing=toward;
+          const boss=!a.command && a.policy && (a.policy.boss || bossToo(a.id)) && (s.difficultyTier || 0)>=NPC_BOSS_FROM && targetState.isHuman && seen;
+          if(arrived && seen && s.spareBlade) nativeCall('serverNpcSwapWeapon',a.id);
+          else if(boss && bossMoves.act(a,s,target,{at,health:healthOf(a.id),arrived,moves:movesOf(a)})) {a.path=[];facing=toward;}
+          else if(!arrived) lowerGuard(a);
+          else if(seen) fightOn(a,s,target,targetState,at);
         }
+      } else if(targetState.isHuman && !summon && !spell && s.meleeReach>0) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        lowerGuard(a);
+        if(a.mode!=='cover') {a.mode='combat';a.path=[];}
+        a.target=target;
+        takeCover(a,at,floorOf(a,humans.get(target) || targetState));
+        if(!a.path.length) facing=toward;
       } else {
         target=0;targetState=null;
       }
+      // Somebody was seen (#10494), whether it starts with a blow, a shot or a
+      // spell: the world events block says what that means.
+      if(targetState && begins && a.policy && a.policy.side && fightBegan) fightBegan(a.id,target);
     }
-    a.engaged=targetState && !retaliation ? target : 0;
+    if(targetState) a.search=null;
+    // Behind cover it holds on to whoever it hides from, though their blow is
+    // long ago and it sees them no more.
+    a.engaged=targetState && (!retaliation || stays || a.mode==='cover' && !spell) ? target : 0;
+    if(!targetState && owner) lowerGuard(a);
     // An archer goes about with its bow, and begins the next fight with it.
     if(!targetState && s.spareShotRange>0) nativeCall('serverNpcSwapWeapon',a.id);
-    if(!targetState && !owner) {
-      if(a.target) {a.path=[];a.dwell=0;}
+    if(!targetState && !owner && !a.running) {
+      if(a.target) {a.path=[];a.dwell=0;calmDown(a);}
+      if(lost) a.search=lost;
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
-      if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
+      if(a.search && !docile && spell!=='calm' && lookFor(a,at)) a.mode='search';
+      else if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       // A summon has no home of its own: withinHome holds wherever it is,
       // and the next step's followPlan takes it back to its caster (#9538).
-      if(!withinHome(a,a.pos)) {
+      if(a.search) {
+        // It looks for them, wherever that takes it in its cell.
+      } else if(!withinHome(a,a.pos)) {
         // A fight that carried it out of its home circle ends with the walk
         // back (#8985), the way the game's own actors go back to where they
         // were after one.
@@ -126265,7 +127124,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry || a.mode==='search' && a.search.until || backing ?
+      s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -126281,8 +127141,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
     // A swimmer keeps its height over the bed, never above its depth.
     if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
-    // Only a fight or the walk back after one leaves the home circle (#8985).
-    if(!(a.mode==='combat' || a.mode==='return' ? withinCell(a,pos) : withinHome(a,pos)))
+    // Only a fight, what comes of one or the walk back after it leaves the
+    // home circle (#8985, #10552).
+    if(!(a.command || a.mode!=='ambient' && a.mode!=='follow' ? withinCell(a,pos) : withinHome(a,pos)))
       throw new Error('Movement would leave the home leash');
     if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
@@ -126291,7 +127152,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
     if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
       rot=[0,0,a.policy.work.facing];
-    nativeCall('updateNpcMovement',a.id,pos,rot,speed);
+    if(speed && backing && facing!==null) {
+      // Backwards, facing whoever it keeps off.
+      const turn=((rot[2]-facing)%360+360)%360;
+      nativeCall('updateNpcMovement',a.id,pos,[0,0,facing],speed,turn);
+    } else nativeCall('updateNpcMovement',a.id,pos,rot,speed);
     if(!speed && a.mode==='ambient' && a.dwell>at && a.sequence%3===0 &&
         a.shopPause!==a.dwell && !s.isWeapDrawn && near.has(a.id) && atWork(a,at) && atPost(a,pos) &&
         typeof api.playNpcIdle==='function') {
@@ -126425,7 +127290,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -126475,7 +127340,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return true;
   }
-  return {stop,start,enroll,forget,handover,hostileTo,follow,activity,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,follow,activity,hold,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
@@ -131643,7 +132508,12 @@ function questItemBlocked(baseId) {
       if (a.kind === 'storage') { return W().storageAssign(text(a.id, 100), to); }
       if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
       r = F().assign(was, to, nameOf(them));
-      if (r.ok) { tellPid(was, 'Staff gave your farm to ' + nameOf(them) + '.'); tellPid(to, 'Staff gave you ' + r.name + '\'s farm.'); }
+      // Each is named to the other only if they know each other (#7476, #10846).
+      if (r.ok) {
+        var soc = g.__thornswoodSocial, from = actorOf(was), known = !!(from && soc && soc.knowsName && soc.knowsName(from, them));
+        tellPid(was, 'Staff gave your farm to ' + (known ? nameOf(them) : 'a stranger') + '.');
+        tellPid(to, 'Staff gave you ' + (from && soc && soc.knowsName && soc.knowsName(them, from) ? r.name + '\'s farm.' : 'a farm.'));
+      }
       return { ok: r.ok, said: r.said, who: to, whoName: nameOf(them), note: 'the farm of ' + r.name };
     } },
     days: { needs: 'claims', did: 'extend claim', run: function (a) { return W().addDays(text(a.id, 100), Number(a.n)); } },
@@ -133440,6 +134310,163 @@ function questItemBlocked(baseId) {
   if (typeof g.__thornswoodRelease === 'function') g.__thornswoodRelease('event prayers', release);
 })();
 // ==== end thornswood event crash prayer ====
+// ==== thornswood npc fight world ====
+/*
+  WHAT AN ENEMY'S FIGHT ASKS THE REST OF THE SERVER (#10552, #10553).
+
+  npc-server-runtime.ts decides what an enemy does; it knows the floor, the
+  doors and who stands where, and nothing else of the world. This block has
+  the rest, and npc-server-startup.ts hands it over as the runtime's options:
+
+    stealth   whether somebody is crouched, what their points in Sneak leave
+              of an enemy's sight and hearing then, and the light they are in
+    gone      a bandit that ran and got away is taken out of the world
+    raise     one of a boss's dead stands up again
+    party     whether two people are in one party (social.ts)
+    throwDown, bossToo, casting, heldBy, heldFrom, unseen, sight
+              the combat, omen and magic blocks' answers, where they are
+              loaded
+
+  LIGHT (Patrick, 27 Dec 2026, "real sight and hearing": walls, light, which
+  way it faces, crouching and points in Sneak). It is a share of the distance
+  an enemy sees: 1 in daylight and in a lit room, NIGHT out of doors at night
+  (the same hours the cold goes by, needs.ts) and down to DARK in a room
+  with next to no light of its own. A room's light is its record's ambient
+  colour (XCLL), or its lighting template's where the record says it takes
+  that one. LIT_FROM and LIT_TO are where the light starts and stops counting:
+  half of Skyrim's 590 rooms measure 47 or more, and a cave 23 to 36. The
+  lamps standing in a room are not counted, but for one thing:
+  a place whose lamps are all out (dungeon-omens.ts) is dark. Somebody who
+  carries a torch is in full light wherever they are.
+
+  ONE THAT GOT AWAY (Patrick, 27 Dec 2026: "One that got away counts as
+  beaten for the dungeon") is switched off and then dies, with nobody as its
+  killer: it goes through the same mp.onDeath as any other, so the dungeon and
+  the Legend count it and it comes back by its own time. Nobody is paid for
+  it and nobody can search it, because it is not there. GONE marks it, and
+  stood() below switches it on again as it comes back (mp.onRespawn).
+
+  ONE THAT A BOSS RAISES stands up where it fell, at half its health, through
+  the same mp.onRespawn; that asks isRaising() first, because a dungeon keeps
+  its dead down. What was found on its body is not rolled again: the loot
+  record stays, emptied or not, for when it falls again.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var GONE = 'private.thornswoodNpcGone';
+  var NIGHT = 0.6, DARK = 0.5, LIT_FROM = 10, LIT_TO = 45;
+  // XCLL: where the inherit flags are, and the one for the ambient colour.
+  var INHERITS_AT = 88, INHERITS_AMBIENT = 1;
+  var roomLight = {}, torches = {}, raising = 0;
+
+  function recordOf(id) {
+    var found = id ? mp.lookupEspmRecordById(id) : null;
+    return found && found.record ? found : null;
+  }
+  function fieldOf(found, type) {
+    var field = (found.record.fields || []).filter(function (f) { return f.type === type; })[0];
+    return field ? Buffer.from(field.data) : null;
+  }
+  // How bright a colour is to the eye, 0 to 255.
+  function brightness(b) { return 0.3 * b[0] + 0.59 * b[1] + 0.11 * b[2]; }
+  function lightOfRoom(cell) {
+    if (Object.prototype.hasOwnProperty.call(roomLight, cell)) { return roomLight[cell]; }
+    var found = recordOf(mp.getIdFromDesc(cell)), own = found && fieldOf(found, 'XCLL'), light = 1;
+    if (found) {
+      var from = own, template = fieldOf(found, 'LTMP');
+      var inherits = !own || own.length >= INHERITS_AT + 4 && (own.readUInt32LE(INHERITS_AT) & INHERITS_AMBIENT);
+      if (inherits && template && template.length >= 4 && template.readUInt32LE(0)) {
+        var other = recordOf(found.toGlobalRecordId(template.readUInt32LE(0)));
+        from = other && fieldOf(other, 'DATA') || own;
+      }
+      if (from && from.length >= 3) {
+        light = Math.max(DARK, Math.min(1, DARK + (1 - DARK) * (brightness(from) - LIT_FROM) / (LIT_TO - LIT_FROM)));
+      }
+    }
+    roomLight[cell] = light;
+    return light;
+  }
+  function night(now) {
+    var hour = (now % 86400000) / 3600000, weather = g.__thornswoodNeeds.NEEDS.weather;
+    return hour < weather.nightUntil || hour >= weather.nightFrom;
+  }
+  function isTorch(baseId) {
+    if (!Object.prototype.hasOwnProperty.call(torches, baseId)) {
+      var found = recordOf(baseId);
+      torches[baseId] = !!found && found.record.type === 'LIGH';
+    }
+    return torches[baseId];
+  }
+  function carriesTorch(id) {
+    var worn = mp.get(id, 'equipment');
+    return ((worn && worn.inv && worn.inv.entries) || []).some(function (e) {
+      return (e.worn || e.wornLeft) && isTorch(e.baseId);
+    });
+  }
+  function lightOn(id, now) {
+    var cell = String(mp.get(id, 'worldOrCellDesc') || ''), omens = g.__thornswoodDungeonOmens;
+    var light = WORLDSPACES.has(cell) ? night(now) ? NIGHT : 1 : omens && omens.isDark(cell) ? DARK : lightOfRoom(cell);
+    return light < 1 && carriesTorch(id) ? 1 : light;
+  }
+  // Points in Sneak: 5 in 100 less a point (progression.ts). quiet: Light Step,
+  // Sneak filled, whose steps nobody hears while they crouch (#9823).
+  function stealthOf(id) {
+    var crouched = mp.callPapyrusFunction('method', 'Actor', 'IsSneaking', { type: 'form', desc: mp.getDescFromId(id) }, []) === true;
+    var adds = crouched && mp.get(id, 'valueAdds') || {}, perks = g.__thornswoodPerks;
+    return { crouched: crouched, quiet: crouched && !!perks && perks.holds(id, 'lightstep') === true,
+              ease: Math.max(0.25, 1 - (Number(adds.SneakMod) || 0) / 100), light: lightOn(id, Date.now()) };
+  }
+
+  function gone(id) {
+    mp.set(id, GONE, true);
+    mp.set(id, 'isDisabled', true);
+    mp.set(id, 'isDead', true);
+  }
+  function isGone(id) { return mp.get(id, GONE) === true; }
+  // Called as an NPC comes back to life, before anything else of it.
+  function stood(id) {
+    if (!isGone(id)) { return; }
+    mp.set(id, GONE, null);
+    mp.set(id, 'isDisabled', false);
+  }
+  function raise(id) {
+    raising = id;
+    try { mp.set(id, 'isDead', false); } finally { raising = 0; }
+    if (mp.get(id, 'isDead') !== false) { return false; }
+    var had = mp.get(id, 'percentages') || {};
+    mp.set(id, 'percentages', { health: 0.5, magicka: had.magicka === undefined ? 1 : had.magicka, stamina: had.stamina === undefined ? 1 : had.stamina });
+    return true;
+  }
+
+  function magic() { return g.__thornswoodNpcMagic || null; }
+  g.__thornswoodNpcFight = {
+    GONE: GONE, isGone: isGone, stood: stood, isRaising: function (id) { return raising === id; }, lightOfRoom: lightOfRoom,
+    options: {
+      stealth: stealthOf, gone: gone, raise: raise,
+      party: function (one, other) {
+        var social = g.__thornswoodSocial, theirs = social ? social.profileOf(other) : 0;
+        var p = theirs ? social.partyOf(social.profileOf(one)) : null;
+        return !!p && p.members.indexOf(theirs) !== -1;
+      },
+      throwDown: function (id, by) { var b = g.__thornswoodBlows; return !!b && b.throwDown(id, by) === true; },
+      bossToo: function (id) { var o = g.__thornswoodDungeonOmens; return !!o && !!o.bossOf(id); },
+      casting: {
+        rangeOf: function (id) { var m = magic(); return m ? m.rangeOf(id) : 0; },
+        act: function (id, target, info) { var m = magic(); return m ? m.act(id, target, info) : 0; }
+      },
+      heldBy: function (id) { var m = magic(); return m ? m.heldBy(id) : ''; },
+      heldFrom: function (id) { var m = magic(); return m ? m.heldFrom(id) : 0; },
+      unseen: function (id) { var m = magic(); return !!m && m.unseen(id) === true; },
+      sight: function (id) { var m = magic(); return m ? m.sight(id) : 1; }
+    }
+  };
+  // The combat blocks say here which blow of a person's was a Bulwark's.
+  g.__thornswoodNpcHold = {
+    hit: function (npcId, personId) { var r = g.__thornswoodNpcRuntime; return !!r && r.hold(npcId, personId); }
+  };
+})();
+// ==== end thornswood npc fight world ====
 // NPC SERVER STARTUP BEGIN
 (function () {
 const owner={};
@@ -133596,6 +134623,8 @@ try {
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
         // #10494: a member of a world event starts a fight with a person.
         fightBegan:(id,person)=>{const events=globalThis.__thornswoodWorldEvents;if(events && events.fightBegan) events.fightBegan(id,person);},
+        // What a fight asks of the rest of the server (npc-fight-world.ts).
+        ...globalThis.__thornswoodNpcFight.options,
         // How Skyrim places a gate, for one the server has not moved (#9536).
         startPose:id=>globalThis.__thornswoodPlacedScripts.startPose(id)});
     ready();
