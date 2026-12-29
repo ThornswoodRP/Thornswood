@@ -121,6 +121,9 @@ try {
     $prepare = $source.LastIndexOf('try {', $source.IndexOf('Join-Path $Out ''load-order.json'''))
     if (-not $plan.Success -or -not $source.Contains('KeepCollection = $true') -or $prepare -lt $plan.Index -or
         $publish -lt $prepare -or $source.Substring($prepare).Contains('Receive-NexusRevisionArchive')) { throw 'Do not fetch a second archive after verification' }
+    # The extracted publish stage invokes New-CollectionPublished.ps1 relative to $Here.
+    # Capture the real script folder before pointing $Repo at the fixture.
+    $Here = Join-Path $repo 'scripts/release'
     $Repo = $root; $draft = 3; $draftRec = 12; $Out = Join-Path $root 'artifact'; $utf8 = [Text.UTF8Encoding]::new($false)
     $null = New-Item -ItemType Directory -Path $Out
     $hasDev = $true; $nx = $Slug
