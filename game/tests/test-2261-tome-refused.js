@@ -1,6 +1,7 @@
-// #2261: a tome refused under the Mage rules goes back into the reader's pack
-// on screen. The server kept it (onReadBook false), but the client had already
-// taken it out locally, so the reader saw it consumed.
+// A tome refused under the Mage rules stays in the reader's pack (#2261). The
+// reader's game asks the server before it teaches or takes anything (#4618,
+// ThornswoodRP/skymp#507), so false is the whole answer: the gamemode sends no
+// pack back and sets no timer.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -33,11 +34,8 @@ function rig(answer) {
   const out = r.handler(0x14, 0xa26f3);
   yes('a refused tome is refused to the engine (false)', out === false);
   yes('the reader is told why', r.told.length === 1);
-  yes('their pack is sent back as the server has it, tome included',
-      r.sets.some(s => s[0] === 0x14 && s[1] === 'inventory' && s[2] === r.pack));
-  yes('and once more after the client has finished its own read', r.timers.length === 1);
-  r.timers.forEach(t => t[0]());
-  yes('which sends the pack again', r.sets.filter(s => s[1] === 'inventory').length === 2);
+  yes('no pack is sent back (#4618)', r.sets.length === 0);
+  yes('and no timer is set', r.timers.length === 0);
 }
 {
   const r = rig({ refused: false, line: 'The tome teaches you Flames.' });
