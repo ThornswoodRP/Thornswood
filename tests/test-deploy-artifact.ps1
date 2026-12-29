@@ -99,6 +99,7 @@ function Blob([string]$dir, [string]$spec) {
     $psi.FileName = 'git'
     $psi.Arguments = '-C "' + $dir + '" cat-file blob ' + $spec
     $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $p = [Diagnostics.Process]::Start($psi)
     $ms = New-Object IO.MemoryStream
@@ -620,10 +621,18 @@ if ($ps) {
     $firstScp = @(Commands $ps 'scp' | Sort-Object { $_.Extent.StartOffset })
     Yes 'Publish-Server refuses uncommitted files before its first scp' (
         $as.Count -eq 1 -and $firstScp.Count -ge 1 -and $as[0].Extent.StartOffset -lt $firstScp[0].Extent.StartOffset)
-    $pt = $ps.Extent.Text
-    Yes '  and checks the installer, the log writer, the gamemode and the most online record' (
-        $pt.Contains("'scripts/deploy/Install-ThornswoodServer.ps1'") -and $pt.Contains("'scripts/vps/Server-Log.js'") -and
-        $pt.Contains("'game/gamemode.js'") -and $pt.Contains("'records/most-online.json'"))
+    # The artifact still names the built file later. Check only the paths
+    # assigned to the list that the publish guards before it contacts the box.
+    $inputs = @($ps.FindAll({ param($n)
+        $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $n.Left.Extent.Text -eq '$committedOnly' -and $as.Count -eq 1 -and
+        $n.Extent.EndOffset -le $as[0].Extent.StartOffset
+    }, $true) | ForEach-Object { $_.Right.Extent.Text }) -join "`n"
+    Yes '  and checks the installer, log writer, source parts, both builders and most online record' (
+        $as.Count -eq 1 -and (Arg $as[0] 'Paths') -eq '$committedOnly' -and
+        $inputs.Contains("'scripts/deploy/Install-ThornswoodServer.ps1'") -and $inputs.Contains("'scripts/vps/Server-Log.js'") -and
+        $inputs.Contains("'game/gamemode'") -and $inputs.Contains("'scripts/dev/Build-Gamemode.js'") -and
+        $inputs.Contains("'scripts/dev/gamemode-source.js'") -and $inputs.Contains("'records/most-online.json'"))
 }
 
 $ds = Read-Ast 'scripts\deploy\Deploy-Server.ps1'
