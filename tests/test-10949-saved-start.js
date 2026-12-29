@@ -91,7 +91,10 @@ async function scenario(label, want, options = {}) {
       if (options.hang) { time += 41000; return; }
       fs.unlinkSync(stop);
       if (options.lateFailure) child.stderr.write('[thornswood] NPC server runtime failed to start: ' + SECRET + '\n');
-      if (!options.noSave) child.stdout.write('[thornswood] stop: every save written in 3 ms (WritesCompleted, durable true); the process ends\n');
+      if (options.tickFailure) child.stderr.write('in server.tick:\n' + SECRET + '\n');
+      if (!options.noAck) child.stdout.write('[thornswood] stopping (' + (options.signal || 'stop.json asked') + '): no more ticks, writing every save first\n');
+      const durable = options.durable ?? !file;
+      if (!options.noSave) child.stdout.write('[thornswood] stop: every save written in 3 ms (writes-completed, durable ' + durable + '); the process ends\n');
       end(options.exitCode || 0);
     }
   }
@@ -175,6 +178,7 @@ async function suite() {
   await scenario('reject a redirected receipt', 'config', { badOut: true });
   await scenario('reject an invalid nonce without echoing it', 'config', { invalidNonce: true, plan: { nonce: SECRET } });
   await scenario('reject an unknown plan version', 'config', { plan: { schema: 2 } });
+  await scenario('a trial of an empty world cannot pass', 'config', { plan: { count: 0 } });
   await scenario('reject missing file forms', 'config', { file: true, plan: { count: 3 } });
   await scenario('a spawn error leaves only a failure receipt', 'start', { cannotStart: true });
   await scenario('a saved inventory parse crash blocks the release', 'world', { crash: true });
@@ -189,6 +193,15 @@ async function suite() {
   await scenario('a failed gamemode cannot pass by reloading', 'gamemode', { mutate: l => l.unshift('[thornswood] gamemode did not load') });
   await scenario('a closed server can still have loaded scripts', 'gamemode', { mutate: l => l.splice(6, 0, '[thornswood] the NPCs did not start, so the server is closed to everybody: ' + SECRET) });
   await scenario('NPC failure on the other pipe survives shutdown', 'gamemode', { lateFailure: true });
+  for (const reason of ['unable to find base record a', 'unable to parse appearanceDump',
+    'Appearance::FromJson failed to parse', 'bad raceId 8 in appearanceDump']) {
+    await scenario('a counted but unreadable form fails at load ' + reason, 'world',
+      { mutate: l => l.splice(2, 0, 'Skipping ChangeForm ff000003: ' + reason) });
+  }
+  await scenario('a tick error after the manifest is read cannot pass', 'gamemode', { tickFailure: true });
+  await scenario('only the requested stop can pass', 'stop', { signal: 'SIGTERM' });
+  await scenario('completed saves without a stop acknowledgement cannot pass', 'stop', { noAck: true });
+  await scenario('Mongo must report durable writes', 'stop', { durable: false });
   await scenario('a healthy server must be running until asked to stop', 'health', { early: true });
   await scenario('a process that dies during the check fails', 'health', { died: true });
   await scenario('an unrelated or stale response cannot pass', 'health', { body: SECRET });

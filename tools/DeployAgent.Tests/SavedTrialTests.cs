@@ -112,6 +112,7 @@ public sealed partial class AgentTests
     [Theory]
     [InlineData("empty")]
     [InlineData("broken")]
+    [InlineData("pending")]
     [InlineData("missing")]
     [InlineData("unknown")]
     [InlineData("wrong server")]
@@ -135,6 +136,7 @@ public sealed partial class AgentTests
         switch (problem)
         {
             case "empty": File.Delete(Path.Combine(forms, "1.json")); break;
+            case "pending": File.WriteAllText(Path.Combine(forms, ".pending-batch"), "partial"); break;
             case "broken": File.WriteAllText(Path.Combine(forms, "1.json"), "{\"partial\":"); break;
             case "missing": Directory.Delete(forms, true); break;
             case "unknown": test["databaseDriver"] = "zip"; break;
@@ -184,5 +186,149 @@ public sealed partial class AgentTests
         Assert.Equal(bp.Root, requested.Pass.Root);
         Assert.Equal(0, ((FakeTasks)a.Tasks).Starts);
         Assert.Equal("// old gamemode\r\n", live.Read("gamemode.js"));
+    }
+
+    // Exercise both the account boundary and the staging boundary. The
+    // limited task must see exactly the staged copy, never the backup URI,
+    // the source connection or the agent's private plans.
+    [Theory]
+    [InlineData("ok")]
+    [InlineData("load failure")]
+    [InlineData("cleanup failure")]
+    [InlineData("cancel")]
+    public async Task MongoStartUsesOnlyTheStagedWorldAndCleansUpEvenAfterAnInterruption(string problem)
+    {
+        const string mapping = "1:Old.esp=2:New.esp";
+        string secret = new('b', 64);
+        string trialUri = $"mongodb://trial:{secret}@127.0.0.1:27017/thornswood-trial?authSource=thornswood-trial&directConnection=true";
+        string backupUri = $"mongodb://backup:{secret}@127.0.0.1:27017/admin?authSource=admin&directConnection=true";
+        var operations = new List<string>();
+        var seen = new List<string>();
+        using var stop = new CancellationTokenSource();
+        var (a, gh, s, bp, cfg) = MakeWithPassAndConfig(p =>
+        {
+            string At(string rel) => Path.Combine(p.ServerDir, rel);
+            if (!File.Exists(Path.Combine(p.RunDir, "start.json"))) return WriteResult(p, true);
+            var settings = JsonNode.Parse(File.ReadAllText(At(ServerOrder.Settings)))!;
+            seen.Add((string)settings["databaseDriver"]!);
+            seen.Add((string)settings["databaseName"]!);
+            seen.Add((string)settings["databaseUriFile"]!);
+            seen.Add(File.ReadAllText(At("trial.uri")) == trialUri ? "right account" : "wrong account");
+            seen.Add(File.ReadAllText(At("private/property.json")));
+            seen.Add(Directory.Exists(At("world")) ? "wrong driver" : "no file world");
+            seen.Add(Directory.GetFiles(p.ServerDir, "*", SearchOption.AllDirectories)
+                .Any(f => File.ReadAllText(f).Contains("SECRET") || File.ReadAllText(f).Contains("mongodb://backup:"))
+                ? "leak" : "private");
+            if (problem == "cancel") { stop.Cancel(); return "hang"; }
+            return TrialReceipt(p, problem == "load failure" ? "world" : "ready");
+        });
+        BotRelease(gh, "build-1", "// staged", withBot: false);
+        var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!;
+        settings["databaseDriver"] = "mongodb";
+        settings["databaseName"] = "thornswood-dev";
+        settings["databaseUriFile"] = @"C:\Thornswood-Mongo\access\dev.uri";
+        File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
+        string old = s.Read("private/property.json");
+        bool refuse = problem == "cleanup failure";
+        TrialMongo Mongo(string root) => new(root)
+        {
+            ReadUri = path => path switch
+            {
+                @"C:\Thornswood-Mongo\access\backup.uri" => backupUri,
+                @"C:\Thornswood-Mongo\access\trial.uri" => trialUri,
+                _ => throw new InvalidDataException()
+            },
+            RunPlan = (text, _) =>
+            {
+                var plan = JsonNode.Parse(text)!;
+                var op = (string)plan["op"]!;
+                operations.Add(op);
+                switch (op)
+                {
+                    case "export":
+                        var dir = Directory.CreateDirectory((string)plan["to"]!).FullName;
+                        string one = Path.Combine(dir, "1.json");
+                        File.WriteAllText(one, "{}");
+                        var checksums = new Dictionary<string, string> { ["1.json"] = ReleaseFetch.FileSha256(one) };
+                        File.WriteAllText((string)plan["manifest"]!, JsonSerializer.Serialize(new
+                        {
+                            db = (string)plan["db"]!, count = 1, forms = checksums
+                        }));
+                        return Task.FromResult("EXPORTED|1");
+                    case "swap":
+                        if ((string)plan["swaps"]! != mapping) throw new InvalidDataException();
+                        File.WriteAllText(Path.Combine((string)plan["priv"]!, "property.json"), "swapped");
+                        return Task.FromResult("SWAPPED");
+                    case "apply": return Task.FromResult("APPLIED|1|0|0|1");
+                    case "empty":
+                        if (refuse && operations.Count > 3) throw new IOException("SECRET");
+                        return Task.FromResult("EMPTIED|0");
+                    default: throw new InvalidDataException();
+                }
+            },
+        };
+        var trial = new SavedTrial(cfg.Home, a.Tasks) { Database = Mongo };
+        a.CheckSavedWorld = (r, ct) => trial.Run(r with { Swaps = mapping }, ct);
+        var messages = new List<string>();
+        var run = a.ApplyRelease("dev", "build-1", Commit, "with-saves", messages.Add, (_, _) => { }, stop.Token);
+        if (problem == "cancel")
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            Assert.Equal(1, ((FakeTasks)a.Tasks).Ends);
+        }
+        else
+        {
+            var result = await run;
+            Assert.Equal(problem == "ok" ? "success" : "failure", result.State);
+            Assert.DoesNotContain("SECRET", result.Summary);
+        }
+        Assert.Equal(new[] { "export", "swap", "empty", "apply", "empty" }, operations);
+        Assert.Equal(new[] { "mongodb", "thornswood-trial", "trial.uri", "right account", "swapped", "no file world", "private" }, seen);
+        Assert.Equal(old, s.Read("private/property.json"));
+        Assert.Equal(problem == "ok" ? "// staged" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.DoesNotContain("SECRET", string.Join("\n", messages));
+        Assert.Empty(Directory.GetFileSystemEntries(bp.RunDir));
+        Assert.False(Directory.Exists(Path.Combine(cfg.Home, "saved-trial")));
+        string marker = Path.Combine(cfg.Home, "saved-trial.json");
+        Assert.Equal(refuse, File.Exists(marker));
+        if (refuse)
+        {
+            refuse = false;
+            await trial.Recover(cfg.Environments["dev"], messages.Add);
+            Assert.False(File.Exists(marker));
+            Assert.Equal(6, operations.Count);
+            Assert.Equal("empty", operations.Last());
+        }
+    }
+
+    [Fact]
+    public async Task RecoveryOnlyRemovesTheRecordedIdleCopyAndNeverArchivesIt()
+    {
+        var (a, _, _, bp, cfg) = MakeWithPassAndConfig(_ => null);
+        var tasks = (FakeTasks)a.Tasks;
+        var env = cfg.Environments["dev"];
+        var marker = Path.Combine(cfg.Home, "saved-trial.json");
+        var privateFile = Path.Combine(bp.RunDir, "start.json");
+        File.WriteAllText(privateFile, "{}");
+        File.WriteAllText(bp.PassLogPath, "SECRET");
+        Assert.Null(bp.KeepLast(_ => { }));
+        void Mark(string dir) => File.WriteAllText(marker, JsonSerializer.Serialize(new
+        {
+            Run = dir, TaskName = env.BotPassTask, UsesMongo = false
+        }));
+        var trial = new SavedTrial(cfg.Home, tasks);
+        Mark(Temp());
+        await trial.Recover(env, _ => { });
+        Assert.True(File.Exists(privateFile));
+        Mark(bp.RunDir);
+        tasks.Child = true;
+        await trial.Recover(env, _ => { });
+        Assert.True(File.Exists(privateFile));
+        tasks.Child = false;
+        await trial.Recover(env, _ => { });
+        Assert.Empty(Directory.GetFileSystemEntries(bp.RunDir));
+        Assert.False(File.Exists(marker));
+        Assert.False(Directory.Exists(bp.KeptDir));
+        Assert.Equal(0, tasks.Starts + tasks.Ends);
     }
 }

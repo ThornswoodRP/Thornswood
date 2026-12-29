@@ -3136,14 +3136,16 @@ public sealed partial class AgentTests : IDisposable
     }
 
     [Fact]
-    public async Task WithNoBotPassSetUpADeploymentGoesInAndSaysSo()
+    public async Task WithoutTheLimitedTaskTheSavedStartCannotRun()
     {
         var (a, gh, s, _, _) = Make();
+        a.CheckSavedWorld = null;
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
-        HasStates(gh, s, id, "success", last: true);
-        Assert.Contains("no bot pass: it is not set up on this box yet", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        HasStates(gh, s, id, "failure", last: true);
+        Assert.Contains("needs the bot pass task", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 
     [Theory]

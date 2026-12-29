@@ -72,6 +72,10 @@ internal sealed class SavedTrial(string home, ITasks tasks)
     {
         Plain(from);
         Require(!Path.Exists(to));
+        // The file driver would replay this journal on its next start.
+        // Never present a partial batch as a completed save.
+        var journal = Path.Combine(from, ".pending-batch");
+        Require(!forms || !Path.Exists(journal));
         Directory.CreateDirectory(to);
         int count = 0;
         foreach (var file in new DirectoryInfo(from).EnumerateFileSystemInfos())
@@ -86,12 +90,17 @@ internal sealed class SavedTrial(string home, ITasks tasks)
                 count += Copy(file.FullName, dest, false, ct);
                 continue;
             }
-            if (forms && !file.Name.EndsWith(".json", StringComparison.Ordinal)) continue;
+            if (forms)
+            {
+                Require(file.Name != ".pending-batch");
+                if (!file.Name.EndsWith(".json", StringComparison.Ordinal)) continue;
+            }
             using var source = Files.OpenShared(file.FullName);
             using var output = File.Open(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             source.CopyTo(output);
             count++;
         }
+        Require(!forms || !Path.Exists(journal));
         return count;
     }
 
@@ -130,18 +139,25 @@ internal sealed class SavedTrial(string home, ITasks tasks)
         var marker = JsonSerializer.Deserialize<Owner>(File.ReadAllBytes(Pending));
         Require(marker != null && marker.Run == pass.RunDir && marker.TaskName == env.BotPassTask);
         Idle(env, pass);
-        // A failed Mongo cleanup still leaves no private files in run.
-        Empty(pass.RunDir);
-        if (marker!.UsesMongo)
+        // A failed Mongo cleanup leaves only the trusted marker for
+        // another attempt. It must not retain a second set of saves.
+        try
         {
-            Directory.CreateDirectory(Scratch);
-            Plain(Scratch);
-            await Database(Scratch).Clear(CancellationToken.None);
+            Empty(pass.RunDir);
+            if (marker!.UsesMongo)
+            {
+                Directory.CreateDirectory(Scratch);
+                Plain(Scratch);
+                await Database(Scratch).Clear(CancellationToken.None);
+            }
         }
-        if (Directory.Exists(Scratch))
+        finally
         {
-            Empty(Scratch);
-            Directory.Delete(Scratch);
+            if (Directory.Exists(Scratch))
+            {
+                Empty(Scratch);
+                Directory.Delete(Scratch);
+            }
         }
         File.Delete(Pending);
     }
@@ -230,6 +246,8 @@ internal sealed class SavedTrial(string home, ITasks tasks)
         bool owns = false;
         try
         {
+            if (string.IsNullOrEmpty(env.BotPassRoot))
+                return new Outcome("failure", "not applied: the saved-world trial needs the bot pass task from Install-DeployAgent");
             Require(r.Target is "dev" or "main" && Path.IsPathFullyQualified(env.Root) &&
                 Path.IsPathFullyQualified(env.BotPassRoot) && Directory.Exists(env.Turn));
             Plain(pass.RunDir);
@@ -256,8 +274,14 @@ internal sealed class SavedTrial(string home, ITasks tasks)
                 if (driver == "") driver = "file";
                 Require(driver is Mongo or "file");
                 var name = live["databaseName"]?.GetValue<string>() ?? "";
+                // No data, plugins or scripts may redirect the task to an
+                // untrusted folder. Check the source before Prepare copies.
+                var data = Child(env.Root, live["dataDir"]?.GetValue<string>(), "data");
+                Require(Path.GetFileName(data).Equals("data", StringComparison.OrdinalIgnoreCase));
+                CheckTree(data);
                 var sourcePrivate = Child(env.Root, live["privDir"]?.GetValue<string>(), "private");
                 Require(Path.GetFileName(sourcePrivate).Equals("private", StringComparison.OrdinalIgnoreCase));
+                CheckTree(sourcePrivate);
                 if (driver == Mongo)
                 {
                     stage = "trial account (check Install-Mongo -Status)";

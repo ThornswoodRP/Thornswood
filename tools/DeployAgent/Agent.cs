@@ -424,10 +424,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     if (bp.State != "success") return bp;
                     logf(bp.Summary);
                 }
-                else if (botPass)
-                {
-                    logf("no bot pass: it is not set up on this box yet (Install-DeployAgent.ps1 sets it up)");
-                }
             }
             finally { passTurn.Release(); }
             // Voice goes in before the gamemode that pushes positions to it,
@@ -661,10 +657,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
         }
-        // A service restart may have left private records on the trial
-        // task. Never disturb a task still running, or delay a live rollback.
-        if (servers.TryGetValue(DevEnv, out var trial) && trial.Env.BotPassRoot != "")
-            await new SavedTrial(cfg.Home, Tasks).Recover(trial.Env, log);
         // A swap the agent ended in the middle of (#9605).
         foreach (var (env, srv) in servers)
         {
@@ -675,6 +667,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             KeepQuotes(env, id, quoted, Logf);
             if (why != "") Logf("THE LAST SWAP DID NOT END AND COULD NOT BE PUT BACK: " + why);
         }
+        // A service restart may have left private records on the trial
+        // task. Never disturb a task still running, or delay a live rollback.
+        if (servers.TryGetValue(DevEnv, out var trial) && trial.Env.BotPassRoot != "")
+            await new SavedTrial(cfg.Home, Tasks).Recover(trial.Env, log);
         var state = Path.Combine(cfg.Home, "state");
         if (!Directory.Exists(state)) return;
         foreach (var path in Directory.GetFiles(state, "working*.json").OrderBy(p => p, StringComparer.Ordinal))

@@ -36,7 +36,7 @@ function document(at) {
 function preflight(root, plan) {
   check(plan.schema === 1 && typeof plan.blob === 'string' && HEX40.test(plan.blob) &&
     typeof plan.tree === 'string' && (plan.tree === '' || HEX40.test(plan.tree)) &&
-    Number.isSafeInteger(plan.count) && plan.count >= 0);
+    Number.isSafeInteger(plan.count) && plan.count > 0);
   directory(root);
   const data = directory(path.join(root, 'data'));
   const priv = directory(path.join(root, 'private'));
@@ -119,7 +119,7 @@ function healthy(config, get) {
 function evidence(plan) {
   const state = { step: 'world', failed: '', stopping: false, saved: false };
   const mongo = plan.driver === 'mongodb';
-  let opened = false, reading = false, processed = false, blob = false, tree = false;
+  let opened = false, reading = false, processed = false, blob = false, tree = false, acknowledged = false;
   function fail(step) { state.failed ||= step; }
   function line(text) {
     // spdlog's timestamp, optional logger name and level. Only accept
@@ -136,6 +136,9 @@ function evidence(plan) {
       if (!reading || processed || msg !== 'MongoDB: loaded ' + plan.count + ' forms') fail('world');
       processed = true;
     } else if (/^Parsing of .* failed with /.test(msg) || msg.startsWith('MongoDB: loading ') ||
+      // A row can be counted even if attaching it failed. Deliberately
+      // forgotten forms and ordinary tombstones do not emit these errors.
+      /^Skipping ChangeForm [a-f\d]+: (?:unable to find base record|unable to parse appearanceDump|Appearance::FromJson failed|bad raceId)\b/i.test(msg) ||
       msg.startsWith('Stopping the server due to the previous error')) {
       fail('world');
     } else if (msg.startsWith('AttachSaveStorage took ')) {
@@ -153,12 +156,17 @@ function evidence(plan) {
         !/^\[thornswood\] gamemode client scripts [a-f0-9]{12} \([1-9]\d*\), the first load in this process$/.test(msg)) fail('gamemode');
       state.step = 'health';
     } else if (/^\[thornswood\] (gamemode did not load|the NPCs did not start|NPC server runtime failed to start)/.test(msg) ||
-      msg.startsWith('Bad syntax, ignoring') || msg.startsWith('in the gamemode\'s __thornswoodGamemodeLoaded:')) {
+      msg.startsWith('in server.tick:') || msg.startsWith('Bad syntax, ignoring') || msg.startsWith('in the gamemode\'s __thornswoodGamemodeLoaded:')) {
       fail('gamemode');
     } else if (/^(?:\[!!!\] (?:uncaughtException|unhandledRejection)|UI dev server has been detected)/.test(msg)) {
       fail(state.step);
-    } else if (/^\[thornswood\] stop: every save written in \d+ ms \(.+\); the process ends$/.test(msg)) {
-      if (!state.stopping) fail('stop');
+    } else if (msg.startsWith('[thornswood] stopping (')) {
+      if (!state.stopping || acknowledged ||
+          msg !== '[thornswood] stopping (stop.json asked): no more ticks, writing every save first') fail('stop');
+      acknowledged = true;
+    } else if (msg.startsWith('[thornswood] stop: every save written')) {
+      const done = /^\[thornswood\] stop: every save written in \d+ ms \(writes-completed, durable (true|false)\); the process ends$/.exec(msg);
+      if (!acknowledged || state.saved || !done || (mongo && done[1] !== 'true')) fail('stop');
       state.saved = true;
     } else if (msg.startsWith('[thornswood] stop: the saves could not all be written')) fail('stop');
   }
