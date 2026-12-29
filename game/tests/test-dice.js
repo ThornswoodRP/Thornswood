@@ -115,6 +115,14 @@ function yes(what, cond) {
       const body = 'var word = "/roll";\n' +
                    'var parts = ["/roll"].concat(spec ? [spec] : []);\n' +
                    branch.replace(/\n\s*return;\s*\n\s*\}\s*$/, '\n    }\n');
+      // The branch asks social.ts how each listener knows the roller (#10662):
+      // Bjorn reads himself, Sera is his friend, anybody else reads a stranger.
+      globalThis.__thornswoodSocial = {
+        nameInLine: function (viewer, other, first) {
+          if (viewer === other || (viewer === 2 && other === 1)) { return store[other].name; }
+          return first ? 'A stranger' : 'a stranger';
+        }
+      };
       const fn = new Function(
         'spec', 'mp', 'toProfile', 'log', 'needCharacter', 'ROLL_RANGE',
         'ROLL_MAX_SIDES', 'ROLL_MAX_DICE', 'ROLL_DEFAULT_SIDES',
@@ -125,6 +133,7 @@ function yes(what, cond) {
          function () { }, function () { return !opts.noCharacter; },
          4000, 1000, 100, 20, 1, 11,
          { random: opts.random || Math.random, floor: Math.floor }, isFinite, parseInt, String);
+      delete globalThis.__thornswoodSocial;
       return said;
     }
 
