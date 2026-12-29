@@ -20,7 +20,7 @@ plugins:
       form ids renumbered;
   R3  a weapon with a field this does not know how to copy (DEST) stops it,
       and the weapons are a group the plugin writes;
-  R4  the policy names the seven pieces Patrick's answer covers, each once,
+  R4  the policy names the seven pieces Patrick's answer covers and the crown, each once,
       at the rating or damage it gives, and the Chief set's two recipes are
       master in records/recipe-owners.json.
 
@@ -198,13 +198,15 @@ with open(POLICY, encoding='utf-8') as fh:
 want = {'19f5f:Playable Rieklings.esp': ('rating', 35), '19f62:Playable Rieklings.esp': ('rating', 16),
         '19f60:Playable Rieklings.esp': ('rating', 9), '19f61:Playable Rieklings.esp': ('rating', 9),
         '9b8a4:Playable Rieklings.esp': ('damage', 9), '19f71:Playable Rieklings.esp': ('rating', 46),
-        '19f6a:Playable Rieklings.esp': ('rating', 16.5)}
+        '19f6a:Playable Rieklings.esp': ('rating', 16.5),
+        # The one-of-a-kind crown is no stronger than a smith's best helmet (#8114).
+        'da750:Skyrim.esm': ('rating', 22)}
 pieces = real.get('pieces', [])
 have = {}
 for row in pieces:
     have[row['record']] = ('rating', row['rating']) if 'rating' in row else ('damage', row.get('damage'))
-yes('R4 the policy names the seven pieces of Patrick\'s answer, each once, at what it gives',
-    real.get('issue') == 4558 and len(pieces) == len(have) == 7 and have == want and
+yes('R4 the policy names the seven pieces of Patrick\'s answer and the crown, each once, at what it gives',
+    real.get('issue') == 4558 and len(pieces) == len(have) == 8 and have == want and
     'q-4558-riekling-gear' in real.get('why', ''))
 with open(OWNERS, encoding='utf-8') as fh:
     ranks = json.load(fh)['rank']

@@ -135,6 +135,7 @@ function world() {
       if (cell) { store[id].worldOrCellDesc = cell; }
     },
     gone: function (id) { store[id].here = false; },
+    back: function (id) { store[id].here = true; },
     give: function (id, baseId, count, label) {
       kinds[baseId] = label || ('thing' + baseId);
       store[id].inventory = (store[id].inventory || []).concat([{ baseId: baseId, count: count }]);
@@ -360,14 +361,34 @@ if (social && trade) {
     w.soc.leaveParty(103);
     yes('a party of one is not a party', !w.soc.partyOf(101));
 
-    // Logging out leaves it, which the tick does.
+    // Somebody who drops out keeps their place for a while, and then the tick takes them out.
     const w2 = world();
     w2.person(0xff000001, 'Bjorn', 101, 'town:X.esm', [0, 0, 0]);
     w2.person(0xff000002, 'Sera', 102, 'town:X.esm', [100, 0, 0]);
     w2.soc.joinParty(101, 102);
     w2.gone(0xff000002);
     w2.soc.tick();
-    yes('somebody who logs out leaves the party', !w2.soc.partyOf(102));
+    yes('somebody who drops out keeps their place in the party', !!w2.soc.partyOf(102));
+    w2.soc.leadParty(101, 102);
+    w2.soc.tick();
+    yes('while who leads is away, somebody who is on has the lead', w2.soc.partyOf(101).leader === 101);
+    w2.clock.now += w2.soc.SOCIAL.partyAwayFor - 1;
+    w2.soc.tick();
+    w2.back(0xff000002);
+    w2.soc.tick();
+    yes('and it is theirs again when they come back in time', w2.soc.partyOf(102).leader === 102);
+    w2.gone(0xff000002);
+    w2.soc.tick();
+    w2.clock.now += w2.soc.SOCIAL.partyAwayFor;
+    w2.soc.tick();
+    yes('somebody who does not come back leaves the party', !w2.soc.partyOf(102));
+    w2.back(0xff000002);
+    w2.soc.joinParty(101, 102);
+    w2.gone(0xff000002);
+    w2.soc.tick();
+    w2.person(0xff000004, 'Another', 102, 'town:X.esm', [100, 0, 0]);
+    w2.soc.tick();
+    yes('somebody who comes back as another character has left it', !w2.soc.partyOf(102));
 
     const w3 = world();
     w3.person(0xff000001, 'Bjorn', 101, 'town:X.esm', [0, 0, 0]);

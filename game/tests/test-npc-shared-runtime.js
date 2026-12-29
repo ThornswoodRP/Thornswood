@@ -1853,7 +1853,7 @@ function seeingHall(o) {
   return fixture(Object.assign({ids:[1], humans:[100], meshes:hall(o.wall), reactions:[{source:7,target:8,reaction:1}],
     npc:{1:Object.assign({pos:[1000,200,0], rot:[0,0,o.faces === undefined ? 90 : o.faces]}, FOE)},
     human:{100:Object.assign({pos:[o.at,200,0]}, THEM)},
-    population:() => ({home:[1000,200,0], cell:60, leash:2500, swims:false}),
+    population:() => Object.assign({home:[1000,200,0], cell:60, leash:2500, swims:false}, o.round ? {round:o.round} : {}),
     stealth:() => ({crouched:!!o.crouched, ease:o.ease || 1, quiet:!!o.lightStep})}, o.more || {}));
 }
 // It is held facing one way until it runs: a guard turns as it wanders.
@@ -2471,6 +2471,38 @@ test('A fight ends when the target leaves the cell, or stands where no route lea
     assert.equal(f.attackAttempts.length, attacks, 'and nothing is swung at after it');
     f.stop();
   }
+});
+
+
+/*
+  ROUNDS in the places made for stealth (Patrick, 6 Dec 2026: "Some enemies
+  patrol rather than immediately attack").
+*/
+test('An enemy with a round walks from point to point of it, at a walk', () => {
+  const round = [[1000,200,0],[2200,200,0],[400,200,0]];
+  const f = seeingHall({at:2990, crouched:true, round});
+  const seen = [];
+  for (let i = 0; i < 480; i++) {
+    f.advance(250);
+    const p = f.states.get(1).pos, n = round.findIndex(q => Math.hypot(p[0]-q[0],p[1]-q[1]) < 5);
+    if (n >= 0 && seen[seen.length-1] !== n) seen.push(n);
+  }
+  // The first point lies on the way from the second to the third.
+  assert.deepEqual(seen.slice(0,6), [0,1,0,2,0,1]);
+  assert.ok(f.moves.every(m => m.speed <= 80.1), 'never faster than a walk');
+  f.stop();
+});
+test('With nobody near it stands on its round, and a point it cannot reach is passed over', () => {
+  const far = seeingHall({at:2990, round:[[1000,200,0],[2200,200,0]], more:{human:{100:Object.assign({pos:[9000,200,0]}, THEM)}}});
+  far.advance(20000);
+  assert.ok(!far.moved.has(1));
+  far.stop();
+  const cut = seeingHall({at:200, crouched:true, wall:9, round:[[1000,200,0],[2600,200,0],[1500,200,0]]});
+  let most = 0;
+  for (let i = 0; i < 200; i++) { cut.advance(250); most = Math.max(most, cut.states.get(1).pos[0]); }
+  assert.ok(most > 1490 && most < 1510, 'as far as ' + most);
+  assert.deepEqual(cut.logs.filter(l => /unavailable|failed/i.test(l)), []);
+  cut.stop();
 });
 
 console.log(JSON.stringify({passed,failed}));

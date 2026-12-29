@@ -1255,11 +1255,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return a.long && a.path.length ? a.path : null;
   }
-  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+  function pathTo(a,targetNode,targetPos,inside=withinHome,limit=PATH_LIMIT) {
     if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
+    for(let i=0;i<queue.length && i<limit;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
@@ -1391,7 +1391,30 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
+  /*
+    ROUNDS. An enemy of a place made for stealth with a round (the population policy
+    picks its points) walks from one point to the next and stands a few
+    seconds at each, over the same edges a walk may cross. The search is made
+    once a leg and only while somebody is near enough to meet it: with nobody
+    there it stands where it is. False when no point can be reached, and it
+    wanders as any other does.
+  */
+  function walkRound(a) {
+    const round=a.policy.round;
+    if(!near.has(a.id)) return true;
+    for(let i=0;i<round.length;i++) {
+      a.leg=((a.leg || 0)+1)%round.length;
+      const to=round[a.leg],node=locate(a.bank,to,a.state);
+      if(!node) continue;
+      const there=standAt(a,[to[0],to[1],npcSurface(node,to)]);
+      if(distance(a.pos,there)<32) continue;
+      const route=pathTo(a,node,there,withinHome,Infinity);
+      if(route) {a.sequence++;a.path=route;return true;}
+    }
+    return false;
+  }
   function ambient(a,at) {
+    if(a.policy && a.policy.round && walkRound(a)) return;
     let inside=p=>withinHome(a,p);
     if(atWork(a,at)) {
       if(atPost(a,a.pos)) inside=p=>withinHome(a,p) && atPost(a,p);

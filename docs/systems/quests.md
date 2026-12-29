@@ -233,6 +233,9 @@ too; only its pay waits for the dungeon to open again.
 | --- | --- | --- | --- |
 | The carving in the sanctum | Whiterun Enchanter | Bleak Falls Barrow, tier 3: the end chest in the sanctum | 60 |
 | The deep barrow | Whiterun Enchanter | Bleak Falls Barrow, tier 4: the end chest in the sanctum | 150 |
+| The light in Broken Fang Cave | Whiterun Cook (Hulda) | Broken Fang Cave, tier 3, alone: its end chest | 60 |
+| The teacher in Brittleshin Pass | Whiterun Cook (Hulda) | Brittleshin Pass, tier 3, alone: its end chest | 60 |
+| The bargain at Serpent’s Bluff | Whiterun Cook (Hulda) | Serpent's Bluff Redoubt, tier 3, alone: its end chest | 90 |
 | The broken oath | Army Lieutenant, on the road below White River Watch | White River Watch, tier 3: the end chest in the upper chamber | 40 to 70, a steel or orcish weapon and a piece of armour |
 
 ### Every tier 3 and 4 dungeon has work
@@ -278,6 +281,12 @@ tier 4 until then, saying which work comes first. The carving is the way
 in. The tier 4 of six other places waits for their tier 3 work the same way:
 Movarth's Lair, Volunruud, Fellglow Keep, Knifepoint Ridge, Mzinchaleft and
 Halldir's Cairn.
+
+Hulda's three are one story for one person, about the stolen dead of
+Whiterun hold (Patrick, 6 December 2026: a few tier 3 dungeons for lone
+wolves). Each is offered once the one before it is finished. At tier 3 those
+places take one person at a time ([Dungeon loot](dungeon-loot.md)), with the
+work or without it.
 
 ### The Golden Claw
 

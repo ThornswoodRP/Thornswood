@@ -305,13 +305,15 @@ const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, 
 w.arrive(ADA);
 w.run(1000);
 const page = function () { return (w.row(ADA).thornswoodStaffWorld || {}).dungeons; };
-// The answer to a line, with its words: the page is sent again without them when something on it changes.
+// The answer to a line, with its words: read as it is sent, since the page is sent again without them when something on it changes.
 let answer = {};
 const told = function () { return answer; };
+const sends = w.box().mp, send = sends.set;
+sends.set = function (id, key, value) { if (key === 'thornswoodStaffWorld' && id === ADA && value && value.said) { answer = value; } return send.apply(sends, arguments); };
 function ask(who, line) {
   answer = {};
   w.say(who, line);
-  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.said) { answer = v; } }
+  w.run(300);
 }
 const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
 const key = R().placeFor(ROOM).key;
@@ -327,6 +329,11 @@ yes('S2 every place has a tier and a name (' + all.length + ' places, without a 
 yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);
+w.box().__thornswoodDungeonEntry.refused = function () { return [{ at: w.now(), pid: 1102, who: 'Bob', place: 'Kilkreath Ruins', tier: 4, why: 'Too few.', times: 1 }]; };
+ask(ADA, '/staffworld dungeons query ' + wire(['bob', 0]));
+yes('S4b who was turned away at a door is on it, found by name', page().refused.length === 1 && page().refused[0].why === 'Too few.');
+ask(ADA, '/staffworld dungeons query ' + wire(['bleak', 0]));
+yes('S4c and by the place', page().refused.length === 0);
 ask(ADA, '/staffworld dungeons cooldown ' + wire(key));
 yes('S5 an admin starts its cooldown: it rests and its draugr are off (' + told().said + ')', told().ok && state().active === false &&
     enemies.every(function (e) { return w.row(e.id).isDisabled === true; }) && state().until > w.now());
