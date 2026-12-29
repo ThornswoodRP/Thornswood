@@ -1,6 +1,6 @@
 {
-  "about": "The look of every menu in the real game (#10372, #10373), a picture of each: a new character, Menu Look, through every step of creation, the question at the door, the Character page with its picture dragged and zoomed, the Inbox, the pages of the Esc menu, Settings at its smallest and largest sizes, a notice board, and Skyrim's own inventory, magic, map and forge for their size on the screen. Each part after the world is a task of its own, so one that fails does not stop the rest. Run it on a wide screen. Menu Look stays in its slot; the next run forgets it.",
-  "minutes": 40,
+  "about": "The look of every menu in the real game (#10372, #10373), a picture of each: a new character, Menu Look, through every step of creation, the question at the door, the Character page with its picture dragged and zoomed, the Inbox, the pages of the Esc menu, Settings at its smallest and largest sizes, a notice board, Skyrim's own inventory, magic, map and forge for their size on the screen, the staff pages for needs, roles and notice boards, Jails inside its court, and the needs bars on entering and after Change Character. Each part after the world is a task of its own, so one that fails does not stop the rest. Run it on a wide screen. Menu Look stays in its slot; the next run forgets it.",
+  "minutes": 50,
   "steps": [
     {
       "do": "page",
@@ -242,6 +242,13 @@
       "for": "world",
       "why": "in the world, no loading screen",
       "timeout": 300000
+    },
+    {
+      "do": "page",
+      "js": "(function(){var d=document.getElementById('ts-hud'),r=d&&d.getBoundingClientRect();return d&&d.innerHTML&&r.width>0&&r.height>0&&getComputedStyle(d).visibility!=='hidden'?'drawn':'';})()",
+      "why": "the needs bars are on the screen",
+      "timeout": 15000,
+      "task": 10721
     },
     {
       "do": "wait",
@@ -1273,6 +1280,536 @@
       ],
       "why": "Escape",
       "task": 6726
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10731,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10731
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10731
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10731
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10731
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('exhaustion')?'open':'';})()",
+      "why": "Staff, Rules, Needs",
+      "timeout": 15000,
+      "task": 10731
+    },
+    {
+      "do": "page",
+      "js": "(function(){var m=document.getElementById('ts-menu');if(!m||m.className.indexOf('on')<0)return '';var b=m.querySelector('button[data-pause]');return b&&/^(Pause|Unpause)$/.test(b.textContent)?'the button says '+b.textContent:'';})()",
+      "why": "the line over the page says whether needs count, with Pause or Unpause beside it; the run does not press it",
+      "timeout": 20000,
+      "task": 10731
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 10731
+    },
+    {
+      "do": "shot",
+      "name": "staff-rules-needs",
+      "task": 10731
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10730,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10730
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10730
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10730
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10730
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('roles')?'open':'';})()",
+      "why": "Staff, Server, Roles",
+      "timeout": 15000,
+      "task": 10730
+    },
+    {
+      "do": "page",
+      "js": "(function(){var m=document.getElementById('ts-menu');if(!m||m.className.indexOf('on')<0)return '';var h=[].slice.call(m.querySelectorAll('th')).map(function(x){return x.textContent.trim();});return h.filter(function(x){return x==='Council';}).length===1&&h.indexOf('Owner')<0?h.join(', '):'';})()",
+      "why": "the council is one column, and Owner has none of its own",
+      "timeout": 20000,
+      "task": 10730
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 10730
+    },
+    {
+      "do": "shot",
+      "name": "staff-roles",
+      "task": 10730
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10717,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10717
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10717
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10717
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10717
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu,j=M&&M.isOpen()?M.availableTabs().filter(function(t){return /^office-jail/.test(t.key);})[0]:null;if(!M||!M.isOpen())return '';if(j)return M.openTab(j.key)?'open':'';return 'no court';})()",
+      "why": "Jails, a tab inside its court; a character with no office there has no such tab",
+      "timeout": 15000,
+      "skip": 2,
+      "skipIf": "no court",
+      "task": 10717
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10717
+    },
+    {
+      "do": "shot",
+      "name": "court-jails",
+      "task": 10717
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10715,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10715
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10715
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;if(!M||!M.isOpen())return '';var l=M.availableTabs().filter(function(t){return t.group==='Staff'&&/board/i.test(t.label);});if(!l.length)return '';return l.length===1?l[0].label:'!more than one Boards page: '+l.map(function(t){return t.key;}).join(', ');})()",
+      "why": "Staff has one page of boards",
+      "timeout": 15000,
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('staff-boards')?'open':'';})()",
+      "why": "Staff, World, Notice Boards",
+      "timeout": 15000,
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var m=document.getElementById('ts-menu');if(!m||m.className.indexOf('on')<0)return '';var o=m.querySelector('.section-nav button[data-section][aria-expanded=\"true\"]');if(o&&o.textContent.trim()!=='World')return '!Notice Boards is under '+o.textContent;var r=[].slice.call(m.querySelectorAll('tr')).filter(function(x){return /^Whiterun/.test(x.textContent.trim());})[0],b=r&&[].slice.call(r.querySelectorAll('button')).filter(function(x){return x.textContent==='TP to It';})[0];return b&&o?'under World, with TP to It':'';})()",
+      "why": "it is under World, and a board has TP to It beside it",
+      "timeout": 20000,
+      "task": 10715
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 10715
+    },
+    {
+      "do": "shot",
+      "name": "staff-notice-boards",
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var m=document.getElementById('ts-menu');if(!m||m.className.indexOf('on')<0)return '';if(window.__tsLookBoard)return 'sent';var r=[].slice.call(m.querySelectorAll('tr')).filter(function(x){return /^Whiterun/.test(x.textContent.trim());})[0],b=r&&[].slice.call(r.querySelectorAll('button')).filter(function(x){return x.textContent==='TP to It';})[0];if(!b)return '';b.click();window.__tsLookBoard=1;return 'sent';})()",
+      "why": "TP to It on the Whiterun row, as a person presses it",
+      "timeout": 20000,
+      "task": 10715
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over",
+      "task": 10715
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 10715
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, to see where it put them",
+      "timeout": 5000,
+      "task": 10715
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "task": 10715
+    },
+    {
+      "do": "shot",
+      "name": "at-the-notice-board",
+      "task": 10715
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10721,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10721
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "standing still a moment, so the 10 s wait in place starts from rest",
+      "task": 10721
+    },
+    {
+      "do": "key",
+      "code": 37,
+      "why": "K, the Character page of the Esc menu, which has Change character",
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "the Character page is up and nobody is being made, then its Change character button is pressed as a person does",
+      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change Character';})[0];if(!b)return '';b.click();return 'pressed';})()",
+      "task": 10721
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 13000,
+      "why": "the 10 s wait in place, a line a second, and the leave at its end",
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "why": "the choice page is up again",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 60000,
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000,
+      "task": 10721
+    },
+    {
+      "do": "shot",
+      "name": "slots-after-change-character",
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "why": "the same character again",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Look'){cs[i].querySelector('.btn2').click();return '';}if(n)names.push(n.textContent);}return '!Menu Look is in no slot: '+names.join(', ');})()",
+      "task": 10721
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 180000,
+      "why": "in the world again",
+      "task": 10721
+    },
+    {
+      "do": "page",
+      "js": "(function(){var d=document.getElementById('ts-hud'),r=d&&d.getBoundingClientRect();return d&&d.innerHTML&&r.width>0&&r.height>0&&getComputedStyle(d).visibility!=='hidden'?'drawn':'';})()",
+      "why": "the needs bars are on the screen",
+      "timeout": 15000,
+      "task": 10721
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 10721
+    },
+    {
+      "do": "shot",
+      "name": "needs-bars-after-change-character",
+      "task": 10721
     },
     {
       "do": "end"
