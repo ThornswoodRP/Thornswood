@@ -81,7 +81,7 @@
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:calc(var(--size,15px) + 2px);line-height:1.45}',
     '#' + ID + ' .tier{display:flex;align-items:center;gap:12px;margin-bottom:14px}',
     '#' + ID + ' .tiers{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}',
-    '#' + ID + ' .tiers button{display:grid;gap:6px;text-align:left;letter-spacing:0;text-transform:none;min-width:120px}',
+    '#' + ID + ' .tiers button{display:grid;gap:6px;text-align:left;letter-spacing:0;text-transform:none;min-width:120px;padding-top:7px;padding-bottom:8px}',
     '#' + ID + ' .tiers button[aria-pressed=true]{border-color:var(--acc);background:var(--line)}',
     '#' + ID + ' .tier b{font-weight:normal;font-size:calc(var(--size,15px) + 6px);color:var(--acc);letter-spacing:.08em;text-transform:uppercase}',
     '#' + ID + ' .pips{display:flex;gap:6px}',

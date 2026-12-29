@@ -38,7 +38,7 @@ function cut(from, to) {
 }
 const BLOCK = cut('// ==== thornswood npc fight world ====', '// ==== end thornswood npc fight world ====');
 const RESPAWN = cut("mp.onRespawn = guard('onRespawn', ", '\n});\n');
-const SWITCH = cut('  function switchOff(place) {', '\n  }\n') + cut('  function wake(place, now) {', '\n  }\n') + cut('  function puzzlesBack(place, s) {', '\n  }\n');
+const SWITCH = cut('  function switchOff(place, bodies) {', '\n  }\n') + cut('  function wake(place, now) {', '\n  }\n') + cut('  function puzzlesBack(place, s) {', '\n  }\n');
 
 const TORCH = 0x1d4ec, SWORD = 0x12eb7, ROOM = '165a8:Skyrim.esm', WORLD = '3c:Skyrim.esm';
 function world() {

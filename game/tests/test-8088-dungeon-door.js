@@ -121,6 +121,7 @@ function world(extra) {
       const a = actors[id];
       if (a) {
         if (what === 'profileId') { return a.profileId; }
+        if (what === 'isDead') { return a.dead === true; }
         if (what === 'worldOrCellDesc') { return a.cell; }
         if (what === 'pos') { return a.pos.slice(); }
       }
@@ -442,6 +443,21 @@ if (block) {
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+  // Patrick, 27 Dec 2026 (A on q-9587-tier4-join): anybody may join a tier 4 fight that has 3 or more.
+  W.party = [103];
+  W.actors[OTHER].pos = [6030, 0, 0];
+  [ME, FRIEND, PAL].forEach(function (id) { W.actors[id].cell = CRYPT; });
+  W.actors[PAL].dead = true;
+  const before = W.calls.length, alone = [];
+  api.pressed(OTHER, 0xd7, DOOR_CRYPT);
+  api.command(['/dungeon', 'enter'], OTHER, 103, function (p, line) { alone.push(line); });
+  yes('G11 with two alive inside tier 4, somebody on their own is refused', W.calls.length === before && /you are on your own/.test(alone[0] || ''));
+  W.actors[PAL].dead = false;
+  api.pressed(OTHER, 0xd7, DOOR_CRYPT);
+  const joins = W.views(OTHER)[W.views(OTHER).length - 1].v;
+  yes('G12 with three fighting there the panel says they can join', /3 are fighting there now, so you can join them\./.test(joins.group));
+  api.command(['/dungeon', 'enter'], OTHER, 103, function () { });
+  yes('G13 and Enter lets them in', W.calls.length === before + 1 && W.calls[before].letThrough === true);
 }
 
 // ===================================================================== H. a built dungeon over a place with copies

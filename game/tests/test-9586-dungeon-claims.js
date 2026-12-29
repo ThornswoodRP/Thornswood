@@ -37,8 +37,8 @@
        party of four with an Expert Blacksmith among them.
     F  Bleakwind Basin has no door: Gro claims it at the giants' chest, all
        its chests are Gro's, its giants are gone, and it counts as the one
-       property Gro claims. Blizzard Rest: the chest alone, once cleared, and
-       the giants stay.
+       property Gro claims. Blizzard Rest's chest is refused before a clear;
+       the camps with tiers are test-9586-camp-claims.js.
     G  Fort Snowhawk is a Leader's of the Skyrim Army; Fort Greymoor is
        nobody's.
     H  A cellar inside a held inn: refused to somebody else, to its holder and
@@ -77,9 +77,12 @@ yes('T2 no room is in two rows', new Set(rooms).size === rooms.length);
 yes('T3 every trade, tier, count and hold is one the server knows', RULES.every(r => (!r.expert || ['miner', 'blacksmith', 'mage'].includes(r.expert)) &&
   (!r.clear || (r.clear.times >= 1 && (r.clear.tier === undefined || (r.clear.tier >= 1 && r.clear.tier <= 5)))) && (!r.people || r.people <= 6) &&
   ['whiterun', 'morthal', 'dawnstar', 'falkreath'].includes(r.hold)));
-const empty = RULES.filter(r => r.clear && !(r.clear.tier > 1 ? KEEP.some(k => copyOf(r, r.clear.tier).includes(k[2])) : fight(r).length)).map(r => r.name).sort();
-yes('T4 the places nobody can clear for their rule yet are the ones not built (' + empty.join(', ') + ')',
-    empty.join() === ["Hela's Folly", 'Kjenstag Ruins'].join());
+const CAMPS = require('../data/dungeon-camps.json').camps;
+yes('T3b a row is a camp with tiers by its id, each one that has a rule (' + RULES.filter(r => r.camp).map(r => r.camp).join() + ')',
+    CAMPS.filter(c => RULES.some(r => r.name === c.name)).length === 7 && CAMPS.every(c => RULES.every(r => (r.name === c.name) === (r.camp === c.id))));
+const empty = RULES.filter(r => r.clear && !(r.camp ? Object.keys(CAMPS.filter(c => c.id === r.camp)[0].wants).some(n => !r.clear.tier || Number(n) >= r.clear.tier) :
+  r.clear.tier > 1 ? KEEP.some(k => copyOf(r, r.clear.tier).includes(k[2])) : fight(r).length)).map(r => r.name).sort();
+yes('T4 every place that has to be cleared has something to clear at its tier (' + empty.join(', ') + ')', empty.length === 0);
 const PAGE = require('fs').readFileSync(require('path').join(__dirname, '../../docs/systems/property.md'), 'utf8').split('## Dungeons and camps that may be claimed')[1].split('\n## ')[0];
 yes('T5 the property page names every one (' + RULES.filter(r => !PAGE.includes(r.name)).map(r => r.name).join(', ') + ')', RULES.every(r => PAGE.includes(r.name)));
 
@@ -224,7 +227,7 @@ at(BOR, D.moons, 40);
 yes('E4 and claimed with one, by the party\'s leader (' + claim(ADA, D.moons) + ')', holder(MOONS).by === 1001 && !holder(MOONS).faction);
 
 // -------------------------------------------------------------- F. camps --
-const giants = idsOf(fight(rule('Bleakwind Basin'))), rest = idsOf(fight(rule('Blizzard Rest')));
+const giants = idsOf(fight(rule('Bleakwind Basin')));
 yes('F1 the giants\' chest offers Bleakwind Basin (' + look(GRO, '/storagelook', C.bleak).x + ')', w.row(GRO).thornswoodStorageLine.x === 'Claim Bleakwind Basin');
 yes('F2 and Gro claims it (' + chest(GRO, C.bleak) + ')', holder('camp:bleakwind-basin').by === 1007 && /^You claim Bleakwind Basin\./.test(last(GRO)));
 yes('F3 its giants are gone (' + off(giants) + ' of ' + giants.length + ')', giants.length > 0 && off(giants) === giants.length);
@@ -234,9 +237,6 @@ yes('F5 it is the one property Gro claims (' + claim(GRO, D.hearth) + ')', /^You
 holder('camp:bleakwind-basin').touched -= 10 * 24 * HOUR; opens(GRO, C.bleak);
 yes('F6 opening a chest there keeps it', holder('camp:bleakwind-basin').touched === w.now());
 yes('F7 Blizzard Rest is refused until it is cleared (' + chest(ADA, C.blizzard) + ')', /^A chest at Blizzard Rest is claimed by anybody once it has been cleared\. It has not been cleared yet\.$/.test(last(ADA)));
-slay(rest);
-yes('F8 and then the chest is claimed as storage (' + chest(ADA, C.blizzard) + ')', P().storageHolder(w.descOf(C.blizzard)).by === 1001 && !holder('camp:blizzard-rest'));
-yes('F9 the giants are not switched off, and the chest stays Ada\'s to lock', off(rest) === 0 && look(ADA, '/storagelook', C.blizzard).v === 'unlock');
 
 // -------------------------------------------------------- G. the Army's --
 yes('G1 Fort Greymoor is nobody\'s (' + claim(HAL, D.greymoor) + ')', last(HAL) === 'The Skyrim Army holds Fort Greymoor, so nobody claims it.');

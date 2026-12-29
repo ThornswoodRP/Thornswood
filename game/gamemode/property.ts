@@ -12091,6 +12091,11 @@
                                                  : 'Somebody has claimed this already.');
       return true;
     }
+    var loot = g.__thornswoodDungeonLoot;
+    if (at.ruled && loot && loot.holdsLoot && loot.holdsLoot(actorId, refrId)) {
+      toProfile(profileId, 'This chest still holds what is to be won here. Take that first, and then claim it.');
+      return true;
+    }
     var mine = stewardsStorage(at.desc) ? [] : ownStorageOf(profileId);
     if (mine.length >= STORAGE_PER_CHARACTER) {
       toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +

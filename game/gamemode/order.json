@@ -41,6 +41,7 @@
     "spoils.ts",
     "dungeon-loot.ts",
     "dungeon-entry.ts",
+    "dungeon-camps.ts",
     "dungeon-rest.ts",
     "placed-scripts.ts",
     "dungeons.ts",

@@ -23,12 +23,13 @@
   (dungeon-tiers.json). One bandit who comes back and falls again is not a
   second clear. A clear counts for a rule at that tier or a lower one. Once
   the place has been claimed the count starts again, so a claim that ends
-  leaves a place to be cleared anew.
+  leaves a place to be cleared anew. An outdoor camp with tiers (#9587,
+  dungeon-camps.ts) is cleared by the enemies of the tier it runs at.
 
   WHO CLAIMS. A rule with a number of people is a party's: its leader claims,
-  with that many of the party close by. A faction's place is held for the
-  faction, as a faction's base is (property.ts, A FACTION'S BASE). Any other
-  is the one property its holder claims of their own.
+  with that many of the party close by. One a party of a faction or its Leader
+  claims is held for the faction, as a faction's base is (property.ts, A
+  FACTION'S BASE). Any other is the one property its holder claims of their own.
 
   A PLACE IS ONE CLAIM, whatever number of rooms it has: the register keys it
   by the first of its rooms, and property.ts reads every other room and every
@@ -38,8 +39,9 @@
 
   WHILE IT IS HELD nothing fights there: what the population keeps outdoors
   there, or in a room with no tier, is switched off here with a private mark,
-  and comes back when the claim ends. The rooms with a tier are the dungeon
-  rest's (dungeon-rest.ts), which asks heldRoom.
+  and comes back when the claim ends. The rooms with a tier, and the outdoor
+  camps with tiers, are the dungeon rest's (dungeon-rest.ts), which asks
+  heldRoom.
 
   The clears are private/dungeon-claims.json, written whole at each change.
   The claims themselves are the property register's.
@@ -60,6 +62,7 @@
   function clog() { console.log.apply(console, ['[dungeon claims]'].concat([].slice.call(arguments))); }
   function property() { return g.__thornswoodProperty; }
   function loot() { return g.__thornswoodDungeonLoot; }
+  function camps() { return g.__thornswoodDungeonCamps; }
 
   // ----------------------------------------------------------- the rules --
   const PLACES = (function () {
@@ -75,8 +78,13 @@
   const BY_ROOM = Object.create(null);
   PLACES.forEach(function (p) { p.rooms.concat(p.key).forEach(function (r) { BY_ROOM[lower(r)] = p; }); });
 
+  /* The place that is this outdoor camp with tiers, by the room the dungeon blocks know the camp by, or null. */
+  function placeOfCamp(room) {
+    const id = camps() ? camps().idOf(room) : '';
+    return id && PLACES.find(function (p) { return p.rule.camp === id; }) || null;
+  }
   /* The place this room, or this claim, is of, or null. */
-  function placeOf(room) { return BY_ROOM[lower(room)] || null; }
+  function placeOf(room) { return BY_ROOM[lower(room)] || placeOfCamp(room); }
   /* The one building a claim on this room is kept under: the place's, or the room itself. */
   function wholeOf(building) { const p = placeOf(building); return p ? p.key : building; }
   function isCamp(building) { const p = placeOf(building); return !!p && !p.rooms.length; }
@@ -136,15 +144,24 @@
         groups.push({ place: place, tier: Number(tier), rows: keep.filter(function (r) { return cells.indexOf(lower(r[2])) >= 0; }) });
       });
     });
-    groups.forEach(function (group) { group.rows.forEach(function (r) { byRef[lower(r[0])] = group; }); });
+    groups.forEach(function (group) {
+      if (group.place.rule.camp) { return; }
+      group.rows.forEach(function (r) { byRef[lower(r[0])] = group; });
+    });
+  }
+  /* What this one falls with: its camp's enemies at the tier the camp runs at, or its group of the place. */
+  function groupOf(actorId, ref) {
+    const camp = camps().roomOfActor(actorId), place = camp ? placeOfCamp(camp) : null;
+    if (!camp) { return byRef[ref]; }
+    return place && { place: place, tier: camps().tier(camp), rows: camps().fighters(camp).map(function (f) { return [f.ref]; }) };
   }
   /* Something of a room nobody has gone into yet: the server has not stood it up, so it has not fallen. */
   function read(id, key) { try { return mp.get(id, key); } catch (e) { return false; } }
-  /* A death. The last of a place's to fall is a clear. */
+  /* A death, or one that ran from its fight for good. The last of a place's to fall is a clear. */
   function onDeath(actorId) {
     if (!ok) { return; }
     if (!groups) { buildGroups(); }
-    const ref = lower(mp.getDescFromId(actorId)), group = byRef[ref];
+    const ref = lower(mp.getDescFromId(actorId)), group = groupOf(actorId, ref);
     if (!group || !group.place.rule.clear || held(group.place)) { return; }
     const mine = state[group.place.slug] || (state[group.place.slug] = { times: 0, open: 0, down: {} });
     const down = mine.down[group.tier] || (mine.down[group.tier] = []);
@@ -173,7 +190,7 @@
     const whose = rule.factions === 'any' ? ' of one faction' : rule.factions ? ' of ' + rule.factions.map(theFaction).join(' or ') : '';
     if (rule.leader) { return 'a Leader' + whose; }
     if (rule.people) { return 'the leader of a party of ' + rule.people + ' or more' + whose + (expert ? ', one of them ' + expert + ',' : ''); }
-    return expert || 'anybody';
+    return expert || (whose ? 'anybody' + whose : 'anybody');
   }
   function times(n) { return n === 1 ? 'once' : n + ' times'; }
   function wait(ms) {
@@ -197,7 +214,9 @@
   function doorLine(room) {
     const place = placeOf(room);
     if (!place) { return ''; }
-    return whyNot(place) || place.name + ' may be claimed now by ' + who(place).replace(/,$/, '') + ', with the lock key at its door.';
+    const chest = place.rule.chest ? 'A chest at ' + place.name : place.name;
+    return whyNot(place) || chest + ' may be claimed now by ' + who(place).replace(/,$/, '') + ', with the lock key at ' +
+      (place.rule.chest ? 'the chest.' : place.rooms.length ? 'its door.' : 'a chest there.');
   }
 
   // ------------------------------------------------------------ the claim --
@@ -253,7 +272,7 @@
       return refuse(place.name + ' is claimed by ' + who(place).replace(/,$/, '') + '. ' +
         (need > 1 ? 'None of you here is one.' : 'You are not one.'));
     }
-    return { why: '', faction: faction };
+    return { why: '', faction: need > 1 || rule.leader ? faction : '' };
   }
 
   // ------------------------------------------------------- while it is held --
@@ -295,6 +314,10 @@
     if (place.rule.chest) { return; }
     quiet(place);
     g.__thornswoodDungeonRest.held(place.key);
+    if (!place.rule.camp) { return; }
+    const camp = camps().roomNamed(place.rule.camp);
+    g.__thornswoodDungeonRest.held(camp);
+    camps().unlock(camp);
   }
   /* The claim on this building ended (the property block's claimEnded). */
   function ended(building) {

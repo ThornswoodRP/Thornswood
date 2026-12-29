@@ -110,6 +110,9 @@
     mp.set(id, GONE, true);
     mp.set(id, 'isDisabled', true);
     mp.set(id, 'isDead', true);
+    // The last of a place with a claim rule may have run: it is cleared all the same (#9586).
+    var claims = g.__thornswoodDungeonClaims;
+    if (claims) { claims.onDeath(id); }
   }
   function isGone(id) { return mp.get(id, GONE) === true; }
   // Called as an NPC comes back to life, before anything else of it.

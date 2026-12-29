@@ -144,10 +144,12 @@ is, and a claim that is refused says what is missing.
 | Robber's Gorge | anybody | one clear |
 | Talking Stone Camp | anybody, at a chest there | one clear |
 | Kjenstag Ruins, Blizzard Rest | anybody, a chest there and not the place | one clear |
+| Riverside Bandit Camp | one of the Bandits | one clear |
 | Halted Stream Camp | a party of 3 Bandits | one clear |
 | Silent Moons Camp | a party of 4 with an Expert Blacksmith | one clear |
 | Fort Fellhammer | a party of 5 | one clear |
 | Wreck of the Brinehammer | a party of 2 | five clears |
+| Falkreath Watchtower | a party of 2 | one clear at tier 3 |
 | Hela's Folly | anybody | one clear at tier 4 |
 | Bloodlet Throne | anybody | five clears at tier 4, then 24 hours |
 | Cracked Tusk Keep | anybody | three clears at tier 4, then 24 hours |
@@ -164,22 +166,28 @@ Fort Greymoor is the Skyrim Army's, so nobody claims it.
 
 - **A clear** is everything that fights there killed since the last one, with
   none of it up again: at the lowest tier the place's own rooms and its yard,
-  at a higher tier that tier's rooms. One bandit who comes back and falls
-  again is not a second clear. A clear at a higher tier counts too.
+  at a higher tier that tier's rooms. An outdoor camp with tiers
+  (docs/systems/dungeon-loot.md) is cleared by the enemies of the tier it runs
+  at. One bandit who comes back and falls again is not a second clear, and one
+  who runs from the fight for good counts as beaten. A clear at a higher tier
+  counts too.
 - **A party's place** is claimed by the party's leader, with that many of the
-  party within a few steps. A faction's is held for the faction, as its base
-  is. Any other is the one property its holder claims of their own.
+  party within a few steps. What a party of a faction or its Leader claims is
+  held for the faction, as its base is. Any other is the one property its
+  holder claims of their own.
 - **It is one claim**, whatever number of rooms and doors it has, and the
   storage in its rooms and on its ground goes with it.
 - **While it is held** nothing fights there and its doors open like a house's.
   When the claim ends it waits for its turn among the active dungeons
   (docs/systems/dungeon-loot.md), its enemies come back with that, and it has
-  to be cleared again before the next claim. A camp's come back at once.
+  to be cleared again before the next claim. The giants of Bleakwind Basin,
+  which has no tier, come back at once.
+- **Whoever clears a place and claims it** keeps its loot until they leave it,
+  as after any clear.
 - **A camp outdoors** has no door, so it has no deed and no lock. Opening a
   chest there is what keeps it.
-
-Hela's Folly has no tier 4 yet and Kjenstag Ruins has none of its dead, so
-nobody can claim either until they are built.
+- **Where only the chest is claimed** the camp goes on around it. The chest is
+  claimed once its loot is out of it, and pays nobody while it is somebody's.
 
 ## City entrances, palaces and jails
 
