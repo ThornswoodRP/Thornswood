@@ -123,7 +123,7 @@ function restoreSite() {
 }
 async function startSite() {
   const srv = spawn(process.execPath, ['server.js'], { cwd: SITE, stdio: ['ignore', 'pipe', 'pipe'],
-    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_CHAT_DIR: path.join(scratch, 'no-chat') }) });
+    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_CHAT_DIR: path.join(scratch, 'no-chat') }) });
   const gone = new Promise((ok) => srv.once('close', ok));
   try { return await siteFiles.saying(srv, (out) => /\[thornswood-docs\] (ready|NOT READY): /.test(out), 'ready'); }
   finally { srv.kill(); await gone; }
