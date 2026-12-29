@@ -29,6 +29,9 @@ sealed class FakeGitHub : HttpMessageHandler
     /// for the pass's own read and for any read when QueueRefs is not set.</summary>
     public List<string>? QueueHeads { get; set; }
     public int QueueReads;
+    /// <summary>Asked first at every read of the queue; null leaves the
+    /// answer to the rest.</summary>
+    public Func<HttpResponseMessage?>? AtQueueRead { get; set; }
     bool atPassStart;
     /// <summary>Workflow runs and their approvals (#5181), by run id.</summary>
     public readonly Dictionary<long, JsonObject> Runs = new();
@@ -260,6 +263,7 @@ sealed class FakeGitHub : HttpMessageHandler
                 // a Deployment names is held. A content build's read after its
                 // build is QueueRefs', or QueueHeads' when that is not set.
                 Interlocked.Increment(ref QueueReads);
+                if (AtQueueRead?.Invoke() is { } first) return first;
                 if (!atPassStart && QueueRefs != null) return QueueRefs();
                 var heads = QueueHeads ?? (atPassStart ? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var c) ? c : "")
                     .Where(c => c != "").Distinct().ToList() : null);
@@ -386,9 +390,12 @@ sealed class FakeGate : IGate
 {
     public readonly List<string> Asked = new();
     public readonly Dictionary<string, GateRun> Answers = new();
+    /// <summary>What a test looks at while the verb runs.</summary>
+    public Action? During;
     public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
     {
         Asked.Add(line);
+        During?.Invoke();
         var a = Answers.TryGetValue(line, out var got) ? got : new GateRun(0, []);
         foreach (var l in a.Lines) log("  gate: " + l);
         return Task.FromResult(a);

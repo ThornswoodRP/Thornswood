@@ -1076,8 +1076,11 @@ async function pass(opts) {
     heardAt = relay.heard.length;
     try {
       log('the bot takes the office its role gives, ' + JAIL.role);
+      // Taking it is shown on the Office page and not said (#10757). Asked for
+      // again, the server answers that this character holds it already.
       relay.say('/office hold guard ' + JAIL.hold);
-      const held = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('This character holds ' + JAIL.role + ' now') === 0),
+      relay.say('/office hold guard ' + JAIL.hold);
+      const held = await relay.until(() => relay.said(heardAt).find((t) => t === 'This character holds ' + JAIL.role + ' already.'),
         stepMs, 'an answer to /office hold over the relay');
       await through(first, me.idx, JAIL.outside, JAIL.barracks, 'the barracks\' outside door');
       const downAt = first.inbox.length;

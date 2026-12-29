@@ -2654,24 +2654,18 @@
       */
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
-        var hid = false;
         var firstAction = String(parts[2] || '').toLowerCase();
         try {
-          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
-          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+          if (FSH && firstAction === 'hide' && FSH.hide) FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) FSH.show(actorId);
         }
-        catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
+        catch (eHide) { clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
-        var pushed = false;
-        try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
-        catch (e) { pushed = false; }
-        toProfile(profileId, pushed
-          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
-          : 'Closed. Press Escape to open it again.');
+        try { if (chargen && chargen.remindLater) { chargen.remindLater(actorId); } }
+        catch (e) { clog('could not put creation off:', e); }
         return true;
       }
       /*
@@ -3010,7 +3004,6 @@
 
     if (spellPicked) {
       grantSpell(actorId, spellPicked, true);
-      toProfile(profileId, 'You learn ' + spellPicked + '.');
       // The hours a spell is worth in its school can be the ones that reach
       // a threshold, and a rank reached is something a person is told.
       var climbed = raiseLines(actorId, r);
@@ -3028,10 +3021,6 @@
       } catch (eStaff) {
         clog('could not put staff spell', staffPicked.desc, 'on', actorId.toString(16), eStaff);
       }
-      var left = P.staffPoints(st);
-      toProfile(profileId, 'You unlock ' + staffPicked.name + ' for staves, and you can bind it into a staff ' +
-                'at a staff enchanter now. ' + (left ? left + ' staff spell point' + (left === 1 ? '' : 's') + ' left.'
-                                                      : 'No staff spell points left; more come with every Bladebinder rank.'));
     }
 
     // The home is the one pick that ends creation. Class and profession may

@@ -161,7 +161,7 @@ say(FAENDAL, '/take 3');
 w.leave(FAENDAL);
 w.run(2000);
 say(BRINA, '/office hold steward dawnstar');
-yes('D2 Brina takes the office of Steward at Dawnstar (' + last(BRINA) + ')', /holds Steward of /.test(last(BRINA)));
+yes('D2 Brina takes the office of Steward at Dawnstar', P().isStewardOf(1002, 'dawnstar'));
 heardAt = w.heard(LYDIA).length;
 say(BRINA, '/haul done falkreath 3');
 yes('D2 she confirms Faendal\'s haul while he is away: his 23 is held on the ledger (' + last(BRINA) + ')',

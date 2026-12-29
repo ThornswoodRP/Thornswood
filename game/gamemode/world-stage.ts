@@ -604,7 +604,6 @@
       r = catalogueChange(action, revision, id, values);
       if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
       log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
-      toProfile(profileId, 'Stage catalogue saved.');
       redrawStaff();
       return true;
     }
@@ -620,8 +619,6 @@
                  'from ' + from + ' to ' + want + (force ? ', force: ' + force : '') +
                  (replaced ? ', in place of the proposal to ' + replaced : ''),
                  0, { stage: want, from: from, force: force });
-      toProfile(profileId, 'You propose moving the world to ' + (row.name || want) + '. It moves only when staff ' +
-                'confirm it on this page. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -642,8 +639,6 @@
         if (!r.ok) { toProfile(profileId, r.why); return true; }
         log.record('worlddrop', pid, name, 0, tname, proposer(r) + '; the world stays at ' + from,
                    0, { stage: p.id, from: from, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal to move the world to ' + tname +
-                  '. The world stays where it is. It is in the staff log.');
         redrawStaff();
         return true;
       }
@@ -659,10 +654,7 @@
                  (put ? (put.ok ? '; its notice is up in ' + put.holds.join(', ') : '; its notice was refused: ' + put.why) : ''),
                  0, { stage: p.id, from: from, force: tforce, proposedBy: r.proposedBy,
                       notice: put ? (put.ok ? put.holds.slice() : false) : null });
-      toProfile(profileId, 'The world moves to ' + tname + '. It is in the staff log.' +
-                (put ? (put.ok ? ' Its notice is up on the board in ' + put.holds.length +
-                                 (put.holds.length === 1 ? ' hold.' : ' holds.')
-                               : ' Its notice did not go up: ' + put.why) : ''));
+      if (put && !put.ok) { toProfile(profileId, 'The notice of ' + tname + ' did not go up: ' + put.why); }
       redrawStaff();
       return true;
     }

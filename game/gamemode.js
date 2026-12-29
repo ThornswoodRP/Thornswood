@@ -45667,7 +45667,6 @@ log('gamemode loaded:',
       r = catalogueChange(action, revision, id, values);
       if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
       log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
-      toProfile(profileId, 'Stage catalogue saved.');
       redrawStaff();
       return true;
     }
@@ -45683,8 +45682,6 @@ log('gamemode loaded:',
                  'from ' + from + ' to ' + want + (force ? ', force: ' + force : '') +
                  (replaced ? ', in place of the proposal to ' + replaced : ''),
                  0, { stage: want, from: from, force: force });
-      toProfile(profileId, 'You propose moving the world to ' + (row.name || want) + '. It moves only when staff ' +
-                'confirm it on this page. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -45705,8 +45702,6 @@ log('gamemode loaded:',
         if (!r.ok) { toProfile(profileId, r.why); return true; }
         log.record('worlddrop', pid, name, 0, tname, proposer(r) + '; the world stays at ' + from,
                    0, { stage: p.id, from: from, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal to move the world to ' + tname +
-                  '. The world stays where it is. It is in the staff log.');
         redrawStaff();
         return true;
       }
@@ -45722,10 +45717,7 @@ log('gamemode loaded:',
                  (put ? (put.ok ? '; its notice is up in ' + put.holds.join(', ') : '; its notice was refused: ' + put.why) : ''),
                  0, { stage: p.id, from: from, force: tforce, proposedBy: r.proposedBy,
                       notice: put ? (put.ok ? put.holds.slice() : false) : null });
-      toProfile(profileId, 'The world moves to ' + tname + '. It is in the staff log.' +
-                (put ? (put.ok ? ' Its notice is up on the board in ' + put.holds.length +
-                                 (put.holds.length === 1 ? ' hold.' : ' holds.')
-                               : ' Its notice did not go up: ' + put.why) : ''));
+      if (put && !put.ok) { toProfile(profileId, 'The notice of ' + tname + ' did not go up: ' + put.why); }
       redrawStaff();
       return true;
     }
@@ -48986,10 +48978,6 @@ module.exports = {
       log.record('companypropose', pid, name, 0, 'the company\'s terms',
                  said(r.pending.changes) + (r.replaced ? ', in place of ' + (r.replacedBy || 'an earlier') + '\'s proposal' : ''),
                  0, { changes: r.pending.changes });
-      toProfile(profileId, 'You propose new terms for the company: ' + said(r.pending.changes) + '. They change only ' +
-                'when staff confirm them on this page. ' + r.pending.openHaulsKeepTerms +
-                (r.pending.openHaulsKeepTerms === 1 ? ' open haul keeps' : ' open hauls keep') +
-                ' the terms it was posted under. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -49007,14 +48995,11 @@ module.exports = {
       if (verb === 'drop') {
         log.record('companydrop', pid, name, 0, 'the company\'s terms', from + ': ' + said(p.changes),
                    0, { changes: p.changes, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal. The company\'s terms stay as they are. It is in the staff log.');
         redrawStaff();
         return true;
       }
       log.record('companyconfirm', pid, name, 0, 'the company\'s terms', from + ': ' + said(r.changes),
                  0, { changes: r.changes, proposedBy: r.proposedBy });
-      toProfile(profileId, 'The company\'s terms change: ' + said(r.changes) + '. Hauls already posted keep the ' +
-                'terms they were posted under. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -56593,7 +56578,6 @@ module.exports = {
     plog(staff ? 'staff moved board: ' + String(reason).slice(0, 200) : 'a steward put', hold + '\'s board where they stood, at',
          cell, pos[0] + ',' + pos[1] + ',' + pos[2], 'facing', boards[hold].facing);
     standBoard(hold, actorId);
-    toProfile(profileId, hold + '\'s board is here now.');
     return true;
   }
 
@@ -57618,7 +57602,7 @@ module.exports = {
         toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
       }
       var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days, { pid: profileId, name: personName(actorId) });
-      toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
+      if (!result.ok) { toProfile(profileId, result.why); } refreshPanel(actorId); return true;
     }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
         (kind === 'notice' && reward !== 0) || typeof title !== 'string' || typeof body !== 'string') {
@@ -57844,7 +57828,7 @@ module.exports = {
       var oldFees = Object.assign({}, boardFees[feeHold]);
       BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[feeHold][type] = Number(amounts[i]); });
       if (!save(true)) { boardFees[feeHold] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
-      toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
+      refreshPanel(actorId); return true;
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
     if (arg === 'reopen') { return reopenBounty(standing, parts, actorId, profileId, toProfile); }
@@ -58152,7 +58136,6 @@ module.exports = {
     n.taken = 0; n.takenName = null;
     if (save() === false) { Object.assign(n, had); toProfile(profileId, 'Could not save that. The bounty is still taken.'); return true; }
     plog('law:', personName(actorId), 'put a bounty in', hold, 'back up:', n.title, 'that', had.takenName, 'had');
-    toProfile(profileId, 'The bounty is back up: ' + n.title + '.');
     if (Number(had.taken) !== Number(profileId) && onlineActorOf(Number(had.taken))) {
       toProfile(had.taken, 'The bounty you took in ' + boardPlace(hold) + ' is back on the board: ' + n.title + '.');
     }
@@ -58222,7 +58205,6 @@ module.exports = {
     }
     if(save()===false){Object.assign(n,previous);toProfile(profileId,'Could not safely put that job back.');return true;}
     plog(profileId, 'gave a job back in', hold);
-    toProfile(profileId, 'You put it back on the board.');
     refreshPanel(actorId);
     return true;
   }
@@ -59995,8 +59977,6 @@ module.exports = {
     officeRedraw(actorId, had ? had.pid : 0);
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-    toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
-              officeDoes(office, hold));
     return true;
   }
 
@@ -60054,7 +60034,6 @@ module.exports = {
       var had = holdHere(office, hold, pid, who);
       plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
            role + ', a role their account holds' + (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-      toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
       told();
       done(true);
@@ -75983,6 +75962,17 @@ function costOf(price, n) {
   return c <= MAX_COUNT ? { goods: { base: price.goods.base, count: c, name: price.goods.name } } : null;
 }
 
+/*
+  A price as a short key, the way a buy line carries the price the buyer was
+  shown (#10652): g and the gold for a gold price, or the goods' form in hex,
+  x and the count for a goods price. A sale is made only at that price, so a
+  price changed between the look and the press is refused, never charged.
+*/
+function priceKey(price) {
+  if (price.gold) { return 'g' + price.gold; }
+  return (price.goods.base >>> 0).toString(16) + 'x' + price.goods.count;
+}
+
 function priceWords(price) {
   if (price.gold) { return price.gold + ' gold'; }
   return price.goods.count + ' ' + price.goods.name;
@@ -76209,12 +76199,19 @@ function takeBack(state, id, who, n, count) {
   return { piece: off.piece, line: off.line };
 }
 
-/* A sale off the stall: the piece and what it costs. The block checks the keeper is there before it asks. */
-function sell(state, id, n, count) {
+/*
+  A sale off the stall: the piece and what it costs. The block checks the
+  keeper is there before it asks. seen is the price key the buyer was shown
+  (priceKey above); a line whose price is not that any more is not sold.
+*/
+function sell(state, id, n, count, seen) {
   var r = rec(state, id);
   if (!r || !r.keeper) { throw new Error('Nobody keeps this stall.'); }
   var at = lineOf(r, n);
   if (at < 0) { throw new Error('That is not on the stall any more.'); }
+  if (priceKey(r.lines[at].price) !== String(seen)) {
+    throw new Error('The price is ' + priceWords(r.lines[at].price) + ' now. Check it before you buy.');
+  }
   var cost = costOf(r.lines[at].price, count);
   if (!cost) { throw new Error('That is more than can be paid at once.'); }
   var off = takeOff(state, id, n, count);
@@ -76358,7 +76355,7 @@ function countsOf(state) {
     /stall lay <base> <mark> <count> goods <base> <n>   at n of those a piece
     /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
-    /stall buy <line> <count>                   Buy
+    /stall buy <line> <count> <price key>       Buy, at the price shown
     /stall find <words ...>                     what a goods price can name
     /stall letgo                                Let the stall go
     /stall end                                  a steward or staff: End this claim
@@ -76406,7 +76403,13 @@ function parse(parts) {
   }
   if (verb === 'back' || verb === 'buy') {
     var b = { verb: verb, line: n(p[2]), count: n(p[3]) };
-    return whole(b.line) && whole(b.count) ? b : { why: 'Say how many.' };
+    if (!whole(b.line) || !whole(b.count)) { return { why: 'Say how many.' }; }
+    if (verb === 'buy') {
+      // The price the buyer was shown, as its key (#10652).
+      b.seen = String(p[4] || '').toLowerCase();
+      if (!/^(?:g[0-9]{1,10}|[0-9a-f]{1,8}x[0-9]{1,10})$/.test(b.seen)) { return { why: 'That cannot be read.' }; }
+    }
+    return b;
   }
   if (verb === 'find') {
     var words = p.slice(2).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -76437,7 +76440,7 @@ function stallView(input) {
   if (r && keeper) {
     v.lines = r.lines.map(function (l) {
       return { n: l.n, what: input.itemName(Object.assign({ count: l.count }, l.entry)), count: l.count,
-               price: copy(l.price), words: priceWords(l.price), carried: l.price.goods && input.countOf ? input.countOf(l.price.goods.base) : undefined };
+               price: copy(l.price), key: priceKey(l.price), words: priceWords(l.price), carried: l.price.goods && input.countOf ? input.countOf(l.price.goods.base) : undefined };
     });
   }
   if (mineToo) {
@@ -76459,7 +76462,7 @@ function stallView(input) {
 module.exports = {
   GOLD_BASE: GOLD_BASE, MAX_LINES: MAX_LINES, LAPSE_DAYS: LAPSE_DAYS, MAX_GOLD: MAX_GOLD, MAX_GOODS: MAX_GOODS,
   HOLDS: HOLDS, isCoin: isCoin, same: same,
-  checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
+  checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords, priceKey: priceKey,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
   takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
@@ -77268,7 +77271,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function buy(w, actorId) {
     var id = sessions[actorId].id, me = partyOf(actorId);
     if (BOOK.keeps(state, id, me)) { throw new Error('It is your own stall.'); }
-    var probe = BOOK.sell(copy(state), id, w.line, w.count);
+    var probe = BOOK.sell(copy(state), id, w.line, w.count, w.seen);
     var base = probe.cost.gold ? BOOK.GOLD_BASE : probe.cost.goods.base;
     var owed = probe.cost.gold || probe.cost.goods.count;
     var short = probe.cost.gold ? 'You do not carry ' + owed + ' gold.' : 'You do not carry ' + owed + ' ' + probe.cost.goods.name + '.';
@@ -77277,7 +77280,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var courts = g.__thornswoodCourts, tax = courts && probe.cost.gold ? Math.floor(owed * courts.rate(stalls[id].hold, 'stalls') / 100) : 0;
     var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.') +
       (tax ? ' The hold takes ' + tax + ' gold of tax.' : '');
-    var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count); },
+    var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count, w.seen); },
                         function (off) { return buyCut(base, owed, off.piece, short); },
                         'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote, buyer: me, tax: tax });
     if (b.why) { throw new Error(b.why); }
@@ -80980,24 +80983,18 @@ return module.exports;
       */
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
-        var hid = false;
         var firstAction = String(parts[2] || '').toLowerCase();
         try {
-          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
-          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+          if (FSH && firstAction === 'hide' && FSH.hide) FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) FSH.show(actorId);
         }
-        catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
+        catch (eHide) { clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
-        var pushed = false;
-        try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
-        catch (e) { pushed = false; }
-        toProfile(profileId, pushed
-          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
-          : 'Closed. Press Escape to open it again.');
+        try { if (chargen && chargen.remindLater) { chargen.remindLater(actorId); } }
+        catch (e) { clog('could not put creation off:', e); }
         return true;
       }
       /*
@@ -81336,7 +81333,6 @@ return module.exports;
 
     if (spellPicked) {
       grantSpell(actorId, spellPicked, true);
-      toProfile(profileId, 'You learn ' + spellPicked + '.');
       // The hours a spell is worth in its school can be the ones that reach
       // a threshold, and a rank reached is something a person is told.
       var climbed = raiseLines(actorId, r);
@@ -81354,10 +81350,6 @@ return module.exports;
       } catch (eStaff) {
         clog('could not put staff spell', staffPicked.desc, 'on', actorId.toString(16), eStaff);
       }
-      var left = P.staffPoints(st);
-      toProfile(profileId, 'You unlock ' + staffPicked.name + ' for staves, and you can bind it into a staff ' +
-                'at a staff enchanter now. ' + (left ? left + ' staff spell point' + (left === 1 ? '' : 's') + ' left.'
-                                                      : 'No staff spell points left; more come with every Bladebinder rank.'));
     }
 
     // The home is the one pick that ends creation. Class and profession may
@@ -92527,7 +92519,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var partyAnswer = !partyValid ? 'That party request is invalid. Review the party and press again.'
         : !partyApi ? 'Party actions are not available right now.'
         : partyApi.confirmPartyAction(partyApi.profileOf(actorId), partyMatch[1], partyMatch[2], partyMatch[3], partyTarget);
-      toProfile(profileId, partyAnswer || (partyMatch[1] === 'kick' ? 'They left the party.' : 'The party is ended.'));
+      if (partyAnswer) { toProfile(profileId, partyAnswer); }
       if (partyApi) partyApi.push(actorId, true);
       return;
     }
@@ -92537,7 +92529,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var questApi=g.__thornswoodQuests;
       if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
         var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
-        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+        if(!left.ok)toProfile(profileId,'That work could not be handed back.');
       }
       if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===5&&/^\d+$/.test(parts[3])){
         g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2],parts[4]],actorId,profileId,toProfile);
@@ -93027,7 +93019,6 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
-          toProfile(profileId, 'You turned ' + o.fromName + ' down.');
           // A book's owner asked by name, so the book's answers say it (#7476).
           if (themActor) {
             say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
@@ -93070,7 +93061,6 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         } else if (o.kind === 'party') {
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
-          toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
           say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
@@ -93148,14 +93138,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         return true;
       }
       if (word === '/party' && rest === 'leave') {
-        if (soc.leaveParty(mine)) { toProfile(profileId, 'You left the party.'); }
-        else { toProfile(profileId, 'You are not in a party.'); }
+        if (!soc.leaveParty(mine)) { toProfile(profileId, 'You are not in a party.'); }
         soc.push(actorId);
         return true;
       }
       if (word === '/party' && rest === 'disband') {
         var ended = soc.disbandParty(mine);
-        toProfile(profileId, ended || 'The party is ended.');
+        if (ended) { toProfile(profileId, ended); }
         soc.push(actorId);
         return true;
       }
@@ -93165,7 +93154,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         var member = soc.partyMember(actorId, whom);
         if (!member.pid) { toProfile(profileId, member.why); return true; }
         var did = handing ? soc.leadParty(mine, member.pid) : soc.kickParty(mine, member.pid);
-        toProfile(profileId, did || (handing ? 'They lead the party now.' : 'They left the party.'));
+        if (did) { toProfile(profileId, did); }
         soc.push(actorId);
         return true;
       }
@@ -93198,9 +93187,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/mute' && rest.indexOf('text ') === 0) {
         var textWho = soc.resolveKnown(actorId, rest.slice(5).trim());
         if (!textWho.pid) { toProfile(profileId, textWho.why); return true; }
-        var textOn = soc.toggleText(actorId, textWho.pid, textWho.name);
-        toProfile(profileId, textOn ? ('You will not read ' + textWho.name + '.')
-                                    : ('You will read ' + textWho.name + ' again.'));
+        soc.toggleText(actorId, textWho.pid, textWho.name);
         soc.push(actorId);
         return true;
       }
@@ -93216,17 +93203,14 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         return true;
       }
       if (word === '/hidename' && rest === 'all') {
-        var allOn = soc.toggleNamesAll(actorId);
-        toProfile(profileId, allOn ? 'Every name above a head is hidden.' : 'Names above heads are shown again.');
+        soc.toggleNamesAll(actorId);
         soc.push(actorId);
         return true;
       }
       if (word === '/hidename') {
         var nameWho = soc.resolveKnown(actorId, rest);
         if (!nameWho.pid) { toProfile(profileId, nameWho.why); return true; }
-        var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
-        toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
-                                    : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.toggleName(actorId, nameWho.pid, nameWho.name);
         soc.push(actorId);
         return true;
       }
@@ -93239,12 +93223,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
         if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
-        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
-        toProfile(profileId, capM[1] === 'share'
-          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
-                   : 'Your voice no longer shows as words.')
-          : (capOn ? 'You see other people\'s voices as words above their heads.'
-                   : 'You no longer see other people\'s voices as words.'));
+        soc.setCaptions(actorId, capM[1], capM[2] === 'on');
         soc.push(actorId);
         return true;
       }
@@ -93265,20 +93244,18 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
           var blockPid = Number(blockCommand[2]);
           var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
             soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
-          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
-            'Could not change the block.');
+          if (!blockResult) { toProfile(profileId, 'Could not change the block.'); }
           soc.push(actorId); return true;
         }
         // Mute all strangers on Online in the Esc menu: the state its button names.
         var strangers = /^strangers (on|off)$/.exec(rest);
         if (strangers) {
-          toProfile(profileId, soc.setStrangersOff(actorId, strangers[1] === 'on') ? 'Strangers muted.' : 'Strangers unmuted.');
+          soc.setStrangersOff(actorId, strangers[1] === 'on');
           soc.push(actorId); return true;
         }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
-        var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
-        toProfile(profileId, on ? ('You muted ' + muteWho.name + '.') : ('You unmuted ' + muteWho.name + '.'));
+        soc.toggleMute(actorId, muteWho.pid, muteWho.name);
         soc.push(actorId);
         return true;
       }
@@ -93290,10 +93267,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         var gonePid = Number(rest.slice(7));
         var sfp = soc.stateOf(actorId);
         if (!sfp.friends[gonePid]) { toProfile(profileId, 'They are not on your friends list.'); return true; }
-        var goneActor = soc.actorForProfile(gonePid);
-        var goneName = goneActor ? soc.nameOfPerson(goneActor) : String(sfp.friends[gonePid].name || 'That friend');
         soc.dropFriend(actorId, gonePid);
-        toProfile(profileId, goneName + ' is no longer on your list.');
         soc.push(actorId);
         return true;
       }
@@ -93312,7 +93286,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
             break;
           }
         }
-        toProfile(profileId, dropped ? (dropped + ' is no longer on your list.') : 'Nobody on your list by that name.');
+        if (!dropped) { toProfile(profileId, 'Nobody on your list by that name.'); }
         soc.push(actorId);
         return true;
       }
@@ -93394,7 +93368,6 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       // or the ask would take them off the list and give them away.
       if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
         soc.dropFriend(actorId, theirPid);
-        toProfile(profileId, theirName + ' is no longer on your list.');
         soc.push(actorId);
         return true;
       }
@@ -110346,7 +110319,8 @@ module.exports = {
     on another character is still the friend the list names. You always know
     your own. Everybody else is Stranger, in every place this gamemode tells
     one person another's name: the look prompt, the P panel, the party list
-    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    and its map markers, an offer, a trade, a contract (knowsProfile,
+    below, #10653), and the chat (knownOf, below,
     goes to the voice service). A friend request is the one offer that says the
     asker's real name (offer, below), because it is them introducing
     themselves. The name over a head is the engine's: knownTick hands it
@@ -110373,6 +110347,19 @@ module.exports = {
   function sees(s, pid) {
     var disguise = g.__thornswoodDisguise;
     return !!s.friends[pid] && !(disguise && disguise.worn(pid));
+  }
+
+  /*
+    knowsName for a person kept only by profile, who may be offline: a
+    contract's other signer (#10653). Themselves, or a friend not in a
+    disguise.
+  */
+  function knowsProfile(viewerActor, pid) {
+    var want = Number(pid) || 0;
+    if (!viewerActor || !want) { return false; }
+    if (profileOf(viewerActor) === want) { return true; }
+    var s = read(viewerActor);
+    return !!(s && sees(s, want));
   }
 
   function nameSeenBy(viewerActor, otherActor) {
@@ -112450,7 +112437,7 @@ module.exports = {
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
-    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    STRANGER: STRANGER, knowsName: knowsName, knowsProfile: knowsProfile, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
@@ -112908,6 +112895,30 @@ module.exports = {
     return t.slice(at + 2).replace(/\\n/g, '\n').trim();
   }
 
+  /*
+    The name one signer is shown for the other. A contract keeps both real
+    names, for the log, staff and the two signers once they are friends; to
+    a stranger the other is Stranger, as on a trade or an apprenticeship
+    (#7476), so writing somebody a contract never tells you who they are
+    (#10653). Staff see real names, as on their tools. A person who is not
+    online is sent nothing, so they are a stranger here.
+  */
+  function knows(viewerPid, otherPid) {
+    var me = Number(viewerPid) || 0;
+    if (!me) { return false; }
+    // A deleted character's side reads "somebody" (releaseDeleted) for everybody.
+    if (me === Number(otherPid) || !Number(otherPid) || isStaff(me)) { return true; }
+    var soc = social();
+    var actor = soc && soc.actorForProfile ? soc.actorForProfile(me) : 0;
+    return !!(actor && soc.knowsProfile && soc.knowsProfile(actor, Number(otherPid)));
+  }
+  function nameFor(viewerPid, otherPid, written) {
+    return knows(viewerPid, otherPid) ? written : 'Stranger';
+  }
+  function inLine(viewerPid, otherPid, written, first) {
+    return knows(viewerPid, otherPid) ? written : (first ? 'A stranger' : 'a stranger');
+  }
+
   function offer(a) {
     var soc = social();
     var want = String(a.parts[2] || '').trim();
@@ -112940,10 +112951,10 @@ module.exports = {
     book.offers.push(c);
     save();
     clog(c.fromName, '(profile ' + c.from + ') wrote contract', c.n, 'with', c.toName, '(profile ' + c.to + ')');
-    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
+    a.toProfile(theirPid, inLine(c.to, c.from, c.fromName, true) + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
                 'and sign or refuse it there.');
     redraw(them);
-    return 'You signed the contract and gave it to ' + c.toName + '. It is kept once they sign it too.';
+    return 'You signed the contract and gave it to ' + inLine(c.from, c.to, c.toName, false) + '. It is kept once they sign it too.';
   }
 
   function answer(a, verb) {
@@ -112956,23 +112967,23 @@ module.exports = {
       book.offers.splice(at, 1);
       save();
       clog(c.fromName, 'took back contract', c.n, 'with', c.toName);
-      a.toProfile(c.to, c.fromName + ' took back the contract they wrote you.');
-      return 'You took the contract back. ' + c.toName + ' never signed it, so it is not in the ledger.';
+      a.toProfile(c.to, inLine(c.to, c.from, c.fromName, true) + ' took back the contract they wrote you.');
+      return 'You took the contract back. ' + inLine(me, c.to, c.toName, true) + ' never signed it, so it is not in the ledger.';
     }
     if (Number(c.to) !== me) { return 'That contract is not written to you.'; }
     book.offers.splice(at, 1);
     if (verb === 'refuse') {
       save();
       clog(c.toName, 'refused contract', c.n, 'from', c.fromName);
-      a.toProfile(c.from, c.toName + ' refused the contract you wrote them.');
-      return 'You refused the contract from ' + c.fromName + '. It is not in the ledger.';
+      a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' refused the contract you wrote them.');
+      return 'You refused the contract from ' + inLine(me, c.from, c.fromName, false) + '. It is not in the ledger.';
     }
     c.signedAt = Date.now();
     book.signed.push(c);
     save();
     clog(c.toName, 'signed contract', c.n, 'from', c.fromName);
-    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
-    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
+    a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
+    return 'You signed the contract with ' + inLine(me, c.from, c.fromName, false) + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
   }
 
   function mark(a) {
@@ -113005,7 +113016,9 @@ module.exports = {
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
+    // A signer's own row names the other as they know them; staff rows keep both (#10653).
+    var r = { n: c.n, from: me ? nameFor(me, c.from, c.fromName) : c.fromName, to: me ? nameFor(me, c.to, c.toName) : c.toName,
+              terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
@@ -113235,10 +113248,6 @@ module.exports = {
     delete watching[aActor]; delete watching[bActor];
     trades.push(t);
     push(t);
-    try {
-      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
-      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
-    } catch (e) { }
     return '';
   }
 
@@ -113735,11 +113744,7 @@ module.exports = {
     // may invalidate approvals, but it is not activity that keeps a trade open.
     if (!(t.okA && t.okB)) { t.at = Date.now(); }
     push(t);
-    var them = other(t, actorId);
-    if (!(t.okA && t.okB)) {
-      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
-      return '';
-    }
+    if (!(t.okA && t.okB)) { return ''; }
     return swap(t, actorId);
   }
 
@@ -113933,17 +113938,12 @@ module.exports = {
     var gone = withoutPairs((sellerInv.entries || []).slice(), pairs);
     var paid = withoutPairs((workerInv.entries || []).slice(), [[GOLD, cost]]);
     if (!gone || !paid || !(share >= 0) || !(cost >= share)) { return false; }
-    // Canonical terms may leave the seller zero. Credit no coins in that
-    // case, preserving existing coin metadata and never creating count 0.
-    var landed = share === 0;
-    for (var k = 0; share > 0 && k < gone.length; k++) {
-      if (gone[k] && gone[k].baseId === GOLD && !gone[k].worn) {
-        gone[k] = { baseId: GOLD, count: (gone[k].count || 1) + share };
-        landed = true;
-        break;
-      }
-    }
-    if (!landed) { gone.push({ baseId: GOLD, count: share }); }
+    // Canonical terms may leave the seller zero: then no coins, and never a
+    // stack of 0. The share is plain coin, so it goes onto a plain gold stack
+    // or one of its own, the way land() puts any piece down, and a stack that
+    // carries something (whose stolen coin it is, #9080) keeps it and stays
+    // apart (#10654).
+    if (share > 0) { land(gone, { baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
     return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
