@@ -718,16 +718,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $Here 'scripts') -Destination (Join-Path $gmRepo 'scripts') -Recurse
     Copy-Item -LiteralPath (Join-Path $Here 'layout.json') -Destination (Join-Path $gmRepo 'layout.json')
     Put (Join-Path $gmRepo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
-    Put (Join-Path $gmRepo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/Thornswood-Content.esp`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
-    # The gamemode and the one part it is built from (#5348): the artifact
-    # builds game/gamemode.js from the commit's game/gamemode parts, never from
-    # the committed copy, so its text is written as that part too. A part ends
-    # with a line break (Build-Gamemode.js refuses one that does not), so both
-    # texts do.
+    Put (Join-Path $gmRepo '.gitignore') "out/`ntemp/`n/game/gamemode.js`ngame/gamemode-tables/`ngame/content/Thornswood-Content.esp`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
+    # Commit only the source part. The deploy must build its copy of
+    # gamemode.js from that commit, even on a fresh checkout (#5348).
     $gmOne = "// gamemode only, one`n"
     $gmTwo = "// gamemode only, two`n"
     function GmGamemode([string]$text) {
-        Put (Join-Path $gmRepo 'game\gamemode.js') $text
         Put (Join-Path $gmRepo 'game\gamemode\main.ts') $text
     }
     Put (Join-Path $gmRepo 'game\gamemode\order.json') '{ "parts": ["main.ts"] }'

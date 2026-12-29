@@ -514,7 +514,7 @@ $null = [IO.Directory]::CreateDirectory((Join-Path $repo 'records'))
 Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $repo 'records\server-build.json')
 Put (Join-Path $repo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
 # The artifacts are built under out\, which is ignored, as it is in the repository.
-Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
+Put (Join-Path $repo '.gitignore') "out/`ntemp/`n/game/gamemode.js`ngame/gamemode-tables/`ngame/content/`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
 
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -601,13 +601,9 @@ Put (Join-Path $repo 'bot\staff-channel.txt') '0'
 Put (Join-Path $repo 'bot\dev-channel.txt') '0'
 Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
-# The gamemode and the one part it is built from (#5348): the artifact builds
-# game/gamemode.js from the commit's game/gamemode parts, never from the
-# committed copy, so each case's gamemode text is written as that part too. A
-# part ends with a line break (Build-Gamemode.js refuses one that does not),
-# so every text here does.
+# Commit only the source part. The deploy must build its copy of
+# gamemode.js from that commit, even on a fresh checkout (#5348).
 function Gamemode([string]$text) {
-    Put (Join-Path $repo 'game\gamemode.js') $text
     Put (Join-Path $repo 'game\gamemode\main.ts') $text
 }
 Put (Join-Path $repo 'game\gamemode\order.json') '{ "parts": ["main.ts"] }'
@@ -683,12 +679,12 @@ if ($Part -eq 'SiteVoice') {
                      ChatRange = 'off'; TurnUrl = ''; TaskName = ($TaskPrefix + ' Voice'); NoPause = $true; Wait = 10 } },
         @{ Name = 'Install-Bot.ps1'; File = 'bot/card.py'; How = 'staged'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Bot'); Service = $BotService; CodeOnly = $true; NoPause = $true; Wait = 20 } },
-        @{ Name = 'Deploy-DevGamemode.ps1'; File = 'game/gamemode.js'; How = 'changed'
+        @{ Name = 'Deploy-DevGamemode.ps1'; File = 'game/gamemode/main.ts'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server-Dev'); Task = ($TaskPrefix + ' Dev Server'); Dist = (Join-Path $work 'dist'); Wait = 10; Now = $true
                      Note = "The gamemode deploy note test`n- This line is long enough for the shape check to pass." } },
-        @{ Name = 'Deploy-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
+        @{ Name = 'Deploy-Server.ps1'; File = 'game/gamemode/main.ts'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server'); Task = ($TaskPrefix + ' Live Server'); Dist = (Join-Path $work 'dist'); Wait = 10 } },
-        @{ Name = 'release\Publish-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
+        @{ Name = 'release\Publish-Server.ps1'; File = 'game/gamemode/main.ts'; How = 'changed'
            Args = @{ Channel = 'dev'; VpsHost = '127.0.0.1'; VpsUser = 'nobody'; VpsRoot = (Join-Path $box 'Thornswood-Server-Dev'); TaskName = ($TaskPrefix + ' Dev Server')
                      Dist = (Join-Path $work 'dist'); Zip = (Join-Path $work 'payload.zip'); SkipBuild = $true; NoPause = $true; Wait = 8 } },
         @{ Name = 'release\Publish-Server.ps1'; File = 'scripts/deploy/Install-ThornswoodServer.ps1'; How = 'changed'
