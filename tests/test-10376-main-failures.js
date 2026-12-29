@@ -147,6 +147,17 @@ yes('5 a report gives each harness, its verdict and its seconds, and nothing tha
   const single = { 71: log(TEMP) };
   yes('the old queue failure is recovered from the retained report and the failed Windows job',
     JSON.stringify(recover([win], merged(TEMP), single)) === JSON.stringify([f(TEMP, 14)]));
+  const empty = '<testsuite name="test-empty.js" tests="0" failures="0" skipped="0" time="0.4" />';
+  yes('the real report includes self-closing suites for harnesses without checks',
+    JSON.stringify(recover([win], merged(TEMP).replace('</testsuites>', empty + '</testsuites>'), single)) ===
+      JSON.stringify([f(TEMP, 14)]));
+  const two = merged(TEMP).replaceAll('failures="1"', 'failures="2"');
+  yes('the runner failed two checks in one harness and the combined report agrees',
+    JSON.stringify(recover([win], two, { 71: log(TEMP).replace('1 failed,', '2 failed,') })) === JSON.stringify([f(TEMP, 14)]));
+  yes('the failure list alone, a partial run or a different number of failed checks does not suffice',
+    !recover([win], two, single) && !recover([win], merged(TEMP), { 71: log(TEMP).split('\r')[0] }) &&
+    !recover([win], merged(TEMP), { 71: '1 harness(es) not run, out of time\r\n' + log(TEMP) }) &&
+    !recover([win], merged(TEMP), { 71: log(TEMP).replace('Z report:', 'Z setup failed\r\n2026-12-27T05:08:02.793Z report:') }));
   yes('two failed shares keep their own runner even in reverse report order',
     JSON.stringify(recover([linux, win], merged(TEMP, OWN), { 71: log(TEMP), 72: log(OWN + ' (timed out)') })) ===
       JSON.stringify([f(OWN, 14, 'linux'), f(TEMP, 14)]));
