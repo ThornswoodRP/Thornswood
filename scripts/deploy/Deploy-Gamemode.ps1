@@ -359,8 +359,7 @@ try {
         # A linked output file could also overwrite the original in place.
         $checkOutput = @'
 const fs = require('fs'), path = require('path');
-const real = fs.realpathSync.native;
-const [from, dist] = process.argv.slice(1).map(real);
+const [from, dist] = process.argv.slice(1).map(dir => fs.realpathSync.native(dir));
 const to = path.join(dist, 'gamemode-tables');
 function within(parent, child) {
     const rel = path.relative(parent, child);
