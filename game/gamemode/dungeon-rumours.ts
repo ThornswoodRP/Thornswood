@@ -9,7 +9,7 @@
   guild traders' (his answer of 6 Dec). Until this, a place with a pick of
   tiers could only be found by somebody who already knew where it was.
 
-  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  Three ways in, all about the places with a pick of tiers (dungeon-tiers.json,
   through the dungeon loot block's TIER_PLACES):
 
   - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
@@ -20,6 +20,11 @@
     a torn page of an expedition report naming a place that goes down to tier
     3 or deeper, the nearest first, a different one each run. Said with the
     chest's line; nothing more is kept of it.
+  - A CLUE AT THE END. The end chest of a tier 3 holds an expedition report
+    naming a place with a tier 4, and the end chest of a tier 4 a chronicle's
+    page naming a Legend that stands open, for whoever takes from it first.
+    One of the three nearest, another each day. Where the guild knows the
+    way into that tier 4 (dungeon-quests.ts doorRefusal), it says so too.
 
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
@@ -65,9 +70,15 @@
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
     return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
+  /* The tiers a place's door lets people into now: a Legend counts while it stands open. */
+  function tiersNow(place) {
+    var L = g.__thornswoodLegends;
+    return (place.tiers || []).map(Number).filter(function (t) {
+      return t !== 5 || !L || typeof L.standing !== 'function' || L.standing(place.name).state === 'open';
+    });
+  }
   function deepest(place) {
-    var t = (place.tiers || []).map(Number);
-    return t.length ? Math.max.apply(null, t) : 0;
+    return Math.max.apply(null, [0].concat(tiersNow(place)));
   }
   var guildTowns = null;
   function townOf(hold) {
@@ -133,7 +144,7 @@
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = (place.tiers || []).map(Number);
+    var t = tiersNow(place);
     if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
     return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
@@ -145,6 +156,7 @@
       for (var t in (p.copies || {})) {
         var cells = p.copies[t].cells || {};
         for (var c in cells) { if (lower(cells[c]) === key) return p; }
+        for (var w in (p.copies[t].shared || {})) { if (lower(w) === key) return p; }
       }
     }
     return null;
@@ -200,6 +212,26 @@
       ', and says its halls go down to tier ' + deepest(place) + '.';
   }
 
-  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+  /*
+    The clue in the end chest of a tier 3 or a tier 4: the place and tier it
+    leads on to, or '' where no other place has that tier open.
+  */
+  function endClue(cell, tier, actorId, now) {
+    var from = placeOfRoom(cell), next = Number(tier) + 1;
+    if (!from || (next !== 4 && next !== 5)) return '';
+    var list = byNearness(spotOf(from), places().filter(function (p) {
+      return p.name !== from.name && tiersNow(p).indexOf(next) >= 0;
+    })).slice(0, 3);
+    if (!list.length) return '';
+    var place = list[(Math.floor((now === undefined ? Date.now() : now) / DAY_MS) + turn(from.name)) % list.length];
+    var at = place.name + ', ' + whereIs(place);
+    if (next === 5) return 'Under it lies a page of a chronicle. It names a Legend that nobody has ended yet: ' + at + ', at tier 5.';
+    var line = 'Under it lies a written expedition report. It names ' + at + ', and says a party of 3 or more can go in there at tier 4.';
+    var Q = g.__thornswoodDungeonQuests, shut = '';
+    try { shut = Q && Q.doorRefusal ? Q.doorRefusal(actorId, place.name, next) : ''; } catch (e) { rlog('the way into ' + place.name + ' could not be asked: ' + e); }
+    return shut ? line + ' ' + shut : line;
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, endClue: endClue, whereIs: whereIs };
 })();
 // ==== end thornswood dungeon rumours ====
