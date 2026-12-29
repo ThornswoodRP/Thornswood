@@ -346,7 +346,9 @@ function rollNow(log, now, o) {
   Every chat line their characters wrote goes out of each day's file
   (THORNSWOOD_CHAT_DIR, or chat beside it, as voice-server.js reads it),
   except a line said inside a session staff marked kept (#2166), whose
-  windows Delete-Person.ps1 read off the site. Then the list is deleted.
+  windows Delete-Person.ps1 read off the site. Their rows in the record of
+  which game notices each character was told (notices-told.json, #8797) go
+  too. Then the list is deleted.
 
   A file that is there and will not parse, or a change that did not take,
   leaves the request where it is, for the next start, and is said. Each line
@@ -481,6 +483,20 @@ function startDeletions(dir, now) {
         else whole = false;
       }
       count('chat lines kept with a session staff marked kept', inKept);
+      // Which game notices each character was already told, by profile
+      // (voice-server.js, #8797).
+      const toldFile = process.env.THORNSWOOD_NOTICE_FILE || path.join(chat, 'notices-told.json');
+      const told = readJson(toldFile);
+      if (told === null) whole = false;
+      else if (told !== undefined && !isObj(told)) { say(path.basename(toldFile) + ' is not the shape it should be'); whole = false; }
+      else if (told !== undefined) {
+        const theirs = Object.keys(told).filter((k) => P.has(Number(k)));
+        for (const k of theirs) delete told[k];
+        if (theirs.length) {
+          if (writeFile(toldFile, JSON.stringify(told))) count('records of notices told', theirs.length);
+          else whole = false;
+        }
+      }
       if (whole) {
         try { fs.unlinkSync(voiceFile); say('chat: ' + said() + '; the request is done, and gone'); }
         catch (e) { say('chat: ' + said() + '; the request could not be deleted (' + e.code + '), so it runs again at the next start'); }

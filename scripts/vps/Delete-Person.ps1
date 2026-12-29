@@ -69,7 +69,9 @@
                     folder set aside before #2582 moved it), live and dev
     voice           every chat line their characters wrote, out of each day's
                     file, live and dev, except the lines said inside a
-                    session staff marked kept (#2166), which stay with it.
+                    session staff marked kept (#2166), which stay with it,
+                    and the record of which game notices each character was
+                    told (chat\notices-told.json, #8797).
                     The voice service itself never edits a day
                     (voice\voice-server.js); server-log.js does, before
                     voice starts, and the record keeps each day's line count
@@ -1053,6 +1055,11 @@ for (const person of people) {
         t.lines = keep;
         dirty(t);
       }
+    }
+    // Which game notices each character was already told (voice-server.js, #8797).
+    const told = json(path.join(dir, 'notices-told.json'), 'voice:' + v.tag);
+    if (want(told, 'object')) {
+      for (const k of Object.keys(told.value)) if (hasP(k)) { delete told.value[k]; dirty(told); removed(v.tag + ' voice: record of notices told', 1); }
     }
   }
 
