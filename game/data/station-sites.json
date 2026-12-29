@@ -1956,40 +1956,40 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 161.49,
+   "angle": 116.49,
    "base": "dbf8b3:Thornswood-Content.esp",
    "cell": "9597:Skyrim.esm",
    "cellCopy": "won by HearthFires.esm, Bethesda's own",
    "cellEdid": "RoriksteadExterior03",
    "farm": "1f884:Skyrim.esm",
-   "fromAnchor": 241,
+   "fromAnchor": 371,
    "groundUnder": [
-    -4254.8,
-    -4217.2
+    -4253.0,
+    -4220.5
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "TreeFloraPotatoPlant01",
-    "ref": "623ae:Skyrim.esm",
-    "units": 55
+    "edid": "TreeFloraMountainFlower02Purple",
+    "ref": "e6973:Skyrim.esm",
+    "units": 36
    },
    "offset": [
-    -240,
-    16
+    -368,
+    48
    ],
    "passedOver": [],
    "plotsWithin2400": 40,
    "point": "177cd:Skyrim.esm",
    "pos": [
-    -84203.5,
-    5771.5,
-    -4254.8
+    -84117.7,
+    5871.8,
+    -4253.0
    ],
    "ref": "1552c:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 45,
+   "turn": 0,
    "where": "Lemkil's Farm, Rorikstead",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
@@ -4281,7 +4281,7 @@
    "triedAnchors": [
     {
      "anchor": "a9ee1:Skyrim.esm",
-     "why": "no clear spot within 1600 units (14085 off the navmesh; 1886 touches WallLeanMarker, where its user stands; 1458 the ground runs # to #; 1407 touches TreeFloraWheat01)"
+     "why": "no clear spot within 1600 units (14085 off the navmesh; 1473 touches WallLeanMarker, where its user stands; 1458 the ground runs # to #; 1407 touches TreeFloraWheat01)"
     }
    ],
    "where": "Solitude"
@@ -4301,7 +4301,7 @@
    "triedAnchors": [
     {
      "anchor": "99b8a:Skyrim.esm",
-     "why": "no clear spot within 3000 units (97936 not by river or lake water; 65 off the navmesh; 45 touches TreeThicket01; 2 not at the water's edge)"
+     "why": "no clear spot within 3000 units (97880 not by river or lake water; 65 off the navmesh; 56 within 300 units of another station; 45 touches TreeThicket01)"
     }
    ],
    "where": "the river at Falkreath"
@@ -4369,7 +4369,7 @@
    "triedAnchors": [
     {
      "anchor": "ef43d:Skyrim.esm",
-     "why": "no clear spot within 400 units (15431 off the navmesh; 257 touches PortGatePole01)"
+     "why": "no clear spot within 400 units (14680 off the navmesh; 1008 within 300 units of another station)"
     }
    ],
    "where": "FarmBWell01 in FalkreathBarracksJail"
