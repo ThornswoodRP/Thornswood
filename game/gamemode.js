@@ -6111,6 +6111,94 @@ const STAFF_DATA = {
     }
   ]
 },
+"dungeon-work.json":{
+  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
+  "pay": { "3": 60, "4": 150 },
+  "work": [
+    {"id": "d-serpent-3", "place": "Serpent's Bluff Redoubt", "tier": 3, "role": "Alchemist", "name": "Feathers from the redoubt", "story": "A hagraven has settled in the redoubt with warlocks who keep her fed, and the herb pickers will not work the tundra below it while she lives."},
+    {"id": "d-serpent-4", "place": "Serpent's Bluff Redoubt", "tier": 4, "role": "Alchemist", "name": "The hagraven's brew", "story": "The hagraven brews something the warlocks carry out by night. A gatherer went in to take some of it in a sealed case, and only the talk of it came back.", "fetch": "case"},
+    {"id": "d-geirmund-3", "place": "Geirmund's Hall", "tier": 3, "role": "Smith", "name": "What the robbers carry", "story": "Bandits broke into Geirmund's Hall for what was buried there. They rob on the road as well, and their leader took a seal from the guild's strongbox.", "fetch": "seal"},
+    {"id": "d-kilkreath-3", "place": "Kilkreath Ruins", "tier": 3, "role": "Enchanter", "name": "Malkoran's shades", "story": "Shades have been seen on the road below Kilkreath. A necromancer named Malkoran is making them out of the dead he finds there.", "kills": 6},
+    {"id": "d-labyrinthian-3", "place": "Labyrinthian", "tier": 3, "role": "Enchanter", "name": "The school under the mountain", "story": "Mages once taught in Labyrinthian, and the dead who keep its halls have begun to come up to the road.", "kills": 8},
+    {"id": "d-labyrinthian-4", "place": "Labyrinthian", "tier": 4, "role": "Enchanter", "name": "What the dead still teach", "story": "The guild paid a scholar to write down what is carved in the deep halls of Labyrinthian. The scholar did not come out. The ledger may still be there.", "fetch": "ledger"},
+    {"id": "d-mzinchaleft-3", "place": "Mzinchaleft", "tier": 3, "role": "Smith", "name": "Lights in the old halls", "story": "There are lights in Mzinchaleft at night. Warlocks are taking the metal the guild has the claim to and raising the dead to carry it."},
+    {"id": "d-mzinchaleft-4", "place": "Mzinchaleft", "tier": 4, "role": "Smith", "name": "The centurion", "story": "With the warlocks beaten the way down is open, and something large has woken below. The Falmer have come up to it from the dark.", "kills": 10, "chest": true, "after": "d-mzinchaleft-3"},
+    {"id": "d-respite-3", "place": "Dead Men's Respite", "tier": 3, "role": "Woodworker", "name": "No rest at the Respite", "story": "The guild's woodcutters hear knocking from inside Dead Men's Respite and will not cut near it any more.", "kills": 6},
+    {"id": "d-respite-4", "place": "Dead Men's Respite", "tier": 4, "role": "Alchemist", "name": "The lord of the Respite", "story": "Warlocks have gone into Dead Men's Respite to learn from the dead, and one of the old lords has answered them."},
+    {"id": "d-dimhollow-3", "place": "Dimhollow Crypt", "tier": 3, "role": "Alchemist", "name": "Blood on the snow", "story": "Travelers on the road past Dimhollow are found pale and cold, with no wound but two small marks."},
+    {"id": "d-dimhollow-4", "place": "Dimhollow Crypt", "tier": 4, "role": "Enchanter", "name": "The master of Dimhollow", "story": "The vampires in Dimhollow Crypt have a master again, and more of them come to the crypt each night.", "kills": 10, "chest": true},
+    {"id": "d-nightcaller-3", "place": "Nightcaller Temple", "tier": 3, "role": "Alchemist", "name": "Bad dreams in Dawnstar", "story": "Nobody in Dawnstar sleeps well. The priests of Vaermina in the tower above the town are the reason, and no draught the guild sells helps.", "kills": 6},
+    {"id": "d-nightcaller-4", "place": "Nightcaller Temple", "tier": 4, "role": "Enchanter", "name": "The keepers of the dream", "story": "The priests of Vaermina have a new leader, and the dreams in Dawnstar have begun to agree with each other."},
+    {"id": "d-dustman-3", "place": "Dustman's Cairn", "tier": 3, "role": "Smith", "name": "Old iron in the cairn", "story": "The dead of Dustman's Cairn were buried with their arms, and one of their lords is up and handing them out.", "room": "2a03a:Skyrim.esm"},
+    {"id": "d-hobs-fall-3", "place": "Hob's Fall Cave", "tier": 3, "role": "Alchemist", "name": "The bodies from the shore", "story": "The sea leaves the drowned on the shore below Hob's Fall Cave. Lately they are gone by morning, and the tracks lead up to the cave."},
+    {"id": "d-korvanjund-3", "place": "Korvanjund", "tier": 3, "role": "Smith", "name": "The old kings' iron", "story": "Korvanjund was built for kings, and the lord who guards their hall has woken with the dead of his house."},
+    {"id": "d-korvanjund-4", "place": "Korvanjund", "tier": 4, "role": "Smith", "name": "Banners in the dark", "story": "Stormcloaks who will not accept the peace are holding Korvanjund under a commander of their own. They stopped a guild courier and kept the dispatch.", "fetch": "dispatch"},
+    {"id": "d-graywinter-3", "place": "Graywinter Watch", "tier": 3, "role": "Cook", "name": "Trolls on the goat path", "story": "Trolls have moved into Graywinter Watch, and the herders who sell the guild its cheese have lost half their goats.", "kills": 3},
+    {"id": "d-redoran-3", "place": "Redoran's Retreat", "tier": 3, "role": "Tailor", "name": "The stolen patterns", "story": "Bandits stopped a guild cart on the tundra and carried a satchel of patterns into Redoran's Retreat. The cloth can be woven again. The patterns cannot.", "fetch": "satchel"},
+    {"id": "d-redoran-4", "place": "Redoran's Retreat", "tier": 4, "role": "Tailor", "name": "The chief of the Retreat", "story": "The bandits at Redoran's Retreat have a stronger chief, and every cart west of Whiterun now pays them to pass.", "kills": 8, "chest": true},
+    {"id": "d-broken-fang-3", "place": "Broken Fang Cave", "tier": 3, "role": "Enchanter", "name": "Bones that walk", "story": "Bones have been walking the tundra near Broken Fang Cave. Somebody inside is sending them out."},
+    {"id": "d-broken-fang-4", "place": "Broken Fang Cave", "tier": 4, "role": "Enchanter", "name": "The necromancer's ledger", "story": "A necromancer in Broken Fang Cave buys soul gems from the guild under false names. The ledger that proves it is in there.", "fetch": "ledger"},
+    {"id": "d-brittleshin-3", "place": "Brittleshin Pass", "tier": 3, "role": "Woodworker", "name": "The pass under the hills", "story": "The timber carts saved a day by the pass under the hills until a necromancer closed it with the dead.", "kills": 6},
+    {"id": "d-cold-rock-3", "place": "Cold Rock Pass", "tier": 3, "role": "Tailor", "name": "Hides from Cold Rock", "story": "Beasts have made their dens all through Cold Rock Pass, and the drovers who bring in the guild's hides go the long way round.", "kills": 5},
+    {"id": "d-cold-rock-4", "place": "Cold Rock Pass", "tier": 4, "role": "Cook", "name": "The stores in the pass", "story": "The drovers left a winter's stores in a chest in Cold Rock Pass, and stronger beasts than before have settled around it."},
+    {"id": "d-movarth-3", "place": "Movarth's Lair", "tier": 3, "role": "Cook", "name": "The missing of Morthal", "story": "People have gone missing from Morthal, always at night and always from the houses at the edge of the marsh. A cave to the north is where the tracks stop."},
+    {"id": "d-movarth-4", "place": "Movarth's Lair", "tier": 4, "role": "Cook", "name": "The rest of the brood", "story": "The vampires of Movarth's Lair were not alone. The rest of the brood keeps deeper in the cave, with the dead they have raised to guard them.", "kills": 10, "chest": true, "after": "d-movarth-3"},
+    {"id": "d-brood-3", "place": "Brood Cavern", "tier": 3, "role": "Tailor", "name": "Silk and strangers", "story": "The bandits in Brood Cavern sell what they rob to strangers in fine robes, and the guild's silk is part of it."},
+    {"id": "d-brood-4", "place": "Brood Cavern", "tier": 4, "role": "Tailor", "name": "The strangers' dispatch", "story": "The strangers at Brood Cavern are Thalmor agents. They took a sealed dispatch from the guild, and it must not leave the marsh.", "fetch": "dispatch"},
+    {"id": "d-orotheim-3", "place": "Orotheim", "tier": 3, "role": "Woodworker", "name": "Smoke over Orotheim", "story": "Deserters have joined the bandits at Orotheim, and they burn the timber the guild has already paid for.", "kills": 6},
+    {"id": "d-orotheim-4", "place": "Orotheim", "tier": 4, "role": "Smith", "name": "The chief at Orotheim", "story": "The chief at Orotheim has bought better armor for the whole band, and wolves to watch the way in."},
+    {"id": "d-silverdrift-3", "place": "Silverdrift Lair", "tier": 3, "role": "Woodworker", "name": "The winter's orders", "story": "A timber buyer took shelter from a storm at Silverdrift Lair and did not come out. The satchel with the winter's orders is still in there.", "fetch": "satchel"},
+    {"id": "d-silverdrift-4", "place": "Silverdrift Lair", "tier": 4, "role": "Tailor", "name": "The lord in the drift", "story": "Warlocks have dug their way to a lord of the dead in Silverdrift Lair, and furs hung to dry a mile away are found cut to strips."},
+    {"id": "d-frostmere-3", "place": "Frostmere Crypt", "tier": 3, "role": "Tailor", "name": "Pale lights", "story": "Pale lights over the snow have led two of the guild's trappers to Frostmere Crypt. Neither has come home."},
+    {"id": "d-frostmere-4", "place": "Frostmere Crypt", "tier": 4, "role": "Alchemist", "name": "The lady of the crypt", "story": "The lights at Frostmere Crypt follow a pale lady, and she has called more of them to her since the snow came.", "kills": 8, "chest": true},
+    {"id": "d-ironbind-3", "place": "Ironbind Barrow", "tier": 3, "role": "Smith", "name": "The warlord's barrow", "story": "The warlord in Ironbind Barrow was buried with a guard, and the guard has started to leave the barrow."},
+    {"id": "d-cracked-tusk-3", "place": "Cracked Tusk Keep", "tier": 3, "role": "Smith", "name": "Tusks at the gate", "story": "Orcs and bandits hold Cracked Tusk Keep together and take a share of every load of ore that passes it.", "kills": 6},
+    {"id": "d-cracked-tusk-4", "place": "Cracked Tusk Keep", "tier": 4, "role": "Smith", "name": "The vault at Cracked Tusk", "story": "The orc chief of Cracked Tusk Keep took a guild signet from a smith on the road, and buys ore on the guild's credit with it.", "fetch": "signet"},
+    {"id": "d-shriekwind-3", "place": "Shriekwind Bastion", "tier": 3, "role": "Alchemist", "name": "Bitten in the night", "story": "Three people in Falkreath have come to be cured of the same bite in one week. The vampires of Shriekwind Bastion are above the town.", "kills": 6},
+    {"id": "d-shriekwind-4", "place": "Shriekwind Bastion", "tier": 4, "role": "Alchemist", "name": "The master of the bastion", "story": "A master vampire has come to Shriekwind Bastion and set the dead on its stairs, and warlocks have come to serve."},
+    {"id": "d-ilinalta-3", "place": "Ilinalta's Deep", "tier": 3, "role": "Woodworker", "name": "The drowned fort", "story": "The fort sank into Lake Ilinalta long ago, and the boats that go near it now come back with nobody aboard.", "room": "15258:Skyrim.esm"},
+    {"id": "d-ilinalta-4", "place": "Ilinalta's Deep", "tier": 4, "role": "Enchanter", "name": "Names in the water", "story": "The necromancer in Ilinalta's Deep keeps a ledger of everybody taken from the lake shore. Their families have asked the guild for it.", "room": "15258:Skyrim.esm", "fetch": "ledger"},
+    {"id": "d-dunstad-3", "place": "Fort Dunstad", "tier": 3, "role": "Cook", "name": "Toll on the north road", "story": "The road to Dawnstar runs through Fort Dunstad, and the bandits there take their toll in food.", "kills": 8},
+    {"id": "d-dunstad-4", "place": "Fort Dunstad", "tier": 4, "role": "Cook", "name": "The stores of Dunstad", "story": "The bandits of Fort Dunstad write down every cart they have robbed. With their ledger the guild can pay the drivers back.", "fetch": "ledger"},
+    {"id": "d-kolbjorn-4", "place": "Kolbjorn Barrow", "tier": 4, "role": "Smith", "name": "The priest under the ash", "story": "The ash has been dug away from Kolbjorn Barrow, and the dragon priest who was buried under it is awake."},
+    {"id": "d-bloated-man-3", "place": "Bloated Man's Grotto", "tier": 3, "role": "Tailor", "name": "The hunters' grotto", "story": "A werewolf hunts from Bloated Man's Grotto with a pack of wolves, and no trapper will go in for the skins."},
+    {"id": "d-bloated-man-4", "place": "Bloated Man's Grotto", "tier": 4, "role": "Tailor", "name": "What the moon left", "story": "The beast now in Bloated Man's Grotto no longer remembers that it was ever a person, and a spriggan stands with it."},
+    {"id": "d-silent-moons-3", "place": "Silent Moons Camp", "tier": 3, "role": "Smith", "name": "The renegades' forge", "story": "A renegade captain and hired blades hold Silent Moons Camp and the old forge there, and they arm anybody who pays."},
+    {"id": "d-swindler-3", "place": "Swindler's Den", "tier": 3, "role": "Cook", "name": "Bread for deserters", "story": "Deserters in Swindler's Den took a signet from a guild runner, and the bakers have been sending bread out on its word ever since.", "fetch": "signet"},
+    {"id": "d-rannveig-3", "place": "Rannveig's Fast", "tier": 3, "role": "Enchanter", "name": "The unwilling ghosts", "story": "The ghosts at Rannveig's Fast beg pardon as they strike. A necromancer has bound them there."},
+    {"id": "d-rannveig-4", "place": "Rannveig's Fast", "tier": 4, "role": "Alchemist", "name": "A gatherer at the Fast", "story": "A gatherer went into Rannveig's Fast for the mushrooms that grow there. The guild wants the gatherer's satchel back, for the family.", "fetch": "satchel"},
+    {"id": "d-fellglow-3", "place": "Fellglow Keep", "tier": 3, "role": "Enchanter", "name": "The dead of Fellglow", "story": "The mages of Fellglow Keep are gone and what they raised is not. Past its lord lies the way to the rooms they kept shut."},
+    {"id": "d-fellglow-4", "place": "Fellglow Keep", "tier": 4, "role": "Enchanter", "name": "The Caller", "story": "The way to the shut rooms of Fellglow Keep is known now. The mage who ruled there was named the Caller, and death has not ended it.", "after": "d-fellglow-3"},
+    {"id": "d-darkshade-3", "place": "Darkshade", "tier": 3, "role": "Woodworker", "name": "Axes in the dark", "story": "Bandits in Darkshade take the axes from the guild's woodcutters and sell them back the next day."},
+    {"id": "d-ustengrav-3", "place": "Ustengrav", "tier": 3, "role": "Alchemist", "name": "Robbers in Ustengrav", "story": "Bandits dug into Ustengrav for its gold and woke the lord of the tomb. Now neither will let anybody near the marsh there."},
+    {"id": "d-ustengrav-4", "place": "Ustengrav", "tier": 4, "role": "Enchanter", "name": "The deeper tomb", "story": "A necromancer has gone below the tomb at Ustengrav, wearing a locket that was made for the guild and never paid for.", "fetch": "locket"},
+    {"id": "d-dagon-3", "place": "Shrine of Mehrunes Dagon", "tier": 3, "role": "Enchanter", "name": "Red robes on the mountain", "story": "People in the red robes of the Mythic Dawn climb to the shrine of Mehrunes Dagon, and Dremora come down to meet them.", "kills": 4},
+    {"id": "d-dagon-4", "place": "Shrine of Mehrunes Dagon", "tier": 4, "role": "Enchanter", "name": "The lord at the shrine", "story": "A Dremora lord has answered the Mythic Dawn and stands in the shrine of Mehrunes Dagon as its keeper."},
+    {"id": "d-brinehammer-3", "place": "Wreck of the Brinehammer", "tier": 3, "role": "Cook", "name": "Salt from the wreck", "story": "The Brinehammer went down with a hold full of salt the guild had paid for. The crew is gone, and crabs, skeevers and horkers have moved in.", "kills": 8},
+    {"id": "d-high-gate-3", "place": "High Gate Ruins", "tier": 3, "role": "Alchemist", "name": "Past the high gate", "story": "A necromancer has got past the gate at High Gate Ruins and is waking whoever lies behind it."},
+    {"id": "d-sanctuary-3", "place": "Dawnstar Sanctuary", "tier": 3, "role": "Tailor", "name": "The black door", "story": "Killers who answer to nobody are hiding behind the black door on the shore at Dawnstar. Their leader has started taking work in the town."},
+    {"id": "d-sanctuary-4", "place": "Dawnstar Sanctuary", "tier": 4, "role": "Tailor", "name": "The next name", "story": "A Legion officer who would not lay down arms now pays the killers behind the black door. A sealed dispatch says whose name is next.", "fetch": "dispatch"},
+    {"id": "d-yngvild-3", "place": "Yngvild", "tier": 3, "role": "Cook", "name": "Empty graves", "story": "Fresh graves outside Dawnstar were found empty. The tracks go out over the ice to Yngvild."},
+    {"id": "d-irkngthand-3", "place": "Irkngthand", "tier": 3, "role": "Smith", "name": "The warlord under the ruin", "story": "The Falmer under Irkngthand have a warlord, and the metal hunters who sell to the guild have stopped coming back.", "room": "527f2:Skyrim.esm"},
+    {"id": "d-shrouded-grove-3", "place": "Shrouded Grove", "tier": 3, "role": "Woodworker", "name": "The grove fights back", "story": "The guild cut one tree too many near Shrouded Grove. Its spriggans and its bears have not stopped at the tree line since."},
+    {"id": "d-volunruud-3", "place": "Volunruud", "tier": 3, "role": "Smith", "name": "The outer tomb", "story": "The lord of Volunruud keeps the way to the older tomb behind it. The guild wants to know if the way can be opened."},
+    {"id": "d-volunruud-4", "place": "Volunruud", "tier": 4, "role": "Smith", "name": "The elder tomb", "story": "The way into the elder tomb of Volunruud is open, and the one it was built for has woken with the whole of his guard.", "kills": 10, "chest": true, "after": "d-volunruud-3"},
+    {"id": "d-southfringe-3", "place": "Southfringe Sanctum", "tier": 3, "role": "Enchanter", "name": "The sanctum in the south", "story": "The spellcasters of Southfringe Sanctum fell out, and the one who was left is a necromancer with a good many servants."},
+    {"id": "d-north-skybound-3", "place": "North Skybound Watch", "tier": 3, "role": "Woodworker", "name": "Fire on the high watch", "story": "The bandits on North Skybound Watch have a necromancer with them, and they took the satchel of a guild surveyor who camped below.", "fetch": "satchel"},
+    {"id": "d-greywater-3", "place": "Greywater Grotto", "tier": 3, "role": "Cook", "name": "Bear country", "story": "Bears and sabre cats have the run of Greywater Grotto, and nobody picks berries on that side of the hills now.", "kills": 3},
+    {"id": "d-bloodlet-3", "place": "Bloodlet Throne", "tier": 3, "role": "Cook", "name": "The locket at the throne", "story": "One of the guild's cooks went out for snowberries and was carried off to Bloodlet Throne. The family asks for the guild locket the cook wore.", "fetch": "locket"},
+    {"id": "d-bloodlet-4", "place": "Bloodlet Throne", "tier": 4, "role": "Alchemist", "name": "The throne itself", "story": "The vampires at Bloodlet Throne hold court there, and they keep people the way a farm keeps cattle.", "kills": 8, "chest": true},
+    {"id": "d-bonechill-3", "place": "Bonechill Passage", "tier": 3, "role": "Tailor", "name": "Furs from Bonechill", "story": "The best winter furs come through Bonechill Passage, when anybody can get through it. This year the beasts have it.", "kills": 3},
+    {"id": "d-bonechill-4", "place": "Bonechill Passage", "tier": 4, "role": "Cook", "name": "Trolls in the passage", "story": "Frost trolls have followed the bears into Bonechill Passage and sit on the stores the last caravan left behind."},
+    {"id": "d-halldir-3", "place": "Halldir's Cairn", "tier": 3, "role": "Alchemist", "name": "Voices at the cairn", "story": "People who pass Halldir's Cairn hear their own names called from inside. A few have gone in to answer."},
+    {"id": "d-halldir-4", "place": "Halldir's Cairn", "tier": 4, "role": "Alchemist", "name": "Halldir himself", "story": "The voice at the cairn was not only hers. Halldir is still in there, and with her gone once he has begun to call for himself.", "after": "d-halldir-3"},
+    {"id": "d-knifepoint-3", "place": "Knifepoint Ridge", "tier": 3, "role": "Smith", "name": "Ebony for Boethiah", "story": "Followers of Boethiah have taken the mine at Knifepoint Ridge and make its ebony into blades for each other's backs.", "kills": 6},
+    {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
+    {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
+    {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
+    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."}
+  ]
+},
 "event-stories.json":{
  "version": 1,
  "about": "What the people of a world event say and what comes of it (#9581), read by game/gamemode/event-story.ts, whose header says what each field is. Every story is of an event in world-events.json.",
@@ -133558,11 +133646,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       gate:{open:true}, who:'Open to anyone',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
       check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm', from:'the Enchanter in Whiterun'}},
     {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
       gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
-      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the bandit leader who has taken the sanctum and open the end chest there. Return to Belethor in Whiterun.',
       delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}},
     /*
       THE GOLDEN CLAW (#8108, #8492). The claw door before the sanctum of
@@ -133609,6 +133697,70 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       bonus:{item:'c1aacf:Thornswood-Content.esp', gold:25},
       delve:{place:'White River Watch', tier:3, room:'151f9:Skyrim.esm'}}
   ];
+  /*
+    GUILD WORK FOR EVERY OTHER TIER 3 AND 4 DUNGEON (#10510). Each row of
+    game/data/dungeon-work.json is one work: its place and tier in
+    dungeon-tiers.json, the trader who gives it (role, in the place's own hold
+    unless hold says another), and what they say of it (story). The rest is
+    built here from the tier table, so it cannot disagree with the place: what
+    to do there, what guards the end chest, the pay of its tier and the town
+    to return to. The work is the end chest, plus:
+      kills  that many of anything in that tier's rooms, and the end chest too
+             only when chest says so;
+      fetch  a guild token that lies in the end chest (quest-content.json),
+             put in the pack as it opens and handed over at the turn-in;
+      after  the work that has to be finished first, whose tier door is shut
+             until it is (dungeon-quests.ts).
+    A dungeon that gets a tier 3 or 4 needs a row there and nothing here.
+  */
+  const FETCH = {satchel:['17000','Guild Satchel'],ledger:['17001','Guild Ledger'],signet:['17002','Guild Signet'],locket:['17003','Guild Locket'],
+    'case':['17004','Sealed Guild Case'],dispatch:['17005','Sealed Guild Dispatch'],seal:['17006','Guild Seal']};
+  function dungeonWork() {
+    var tables=null;
+    try {
+      const fs=require('fs'), path=require('path');
+      tables={
+        work: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-work.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-work.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-work.json'), 'utf8').replace(/^\uFEFF/, '')),
+        tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+        traders: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['merchant-traders.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['merchant-traders.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, ''))
+      };
+    } catch (e) {
+      console.log('[quests] the dungeon work could not be read, so none of it is offered: ' + e);
+      return [];
+    }
+    const names={};
+    lessons.concat(tables.work.work).forEach(function(row){names[row.id]=row.name;});
+    return tables.work.work.map(function(row){
+      const place=tables.tiers.places.find(function(p){return p.name===row.place;});
+      const hold=row.hold || place && place.hold;
+      const ref=Object.keys(tables.traders.byRef).find(function(r){const t=tables.traders.byRef[r];return t.hold===hold && t.role===row.role;});
+      if(!place || !ref || row.fetch && !FETCH[row.fetch]) {
+        console.log('[quests] no such place, trader or token for ' + row.id + '; it is not offered');
+        return null;
+      }
+      const town=tables.traders.byRef[ref].locationName, boss=(place.bosses || {})[row.tier];
+      const giver='the '+row.role+(/College$/.test(town) ? ' at ' : ' in ')+town;
+      const open=boss ? 'defeat what guards its end chest, '+boss.word+', and open the chest' : 'open its end chest';
+      const task=(row.kills ? (row.chest ? ', defeat ' : ' and defeat ')+row.kills+' of the enemies there'+(row.chest ? ', then '+open : '') :
+        (boss ? ', ' : ' and ')+open)+'.'+
+        (row.fetch ? ' The '+FETCH[row.fetch][1]+' is in it: bring it back.' : '');
+      const delve={place:row.place, tier:row.tier, from:giver};
+      ['kills','chest','after','room'].forEach(function(key){if(row[key])delve[key]=row[key];});
+      if(row.fetch)delve.fetch=FETCH[row.fetch][0]+':Thornswood-Content.esp';
+      return {id:row.id, kind:'lesson', name:row.name, gate:{open:true},
+        who:row.after ? 'Open to anyone who has finished '+names[row.after] : 'Open to anyone',
+        role:row.role, merchantRef:ref, place:row.place+', tier '+row.tier, gold:row.gold || tables.work.pay[row.tier],
+        check:row.story+' Go into '+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
+        delve:delve};
+    }).filter(Boolean);
+  }
+  lessons.push.apply(lessons,dungeonWork());
   SCENE=SCENE.concat(lessons);
   var byId = {};
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
@@ -133929,7 +134081,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     function awayWords(place) {return ' '+place+' is quiet now, with nothing to fight there. This work waits until it is dangerous again.';}
     /* One staff shut down: nobody is sent there, and work already held waits. */
     function shutWords(place) {return ' '+place+' is closed for now, and nobody is sent there.';}
-    function delveShut(row) {return !!row.delve && typeof deps.roomShut==='function' && deps.roomShut(row.delve.room);}
+    function delveShut(row) {return !!row.delve && typeof deps.roomShut==='function' && deps.roomShut(row);}
     function delveOpen(row,held,others) {
       var after=row.delve && row.delve.after;
       if(!after)return true;
@@ -133962,10 +134114,33 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     function clawRefusal(actor,row) {
       return row.claw && deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
     }
-    // Whether the lesson's own task is done: a kill delve counts on the held work itself.
+    // The token a fetch delve put in the pack (#10510), taken back at the turn-in and on leaving.
+    function tokenBack(actor,row,open) {
+      return row.delve && row.delve.fetch && open && open.drawn>0 && deps.countGoods(actor,row.delve.fetch)>0 ?
+        [{item:row.delve.fetch,count:-1}] : [];
+    }
+    /*
+      The end chest of a fetch delve was opened (#10510, dungeon-quests.ts
+      endChest): the token goes into the pack in the same save that marks it
+      found. True when it was given now.
+    */
+    function tokenFound(actor,id) {
+      const row=byId[id], b=questsOf(actor), open=b && b.open[id];
+      if(!open || !row.delve || !row.delve.fetch || open.drawn>0)return false;
+      open.drawn=1;open.itemDesc=row.delve.fetch;
+      return keep(actor,b,[{item:row.delve.fetch,count:1}]);
+    }
+    // For the dungeon: whether work this character holds is ready to turn in.
+    function lessonReady(actor,id) {
+      const b=questsOf(actor);
+      return !!(b && own(b.open,id) && lessonFinished(actor,byId[id],b));
+    }
+    // Whether the lesson's own task is done: kills and a found token are on the held work itself.
     function lessonFinished(actor,row,held) {
-      if(row.delve && row.delve.kills){const open=held.open[row.id];return !!open && open.kills>=row.delve.kills;}
-      return deps.lessonDone(actor,row);
+      const open=held.open[row.id], delve=row.delve;
+      if(delve && delve.kills && !(open && open.kills>=delve.kills))return false;
+      if(delve && delve.fetch)return !!open && open.drawn>0;
+      return !!(delve && delve.kills && !delve.chest) || deps.lessonDone(actor,row);
     }
     // When this job opens again for the person: the latest wait on any of their characters.
     function waitOf(b, others, id) {
@@ -134393,9 +134568,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
       }
       if(byId[id].kind==='lesson') {
+        // A token the dungeon gave for this work (#10510) goes back with it.
+        const back=tokenBack(actor,byId[id],open);
         delete b.open[id];
         leaveWait(b,id);
-        return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
+        return keep(actor,b,back) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
       }
       var hours=byId[id] && byId[id].hours, now=deps.now(), until=now+hours*3600000;
       // Use only this work's existing normal duration. A partial collection
@@ -134464,13 +134641,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
         if(!lessonFinished(actor,row,b))
-          return {ok:false,why:row.delve?(row.delve.kills?'delve-kills':'delve-progress'):'lesson-progress'};
+          return {ok:false,why:!row.delve?'lesson-progress':row.delve.kills && b.open[id].kills<row.delve.kills?'delve-kills':'delve-progress'};
         const had=clawRefusal(actor,row);
         if(had)return {ok:false,why:had};
-        // A kill delve's count is on this record, checked above; the rest are asked again at the commit.
-        const counted=!!(row.delve && row.delve.kills);
+        // What is counted on this record was checked above; the dungeon's own answer is asked again at the commit.
+        const counted=!!(row.delve && (row.delve.fetch || row.delve.kills && !row.delve.chest));
         const eligible=function(){
-          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
+          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || deps.lessonDone(actor,row)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
         const rand=deps.random || Math.random;
@@ -134480,6 +134657,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         const changes=[{item:GOLD_DESC,count:pay}].concat(drawn.map(function(got){return {item:got[0],count:1};}));
         if(row.claw)changes.push({item:row.claw,count:1});
         if(brought)changes.push({item:row.bonus.item,count:-1});
+        changes.push.apply(changes,tokenBack(actor,row,b.open[id]));
         delete b.open[id];
         b.lessons[id]=true;
         handedIn(b,id,pay);
@@ -134559,8 +134737,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if(!credited.ok && !slain)return credited;
       if(!keep(killer,b,[]))return {ok:false,why:'unwritten'};
       var tell=deps.say || (typeof say==='function' ? say : null);
-      if(slain && slain.length && tell)slain.forEach(function(name){
-        tell(killer,'You have done what '+name+' asks. Return to the trader who gave you the work.');
+      if(slain && slain.length && tell)slain.forEach(function(row){
+        tell(killer,row.delve.chest && !lessonFinished(killer,row,b) ?
+          'You have defeated enough for '+row.name+'. Its end chest is still to be opened.' :
+          'You have done what '+row.name+' asks. Return to the trader who gave you the work.');
       });
       return {ok:true};
     }
@@ -134568,7 +134748,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       A kill delve (#8108, the Golden Claw) held open counts a kill in its
       room. The victim's room is asked of the dungeon only when this character
       holds such work, so other deaths cost nothing more. Answers null when
-      none was counted, or the names of the work this kill finished.
+      none was counted, or the work whose count this kill finished.
     */
     function delveKill(b,victim) {
       var counted=null,rooms=null;
@@ -134579,7 +134759,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         if(rooms.indexOf(row.id)<0)continue;
         open.kills+=1;
         counted=counted || [];
-        if(open.kills>=row.delve.kills)counted.push(row.name);
+        if(open.kills>=row.delve.kills)counted.push(row);
       }
       return counted;
     }
@@ -134643,7 +134823,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
-    function markerFor(actor,row,open,source,retrieval) {
+    function markerFor(actor,row,open,source,retrieval,held) {
       if(!open)return null;
       var known={longfin:deps.longfinSources,pearl:deps.fishingSources,crimson:deps.harvestSources,
         geode:deps.geodeSources,orchard:deps.orchardSources,mammoth:deps.mammothSources};
@@ -134655,6 +134835,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if(!targets.length && place && (row.gems||['ebony','stalhrim','heartstone'].includes(row.id)) && deps.entrancesOf) {
         targets=deps.entrancesOf(row.gems?place.cells&&place.cells[open.gem]:place.cell);
       }
+      // Dungeon work marks the dungeon's doors until it is done, then its trader (#10510).
+      if(row.delve && deps.delveDoors && !lessonFinished(actor,row,held))targets=deps.delveDoors(row);
       if(!targets.length && (row.kind==='lesson'||row.kind==='bakery') && deps.locationOf) {
         var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
         if(target)targets=[target];
@@ -134698,10 +134880,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
         var mine=mineNames[id], retrieval=retrievalByQuest[id];
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
-        var marker=markerFor(actor,row,open,source,retrieval);
+        var marker=markerFor(actor,row,open,source,retrieval,held);
         var drawn=open?Number(open.drawn)||0:0;
         return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,from:held.log&&held.log[id]&&held.log[id].from||'',check:row.check||'',
-          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
+          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'||row.delve&&row.delve.fetch?drawn+' / 1':
+            row.delve&&row.delve.kills?(Number(open&&open.kills)||0)+' / '+row.delve.kills:'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
           position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
@@ -134774,7 +134957,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had || delveShut(row)?'unavailable':
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
-          check:row.check+(delveShut(row) ? shutWords(row.delve.place) : row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
+          check:row.check+(!row.delve || open && lessonFinished(actor,row,held) ? '' : delveShut(row) ? shutWords(row.delve.place) : typeof deps.roomAway==='function' && deps.roomAway(row) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
           once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
@@ -134877,7 +135060,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
       onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
-      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete, tokenFound: tokenFound, lessonReady: lessonReady,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
@@ -135048,6 +135231,12 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         }
         return candidates;
       }
+      // A delve that names no room goes by the first room it is done in, as dungeon-quests.ts bound it.
+      const delveRest=function(row,ask){
+        const rest=globalThis.__thornswoodDungeonRest, dq=globalThis.__thornswoodDungeonQuests;
+        const bound=rest && dq && dq.rows()[row.id];
+        return !!bound && ask(rest,bound.room);
+      };
       globalThis.__thornswoodQuests = createCustomQuests({
         // The quests staff write (written-quests.ts): offered, held and marked beside these.
         written:function(){return globalThis.__thornswoodWrittenQuests || NONE_WRITTEN;},
@@ -135073,6 +135262,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         delveRooms:function(victim){
           const dq=globalThis.__thornswoodDungeonQuests;
           return dq && typeof dq.slainIn==='function' ? dq.slainIn(victim) : [];
+        },
+        // The dungeon's own front doors (#10510), for the map mark.
+        delveDoors:function(row){
+          const dq=globalThis.__thornswoodDungeonQuests, way=dq && dq.rows()[row.id];
+          if(!way)return [];
+          const doors=way.doors.map(locationOf).filter(Boolean);
+          return doors.length ? doors : way.cells.flatMap(entrancesOf);
         },
         lessonDone:function(actor,row){
           try {
@@ -135141,8 +135337,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
           raceOf:raceEdidOf,identity:questTransactions.identity,
           away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);},
           shut:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShutFor(id);}}),
-        roomAway:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && !rest.isActive(room);},
-        roomShut:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShut(room);},
+        roomAway:function(row){return delveRest(row,function(rest,room){return !rest.isActive(room);});},
+        roomShut:function(row){return delveRest(row,function(rest,room){return rest.isShut(room);});},
         available: questTransactions.available,
         ready: function (actor) {
           var merchants = globalThis.__thornswoodMerchantTrade;
@@ -135241,17 +135437,20 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   gives them, once per account, for a set gold. What this block keeps is the
   dungeon half of each:
 
-  - PROGRESS. Each delve names a place, a tier and a room of that place. The
+  - PROGRESS. Each delve names a place, a tier and perhaps one room of it. The
     work is done when the character opens the end chest in that tier's room
     while holding it. From tier 2 up the end chest stays shut until the room's
     boss is beaten (#8105), so opening it is beating the place. The dungeon
     loot block asks endChest at each end chest press it lets through.
-  - KILLS. A delve with kills instead of a tier (the Golden Claw's warrior
-    work) is done by defeating that many of anything in the named room, at
-    any of the place's tiers: the room itself and each of its copies. The
+  - KILLS. A delve with kills is done by defeating that many of anything in
+    its rooms: the tier's, or with no tier (the Golden Claw's warrior work)
+    the named room at any of the place's tiers. With chest as well, the end
+    chest has to be opened too. The
     custom quests block counts them on the held work as each death is noted
     (noteKill there), and asks slainIn for the victim's room only when the
     killer holds such work.
+  - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
+    pack as the end chest opens (tokenFound there), to be handed over.
   - THE DOOR. A delve with after (work that must be finished first) shuts its
     tier at the place's door until the account has finished that work
     (doorRefusal, asked by the dungeon entry block's Enter), and says who to
@@ -135274,65 +135473,50 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   function lower(s) { return String(s || '').toLowerCase(); }
 
   /*
-    Each delve row with the room it is done in: the tier's copy of the named
-    room, or the room itself where the tier is the place's own (lowest) one.
-    A row whose place, tier or room the tier table does not have is not bound,
-    and the guild does not offer it.
+    Each delve row with the rooms it is done in: the named room, or every room
+    of the place when it names none (#10510), in the tier's copy, or as Skyrim
+    has them where the tier is the place's own (lowest) one. Kill work with no
+    tier (the Golden Claw) counts in every tier. A row whose place, tier or
+    room the tier table does not have is not bound, and the guild does not
+    offer it. doors are the place's front doors, for the map mark.
   */
   var ROWS = {};
   var BY_ROOM = {};
   var KILL_ROOMS = {};
   var KILL_ANY = false;
+  function roomsIn(place, tier, named) {
+    var own = (place.cells || []).filter(function (c) { return !named || lower(c) === lower(named); });
+    if (Number((place.tiers || [])[0]) === tier) { return own.map(lower); }
+    var cells = ((place.copies || {})[tier] || {}).cells || {};
+    return Object.keys(cells).filter(function (c) { return !named || lower(c) === lower(named); }).map(function (c) { return lower(cells[c]); });
+  }
   (function () {
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
     var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
     var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i], d = row.delve, place = null;
-      for (var j = 0; j < places.length; j++) { if (places[j] && places[j].name === d.place) { place = places[j]; break; } }
-      var room = '';
-      if (d.kills) {
-        var rooms = [];
-        if (place && (place.cells || []).some(function (c) { return lower(c) === lower(d.room); })) {
-          rooms.push(lower(d.room));
-          for (var t in (place.copies || {})) {
-            if (!Object.prototype.hasOwnProperty.call(place.copies, t)) { continue; }
-            var tierCells = (place.copies[t] && place.copies[t].cells) || {};
-            for (var k in tierCells) {
-              if (Object.prototype.hasOwnProperty.call(tierCells, k) && lower(k) === lower(d.room)) { rooms.push(lower(tierCells[k])); }
-            }
-          }
-        }
-        if (!rooms.length) { qlog('no room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
-        ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: 0, room: rooms[0], rooms: rooms, kills: d.kills, after: d.after || '' };
-        for (var r = 0; r < rooms.length; r++) { (KILL_ROOMS[rooms[r]] = KILL_ROOMS[rooms[r]] || []).push(row.id); }
-        KILL_ANY = true;
-        continue;
+    rows.forEach(function (row) {
+      var d = row.delve;
+      var place = places.filter(function (p) { return p && p.name === d.place; })[0];
+      var tiers = !place ? [] : d.tier ? (place.tiers || []).filter(function (t) { return Number(t) === d.tier; }) : place.tiers || [];
+      var rooms = [];
+      tiers.forEach(function (t) { rooms = rooms.concat(roomsIn(place, Number(t), d.room)); });
+      if (!rooms.length) {
+        qlog('no tier', d.tier || 'any', 'room', d.room || 'at all', 'at', d.place, 'for', row.id + '; it is not offered');
+        return;
       }
-      if (place && Array.isArray(place.tiers) && place.tiers.indexOf(d.tier) >= 0) {
-        if (Number(place.tiers[0]) === d.tier) {
-          room = (place.cells || []).some(function (c) { return lower(c) === lower(d.room); }) ? lower(d.room) : '';
-        } else {
-          var copy = place.copies && place.copies[d.tier];
-          var cells = (copy && copy.cells) || {};
-          for (var c in cells) {
-            if (Object.prototype.hasOwnProperty.call(cells, c) && lower(c) === lower(d.room)) { room = lower(cells[c]); }
-          }
-        }
-      }
-      if (!room) { qlog('no tier', d.tier, 'room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
-      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier, room: room, after: d.after || '' };
-      (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id);
-    }
+      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier || 0, room: rooms[0], rooms: rooms,
+        kills: d.kills || 0, after: d.after || '', from: d.from || '', fetch: d.fetch || '',
+        cells: place.cells || [], doors: Object.keys(place.waysIn || {}) };
+      if (d.kills) { KILL_ANY = true; }
+      rooms.forEach(function (room) {
+        if (d.kills) { (KILL_ROOMS[room] = KILL_ROOMS[room] || []).push(row.id); }
+        if (!d.kills || d.chest) { (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id); }
+      });
+    });
   })();
 
-  function nameOf(id) {
-    var rows = [];
-    try { rows = g.__thornswoodQuests.delves(); } catch (e) { rows = []; }
-    for (var i = 0; i < rows.length; i++) { if (rows[i].id === id) { return rows[i].name; } }
-    return id;
-  }
+  function nameOf(id) { return bound(id) ? ROWS[id].name : id; }
 
   function readDone(actorId) {
     var v = null;
@@ -135355,24 +135539,41 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   /*
     An end chest the dungeon loot block let through (its boss is down) was
     opened by this character in this room. Each work held open for that room
-    is done. Answers the ids it marked.
+    is done, for them and for whoever of their party stands near, as a party's
+    kill is (Patrick, 21 Dec 2026): a cleared place rests as its end chest is
+    opened, so the chest opens once for the whole party. Answers the ids it
+    marked for the one who opened it.
   */
   function endChest(actorId, cell) {
     var ids = BY_ROOM[lower(cell)] || [];
-    var quests = g.__thornswoodQuests;
+    var quests = g.__thornswoodQuests, written = g.__thornswoodWrittenQuests;
     if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
-    var had = readDone(actorId), marked = [];
+    var near = written && typeof written.near === 'function' ? written.near(actorId, actorId) : [actorId];
+    return near.map(function (who) { return chestFor(quests, who, ids, cell); })[0];
+  }
+  function chestFor(quests, actorId, ids, cell) {
+    var had = readDone(actorId), marked = [], kept = false;
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
-      if (had[id] || !quests.holdsOpen(actorId, id)) { continue; }
+      if (!quests.holdsOpen(actorId, id)) { continue; }
+      if (ROWS[id].fetch) { if (quests.tokenFound(actorId, id)) { marked.push(id); } continue; }
+      if (had[id]) { continue; }
       had[id] = Date.now();
+      kept = true;
       marked.push(id);
     }
+    if (kept) {
+      try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
+      catch (e) {
+        qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e);
+        marked = marked.filter(function (id) { return !!ROWS[id].fetch; });
+      }
+    }
     if (!marked.length) { return []; }
-    try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
-    catch (e) { qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e); return []; }
     for (var k = 0; k < marked.length; k++) {
-      say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
+      var ready = typeof quests.lessonReady !== 'function' || quests.lessonReady(actorId, marked[k]);
+      say(actorId, ready ? 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.' :
+        'The end chest of ' + nameOf(marked[k]) + ' is open. There are still enemies here to defeat for it.');
     }
     qlog(Number(actorId).toString(16), 'did', marked.join(' '), 'in', cell);
     return marked;
@@ -135405,7 +135606,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
       if (!finished) {
         return 'The way into ' + placeName + ' at tier ' + row.tier + ' is not known to you. ' +
-          'Finish ' + nameOf(row.after) + ' for the guild first; its trader knows where it starts.';
+          'Finish ' + nameOf(row.after) + ' for the guild first; ' + (bound(row.after) && ROWS[row.after].from ? ROWS[row.after].from + ' gives it.' : 'its trader knows where it starts.');
       }
     }
     return '';
