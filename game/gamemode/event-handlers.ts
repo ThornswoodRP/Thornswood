@@ -597,6 +597,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  // One a boss raises in its fight stands up at once, its body's loot kept (npc-fight-world.ts).
+  const fight = globalThis.__thornswoodNpcFight;
+  if (fight && fight.isRaising(actorId)) {
+    log('respawn', actorId, 'raised by its boss');
+    return;
+  }
   /*
     A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
     events block puts its slot on the dead list and takes it out of the world,
@@ -646,6 +652,8 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
   const sp = mp.get(actorId, 'spawnPoint');
   log('respawn', actorId, 'at', sp && sp.cellOrWorldDesc);
   if (!(Number(mp.get(actorId, 'profileId')) > 0)) {
+    // One that ran from its last fight was switched off with it.
+    if (fight) { fight.stood(actorId); }
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onStand) bodyLoot.onStand(actorId);

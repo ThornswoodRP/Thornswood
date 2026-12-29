@@ -422,16 +422,40 @@ function takeItem(actorId, itemDesc, count) {
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
   const inv = mp.get(actorId, 'inventory') || { entries: [] };
-  const entries = inv.entries || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) continue;
-    if (entries[i].count < count) return false;
-    entries[i].count -= count;
-    if (entries[i].count <= 0) entries.splice(i, 1);
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
+  const entries = takeFromStacks(inv.entries || [], baseId, count);
+  if (!entries) return false;
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
+}
+
+/*
+  The pack's entries with count of baseId taken out, or null when there are
+  fewer than count (#10675). A stolen piece, or one with any other mark, keeps
+  a stack of its own, so the count is over every stack of the item no block
+  holds as its own, and the plain stacks are taken from first: a take that is
+  given back is given back as a plain stack. It used to take the whole count
+  from the first stack it found and say there were too few when that one
+  stack was short, so two iron ingots in two stacks cut no master key.
+*/
+function takeFromStacks(entries, baseId, count) {
+  if (!(count > 0)) return null;
+  const mine = (e) => e && e.baseId === baseId && !mintedEntry(e);
+  const plain = (e) => Object.keys(e).every((k) => k === 'baseId' || k === 'count' ||
+    e[k] === undefined || e[k] === null || e[k] === false || e[k] === '');
+  let held = 0;
+  for (const e of entries) { if (mine(e)) held += Number(e.count) || 0; }
+  if (held < count) return null;
+  let left = count;
+  for (const pass of [true, false]) {
+    for (const e of entries) {
+      if (!left) break;
+      if (!mine(e) || plain(e) !== pass || !(e.count > 0)) continue;
+      const take = Math.min(e.count, left);
+      e.count -= take;
+      left -= take;
+    }
   }
-  return false;
+  return entries.filter((e) => !(e && e.baseId === baseId && e.count <= 0));
 }
 
 /*
@@ -450,16 +474,10 @@ function takeItemById(actorId, baseId, count) {
   } catch (e) {
     return false;
   }
-  const entries = (inv && inv.entries) || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) { continue; }
-    if (entries[i].count < count) { return false; }
-    entries[i].count -= count;
-    if (entries[i].count <= 0) { entries.splice(i, 1); }
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
-  }
-  return false;
+  const entries = takeFromStacks((inv && inv.entries) || [], baseId, count);
+  if (!entries) { return false; }
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
 }
 
 function randInt(min, max) {
