@@ -1027,19 +1027,28 @@ if (-not [string]`$env2['UPPER_STAFF_ROLES']) {
 # Never over a config.json that is there and does not parse: it is not empty,
 # it is unreadable, and writing a fresh one over it is how the whole Discord
 # setup, client secret and token included, went once already.
-`$c = '$docsWin\config.json'
-`$cfg = @{}
-`$cfgOk = `$true
-if (Test-Path `$c) {
-  try { (Get-Content `$c -Raw | ConvertFrom-Json).PSObject.Properties |
-        ForEach-Object { `$cfg[`$_.Name] = `$_.Value } } catch { `$cfgOk = `$false }
-}
-if (`$cfgOk) {
-  `$cfg['botKey'] = `$env2['THORNSWOOD_KEY']
-  [IO.File]::WriteAllText(`$c, (`$cfg | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding(`$false)))
-} else {
-  `$changed = `$false
+`$c = Join-Path '$docsWin' 'config.json'
+try {
+  # Use the site's strict JSON rules. ConvertFrom-Json can unwrap a one-item
+  # array and accepts trailing commas. Keep unrelated values as JSON.
+  `$cfg = [System.Text.Json.Nodes.JsonObject]::new()
+  if (Test-Path -LiteralPath `$c) {
+    `$cfg = [System.Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText(`$c))
+    if (`$cfg -isnot [System.Text.Json.Nodes.JsonObject]) { throw 'expected a JSON object' }
+  }
+  # Repairing the site's copy needs a restart even if the bot kept its key.
+  # Compare the exact JSON string, including case.
+  `$key = [System.Text.Json.Nodes.JsonValue]::Create([string]`$env2['THORNSWOOD_KEY'])
+  `$siteKeyChanged = -not [System.Text.Json.Nodes.JsonNode]::DeepEquals(`$cfg['botKey'], `$key)
+} catch {
   'SITE CONFIG DOES NOT PARSE: ' + `$c + ' was left as it is, and neither the key nor the token went into it'
+  return
+}
+if (`$siteKeyChanged) {
+  `$cfg['botKey'] = `$key
+  `$options = [System.Text.Json.JsonSerializerOptions]::new()
+  `$options.WriteIndented = `$true
+  [IO.File]::WriteAllText(`$c, `$cfg.ToJsonString(`$options), [Text.UTF8Encoding]::new(`$false))
 }
 
 # The token, into both files or neither. Blank at the prompt keeps what is there.
@@ -1053,7 +1062,7 @@ Get-ThornswoodBotTokenState -BotEnv `$f -SiteConfig `$c
 
 # The site reads config.json once, when it starts, so a new key or token means
 # nothing to it until it restarts.
-if (`$changed -or `$tokenChanged) {
+if (`$changed -or `$siteKeyChanged -or `$tokenChanged) {
   if (`$changed) { 'site told about a NEW key' }
   Restart-ThornswoodSite -Root '$docsWin' -Task '$SiteTask'
 } else { 'key and token unchanged, the site does not need restarting' }
@@ -1177,18 +1186,18 @@ if (-not (Confirm-BotFiles @($send.Keys))) {
   Die 'the install finished but the box does not hold every file it sent. The lines above name each one, with the full path on the box.'
 }
 
-# The site reads its key and token only when it starts, so the settings step
-# restarted it when either changed, and they are in use only once that
-# restart said it worked (#4211).
-$siteFailed = @()
-if (-not @($settings | Where-Object { "$_" -like 'key and token unchanged*' }).Count) {
-  $siteFailed = @(Get-ThornswoodRestartFailed $settings @('site'))
-}
 # A site config that does not parse was left as it is (#6374), so the site
 # has neither the bot's key nor its token and turns the bot away: tickets and
 # role lookups fail. Starting the site again does not help; the file has to
 # parse, so the run ends 1 with a FAILED line naming it.
 $configBad = @($settings | Where-Object { "$_" -like 'SITE CONFIG DOES NOT PARSE*' } | ForEach-Object { 'FAILED    putting the key and the token into the site''s config did not happen. The box said: ' + "$_".Trim() })
+# The site reads its key and token only when it starts, so the settings step
+# restarted it when either changed, and they are in use only once that
+# restart said it worked (#4211).
+$siteFailed = @()
+if (-not $configBad.Count -and -not @($settings | Where-Object { "$_" -like 'key and token unchanged*' }).Count) {
+  $siteFailed = @(Get-ThornswoodRestartFailed $settings @('site'))
+}
 Write-Host ''
 if ($configBad.Count) {
   foreach ($f in $configBad) { Say "  $f" 'Red' }

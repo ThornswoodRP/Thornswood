@@ -25,7 +25,8 @@
   Issue #6374. A full run whose site config.json does not parse leaves it as
   it is, so neither the key nor the token reaches the site, which turns the
   bot away; that run ended 0 with a yellow line. It ends 1 now, with a red
-  FAILED line naming the site's config.
+  FAILED line naming the site's config. Run the site's part of the settings
+  step on scratch files too, with a stand-in for its restart.
 #>
 [CmdletBinding()]
 param()
@@ -198,22 +199,63 @@ exit 0
         $out = @(& pwsh -NoProfile -File $f 2>&1 | ForEach-Object { "$_" })
         return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($out -join "`n"); Lines = $out }
     }
-    $r = Full (@('site told about a NEW key') + $siteOk)
+    # Use the real settings text sent to pwsh. No token writes, tasks or services.
+    $start = $text.IndexOf('# The same key into the site')
+    $end = $text.IndexOf('"@)', $start)
+    $docsWin = $work.Replace("'", "''")
+    $SiteTask = 'fixture'
+    $step = [scriptblock]::Create($ExecutionContext.InvokeCommand.ExpandString($text.Substring($start, $end - $start)))
+    $config = Join-Path $work 'config.json'
+    function SiteSettings([string[]]$reply, [bool]$changed = $false, [string]$given = '') {
+        $env2 = @{ THORNSWOOD_KEY = 'fixture-Key' }
+        $f = Join-Path $work 'bot.env.json'
+        $p = @{ token = $given }
+        function Write-ThornswoodBotToken { throw 'unexpected token write' }
+        function Get-ThornswoodBotTokenState {}
+        function Restart-ThornswoodSite { param($Root, $Task); $reply }
+        & $step
+    }
+    $r = Full @(SiteSettings $siteOk $true)
     Yes "16. the settings step's site restart worked: ends 0 (exit $($r.Code))" ($r.Code -eq 0 -and (NoFailed $r))
+    Yes '    first install writes the key and reminds the operator about the doors' (
+        ([IO.File]::ReadAllText($config) | ConvertFrom-Json).botKey -ceq 'fixture-Key' -and $r.Text -match 'A NEW key: the doors need it too')
     $r = Full (@('site told about a NEW key') + $siteNot)
     Yes "17. the site did not come back: ends 1 (exit $($r.Code))" ($r.Code -eq 1)
     Yes '   with a FAILED line naming the site''s restart and what the box said' ($r.Text -match 'FAILED\s+starting the site again[^\n]*SITE DID NOT COME BACK')
     $r = Full @('site told about a NEW key')
     Yes "18. a new key and nothing from the site's restart: ends 1 with a FAILED line naming it (exit $($r.Code))" ($r.Code -eq 1 -and (Failed $r 'starting the site again'))
-    $r = Full @('key and token unchanged, the site does not need restarting')
-    Yes "19. nothing changed, so no restart: ends 0 (exit $($r.Code))" ($r.Code -eq 0 -and (NoFailed $r))
+    $lines = @(SiteSettings $siteNot)
+    $r = Full $lines
+    Yes "19. nothing changed, so no restart: ends 0 (exit $($r.Code))" (
+        $lines.Count -eq 1 -and $lines[0] -like 'key and token unchanged*' -and $r.Code -eq 0 -and (NoFailed $r))
     # #6374: a site config that does not parse is left as it is, so neither
     # the key nor the token reaches the site, which then turns the bot away.
-    $bad = 'SITE CONFIG DOES NOT PARSE: C:\Thornswood-Docs\config.json was left as it is, and neither the key nor the token went into it'
-    $r = Full @($bad, 'key and token unchanged, the site does not need restarting')
+    $case = 0
+    foreach ($raw in '', ' ', 'null', '123', '[]', '[{"botKey":"private"}]', '{"botKey":"private",}', '{"botKey":"private"') {
+        [IO.File]::WriteAllText($config, $raw)
+        $before = [Convert]::ToBase64String([IO.File]::ReadAllBytes($config))
+        $lines = @(SiteSettings $siteOk $false $token)
+        $case++
+        Yes "19a.$case unreadable or non-object: bytes kept, no secrets, no token write or restart" (
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($config)) -ceq $before -and
+            $lines.Count -eq 1 -and $lines[0] -ceq "SITE CONFIG DOES NOT PARSE: $config was left as it is, and neither the key nor the token went into it")
+    }
+    $r = Full $lines
     Yes "19a. the site's config does not parse: ends 1 (exit $($r.Code))" ($r.Code -eq 1)
-    Yes "    with a FAILED line naming the site's config" ($r.Text -match ('FAILED\s+putting the key and the token into the site''s config[^\n]*' + [regex]::Escape('C:\Thornswood-Docs\config.json')))
-    Yes "    and nothing saying the site needs nothing" ($r.Text -notmatch 'the site needs nothing')
+    Yes "    with a FAILED line naming the site's config" ($r.Text -match ('FAILED\s+putting the key and the token into the site''s config[^\n]*' + [regex]::Escape($config)))
+    Yes "    and no restart guidance for a file that needs repairing" ($r.Text -notmatch 'the site needs nothing|starting the site again|Deploy-Docs')
+
+    [IO.File]::WriteAllText($config, '{"discord":{"clientSecret":"private"}}')
+    $lines = @(SiteSettings $siteOk)
+    $saved = [IO.File]::ReadAllText($config) | ConvertFrom-Json
+    Yes '19b. site missing its key: repair it, keep Discord settings and restart once without exposing either secret' (
+        $saved.botKey -ceq 'fixture-Key' -and $saved.discord.clientSecret -ceq 'private' -and ($lines -join '|') -ceq ($siteOk -join '|'))
+    [IO.File]::WriteAllText($config, '{"botKey":"fixture-key"}')
+    $r = Full @(SiteSettings $siteNot)
+    Yes '19c. even a case-only repair needs a successful restart, without a door key rotation' (
+        ([IO.File]::ReadAllText($config) | ConvertFrom-Json).botKey -ceq 'fixture-Key' -and
+        $r.Code -eq 1 -and $r.Text -match 'FAILED\s+starting the site again[^\n]*SITE DID NOT COME BACK' -and
+        $r.Text -match 'Deploy-Docs' -and $r.Text -notmatch 'Set-Door|fixture-Key')
 
     # ------------------------------------------------- one list, not three
     Write-Host ''
