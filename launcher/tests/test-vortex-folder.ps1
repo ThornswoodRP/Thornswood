@@ -1022,6 +1022,10 @@ namespace Thornswood
             Put(Path.Combine(mods, "mods\\SKSE\\Root\\skse64_loader.exe"), "MO2-LOADER");
             Put(Path.Combine(mods, "mods\\SKSE\\Scripts\\input.pex"), "MO2-INPUT");
             Put(Path.Combine(mods, "mods\\Mine\\Mine.esp"), "MO2-MINE");
+            // #8723: a loose Steam file must not stand in for a missing mod.
+            const string runtime = @"Data\SKSE\Plugins\SkyrimSE.pdb", logger = @"Data\SKSE\Plugins\CrashLogger.pdb";
+            Put(Path.Combine(steam, runtime), "LOOSE");
+            Put(Path.Combine(mods, @"mods\Logger\SKSE\Plugins\CrashLogger.pdb"), "MO2-LOGGER");
 
             Yes("MO2: once the modlist installs into Root\\Mods the mods come from there, not from Vortex", string.Equals(DeploysInto(s.Cfg), mods, StringComparison.OrdinalIgnoreCase));
             Yes("MO2: and the game itself still from the Steam copy", string.Equals(OwnGame.Source(s.Cfg), steam, StringComparison.OrdinalIgnoreCase));
@@ -1037,6 +1041,8 @@ namespace Thornswood
                 "Data\\gone.esp|ModA|gone.esp|0000000000000004|1",
                 "Data\\textures\\ts\\wood.dds|ModA|textures\\ts\\wood.dds|0000000000000005|7",
                 "..\\escape.txt|ModA|TsOne.esp|0000000000000006|9",
+                runtime + @"|Symbols|SKSE\Plugins\SkyrimSE.pdb|0000000000000009|11",
+                logger + @"|Logger|SKSE\Plugins\CrashLogger.pdb|0000000000000010|10",
                 "skse64_loader.exe|SKSE|Root\\skse64_loader.exe|0000000000000007|10",
             }, first);
             why = OwnGame.WhyNot(s.Cfg, mods);
@@ -1058,6 +1064,7 @@ namespace Thornswood
             expect["Data\\textures\\ts\\wood.dds"] = "MO2-DDS";
             expect["Data\\Scripts\\input.pex"] = "MO2-INPUT";
             expect["skse64_loader.exe"] = "MO2-LOADER";
+            expect[logger] = "MO2-LOGGER";
             List<string> rels = Rels(game);
             var extra = new List<string>();
             foreach (string r in rels) if (!expect.ContainsKey(r)) extra.Add(r);
@@ -1084,12 +1091,14 @@ namespace Thornswood
             string log = File.Exists(Paths.LogFile) ? File.ReadAllText(Paths.LogFile) : "";
             Yes("MO2: the log says the mods come from Mod Organizer 2", log.IndexOf("Thornswood takes its mods from Mod Organizer 2 in " + mods, StringComparison.OrdinalIgnoreCase) >= 0);
 
-            // An install of the next revision: one file new, one gone.
+            // An install of the next revision brings the missing runtime symbols.
             Paths.Collection = false;
             Paths.Game = OwnGame.Folder;
             Yes("MO2: nothing to bring up to date until the mods are installed again", OwnGame.Active && !OwnGame.NeedsRefresh(s.Cfg));
             Put(Path.Combine(mods, "mods\\ModA\\textures\\ts\\new.dds"), "MO2-NEW");
+            Put(Path.Combine(mods, @"mods\Symbols\SKSE\Plugins\SkyrimSE.pdb"), "MO2-RUNTIME");
             ModRecord(mods, new string[] {
+                runtime + @"|Symbols|SKSE\Plugins\SkyrimSE.pdb|0000000000000011|11",
                 "Data\\Scripts\\input.pex|SKSE|Scripts\\input.pex|0000000000000001|9",
                 "Data\\TsOne.esp|ModA|TsOne.esp|0000000000000002|9",
                 "Data\\TsTwo.esm|ModA|TsTwo.esm|0000000000000003|9",
@@ -1099,6 +1108,8 @@ namespace Thornswood
             Yes("MO2: a new install is noticed", OwnGame.NeedsRefresh(s.Cfg));
             string refreshed = null;
             try { refreshed = OwnGame.Refresh(s.Cfg, null); } catch (Exception ex) { Console.WriteLine("      Refresh said: " + ex.Message); }
+            Yes("MO2: refresh follows the new symbol list and leaves Steam alone",
+                Text(Path.Combine(game, runtime)) == "MO2-RUNTIME" && !File.Exists(Path.Combine(game, logger)) && Text(Path.Combine(steam, runtime)) == "LOOSE");
             Yes("MO2: the refresh brings in the new file and takes out the one the record no longer has" + (refreshed == null ? "" : " (" + refreshed + ")"),
                 refreshed != null && refreshed.IndexOf("Mod Organizer 2", StringComparison.Ordinal) >= 0 &&
                 Text(Path.Combine(game, "Data\\textures\\ts\\new.dds")) == "MO2-NEW" && !File.Exists(Path.Combine(game, "Data\\textures\\ts\\wood.dds")) &&

@@ -715,7 +715,8 @@ namespace Thornswood
             Directory.CreateDirectory(OwnGame.Dir);
             Put(Path.Combine(OwnGame.Dir, "files.txt"), "L|V|" + lightB.Length + "|0|Data\\LightB.esp\r\n");
             long stamp = new FileInfo(Path.Combine(steam, "Data\\vortex.deployment.json")).LastWriteTimeUtc.Ticks;
-            Put(Path.Combine(OwnGame.Dir, "made.txt"), "source=" + steam + "\r\ngame=" + steam + "\r\ndeployment=" + stamp + "\r\nrules=18\r\nkinds=1\r\n");
+            var rules = typeof(OwnGame).GetField("Rules", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            Put(Path.Combine(OwnGame.Dir, "made.txt"), "source=" + steam + "\r\ngame=" + steam + "\r\ndeployment=" + stamp + "\r\nrules=" + rules + "\r\nkinds=1\r\n");
 
             List<Issue> scanWithCopy = Verify.Run(cfg);
             Issue fixableA = null, bogusOrder2 = null;
