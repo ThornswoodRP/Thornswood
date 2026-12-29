@@ -161,7 +161,7 @@ function world(disk) {
   yes('C the host may still change the words, not what is paid for', w.act(HOST, 'edit', 'Log race', w.form({ title: 'Log race', details: 'Two heats.', gold: 900, places: 1 })) === 'Saved.' &&
       w.row(HOST, 'Log race').details === 'Two heats.' && w.row(HOST, 'Log race').gold === 50 && w.row(HOST, 'Log race').places === 4);
   const old = w.row(STAFF, 'Log race');
-  yes('C a Loremaster approves it, and it is open on the host\'s page', w.act(LORE, 'approve', 'Log race') === 'Approved.' && w.row(HOST, 'Log race').state === 'open' && w.row(ANA, 'Log race').state === 'open');
+  yes('C a Loremaster approves it, and the host is told', w.act(LORE, 'approve', 'Log race') === 'Approved.' && w.said.some((s) => s[0] === HOST && /is approved/.test(s[1])) && w.row(ANA, 'Log race').state === 'open');
   yes('C a press from a page that is out of date does nothing', /has changed/.test(w.say(STAFF, 'cancel', old.id, old.revision)) && w.row(ANA, 'Log race').state === 'open');
   yes('C once it is open the host cannot change it', /cannot be done/.test(w.act(HOST, 'edit', 'Log race', w.form())));
 

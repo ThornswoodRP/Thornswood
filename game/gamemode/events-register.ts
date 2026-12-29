@@ -343,7 +343,7 @@
       else { e.members.push({ pid: pid, name: actorName(actor), came: false, place: 0 }); answer = 'You are going to ' + e.title + '.'; }
     }
     else if (verb === 'withdraw' && e.state === 'open' && member) { e.members = e.members.filter(function (m) { return m.pid !== pid; }); answer = 'You are not going to ' + e.title + '.'; }
-    else if (verb === 'approve' && e.state === 'pending' && e.until > now && mayApprove(pid, e)) { e.state = 'open'; answer = 'Approved.'; }
+    else if (verb === 'approve' && e.state === 'pending' && e.until > now && mayApprove(pid, e)) { e.state = 'open'; answer = 'Approved.'; tell(e.owner, e.title + ' is approved.'); }
     else if (verb === 'start' && staff && e.state === 'open' && e.when > now) { e.until = now + (e.until - e.when); e.when = now; answer = 'Started.'; }
     else if (verb === 'edit' && waits && (staff || e.state === 'pending' && runs(e, pid))) {
       var made = read(payload[3], actor, pid, staff), running = e.when <= now;
