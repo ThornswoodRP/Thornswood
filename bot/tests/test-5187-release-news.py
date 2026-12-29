@@ -363,6 +363,24 @@ if shutil.which('pwsh'):
         'No line here.'])
     yes('the note is PrNote.Read\'s: any case, outside comments, none and no line are nothing (#6004)',
         notes == [('Lower case counts', ['- As the check reads it.']), ('Bold counts', []), None, None])
+
+    # #11069. Build 1.3.331 joined the following line from 1.3.328. Give
+    # the real child process a legacy output encoding even on UTF-8 runners.
+    # Check both similar strings exactly, plus text Latin-1 cannot represent.
+    heading = 'The website\u2019s page titles \U0001f4dc'
+    detail = '- Each page\'s title reads "Rules \u00b7 Thornswood", not "Rules \u00c2\u00b7 Thornswood".'
+    release = heading + '\n### Website\n' + detail
+    change = {'body': 'Release note: ' + heading + '\n' + detail, 'files': ['site/index.html']}
+    original_rules = bot._ASK_RULES
+    try:
+        bot._ASK_RULES = '[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(28591)\n' + original_rules
+        yes('Dev keeps the exact text of a non-ASCII release when joining several builds',
+            bot.join_builds([release, bot.NEWS_QUIET]) == release)
+        yes('the pull request headline and detail survive the same output encoding',
+            bot.pr_release_notes([change['body']]) == [(heading, [detail])])
+        yes('the daily website post keeps every character', bot.join_day([change], False) == release)
+    finally:
+        bot._ASK_RULES = original_rules
 else:
     print('SKIP  no pwsh here to compile tools/ReleaseNotes/NoteRules.cs with')
 yes('  and with no bodies the rules are not asked', bot.pr_release_notes([]) == [])
