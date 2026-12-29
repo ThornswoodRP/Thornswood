@@ -43,8 +43,8 @@
                     an https website, or GitHub's own topic shape.
     settings        reads, and changes nothing (#3534): the Actions settings
                     (on or off, which actions may run, the workflow token's
-                    default, sharing, log and artifact retention, fork pull
-                    requests), the runners, and the secret and variable
+                    default, log and artifact retention, public fork approval
+                    or private sharing and fork settings), the runners, and the secret and variable
                     names for the repository and each environment listed in
                     records/github-settings.json on main. Values stay out
                     of the report. It names missing permissions and marks
@@ -1084,9 +1084,26 @@ async function readSettings(token, held) {
   await one('actions', 'actions/permissions');
   if (readings.actions && readings.actions.allowed_actions === 'selected') await one('selected_actions', 'actions/permissions/selected-actions');
   await one('workflow_token', 'actions/permissions/workflow');
-  await one('sharing', 'actions/permissions/access');
   await one('retention', 'actions/permissions/artifact-and-log-retention');
-  await one('fork_pull_requests', 'actions/permissions/fork-pr-workflows-private-repos');
+  // GitHub rejects both private settings paths on a public repository
+  // with 422. Read the public approval policy instead. A failed read on
+  // a supported path still belongs in the weekly report (#3534).
+  const repo = await call('GET', API + '/repos/' + REPO, auth);
+  const visibility = repo.status === 200 && repo.body?.visibility;
+  if (visibility === 'public') {
+    const path = 'actions/permissions/fork-pr-contributor-approval';
+    const policy = await call('GET', API + '/repos/' + REPO + '/' + path, auth);
+    if (policy.status === 200 && typeof policy.body?.approval_policy === 'string' && policy.body.approval_policy.trim()) {
+      readings.fork_approval = { approval_policy: policy.body.approval_policy };
+    } else {
+      unread.push('fork_approval: GET ' + path + (policy.status === 200 ? ' returned no approval policy' : ' answered HTTP ' + policy.status));
+    }
+  } else if (visibility === 'private' || visibility === 'internal') {
+    await one('sharing', 'actions/permissions/access');
+    await one('fork_pull_requests', 'actions/permissions/fork-pr-workflows-private-repos');
+  } else {
+    unread.push('visibility: cannot select the repository’s fork permissions' + (repo.status === 200 ? '' : ' (HTTP ' + repo.status + ')'));
+  }
   const runners = await pagedNames(token, 'actions/runners', 'runners');
   if (runners.ok) readings.runners = runners.items; else unread.push('runners: ' + runners.why);
 

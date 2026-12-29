@@ -429,6 +429,7 @@ const gh = {
     '/repos/ThornswoodRP/Thornswood/actions/permissions': { enabled: true, allowed_actions: 'all', sha_pinning_required: false },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/workflow': { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/access': { access_level: 'none' },
+    '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-contributor-approval': { approval_policy: 'first_time_contributors' },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/artifact-and-log-retention': { days: 90, maximum_allowed_days: 400 },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-workflows-private-repos': { run_workflows_from_fork_pull_requests: false, send_write_tokens_to_workflows: false, send_secrets_and_variables: false, require_approval_for_fork_pr_workflows: false },
   },
@@ -516,6 +517,9 @@ function standInNow(req, res) {
     }
     if (P === '/installation/repositories') return req.headers.authorization === 'Bearer ' + gh.repoToken ? send(200, { total_count: gh.installRepos.length, repositories: gh.installRepos.map(n => ({ full_name: n })) }) : send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood/contents/') && !asRead() && req.headers.authorization !== 'Bearer ' + gh.settingsToken) return send(401, { message: 'Bad credentials' });
+    if (P === '/repos/ThornswoodRP/Thornswood' && req.method === 'GET' && req.headers.authorization === 'Bearer ' + gh.settingsToken) {
+      return send(200, { visibility: gh.visibility });
+    }
     if ((P === '/repos/ThornswoodRP/Thornswood' || P === '/repos/ThornswoodRP/Thornswood/topics') && !asAbout()) return send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood-Ops/actions/') && !asInst()) return send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood/actions/') || P.startsWith('/repos/ThornswoodRP/Thornswood/environments/')) { if (req.headers.authorization !== 'Bearer ' + gh.settingsToken) return send(401, { message: 'Bad credentials' }); }
@@ -1220,6 +1224,7 @@ function start(stateDir, ghPort, more) {
 
     // ---- settings (#3534): read only ----
     console.log('the settings read');
+    gh.visibility = 'private';
     gh.calls = [];
     r = await ask4(bearer(sign(good())), { what: 'settings' });
     const reads = () => gh.calls.filter(c => c.method !== 'GET' && !/access_tokens$/.test(c.path));
@@ -1248,6 +1253,35 @@ function start(stateDir, ghPort, more) {
       JSON.stringify(rd2.variables) === '["BUILD_RUNNER"]' && JSON.stringify(rd2.environments.board.secrets) === '["BOARD_TOKEN"]' && r.json.unread.length === 0);
     yes('  a variable\'s value never comes back, only its name', !r.text.includes('the value'));
     yes('  and still nothing but GETs', reads().length === 0);
+
+    // The public repository returns 422 on both private settings paths.
+    // The policy for pull requests from contributors is a different setting.
+    const forkPolicy = '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-contributor-approval';
+    const privateReads = () => gh.calls.filter(c => /permissions\/(access|fork-pr-workflows-private-repos)$/.test(c.path));
+    yes('private repositories keep both private settings checks', privateReads().length === 2 &&
+      !gh.calls.some(c => c.path === forkPolicy));
+    const forVisibility = async visibility => {
+      gh.visibility = visibility;
+      gh.calls = [];
+      return ask4(bearer(sign(good())), { what: 'settings' });
+    };
+    r = await forVisibility('public');
+    yes('public repositories read the contributor approval policy without calling private settings endpoints',
+      r.status === 200 && !r.json.unread.length && !privateReads().length && !reads().length &&
+      gh.calls.some(c => c.path === forkPolicy) && r.json.readings.fork_approval?.approval_policy === 'first_time_contributors' &&
+      !('sharing' in r.json.readings) && !('fork_pull_requests' in r.json.readings));
+    const policy = gh.settings[forkPolicy];
+    delete gh.settings[forkPolicy];
+    r = await forVisibility('public');
+    yes('a refused public fork policy stays unread and other settings are still checked',
+      r.status === 200 && r.json.unread.length === 1 && r.json.unread[0].startsWith('fork_approval:') &&
+      !('fork_approval' in r.json.readings) && r.json.readings.retention.days === 90 && !privateReads().length);
+    gh.settings[forkPolicy] = policy;
+    r = await forVisibility(undefined);
+    yes('missing repository visibility is reported without guessing a policy or losing other readings',
+      r.status === 200 && r.json.unread.length === 1 && r.json.unread[0].startsWith('visibility:') &&
+      !privateReads().length && !gh.calls.some(c => c.path === forkPolicy) && r.json.readings.actions.enabled);
+    gh.visibility = 'public';
 
     // #3534. A partial list must not make a setting look deleted. Exercise
     // the same read through the service and the GitHub stand-in.
