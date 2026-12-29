@@ -46,6 +46,9 @@ const FORK = 'ThornswoodRP/skymp';
 // ---- 1. the rules -----------------------------------------------------------
 yes('Refs, Closes, Fixes, Resolves and Part of name issues, each of a list',
     same(S.namedIn('Faster boards (Refs #5191, #5196)\nCloses #12 and #13. Fixes #14 & #15\nresolved #16\nPart of #17', HERE, HERE), [12, 13, 14, 15, 16, 17, 5191, 5196]));
+yes('a list with a comma and then and or & names every number in it (#10651)',
+    same(S.namedIn('Refs #101, #102, and #103\nCloses #7, #8, & #9', HERE, HERE), [7, 8, 9, 101, 102, 103]));
+yes('  and a list does not run past its last number into the next sentence', same(S.namedIn('Refs #1, and see #2', HERE, HERE), [1]));
 yes('a test task names its issue', same(S.namedIn('Test task for #40: Forge lists what you can make\nServer: Main', HERE, HERE), [40]));
 yes('a bare #N with no keyword names nothing (a mention is not the work)', same(S.namedIn('Like #12 said, see #13', HERE, HERE), []));
 yes('owner/name#N names an issue here from the engine fork', same(S.namedIn('Refs ThornswoodRP/Thornswood#77', HERE, FORK), [77]));
