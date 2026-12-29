@@ -39,7 +39,9 @@
        a worktree git cannot read (#10393) stays, named by the run and by
        the rules, and the rest goes on; one with a commit GitHub does not
        have (#10779) stays, named, and one whose commits its pull request has,
-       under other ids or never fetched here, goes; an origin that cannot be read stops
+       under other ids or never fetched here, goes; one with a node_modules
+       that leads to another folder goes whole, and that folder stays as it
+       was; an origin that cannot be read stops
        it; the morning send fetches
        with --prune and removes before it reports, in the engine fork too,
        and -OutFile removes nothing.
@@ -264,6 +266,36 @@ try {
     $named = Find-CloneDrift (New-CloneReport $clone | ConvertTo-Json -Depth 8 | ConvertFrom-Json) (Get-Date)
     Yes '  and the report is made and names it' (@($named['not readable'] | Where-Object { $_ -match 'claude-broken' }).Count -eq 1)
     [IO.File]::WriteAllText($brokenGit, $wasGit)
+
+    # #10393: finished, with an ignored node_modules that leads elsewhere. Git
+    # for Windows leaves a junction, and the folder it is in, behind.
+    $shared = Join-Path $tmp 'shared modules'
+    New-Item -ItemType Directory -Path $shared | Out-Null
+    [IO.File]::WriteAllText((Join-Path $shared 'kept.txt'), 'the other checkout needs this')
+    $windows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    $link = { param($path) New-Item -ItemType $(if ($windows) { 'Junction' } else { 'SymbolicLink' }) -Path $path -Value $shared | Out-Null }
+    [IO.File]::AppendAllText((Join-Path $clone '.git/info/exclude'), "`nnode_modules`n")
+    G $clone branch claude/linked origin/main | Out-Null; G $clone push -q -u origin claude/linked | Out-Null; G $origin branch -D claude/linked | Out-Null
+    $linked = Join-Path $clone 'worktrees/claude-linked'
+    G $clone worktree add -q $linked claude/linked | Out-Null
+    G $clone fetch -q --prune origin | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $linked 'client') | Out-Null
+    & $link (Join-Path $linked 'client/node_modules')
+    $res = Remove-FinishedWork $clone @{ 'claude/linked' = (& $at 'claude/linked') } (Get-LiveHeads $clone) (Get-Date).AddDays(4)
+    Yes 'a finished worktree whose node_modules leads elsewhere goes, its folder too' (@($res.Removed | Where-Object { $_ -match 'claude-linked on claude/linked' }).Count -eq 1 -and -not (Test-Path -LiteralPath $linked) -and @($res.Refused | Where-Object { $_ -match 'claude-linked' }).Count -eq 0)
+    Yes '  and what it leads to is left whole' ([IO.File]::Exists((Join-Path $shared 'kept.txt')))
+    # What git leaves, made by hand, so this part runs on any machine.
+    $rest = Join-Path $tmp 'left behind'
+    New-Item -ItemType Directory -Path (Join-Path $rest 'a/b'), (Join-Path $rest 'c') -Force | Out-Null
+    & $link (Join-Path $rest 'a/b/node_modules')
+    [IO.File]::WriteAllText((Join-Path $rest 'c/mine.txt'), 'somebody wrote this')
+    Yes '  a file git left is counted and stays, and only the link and its empty folders go' ((Remove-LinkLeftover $rest) -eq 1 -and [IO.File]::Exists((Join-Path $rest 'c/mine.txt')) -and -not (Test-Path -LiteralPath (Join-Path $rest 'a')))
+    $gone = Join-Path $tmp 'gone modules'
+    New-Item -ItemType Directory -Path $gone | Out-Null
+    [IO.File]::Delete((Join-Path $rest 'c/mine.txt'))
+    New-Item -ItemType $(if ($windows) { 'Junction' } else { 'SymbolicLink' }) -Path (Join-Path $rest 'c/node_modules') -Value $gone | Out-Null
+    [IO.Directory]::Delete($gone, $false)
+    Yes '  and a link that leads nowhere any more goes as well' ((Remove-LinkLeftover $rest) -eq 0 -and -not (Test-Path -LiteralPath $rest) -and [IO.File]::Exists((Join-Path $shared 'kept.txt')))
 
     # #10779: finished, and GitHub deleted the branch. Each pull request's last
     # commit is what origin has under refs/pull/<number>/head.

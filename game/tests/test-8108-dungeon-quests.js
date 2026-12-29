@@ -174,7 +174,7 @@ function box(jobs) {
     !!trader && trader.role === 'Enchanter' && trader.hold === 'Whiterun' &&
     JOBS.every(j => j.merchantRef === trader.reference && j.role === trader.role));
   yes('C: the merchant panel words what the server answers', /'delve-progress':/.test(read('game/merchant-trading.js')) &&
-    /'delve-before':/.test(read('game/merchant-trading.js')) && /if \(quest\.delve && !quest\.canReturn\) \{ return quest\.count \? Math\.min\(quest\.kills \|\| 0, quest\.count\) \+ ' of ' \+ quest\.count : 'On the way'; \}/.test(read('game/ui/thornswood-merchant.js')));
+    /'delve-before':/.test(read('game/merchant-trading.js')) && /if \(quest\.delve && !quest\.canReturn\) \{ return quest\.count > \(quest\.kills \|\| 0\) \? \(quest\.kills \|\| 0\) \+ ' of ' \+ quest\.count : 'On the way'; \}/.test(read('game/ui/thornswood-merchant.js')));
 }
 
 // ===================================================================== D

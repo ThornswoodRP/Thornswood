@@ -88,7 +88,8 @@ if (CROPS_BY_BASE && HARVESTS_BY_BASE && CROP_RULES) {
     Object.prototype.hasOwnProperty.call(HARVESTS_BY_BASE, COTTON));
   yes('cotton harvest name is Tundra Cotton',
     HARVESTS_BY_BASE[COTTON] && HARVESTS_BY_BASE[COTTON].name === 'Tundra Cotton');
-  yes('crop base count is 14', Object.keys(CROPS_BY_BASE).length === 14);
+  yes('no crop of the pass gives cotton (' + Object.keys(CROPS_BY_BASE).length + ' crops)', Object.keys(CROPS_BY_BASE).length > 0 &&
+    Object.keys(CROPS_BY_BASE).every(function (d) { return !/cotton/i.test(CROPS_BY_BASE[d].name); }));
   yes('wheat is still a crop base',
     Object.prototype.hasOwnProperty.call(CROPS_BY_BASE, WHEAT));
 }

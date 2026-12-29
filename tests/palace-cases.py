@@ -110,9 +110,11 @@ L_HAAFINGAR_HOLD, L_SOLITUDE, L_BLUE_PALACE, L_DOUR = 0x211, 0x212, 0x213, 0x214
 L_PALE_HOLD, L_DAWNSTAR, L_WHITE_HALL = 0x221, 0x222, 0x223
 # Rooms: Dragonsreach, its Jarl's Quarters, the dungeon, a house, a wing
 # with no location entered only from Dragonsreach, a closet entered only
-# from the wing, a cellar entered from Dragonsreach and from the house; the
+# from the wing, a cellar entered from Dragonsreach and from the house, a jail
+# entered only from Dragonsreach and a room entered only from the jail; the
 # Blue Palace and Castle Dour; the White Hall.
 C_DRAGONSREACH, C_QUARTERS, C_DUNGEON, C_HOUSE, C_WING, C_CLOSET, C_CELLAR = 0x301, 0x302, 0x303, 0x304, 0x305, 0x306, 0x307
+C_JAIL, C_BEHIND = 0x308, 0x309
 C_BLUE_PALACE, C_DOUR, C_WHITE_HALL = 0x311, 0x312, 0x321
 
 MASTER = plugin([], [
@@ -134,6 +136,7 @@ MASTER = plugin([], [
     group(b'CELL', 0, [group(0, 2, [group(0, 3, [
         room(C_DRAGONSREACH, L_DRAGONSREACH), room(C_QUARTERS, L_QUARTERS), room(C_DUNGEON, L_DUNGEON),
         room(C_HOUSE, L_WHITERUN), room(C_WING), room(C_CLOSET), room(C_CELLAR, L_WHITERUN),
+        room(C_JAIL), room(C_BEHIND),
         room(C_BLUE_PALACE, L_BLUE_PALACE), room(C_DOUR, L_DOUR), room(C_WHITE_HALL, L_WHITE_HALL),
     ])])]),
 ])
@@ -170,6 +173,8 @@ D.into(C_HOUSE, OUTSIDE)
 D.into(C_WING, key(C_DRAGONSREACH))
 D.into(C_CLOSET, key(C_WING))
 D.into(C_CELLAR, key(C_DRAGONSREACH), key(C_HOUSE))
+D.into(C_JAIL, key(C_DRAGONSREACH))
+D.into(C_BEHIND, key(C_JAIL))
 D.into(C_BLUE_PALACE, OUTSIDE)
 D.into(C_DOUR, OUTSIDE)
 D.into(C_WHITE_HALL, OUTSIDE)
@@ -182,7 +187,7 @@ try:
     with open(os.path.join(tmp, 'Skyrim.esm'), 'wb') as f:
         f.write(MASTER)
     plugins = [pt.wb.Plugin(os.path.join(tmp, 'Skyrim.esm'), 'Skyrim.esm')]
-    found, seats = pt.measure(plugins, D.d)
+    found, seats = pt.measure(plugins, D.d, {key(C_JAIL): 'whiterun'})
 
     def hold(c):
         return (found.get(key(c)) or {}).get('hold')
@@ -204,6 +209,9 @@ try:
     yes('3a a room entered only from inside the palace is the palace\'s', hold(C_WING) == 'whiterun')
     yes('3b and one entered only from that room too', hold(C_CLOSET) == 'whiterun')
     yes('3c a cellar also entered from a house is not', key(C_CELLAR) not in found)
+    yes('3e a hold\'s jail entered only from inside the palace is not the palace\'s, nor a room behind it',
+        key(C_JAIL) not in found and key(C_BEHIND) not in found
+        and pt.measure(plugins, D.d)[0][key(C_JAIL)]['hold'] == 'whiterun')
     yes('3d each says how it was found',
         'inside' in found[key(C_QUARTERS)]['how'] and 'entered only from' in found[key(C_WING)]['how'])
     # 4

@@ -120,10 +120,18 @@ function Get-DeployFrom($policy, $custom) {
         } | Sort-Object)
 }
 
+# A list entry still counts if its policy could not be read. Only entries
+# supplied solely by the service have listed=false (#3534).
+function Test-ListedEnvironment($envReading) {
+    if ($null -eq $envReading) { return $false }
+    if (Test-Field $envReading 'listed') { return [bool](Get-Field $envReading 'listed') }
+    return $true
+}
+
 # Every way the readings differ from the record, one line each. readings is
 # what the run read: actions, workflow_token, sharing, fork_pull_requests
 # (objects as GitHub gave them), secrets and variables (names, or absent when
-# not read), and environments: name -> { deploy_from, secrets, variables },
+# not read), and environments: name -> { listed, deploy_from, rules, secrets, variables },
 # each key absent when not read. A part the readings do not hold is not a
 # difference: the answer says it was not read.
 function Compare-GitHubSettings($record, $readings) {
@@ -155,7 +163,7 @@ function Compare-GitHubSettings($record, $readings) {
         foreach ($n in @(Get-Names $haveEnv | Sort-Object)) {
             $h = Get-Field $haveEnv $n
             if ($wn -notcontains $n) {
-                if (Test-Field $h 'deploy_from') { $out.Add(('environment {0} is on GitHub and not in the record' -f $n)) }
+                if (Test-ListedEnvironment $h) { $out.Add(('environment {0} is on GitHub and not in the record' -f $n)) }
                 continue
             }
             $w = Get-Field $wantEnv $n
@@ -171,7 +179,7 @@ function Compare-GitHubSettings($record, $readings) {
         }
         foreach ($n in @($wn | Sort-Object)) {
             $h = Get-Field $haveEnv $n
-            if (-not (Test-Field $h 'deploy_from')) {
+            if (-not (Test-ListedEnvironment $h)) {
                 if (Get-Field $readings 'environments_listed') { $out.Add(('environment {0} is in the record and not on GitHub' -f $n)) }
             }
         }
@@ -245,26 +253,45 @@ if ($OnGitHub) {
     $page = 1
     while ($true) {
         $a = Get-WithRunToken ("environments?per_page=100&page=$page")
-        if ($a.Code -ne 200 -or $null -eq $a.Body) { $unread.Add(('environments: GET environments answered HTTP {0}' -f $a.Code)); $listed = $false; break }
-        $batch = @(Get-Field $a.Body 'environments')
+        if ($a.Code -ne 200 -or -not (Test-Field $a.Body 'environments') -or $a.Body.environments -isnot [array]) {
+            $unread.Add(('environments: GET environments answered HTTP {0} without a readable list' -f $a.Code))
+            $listed = $false
+            break
+        }
+        $batch = $a.Body.environments
         foreach ($e in $batch) {
-            if ($null -eq $e) { continue }
             $name = [string](Get-Field $e 'name')
+            if (-not $name) { $unread.Add('environments: GitHub returned an entry without a name'); $listed = $false; continue }
+            # The list and the custom branch policies are independent reads.
+            $envs[$name] = [ordered]@{
+                listed = $true
+                rules  = @(@(Get-Field $e 'protection_rules') | Where-Object { $_ } | ForEach-Object { [string](Get-Field $_ 'type') } | Sort-Object)
+            }
             $policy = Get-Field $e 'deployment_branch_policy'
             $custom = @()
             if ($policy -and [bool](Get-Field $policy 'custom_branch_policies')) {
                 $c = Get-WithRunToken ('environments/' + [uri]::EscapeDataString($name) + '/deployment-branch-policies?per_page=100')
-                if ($c.Code -eq 200 -and $c.Body) { $custom = @(Get-Field $c.Body 'branch_policies') }
-                else { $unread.Add(('environment {0} deploy_from: GET deployment-branch-policies answered HTTP {1}' -f $name, $c.Code)); $envs[$name] = [ordered]@{}; continue }
+                if ($c.Code -ne 200 -or -not (Test-Field $c.Body 'branch_policies') -or $c.Body.branch_policies -isnot [array]) {
+                    $unread.Add(('environment {0} deploy_from: GET deployment-branch-policies answered HTTP {1} without a readable list' -f $name, $c.Code))
+                    continue
+                }
+                $custom = $c.Body.branch_policies
+                if ((Test-Field $c.Body 'total_count') -and $custom.Count -ne $c.Body.total_count) {
+                    $unread.Add(('environment {0} deploy_from: GitHub returned {1} of {2} policies' -f $name, $custom.Count, $c.Body.total_count))
+                    continue
+                }
             }
-            $envs[$name] = [ordered]@{
-                deploy_from = @(Get-DeployFrom $policy $custom)
-                rules       = @(@(Get-Field $e 'protection_rules') | Where-Object { $_ } | ForEach-Object { [string](Get-Field $_ 'type') } | Sort-Object)
-            }
+            $envs[$name]['deploy_from'] = @(Get-DeployFrom $policy $custom)
         }
-        if ($batch.Count -lt 100) { break }
+        if ($batch.Count -lt 100) {
+            if ($listed -and (Test-Field $a.Body 'total_count') -and $envs.Count -ne $a.Body.total_count) {
+                $unread.Add(('environments: GitHub returned {0} of {1} names' -f $envs.Count, $a.Body.total_count))
+                $listed = $false
+            }
+            break
+        }
         $page++
-        if ($page -gt 10) { $unread.Add('environments: more than 1,000, stopped reading pages'); break }
+        if ($page -gt 10) { $unread.Add('environments: more than 1,000, stopped reading pages'); $listed = $false; break }
     }
 
     # 2. The rest, through the box's App.
@@ -292,7 +319,7 @@ if ($OnGitHub) {
     # The App reads the secrets and variables of the environments the
     # record names; this run's token says which environments there are.
     foreach ($p in @($(if ($r.readings.PSObject.Properties['environments']) { $r.readings.environments.PSObject.Properties } else { @() }))) {
-        if (-not $envs.Contains($p.Name)) { $envs[$p.Name] = [ordered]@{} }
+        if (-not $envs.Contains($p.Name)) { $envs[$p.Name] = [ordered]@{ listed = $false } }
         foreach ($k in 'secrets', 'variables') { if (Test-Field $p.Value $k) { $envs[$p.Name][$k] = @(Get-Field $p.Value $k) } }
     }
     $readings['environments'] = $envs
