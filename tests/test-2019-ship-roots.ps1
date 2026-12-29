@@ -498,7 +498,7 @@ Yes ('1f.   with only the launcher''s packages, at its versions' + $(if ($offPkg
 if (Test-Path -LiteralPath $LauncherDotnet) {
     $toolOut = Join-Path $work 'shiproot-tool'
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $built = & $LauncherDotnet build $projPath -c Release -o $toolOut --nologo -v quiet --disable-build-servers 2>&1 | Out-String
+    $built = & $LauncherDotnet build $projPath -c Release -o $toolOut '-p:EnableSourceControlManagerQueries=false' --nologo -v quiet --disable-build-servers 2>&1 | Out-String
     $rc = $LASTEXITCODE
     $ErrorActionPreference = $old
     $toolDll = Join-Path $toolOut 'Thornswood-ShipRoot.dll'

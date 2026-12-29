@@ -32,6 +32,12 @@ colons, repeated spaces, Unicode and line breaks are kept as written.
 If the page is thrown away or taken from you while you write in it,
 your words stay on the screen to be copied until you leave them.
 
+If New page, New journal, Delete or Leave cannot be sent or queued,
+the title and words stay open for editing. Even after Discard and
+Continue, a new page or journal opens only when it arrives. If you
+write more while waiting, you stay on your draft and can open the
+new entry from the list.
+
 Map pin puts where you are standing on the page. Press the pin to see
 it with the nearest places round it, to open the world map there, or
 to leave a marker. One page has one pin, and rubbing it out of the

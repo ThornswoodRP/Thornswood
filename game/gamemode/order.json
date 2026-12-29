@@ -62,6 +62,8 @@
     "werewolf-wounds.ts",
     "spell-tomes.ts",
     "college.ts",
+    "magic-for-others.ts",
+    "college-lessons.ts",
     "strength-weapons.ts",
     "alchemy.ts",
     "map-markers.ts",
@@ -72,6 +74,7 @@
     "faction-robes.ts",
     "office.ts",
     "courts.ts",
+    "college-office.ts",
     "character-knowledge.ts",
     "chat-commands.ts",
     "teleport.ts",
@@ -123,6 +126,9 @@
     "staff-people.ts",
     "staff-world.ts",
     "events-register.ts",
+    "event-for-good.ts",
+    "risen.ts",
+    "event-crash-prayer.ts",
     "npc-server-startup.ts",
     "summons.ts",
     "spell-holds.ts",
@@ -135,6 +141,11 @@
     "thalmor-patrols.ts",
     "pets.ts",
     "property-start.ts",
-    "world-events.ts"
+    "own-rooms.ts",
+    "world-events.ts",
+    "plague.ts",
+    "event-story.ts",
+    "event-rules.ts",
+    "lich.ts"
   ]
 }

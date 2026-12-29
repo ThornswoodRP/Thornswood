@@ -166,6 +166,10 @@ function copyGame(out, repo = REPO) {
   copyTree(tables, path.join(out, 'gamemode-tables'));
 }
 
+// Load-Test.js reads the engine's minute line about its saves, which is a
+// debug line except for a slow minute (#10742).
+const LOG_LEVEL = 'debug';
+
 // The runner's server-settings.json.
 function runnerSettings({ order, seats, port, npcs, shape }) {
   return {
@@ -186,7 +190,8 @@ function runnerSettings({ order, seats, port, npcs, shape }) {
     thornswoodChargen: false,
     // The voice service Load-Test.js starts beside it, as the box's is, on
     // the live voice service's default port.
-    thornswoodVoicePort: 7778
+    thornswoodVoicePort: 7778,
+    logLevel: LOG_LEVEL
   };
 }
 
@@ -364,7 +369,8 @@ function fromInstalled(o) {
     thornswoodServer: 'dev',
     thornswoodRequirePass: true,
     thornswoodChargen: false,
-    thornswoodVoicePort: voicePort
+    thornswoodVoicePort: voicePort,
+    logLevel: LOG_LEVEL
   };
   Object.assign(settings, world);
   const kept = [];

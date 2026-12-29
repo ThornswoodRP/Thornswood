@@ -57,14 +57,14 @@ function setup() {
  s.w.ctx.__questRankRead=()=>({v:1,cls:'miner',ranks:{gatherer:'novice'}});
  assert.match(s.pick(),/Gatherer|unavailable/,'actual saved class is rechecked even when the ordinary class callback permits');
  assert.equal(h.have(500,item),0);assert.equal(s.stock.left(refs[0]),0);s.w.ctx.__questRankRead=standingRead;
- for(const ref of refs)assert.match(s.pick(ref),/Crimson Nirnroot/);
+ for(const ref of refs)assert.equal(s.pick(ref),'','a plant picked says nothing: the pack shows it');
  assert.equal(h.have(500,item),8);h.clock.now+=600000;assert.match(s.pick(),/all eight/);
  assert.deepEqual(s.counts(),{credit:8,normalGrants:0});
  assert.equal(s.w.svc.act(500,'return','crimson',null,7000).ok,true);assert.equal(h.have(500,item),5);
  assert.equal(h.form(500).props.thornswoodQuests.cool.crimson,h.clock.now+12*3600000);
 }
 {
- const s=setup();assert.equal(s.take().ok,true);assert.match(s.pick(),/Crimson Nirnroot/);
+ const s=setup();assert.equal(s.take().ok,true);assert.equal(s.pick(),'');
  assert.match(s.pick(),/already.*picked/);assert.equal(h.have(500,item),1);
  assert.equal(s.w.svc.act(500,'abandon','crimson',null,7000).ok,true);assert.equal(h.have(500,item),0);
  assert.equal(h.form(500).props.thornswoodQuests.cool.crimson,undefined);assert.equal(s.take().ok,true);
@@ -78,7 +78,7 @@ function setup() {
  assert.equal(s.counts().normalGrants,0);
  s.w.ctx.MERCHANT_TRADING.scarceHarvest=()=>{throw new Error('unavailable source data');};
  s.w.ctx.mp.getDescFromId=()=>{throw new Error('unavailable descriptions');};
- assert.match(s.pick(999999),/You pick/);assert.equal(s.counts().normalGrants,1,'ordinary plants do not consult quest services');
+ assert.equal(s.pick(999999),'');assert.equal(s.counts().normalGrants,1,'ordinary plants do not consult quest services');
  const hook=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')).match(/^mp\.onActivate = guard\('onActivate',[\s\S]*?^\}\);/m)[0];
  const get=s.w.ctx.mp.get;s.w.ctx.mp.get=(id,key)=>refs.includes(id)&&key==='baseDesc'?'other:Skyrim.esm':get(id,key);
  s.w.ctx.guard=(name,fn)=>fn;s.w.ctx.notify=()=>{};vm.runInContext(hook,s.w.ctx);

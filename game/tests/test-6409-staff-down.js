@@ -310,7 +310,7 @@ w.H.goDown(A_BJORN, 0);
 got = run(w, STAFFER, '/downstaff up ' + SERA);
 yes('U1 Stand up stands her up at a quarter, and she is told (' + to(got, SERA) + ')',
     !w.H.read(A_SERA).down && !w.dead[A_SERA] && w.health[A_SERA] >= 0.25 &&
-    to(got, SERA) === 'Staff stood you up. You are back on your feet, still hurt.' &&
+    to(got, SERA) === 'Staff stood you up.' &&
     w.records.some(function (r) { return r.did === 'downup' && r.who === SERA; }));
 w.health[A_SERA] = 0.2;
 w.H.goDown(A_SERA, A_BJORN);
@@ -402,6 +402,10 @@ w.refuseWrites = false;
   const clock = p.doc.querySelector('.down');
   yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
       /2:05/.test(clock.textContent) && /Held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, ends: 'death' } });
+  const last = p.doc.querySelector('.down');
+  yes('T1 and says so when the clock ends in a death for good (#9581)', !!last && /dies for good/.test(last.textContent) && !/temple/.test(last.textContent));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

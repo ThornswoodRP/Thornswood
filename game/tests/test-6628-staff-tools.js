@@ -246,10 +246,10 @@ test('god mode on somebody down stands them up the way a stabilize does (#8995)'
   const w = setup(), stood = [];
   let down = true;
   w.context.__thornswoodHurt = {read: () => ({down: down ? {at: 1} : null}),
-    standUp: (actor, how) => { stood.push([actor, how]); down = false; return 'You are back on your feet, still hurt.'; }};
+    standUp: (actor, how) => { stood.push([actor, how]); down = false; return true; }};
   w.run('/godmode', ['on']);
   assert.deepEqual(stood, [[10, 'god mode']]);
-  assert.ok(w.said.includes('You are back on your feet, still hurt.'));
+  assert.ok(!w.said.some(line => /back on your feet/.test(line)));
   w.run('/godmode', ['off']); w.run('/godmode', ['on']);
   assert.equal(stood.length, 1, 'somebody up is not stood up again');
 });

@@ -46,6 +46,11 @@
        the next run refused that as an uncommitted change. A clone left like
        that moves on; a run takes both along at once, and -Check names both;
        a change or a lone commit in vcpkg itself is still refused.
+   10. Issue #10778: the fork's clone has linked worktrees and keeps its own
+       settings in config.worktree. git submodule update writes core.worktree
+       into the config they share, and git then shows every file in them as
+       deleted. A run moves the fork, writes nothing there, and leaves them
+       clean.
 
   Writes only to a temp folder of its own, and removes it.
 #>
@@ -389,6 +394,31 @@ try {
         $r.Code -eq 0 -and (Rev $one) -eq $t8 -and (Rev $subDir) -eq $s4 -and (Rev $vcDir) -eq $v1 -and @(Status $subDir).Count -eq 0)
     $r = Run $one @('-Check')
     Yes "9. after which there is nothing to move (exit $($r.Code))" ($r.Code -eq 0 -and $r.Out -match 'Nothing to move')
+
+    # ---- 10. the fork's linked worktrees (#10778) ----
+    # As on One: git moves core.worktree to config.worktree when a tool turns
+    # per-worktree config on, as git sparse-checkout does.
+    $forkGit = ([string]@(G $subDir rev-parse --absolute-git-dir)[0]).Trim()
+    $shared = Join-Path $forkGit 'config'
+    $forkTree = Join-Path $tmp 'fork-tree'
+    $null = G $subDir worktree add -q --detach $forkTree
+    $home_ = ([string]@(G $subDir config core.worktree)[0]).Trim()
+    $null = G $subDir config extensions.worktreeConfig true
+    $null = G $subDir config --file (Join-Path $forkGit 'config.worktree') core.worktree $home_
+    $null = G $subDir config --file $shared --unset core.worktree
+    Yes '10. the fork and its linked worktree start clean' (@(Status $subDir).Count -eq 0 -and @(Status $forkTree).Count -eq 0)
+    $before = [IO.File]::ReadAllText($shared)
+    $t9 = Pin $t8 $s5 'pin the fork with vcpkg two, once more'
+    $r = Run $one
+    Yes "10. a run moves the fork to its pin (exit $($r.Code))" ($r.Code -eq 0 -and (Rev $one) -eq $t9 -and (Rev $subDir) -eq $s5 -and (Rev $vcDir) -eq $v2)
+    Yes '10. and writes nothing into the config its worktrees share' ([IO.File]::ReadAllText($shared) -ceq $before)
+    Yes '10. so the linked worktree is as clean as it was' (@(Status $forkTree).Count -eq 0)
+    # What the run did until 28 Dec, seen to be the fault.
+    $null = Pin $t9 $s4 'pin the fork with vcpkg one, the last time'
+    $null = G $one fetch -q origin
+    $null = G $one -c submodule.recurse=false checkout -q --detach origin/main
+    $null = G $one submodule update -q --checkout -- engine/skymp
+    Yes '10. where git submodule update makes every file there read as deleted' (@(Status $forkTree | Where-Object { $_ -match '^ ?D' }).Count -gt 0)
 } finally {
     foreach ($k in $keep.Keys) { [Environment]::SetEnvironmentVariable($k, $keep[$k]) }
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

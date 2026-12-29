@@ -296,6 +296,7 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
       return Object.assign({start: () => true, stop() { made1.stopped++; }},
         legacy ? {} : {handover() { made1.handed++; return {key:options.key, mark:'runtime'}; }});
     },
+    STAFF_DATA:{'quest-givers.json':{givers:{}}},
     MERCHANT_TRADING: {prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
       installMerchantTrading: () => ({nativeReady: () => true, start() {}, shutdown() {}})}
   };

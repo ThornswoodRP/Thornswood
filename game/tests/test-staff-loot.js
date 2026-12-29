@@ -105,23 +105,24 @@ act('themegone', { theme: 'falmer' });
 
 // ---------------------------------------------------------- D. a restart --
 const coins = () => ((w.row(JORDIS).inventory || {}).entries || []).filter(e => e.baseId === 0xf).reduce((n, e) => n + e.count, 0);
-act('tier', Object.assign({}, tier4, { chest: { gold: [900, 900], items: [0, 0] } }));
+// More than any world event's chest holds, which is in the same count (#9581).
+act('tier', Object.assign({}, tier4, { chest: { gold: [3000, 3000], items: [0, 0] } }));
 const had = coins();
 w.activate(CHEST, JORDIS); w.run(1000);
 w.say(JORDIS, '/loot all'); w.run(1000); // what the pick list's Take all sends (#8989)
-yes('D1 a chest in a tier 4 place pays what was set (' + (coins() - had) + ' gold)', coins() - had === 900);
+yes('D1 a chest in a tier 4 place pays what was set (' + (coins() - had) + ' gold)', coins() - had === 3000);
 r = act('tier', Object.assign({}, tier4, { chest: { gold: [50, 50], items: [1, 1] }, end: { gold: [60, 60], items: [1, 1] } }));
-yes('D2 the tier is cut, and the most a chest was ever set to is kept', r.ok && L().rollPile(4, 'chest').gold === 50 && kept().most.chest === 900);
+yes('D2 the tier is cut, and the most a chest was ever set to is kept', r.ok && L().rollPile(4, 'chest').gold === 50 && kept().most.chest === 3000);
 yes('D3 the gamemode loads again after a restart', w.restart().loaded);
 [BRILL, JORDIS].forEach(w.arrive);
 w.run(30000);
 onlyJordisIsAdmin();
 yes('D4 with the tier, the theme and the place as they were set', L().rollPile(4, 'chest').gold === 50 && L().rollPile(3, 'end').gold >= 20 &&
   L().themeOf(barrow) === 'giantcamp' && L().goodsFor(5, 'giantcamp').some(x => x.desc === ore));
-yes('D5 and the pile that paid 900 did not stop the rewards', L().runsRemaining(JORDIS) === 3);
+yes('D5 and the pile that paid 3000 did not stop the rewards', L().runsRemaining(JORDIS) === 3);
 send(JORDIS, { do: 'open', page: 'loot', pick: {} });
 r = act('tierstart', { tier: '4' });
-yes('D6 a tier goes back to its first numbers (' + r.text + ')', r.ok && same(L().PILES[4].end.gold, [50, 100]) && same(L().PILES[4].chest.gold, [10, 20]) && !kept().tiers[4] && kept().most.chest === 900);
+yes('D6 a tier goes back to its first numbers (' + r.text + ')', r.ok && same(L().PILES[4].end.gold, [50, 100]) && same(L().PILES[4].chest.gold, [10, 20]) && !kept().tiers[4] && kept().most.chest === 3000);
 act('place', { cell: barrow, theme: 'barrow' });
 yes('C10 an empty theme goes, and a changed one goes back to its first goods', act('themegone', { theme: 'giantcamp' }).ok && !T('giantcamp') &&
   act('themegone', { theme: 'barrow' }).ok && !T('barrow').changed && act('themegone', { theme: 'barrow' }).ok === false);

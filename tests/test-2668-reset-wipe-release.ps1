@@ -98,7 +98,7 @@ Yes 'S3 both scripts load the one writer, and neither writes a list of its own' 
 $parts = @()
 $gmText = [IO.File]::ReadAllText($Gm)
 $m = [regex]::Match($gmText, "var PARTS = \[([^\]]*)\];")
-if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z]+)'") | ForEach-Object { $_.Groups[1].Value }) }
+if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z ]+)'") | ForEach-Object { $_.Groups[1].Value }) }
 Yes ('S4 the gamemode''s release parts are read (' + ($parts -join ', ') + ')') ($parts.Count -ge 6 -and ($parts -contains 'merchants'))
 $assign = @($W.ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -in '$Moves', '$WipeDone' }, $true))
 $Moves = @(); $WipeDone = @()
@@ -115,13 +115,13 @@ $WipeRequestText = if ($wr.Count -eq 1) { [string](& ([scriptblock]::Create($wr[
 # file, runs on the fresh world and finds nothing. Nor 'gifts' (#10493): a
 # wipe keeps private/staff-gifts.json, whose waiting gifts are by profile, so
 # a profile the wipe's list names still has its gifts let go.
-$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -ne 'events' -and $_ -ne 'gifts' })
+$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -notlike 'event*' -and $_ -ne 'gifts' })
 Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + ($WipeDone -join ', ') + ')') (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
                 dungeon = @('dungeon-rewards-ledger.json'); cargo = @('trade-cargo.json'); stalls = @('market-stalls.json'); carts = @('trade-carts.json')
                 books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json')
-                contracts = @('contracts.json') }
+                college = @('college.json'); contracts = @('contracts.json') }
 $all = $true
 foreach ($p in $WipeDone) {
     if (-not $registers.ContainsKey($p)) { $all = $false; Write-Host "      no register known for $p"; continue }
@@ -491,10 +491,10 @@ try {
             $G.resetFresh -and -not $G.resetFresh.unread -and (@($G.resetFresh.seen) -join ',') -eq 'True,False,False')
         Yes ('G2b a reset''s list with no profile has every part but the saves waiting on it, the saves being done already (' + (@($G.resetFresh.waiting) -join ', ') + ')') (
             $G.resetFresh -and (@($G.resetFresh.waiting) -join ',') -eq (@($others | Where-Object { $_ -ne 'saves' }) -join ','))
-        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, gifts, merchants and events parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
-            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,gifts,merchants,events')
-        Yes ('G4 a wipe''s list with no profile has only the social, restraints, gifts, merchants and events parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
-            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,gifts,merchants,events')
+        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, gifts, merchants and events'' parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
+            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,gifts,merchants,events,event yes,event prayers,event lich')
+        Yes ('G4 a wipe''s list with no profile has only the social, restraints, gifts, merchants and events'' parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
+            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,gifts,merchants,events,event yes,event prayers,event lich')
     }
 }
 catch {

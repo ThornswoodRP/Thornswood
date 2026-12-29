@@ -164,9 +164,11 @@ const ENGINE = {
   serverNpcAttack: no,
   // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
   serverNpcShoot: function () { return 0; },
+  serverNpcSwapWeapon: no,
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,
+  setRisen: nothing,
   setNpcDifficultyTier: nothing,
   setNpcPlacementExclusions: nothing,
   setNpcServerControlled: nothing,

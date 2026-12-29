@@ -1088,6 +1088,10 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
+  // The Divines' own burn somebody who has risen as one of the dead (#10494).
+  const risen = globalThis.__thornswoodRisen;
+  const ashes = risen && !shrine.tradition ? risen.ashes(actorId, 'The shrine of ' + shrine.who) : '';
+  if (ashes) return ashes;
   const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
   try {
     // One record, so a new blessing always replaces the old one (#8580).
@@ -1153,7 +1157,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -1231,8 +1235,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*
@@ -2139,6 +2145,12 @@ function milk(actorId, refrId, baseDesc) {
            worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
+// An animal of our own (#9579, dressedAs in game/data/dungeon-people.json) is
+// dressed as the animal its record is made after. The table is read from the
+// game's plugins, before our own records are written.
+Object.values(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'] ? STAFF_DATA['dungeon-people.json'].people : {}).forEach(function (row) {
+  if (row.dressedAs && HUNTS_BY_BASE[row.as]) HUNTS_BY_BASE[row.dressedAs] = Object.assign({}, HUNTS_BY_BASE[row.as], { name: row.name });
+});
 
 /*
   HOW LONG A BODY LIES THERE. THE RULEBOOK DOES NOT SET IT, AND IT IS THE
@@ -2274,7 +2286,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -2282,6 +2296,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -2304,6 +2319,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.
@@ -2747,6 +2763,30 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       mp.set(refrId, 'owner', owner);
     }
   }
+  // A hatch into a room of our own opens with its world event (own-rooms.ts).
+  const ownRooms = globalThis.__thornswoodOwnRooms;
+  const shutHatch = ownRooms ? ownRooms.refuse(refrId) : '';
+  if (shutHatch) { say(casterRefrId, shutHatch); return false; }
+  /*
+    A DOOR INTO A WORLD EVENT THAT ENDS CHARACTERS asks before anything else
+    (event-for-good.ts). A press it cannot read stays shut: nobody is let
+    past the question on a guess.
+  */
+  const forGood = globalThis.__thornswoodEventForGood;
+  if (forGood) {
+    let asked = true;
+    try { asked = forGood.pressed(casterRefrId, refrId); } catch (e) {
+      log('the question at the door', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      say(casterRefrId, 'The door did not open. Tell staff with /helpme.');
+    }
+    if (asked) return false;
+  }
+  /*
+    SOMEBODY OF A WORLD EVENT, OR A THING ITS STORY USES (event-story.ts,
+    #9581). After the question at the door, so nobody is spoken to past it.
+  */
+  const eventStory = globalThis.__thornswoodEventStory;
+  if (eventStory && eventStory.pressed(casterRefrId, refrId)) return false;
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
     block. Before the door they came in by, so a press the panel held

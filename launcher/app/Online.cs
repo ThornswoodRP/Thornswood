@@ -66,7 +66,9 @@ namespace Thornswood
             got.Max = fallbackMax;
             string url = "";
             string why = null;
+            // TEMPORARY #8963: how far a failed read of the server got
             string traced = null, tracedShape = null;
+            // END TEMPORARY #8963
             Exception error = null;
             try
             {
@@ -77,11 +79,13 @@ namespace Thornswood
                     // should not hold the page for thirty seconds: the answer
                     // has 2.5 seconds to start (Http).
                     byte[] raw;
+                    // TEMPORARY #8963: how far a failed read of the server got
                     using (ReadTrace trace = ReadTrace.Watch(url))
                     {
                         raw = Http.GetOrNull(url, 2500, Http.DefaultReadMs, out why);
                         if (raw == null && trace != null) { traced = trace.Line(); tracedShape = trace.Shape; }
                     }
+                    // END TEMPORARY #8963
                     if (raw != null)
                     {
                         int at = 0;
@@ -104,7 +108,9 @@ namespace Thornswood
             }
             catch (Exception ex) { why = Failure.Plain(ex, null); error = ex; }
             SayWhenItChanges(resourcePort, url, why, error);
+            // TEMPORARY #8963: how far a failed read of the server got
             SayTraceWhenItChanges(resourcePort, url, traced, tracedShape);
+            // END TEMPORARY #8963
             return got;
         }
 
@@ -137,6 +143,7 @@ namespace Thornswood
                 Swallow.Say("Online.AskPort", "how many are awake reads again from " + url + ".");
         }
 
+        // TEMPORARY #8963: how far a failed read of the server got
         // What shape the last failed read of each port had (ReadTrace.Shape):
         // null when it read, or when nothing could be traced.
         static readonly System.Collections.Generic.Dictionary<int, string> lastShape = new System.Collections.Generic.Dictionary<int, string>();
@@ -160,6 +167,7 @@ namespace Thornswood
             if (traced != null)
                 Swallow.Say("Online.AskPort", "the read of " + url + " " + traced + ". Said again when that changes.");
         }
+        // END TEMPORARY #8963
 
         /// <summary>
         /// What to put on the Play page: the server's own headcount, or

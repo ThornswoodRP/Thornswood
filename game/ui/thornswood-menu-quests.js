@@ -91,7 +91,7 @@
   function work(){
     var data=(S.character&&S.character.activeQuests)||{};
     return (data.board||[]).map(function(r){
-      return {source:'Board',kind:r.wanted?'Bounty':r.haul?'Haul':r.parcel?'Parcel':r.letter?'Letter':'Job',title:r.title||r.text,from:r.name,gold:r.reward,active:r.active!==false,
+      return {source:'Board',kind:r.wanted?'Bounty':r.haul?'Haul':r.parcel?'Parcel':r.letter?'Letter':'Job',title:r.title||r.text,words:r.title?r.text:'',from:r.where?r.name+', '+r.where:r.name,gold:r.reward,active:r.active!==false,
         waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,quest:'Board '+r.hold+' '+r.at,back:'/myquests board-leave '+r.hold+' '+r.n+' '+r.at,canLeave:true};
     }).concat((data.guild||[]).map(function(r){
       return {source:'Guild',kind:'Guild work',title:r.title,from:r.from,gold:r.gold,progress:r.progress,active:r.active,items:r.items,noMap:r.noMap,noCompass:r.noCompass,waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,
@@ -120,7 +120,7 @@
       if(r.canLeave)buttons.push(K.press('Hand it back',function(){
         K.ask('Hand back: '+r.title+'?','You can take it again after the wait.','Hand it back',function(){mark(r,'map',false);mark(r,'compass',false);net(r.back);});
       },'bad'));
-      return [kindOf(r),r.kind,r.title,progress(r),el('span','dim',r.from||''),pays(r),buttons];
+      return [kindOf(r),r.kind,r.words?[el('div','quest-title',r.title),el('div','quest-words',r.words)]:r.title,progress(r),el('span','dim',r.from||''),pays(r),buttons];
     }))):K.none('Nothing taken on'),
     back.length?[K.heading('Handed back'),K.table(['','What','From','Take again in'],back.map(function(r){
       return [kindOf(r),r.title,r.from||'',K.left(r.waitUntil,'Now')];
@@ -136,7 +136,7 @@
   }
   K.share({mark: mark, showOnMap: showOnMap, marked: marked, markButton: markButton});
   // Where the list has fewer than 52 letters' width, in large words on a narrow menu, a quest's buttons stand under each other.
-  K.css('#' + K.ID + ' .quest-list{container-type:inline-size}\n@container (max-width:52em){#' + K.ID + ' .quest-list td.end{white-space:normal}#' + K.ID + ' .quest-list td.end .tsbtn{margin:2px 0 2px 4px}}');
+  K.css('#' + K.ID + ' .quest-title{padding-top:5px}\n#' + K.ID + ' .quest-words{padding-bottom:5px;color:var(--dim);white-space:pre-wrap;overflow-wrap:anywhere}\n#' + K.ID + ' .quest-list{container-type:inline-size}\n@container (max-width:52em){#' + K.ID + ' .quest-list td.end{white-space:normal}#' + K.ID + ' .quest-list td.end .tsbtn{margin:2px 0 2px 4px}}');
   K.page({
     name: 'quests', views: {'from:quests': questsView},
     drawnFrom: function (t) { return t.source === 'quests' ? {data: [S.character && S.character.activeQuests, marks]} : null; },

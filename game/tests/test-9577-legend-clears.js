@@ -215,7 +215,8 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
     v.access === 'Whichever of Companions or Thieves Guild clears it last takes it as its base. It can be cleared once more, and then it closes for good.');
   legend = { state: 'open', left: '', factions: [] };
   yes('B: one of a single clear says nothing of it', !press().access);
-  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \? ' until this Legend fills again\.'/.test(gm));
+  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \? 'legend' : ''/.test(gm) &&
+    /chest\.refills === 'legend' \? ' until this Legend fills again\.'/.test(gm));
 }
 
 // ===================================================================== C

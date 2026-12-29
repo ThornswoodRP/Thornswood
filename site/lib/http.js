@@ -111,9 +111,10 @@ const sendJson = (res, code, obj) => send(res, code, JSON.stringify(obj));
 
   headers are the ones this file is served with (content-type, and on /file/
   the attachment name and its validators), lower case so none is sent twice.
-  When they carry an etag or last-modified, an If-Range that names neither is
-  a client resuming a file that has since changed, and it gets the whole new
-  file rather than the tail of it. head is a HEAD: headers only, and a HEAD
+  An If-Range that names neither their etag nor their last-modified is a
+  client resuming a file that has since changed, and it gets the whole new
+  file rather than the tail of it. With neither in the headers nothing can
+  match, so the whole file it is too (#10636): every caller passes them. head is a HEAD: headers only, and a HEAD
   with a range on the installer does not read half a gigabyte to throw away.
 */
 function rangeReply(req, res, file, size, headers, head) {
@@ -121,8 +122,7 @@ function rangeReply(req, res, file, size, headers, head) {
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
   if (!m) return false;
   const ifRange = req.headers['if-range'];
-  if (ifRange && (headers.etag || headers['last-modified']) &&
-      ifRange !== headers.etag && ifRange !== headers['last-modified']) return false;
+  if (ifRange && ifRange !== headers.etag && ifRange !== headers['last-modified']) return false;
   let start = m[1] === '' ? null : parseInt(m[1], 10);
   let end = m[2] === '' ? null : parseInt(m[2], 10);
   // bytes=-500 means the LAST 500, not "from 0 to 500".

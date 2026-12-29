@@ -9,7 +9,8 @@
   texts the credits page links to and page-versions.json went out as a bare
   text/plain. marked-LICENSE.txt is UTF-8 with a (c) sign and curly quotes,
   nosniff is on and the file has no BOM, so a browser read it as
-  Windows-1252 and showed "Copyright Â© 2004".
+  Windows-1252 and showed an A with a circumflex before
+  the copyright sign: "Copyright \u00C2\u00A9 2004".
 
   Against a copy of the site in a scratch folder on a spare port:
     A  each .txt in site/public goes out as text/plain; charset=utf-8, its

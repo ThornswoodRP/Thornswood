@@ -99,7 +99,7 @@
   /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
   var PANELS = [
     { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat', '#ts-dungeons',
-                                '#ts-party', '#ts-journal', '#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-carcass', '#ts-fishing', '#ts-afk', '#ts-destination',
+                                '#ts-party', '#ts-ask', '#ts-pet', '#ts-dungeon', '#ts-carcass', '#ts-fishing', '#ts-afk', '#ts-destination',
                                 '#ts-maneuvers', '#thornswood-wheel', '#ts-furniture', '#ts-ride-voyage', '#ts-cart-road'] },
     { name: 'Look prompt', roots: ['#ts-look', '#ts-mold', '#ts-lock', '#ts-repair-line', '#ts-treat-line', '#ts-preserve-line',
                                    '#ts-furniture-line', '#ts-furniture-piece'] },
