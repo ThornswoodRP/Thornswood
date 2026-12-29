@@ -332,4 +332,10 @@ the tables left the file for `game\gamemode-tables` (#5191):
   `tests\test-deploy-server-swap.ps1` exercise the restore with local
   stand-ins.
 
+  A release that still tracks `game/gamemode.js` copies it during a hotfix.
+  When a newer fix carries only source parts, `HotfixCommit.ps1` builds
+  that release's file from its own parts plus the selected fix. The box and
+  the promotion check repeat the build before accepting the resulting tree.
+  The normal source-only tree stays free of the joined file.
+
 Parts can be regrouped by system once nothing outside a part uses its names.

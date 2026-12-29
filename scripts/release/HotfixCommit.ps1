@@ -31,6 +31,9 @@
        title keeps its pull request's (#N), which is what the release notes
        are read from; the date keeps the launcher's number
        (LauncherVersion.ps1) the one main gives the same change.
+  Older live builds still ship a tracked game/gamemode.js. When the fix
+  carries only parts, the merge and its independent replay both rebuild
+  that one file from the merged parts with the trusted release builder.
   A fix that does not go on cleanly stops it and names the files: it needs
   something else main has and the live build does not, so main's next build
   carries it.
@@ -57,6 +60,7 @@ function Invoke-HotfixGit {
   $si.FileName = (Get-Command git -CommandType Application | Select-Object -First 1).Source
   foreach ($w in @('-C', $RepoDir) + $Words) { $si.ArgumentList.Add($w) }
   $si.UseShellExecute = $false
+  $si.CreateNoWindow = $true
   $si.RedirectStandardInput = $true
   $si.RedirectStandardOutput = $true
   $si.RedirectStandardError = $true
@@ -94,6 +98,35 @@ function Get-HotfixTreeWithFlows {
     $of = { param($t) @((Read-HotfixGit $RepoDir @('ls-tree', '-r', $t, '--', ($script:HotfixFlows + '/'))) -split "`r?`n" | Where-Object { $_ }) }
     $lines = @(& $of $Tree | ForEach-Object { '0 ' + ('0' * 40) + "`t" + ($_ -split "`t", 2)[1] }) + @(& $of $Flows)
     if ($lines.Count) { $null = Read-HotfixGit $RepoDir @('update-index', '--index-info') -In (($lines -join "`n") + "`n") -Env $e }
+    return (Read-HotfixGit $RepoDir @('write-tree') -Env $e)
+  } finally { Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue }
+}
+
+# A pre-#5348 release copies the tracked file. A newer fix only changes
+# source parts. Use the same builder as the deploy artifact on the merged
+# tree so a later change that is on main alone cannot reach this release.
+function Get-HotfixGamemodeTree {
+  param([string]$RepoDir, [string]$On, [string]$Tree, [string]$Was, [string]$Now)
+  $file = 'game/gamemode.js'
+  $entry = Read-HotfixGit $RepoDir @('ls-tree', $Tree, '--', $file)
+  if (-not $entry) { return $Tree }
+  if (Read-HotfixGit $RepoDir @('ls-tree', $Now, '--', $file)) { return $Tree }
+  if (Read-HotfixGit $RepoDir @('ls-tree', $Was, '--', $file)) { return $Tree }
+  if (-not (Read-HotfixGit $RepoDir @('diff', '--name-only', $On, $Tree, '--', 'game/gamemode/'))) { return $Tree }
+  if ($entry -cnotmatch '^100644 blob ') { throw 'The tracked gamemode must be a regular file.' }
+
+  . (Join-Path $PSScriptRoot '..\deploy\Artifact.ps1')
+  Initialize-ThornswoodArtifactType
+  $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+  $index = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('Thornswood-hotfix-index-' + [Guid]::NewGuid().ToString('N'))
+  $e = @{ GIT_INDEX_FILE = $index }
+  try {
+    $built = Get-ThornswoodArtifactGamemode -RepoDir $RepoDir -Commit $Tree -Git $git -OutDir (Split-Path -Parent $index)
+    # The builder writes UTF-8. Preserve every line break, including the last.
+    $text = [Text.UTF8Encoding]::new($false, $true).GetString($built)
+    $blob = Read-HotfixGit $RepoDir @('hash-object', '-w', '--stdin') -In $text
+    $null = Read-HotfixGit $RepoDir @('read-tree', $Tree) -Env $e
+    $null = Read-HotfixGit $RepoDir @('update-index', '--cacheinfo', "100644,$blob,$file") -Env $e
     return (Read-HotfixGit $RepoDir @('write-tree') -Env $e)
   } finally { Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue }
 }
@@ -137,7 +170,7 @@ function Get-HotfixTree {
   }
   if ($r.Code -ne 0 -or $lines.Count -lt 1 -or $lines[0] -notmatch '^[0-9a-f]{40}$') { throw "git merge-tree ended $($r.Code): $($r.Err)" }
   if ($lines[0] -eq $mine) { throw "$(Get-HotfixTitle $RepoDir $Fix) is in the live build already" }
-  return $lines[0]
+  return (Get-HotfixGamemodeTree $RepoDir $mine $lines[0] $was $now)
 }
 
 function Get-HotfixTitle {
