@@ -296,13 +296,6 @@ WHAT IT PUTS IN THE PLUGIN
       stands raised behind the lever that opens its hatch. The draugr
       stand under those markers, so the catalogue is told of them too.
 
-  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
-      2026, page answer B). Its black door starts switched off behind a
-      talking door that asks for the Dark Brotherhood's passphrase, and only
-      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
-      switches the black door on and the talking door off, as those quests
-      leave them.
-
   10i. The pine growing through the paving outside Solitude (#9520).
       kept_switch_offs.py switches off only Update.esm's fcc and checks
       both it and the road it grew through before doing so.
@@ -551,7 +544,6 @@ import claimable_doors  # noqa: E402 (three individually reviewed XLOC-only over
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
-import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import kept_switch_offs  # noqa: E402 (what a city mod took away stays away, #9524)
 import quest_gates  # noqa: E402 (the gates only a stopped quest opens, #9953)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
@@ -3733,7 +3725,6 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
-    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
     quest_gates.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     quest_gate_copies = quest_gates.entries(plugins, win, policy, subrecords)
@@ -4210,7 +4201,6 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
-    placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
     placed_overrides += [e for e, _ in quest_gate_copies]
     for e in placed_overrides:
@@ -4444,11 +4434,6 @@ def build(data_dir, tables_dir=None):
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
                                 pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
-        for e, mode in sanctuary_copies:
-            src = plugins[e.pi]
-            what = 'Dawnstar Sanctuary %x' % e.fid
-            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in kept_off_copies:
             src = plugins[e.pi]
             what = 'kept switched off %x' % e.fid
@@ -4743,7 +4728,6 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
-        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'questGates': quest_gates.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
@@ -5861,8 +5845,6 @@ def verify(data_dir, plugin_bytes, manifest):
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
-    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
-                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,

@@ -36,7 +36,6 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [Generated.ps1](Generated.ps1) | Shared helpers for building and checking Thornswood's animation and body files. |
 | [character_colors.py](character_colors.py) | Defines the character creation palettes and verifies compatible race and eye records in the collection (#8008). |
 | [cistern_passage.py](cistern_passage.py) | Verifies the retired Cistern passage roles and dependencies before enabling its ordinary pair and disabling only the old Riften cover and hidden leaves. |
-| [dawnstar_sanctuary.py](dawnstar_sanctuary.py) | Switches on the Dawnstar Sanctuary's black door and switches off the talking door in front of it, so the Sanctuary is open to everyone (#9516). |
 | [kept_switch_offs.py](kept_switch_offs.py) | Switches off the pine growing through the Solitude road (#9520). |
 | [own_rooms.py](own_rooms.py) | Copies a room of Skyrim's into one of Thornswood's own, and hangs the doors and hatches that lead to it (game/data/own-rooms.json), for dungeon_copies.py (#10494). |
 | [quest_gates.py](quest_gates.py) | Opens the ways on in dungeons that only a stopped Skyrim quest opens, from Geirmund's Hall to Dimhollow Crypt (#9953), and takes out what shuts people in at the end of Kilkreath and Halldir's Cairn (#8628). |
