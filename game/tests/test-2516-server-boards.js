@@ -249,7 +249,8 @@ const before = { ref: W.boards().whiterun.ref, box: W.boards().whiterun.boxRef }
 world[STEWARD.a].worldOrCellDesc = W.boards().whiterun.cell;
 world[STEWARD.a].pos = W.boards().whiterun.pos.slice();
 world[STEWARD.a].angle = [3, 0, 200];
-inDir(function () { W.command('/board', ['/board', 'move'], STEWARD.a, STEWARD.pid, function () { }); });
+const said = [];
+inDir(function () { W.command('/board', ['/board', 'move'], STEWARD.a, STEWARD.pid, function (p, t) { said.push(t); }); });
 yes('S6 a steward picks up the board with its box, at the angle it has', near([inHand.angle], [W.boardAngle('whiterun')]) &&
     inHand.hide.join() === [before.ref, before.box].join() && inHand.parts.length === 2 && near(world[before.ref].pos, WR_SPOT));
 world[STEWARD.a].worldOrCellDesc = WHITERUN_WORLD;
