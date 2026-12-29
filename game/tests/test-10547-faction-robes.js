@@ -62,7 +62,7 @@ vm.runInContext('(function () { var g = globalThis, P = g.__thornswoodProgressio
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-10547-'));
 box.env = {
-  fs, path, privDir: dir, now: () => Date.now(),
+  fs, path, privDir: dir, saveWhole: require('../../tests/fixtures/write-whole'), now: () => Date.now(),
   roles: (pid) => ({ business: false, leads: Number(pid) === 1 ? ['Forsworn Leader'] : [], staff: false, account: 'a' + pid }),
   silenced: () => false, nameOf: (actorId, pid) => 'M' + pid,
   find: (actorId, who) => ({ actorId: 0xff000000 + Number(who), pid: Number(who), name: 'M' + who, why: '' }),

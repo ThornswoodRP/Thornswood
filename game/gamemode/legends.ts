@@ -280,15 +280,11 @@
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
   function writeRecord(next) {
-    var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
-      var fd = fs.openSync(file + '.tmp', 'r+');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
@@ -348,12 +344,10 @@
     write carries them all.
   */
   function writeTimeline(timeline) {
-    var fs = require('fs');
     var file = dataPath();
     var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ at: Date.now(), entries: entries }));
     } catch (e) {
       llog('could not write the timeline', file + ':', (e && e.message) || e);
     }

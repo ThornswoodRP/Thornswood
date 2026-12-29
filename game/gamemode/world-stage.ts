@@ -278,10 +278,9 @@
       if (old) rows[rows.indexOf(old)] = row;
       else rows.push(row);
     }
-    var fs = require('fs'), file = cataloguePath();
+    var file = cataloguePath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
     } catch (e) {
       wlog('could not save stage catalogue:', e && e.message);
       return { ok: false, why: 'The stage list could not be saved.' };
@@ -317,11 +316,10 @@
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
       var c = next.history.length ? next.history[next.history.length - 1] : null;
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         id: c ? c.id : startId(), since: c ? c.at : 0,
         history: next.history, pending: next.pending
       }));
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       wlog('could not write', file + ':', (e && e.message) || e, '; the world stays at', currentId());
       return false;

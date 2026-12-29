@@ -227,8 +227,7 @@
     var dir = privateDir();
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { }
     var file = path.join(dir, REGISTER);
-    fs.writeFileSync(file + '.tmp', JSON.stringify(reg, null, 2) + '\n', 'utf8');
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, JSON.stringify(reg, null, 2) + '\n');
   }
 
   // The form is still there, still this road's slot, still made from the

@@ -45,6 +45,7 @@ const vm = require('vm');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
@@ -371,6 +372,7 @@ for (const s of Object.values(stations)) {
   }
 }
 const mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }

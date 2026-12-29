@@ -385,8 +385,7 @@ module.exports = {
       if (state.unreadable && fs.existsSync(file)) {
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
     } catch (e) {
       clog('could not write', file + ':', (e && e.message) || e, '; nothing changed');
       return false;

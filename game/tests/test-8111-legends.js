@@ -32,6 +32,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -85,6 +86,7 @@ function box(priv) {
   };
   const props = {}, said = [], logs = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: priv }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -199,6 +201,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   yes('D: the social block is where this reads it', !!SOCIAL);
   const store = {};
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [A, B].filter(x => store[x]);
