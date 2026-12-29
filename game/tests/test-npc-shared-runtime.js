@@ -1644,11 +1644,12 @@ test('An archer with a clear shot stands, faces its target and shoots, a shot at
   assert.ok(Math.abs(f.states.get(1).rot[2]) < 2, 'it turns to them: ' + f.states.get(1).rot);
   f.stop();
 });
-test('Within reach of a blow an archer uses its bow for one, and without a bow nobody shoots', () => {
+// #10192: it struck with the bow, which a Falmer or a draugr has no blow for.
+test('An archer with no blade shoots who is within reach too, and without a bow nobody shoots', () => {
   const near = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[60,60,0]}}});
   near.advance(5000);
-  assert.equal(near.shots.length, 0);
-  assert.ok(near.attacks.length > 0);
+  assert.ok(near.shots.length > 1, 'it shoots: ' + near.shots.length);
+  assert.equal(near.attackAttempts.length, 0, 'and never tries to strike with the bow');
   near.stop();
   const none = fixture({count:1,humans:[100],npc:{1:archer({shotRange:0})},human:{100:{pos:[500,10,0]}}});
   none.advance(5000);
@@ -1744,13 +1745,14 @@ test('A shut gate stops a shot as it stops a walk', () => {
   open.stop();
 });
 test('An archer over a drawn shot stands until it is loosed, and puts the bow away when the fight ends', () => {
-  const f = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[500,10,0]}}});
+  const f = fixture({count:1,humans:[100],npc:{1:archer({spareBlade:true,spareShotRange:0})},human:{100:{pos:[500,10,0]}}});
   f.advance(1500);
   assert.equal(f.shots.length, 1);
-  // They run in close: it finishes the shot, then strikes.
+  // They run in close: it finishes the shot, then strikes with its blade.
   f.states.get(100).pos = [60,60,0];
   f.advance(f.shots[0].at+2400-f.time());
   assert.equal(f.attackAttempts.length, 0, 'no blow over a drawn bow');
+  assert.equal(f.swaps.length, 0, 'nor another weapon');
   f.advance(500);
   assert.ok(f.attacks.length > 0);
   f.states.get(1).combatTarget = 0;f.states.get(100).isDead = true;
