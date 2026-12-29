@@ -21776,7 +21776,10 @@ function counted(name, fn) {
               script on the server and was counted as the engine's)
     loop      how late the event loop ran, p50, p99 and worst. The engine's
               tick runs on this loop, so a slow tick shows up here as delay
-    and the five costliest handlers, with their worst single call.
+    and the five costliest handlers, with their worst single call, then the
+    server's own NPCs: how they stand, and what they did since the last line
+    (activity() in npc-server-runtime.ts, a line a minute of its own until
+    #10742).
 
   READ IT AS a before and after in one place: stand in the same spot with the
   NPCs on and off, and the busy and loop figures say whether the server
@@ -21860,7 +21863,12 @@ try { (function () {
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
-        }).join('; ') || 'nothing ran'));
+        }).join('; ') || 'nothing ran') + npcsNow());
+  }
+  function npcsNow() {
+    const npcs = g.__thornswoodNpcRuntime;
+    try { return npcs && npcs.activity ? '; NPCs: ' + npcs.activity() : ''; }
+    catch (e) { return '; NPCs: not read, ' + e; }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -38191,9 +38199,14 @@ log('gamemode loaded:',
             }, null, 2));
             readAt = 0;                       // make the next tick re-read it
             listAt = Date.now();
-            note('list refreshed from the site, ' + doc.profiles.length + ' profiles, ' +
-                 (Array.isArray(doc.devProfiles) ? doc.devProfiles.length : 0) + ' dev, ' +
-                 (Array.isArray(doc.adminProfiles) ? doc.adminProfiles.length : 0) + ' admin');
+            // Said when the numbers are not what they were (#10742), not every
+            // five minutes. A refresh that fails says so where it fails.
+            var size = function (list) { return Array.isArray(list) ? list.length : 0; };
+            var counts = [size(doc.profiles), size(doc.devProfiles), size(doc.adminProfiles)].join('/');
+            if (counts !== [size(had.profiles), size(had.devProfiles), size(had.adminProfiles)].join('/')) {
+              note('list refreshed from the site, ' + size(doc.profiles) + ' profiles, ' +
+                   size(doc.devProfiles) + ' dev, ' + size(doc.adminProfiles) + ' admin');
+            }
             /*
               The roles may have changed, so whoever keeps which character
               holds an office (the property block, #2551) reads them now: a
@@ -68440,7 +68453,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) rest(place, Date.now(), 'it was cleared');
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared'); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -68484,14 +68497,18 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
+  /*
+    Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
+    put down only for its hold's share. Said only of a place somebody was in
+    (#10742): the rest take turns all day with nobody there to notice.
+  */
   function rest(place, now, why, ms) {
-    var s = stateOf(place);
+    var s = stateOf(place), entered = s.visited;
     switchOff(place);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'rests:', why);
+    if (entered) dlog(place.key, 'rests:', why);
   }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
@@ -68515,7 +68532,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'is active again');
   }
 
   // ------------------------------------------------------ whose turn it is --
@@ -125368,15 +125384,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       step(id,a.mode==='ambient' ? UNSEEN_EVERY : SEEN_STEP);moves++;background++;
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
-    if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
-        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending; '+
-        'background work continues without connections');
-      const merchantStatus=population && population.merchantStats && population.merchantStats();
-      if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
-        ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
-      moved=0;background=0;attacks=0;shots=0;lastReport=now();
-    }
+    if(now()-lastReport>=60000) {checkPurses();lastReport=now();}
+  }
+  // Looked at once a minute, and said only when it stops being well, differs
+  // from what was last said, or is well again (#10742).
+  let pursesSaid='';
+  function checkPurses() {
+    const p=population && population.merchantStats && population.merchantStats();
+    if(!p) return;
+    const native=!!(globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady());
+    const well=native && p.verified===p.catalogue;
+    const line='NPC merchant purses: '+p.verified+'/'+p.catalogue+' verified; '+p.initialized+' first-time purses; '+(native ? 'native transfer present' : 'native transfer absent');
+    if(well ? pursesSaid : line!==pursesSaid) report(line);
+    pursesSaid=well ? '' : line;
+  }
+  // The NPCs' part of the server's own line (small-helpers.ts): how they
+  // stand now, and what they did since it was last asked for.
+  function activity() {
+    const line=owned.size+' owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground, '+
+      moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending';
+    moved=0;background=0;attacks=0;shots=0;
+    return line;
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -125493,7 +125521,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return true;
   }
-  return {stop,start,enroll,forget,handover,hostileTo,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,follow,activity,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
