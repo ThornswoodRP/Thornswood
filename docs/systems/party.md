@@ -93,7 +93,7 @@ Refuse on that prompt are what a person presses. Anyone in the party
 can already invite. The bonus is paid as a whole extra piece, not as
 a fraction on the screen.
 
-The leader is stored. The Party page shows Remove, Make Leader and Disband to
+The leader is stored. The Party page shows Remove, Make leader and Disband to
 the leader, and Leave to everyone. The server answers the lines those buttons
 and the prompt's key send, and no help names them. If the leader leaves,
 the lead already passes, and a party of one already ends. The green
