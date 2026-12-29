@@ -56,6 +56,8 @@ Dawnstar's kiln searches out from the town's woodyard, the five firewood piles o
 
 ## Where they stand, 28 Dec 2026
 
+Stations in the same space stand at least 300 units apart, measured from centre to centre. A writing desk can sit at its own study desk. In Rorikstead, the hives at Cowflop Farm and Lemkil's Farm now stand 301 units apart.
+
 The survey for revision 7 (#10781) measured 69 active plugins. Of the 65 sites in `game/data/station-sites.json`, the content plugin places 64 and the server places the bench in Wuunferth's quarters. The table records another 21 sites where no placement passed. The eight woodworking benches have their [own measurements](#woodworking-benches-516).
 
 ### Charcoal kilns (4)
@@ -87,7 +89,7 @@ The survey for revision 7 (#10781) measured 69 active plugins. Of the 65 sites i
 | Hlaalu Farm | `b4d9:Skyrim.esm` | 432 units |
 | Hollyfrost Farm | HollyfrostFarmExterior | 446 units |
 | Katla's Farm | KatlasFarmExterior | 623 units |
-| Lemkil's Farm, Rorikstead | RoriksteadExterior03 | 241 units |
+| Lemkil's Farm, Rorikstead | RoriksteadExterior03 | 371 units |
 | Loreius Farm | LoreiusFarmExterior | 626 units |
 | Merryfair Farm | MerryfairFarmExterior | 236 units |
 | Pelagia Farm | WhiterunExterior16 | 496 units |
