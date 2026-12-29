@@ -200,16 +200,39 @@ namespace Thornswood
             }
             finally { File.SetAttributes(source, FileAttributes.Normal); }
 
+            // A locked file must not be queued for a blanket delete. The
+            // remaining list and record let a later attempt verify it again.
+            if (Directory.Exists(mods)) Directory.Move(mods, Path.Combine(t, "previous-install"));
+            Directory.CreateDirectory(mods);
+            w.Save(file);
+            Put(settings, "default");
+            Put(archive, "archive");
+            m = CollectionModlist.Read(file);
+            sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+            File.WriteAllLines(record, ModlistSetup.Deployment(m, sha));
+            using (File.OpenRead(settings))
+            {
+                Apply(Uninstall.Targets(true));
+                Yes("a held file retains the list and record while the other files go",
+                    File.Exists(settings) && File.Exists(file) && File.Exists(record) && !File.Exists(archive));
+            }
+            Apply(Uninstall.Targets(true));
+            Yes("retrying after closing the file removes the remaining install", !Directory.Exists(mods));
+
             // An interrupted update, with a personal file, an edited setting and linked downloads.
+            if (Directory.Exists(mods)) Directory.Move(mods, Path.Combine(t, "held-install"));
             Directory.CreateDirectory(mods);
             w.Save(file);
             Put(settings, "changed");
+            string unchanged = Path.Combine(mods, "mods", "Sample", "sample.esp");
+            Put(unchanged, "plugin");
             Put(mine, "personal");
             File.WriteAllLines(Path.Combine(mods, ModlistSetup.LastRecordName), ModlistSetup.Deployment(m, sha));
             Yes("made linked scratch downloads", Junction.Create(downloads, Path.GetDirectoryName(source), out _));
             try
             {
                 Apply(Uninstall.Targets(true));
+                Yes("an interrupted update still removes an unchanged listed file", !File.Exists(unchanged));
                 Yes("a personal mod, an edited setting and linked downloads survive",
                     File.ReadAllText(mine) == "personal" && File.ReadAllText(settings) == "changed" &&
                     Junction.IsLink(downloads) && File.ReadAllText(source) == "archive");
@@ -317,9 +340,24 @@ if ($farewell -and (Test-Path -LiteralPath $farewell)) {
     $src = [IO.File]::ReadAllText($farewell)
     $show = '[void][System.Windows.Forms.MessageBox]::Show($msg, ''Thornswood'', ''OK'', ''Information'')'
     Yes 'the farewell shows its message with one line, which this swaps for printing it' $src.Contains($show)
+    $printed = $src.Replace($show, 'Write-Output $msg')
+    if (-not $src.Contains($show) -or $printed.Contains('MessageBox')) { throw 'The test could not disable the farewell window.' }
     $copy = Join-Path $T 'farewell-printed.ps1'
-    [IO.File]::WriteAllText($copy, $src.Replace($show, 'Write-Output $msg'), (New-Object Text.UTF8Encoding($false)))
-    $said = (& $winps -NoProfile -ExecutionPolicy Bypass -File $copy 2>&1 | Out-String)
+    [IO.File]::WriteAllText($copy, $printed, (New-Object Text.UTF8Encoding($false)))
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $winps
+    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $copy + '"'
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    $psi.RedirectStandardOutput = $true
+    $process = [System.Diagnostics.Process]::Start($psi)
+    try {
+        $said = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
+        Yes 'the hidden farewell finished' ($process.ExitCode -eq 0)
+    }
+    finally { $process.Dispose() }
     Write-Host ($said.Trim() -replace '(?m)^', '      ')
     Yes 'it calls the kept parked folder Thornswood''s old game folder' ($said -match 'Game-old-20260917-1623  -  Thornswood''s old game folder')
     Yes 'and never "not Thornswood''s"' (-not ($said -match 'Game-old-20260917-1623  -  not Thornswood'))

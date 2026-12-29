@@ -972,7 +972,12 @@ script has run, or, when it stops or the script cannot be made, the launcher
 stays open and says what went and what is still there (#5271).
 Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
-ShellUninstall.cs).
+ShellUninstall.cs). For the Mod Organizer 2 collection, ModlistUninstall.cs
+uses the list deposited before the first download by ModlistSetup.FromRelease.
+It verifies each file under Mods while holding the file and its parent
+folders open, preserving edits and Vortex's other hard links. This happens
+in the launcher, including on a direct Velopack uninstall. The handover
+script always skips Mods (#11035).
 
 **The install** (InstallWindow.cs, InstallSteps.cs, InstallPlace.cs,
 InstallAgreements.cs, InstallSkyrim.cs, InstallShortcut.cs, #4824). Velopack's

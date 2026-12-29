@@ -4474,7 +4474,7 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    Thornswood's own files inside your Skyrim   (" + ours + ")");
                 else          stays.AppendLine("    Thornswood's own files inside your Skyrim   (" + ours + ")");
                 stays.AppendLine("    Your Skyrim on Steam. None of it is touched");
-                stays.AppendLine("    The collection's mods. Purge Mods in Vortex is what removes those");
+                stays.AppendLine("    Any mods and downloads in Vortex");
             }
             else if (OwnGame.Active)
             {
@@ -4496,7 +4496,7 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    Thornswood's own files inside your Skyrim on Steam   (" + ours + ")");
                 else          stays.AppendLine("    Thornswood's own files inside your Skyrim on Steam   (" + ours + ")");
                 stays.AppendLine("    Your Skyrim on Steam. None of the rest of it is touched");
-                stays.AppendLine("    The collection's mods. Purge Mods in Vortex is what removes those");
+                stays.AppendLine("    Any mods and downloads in Vortex");
             }
             else
             {
@@ -4507,6 +4507,17 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 else          stays.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 stays.AppendLine("    Your own Skyrim on Steam");
+            }
+
+            bool hasMods = Directory.Exists(OwnGame.ModsFolder);
+            if (hasMods)
+            {
+                if (dropMods)
+                {
+                    goes.AppendLine("    Verified Thornswood mods and Mod Organizer 2 downloads in " + OwnGame.ModsFolder);
+                    stays.AppendLine("    Files you added or changed in Mods, linked folders and anything the launcher cannot verify");
+                }
+                else stays.AppendLine("    " + OwnGame.ModsFolder + "   (Mod Organizer 2 files and downloads)");
             }
 
             // The old Game folders an earlier install moved aside, which go
@@ -4579,10 +4590,11 @@ namespace Thornswood
             // The short of it first; every path and size is behind More.
             string gameFiles = Paths.Collection ? "Thornswood's files in your Skyrim"
                 : OwnGame.Active ? "Thornswood's game folder" : "the game folder and its mods";
+            if (hasMods) gameFiles += ", verified Mod Organizer 2 files and downloads";
             bool uninstall = await Ask.YesNoAsync(
                 "Goes: the launcher, " + (dropMods ? gameFiles + ", " : "") + "Your Mods, Profile, config.\n" +
                 "Stays: " + (dropMods ? "" : gameFiles + ", ") + "your Steam Skyrim, " +
-                (Paths.Collection || OwnGame.Active ? "the collection's mods in Vortex, " : "") +
+                (Paths.Collection || OwnGame.Active ? "anything in Vortex, " : "") +
                 "your characters with your Discord account.\n\n" +
                 "Goes:\n" + goes + "\nStays:\n" + stays +
                 "\nWindows' Skyrim settings and saves folders point back at your own copy first. If that fails, nothing is deleted.",
