@@ -295,7 +295,8 @@ shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
 walks up as any fighter does. Within reach of a blow it puts the bow away for
 the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
-strikes with the bow when it has none. It takes the bow again once its target
+shoots on when it has none: a bow strikes for next to nothing, and Falmer,
+draugr and skeletons have no blow with one at all. It takes the bow again once its target
 is further off than it could run while the bow comes out (1.5 seconds), or
 stands where it has no way to them, and when the fight is over.
 

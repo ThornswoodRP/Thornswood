@@ -39285,9 +39285,16 @@ log('gamemode loaded:',
     var roles=g.__thornswoodCommandRoles;
     return !!(roles&&typeof roles[tier]==='function'&&roles[tier](pid));
   }
+  // A saved choice on the Roles page is the field at its own tier, the same
+  // thing its default is (#11010): allowed opens the field where its tier
+  // asks, never the admin-only parts a caller asks of it above that, which
+  // still go by the role's tier. Not allowed closes every part of it.
   function roleAllows(role,key,tier) {
     if(role.council)return true;
-    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key))return doc.overrides[role.name][key];
+    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key)) {
+      if(!doc.overrides[role.name][key])return false;
+      if(tiers[tier]<=tiers[known[key][2]])return true;
+    }
     return tiers[role.tier]>=tiers[tier];
   }
   function allows(pid,key,tier) {
@@ -78200,6 +78207,14 @@ function release(state, who) {
     if(row.kind==='buy' && character(row.data.keeper) && row.data.recordRetired!==true) {
       row.data.recordRetired=true;counts.sales=(counts.sales||0)+1;
     }
+    // A sale or a take back still on its way when its keeper goes lands
+    // after this release: the price is owed to nobody, the way a price owed
+    // before it goes with the character, and goods put back go to the box
+    // with the name off when the person is deleted (#10990). keeperGone says
+    // which, for landBuy and landBack.
+    if((row.kind==='buy' || row.kind==='back') && character(row.data.keeper) && !row.data.keeperGone) {
+      row.data.keeperGone = person(row.data.keeper) ? 'person' : 'character';
+    }
   });
   return counts;
 }
@@ -78853,15 +78868,23 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     }
   }
 
+  /*
+    Who goods put back go to: the keeper, or nobody by name once the person
+    was deleted while they were on their way (#10990), the way the release
+    takes the name off goods already on their way to the box.
+  */
+  function keeperNow(d) { return d.keeperGone === 'person' ? null : d.keeper; }
+
   /* A sale, once the buyer's pack is saved with the price out and the goods in: the price owed to the keeper. Not saved: the goods back on the stall. */
   function landBuy(row, landed, next) {
     var d = row.data;
     if (!landed) {
-      BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
+      BOOK.returnToStall(next, d.id, d.hold, keeperNow(d), d.line, d.count);
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
     var due = lessTax(row.taken, d.tax || 0);
-    if (due.length) { BOOK.owePrice(next, newId(), d.keeper, due, ''); }
+    // A keeper released while the sale was on its way is owed nothing (#10990).
+    if (due.length && !d.keeperGone) { BOOK.owePrice(next, newId(), d.keeper, due, ''); }
     if (d.tax) { next.taxOut.push({ hold: d.hold, amount: d.tax, receipt: row.marker, what: 'Stall tax, ' + stalls[d.id].place }); }
     if(d.recordRetired!==true) {
       // The landed buyer receipt owns this sale; compute its exact saved price
@@ -78897,7 +78920,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function landBack(row, landed, next) {
     var d = row.data;
     if (landed) { return { line: 'Taken back.' }; }
-    BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
+    BOOK.returnToStall(next, d.id, d.hold, keeperNow(d), d.line, d.count);
     return { line: 'Your pack was not saved with it, so it is still on the stall.', after: sendOut };
   }
 
@@ -92591,17 +92614,23 @@ function thornswoodCollegeOffice(env) {
   }
 
   // ------------------------------------------------------- the Archmage's --
+  /* Why nobody more can join, or ''. */
+  function full() {
+    return Object.keys(book.members).length >= MAX_MEMBERS ? 'The College has ' + MAX_MEMBERS + ' members, the most it can.' : '';
+  }
   function invite(pid, who) {
     var them = env.online().filter(function (o) { return o.pid === pid; })[0];
     if (!them || !env.beside(who.actorId, them.actor)) { return 'Stand beside them.'; }
     if (inBook(pid)) { return 'They are a member already.'; }
-    if (Object.keys(book.members).length >= MAX_MEMBERS) { return 'The College has ' + MAX_MEMBERS + ' members, the most it can.'; }
+    if (full()) { return full(); }
     return env.offer(who.actorId, them.actor) || 'Asked.';
   }
   /* Yes on the prompt. from is who asked. Answers { ok, text }. */
   function accept(pid, from, name) {
     if (!isArchmage(from)) { return { ok: false, text: 'They do not hold the College now.' }; }
     if (inBook(pid)) { return { ok: false, text: 'You are a member already.' }; }
+    // Asked again: several invites can stand while one place is left.
+    if (full()) { return { ok: false, text: full() }; }
     var no = edit(function (next) { next.members[pid] = { name: name, at: env.now() }; });
     if (no) { return { ok: false, text: no }; }
     env.refresh(KEY);
@@ -128219,7 +128248,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         fought and hit them with its bow. Now it stands, faces them and
         shoots while it has a clear shot, and the engine says how long each
         shot keeps it busy. Within reach of a blow it takes the blade it
-        carries (s.spareBlade), and with none uses the bow as before.
+        carries (s.spareBlade). With none it shoots on: a bow strikes for next
+        to nothing, and Falmer, draugr and skeletons have no blow with one, so
+        they stood there and did nothing (#10192).
       */
       const shooting=!flee && shotAt===target && at<a.shotUntil;
       const far=distance(a.pos,targetState.pos);
@@ -128234,7 +128265,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
         return clear;
       };
-      const shoots=shooting || seen && !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && inTheOpen();
+      const shoots=shooting || seen && !flee && s.shotRange>0 && (far>attackDistance || !s.spareBlade) && far<=s.shotRange && inTheOpen();
       // What spells it has, before a blow or a shot of its own (#10552).
       const carries=!flee && casting && !shooting ? casting.rangeOf(a.id) : 0;
       let casts=carries>0 && at<a.castUntil;

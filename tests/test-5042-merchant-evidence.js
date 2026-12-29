@@ -143,7 +143,7 @@ function result(code, what) {
   const text = JSON.stringify(answer);
   for (const secret of [customer.desc, String(customer.profileId), String(actor), other.desc,
     String(other.profileId), active, retired, 'private-fixture', 'q-iron', 'wheat', 'changeForms',
-    'secret', 'Skyrim.esm', 'thornswood-live', root]) {
+    'secret', 'Skyrim.esm', 'JKs Skyrim.esp', 'thornswood-live', root]) {
     assert.ok(!text.includes(secret), 'report includes private data');
   }
   passed++;
@@ -159,6 +159,81 @@ try {
     assert.deepEqual(report.after[kind], { entries: 1, copies: 1, ledgerMatches: 0, copyMatches: 0 });
   }
   assert.deepEqual(verify(root), report, 'repeat reads leave the snapshots intact');
+  // Mongo exports also contain placed traders the current server skips.
+  // These rows can still name a customer, but have no current ledger entry.
+  const oldRef = 'e24:JKs Skyrim.esp', oldBase = '2453c:JKs Skyrim.esp';
+  const oldState = { ...state(oldRef), base: oldBase, supply: { [supply(other)]: 60 } };
+  const oldCopy = (saved = oldState, fields = {}) => ({
+    recType: 1, formDesc: oldRef, baseDesc: oldBase, isDisabled: true, isDeleted: false,
+    profileId: -1, dynamicFields: { thornswoodMerchant: saved }, ...fields,
+  });
+  const oldBefore = (saved, ledger = before) => snapshot('before', ledger, ledger,
+    { people: [person(customer), person(other), oldCopy(saved)] });
+  const oldAfter = (saved, fields) => snapshot('after', after, after,
+    { people: [deleted(customer), person(other), oldCopy(saved, fields)] });
+  const staleOwner = { ...oldState, supply: { [supply(customer)]: 60 } };
+  oldBefore(staleOwner);
+  oldAfter(staleOwner);
+  const retained = result(2, 'dropped trader still names a deleted customer');
+  assert.equal(retained.after.dropped.copyMatches, 1);
+  assert.equal(retained.after.retired.copyMatches, 0);
+  const waiting = { ...credit, reference: oldRef, base: oldBase,
+    pending: { ...credit.pending, reference: oldRef, base: oldBase } };
+  oldBefore(waiting);
+  oldAfter(waiting);
+  result(2, 'a previous commission in a dropped trader copy still names the customer');
+  oldBefore(staleOwner);
+  oldAfter(staleOwner);
+  write(list, { profiles: [customer.profileId] });
+  result(2, 'a dropped copy also counts for profile deletion');
+  write(list, request);
+  oldBefore();
+  oldAfter();
+  const clean = result(0, 'an unchanged unrelated copy of a dropped trader is accounted for');
+  assert.deepEqual(clean.before.dropped, { copies: 1, copyMatches: 0 });
+  assert.deepEqual(clean.after.dropped, clean.before.dropped);
+  snapshot('after', after);
+  result(3, 'a dropped copy cannot disappear between exports');
+  oldAfter({ ...oldState, purse: 0 });
+  result(3, 'the release cannot explain a changed discontinued balance');
+  snapshot('before', before);
+  oldAfter();
+  result(3, 'a dropped trader cannot appear during the release');
+  oldBefore(staleOwner, after);
+  result(3, 'a dropped copy cannot stand in for a positive ledger pair');
+  oldBefore(staleOwner);
+  result(3, 'a changed dropped copy has no corresponding cleared ledger');
+  for (const [saved, fields] of [
+    [oldState, { baseDesc: base(active) }],
+    [{ ...oldState, base: base(active) }, { baseDesc: base(active) }],
+    [{ ...oldState, reference: 'e25:JKs Skyrim.esp' }, { formDesc: 'e25:JKs Skyrim.esp' }],
+    [oldState, { profileId: customer.profileId }],
+    [{ ...oldState, revision: -1 }, {}],
+  ]) {
+    oldAfter(saved, fields);
+    result(1, 'unknown, mismatched or malformed discontinued trader');
+  }
+  snapshot('before', before);
+  snapshot('after', after);
+  const currentFile = file('before', 'private/merchant-ledger.json');
+  const oldLedger = JSON.parse(fs.readFileSync(currentFile, 'utf8'));
+  oldLedger.entries[oldRef] = oldState;
+  oldLedger.sha256 = sum(JSON.stringify([oldLedger.version, oldLedger.entries]));
+  write(currentFile, oldLedger);
+  result(1, 'a matching checksum cannot make a dropped trader part of the current ledger');
+  const archived = require('../scripts/ops/merchant-copies-revision-7.json');
+  assert.equal(archived.length, 97);
+  for (const [reference, npc] of archived) {
+    assert.equal(base(reference), undefined);
+    assert.equal(reference.split(':')[1], npc.split(':')[1]);
+  }
+  const allOld = archived.map(([reference, base]) =>
+    oldCopy({ ...oldState, reference, base }, { formDesc: reference, baseDesc: base }));
+  snapshot('before', before, before, { people: [person(customer), person(other), ...allOld] });
+  snapshot('after', after, after, { people: [deleted(customer), person(other), ...allOld] });
+  assert.equal(result(0, 'all 97 earlier copies have distinct identities outside the ledger').after.dropped.copies, 97);
+  snapshot('before', before);
+  snapshot('after', after);
   // A replacement at the same path just after read must make the pair
   // unusable. Simulate the directory entry since Windows can deny a
   // rename while the original is open, depending on the filesystem.
