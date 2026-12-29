@@ -229,7 +229,8 @@
   /*
     GUILD WORK FOR EVERY OTHER TIER 3 AND 4 DUNGEON (#10510). Each row of
     game/data/dungeon-work.json is one work: its place and tier in
-    dungeon-tiers.json, the trader who gives it (role, in the place's own hold
+    dungeon-tiers.json, or in dungeon-camps.json for an outdoor camp (#9587),
+    the trader who gives it (role, in the place's own hold
     unless hold says another), and what they say of it (story). The rest is
     built here from the tier table, so it cannot disagree with the place: what
     to do there, what guards the end chest, the pay of its tier and the town
@@ -255,6 +256,9 @@
         tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+        camps: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-camps.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-camps.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-camps.json'), 'utf8').replace(/^\uFEFF/, '')),
         traders: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['merchant-traders.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['merchant-traders.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, ''))
@@ -266,14 +270,16 @@
     const names={};
     lessons.concat(tables.work.work).forEach(function(row){names[row.id]=row.name;});
     return tables.work.work.map(function(row){
-      const place=tables.tiers.places.find(function(p){return p.name===row.place;});
+      const camp=tables.camps.camps.find(function(c){return c.name===row.place;});
+      const place=camp || tables.tiers.places.find(function(p){return p.name===row.place;});
       const hold=row.hold || place && place.hold;
       const ref=Object.keys(tables.traders.byRef).find(function(r){const t=tables.traders.byRef[r];return t.hold===hold && t.role===row.role;});
-      if(!place || !ref || row.fetch && !FETCH[row.fetch]) {
-        console.log('[quests] no such place, trader or token for ' + row.id + '; it is not offered');
+      if(!place || !ref || row.fetch && !FETCH[row.fetch] || camp && row.after) {
+        console.log('[quests] no such place, trader or token for ' + row.id + ', or a camp with work before it; it is not offered');
         return null;
       }
-      const town=tables.traders.byRef[ref].locationName, boss=(place.bosses || {})[row.tier];
+      const town=tables.traders.byRef[ref].locationName, guard=camp && (camp.wants[row.tier] || {}).boss;
+      const boss=camp ? guard && {word:tables.camps.kinds[guard].boss} : (place.bosses || {})[row.tier];
       const giver='the '+row.role+(/College$/.test(town) ? ' at ' : ' in ')+town;
       const open=boss ? 'defeat what guards its end chest, '+boss.word+', and open the chest' : 'open its end chest';
       const task=(row.kills ? (row.chest ? ', defeat ' : ' and defeat ')+row.kills+' of the enemies there'+(row.chest ? ', then '+open : '') :
@@ -285,7 +291,7 @@
       return {id:row.id, kind:'lesson', name:row.name, gate:{open:true},
         who:row.after ? 'Open to anyone who has finished '+names[row.after] : 'Open to anyone',
         role:row.role, merchantRef:ref, place:row.place+', tier '+row.tier, gold:row.gold || tables.work.pay[row.tier],
-        check:row.story+' Go into '+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
+        check:row.story+(camp ? ' Go to ' : ' Go into ')+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
         delve:delve};
     }).filter(Boolean);
   }

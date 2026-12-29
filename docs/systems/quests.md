@@ -257,6 +257,12 @@ is done, the mark is the trader. A dungeon that gets a tier 3 or 4 later needs
 a row in that file, and `game/tests/test-1621-quest-state.js` fails until it
 has one.
 
+An outdoor camp (#9587, [dungeon-loot.md](dungeon-loot.md#outdoor-camps)) with
+a tier 3 or 4 has its work the same way. A camp's tier changes, so its enemies
+and its end chest count only while it runs at the tier the work names. The
+camp itself is marked on the map. It has no door to shut, so no work there
+waits for other work.
+
 ### The Army's lieutenant
 
 The broken oath (#9578) is the Skyrim Army's own, about the soldiers who

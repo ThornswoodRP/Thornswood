@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-camps.json":{
   "issue": 9587,
   "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
-  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called, boss, what one is called that guards an end chest (the guild's work there says it), and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
   "ask": 8400,
   "leave": 14000,
   "inside": 2400,
@@ -60,6 +60,7 @@ const STAFF_DATA = {
     },
     "bandit-chief": {
       "word": "bandits",
+      "boss": "a bandit chief",
       "base": [
         "3dee2:Skyrim.esm"
       ]
@@ -86,12 +87,14 @@ const STAFF_DATA = {
     },
     "draugr-overlord": {
       "word": "draugr",
+      "boss": "a draugr overlord",
       "base": [
         "ddd57:Skyrim.esm"
       ]
     },
     "ghost": {
       "word": "ghosts",
+      "boss": "a ghost",
       "base": [
         "9cb62:Skyrim.esm",
         "9cb62:Skyrim.esm",
@@ -100,6 +103,7 @@ const STAFF_DATA = {
     },
     "necromancer": {
       "word": "necromancers",
+      "boss": "a necromancer",
       "base": [
         "551b0:Skyrim.esm",
         "551b8:Skyrim.esm",
@@ -134,12 +138,14 @@ const STAFF_DATA = {
     },
     "bear": {
       "word": "bears",
+      "boss": "a bear",
       "base": [
         "23a8a:Skyrim.esm"
       ]
     },
     "snow-bear": {
       "word": "snow bears",
+      "boss": "a snow bear",
       "base": [
         "23a8c:Skyrim.esm"
       ]
@@ -152,6 +158,7 @@ const STAFF_DATA = {
     },
     "frost-troll": {
       "word": "frost trolls",
+      "boss": "a frost troll",
       "base": [
         "23abb:Skyrim.esm"
       ]
@@ -170,12 +177,14 @@ const STAFF_DATA = {
     },
     "wispmother": {
       "word": "a wispmother",
+      "boss": "a wispmother",
       "base": [
         "23abd:Skyrim.esm"
       ]
     },
     "giant": {
       "word": "giants",
+      "boss": "a giant",
       "base": [
         "30437:Skyrim.esm",
         "30438:Skyrim.esm"
@@ -215,6 +224,7 @@ const STAFF_DATA = {
     },
     "spriggan-matron": {
       "word": "spriggans",
+      "boss": "a spriggan matron",
       "base": [
         "f3905:Skyrim.esm"
       ]
@@ -458,7 +468,7 @@ const STAFF_DATA = {
     {
       "id": "yorgrim-overlook",
       "name": "Yorgrim Overlook",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "barrow",
       "at": [94400, 53300, -3546],
       "reach": 2200,
@@ -486,7 +496,7 @@ const STAFF_DATA = {
     {
       "id": "stonehill-bluff",
       "name": "Stonehill Bluff",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [17300, 43900, -1700],
       "reach": 3300,
@@ -506,7 +516,7 @@ const STAFF_DATA = {
     {
       "id": "red-road-pass",
       "name": "Red Road Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [21305, 80094, -10229],
       "reach": 2200,
@@ -534,7 +544,7 @@ const STAFF_DATA = {
     {
       "id": "windward-ruins",
       "name": "Windward Ruins",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [19350, 93300, -11843],
       "reach": 2200,
@@ -562,7 +572,7 @@ const STAFF_DATA = {
     {
       "id": "helas-folly",
       "name": "Hela's Folly",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [51458, 122100, -13911],
       "reach": 4400,
@@ -603,7 +613,7 @@ const STAFF_DATA = {
     {
       "id": "tumble-arch-pass",
       "name": "Tumble Arch Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [67430, 30700, -7100],
       "reach": 2800,
@@ -635,7 +645,7 @@ const STAFF_DATA = {
     {
       "id": "blizzard-rest",
       "name": "Blizzard Rest",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [38921, 38885, -8581],
       "reach": 2800,
@@ -6805,7 +6815,7 @@ const STAFF_DATA = {
   ]
 },
 "dungeon-work.json":{
-  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
+  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json, or of dungeon-camps.json for an outdoor camp. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is; a camp has no door, so its work takes none. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
   "pay": { "3": 60, "4": 150 },
   "work": [
     {"id": "d-serpent-3", "place": "Serpent's Bluff Redoubt", "tier": 3, "role": "Alchemist", "name": "Feathers from the redoubt", "story": "A hagraven has settled in the redoubt with warlocks who keep her fed, and the herb pickers will not work the tundra below it while she lives."},
@@ -6889,7 +6899,21 @@ const STAFF_DATA = {
     {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
     {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
     {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
-    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."}
+    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."},
+    {"id": "d-hamvir-3", "place": "Hamvir's Rest", "tier": 3, "role": "Woodworker", "name": "Webs over the graves", "story": "Spiders have spun over the old graves at Hamvir's Rest, and the dead get up whenever a strand is cut. The timber carts go the long way round it now.", "kills": 8},
+    {"id": "d-hamvir-4", "place": "Hamvir's Rest", "tier": 4, "role": "Smith", "name": "Who wakes the graves", "story": "Necromancers have come to Hamvir's Rest for the dead who are buried there. They robbed a guild runner on the way and took the signet the runner carried.", "fetch": "signet"},
+    {"id": "d-robbers-gorge-3", "place": "Robber's Gorge", "tier": 3, "role": "Tailor", "name": "The toll at the gorge", "story": "The bandits of Robber's Gorge stop every cart on the road below them. The last one carried the guild's cloth and the ledger it was written down in.", "fetch": "ledger"},
+    {"id": "d-eldersblood-3", "place": "Eldersblood Peak", "tier": 3, "role": "Cook", "name": "The top of the peak", "story": "Frost trolls have settled on Eldersblood Peak with ice wolves and spiders below them. The hunters who sell the guild its goat meat have stopped going up."},
+    {"id": "d-skyborn-3", "place": "Skyborn Altar", "tier": 3, "role": "Alchemist", "name": "Lights at the altar", "story": "Lights dance at Skyborn Altar after dark. The herb pickers who follow them up the mountain do not come down again."},
+    {"id": "d-skyborn-4", "place": "Skyborn Altar", "tier": 4, "role": "Enchanter", "name": "The mage on the mountain", "story": "There are more wisps at Skyborn Altar than anybody has counted before. A mage of the guild went up to learn what draws them, and all we ask for now is the locket the mage wore.", "fetch": "locket"},
+    {"id": "d-talking-stone-3", "place": "Talking Stone Camp", "tier": 3, "role": "Woodworker", "name": "Giants at the stones", "story": "Giants have brought their herd to Talking Stone Camp. The mammoths strip the bark from every tree they pass, and the woodcutters will not go near them."},
+    {"id": "d-stonehill-3", "place": "Stonehill Bluff", "tier": 3, "role": "Cook", "name": "The drover's satchel", "story": "The giants on Stonehill Bluff took four cows from a guild drover. The drover went up to ask for them back, and left without the cows or the satchel.", "fetch": "satchel"},
+    {"id": "d-hela-3", "place": "Hela's Folly", "tier": 3, "role": "Tailor", "name": "Cloth from the wreck", "story": "Hela's Folly was wrecked with the guild's cloth aboard. Bandits are picking over what is left of it, and horkers have settled all round them."},
+    {"id": "d-hela-4", "place": "Hela's Folly", "tier": 4, "role": "Smith", "name": "The captain's case", "story": "The captain of Hela's Folly carried a sealed case for the guild. The bandits at the wreck have a stronger chief now, and there are too many slaughterfish in the water for our divers.", "fetch": "case"},
+    {"id": "d-tumble-arch-3", "place": "Tumble Arch Pass", "tier": 3, "role": "Woodworker", "name": "The pass is shut", "story": "Snow bears and sabre cats have the run of Tumble Arch Pass, and ice wolves follow whoever gets by them. No timber has come through since.", "kills": 8},
+    {"id": "d-blizzard-3", "place": "Blizzard Rest", "tier": 3, "role": "Alchemist", "name": "Bad neighbors", "story": "The giants at Blizzard Rest used to let the guild's gatherers pass. The last two came back running, and the one before them did not come back."},
+    {"id": "d-falkreath-tower-3", "place": "Falkreath Watchtower", "tier": 3, "role": "Enchanter", "name": "The watch goes on", "story": "The dead of Falkreath Watchtower are standing watch again, bones and ghosts together. A necromancer has set them to it."},
+    {"id": "d-evergreen-3", "place": "Evergreen Grove", "tier": 3, "role": "Cook", "name": "A matron in the grove", "story": "Nobody gathers in Evergreen Grove any more. The spriggans there have a matron with them now, and they come at anybody who breaks a twig."}
   ]
 },
 "event-stories.json":{
@@ -69314,7 +69338,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var room = lower(end[0]);
     var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers, front: camp.front,
       // The same shape a dungeon of dungeon-tiers.json has, for the blocks that read one.
-      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true } };
+      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true, chest: end[0] } };
     byRoom[room] = c;
     byId[camp.id] = c;
     refs.forEach(function (r) { roomOfChestRef[lower(r)] = room; });
@@ -69622,6 +69646,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     DOC: DOC, MARK: MARK, look: look,
     rooms: function () { return Object.keys(ready); },
     has: function (room) { return !!campAt(room); },
+    places: function () { return DOC.camps.map(function (c) { return byId[c.id].place; }); },
     placeOf: function (room) { var c = campAt(room); return c && c.place; },
     themeOf: function (room) { var c = campAt(room); return c ? c.theme : ''; },
     tier: function (room) { var c = campAt(room); return c ? liveOf(c).tier : 0; },
@@ -136648,7 +136673,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   /*
     GUILD WORK FOR EVERY OTHER TIER 3 AND 4 DUNGEON (#10510). Each row of
     game/data/dungeon-work.json is one work: its place and tier in
-    dungeon-tiers.json, the trader who gives it (role, in the place's own hold
+    dungeon-tiers.json, or in dungeon-camps.json for an outdoor camp (#9587),
+    the trader who gives it (role, in the place's own hold
     unless hold says another), and what they say of it (story). The rest is
     built here from the tier table, so it cannot disagree with the place: what
     to do there, what guards the end chest, the pay of its tier and the town
@@ -136674,6 +136700,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+        camps: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-camps.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-camps.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-camps.json'), 'utf8').replace(/^\uFEFF/, '')),
         traders: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['merchant-traders.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['merchant-traders.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, ''))
@@ -136685,14 +136714,16 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     const names={};
     lessons.concat(tables.work.work).forEach(function(row){names[row.id]=row.name;});
     return tables.work.work.map(function(row){
-      const place=tables.tiers.places.find(function(p){return p.name===row.place;});
+      const camp=tables.camps.camps.find(function(c){return c.name===row.place;});
+      const place=camp || tables.tiers.places.find(function(p){return p.name===row.place;});
       const hold=row.hold || place && place.hold;
       const ref=Object.keys(tables.traders.byRef).find(function(r){const t=tables.traders.byRef[r];return t.hold===hold && t.role===row.role;});
-      if(!place || !ref || row.fetch && !FETCH[row.fetch]) {
-        console.log('[quests] no such place, trader or token for ' + row.id + '; it is not offered');
+      if(!place || !ref || row.fetch && !FETCH[row.fetch] || camp && row.after) {
+        console.log('[quests] no such place, trader or token for ' + row.id + ', or a camp with work before it; it is not offered');
         return null;
       }
-      const town=tables.traders.byRef[ref].locationName, boss=(place.bosses || {})[row.tier];
+      const town=tables.traders.byRef[ref].locationName, guard=camp && (camp.wants[row.tier] || {}).boss;
+      const boss=camp ? guard && {word:tables.camps.kinds[guard].boss} : (place.bosses || {})[row.tier];
       const giver='the '+row.role+(/College$/.test(town) ? ' at ' : ' in ')+town;
       const open=boss ? 'defeat what guards its end chest, '+boss.word+', and open the chest' : 'open its end chest';
       const task=(row.kills ? (row.chest ? ', defeat ' : ' and defeat ')+row.kills+' of the enemies there'+(row.chest ? ', then '+open : '') :
@@ -136704,7 +136735,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return {id:row.id, kind:'lesson', name:row.name, gate:{open:true},
         who:row.after ? 'Open to anyone who has finished '+names[row.after] : 'Open to anyone',
         role:row.role, merchantRef:ref, place:row.place+', tier '+row.tier, gold:row.gold || tables.work.pay[row.tier],
-        check:row.story+' Go into '+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
+        check:row.story+(camp ? ' Go to ' : ' Go into ')+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
         delve:delve};
     }).filter(Boolean);
   }
@@ -138399,6 +138430,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     killer holds such work.
   - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
     pack as the end chest opens (tokenFound there), to be handed over.
+  - AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is one room, named by its end
+    chest, whose tier is the one it runs at now. Its work counts only while
+    that is the work's own tier, and an enemy is the camp's wherever it falls.
   - THE DOOR. A delve with after (work that must be finished first) shuts its
     tier at the place's door until the account has finished that work
     (doorRefusal, asked by the dungeon entry block's Enter), and says who to
@@ -138426,13 +138460,16 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     has them where the tier is the place's own (lowest) one. Kill work with no
     tier (the Golden Claw) counts in every tier. A row whose place, tier or
     room the tier table does not have is not bound, and the guild does not
-    offer it. doors are the place's front doors, for the map mark.
+    offer it. doors are the place's front doors, for the map mark; a camp's is
+    its end chest.
   */
   var ROWS = {};
   var BY_ROOM = {};
   var KILL_ROOMS = {};
   var KILL_ANY = false;
+  function camps() { return g.__thornswoodDungeonCamps || null; }
   function roomsIn(place, tier, named) {
+    if (place.camp) { return place.cells.slice(); }
     var own = (place.cells || []).filter(function (c) { return !named || lower(c) === lower(named); });
     if (Number((place.tiers || [])[0]) === tier) { return own.map(lower); }
     var cells = ((place.copies || {})[tier] || {}).cells || {};
@@ -138442,7 +138479,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
     var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
-    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES.slice() : [];
+    if (camps()) { places = places.concat(camps().places()); }
     rows.forEach(function (row) {
       var d = row.delve;
       var place = places.filter(function (p) { return p && p.name === d.place; })[0];
@@ -138455,7 +138493,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       }
       ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier || 0, room: rooms[0], rooms: rooms,
         kills: d.kills || 0, after: d.after || '', from: d.from || '', fetch: d.fetch || '',
-        cells: place.cells || [], doors: Object.keys(place.waysIn || {}) };
+        cells: place.cells || [], doors: place.camp ? [place.chest] : Object.keys(place.waysIn || {}), camp: !!place.camp };
       if (d.kills) { KILL_ANY = true; }
       rooms.forEach(function (room) {
         if (d.kills) { (KILL_ROOMS[room] = KILL_ROOMS[room] || []).push(row.id); }
@@ -138463,6 +138501,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       });
     });
   })();
+
+  /* Whether the room runs at the work's tier now: a camp's changes, a dungeon's rooms are one tier's each. */
+  function runsAt(id, room) {
+    return !ROWS[id].camp || camps().tier(room) === ROWS[id].tier;
+  }
 
   function nameOf(id) { return bound(id) ? ROWS[id].name : id; }
 
@@ -138493,7 +138536,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     marked for the one who opened it.
   */
   function endChest(actorId, cell) {
-    var ids = BY_ROOM[lower(cell)] || [];
+    var ids = (BY_ROOM[lower(cell)] || []).filter(function (id) { return runsAt(id, cell); });
     var quests = g.__thornswoodQuests, written = g.__thornswoodWrittenQuests;
     if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
     var near = written && typeof written.near === 'function' ? written.near(actorId, actorId) : [actorId];
@@ -138535,9 +138578,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   function slainIn(victimId) {
     if (!KILL_ANY) { return []; }
     var cell = '';
-    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    try { cell = lower(camps() && camps().roomOfActor(victimId) || mp.get(victimId, 'worldOrCellDesc')); }
     catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
-    return (KILL_ROOMS[cell] || []).slice();
+    return (KILL_ROOMS[cell] || []).filter(function (id) { return runsAt(id, cell); });
   }
 
   /*
