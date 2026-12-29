@@ -133,7 +133,8 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a file of the run's own and is not shown, except its STOP line.
+# goes to a file of the run's own and is not shown, except its STOP message,
+# whole, made fit for a public log (Select-NexusStopText in Nexus.ps1).
 # Returns its exit code.
 $script:Step = 0
 function Invoke-RecordStep([string]$Name, $Params) {
@@ -155,7 +156,10 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $se = $proc.StandardError.ReadToEndAsync()
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
-    foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    foreach ($text in @($so.Result, $se.Result)) {
+        $stop = @(Select-NexusStopText $text)
+        if ($stop.Count) { Say ('  ' + $Name + ': ' + $stop[0].Trim()) 'Red'; foreach ($l in @($stop | Select-Object -Skip 1)) { Say ('    ' + $l) 'Red' } }
+    }
     return $proc.ExitCode
 }
 
