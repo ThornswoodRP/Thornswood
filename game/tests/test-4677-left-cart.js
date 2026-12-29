@@ -26,6 +26,8 @@ const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
        taken; then drives on and pulls in at the far stop. A raid on a driver
        in the world is told at once and never again.
     P  the P panel lists a cart left near you with a Raid cart button
+    S  a stranger to the driver reads Stranger for them, on Carts left on
+       the road and in the raid window; a friend reads their name (#10861)
 
   Nothing leaves this machine. The scratch folder goes at the end.
 */
@@ -88,6 +90,8 @@ function start(dir) {
   const who = { online: [ACT.a, ACT.b, ACT.c] };
   const store = {}, logged = [], told = [], attempts = [], replies = [];
   const accepted = new Set();
+  // Whose name each knows (#7476): the friend system, as social.ts answers it.
+  const friends = new Set();
   function put(id, k, v) { (store[id] = store[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
   put(ACT.a, 'inventory', { entries: [{ baseId: IRON, count: 40, name: 'Iron Ingot' }, { baseId: GOLD, count: 100 }, { baseId: SALT, count: 40, name: 'Salt' }] });
   put(ACT.b, 'inventory', { entries: [] });
@@ -110,6 +114,12 @@ function start(dir) {
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
     __thornswoodToProfile: function (pid, text) { told.push({ pid, text }); },
+    __thornswoodSocial: {
+      nameSeenBy: function (viewer, other) {
+        if (viewer === other || friends.has(viewer + '>' + other)) { return store[other].appearance.name; }
+        return 'Stranger';
+      }
+    },
     sayTargeted: async function (actor, text, notice) {
       const pid = PID[actor];
       const key = JSON.stringify([pid, notice.stream, notice.seq]);
@@ -152,6 +162,7 @@ function start(dir) {
   function inDir(fn) { process.chdir(dir); try { return fn(); } finally { process.chdir(back); } }
   return {
     tc: tc, store: store, clock: clock, who: who, told: told, attempts, replies,
+    befriend: function (viewer, other) { friends.add(viewer + '>' + other); },
     say: function (actor, line) { return inDir(function () { return tc.command(line.split(' '), actor, PID[actor]); }); },
     press: function (actor, ref) { return inDir(function () { return tc.activated(ref, actor, 'crate'); }); },
     near: function (actor) { return inDir(function () { return typeof tc.leftNear === 'function' ? tc.leftNear(actor) : null; }); },
@@ -211,14 +222,22 @@ try {
   w.at(ACT.c, [40000, 0, 0]);
   const nearB = w.near(ACT.b);
   yes('W1 the cart stays where its driver left it: listed for somebody at that spot',
-      Array.isArray(nearB) && nearB.length === 1 && nearB[0].id === ACT.a.toString(16) && /Brynja/.test(nearB[0].name));
+      Array.isArray(nearB) && nearB.length === 1 && nearB[0].id === ACT.a.toString(16));
+  yes('S1 Onund does not know Brynja: Carts left on the road says Stranger, not her name (' + (nearB && nearB[0] && nearB[0].name) + ')',
+      Array.isArray(nearB) && nearB.length === 1 && nearB[0].name === 'Stranger');
   yes('W2 and for nobody away from it', Array.isArray(w.near(ACT.c)) && w.near(ACT.c).length === 0);
   w.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
   const rv = w.view(ACT.b);
   yes('W3 somebody there opens it with Raid cart, its driver gone', !!rv && rv.open === true && rv.mode === 'raid' && rv.cart === 'cart-1' && rv.lines[0].count === 10);
+  yes('S2 and the raid window calls the driver Stranger too (' + (rv && rv.driver) + ')', !!rv && rv.driver === 'Stranger');
   w.say(ACT.b, '/cart take cart-1 1 3');
   yes('W4 and takes from it: three into their pack, written as taken', count(w.pack(ACT.b), IRON) === 3 &&
       w.disk().cargo.holds['cart-1'].lines['1'].aboard === 7 && w.disk().cargo.holds['cart-1'].outs[0].how === 'taken');
+  w.befriend(ACT.b, ACT.a);
+  const nearFriend = w.near(ACT.b);
+  w.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('S3 once Onund is Brynja\'s friend, both name her', Array.isArray(nearFriend) && nearFriend[0] && nearFriend[0].name === 'Brynja' &&
+      !!w.view(ACT.b) && w.view(ACT.b).driver === 'Brynja');
   yes('W5 nobody raids it from afar', /Get closer/.test(w.say(ACT.c, '/cart raid ' + ACT.a.toString(16))));
   yes('W6 the driver is told nothing while away', toldTo(w, 5001).length === 0);
   yes('W7 nor is anybody else told it is theirs to drive', w.back(ACT.b) === '' && toldTo(w, 5002).length === 0);

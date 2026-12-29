@@ -57,6 +57,11 @@ down as taken by them. The driver is told that somebody takes it, and not
 who. Whether it was a robbery, a toll or a favour is roleplay, the same rule
 ships have at a dock.
 
+The raid window and Carts left on the road name the driver only to
+somebody who knows them, a friend; to anybody else the driver is
+Stranger, as everywhere else a stranger stands in front of you
+([#7476](https://github.com/ThornswoodRP/Thornswood/issues/7476)).
+
 The driver cannot raid their own cart. A cart standing at a stop is not on
 the road and cannot be raided.
 
