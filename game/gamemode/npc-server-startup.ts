@@ -95,8 +95,21 @@ try {
     current();
     // A deleted character's supply waits and waiting trade are let go here,
     // once the purses are read and before trading or any tick can act on
-    // them (#2351, #2652).
-    if(typeof globalThis.__thornswoodRelease==='function') globalThis.__thornswoodRelease('merchants',merchants.release);
+    // them (#2351, #2652). So is their name on the traders' Sales record
+    // (#10996), read here for it and handed to the trading below.
+    var salesBook=MERCHANT_TRADING.createSalesBook({
+      file: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'), mp: mp,
+      log: function (line) { log(line); }
+    });
+    function releaseMerchants(who){
+      var r=merchants.release(who);
+      if(!r||!r.saved) return r;
+      var s=salesBook.release(who),counts={};
+      Object.keys(r.counts||{}).forEach(function(k){ counts[k]=r.counts[k]; });
+      counts.sales=s.counts.sales;
+      return {counts:counts,saved:s.saved};
+    }
+    if(typeof globalThis.__thornswoodRelease==='function') globalThis.__thornswoodRelease('merchants',releaseMerchants);
     current();
     trading = MERCHANT_TRADING.installMerchantTrading({
         mp: mp,
@@ -113,7 +126,7 @@ try {
           : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
-        salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
+        salesBook: salesBook,
         log: function (line) { log(line); }
       });
     function ready() {

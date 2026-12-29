@@ -974,7 +974,7 @@ for (const person of people) {
         left: the old copies in data.
       */
       const LIST = 'deleted-characters.json';
-      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|office|courts|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|staff-restraints)\.json$/i;
+      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|office|courts|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|merchant-sales|staff-restraints)\.json$/i;
       handled.add(path.join(priv, LIST).toLowerCase());
       // The server's own taken list and one half taken (#4920): requests, not registers.
       handled.add(path.join(priv, 'deleted-characters.taken.json').toLowerCase());
