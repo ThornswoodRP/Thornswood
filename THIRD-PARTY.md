@@ -1423,7 +1423,7 @@ packs.
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
 both install) with one line added, which sets its loot menu's columns to
-weight only. QuickLoot IE is "Released under the GPL-3.0-or-later license", by
+weight only, and its own log set to warnings and errors only (#10741). QuickLoot IE is "Released under the GPL-3.0-or-later license", by
 its page, and its 4.1.0 changelog says "Changed the project license to
 GPL-3.0-or-later". That lets a changed copy go out under the same licence when
 it says what was changed and when; the file says both in its first lines, and

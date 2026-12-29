@@ -158,7 +158,14 @@ twice, by the strength gate (`strength-weapons.ts`) and then by the cuffs gate
 injury and disease (`injury-and-disease.ts`), which hears a potion of cure
 disease and anything eaten or drunk for the needs; and `mp.onWeaponPoisoned`
 beside it, which counts a poison put on a weapon for the needs and quests as
-one that is drunk. Which tests drive each handler is in
+one that is drunk.
+
+In `injury-and-disease.ts`, `mp.onFallDamage` receives the share of maximum
+health the server took for one fall, before the downed health floor applies.
+A loss of half or more breaks a leg. Separate falls and other sources of
+damage never add to that amount. See [Injury](systems/injury.md#the-wounds).
+
+Which tests drive each handler is in
 [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md).
 
 ## Startup and settings

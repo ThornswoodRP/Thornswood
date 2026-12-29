@@ -38,6 +38,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onPickUpItem | cuffs.ts | test-6270-gold-ledger (drives it), test-audit-handlers |
 | mp.onLockOpened | property.ts | test-2680-holder-word (drives it: a pick reaches the holder's word), stand-in-server (pick) |
 | mp.onUpdateAppearanceAttempt | cuffs.ts | test-body-shape, test-unpublished-until-appearance, test-audit-handlers, test-join-pass-trust |
+| mp.onFallDamage | injury-and-disease.ts | game/tests/test-8899-fall-leg, test-audit-handlers |
 | mp.onEatItem | injury-and-disease.ts | test-1383-injury (drives swallowed()), test-audit-handlers |
 | mp.onWeaponPoisoned | injury-and-disease.ts | test-scenario-needs (drives it), test-audit-handlers |
 

@@ -768,6 +768,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; mp.onWardHit is in the
                   spell holds block.
+    onFallDamage  The server confirmed one fall (#8899). The injury block
+                  receives (who fell, share of maximum health lost) after
+                  protections and before onDying. It cannot refuse the loss.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
