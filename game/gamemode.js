@@ -74568,6 +74568,17 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
@@ -74953,7 +74964,7 @@ return module.exports;
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }
@@ -77666,7 +77677,7 @@ return module.exports;
     }
     function pushRaid(actorId, said) {
       var s = sessions[actorId];
-      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.nameOf(H.partyOf(s.driver)), itemName: H.itemName });
+      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.seenBy(actorId, H.partyOf(s.driver)), itemName: H.itemName });
       if (v.open) { v.note = said || ''; v.taken = (s.taken || []).slice(); return push(actorId, v); }
       sessions[actorId] = null;
       if (said) { tell(actorId, said); }
@@ -77922,14 +77933,15 @@ return module.exports;
         The carts left on the road near this character, for Carts left on the
         road on P (#4677): each journey whose driver is not in the world and
         whose character stands within a raid's reach. [{ id, name, to }], id
-        the driver's actor in hex, the word Raid cart sends.
+        the driver's actor in hex, the word Raid cart sends, name the driver
+        as this character knows them: Stranger until they are friends.
       */
       leftNear: function (actorId) {
         var me = Number(actorId) >>> 0;
         return TRADE_CARTS.journeys(reg).filter(function (j) {
           return j.driver.actor !== me && !online(j.driver.actor) && within(me, j.driver.actor, RAID_REACH);
         }).map(function (j) {
-          return { id: (j.driver.actor >>> 0).toString(16), name: H.nameOf(j.driver) || 'somebody', to: j.to };
+          return { id: (j.driver.actor >>> 0).toString(16), name: H.seenBy(me, j.driver) || 'somebody', to: j.to };
         });
       },
       /*

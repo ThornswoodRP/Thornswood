@@ -564,6 +564,17 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
@@ -949,7 +960,7 @@ return module.exports;
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }

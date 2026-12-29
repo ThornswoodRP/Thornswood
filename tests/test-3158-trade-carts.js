@@ -246,6 +246,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
+      // Nobody here is anybody's friend, so each is a stranger to the others (#7476).
+      __thornswoodSocial: { nameSeenBy: function (viewer, other) { return viewer === other ? store[other].appearance.name : 'Stranger'; } },
       mp: standInEngine({
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
@@ -361,7 +363,7 @@ try {
   w.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
   const rv2 = w.view(ACT.b);
   yes('W8 near the driver, Raid cart opens the cart on the road', rv2.open === true && rv2.mode === 'raid' && rv2.cart === 'cart-1' &&
-      rv2.lines.length === 1 && rv2.lines[0].count === 10 && rv2.driver === 'Brynja');
+      rv2.lines.length === 1 && rv2.lines[0].count === 10 && rv2.driver === 'Stranger');
   w.say(ACT.b, '/cart take cart-1 1 3');
   const took = w.disk().cargo.holds['cart-1'];
   yes('W9 a take: three into the raider\'s pack, written down as taken by them, through a credit receipt', count(w.pack(ACT.b), IRON) === 3 &&
