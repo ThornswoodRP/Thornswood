@@ -64,12 +64,19 @@ async function check() {
     fs.unlinkSync(seen);
   }
   pass('one build before the two selected readers start');
-  fs.utimesSync(output, 900000000, 900000000);
-  const before = fs.statSync(output).mtimeMs;
-  assert.equal(prepare(), original);
-  assert.equal(fs.statSync(output).mtimeMs, before);
-  fs.writeFileSync(output, 'X'.repeat(fs.statSync(output).size));
-  fs.utimesSync(output, 900000000, 900000000);
+  const stale = Buffer.alloc(Buffer.byteLength(source.build(parts)), 88);
+  const fd = fs.openSync(output, 'r+');
+  try {
+    fs.futimesSync(fd, 900000000, 900000000);
+    const before = fs.fstatSync(fd).mtimeMs;
+    assert.equal(prepare(), original);
+    fs.writeFileSync(fd, stale);
+    fs.futimesSync(fd, 900000000, 900000000);
+    assert.equal(fs.fstatSync(fd).mtimeMs, before);
+  } finally { fs.closeSync(fd); }
+  // If prepare had replaced a matching file, the edit through the original
+  // handle would have landed on the old file instead.
+  assert.deepEqual(fs.readFileSync(output), stale);
   assert.equal(prepare(), original);
   pass('untouched good output, replaced wrong bytes of the same size and time');
   fs.writeFileSync(path.join(parts, 'a.ts'), 'const a: number = 3;\n');
@@ -87,6 +94,25 @@ async function check() {
   const good = source.build(parts);
   assert.equal(fs.readFileSync(output, 'utf8'), good);
   pass('two concurrent publishers agree on the complete file');
+  // Replace a matching file after the reader has opened it. Even a good
+  // read on the old handle cannot establish what is at that name now.
+  const replacement = path.join(tmp, 'replacement.js');
+  fs.writeFileSync(replacement, 'x'.repeat(Buffer.byteLength(good)), { flag: 'wx' });
+  const read = fs.readFileSync;
+  let replaced = false;
+  try {
+    fs.readFileSync = function (file, ...args) {
+      if (typeof file === 'number' && !replaced) {
+        replaced = true;
+        fs.renameSync(replacement, output);
+      }
+      return read.call(this, file, ...args);
+    };
+    assert.equal(source.matchesBuilt(output, Buffer.from(good)), false);
+    assert.equal(replaced, true);
+  } finally { fs.readFileSync = read; }
+  assert.equal(prepare(), reordered);
+  pass('a read from an old handle cannot confirm a replacement file');
   const cli = path.join(dev, 'Build-Gamemode.js');
   const previous = path.join(tmp, 'previous.js');
   fs.writeFileSync(previous, '// retained build\n');

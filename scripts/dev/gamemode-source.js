@@ -111,19 +111,43 @@ function buildParts(dir, names) {
   }).join('');
 }
 
-function matchesBuilt(file, bytes, stat = fs.lstatSync(file, { throwIfNoEntry: false })) {
-  return stat && stat.isFile() && stat.size === bytes.length && fs.readFileSync(file).equals(bytes);
+// Another builder can replace the file at any time. Inspect and read the
+// same open file, then check that the output still names it. Windows has
+// no O_NOFOLLOW, so check the link itself there before reading any bytes.
+function inspectBuilt(file, bytes) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  let fd;
+  try {
+    fd = fs.openSync(file, O_RDONLY | (O_NOFOLLOW || 0) | (O_NONBLOCK || 0));
+    const stat = fs.fstatSync(fd, { bigint: true });
+    const current = () => {
+      const named = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      return named?.isFile() && named.dev === stat.dev && named.ino === stat.ino;
+    };
+    if (!stat.isFile() || (!O_NOFOLLOW && !current())) return null;
+    const same = stat.size === BigInt(bytes.length) && fs.readFileSync(fd).equals(bytes);
+    return current() ? { same, mode: Number(stat.mode & 0o777n) } : null;
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ELOOP') return null;
+    throw e;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function matchesBuilt(file, bytes) {
+  return inspectBuilt(file, bytes)?.same === true;
 }
 
 // Both the compiler and the harnesses can build in this checkout. Replace
 // the name in one step so readers and hard links keep the complete old file.
 function publishBuilt(out, content) {
   const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
-  const prior = fs.lstatSync(out, { throwIfNoEntry: false });
-  if (prior && matchesBuilt(out, bytes, prior)) return false;
+  const prior = inspectBuilt(out, bytes);
+  if (prior?.same) return false;
   const tmp = out + '.' + randomUUID() + '.tmp';
   // --built can target a private scratch file created by the caller.
-  const fd = fs.openSync(tmp, 'wx', prior?.isFile() ? prior.mode & 0o777 : undefined);
+  const fd = fs.openSync(tmp, 'wx', prior?.mode);
   try {
     try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
     try { fs.renameSync(tmp, out); } catch (e) {

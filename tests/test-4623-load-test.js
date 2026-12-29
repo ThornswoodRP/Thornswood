@@ -777,9 +777,9 @@ async function serverChecks() {
     fs.mkdirSync(fresh);
     server.copyGame(fresh, bare);
     yes('the runner builds the listed parts in order without writing a joined file in the checkout',
-      !fs.existsSync(joined) && /^const count += 3;\ncount \+ 1;\n$/.test(fs.readFileSync(path.join(fresh, 'gamemode.js'), 'utf8')) &&
+      !fs.readdirSync(path.dirname(joined)).includes('gamemode.js') && /^const count += 3;\ncount \+ 1;\n$/.test(fs.readFileSync(path.join(fresh, 'gamemode.js'), 'utf8')) &&
       fs.readFileSync(path.join(fresh, 'gamemode-tables', 'sample.json'), 'utf8') === '[3]');
-    fs.writeFileSync(joined, '// stale');
+    fs.writeFileSync(joined, '// stale', { flag: 'wx' });
     fs.writeFileSync(path.join(parts, 'end.ts'), 'count + 2;\n');
     server.copyGame(fresh, bare);
     yes('a stale local build is neither copied nor overwritten',
