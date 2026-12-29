@@ -296,7 +296,10 @@ why the revision was made. The job gives only its counts.
 A server can stop loading a plugin before the collection removes it. If the
 current server record gives that plugin a `becomes` exchange, the records
 keep the reviewed exchange and its reason when the published revision
-removes the plugin. A published file cannot add an exchange. The deployment
+removes the plugin. Both the check before drafting and the check before
+writing the records require one removal for each staged plugin still in
+the published collection. The mod number and file must match the saved
+Nexus revision. A published file cannot add an exchange. The deployment
 applies it only when a server first drops that plugin.
 
 That pull request merges on Patrick's Main card. It changes

@@ -58,6 +58,7 @@ if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $Here) }
 $Root = (Resolve-Path -LiteralPath $Root).ProviderPath
 $From = (Resolve-Path -LiteralPath $From).ProviderPath
 . (Join-Path $Here 'CollectionRecord.ps1')
+. (Join-Path $Here 'PublishedRevision.ps1')
 $shell = (Get-Process -Id $PID).Path
 function Stop-Records([string]$m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 function At([string]$rel) { return (Join-Path $Root $rel) }
@@ -131,6 +132,11 @@ $pluginsIn = @($hasPlugin | Where-Object { $hadPlugin -notcontains $_ }).Count
 $pluginsOut = @($hadPlugin | Where-Object { $hasPlugin -notcontains $_ }).Count
 
 $rows = @(@($gone.dropped) | Where-Object { $_ })
+$staged = Read-CollectionRecord (At 'records/collection-dropped.json')
+$why = Get-CollectionPublishedProblem $now $before
+if ($why) { Stop-Records "$why. Nothing was written." }
+$bad = @(Get-StagedRemovalProblems $now $bytesBefore $before $staged $got $rows)
+if ($bad.Count) { Stop-Records "$($bad -join ' ') Nothing was written." }
 $goneNames = @($rows | ForEach-Object { [string]$_.name })
 $now.revision = $n
 $now.dropped = @(@($now.dropped) | Where-Object { $_ -and -not (Test-CollectionName $goneNames ([string]$_.name)) })
@@ -140,17 +146,11 @@ $q = { param($s) ConvertTo-CollectionJsonString ([string]$s) }
 # A staged removal can carry a one-time save conversion (#9569). The
 # collection has only the name and reason. Read conversions from the
 # reviewed server record, never from the publication artifact.
-$staged = Read-CollectionRecord (At 'records/collection-dropped.json')
 $swaps = @{}
 foreach ($row in @($staged.dropped)) {
     if (-not $row -or -not $row.PSObject.Properties['becomes']) { continue }
     $name = [string]$row.name
-    if ($goneNames -notcontains $name -or $hadPlugin -notcontains $name) { continue }
-    if ($staged.collection -cne $now.collection -or $staged.revision -ne $was -or
-        $staged.version -ne 1 -or $hasPlugin -contains $name -or $swaps.ContainsKey($name) -or
-        $row.becomes -isnot [pscustomobject] -or -not @(Get-CollectionKeys $row.becomes).Count) {
-        Stop-Records "The staged conversion for $name does not match revision $was and its removal. Nothing was written."
-    }
+    if ($hadPlugin -notcontains $name) { continue }
     $swaps[$name] = $row
 }
 $lines = foreach ($row in $rows) {

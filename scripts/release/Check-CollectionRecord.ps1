@@ -147,6 +147,11 @@ if (-not (Test-Path -LiteralPath $kept -PathType Leaf)) {
     Say ''
     if ($why) { $problems += $why }
     else {
+        $staged = Join-Path $Root 'records/collection-dropped.json'
+        if (Test-Path -LiteralPath $staged -PathType Leaf) {
+            try { $stops = Read-CollectionRecord $staged } catch { Fail2 $_.Exception.Message }
+            $problems += @(Get-StagedRemovalProblems $r $ctx.Plugins $k $stops $r $r.dropped)
+        }
         $pcs = Get-CollectionChangeSet $r $k.published
         $on = "published revision $($k.revision) of $($k.collection)" + $(if ([string]$k.nexus -ne [string]$k.collection) { " (revision $($k.nexusRevision) of $($k.nexus))" } else { '' })
         if ($pcs.Problems.Count) { foreach ($l in $pcs.Problems) { $problems += $l } }
