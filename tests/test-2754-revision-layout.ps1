@@ -688,6 +688,7 @@ $colNoRule = P $T 'col-norule'
 Write-Col $colNoRule (Collection @($alphaE, $gammaE) @())
 $r = Run (@('-CollectionArchive', $colNoRule, '-Revision', '5', '-Cache', $cache) + (To 'game3'))
 YesR 'two mods that share a file with no rule between them stop the run, and -Game (or -Record) is untouched' ($r.Code -eq 1 -and $r.Out -match 'No mod rule says which' -and $r.Out -match 'Alpha and Gamma \(1 files\)' -and -not (Test-Path -LiteralPath (P $T 'game3'))) $r
+YesR '  and it names each shared file and whether its copies are the same (#9569)' ($r.Out -match 'Alpha and Gamma \(1 files\):\s+Data\\textures\\shared\.dds \(differs\)') $r
 YesR '  and it says what to do: a deployAfter in the record for each pair (#4215, #9569)' ($r.Out -match 'Give the mod whose copies Vortex should keep a deployAfter') $r
 
 # #4215: mod rules that go round in a circle, and plugins no mod has, each
