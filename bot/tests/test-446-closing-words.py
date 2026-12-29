@@ -14,7 +14,9 @@ It holds:
   - another repository's reference is refused, this repository's pull request
     is refused, this repository's issue passes, each said once per place;
   - closing_words.py --pr reads the title, the body and every commit through
-    gh, exits 1 naming each, 0 when clean, and 1 when gh cannot read;
+    gh, every page of 100 of them, exits 1 naming each, 0 when clean, and 1
+    when gh cannot read, or the pages hold fewer commits than the pull
+    request has;
   - the gh stand-in: a merge call (PUT, or a field) is checked first and
     never reaches gh when refused; a clean one, a GET of the same path and
     any other gh command go straight through; {owner}/{repo} is read from
@@ -128,7 +130,7 @@ os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOT
 
 
 def pr(title, body, *messages):
-    return {'pr': {'number': 1, 'title': title, 'body': body},
+    return {'pr': {'number': 1, 'title': title, 'body': body, 'commits': len(messages)},
             'commits': [{'sha': '%07d' % i + 'f' * 33, 'commit': {'message': m}} for i, m in enumerate(messages)]}
 
 
@@ -140,7 +142,21 @@ CASES = {
 answers = {}
 for n, c in CASES.items():
     answers['repos/o/r/pulls/%d' % n] = c['pr']
-    answers['repos/o/r/pulls/%d/commits?per_page=100' % n] = c['commits']
+    answers['repos/o/r/pulls/%d/commits?per_page=100' % n] = c['commits'][:100]
+    for page in range(1, 4):
+        answers['repos/o/r/pulls/%d/commits?per_page=100&page=%d' % (n, page)] = c['commits'][(page - 1) * 100:page * 100]
+# A pull request of 101 commits, whose last is past GitHub's first page of
+# 100; and 10, whose count says one more than any page holds.
+c = pr('Many merges', 'Refs #4', *(['Merge main'] * 100 + ['fixes #5']))
+answers['repos/o/r/pulls/9'] = c['pr']
+answers['repos/o/r/pulls/9/commits?per_page=100'] = c['commits'][:100]
+answers['repos/o/r/pulls/9/commits?per_page=100&page=1'] = c['commits'][:100]
+answers['repos/o/r/pulls/9/commits?per_page=100&page=2'] = c['commits'][100:]
+answers['repos/o/r/pulls/10'] = dict(c['pr'], commits=102)
+answers['repos/o/r/pulls/10/commits?per_page=100'] = c['commits'][:100]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=1'] = c['commits'][:100]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=2'] = c['commits'][100:]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=3'] = []
 answers['repos/o/r/issues/4'] = {'number': 4}
 answers['repos/o/r/issues/5'] = {'number': 5, 'pull_request': {}}
 # Auto-merge (#10632): 7's head has a run its push started, 8's has none yet.
@@ -182,6 +198,12 @@ else:
         and ['api', 'repos/o/r/issues/4'] in calls())
     code, out = run(py + ['--pr', '6'])
     yes('--pr fails closed when gh cannot read the pull request', code == 1 and 'could not be checked' in out)
+    code, out = run(py + ['--pr', '9'])
+    yes('--pr reads every page of commits: a pull request in the 101st is refused',
+        code == 1 and 'commit 0000100' in out and '#5 is a pull request' in out)
+    code, out = run(py + ['--pr', '10'])
+    yes('--pr fails closed when the pages hold fewer commits than the pull request has',
+        code == 1 and 'could not be checked' in out)
 
     bash = shutil.which('bash')
     shim = os.path.join(ROOT, 'scripts', 'dev', 'cloud-bin')

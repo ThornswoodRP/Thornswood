@@ -197,7 +197,7 @@
     if (!has && S.shown) close('');
   }
   function embeddedApi(source) {
-    var names = {party:'thornswoodParty',ledgers:'thornswoodJournal',
+    var names = {party:'thornswoodParty',
                  help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
@@ -206,7 +206,7 @@
     currentEmbedded = null;
     S.elBody.className = 'body';
   }
-  function whenLeave(run) {
+  function whenLeave(run, deferDiscard) {
     if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
     if (!S.character || S.character.creating || !(S.typed[S.tab] && Object.keys(S.typed[S.tab]).length || K.each('dirty'))) { run(); return; }
     cancelLeave();
@@ -219,7 +219,9 @@
     var leaving = S.tab;
     discard.onclick = function () {
       if (S.tab !== leaving) { cancelLeave(); return; }
-      S.typed[leaving] = {}; K.each('discard', leaving); cancelLeave(); run();
+      // A new journal or page replaces the draft only when it arrives.
+      if (!deferDiscard) { S.typed[leaving] = {}; K.each('discard', leaving); }
+      cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); K.over(S.leaveChoice, card); keep.focus();
   }
@@ -363,7 +365,7 @@
       }
       if (api.attachEsc(S.elBody, t.sub)) {
         currentEmbedded = {api:api,key:t.key};
-        if (t.source === 'party' || t.source === 'ledgers') net('/party refresh');
+        if (t.source === 'party') net('/party refresh');
         if (t.source === 'settings') tell('settings');
         drawFoot(); return;
       }

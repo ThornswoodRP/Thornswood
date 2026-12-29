@@ -292,23 +292,20 @@ yes('P2 and a claim on the locked jail building turns no cell', !lockedHere(CELL
 
 open(GUARD_W, CELL);
 const explicitlyLocked = word(GUARD_W, '/lock', [hex(CELL)]);
-yes('P6 the guard locks the cell on the server, for everyone: "' + explicitlyLocked.mine + '"',
+yes('P6 the guard locks the cell on the server, for everyone, and the chat says nothing: "' + explicitlyLocked.mine + '"',
     W.cellLocked(CELL) && lockedHere(CELL) &&
-    explicitlyLocked.mine === 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.');
+    !explicitlyLocked.mine);
 yes('P7 and it is no latch: a cell shuts people in', doors[idOf(CELL)].lockLatch === undefined);
 yes('P8 /stuck in the jail now stays put for the prisoner, and not for the guard',
     W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun && W.lockedJailHere(GUARD_W.a, GUARD_W.pid) === null);
 r = word(GUARD_W, '/unlock', [hex(CELL)]);
-yes('U1 the guard unlocks the cell: "' + r.mine + '"', r.mine === 'You unlock the cell. It opens for anybody now.' &&
+yes('U1 the guard unlocks the cell: "' + r.mine + '"', !r.mine &&
     W.cellLocked(CELL) === false && !lockedHere(CELL));
 yes('U3 the line says Lock now', lineOf(GUARD_W).x === 'lock');
 r = word(GUARD_W, '/lock', [hex(CELL)]);
 yes('L1 the guard locks it again: "' + r.mine + '"',
-    /^You lock the cell, for everyone\./.test(r.mine) && W.cellLocked(CELL) === true && lockedHere(CELL));
-yes('L4 the people at the door hear it, and somebody across the city does not',
-    (r.by[PRISONER.pid] || []).join(' ') === 'The cell door is locked.' &&
-    (r.by[GUARD_R.pid] || []).join(' ') === 'The cell door is locked.' && !r.by[FAR.pid] &&
-    (r.by[GUARD_W.pid] || []).length === 1);
+    !r.mine && W.cellLocked(CELL) === true && lockedHere(CELL));
+yes('L4 and nobody\'s chat says it, the people at the door included', Object.keys(r.by).length === 0);
 yes('L5 the server log says which guard of which hold turned which cell', S.logged.some(function (l) {
   return l.indexOf('law: a guard of whiterun (Hrongar, profile 101) locked cell door ' + CELL + ' in Dragonsreach Dungeon') >= 0;
 }));
@@ -321,7 +318,7 @@ ln = lineOf(GUARD_W);
 yes('L7 a guard looking at a locked cell from outside it gets the cell on the lock key',
     !!ln && ln.x === 'unlock' && ln.n === 'the cell' && ln.d[0] === CELL);
 r = word(GUARD_W, '/unlock', [hex(CELL)]);
-yes('L8 and unlocks it from there', !lockedHere(CELL) && /You unlock the cell/.test(r.mine));
+yes('L8 and unlocks it from there', !lockedHere(CELL) && !r.mine);
 word(GUARD_W, '/lock', [hex(CELL)]);
 
 // A pick opens it for everybody (the engine's), and /stuck sees that.
@@ -398,7 +395,7 @@ const row = function (d) {
 };
 open(GUARD_W, GATE);
 r = word(GUARD_W, '/lock', [hex(GATE)]);
-yes('G2 locking the gate locks the grate with it: "' + r.mine + '"', both(true) && /^You lock the cell, for everyone\./.test(r.mine));
+yes('G2 locking the gate locks the grate with it: "' + r.mine + '"', both(true) && !r.mine);
 yes('G3 both are Apprentice locks, set before they were locked (#10364)', [GATE, GRATE].every(function (d) {
   return doors[idOf(d)].level === 25 && doors[idOf(d)].levelBeforeLock;
 }));

@@ -75,8 +75,10 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach', 'lettersCarried',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'moveBoard', 'command',
                'haulTenth', 'haulText',
+               // The letters somebody was handed, for the inbox (#9817).
+               'lettersOf', 'letterKept', 'lettersView',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
                'profileOf', 'onlineActorOf'];
 const lifted = {};
@@ -89,7 +91,6 @@ const holds = slice(prop, '  var LEDGER_HOLDS = [', '];');
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
 const PACK_FIRST = require('./fixtures/pack-first');
-const reads = slice(prop, '  var boardReads = ', ';');
 const seeding = (function () {
   const a = prop.indexOf('  var BOARD_REACH = 400;');
   const b = prop.indexOf('  /** The hold whose board somebody is standing at', a);
@@ -97,8 +98,8 @@ const seeding = (function () {
 })();
 const chargenLine = gm.split('\n').find(function (l) { return l.indexOf('const CHARGEN = ') === 0; });
 const PASSAGES = chargenLine ? JSON.parse(chargenLine.slice('const CHARGEN = '.length).replace(/;$/, '')).towns : null;
-yes('the fees, the ledgers, the seeding and the town table read', !!fees && !!holds && !!COMPANY && !!reads && !!seeding && !!PASSAGES);
-if (missing.length || !fees || !holds || !COMPANY || !reads || !seeding || !PASSAGES) { done(); return; }
+yes('the fees, the ledgers, the seeding and the town table read', !!fees && !!holds && !!COMPANY && !!seeding && !!PASSAGES);
+if (missing.length || !fees || !holds || !COMPANY || !seeding || !PASSAGES) { done(); return; }
 
 const GOLD = 15;
 const TAMRIEL = '3c:Skyrim.esm';
@@ -173,8 +174,8 @@ function boot(w) {
   const ctx = social(w);
   const body = [
     'var boxes = {};', 'var funds = {};', 'var notices = {};', 'var GOLD_ID = ' + GOLD + ';',
-    reads, holds, fees, seeding,
-    'var dropbox = {}; var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
+    holds, fees, seeding,
+    'var dropbox = {}; var BOX_LOG_KEEP = 100;', 'var keptLetters = null; var letterReads = {};', fn('dropboxOf'), fn('boxLog'),
     'function save() { }',
     'function refreshPanel() { }',
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -186,7 +187,7 @@ function boot(w) {
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, boards: boards, notices: function () { return notices; }, command: command, ' +
-            'lettersCarried: lettersCarried, submitBoard: submitBoard, funds: function () { return funds; } };');
+            'lettersCarried: lettersCarried, submitBoard: submitBoard, lettersView: lettersView, funds: function () { return funds; } };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
   const api = make(reg, w.mp, function () { }, function (k, fb) { return fb; }, PASSAGES, ctx, function () { return false; });
   ctx.__thornswoodProperty = { lettersCarried: api.lettersCarried };
@@ -282,6 +283,12 @@ attempt('who carries a letter for whom', function () {
   yes('D1 the prompt\'s line hands the letter over with her form id, and pays the courier',
       /You hand Lydia Stormblade the letter\. 15 gold is yours\./.test(said) && w.gold(BOB) === 25 &&
       !!s.notices().whiterun[0].delivered);
+  const read = s.every.filter(function (m) { return /^A letter from Alice/.test(String(m)); }).join(' ');
+  yes('D1 Lydia, who is not the courier\'s friend, reads the letter as handed over by a stranger (' + read.slice(0, 50) + ')',
+      /^A letter from Alice, handed to you by a stranger:/.test(read) && read.indexOf('Bob') === -1);
+  yes('D1 her inbox keeps it as brought by a stranger', s.lettersView(LYDIA.pid, LYDIA.actor).list.map(function (l) { return l.by; }).join() === 'a stranger');
+  s.befriend(LYDIA, BOB);
+  yes('D1 and once she and the courier are friends, by his name', s.lettersView(LYDIA.pid, LYDIA.actor).list.map(function (l) { return l.by; }).join() === 'Bob');
   yes('D2 delivered, it is carried no more and the prompt loses the row',
       !s.lettersCarried().carries(BOB.pid, LYDIA.pid) && !s.near(BOB, LYDIA).d);
   yes('D3 a delivered letter cannot be handed over again',

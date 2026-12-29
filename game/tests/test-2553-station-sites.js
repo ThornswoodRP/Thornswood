@@ -16,13 +16,13 @@
        and what was measured there (the ground under it, the nearest solid
        thing, why the cell's copy changes nothing); each placement has a form
        id of its own in the content plugin and the base of its kind
-    K  the rules: a kiln in each of the nine towns with a woodworking bench,
+    K  the rules: a kiln in each town with a woodworking bench,
        1,000 units or more from every bench (#2337); a salt quarry at each of
        the four hold capitals on the Sea of Ghosts; a hive at each named farm
        with 5 crop plots or more in its claim circle; a lab in the apothecary
        of each of the nine hold capitals, indoors; a study desk in each of
        the College's four halls (#1387); one of Skyrim's own cooking pots
-       in each of the two inns that had no cooking station, indoors in that
+       in each active inn that had no cooking station, indoors in that
        room, stood by the server where the room is a cell of a plugin that
        is not a master of the content plugin (#6893), or one a mod before
        it changes (#4673); a soul gem bench for
@@ -66,8 +66,14 @@ const WRITE_AT = Math.hypot(9, 89);
 // #4673: the soul gem benches' rooms, a court wizard's in seven holds, Falion's
 // house in Morthal and the College's hall in Winterhold.
 const GEM_ROOMS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth', 'Falkreath', 'Dawnstar', 'Morthal', 'Winterhold'];
-// #6893: the two inn rooms with no cookpot, spit or oven a cook could work at.
+// Last is made after the stations are placed. The content plugin owns their bases and placements.
+const order = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'load-order.json'), 'utf8')).loadOrder
+  .filter((n) => n !== 'Thornswood-Last.esp');
+const plugins = new Set(order.map((name) => name.toLowerCase()));
+// #6893 surveyed these rooms independently of the station builder. North Keep
+// only needs its pot when the order actually loads the inn (#9569).
 const INNS = { 'the New Gnisis Cornerclub, Windhelm': '1677f:Skyrim.esm', 'the inn at North Keep': '3a988:North Keep.esp' };
+const activeInns = Object.keys(INNS).filter((where) => plugins.has(INNS[where].split(':')[1].toLowerCase())).sort();
 const MASTERS = ['skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'];
 const bySrv = (n) => sites[n].standBy === 'server';
 
@@ -84,6 +90,7 @@ const sites = table.sites || {};
 const names = Object.keys(sites).sort();
 const of = (kind) => names.filter((n) => sites[n].kind === kind);
 const desc = /^[0-9a-f]+:.+\.(esm|esp|esl)$/;
+const activeDesc = (d) => desc.test(d) && plugins.has(d.split(':')[1].toLowerCase());
 
 // ---------------------------------------------------------------- T
 yes('T1 the table is the builder\'s, for #2553, with ' + names.length + ' sites',
@@ -94,7 +101,9 @@ yes('T2 each kind has its base, its rule and its count',
 yes('T3 every site names its kind, where, anchor, point, angle, cell and space', names.every((n) => {
   const s = sites[n];
   return BASES[s.kind] && s.base === BASES[s.kind] && typeof s.where === 'string' && s.where.length > 3 &&
-    desc.test(s.anchor) && desc.test(s.cell) && desc.test(s.space) && Array.isArray(s.pos) && s.pos.length === 3 &&
+    [s.base, s.anchor, s.cell, s.space].every(activeDesc) &&
+    ['point', 'farm', 'beside'].every((f) => s[f] === undefined || activeDesc(s[f])) &&
+    Array.isArray(s.pos) && s.pos.length === 3 &&
     s.pos.every(Number.isFinite) && Number.isFinite(s.angle) && s.angle >= 0 && s.angle < 360 &&
     typeof s.interior === 'boolean';
 }));
@@ -107,12 +116,15 @@ yes('T4 each placement has a form id of its own in ' + CONTENT, refs.every((r) =
 // masters, or one a mod before the content plugin changes (#4673), whose
 // copy would undo the mod's edit.
 const srv = names.filter(bySrv);
-const STOOD = /^stood by the server at start: (a record of (.+), which is not a master of the content plugin|.+\.es[mpl] changes it before the content plugin)$/;
+const STOOD = /^stood by the server at start: (?:a record of (.+), which is not a master of the content plugin|(.+\.es[mpl]) changes it before the content plugin)$/;
 yes('T4a each station the server stands (' + srv.length + ') has no placement in the plugin, stands in a cell the plugin cannot place into, and names the furniture of that room it is moved next to',
     srv.every((n) => {
       const m = STOOD.exec(sites[n].cellCopy || '');
-      return sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) && !!m &&
-        (m[2] === undefined || MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0);
+      if (!m || sites[n].ref !== null || !sites[n].interior || !activeDesc(sites[n].beside) || !activeDesc(sites[n].cell)) { return false; }
+      const owner = sites[n].cell.split(':')[1].toLowerCase();
+      if (m[1]) { return m[1].toLowerCase() === owner && !MASTERS.includes(owner); }
+      return MASTERS.includes(owner) && !MASTERS.includes(m[2].toLowerCase()) &&
+        order.slice(0, order.indexOf(CONTENT)).includes(m[2]);
     }));
 yes('T5 and what was measured there: the ground within the kind\'s flat, the station on its lowest point, 30 units or more to the nearest solid thing',
     names.every((n) => {
@@ -139,7 +151,7 @@ const skipped = table.skipped || {};
 const left = Object.keys(skipped);
 yes('K0 every site left out names its kind, its place, and each anchor tried with why it was refused (' + left.length + ')',
     left.every((n) => BASES[skipped[n].kind] && typeof skipped[n].where === 'string' && !sites[n] &&
-      Array.isArray(skipped[n].triedAnchors) && skipped[n].triedAnchors.every((t) => desc.test(t.anchor) &&
+      Array.isArray(skipped[n].triedAnchors) && skipped[n].triedAnchors.every((t) => activeDesc(t.anchor) &&
         /^no clear spot within \d+ units \(/.test(t.why)) &&
       (skipped[n].triedAnchors.length > 0 || /^no .* stands in the open world within \d+ units/.test(skipped[n].why || '') ||
        // A well with no bucket of its own (#1382): not there, in a cell the plugin cannot carry, or beside one that has it.
@@ -173,11 +185,12 @@ yes('K9 a study desk for each of the College\'s four halls, indoors in that hall
       ['1380e:Skyrim.esm', '1380f:Skyrim.esm', 'cab91:Skyrim.esm', '13810:Skyrim.esm'].indexOf(sites[n].cell) >= 0) &&
     new Set(of('study').map((n) => sites[n].cell)).size === of('study').length);
 
-yes('K10 a cooking pot for each of the two inns with no cooking station, indoors in that room, placed or left out (' +
+yes('K10 a cooking pot inside every active inn that lacked a cooking station (' +
     of('cook').length + ' placed, #6893)',
-    JSON.stringify(placesOf('cook')) === JSON.stringify(Object.keys(INNS).sort()) &&
+    activeInns.length > 0 && of('cook').length === activeInns.length &&
+    JSON.stringify(placesOf('cook')) === JSON.stringify(activeInns) &&
     of('cook').every((n) => sites[n].interior && sites[n].space === sites[n].cell && INNS[sites[n].where] === sites[n].cell) &&
-    of('cook').every((n) => bySrv(n) === (MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0)));
+    of('cook').every((n) => bySrv(n) || MASTERS.includes(sites[n].cell.split(':')[1].toLowerCase())));
 
 yes('K11 a soul gem bench for each of the nine hold capitals, indoors, placed or left out (' + of('gem').length + ' placed, #4673)',
     placesOf('gem').length === 9 && of('gem').every((n) => sites[n].interior && sites[n].space === sites[n].cell) &&
@@ -206,10 +219,6 @@ for (let i = 0; i < names.length; i++) {
 yes('C1 no two stations stand within 300 units of each other' + (close.length ? ' (' + close.join('; ') + ')' : ''), close.length === 0);
 
 // ---------------------------------------------------------------- B
-// The load order is the one records/load-order.json records (#5191), which
-// ends with the Last plugin, made after the stations are placed.
-const order = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'load-order.json'), 'utf8')).loadOrder
-  .filter((n) => n !== 'Thornswood-Last.esp');
 const record = JSON.parse(fs.readFileSync(COLLECTION, 'utf8'));
 const rec = {};
 for (const r of record.plugins) { rec[r.name.toLowerCase()] = r; }
@@ -247,7 +256,7 @@ if (lastMade.buf) {
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
   const extra = (last.questSatchels || []).length +
     Number(!!last.harmugstahlChestLight) + Number(!!last.folgunthurIvoryClaw) + Number(!!last.ysgramorGateOff) +
-    Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length +
+    (last.dwemerWreckage?.wreckage || []).length +
     // The scenery sacks given their container (#9500).
     (last.scenerySacks?.opened || []).length;
   yes('B3 Last changes only the recorded placements',

@@ -116,9 +116,9 @@ function newWorld() {
 function boot(w, globals) {
   const box = Object.assign({
     __thornswoodDungeonLoot: { TIER_PLACES: TIERS },
-    __thornswoodPuzzles: { records: {
+    __thornswoodPlacedScripts: {
       lookup: (id) => (w.refs[id] ? { id } : null), fieldsOf: (res) => [res.id], u32: (id) => id,
-      globalOf: (res, id) => idOf(w.refs[id].baseDesc) } },
+      globalOf: (res, id) => idOf(w.refs[id].baseDesc) },
     // custom-quests.ts' takeClaw, which test-1621 runs whole: once for each character.
     __thornswoodQuests: { takeClaw: (actor, row, inReach) => {
       const had = (w.taken[actor] = w.taken[actor] || {})[row.kept];
@@ -212,6 +212,12 @@ const copies = COPIES.filter((c) => c.key === 'ruby');
 copies.forEach((c) => { press('ann', 'claw:ruby:' + c.tier); press('ann', 'claw:ruby:' + c.tier); });
 yes('G6 in each tier copy it is that copy\'s own pedestal, once',
   w.activated.map((a) => a.id).join() === copies.map((c) => idOf(c.pedestal)).join());
+// The dungeon rests and its puzzles are put back (dungeon-rest.ts): the gates are shut again.
+run.claws.roomsBack([CLAWS.ruby.cell.toLowerCase(), copies[0].cell.toLowerCase()]);
+w.activated = [];
+press('bob', 'claw:ruby'); press('bob', 'claw:ruby'); copies.forEach((c) => press('ann', 'claw:ruby:' + c.tier));
+yes('G8 once its room is put back a gate opens again, once, and no other room\'s does',
+  w.activated.map((a) => a.id).join() === [idOf(CLAWS.ruby.pedestal), idOf(copies[0].pedestal)].join());
 w.activated = [];
 press('ann', 'claw:iron'); press('ann', 'claw:iron'); press('bob', 'claw:iron');
 yes('G7 Valthume\'s flamethrowers go off once for each claw taken', w.activated.map((a) => a.id).join() ===

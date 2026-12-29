@@ -392,7 +392,10 @@
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
-      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameOfPerson(id)};}) : [];
+      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameSeenBy(actorId,id)};}) : [];
+      // Who was let place here, by name only where the holder knows it (#7476): the register keeps the real one.
+      var granted = {};
+      if (owner) { Object.keys(room.grants).forEach(function (pid) { granted[pid] = api.knowsProfile(actorId, pid) ? room.grants[pid] : 'Stranger'; }); }
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
@@ -401,7 +404,7 @@
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
-               grants: owner ? room.grants : {}, nearby: nearby,
+               grants: granted, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
                layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
@@ -1728,6 +1731,16 @@
     },
     nameOfPerson: function (actorId) {
       try { return String((mp.get(actorId, 'appearance') || {}).name || '') || 'somebody'; } catch (e) { return 'somebody'; }
+    },
+    // What one person reads another as: their name once they are friends, Stranger until then (#7476).
+    nameSeenBy: function (viewerId, actorId) {
+      var soc = g.__thornswoodSocial;
+      return soc && soc.nameSeenBy ? soc.nameSeenBy(viewerId, actorId) : 'Stranger';
+    },
+    // The same by profile, for a guest who may be offline: a friend not in a disguise, as social.ts knows it.
+    knowsProfile: function (viewerId, pid) {
+      var soc = g.__thornswoodSocial;
+      return !!(soc && soc.knowsProfile && soc.knowsProfile(viewerId, Number(pid)));
     },
     profileOf: function (actorId) {
       try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }

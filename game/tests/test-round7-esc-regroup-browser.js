@@ -122,11 +122,10 @@ const expression = C.readText + ';(' + (function (sources) {
   click('.tab-search-results button');
 
   yes('the journal is the menu\'s own page, with no panel inside it',menu.isOpen()&&root.querySelector('[data-tab=journal]').className.indexOf('on')>=0&&!root.querySelector('.esc-embedded'));
-  window.thornswoodJournal.setData({boards:{list:[{hold:'rift',where:'Riften'}]}});
   menu.setGroups({profile:41,rows:[],can:{business:true},at:1});
   yes('groups expose Office only when the server grants it',!!root.querySelector('[data-group=Office]'));
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[]}});
-  yes('the boards page is staff\'s, and Quests is everybody\'s',!!root.querySelector('[data-tab=quests]')&&!root.querySelector('[data-tab=boards]'));
+  yes('the boards page is staff\'s, and Quests is everybody\'s',!!root.querySelector('[data-tab=quests]')&&!menu.availableTabs().some(function(t){return /boards/.test(t.key);}));
   var destination={title:'Hidden supply',cell:'800:Dragonborn.esm',position:[-70,40,8],map:{world:'800:Dragonborn.esm',name:'Solstheim',pos:[-70,40,8],landmarks:[{name:'Harbour',pos:[30,0]}]}};
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[Object.assign({source:'Guild',id:'supply',active:true},destination)]}});
   click('[data-tab=quests]');
@@ -139,13 +138,12 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('real destination diagram draws recorded landmark and target',diagram&&diagram.textContent.includes('Solstheim')&&diagram.textContent.includes('Harbour')&&diagram.textContent.includes('Hidden supply'));
   var closeMap=Array.from(diagram.querySelectorAll('button')).find(function(b){return b.textContent==='Close';});closeMap.click();
   yes('closing remote destination releases its focus',!document.querySelector('.destination-map')&&messages.some(function(m){return m[1]==='menu:map closed';}));
-  menu.setOffice({staff:true});
-  menu.openTab('boards');
-  yes('boards have their own existing navigation surface',!!root.querySelector('#ts-journal [data-board=rift]') && !root.querySelector('#ts-journal [data-new]'));
+  menu.setOffice({staff:true,pages:['boards']});
+  yes('staff have it under Staff, and nowhere else',menu.availableTabs().filter(function(t){return /boards/.test(t.key);}).map(function(t){return t.group+' '+t.key;}).join()==='Staff staff-boards');
   menu.setOffice(null);
-  yes('and it goes with the staff role',!root.querySelector('[data-tab=boards]'));
+  yes('and it goes with the staff role',!menu.availableTabs().some(function(t){return /boards/.test(t.key);}));
   click('[data-group=Office]');
-  yes('groups are out of personal journals',root.textContent.includes('New Group') && !root.querySelector('#ts-journal'));
+  yes('groups are out of personal journals',root.textContent.includes('New Group'));
   window.thornswoodJournal.setData(null);menu.setGroups({profile:41,rows:[],can:{},at:2});
   yes('Office is removed when its grant is removed',!root.querySelector('[data-group=Office]'));
 

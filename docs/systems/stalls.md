@@ -80,6 +80,10 @@ goes into the keeper's pack, because the keeper is standing there. A
 buyer's pack that was not saved with the sale puts the piece back on the
 stall, and nothing was bought.
 
+Buy sells only at the price the buyer was shown. When the keeper has
+changed it since the buyer opened the stall, the buy is refused with the
+new price, and nothing moves until the buyer presses Buy again.
+
 A stall can sell while its keeper is away. The price waits in the durable stall register until the keeper's pack can receive it. A goods price shows the buyer how many they carry.
 
 ## When a keeping ends

@@ -656,6 +656,11 @@ one drops it from the queue.
   queue's `gh-readonly-queue/main/` branches on GitHub. It lays the commit
   out in a worktree of the gate's checkout and runs main's own scripts over
   it, never the commit's.
+- An ask for a commit the queue no longer holds is never sent to the gate.
+  Each pass the agent reads the queue's branches once, when an unanswered
+  queued ask is left, and marks every such ask inactive at once, unbuilt
+  (#10713): answered one a pass, five of them cost five minutes while a
+  release waited.
 - Every tool of the commit, and Make-LastPlugin.py before each one, runs on
   the box as its limited account, never as its administrator: a one-shot
   task as `NT AUTHORITY\LOCAL SERVICE`, limited, with a SID of its own
@@ -713,10 +718,31 @@ one drops it from the queue.
   no build.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
-  how the limited run is measured on the box. No release waits for it, so
-  the gate runs it as it runs a station trial: it steps behind a content
-  build a release or a merge group waits for, and one that runs when such a
-  build comes into line is ended and starts again after it (#7624).
+  how the limited run is measured on the box. The gate runs it as it runs a
+  station trial (#7624): at its first turn it lets every content build a
+  release or a merge group was waiting for go first, then it runs to its
+  end, and builds asked after that wait behind it (#10833).
+
+### What the gate reads of the asks
+
+The gate lets a content build that a release or a merge group waits for go
+before a trial, so it has to know which asks have no answer and which merges
+the queue holds. It signs in to nothing, and GitHub gives an unsigned box 60
+calls an hour, which a trial that waited its turn used up (#10818). So the
+service, which is signed in, keeps them in
+`C:\Thornswood-Agent\state\content-asks.json`:
+
+- `read`, when the read of GitHub it holds began (UTC), and `everySeconds`,
+  how often it is read (`pollSeconds`), so its reader can tell an old one.
+- `heads`, the commits of the merge groups the queue holds.
+- `asks`, the newest 100 Deployments to Content, newest first, each with its
+  `id`, `task`, `payload` and whether it is `answered`.
+
+A loop of its own reads it, from the service's start, so a long build or a
+deploy never holds it up. When GitHub does not answer, the file stays as it
+was with its own time, and the agent's log says so. The agent is the one that
+answers these asks, and it writes each answer in the file before it asks the
+gate for the build. Only SYSTEM and Administrators may write in that folder.
 
 ### A hotfix's content
 

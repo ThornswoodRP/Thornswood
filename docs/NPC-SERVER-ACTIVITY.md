@@ -95,8 +95,9 @@ steps a minute on 22 Oct, and those steps were most of the 0.18 of a core
 dev's JavaScript thread was busy. The first try, a step every 4 seconds, was
 no fewer steps than that, and the profiles showed it. An NPC in a fight or a flight nobody can see is
 stepped every 100 ms, as often as one somebody can see, and one within 4,096
-units of somebody is stepped as before. The minute report counts the
-background steps.
+units of somebody is stepped as before. The server's own line in
+thornswood.log counts the background steps, with how the NPCs stand, every
+10 minutes and every minute while somebody is on (#10742).
 
 Each NPC waits its turn in a queue ordered by when it is due, and a pass takes
 only the ones that are due. The first version walked the whole cast in order
@@ -116,8 +117,8 @@ its timers and the minute line's count of each run at about 2.5 s of the
 15.5 s its JavaScript thread was busy in 120 s (#3181).
 
 The background pass keeps its beat of 20 ms after each pass, and runs on a
-beat only when the first NPC in its queue is due by then, or the minute report
-is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
+beat only when the first NPC in its queue is due by then, or its look at the
+merchant purses, once a minute, is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
 NPC stationary it still ran 3,000 times a minute: 85 ms a minute of a server
 with nobody near, and 8.6 million runs, about 240 s, of the two days the
 spoilage and gold scenarios play in the stand-in server (#7738).
@@ -207,8 +208,11 @@ nearly every one. While its target is within that range, further off than a
 blow reaches, and in a clear line, the archer stands, turns to them and
 shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
-walks up as any fighter does, and within reach of a blow it uses the bow for
-one.
+walks up as any fighter does. Within reach of a blow it puts the bow away for
+the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
+strikes with the bow when it has none. It takes the bow again once its target
+is further off than it could run while the bow comes out (1.5 seconds), or
+stands where it has no way to them, and when the fight is over.
 
 The server has no walls, only the navmesh, which ends at them. A clear line is
 one that runs over joined triangles all the way, past no shut gate, with no
