@@ -42,7 +42,7 @@ sits in the launcher.
 
   dotnet-LICENSE.txt
     Byte for byte LICENSE.TXT in the Microsoft.NETCore.App.Runtime.NativeAOT.win-x64
-    10.0.15 package (MIT, the .NET Foundation). Covers the .NET runtime and
+    10.0.16 package (MIT, the .NET Foundation). Covers the .NET runtime and
     libraries compiled into Thornswood.exe, and
     System.Security.Cryptography.ProtectedData 11.0.1, whose package names
     the same licence.
