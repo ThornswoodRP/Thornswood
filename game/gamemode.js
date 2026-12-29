@@ -62709,6 +62709,15 @@ module.exports = {
              (no ? ' has the new master key.' : ' is handed the new master key at its door.'),
              who: held.by, whoName: held.name, note: settleWhere(building) };
   }
+  /*
+    Who a place went to, as the holder it was taken from knows them: the name
+    of a friend, and a stranger's never (#7476). A handover is not a way to
+    learn somebody's name (#10846).
+  */
+  function nameToHolder(pid, them) {
+    var soc = g.__thornswoodSocial, reader = onlineActorOf(pid);
+    return reader && soc && soc.nameInLine ? soc.nameInLine(reader, them, false) : 'a stranger';
+  }
   /* The claim goes to somebody else in the world, with a new deed. What the last holder owed stays theirs. */
   function staffAssign(building, pid, by, byName) {
     var held = holderOf(building), them = onlineActorOf(pid);
@@ -62719,7 +62728,7 @@ module.exports = {
     var name = personName(them);
     if (!handOver(building, pid, name, { by: by, name: byName }, true)) { return { ok: false, said: NOT_SAVED }; }
     var handed = giveDeed(them, building), no = handed ? issueMaster(them, building, claims[building]) : 0;
-    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + name + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
+    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + nameToHolder(held.by, them) + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
     tellPid(pid, 'Staff gave you ' + nameOf(building) + '. ' + (handed ? 'The deed is in your pack. ' : 'The deed could not be handed over: tell staff. ') +
             (no ? masterHandedLine(building) : ''));
     return { ok: true, said: nameOf(building) + ' is ' + name + '\'s now.' + (handed ? '' : ' The deed could not be put in their pack.'),
@@ -62763,7 +62772,7 @@ module.exports = {
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
-    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
+    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + nameToHolder(c.by, them) + '.');
     tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
@@ -64019,8 +64028,8 @@ module.exports = {
       seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
-      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
+      pos: [26827, 101305.6, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [27070.5, 101265.2, -13241.3], rot: [4, 3, 201.3] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [110568, 99564.5, -9024], rot: 54.4,
@@ -64037,10 +64046,10 @@ module.exports = {
       pos: [-98560.9, 79317.5, -13937.9], rot: 319.9 },
     { key: 'coast:morthal', line: 'coast', name: 'Morthal', hold: 'morthal', driver: 'Radding',
       ref: 'aa0c:CFTO.esp', base: 'aa0b:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-36995.1, 65794.9, -13940.7], rot: 189.1 },
+      pos: [-36760.3, 65864.9, -13940.7], rot: 85.9 },
     { key: 'coast:dawnstar', line: 'coast', name: 'Dawnstar', hold: 'dawnstar', driver: 'Harlaug',
       ref: '14ca2:CFTO.esp', base: 'aa07:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [31548.2, 105974.5, -13913.5], rot: 308.4 },
+      pos: [31426.5, 105934.5, -13955.6], rot: 159.5 },
     { key: 'coast:winterhold', line: 'coast', name: 'Winterhold', hold: 'winterhold', driver: 'Jollsen',
       ref: '153f0c:CFTO.esp', base: '158ffc:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [102132.8, 113494, -13955], rot: 149 },
@@ -64056,7 +64065,7 @@ module.exports = {
       pos: [134591.4, -95769.6, 10668.8], rot: 90 },
     { key: 'honrich:ivarstead', line: 'honrich', name: 'Ivarstead', hold: 'riften', driver: 'Haennr',
       ref: '14c53:CFTO.esp', base: '14c52:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [77503.8, -68732.0, 10655.9], rot: 256.9 },
+      pos: [78620.3, -68798.6, 10638.9], rot: 291.2 },
     // The Lake Ilinalta ferry.
     { key: 'ilinalta:brittleshinpass', line: 'ilinalta', name: 'Brittleshin Pass', hold: 'falkreath', driver: 'Rinlen',
       ref: '2e1e7:CFTO.esp', base: '2e1e6:CFTO.esp', world: '3c:Skyrim.esm',
@@ -131135,7 +131144,12 @@ function questItemBlocked(baseId) {
       if (a.kind === 'storage') { return W().storageAssign(text(a.id, 100), to); }
       if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
       r = F().assign(was, to, nameOf(them));
-      if (r.ok) { tellPid(was, 'Staff gave your farm to ' + nameOf(them) + '.'); tellPid(to, 'Staff gave you ' + r.name + '\'s farm.'); }
+      // Each is named to the other only if they know each other (#7476, #10846).
+      if (r.ok) {
+        var soc = g.__thornswoodSocial, from = actorOf(was), known = !!(from && soc && soc.knowsName && soc.knowsName(from, them));
+        tellPid(was, 'Staff gave your farm to ' + (known ? nameOf(them) : 'a stranger') + '.');
+        tellPid(to, 'Staff gave you ' + (from && soc && soc.knowsName && soc.knowsName(them, from) ? r.name + '\'s farm.' : 'a farm.'));
+      }
       return { ok: r.ok, said: r.said, who: to, whoName: nameOf(them), note: 'the farm of ' + r.name };
     } },
     days: { needs: 'claims', did: 'extend claim', run: function (a) { return W().addDays(text(a.id, 100), Number(a.n)); } },

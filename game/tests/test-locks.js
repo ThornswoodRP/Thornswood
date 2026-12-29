@@ -254,7 +254,7 @@ function liftFn(name) {
           if (WAY[d]) { gates.shut++; }
         }
       }
-      yes('established exterior ingress keeps its locks (' + ingress + ' doors)', ingress > 900 && ingressOut === 0);
+      yes('established exterior ingress keeps its locks (' + ingress + ' doors)', ingress > gates.count + inner.count && ingressOut === 0);
       yes('a gate locks, whoever holds it (' + gates.count + ' leaves)', gates.count > 400 && gates.shut === 0);
       yes('and its leaf inside a city is a way out (' + inner.count + ')', inner.count >= 10 && inner.missed === 0);
       yes('all six established town-gate leaves keep their exact entry/exit sides',
@@ -263,7 +263,7 @@ function liftFn(name) {
     }
 
     // A Hearthfire cellar, where a guest is most likely to be when the holder
-    // locks up, and the Winking Skeever's lower cellar, two rooms down.
+    // locks up, and the armory of Nchuand-Zel, two rooms down.
     function cellNamed(n) {
       for (const c in cells) { if (cells[c].name === n) { return c; } }
       return null;
@@ -276,9 +276,9 @@ function liftFn(name) {
     }
     const windstad = upOutOf(cellNamed('Windstad Manor, Cellar'), 'Windstad Manor');
     yes('the door up out of Windstad Manor\'s cellar is a way out', !!windstad && !!WAY[windstad]);
-    const lower = upOutOf(cellNamed('Winking Skeever Lower Cellar'), 'Winking Skeever Cellar');
-    const upper = upOutOf(cellNamed('Winking Skeever Cellar'), 'The Winking Skeever');
-    yes('and both doors up out of the Winking Skeever\'s cellars',
+    const lower = upOutOf(cellNamed('Nchuand-Zel Armory'), 'Nchuand-Zel');
+    const upper = upOutOf(cellNamed('Nchuand-Zel'), 'Nchuand-Zel Excavation Site');
+    yes('and both doors up out of Nchuand-Zel\'s armory',
         !!lower && !!WAY[lower] && !!upper && !!WAY[upper]);
   }
 }

@@ -101,7 +101,7 @@
   { "tool": "scripts/dev/Build-PlaceTable.py", "data": "--data", "plugins": null,
     "reads": ["game/data/data.json", "game/data/last-plugin.json"], "writes": ["game/data/places.json", "game/gamemode-tables/PLACES.json"] },
   { "tool": "scripts/dev/Build-PalaceTable.py", "data": "--data", "plugins": null,
-    "reads": ["game/data/doors.json", "game/gamemode-tables/BUILDING_HOLD.json", "game/data/last-plugin.json"], "writes": ["game/data/palaces.json", "game/gamemode-tables/PALACE_BUILDING.json"] },
+    "reads": ["game/data/doors.json", "game/gamemode-tables/BUILDING_HOLD.json", "game/gamemode-tables/JAIL_BUILDING.json", "game/data/last-plugin.json"], "writes": ["game/data/palaces.json", "game/gamemode-tables/PALACE_BUILDING.json"] },
   { "tool": "scripts/dev/Build-DungeonPlaces.py", "data": "--data", "plugins": null,
     "reads": ["game/data/doors.json", "game/data/npc-population.json", "game/gamemode-tables/PALACE_BUILDING.json", "game/gamemode-tables/JAIL_BUILDING.json", "game/data/last-plugin.json"], "writes": ["game/data/dungeon-places.json", "game/gamemode-tables/DUNGEON_PLACE.json"] },
   { "tool": "scripts/dev/Build-HoldPlaces.py", "data": "--data", "plugins": null,

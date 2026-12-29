@@ -197,8 +197,9 @@ their own claim, and it is handed over by its deed. The palace is the seat
 the game marks for each hold's court (Dragonsreach, the Blue Palace,
 Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
 Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
-every room in it and every room you reach only from inside it. Raven Rock
-has none in the game's data.
+every room in it and every room you reach only from inside it, the hold's
+jail aside: Windhelm Barracks opens off the Palace of the Kings and is a
+jail. Raven Rock has none in the game's data.
 
 A hold's jail is the third (Patrick, 23 December 2026): the Dragonsreach
 Dungeon, the Castle Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna

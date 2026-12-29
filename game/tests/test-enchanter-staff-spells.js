@@ -181,7 +181,14 @@ const store0 = {};
 const first = server(store0);
 const S = first.S, P = first.P;
 const descs = Object.keys(STAFF_TABLE);
-yes('the staff spells block exports its table (' + descs.length + ' spells)', descs.length > 100);
+// The spells a staff recipe asks for are the ones the table holds, however many
+// staves the collection's plugins have (161 until revision 7 dropped Apocalypse).
+const asked = Object.keys(TABLE).reduce(function (all, k) {
+  if (TABLE[k].spell) { all[TABLE[k].spell] = true; }
+  return all;
+}, {});
+yes('the staff spells block exports its table (' + descs.length + ' spells)', descs.length > 0 &&
+    Object.keys(asked).length > 0 && Object.keys(asked).every(function (d) { return !!STAFF_TABLE[d]; }));
 const ranked = descs.filter(function (d) { return !!S.rankOf(d); });
 yes('the build wrote a school and rank beside the staff spells (' + ranked.length + ' of ' + descs.length + ' ranked)',
     descs.every(function (d) { return 'rank' in STAFF_TABLE[d] && 'school' in STAFF_TABLE[d]; }) &&

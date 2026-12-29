@@ -108,7 +108,15 @@ const sections = ["# -----------------------------------------------------------
 yes("the cut file is applied after every rank and count and before anything is written",
   sections[0] > 0 && sections[1] > sections[0] && sections[2] > sections[1]);
 
-const items = cutDoc.items || [];
+// The cut file keeps every decision, also for a plugin the collection has since
+// dropped (#10822, records/collection-dropped.json), so a row counts here only
+// while its plugin is in the load order. The recipe table can't hold the others.
+const inOrder = {};
+JSON.parse(read("game/data/last-plugin.json")).loadOrder.forEach(function (name) { inOrder[name.toLowerCase()] = true; });
+const items = (cutDoc.items || []).filter(function (it) { return inOrder[it.id.slice(it.id.indexOf(":") + 1).toLowerCase()]; });
+const dropped = (cutDoc.items || []).filter(function (it) { return items.indexOf(it) < 0; });
+yes("the table holds no row of a plugin the load order does not have (" + dropped.length + " cut rows kept for them)",
+  dropped.every(function (it) { return !recipes.recipes[it.id] && !recipes.refused[it.id] && !recipes.unowned[it.id]; }));
 let cutOwned = 0, cutRefused = 0, rolled = 0, wrong = [];
 items.forEach(function (it) {
   const owned = recipes.recipes[it.id], refused = recipes.refused[it.id], open = recipes.unowned[it.id];
@@ -125,7 +133,8 @@ wrong.forEach(function (w) { if (w) { console.log("      " + w); } });
 // The cut file's own count, not a floor: what it cuts moves with every pick
 // (#9603 put recipes back, #9569 took mods out).
 yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")",
-  cutOwned > 0 && cutOwned + cutRefused === (cutDoc.counts || {}).cut);
+  cutOwned > 0 && cutOwned + cutRefused === items.filter(function (it) { return it.disposition === "cut"; }).length &&
+  items.length + dropped.length === cutDoc.counts.cut + cutDoc.counts.embassy + cutDoc.counts.thalmor);
 yes("every cut row nobody owned is refused, as the build writes it (" + cutRefused + ")", cutRefused > 200);
 const rollRows = items.filter(function (it) { return ROLL[it.disposition]; }).length;
 yes("every embassy and thalmor row carries its roll (" + rolled + ")",
@@ -291,32 +300,43 @@ const staves = Object.keys(recipes.recipes).filter(function (k) {
   return r.owner === "Enchanter" && r.half === "Bladebinder" && !/^ThornswoodRecipeFurniture/.test(r.editorId);
 });
 const kept = staves.filter(function (k) { return recipes.recipes[k].book !== "cut"; });
-yes("the Bladebinder keeps eighty staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 80 && staves.length === 161);
+// Every staff the page keeps is named in RECIPE_RANK, and no other is.
+const namedStaves = Object.keys(RANK).filter(function (e) {
+  const r = rowOf(e);
+  return r && r.row.owner === "Enchanter" && r.row.half === "Bladebinder";
+});
+yes("the Bladebinder keeps the staves RECIPE_RANK names (" + kept.length + " of " + staves.length + ")",
+  kept.length > 0 && kept.length === namedStaves.length && kept.length < staves.length);
+// Odin's eighteen spells of the Necromancers, the Dark Brotherhood and the
+// others left the College's book for their own lists (Patrick, 23 December
+// 2026, #9569: progression.ts TRADITIONS). A staff of one keeps the rank the
+// build reads from the spell itself.
+const traditionSrc = slice(gm, "var TRADITIONS = {", "\n  };\n") || "";
+const traditionRank = function (sp) {
+  const s = STAFF && STAFF[sp];
+  return s && (s.tomes || []).some(function (t) { return traditionSrc.indexOf("'" + t + "'") >= 0; }) ? { name: s.name, rank: s.rank } : null;
+};
 const spellOf = function (k) {
   const n = (recipes.recipes[k].needs || []).filter(function (x) { return x.function === 264; })[0];
   return n ? n.ofDesc : null;
 };
 const offRank = kept.filter(function (k) {
-  const r = recipes.recipes[k], sp = spellOf(k), b = sp && bookRank[sp], named = RANK[r.editorId];
+  const r = recipes.recipes[k], sp = spellOf(k), b = sp && (bookRank[sp] || traditionRank(sp)), named = RANK[r.editorId];
   return !b || !named || named.Rank !== b.rank || r.rank !== b.rank || r.rankFrom !== "named outright in RECIPE_RANK" ||
     !BLOCK || !BLOCK[k] || BLOCK[k].rank !== b.rank || !STAFF || !STAFF[sp] || STAFF[sp].rank !== b.rank;
 });
 offRank.forEach(function (k) { console.log("      not at its spell's rank: " + recipes.recipes[k].name); });
-yes("each of the eighty is named in RECIPE_RANK at its spell's rank in the college book, and recipes.json, the block and STAFF_SPELLS agree",
-  kept.length === 80 && offRank.length === 0);
+yes("each of them is named in RECIPE_RANK at its spell's rank in the college book or its tradition's list, and recipes.json, the block and STAFF_SPELLS agree",
+  traditionSrc.length > 0 && offRank.length === 0);
 const byRank = { novice: 0, advanced: 0, expert: 0, master: 0 };
 kept.forEach(function (k) { byRank[recipes.recipes[k].rank]++; });
 yes("so the book's staves sit novice 8, advanced 43, expert 29 (" + JSON.stringify(byRank) + ")",
   byRank.novice === 8 && byRank.advanced === 43 && byRank.expert === 29 && byRank.master === 0);
-const namedStaves = Object.keys(RANK).filter(function (e) {
-  const r = rowOf(e);
-  return r && r.row.owner === "Enchanter" && r.row.half === "Bladebinder";
-});
-yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length === 80 &&
+yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length > 0 &&
   namedStaves.every(function (e) { const r = rowOf(e); return r && r.row.book !== "cut"; }));
 const cutStaves = staves.filter(function (k) { return recipes.recipes[k].book === "cut"; });
-yes("the 81 cut staves stay where their stone puts them, master by input cost",
-  cutStaves.length === 81 && cutStaves.every(function (k) {
+yes("the cut staves stay where their stone puts them, master by input cost (" + cutStaves.length + ")",
+  cutStaves.length > 0 && cutStaves.length + kept.length === staves.length && cutStaves.every(function (k) {
     const r = recipes.recipes[k];
     return r.rank === "master" && r.rankFrom === "what its inputs cost a producer";
   }));
