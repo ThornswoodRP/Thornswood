@@ -35,7 +35,6 @@ const path = require('path');
 const siteFiles = require('./site-files');
 
 const REPO = path.resolve(__dirname, '..');
-const WINDOWS = process.platform === 'win32';
 let pass = 0, fail = 0;
 function yes(what, cond, more) {
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -176,10 +175,17 @@ async function startVoice() {
   const env = Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1', THORNSWOOD_SITE: '' });
   delete env.THORNSWOOD_CHAT_DIR;
   delete env.THORNSWOOD_NOTICE_FILE;
-  // A group of its own off Windows, so both programs are stopped together;
-  // on Windows the writer's job ends voice with it (Server-Log.js).
+  // Voice is stopped by its own process id, and the writer then ends by
+  // itself, once voice has ended. Stopping the writer instead left voice in
+  // this folder for a moment after the writer was gone, and Windows deletes
+  // no folder a program is running in. Node loads this file first in both
+  // programs, and only voice writes its id down.
+  const pidFile = path.join(scratch, 'voice.pid'), first = path.join(scratch, 'say-pid.js');
+  fs.rmSync(pidFile, { force: true });
+  put(first, "if (/voice-server\\.js$/.test(process.argv[1] || '')) require('fs').writeFileSync(" + JSON.stringify(pidFile) + ', String(process.pid));\n');
+  env.NODE_OPTIONS = ((env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(first)).trim();
   const writer = spawn(process.execPath, ['server-log.js', '--log', log, '--days', '90', '--stamp', 'voice-server.js'],
-    { cwd: VOICE, env, stdio: ['ignore', 'ignore', 'pipe'], detached: !WINDOWS });
+    { cwd: VOICE, env, stdio: ['ignore', 'ignore', 'pipe'] });
   const srv = new EventEmitter();
   srv.stdout = new EventEmitter();
   srv.stderr = writer.stderr;
@@ -196,7 +202,7 @@ async function startVoice() {
     if (!port) throw new Error('voice said no port');
   } finally {
     clearInterval(tail);
-    if (writer.exitCode === null && writer.signalCode === null) { if (WINDOWS) writer.kill(); else process.kill(-writer.pid); }
+    if (writer.exitCode === null && writer.signalCode === null) process.kill(Number(fs.readFileSync(pidFile, 'utf8')));
     await gone;
   }
   return fs.readFileSync(log).subarray(from).toString('utf8');
