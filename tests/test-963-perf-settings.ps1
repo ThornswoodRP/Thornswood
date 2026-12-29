@@ -75,10 +75,28 @@ __OWNGAME__
         public static List<string> ParkedHomes() { return new List<string>(); }
         public static string Build() { return "Thornswood"; }
     }
+    // Exercise the last check directly, as if a deployment had put
+    // a shared name back between reading the file and opening it to write.
+    static partial class Enforce
+    {
+        public static bool RefusedWrite(string file, bool existing)
+        {
+            try { WritePrivate(file, new List<string> { "Toggle=new" }, existing); }
+            catch (IOException) { return true; }
+            return false;
+        }
+    }
     public static class Api
     {
+        public static bool RefusedWrite(string file, bool existing) { return Enforce.RefusedWrite(file, existing); }
+        public static int Notes() { return Swallow.Count; }
         public static void SetGame(string game, string myGames) { Paths.Game = game; Paths.LiveMyGames = myGames; }
         public static int RunEnforce() { return Enforce.Apply(); }
+        public static bool SetToggle(string file, bool add)
+        {
+            return add ? Enforce.SetOrAdd(file, "General", "Toggle", "new", "=")
+                       : Enforce.Set(file, "Toggle", "new", "=");
+        }
         public static string ActorFade() { return Enforce.ActorFade; }
         public static void ChooseAtMenu(int id) { AutoJoin.SetChooseAtMenu(id); }
         public static string SettingsFile() { return AutoJoin.SettingsFile; }
@@ -202,6 +220,35 @@ try {
     $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
     Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
+
+    # #10795. A deployment can still have two names for the same INI.
+    # Refuse the private copy while leaving the shared file writable.
+    foreach ($mode in 'replace', 'append', 'replace through SetOrAdd') {
+        $ini = Join-Path $game ($mode + '.ini')
+        $other = Join-Path $tmp ($mode + '.source')
+        $old = if ($mode -eq 'append') { "[General]`r`nOther=keep`r`n" } else { "[General]`r`nToggle=old`r`n" }
+        [IO.File]::WriteAllText($other, $old)
+        $null = New-Item -ItemType HardLink -Path $ini -Target $other
+        $busy = [IO.File]::Open($ini + '.mine', [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $before = $Api::Notes()
+            $reported = $Api::SetToggle($ini, $mode -ne 'replace')
+            Yes "$mode reported the failed copy just once" ($Api::Notes() -eq $before + 1)
+            Yes "$mode refused when Windows cannot give the setting its own file" (-not $reported)
+            Yes "$mode left both hard links untouched" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -ceq $old)
+        } finally { $busy.Dispose() }
+        Yes "$mode works once the private copy can be made" ($Api::SetToggle($ini, $mode -ne 'replace'))
+        Yes "$mode changed only the launcher's copy" ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($ini) -match '(?m)^Toggle=new\r?$')
+        Yes "$mode left no half-made copy" (-not (Test-Path -LiteralPath ($ini + '.mine')))
+    }
+    $late = Join-Path $game 'late.ini'
+    $null = New-Item -ItemType HardLink -Path $late -Target $other
+    Yes 'a shared file appearing before opening for replacement is refused' ($Api::RefusedWrite($late, $true))
+    Yes 'a file appearing before creation is never overwritten' ($Api::RefusedWrite($late, $false))
+    Yes 'neither late path truncated the original' ([IO.File]::ReadAllText($other) -ceq $old -and [IO.File]::ReadAllText($late) -ceq $old)
+
+    $missing = Join-Path $game 'create.ini'
+    Yes 'a missing settings file can still be created' ($Api::SetToggle($missing, $true) -and [IO.File]::ReadAllText($missing) -ceq "[General]`r`nToggle=new`r`n")
 
     # The same for everybody: a person at Low (5) is raised to it too.
     [IO.File]::WriteAllText($prefs, "[LOD]`r`nfLODFadeOutMultActors=5`r`n")

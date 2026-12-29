@@ -5,7 +5,8 @@
 
   Staff, People, Claims: every property, farm, storage chest and market stall
   somebody holds, and what staff change about one; and, under Lost, what people
-  had in a city that fell, for staff to give back (#10494). The rent is on Doors and
+  had in a city that fell and what a character dead for good left, for staff to
+  give back (#10494). The rent is on Doors and
   rent. A stall is a Steward's to give, and its claim ends here.
 */
 (function () {
@@ -115,12 +116,13 @@
   function lost(r, d, me) {
     var more = d.more && d.more.id === r.id ? d.more : null;
     function back(b) { return b ? K.day(b.at) + ' by ' + b.name : el('span', 'faint', 'Not yet'); }
-    return K.sheet(r.name, 'Lost when ' + r.from + ' fell', [
+    return K.sheet(r.name, r.died ? 'Left by the dead' : 'Lost when ' + r.from + ' fell', [
       K.pairs([['Whose', [r.by, el('span', 'dim', ' ' + r.pid)]], ['Lost', K.day(r.at)], ['Things', K.number(r.things)],
         r.unread ? ['Not read', el('span', 'bad', 'A chest there could not be read, and is as it was')] : null,
-        r.things ? ['Things given back', back(r.given)] : null, r.kind === 'farm' ? null : ['Place given back', back(r.returned)]]),
-      K.under('Give back', [r.things && !r.given ? K.twice('The things', 'Press again: all of it goes to their pack', function () { me.send('givelost', {id: r.id}); }, 'primary') : null,
-        r.kind !== 'farm' && !r.returned ? K.twice('The place', 'Press again: it is theirs again', function () { me.send('returnlost', {id: r.id}); }) : null]),
+        r.things && !r.died ? ['Things given back', back(r.given)] : null, r.kind === 'pack' ? null : ['Place given back', back(r.returned)]]),
+      r.died ? K.none(r.kind === 'pack' ? 'It lies where they fell' : 'An admin\u2019s /unpk gives it back while nobody else holds it') : null,
+      K.under('Give back', [r.things && !r.given && !r.died ? K.twice('The things', 'Press again: all of it goes to their pack', function () { me.send('givelost', {id: r.id}); }, 'primary') : null,
+        r.kind !== 'pack' && !r.returned && !r.died ? K.twice('The place', 'Press again: it is theirs again', function () { me.send('returnlost', {id: r.id}); }) : null]),
       more ? more.chests.length ? more.chests.map(function (c) { return [K.heading(c.name), inside(c.items)]; }) : K.none('Nothing was in it') : null
     ]);
   }
@@ -139,9 +141,9 @@
     stalls: {find: 'Find a stall or keeper', heads: ['Stall', 'Hold', 'Keeper', 'Given by', 'Rent', 'Due in'], none: 'No stall is kept', card: stall,
       words: function (r) { return [r.place, r.hold, r.name, '#' + r.profile, r.givenBy]; },
       cells: function (r) { return [r.place, K.holdName(r.hold), r.name, r.givenBy || '', r.rent ? r.rent + ' gold' : el('span', 'faint', 'None'), r.rent && r.due ? K.left(r.due, 'Due now') : '']; }},
-    lost: {find: 'Find a person or place', heads: ['Place', 'Lost with', 'Whose', 'Things', 'Lost', 'Given back'], none: 'No city has taken anything', card: lost,
+    lost: {find: 'Find a person or place', heads: ['Place', 'Lost with', 'Whose', 'Things', 'Lost', 'Given back'], none: 'Nobody has lost anything', card: lost,
       words: function (r) { return [r.name, r.from, r.by, '#' + r.pid]; },
-      cells: function (r) { return [r.name, r.from, r.by, K.number(r.things), K.day(r.at),
+      cells: function (r) { return [r.name, r.died ? 'Their death' : r.from, r.by, K.number(r.things), K.day(r.at),
         r.given ? r.returned ? 'Things and place' : 'Things' : r.returned ? 'Place' : el('span', 'faint', 'No')]; }}
   };
   /* A farm is one row for each plot sown on it, and one when nothing is. */

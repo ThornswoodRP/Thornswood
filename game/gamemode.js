@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -750,7 +750,8 @@ const STAFF_DATA = {
       ],
       "cells": [
         "4624f:Skyrim.esm",
-        "27d1c:Skyrim.esm"
+        "27d1c:Skyrim.esm",
+        "15255:Skyrim.esm"
       ],
       "waysIn": {
         "465a1:Skyrim.esm": {
@@ -765,6 +766,32 @@ const STAFF_DATA = {
             0.0,
             0.0
           ]
+        },
+        "26cfa:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            9984.0,
+            -4768.0,
+            -642.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -1.1920928955078125e-07
+          ]
+        },
+        "27eef:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            -1664.037353515625,
+            6977.9765625,
+            768.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
         }
       },
       "copies": {
@@ -772,16 +799,33 @@ const STAFF_DATA = {
           "first": "224000",
           "cells": {
             "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "224002:Thornswood-Content.esp"
           }
         },
         "3": {
           "first": "228000",
           "cells": {
             "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "228002:Thornswood-Content.esp"
           }
         }
+      },
+      "endChest": {
+        "ref": "f8b48:Skyrim.esm",
+        "room": "27d1c:Skyrim.esm",
+        "pos": [
+          13190.0,
+          2330.0,
+          896.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          3.1415927410125732
+        ],
+        "why": "Skyrim stands Kilkreath's end chest outdoors, by the Ruins door, where no copy can hold it; each copy keeps its own in its Catacombs, on the floor beside Malkoran's pedestal, facing the hall (#8635)."
       },
       "enemies": {
         "1": [
@@ -2109,7 +2153,7 @@ const STAFF_DATA = {
     {
       "name": "Bronze Water Cave",
       "hold": "the Pale",
-      "location": "1919d:Skyrim.esm",
+      "location": "46bac:Skyrim.esm",
       "tiers": [
         1,
         2
@@ -10439,7 +10483,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -11766,19 +11810,13 @@ function creditWork(actorId, key, n) {
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
     /*
-      AND IT SAYS SO WHEN THE WORK ACTUALLY TELLS. worked() costs rest per
-      swing now rather than nudging a rate, so it can cross a band, and a
-      band crossing is the one thing worth interrupting somebody for. Every
+      worked() costs rest per swing rather than nudging a rate, so it can
+      cross a band, and it says so itself when it does. Every
       swing before that says nothing, which is the same rule the seam and
       the chopping block already follow.
     */
-    let tiredLine;
-    try { tiredLine = needs.worked(actorId, key); }
+    try { needs.worked(actorId, key); }
     catch (e) { throw workStepThrew('the tiredness of', actorId, key, e); }
-    if (tiredLine) {
-      notify(actorId, tiredLine);
-      say(actorId, tiredLine);
-    }
   }
 
   /*
@@ -19524,6 +19562,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
     if (piece) return false;
   }
+
+  /*
+    PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
+    whose own Skyrim script presses the next piece arrives here as the
+    presser. Everything below asks who the presser is, what they hold and
+    whether they stand close enough, which is about a person, so the press
+    is the engine's alone, as it always ended up. The engine's lock was
+    asked before this event, and a puzzle's piece is the block above.
+  */
+  let presser = '';
+  try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
+  if (presser === 'MpObjectReference') return retrievalBase ? false : undefined;
 
   // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
   const angling = globalThis.__thornswoodFishing;
@@ -29602,7 +29652,7 @@ log('gamemode loaded:',
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
-      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
@@ -30295,6 +30345,9 @@ log('gamemode loaded:',
                            to either side
         deadeye            a shot from a fully drawn bow, or a crossbow, deals
                            25% more
+        lightfingers       a pickpocket may take a ring or a necklace
+                           somebody wears. No hit, but a perk the engine has
+                           to know about: it refuses a worn piece otherwise
       everybody is no perk. Each kind of weapon is good at one thing in
       anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
       critically 20 times in a hundred more often, a mace and a warhammer
@@ -30333,7 +30386,8 @@ log('gamemode loaded:',
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
-      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
+      lightfingers: { pickpocketWornJewellery: 1 }
     },
 
     /*
@@ -36461,6 +36515,18 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return { had: true, saved: true };
   }
 
+  /* A farm given back as it was (#10494), for the property block: '' or the line that says why not. */
+  function restore(profileId, name, was) {
+    var key = String(Number(profileId) || ''), ground = { cell: was.cell, pos: [was.x, was.y, 0] };
+    if (P.has(claims, key) && !lapsed(key)) { return name + ' holds a farm already.'; }
+    var held = claimCovering(ground) || claimTooClose(ground, Number(profileId));
+    if (held) { return held.name + ' holds that ground now.'; }
+    claims[key] = { by: Number(profileId), name: name, at: Date.now(), cell: was.cell, x: was.x, y: was.y };
+    if (saveClaims()) { return ''; }
+    delete claims[key];
+    return 'The farm claims could not be written, so nothing changed.';
+  }
+
   /*
     THE FARMS, FOR STAFF (Staff, People, Claims). staff-people.ts checks who
     asks and writes the log; what is here only reads and changes the farms.
@@ -36572,7 +36638,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp, restore: restore,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
@@ -37490,7 +37556,7 @@ module.exports = {
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 
@@ -38140,7 +38206,7 @@ module.exports = {
     offices say who holds an office, and they are not written back.
   */
   function loadLaw() {
-    var out = { cells: {}, held: {}, cellTimes:{}, cellBy:{}, cellIn:{} };
+    var out = { cells: {}, held: {}, cellBy:{}, cellIn:{} };
     var raw = lawRead.doc;
     if (!raw) { return out; }
     var dropped = 0;
@@ -38149,7 +38215,6 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(cs, d)) { continue; }
       if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
         out.cells[d] = cs[d] === true;
-        var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
         var by=raw.cellBy&&raw.cellBy[d];if(out.cells[d]&&by&&Number(by.pid)>0)out.cellBy[d]={pid:Number(by.pid),name:String(by.name||'somebody').slice(0,60)};
         var shut=raw.cellIn&&raw.cellIn[d];
         if(out.cells[d]&&shut&&(shut.side===1||shut.side===-1)&&Array.isArray(shut.people))out.cellIn[d]={side:shut.side,
@@ -38188,7 +38253,7 @@ module.exports = {
 
   function saveLaw() {
     try {
-      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellTimes: law.cellTimes, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
+      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
       return true;
     } catch (e) {
       plog('law: could not write the register:', e);
@@ -38485,12 +38550,12 @@ module.exports = {
     }
     law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
       var shut = shutIn(gate, actorId);
       if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
-    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
+    } else { delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
-    // record of which cells a guard locked, and when. Said as it is, not
+    // record of which cells a guard locked, and who did. Said as it is, not
     // turned back: saveLaw logs why it could not write.
     if (saveLaw() === false) {
       toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
@@ -48786,6 +48851,27 @@ module.exports = {
   }
 
   /*
+    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
+    with this, and gone from the next release (#10717). Until 24 December the
+    server kept such a door as open and locked. Every game near it swung the
+    door it had just locked, several times a second, and one whose person
+    could pick the lock would have opened it for everybody. A lock shuts its
+    door now, so each of these is locked again.
+  */
+  function shutCellsOnce() {
+    if (steps.shutCells) { return; }
+    Object.keys(law.cells).forEach(function (cell) {
+      if (law.cells[cell] !== true) { return; }
+      cellDoors(cell).forEach(function (d) {
+        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
+        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
+      });
+    });
+    steps.shutCells = Date.now();
+    if (!save(true)) { delete steps.shutCells; }
+  }
+
+  /*
     The container this press or look is about, and whether it may be
     claimed: { desc, cell, pos, why, house }, why '' when it may, house the
     held building it belongs to, or null when it is not a container at all.
@@ -49467,6 +49553,10 @@ module.exports = {
     the claim it was, so its deed and keys fit again, once the city is free
     and nobody else holds it.
 
+    A CHARACTER DEAD FOR GOOD leaves what they had by the same book (see WHAT
+    A CHARACTER DEAD FOR GOOD LEAVES), with their rows under the event 'death'
+    and lostBook.dead saying whose has been seen to.
+
     A group's coffer is the group's, not its owner's, so it stays where it is
     behind its own lock. Furniture somebody set down stays in the building,
     as it does when any claim ends, and is theirs again with the building.
@@ -49476,14 +49566,17 @@ module.exports = {
   catch (e) { /* made by an earlier load. harmless. */ }
 
   function loadLost() {
-    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, rows: [] };
+    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, dead: {}, rows: [] };
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) { return out; }
     out.seq = Number.isSafeInteger(raw.seq) && raw.seq > 0 ? raw.seq : 0;
     Object.keys(raw.falls || {}).forEach(function (k) {
       if (/^[a-z0-9-]{1,32}$/.test(k) && /^[0-9a-f]{16}$/.test(String(raw.falls[k]))) { out.falls[k] = String(raw.falls[k]); }
     });
+    Object.keys(raw.dead || {}).forEach(function (k) {
+      if (/^[1-9][0-9]{0,15}$/.test(k) && raw.dead[k] && Number(raw.dead[k].at) > 0) { out.dead[k] = raw.dead[k]; }
+    });
     raw.rows.forEach(function (r) {
-      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
+      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm', 'pack'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
         plog('a row of what a fallen city took would not read and is left out:', r && r.n);
         return;
       }
@@ -49646,7 +49739,7 @@ module.exports = {
         var f = farming && farming.farmOf ? farming.farmOf(r.by) : null, here = f && f.cell === r.claim.cell && f.pos[0] === r.claim.x && f.pos[1] === r.claim.y;
         if (farming && (!here || farming.giveUp(r.by).saved)) { r.ended = true; changed = true; }
       }
-      if (!r.told) { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
+      if (!r.told && r.kind !== 'pack') { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
     });
     Object.keys(tell).forEach(function (key) {
       var rows = tell[key], notice = lostNotice(rows);
@@ -49667,11 +49760,151 @@ module.exports = {
         rows.filter(function (r) { return r.unread; }).map(function (r) { return '\n\nNot every chest in ' + r.label + ' could be read, and one that could not was left as it was. Tell staff, who can look.'; }).join('') };
   }
 
-  /* For staff: everything a fallen city took, newest first. */
+  /*
+    WHAT A CHARACTER DEAD FOR GOOD LEAVES (#10494). Patrick, 27 Dec 2026, C on
+    q-10494-falk-8-belongings: "The pack stays where they fell, and the house
+    is free at once, with everything in it for whoever comes first." Every
+    character dead for good, wherever and however.
+
+    The Soul Cairn block (soul-cairn.ts) calls these from its tick, before it
+    takes anybody there: deathTakes for each dead profile, deathReturns for
+    one an admin brought back. lostBook.dead[profile] is { at, n, ref, cell,
+    pos, packed } once their claims have ended: ref is the knapsack their pack
+    goes into, and packed is said when it is in it.
+
+    Their buildings, storage and farm end in the write that puts them on the
+    book, chests and all left as they are. A faction's base is the faction's
+    and stays, and passes to its next Leader. The pack goes into a knapsack
+    standing where they fell, open to anybody: the engine sets both packs in
+    one call and saves them together, and DEAD_MARK goes on the character in
+    the same turn, so a start after a stop knows from the character itself
+    whether the pack has left it.
+
+    Brought back, they get what is still in the knapsack, and each claim that
+    nobody else has made since.
+  */
+  var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
+  try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by an earlier load. harmless. */ }
+
+  function characterOf(pid) {
+    try { return (mp.getActorsByProfileId(pid) || [])[0] || 0; }
+    catch (e) { plog('could not find the character of profile', pid + ':', e); return 0; }
+  }
+  /*
+    The rule began on a server that had dead characters already: whoever was
+    dead before it keeps what they have. Once, and only from a list that has
+    been read.
+  */
+  function deadBefore(pids) {
+    if (steps.deadLeave) { return true; }
+    steps.deadLeave = Date.now();
+    pids.forEach(function (pid) { lostBook.dead[pid] = { at: steps.deadLeave, packed: true, before: true }; });
+    if (save(true)) { return true; }
+    delete steps.deadLeave;
+    lostBook.dead = {};
+    return false;
+  }
+  function deathTakes(pid, where) {
+    pid = Number(pid);
+    if (!lostBook.dead[pid] && !deathClaims(pid, where)) { return false; }
+    return lostBook.dead[pid].packed === true || deathPack(pid);
+  }
+  function deathClaims(pid, where) {
+    var actor = characterOf(pid), now = Date.now(), before = { claims: claims, storage: storage, arrears: arrears, lostBook: lostBook };
+    if (!actor || !where) { return false; }
+    var who = personName(actor), rows = [];
+    var held = heldInside(function () { return true; }).filter(function (h) { return Number(h.claim.by) === pid && !h.claim.faction; });
+    var draft = JSON.parse(JSON.stringify(before));
+    held.forEach(function (h) {
+      rows.push({ n: ++draft.lostBook.seq, event: 'death', name: '', at: now, by: pid, who: who, kind: h.kind, id: h.id, label: h.label,
+                  claim: JSON.parse(JSON.stringify(h.claim)), chests: [], told: true });
+    });
+    draft.lostBook.rows = draft.lostBook.rows.concat(rows);
+    draft.lostBook.dead[pid] = { at: now, n: ++draft.lostBook.seq, cell: where.desc, pos: where.pos.slice(), ref: 0, packed: false };
+    claims = draft.claims; storage = draft.storage; arrears = draft.arrears; lostBook = draft.lostBook;
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { keepOwed(r.id, claims[r.id], now); delete claims[r.id]; }
+      if (r.kind === 'storage') { delete storage[r.id]; }
+    });
+    if (!save(true)) {
+      claims = before.claims; storage = before.storage; arrears = before.arrears; lostBook = before.lostBook;
+      return false;
+    }
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { claimEnded(r.id); }
+      if (r.kind === 'storage') { turnLock(r.id, false); }
+    });
+    plog(who, 'is dead for good:', rows.length, 'claim(s) are free');
+    finishTaking();
+    pushAll();
+    return true;
+  }
+  function deathPack(pid) {
+    var d = lostBook.dead[pid], actor = characterOf(pid), entries, base, before;
+    if (!actor) { return false; }
+    try {
+      if (Number(mp.get(actor, DEAD_MARK) || 0) >= d.n) { return packLeft(pid, d); }
+      entries = lyingIn(actor);
+      if (!entries) { return false; }
+      if (!entries.length) { return packLeft(pid, d); }
+      if (!refStands(d.ref, KNAPSACK, d.cell)) {
+        base = placedBase(KNAPSACK);
+        if (!base) { plog('the knapsack for what the dead carry is not in the load order'); return false; }
+        before = d.ref;
+        d.ref = mp.place(base) >>> 0;
+        mp.set(d.ref, 'locationalData', { cellOrWorldDesc: d.cell, pos: d.pos.slice(), rot: [0, 0, 0] });
+        // The knapsack is on the book before anything is in it.
+        if (!save(true)) { refCall('Delete', d.ref, []); d.ref = before; return false; }
+      }
+      entries.forEach(function (e) { delete e.worn; delete e.wornLeft; });
+      if (mp.setInventoriesTogether(actor, { entries: [] }, d.ref, { entries: entries }) !== true) { return false; }
+      mp.set(actor, DEAD_MARK, d.n);
+    } catch (e) { plog('what profile', pid, 'carried could not be left where they fell:', e); return false; }
+    lostBook.rows.push({ n: d.n, event: 'death', name: '', at: d.at, by: pid, who: personName(actor), kind: 'pack', id: String(pid), label: 'What they carried',
+      claim: { cell: d.cell }, told: true, chests: [{ desc: '', name: 'Knapsack', done: true, items: entries.map(function (e) { return { name: itemName(e), count: Number(e.count) }; }) }] });
+    plog('what profile', pid, 'carried lies where they fell, in', d.ref.toString(16));
+    return packLeft(pid, d);
+  }
+  function packLeft(pid, d) {
+    d.packed = true;
+    if (save(true)) { return true; }
+    d.packed = false;
+    lostBook.rows = lostBook.rows.filter(function (r) { return r.n !== d.n; });
+    return false;
+  }
+  function deathReturns(pid) {
+    pid = Number(pid);
+    var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
+    if (!d) { return true; }
+    if (!actor) { return false; }
+    if (!d.before && refStands(d.ref, KNAPSACK, d.cell)) {
+      try {
+        left = lyingIn(d.ref); mine = lyingIn(actor);
+        if (!left || !mine) { return false; }
+        if (left.length && mp.setInventoriesTogether(d.ref, { entries: [] }, actor, { entries: mine.concat(left) }) !== true) { return false; }
+        refCall('Delete', d.ref, []);
+      } catch (e) { plog('what profile', pid, 'left could not be given back:', e); return false; }
+    }
+    var back = [], gone = [];
+    delete lostBook.dead[pid];
+    if (!save(true)) { lostBook.dead[pid] = d; return false; }
+    lostBook.rows.forEach(function (r) {
+      if (r.event !== 'death' || r.by !== pid || r.returned || r.kind === 'pack' || r.at < d.at) { return; }
+      (staffReturnLost(String(r.n), me).ok ? back : gone).push(r.label);
+    });
+    plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
+    if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
+    return true;
+  }
+  function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
+  function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
+
+  /* For staff: everything a fallen city took or the dead left, newest first. */
   function staffLost() {
     return lostBook.rows.map(function (r) {
       var things = r.chests.reduce(function (n, c) { return n + c.items.reduce(function (m, i) { return m + i.count; }, 0); }, 0);
-      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
+      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, died: r.event === 'death', hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
                at: r.at, things: things, unread: r.unread === true, given: r.given || null, returned: r.returned || null };
     }).reverse();
   }
@@ -49681,6 +49914,7 @@ module.exports = {
   function staffGiveLost(id, me) {
     var r = lostRow(id), key = r && String(r.by), had = r && owing[key] ? owing[key].slice() : null;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
+    if (r.event === 'death') { return { ok: false, said: 'It lies where they fell, for whoever finds it.' }; }
     if (r.given) { return { ok: false, said: 'Those were given back already, by ' + r.given.name + '.' }; }
     var all = r.chests.reduce(function (out, c) { return out.concat(c.entries || []); }, []);
     if (!all.length) { return { ok: false, said: 'Nothing was in it.' }; }
@@ -49701,21 +49935,30 @@ module.exports = {
     }
     return { ok: true, said: 'It goes into ' + r.who + '\'s pack' + (onlineActorOf(r.by) ? ' now.' : ' when they are next in the world.'), who: r.by, whoName: r.who, note: 'what was in ' + r.label };
   }
+  function farmBack(r, me, now) {
+    var farm = g.__thornswoodFarming, why = farm && farm.restore ? farm.restore(r.by, r.who, r.claim) : 'Farming is not running on this server.';
+    if (why) { return { ok: false, said: why }; }
+    r.returned = { at: now, by: me.pid, name: me.name };
+    if (!save(true)) { delete r.returned; plog('the farm of profile', r.by, 'went back, and the register could not say so'); }
+    tellPid(r.by, 'Your farm is yours again.');
+    return { ok: true, said: 'The farm is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: 'the farm' };
+  }
   /* The place goes back as the claim it was: its deed and keys fit again. */
   function staffReturnLost(id, me) {
     var r = lostRow(id), now = Date.now(), c, taken;
     if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
     if (r.returned) { return { ok: false, said: 'It was given back already, by ' + r.returned.name + '.' }; }
-    if (r.kind === 'farm') { return { ok: false, said: 'They can claim the farm again at one of its crops.' }; }
-    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : null);
+    if (r.kind === 'pack' || lostBook.dead[r.by]) { return { ok: false, said: 'Their character is dead for good. An admin undoes that, and what nobody has claimed since goes back with it.' }; }
+    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : r.kind === 'farm' ? [r.claim.x, r.claim.y, 0] : null);
     if (shut) { return { ok: false, said: shut }; }
+    if (r.kind === 'farm') { return farmBack(r, me, now); }
     taken = r.kind === 'property' ? holderOf(r.id) : storageHolder(r.id) || holderOf(r.claim.cell);
     if (taken) { return { ok: false, said: taken.name + ' holds it now.' }; }
     if (r.kind === 'storage' && storageHeldBy(r.by).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: r.who + ' has storage already.' }; }
     c = Object.assign({}, JSON.parse(JSON.stringify(r.claim)), { touched: now });
     if (r.kind === 'property') {
-      // Staff gave it, so it is not the one property they claim themselves.
-      c.granted = { by: me.pid, name: me.name, at: now };
+      // Staff gave it, so it is not the one property they claim themselves. An undone death leaves it as it was.
+      if (me.pid) { c.granted = { by: me.pid, name: me.name, at: now }; }
       c.upkeep = { until: now + UPKEEP_WEEK_MS };
       if (c.rent) { c.rent.owed = 0; c.rent.since = now; }
       claims[r.id] = c;
@@ -49728,7 +49971,7 @@ module.exports = {
     }
     if (r.kind === 'property') { hallMoved(r.id); } else { turnLock(r.id, true); }
     pushAll();
-    tellPid(r.by, 'Staff gave you back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
+    tellPid(r.by, 'You have back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
     return { ok: true, said: r.label + ' is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: r.label };
   }
 
@@ -50144,7 +50387,7 @@ module.exports = {
       var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
       return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
-        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
+        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
     var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
@@ -50388,6 +50631,7 @@ module.exports = {
     // What they had in a city that fell (#10494) has nobody to go back to.
     var lostLeft = lostBook.rows.filter(function (r) { return !mine(r.by); });
     if (lostLeft.length !== lostBook.rows.length) { c.lost = lostBook.rows.length - lostLeft.length; lostBook.rows = lostLeft; reg = true; }
+    Object.keys(lostBook.dead).forEach(function (pid) { if (mine(pid)) { delete lostBook.dead[pid]; reg = true; } });
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
       if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
@@ -50498,8 +50742,10 @@ module.exports = {
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; }, storageHouse: storageHouse,
-    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
     // What people had in a city that fell (#10494), for the world events block.
+    // And what the dead for good leave, for the Soul Cairn block.
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
     eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
@@ -52761,19 +53007,6 @@ module.exports = {
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
-  var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  /*
-    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
-    to, which is the room of the person who opens it, save where Skyrim
-    stands a place's chest out in a worldspace: Kilkreath's end chest
-    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
-    through Kilkreath Temple's second door (27eee to 27eef), so it took
-    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
-    chest names its room here, and pays that room's tier and its rest like
-    any chest inside it; another chest of the same base out in the world
-    still pays nothing.
-  */
-  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -52971,6 +53204,22 @@ module.exports = {
       : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
   var TIER_PLACES = TIER_DOC.places || [];
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's end chest out in a worldspace: Kilkreath's (f8b48, a
+    TreasDraugrChestBoss) is in Tamriel, 1,374 units from the Ruins door
+    (465a1) the Catacombs are reached through, so it took Tamriel's tier,
+    which is none, and paid nothing (Dev, 9 Dec). The tier table names each
+    such chest and its room (endChest), and it pays that room's tier and its
+    rest like any chest inside it; another chest of the same base out in the
+    world still pays nothing. Kilkreath's room is the Catacombs, where its
+    boss stands (#8635). Each tier copy holds an end chest of its own.
+  */
+  var CHEST_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    if (place.endChest) CHEST_ROOMS[String(place.endChest.ref).toLowerCase()] = String(place.endChest.room).toLowerCase();
+  });
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
@@ -54130,7 +54379,6 @@ module.exports = {
     if (!baseId) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
       var banditId = idOf(PINEWATCH_BANDIT);
@@ -75903,6 +76151,8 @@ function thornswoodBooks(env) {
       role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
       leave: !!(mine && !ownsAccount(b, pid)),
       follows: !!b.leader,
+      // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
+      faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
       people: people,
       chat: chat,
       priceList: prices,
@@ -78166,7 +78416,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll' || channel === 'needs') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -82717,6 +82967,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   in the injury and disease block hears it for a potion of
                   cure disease (#1383) and never refuses, and hands every
                   swallow to the needs block (eaten, #3136).
+    onWeaponPoisoned
+                  A poison from the pack put on the weapon in hand: (person,
+                  the bottle's id, the weapon's id). The engine has taken the
+                  bottle and the poison is on the blade, so a false refuses
+                  nothing. mp.onWeaponPoisoned in the injury and disease block
+                  hears it for thirst and for a quest's step (#10529).
     onSpellCast   A cast the engine has checked (the sender's own actor or one
                   it hosts, alive, with the spell equipped), before it goes
                   out to anybody near, and not the message that interrupts a
@@ -87753,7 +88009,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
     drink of clean water did nothing because the meters were paused there
     since #7954). Dev keeps them paused by default; either server's
-    thornswoodPauseSurvival setting overrides the default.
+    thornswoodPauseSurvival setting overrides the default, and what staff
+    chose on Staff, Rules, Needs overrides both (setPaused, from the server
+    menu's own settings file, #10731).
   */
   var SURVIVAL_PAUSED = false;
   try {
@@ -88089,11 +88347,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       /*
         THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
         nightUntil on the game's hour, the same cut the front plugin used on
-        GameHour (#841). The engine's TimeService paints every sky from UTC
-        plus the client setting hoursOffset, which the launcher writes as 0
-        (AutoJoin.cs), so the hour of the sky everybody sees is the UTC hour,
-        and the server reads it off its own clock (nightNow) rather than
-        taking the night bit of a /place line, which anybody can type as 0.
+        GameHour (#841). The engine's TimeService paints every sky from the
+        realm clock the server sends as the game connects, plus the client
+        setting hoursOffset, which the launcher writes as 0 (AutoJoin.cs).
+        That clock is UTC until staff set the hour or the rate on Time and
+        weather (#9741), so the server reads the game's own time off it
+        (gameNowMs, mp.getRealmClock) rather than off the UTC hour (#10645),
+        and rather than taking the night bit of a /place line, which anybody
+        can type as 0.
       */
       nightFrom: 20,
       nightUntil: 6,
@@ -88288,9 +88549,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -90214,18 +90475,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     if (group === 'tea') {
       // A drink, and the steep (#1382). See NEEDS.tea.
-      var teaLine = ate(actorId, 'drink');
+      ate(actorId, 'drink');
       steeped(actorId);
-      return teaLine;
+      return '';
     }
     if (baseId && baseId === spoiledFood()) {
       // Spoiled food (#3163): no hunger at all, and the stomach turns. The
       // sickness is the disease block's, EXPOSED.food.spoiled.
       var ateSpoiled = meal(actorId, { food: 0, sick: 'spoiled' });
-      if (ateSpoiled.taken && !ateSpoiled.full) {
-        return NEEDS.spoiledLine + (ateSpoiled.line ? ' ' + ateSpoiled.line : '');
-      }
-      return ateSpoiled.line;
+      return ateSpoiled.taken && !ateSpoiled.full ? NEEDS.spoiledLine : ateSpoiled.line;
     }
     if (baseId === burntMeal()) {
       // A burnt meal (#2906): 8 hunger and the slow stamina, only for one
@@ -90233,7 +90491,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var ateBurnt = meal(actorId, { food: NEEDS.cookQuality.burnt.food });
       if (ateBurnt.taken && !ateBurnt.full) {
         burntDown(actorId);
-        return NEEDS.cookQuality.lines.ateBurnt + (ateBurnt.line ? ' ' + ateBurnt.line : '');
+        return NEEDS.cookQuality.lines.ateBurnt;
       }
       return ateBurnt.line;
     }
@@ -90260,8 +90518,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var lasts = isFine(baseId) ? NEEDS.cookQuality.fineMinutes : NEEDS.mealHelp.minutes;
         var feast = group === 'feast';
         if (feast) { lasts = lasts * NEEDS.mealHelp.feast.time; }
-        var helpLine = help ? mealHelped(actorId, help, lasts, feast) : '';
-        if (helpLine) { return helpLine + (ate1.line ? ' ' + ate1.line : ''); }
+        return help ? mealHelped(actorId, help, lasts, feast) : '';
       }
       return ate1.line;
     }
@@ -90295,8 +90552,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
                  'Three in. You are hungry and your legs know it.',
                  'Four. You will feel this tomorrow.'];
     var said = words[Math.min(had, words.length - 1)];
-    var crossedLine = crossed(actorId, was, n);
-    return said + (crossedLine ? ' ' + crossedLine : '');
+    crossed(actorId, was, n);
+    return said;
   }
 
   /*
@@ -91214,8 +91471,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     of the water's 8, and a night bit of 0 took the night's cold off. Each is
     a fact the server holds:
 
-    - the night is the hour of the sky, which the engine paints from UTC
-      (NEEDS.weather.nightFrom says how), and the server has the same clock;
+    - the night is the hour of the sky, which the engine paints from the
+      realm clock (NEEDS.weather.nightFrom says how), and the server holds
+      that clock (gameNowMs);
     - the snow underfoot is the land's texture where somebody stands, which
       is in the LAND records of the load order, the same material the
       client asks the game for (GROUND.snow, Build-GroundTable.js);
@@ -91232,6 +91490,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
+  /* The game's time now, on the realm clock the sky is painted from. An
+     engine without getRealmClock paints the sky from UTC. */
+  function gameNowMs() {
+    if (typeof mp !== 'undefined' && mp && typeof mp.getRealmClock === 'function') {
+      return Number(mp.getRealmClock().gameMs);
+    }
+    return Date.now();
+  }
   function nightNow(now) {
     var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
     var hour = ms / HOUR_MS;
@@ -91395,7 +91661,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var inside = indoorsHere(at);
     var high = heightHere(at);
     var kind = placeHere(at, n.place);
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
@@ -91430,7 +91696,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // The client's id is this load order's; what is kept is the weather's
     // plugin and its number in it (#9874).
     var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
     kind = placeHere(at, kind);
@@ -91740,13 +92006,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var first = atFire.lines.join(' ');
     var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
-    var line = ate(actorId, 'drink', row.thirst);
+    ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
       var H = g.__thornswoodHurt;
       if (H && H.exposed) { H.exposed(actorId, 'fouled', row.fouled); }
     }
     var said = row.fouled ? 'The water tastes of where it came from.' : 'Clean water.';
-    return [first, said, line].filter(function (x) { return !!x; }).join(' ');
+    return first ? first + ' ' + said : said;
   }
 
   // ------------------------------------------------------------ the verbs --
@@ -91765,7 +92031,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return meal(actorId, { food: amount }).line;
     }
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
+    return '';
   }
 
   /*
@@ -91799,7 +92066,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
-    return { taken: true, line: crossed(actorId, was, n) };
+    crossed(actorId, was, n);
+    return { taken: true, line: '' };
   }
 
   /*
@@ -91958,11 +92226,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     master's 0.6 rather than 1.5. Work in something they hold no rank in is
     novice work.
 
-    Answers a line when the cost crossed a band, because getting tired enough
-    to matter is worth being told about and every swing before that is not.
+    crossed() says it when the cost crossed a band, because getting tired
+    enough to matter is worth being told about and every swing before that is
+    not.
   */
   function worked(actorId, key) {
-    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -91982,7 +92251,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
   }
 
   /** The server saw them playing. See bardNear and bardSeen. */
@@ -92152,8 +92421,37 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     } catch (e) { }
   }
 
+  /*
+    THE PAUSE, SWITCHED WHILE THE SERVER RUNS (#10731). The server menu settles
+    everybody in the world first, so the time up to now is banked under the old
+    answer, then calls setPaused, then pauseSaid for each of them: their record
+    says which it is, so the clocks start from now and the bar draws it. A
+    record written while paused and read after counts from its next settle, the
+    same as over a restart (projectNeeds).
+  */
+  function setPaused(on) {
+    if (SURVIVAL_PAUSED === !!on) { return; }
+    SURVIVAL_PAUSED = !!on;
+    nlog('hunger, thirst and rest', SURVIVAL_PAUSED ? 'are paused' : 'count again');
+  }
+  function pauseSaid(actorId) {
+    var n = read(actorId);
+    if (!n || n.survivalPaused === SURVIVAL_PAUSED) { return; }
+    n.survivalPaused = SURVIVAL_PAUSED;
+    // read() drops this one, and without it the bars come up during creation.
+    if (inCreation(actorId)) { n.creating = true; }
+    write(actorId, n);
+  }
+
+  /*
+    A band crossed: the character pays for it, and the chat says so to
+    somebody who hid the needs bars (#10760, Patrick 28 Dec 2026). The bars
+    show the same thing, so a chat that says it too repeats them. Whether they
+    are hidden is a setting in that person's own game (NeedsBars), so the line
+    goes out marked 'needs' and thornswood-chat.js keeps it only there.
+  */
   function crossed(actorId, was, n) {
-    var say = [];
+    var lines = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     /*
       THE TEMPERATURE BAND IS IN HERE TOO, and it is the one that moves most.
@@ -92177,10 +92475,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // Only say it when it got worse, or when it came all the way back to
       // fine. Every step of recovery is a sentence nobody asked for.
       if (order.indexOf(now[k]) > order.indexOf(was[k]) || now[k] === 'fine') {
-        say.push(words[k][now[k]]);
+        lines.push(words[k][now[k]]);
       }
     }
-    return say.join(' ');
+    if (!lines.length || !g.__thornswoodToProfile) { return; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return; }
+    if (pid) { g.__thornswoodToProfile(pid, lines.join(' '), 'needs'); }
   }
 
   // --------------------------------------------------------------- the tick
@@ -92303,11 +92604,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           write(who, n);
           pushEffects(who);
         }
-        var line = crossed(who, was, n);
-        if (line) {
-          try { notify(who, line); } catch (e) { }
-          try { say(who, line); } catch (e) { }
-        }
+        crossed(who, was, n);
       } catch (e) {
         // One person's tick going wrong stops theirs and not everybody's,
         // and is said (#5999). A refused write has said itself in write().
@@ -92548,6 +92845,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '      try { ctx.sp.browser.executeJavaScript("(function(){try{var d=document.getElementById(\'ts-hud\');if(d&&d.parentNode){d.parentNode.removeChild(d);}}catch(e){}})();"); } catch (e) { }',
       '      return;',
       '    }',
+      /*
+        WHICH PAGE THE BARS ARE ON (#10721), from the front plugin: 0 while no
+        page is up for the world, and a new number for each one that is. It is
+        in the signature, so what was drawn on a page that has gone is not
+        taken for drawn on this one. See thornswoodHudPage in
+        thornswood-front.js.
+      */
+      '    var page = globalThis.thornswoodHudPage;',
+      '    if (page === 0) { return; }',
       // Rounded, because the raw numbers move every frame and the screen does
       // not. This is the whole of what stops a per-frame redraw.
       '    var food = Math.round(Number(v.food));',
@@ -92613,7 +92919,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = page + "|" + (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -93165,6 +93471,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
+    paused: function () { return SURVIVAL_PAUSED; }, setPaused: setPaused, pauseSaid: pauseSaid,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
@@ -96419,7 +96726,9 @@ module.exports = {
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -96430,6 +96739,7 @@ module.exports = {
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',
@@ -96774,6 +97084,29 @@ module.exports = {
     var written = g.__thornswoodWrittenQuests;
     if (written) {
       try { written.used(actorId, mp.getDescFromId(Number(baseId) || 0)); } catch (e) { hlog('the quest step threw:', e); }
+    }
+  });
+
+  /*
+    A POISON PUT ON A WEAPON (#10529). The engine takes the bottle, puts the
+    poison on the weapon in the hand and says so here, and the next hit with it
+    lands the poison. Nobody drinks it, so nothing of a drink runs. Two things
+    count it all the same: thirst, because Patrick said on 23 September that
+    potions and poisons count towards it (NEEDS.potion), and a quest's "use an
+    item" step.
+  */
+  mp.onWeaponPoisoned = guard('onWeaponPoisoned', function (actorId, poisonId) {
+    var bottle = Number(poisonId) || 0;
+    var needsApi = g.__thornswoodNeeds;
+    if (needsApi && needsApi.eaten) {
+      try {
+        var line = needsApi.eaten(actorId, bottle);
+        if (line) { say(actorId, line); }
+      } catch (e) { hlog('the poison threw in the needs block:', e); }
+    }
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(bottle)); } catch (e) { hlog('the quest step threw:', e); }
     }
   });
 
@@ -100836,11 +101169,13 @@ module.exports = {
       var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
       var health = value('health'), enchantment = value('enchantmentId');
       if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
-      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      // One somebody made at a bench is in no plugin, so it has no name to read.
+      var ownMake = function (id) { return Number(id) >= 0xff000000; };
+      if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
-      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
     } catch (e) { tlog('Could not read item details', String(e)); }
     return out;
@@ -104411,7 +104746,8 @@ module.exports = {
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
           tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
-                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
+                    'where it is taken now if it is in the world; their account can make a new one. ' +
+                    'What it carried stays where it fell, and its home is free for anybody to claim. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
           // The Soul Cairn block's next tick takes them there (#7475).
         });
@@ -104484,7 +104820,7 @@ module.exports = {
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
       tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
-                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
+                'back where it was before the Soul Cairn, with what is left of its pack and every claim nobody has made since. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -104866,7 +105202,7 @@ module.exports = {
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
-    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
+    banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow, pkRead: function () { return bansRead.written || 0; },
     state: state, REFUSED: REFUSED, WORDS: WORDS_STAFF
   };
   log('staff commands ready: ' + WORDS_STAFF.join(', ') + ', and ' + AIMED.join(', ') +
@@ -104919,6 +105255,12 @@ module.exports = {
 //   something that does not ask refuseMove: the log says where it stood, once,
 //   and nothing moves it, so the cause is found and fixed there.
 //
+// WHAT THEY LEAVE (#10494, Patrick, 27 Dec 2026): what they carried stays
+// where they fell and their home is free at once. The property block does it
+// and keeps the book (WHAT A CHARACTER DEAD FOR GOOD LEAVES); the tick asks it
+// before it takes anybody to the Soul Cairn, for the dead who are not in the
+// world as well, and again for one an admin has brought back.
+//
 // AND BACK. A character with FROM_PROPERTY that is no longer dead (an admin's
 // /unpk) is put back where it was taken from, once, with a line, and the
 // property is cleared: at once when it is online, else when it next joins.
@@ -104940,7 +105282,8 @@ module.exports = {
 
   var ARRIVED = 'Your character has died for good, and the dead are bound to the Soul Cairn. ' +
                 'You can play this character here and nowhere else. ' +
-                'A new character can be made in the slot it freed, from the menu.';
+                'A new character can be made in the slot it freed, from the menu. ' +
+                'What this one carried lies where it fell, and what it held is anybody\'s to claim.';
   var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
   var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
   var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
@@ -104986,6 +105329,24 @@ module.exports = {
     return { destination: 'soul cairn', slot: 'arrival', cell: ARRIVAL.desc, desc: ARRIVAL.desc,
              pos: ARRIVAL.pos.slice(), rot: ARRIVAL.rot.slice(), hold: null, crimeFaction: null,
              reason: 'dead-for-good', via: 'soul-cairn' };
+  }
+
+  /* Where a character fell: where it stands, or where it was taken from. */
+  function fellAt(actorId) {
+    var here = actorId ? placeOf(actorId) : null;
+    return here && inIt(here.desc) ? fromOf(actorId) || here : here;
+  }
+  /* The dead and the undone, in the world or not, against the property block's book. Only from a list that has been read. */
+  function book() {
+    var staff = g.__thornswoodStaff, property = g.__thornswoodProperty;
+    if (!staff || !staff.pkRead || !property || !property.deathTakes) { return; }
+    var dead = staff.pkNow(Date.now()), read = staff.pkRead();
+    if (!read || !property.deadBefore(Object.keys(dead))) { return; }
+    Object.keys(dead).forEach(function (pid) {
+      if (!property.deadSettled(pid)) { property.deathTakes(pid, fellAt((mp.getActorsByProfileId(Number(pid)) || [])[0])); }
+    });
+    // Undone: off a list written after they went on the book.
+    property.deadOnBook().forEach(function (row) { if (!dead[row.pid] && read > row.at) { property.deathReturns(row.pid); } });
   }
 
   function tell(pid, text) {
@@ -105064,6 +105425,7 @@ module.exports = {
   function tick() {
     var all;
     try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    book();
     var here = {};
     var cc = g.__thornswoodChargen;
     function creating(a) {
@@ -107367,6 +107729,18 @@ module.exports = {
     var NE = N.NEEDS;
     if (!NE.workBy || typeof NE.workBy !== 'object') { NE.workBy = {}; }
     var out = [];
+    /*
+      Whether hunger, thirst and rest stand still on this server (#10731). The
+      page draws it as a button over the numbers. Reset to defaults puts the
+      numbers back and leaves it as it is (apart), and says is its line in the
+      staff log.
+    */
+    if (N.setPaused) {
+      out.push({ key: 'needs.paused', label: 'Hunger, thirst and rest paused', group: 'The clock', unit: '0/1',
+                 min: 0, max: 1, step: 1, integer: true, def: N.paused() ? 1 : 0, apart: true,
+                 says: function (v) { return 'Hunger, thirst and rest ' + (v ? 'are paused' : 'count again'); },
+                 set: function (v) { N.setPaused(v === 1); } });
+    }
     if (NE.drain && typeof NE.drain.rest === 'number') {
       out.push({ key: 'rest.drain', label: 'Rest lost each real hour, awake', group: 'The clock', unit: 'points an hour',
                  min: 0, max: 100, step: 0.1, integer: false, def: NE.drain.rest,
@@ -107473,7 +107847,9 @@ module.exports = {
     if(hurt){
       var injury=hurt.HURT;
       if(injury){
-        list(injury.bleed,'injury.bleed','Injury · bleeding','damage',0,100,.1);
+        ['open','cloth'].forEach(function(k){numeric(injury.bleed,k,'injury.bleed.'+k,'Injury · bleeding','health a second',0,100,.1);});
+        numeric(injury.bleed,'slowAfter','injury.bleed.slowAfter','Injury · bleeding','seconds',1,3600,1);
+        numeric(injury.bleed,'deep','injury.bleed.deep','Injury · bleeding','fraction',0,1,.01);
         numeric(injury,'feverAfter','injury.feverAfter','Injury','minutes',1,1440,1);
         list(injury.fever,'injury.fever','Injury · fever','chance',0,1,.01);
         list(injury.bite,'injury.bite','Injury · bite','chance',0,1,.01);
@@ -107582,12 +107958,14 @@ module.exports = {
     }
     // The tree's own words say what a point gives. A skill that gives two things has a word for each here.
     var EACH={poisonResist:'poison resistance',diseaseResist:'disease resistance'};
+    // And a skill whose words have the number in the middle of them.
+    var GIVES={lockpicking:'% fewer picks broken'};
     (P.treeBranches?P.treeBranches():[]).forEach(function(branch){
       branch.groups.forEach(function(group){
         group.skills.forEach(function(skill){
           var effects=tuning.perPoint[skill.key]||{};
           Object.keys(effects).forEach(function(key){
-            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
+            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||GIVES[skill.key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
             field('effect.'+skill.key+'.'+key,skill.name+', '+gives,'Skills','a point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;},
               {tree:branch.name,branch:group.name,name:skill.name,gives:gives,perk:skill.perk.name,needs:skill.needs&&skill.needs.name||''});
           });
@@ -107599,8 +107977,8 @@ module.exports = {
       field('unlock.'+id+'.cost',unlock.name+' cost','Unlocks','points',unlock.cost,1,100,1,v=>{unlock.cost=v;});
       field('unlock.'+id+'.enabled',unlock.name+' purchases','Unlocks','0/1',unlock.staffDisabled?0:1,0,1,1,v=>{unlock.staffDisabled=!v;});
     });
-    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20],['treeFreeProfessionChanges','Free profession changes',0,20],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
-      field(f[0],f[1],'Points and changes','points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
+    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20,'changes'],['treeFreeProfessionChanges','Free profession changes',0,20,'changes'],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
+      field(f[0],f[1],'Points and changes',f[4]||'points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
     });
     var limits=P.TABLE.limits;
     field('skillCap','Maximum points per skill','Points and changes','points',limits.skillCap,1,15,1,v=>{limits.skillCap=v;});
@@ -107756,6 +108134,7 @@ module.exports = {
     applyAll();
     if(scope==='exhaustion') {
       var n=needs();
+      if(n&&n.pauseSaid) online().forEach(function(actor){try{n.pauseSaid(actor);}catch(e){mlog('could not say whether needs are paused:',e);}});
       if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
     }
     if(scope==='treeRules') {
@@ -107972,7 +108351,7 @@ module.exports = {
     var value = {};
     if(verb==='reset'){
       if(words.length!==4){fail('A reset names only the current tab and revision.');return true;}
-      (FIELDS[scope]||[]).forEach(function(f){value[f.key]=f.def;});
+      (FIELDS[scope]||[]).forEach(function(f){if(!f.apart)value[f.key]=f.def;});
     }
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
@@ -107983,12 +108362,14 @@ module.exports = {
     if (why) { fail(why); return true; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};
-    var changes = [];
+    var changes = [], said = '';
     var before = pageValues(scope);
     (FIELDS[scope] || []).forEach(function (f) {
       var v = own(value, f.key) ? value[f.key] : before[f.key];
       if (v !== f.def) { keep[f.key] = v; }
-      if (v !== before[f.key]) { changes.push(f.key + ' ' + before[f.key] + ' to ' + v); }
+      if (v === before[f.key]) { return; }
+      if (f.says) { said = f.says(v); }
+      changes.push(f.says ? said : f.key + ' ' + before[f.key] + ' to ' + v);
     });
     if (!changes.length) { show(actorId, pid, 'Those are the settings already. Nothing changed.', true); return true; }
     var done = save(scope, keep, me, pid);
@@ -107999,7 +108380,8 @@ module.exports = {
       catch (e) { mlog('could not write the staff log:', e); }
     }
     mlog(me, '(profile ' + pid + ') saved', scope, 'revision', state.revision + ':', changes.join(', '));
-    show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
+    if (said && changes.length === 1) { show(actorId, pid, said + '. It is in the staff log.', true); }
+    else show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
          ', from the next piece of work and the next minute of rest. It is in the staff log.', true);
     showStaff(actorId);
     return true;
@@ -123791,8 +124173,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The step of this release alone: it goes, with claimRulesOnce, in the next one.
+    // The steps of this release alone: they go, with their functions, in the next one.
     property.claimRulesOnce();
+    property.shutCellsOnce();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====

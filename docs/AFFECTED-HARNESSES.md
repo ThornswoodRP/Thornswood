@@ -46,7 +46,8 @@ platforms file keeps the SKIP and NOT RUN lines each verdict was measured
 with. Changed product code can add a SKIP on Linux the same way, so a build's
 Linux shares compare every harness with those lines, whatever changed
 (#10783). One that passes and says another line runs on Windows in the same
-build, in the job "New Linux SKIPs run on Windows", and that is its result: "Build check result" waits for it. With no new line the job starts no
+build, in the job "New Linux SKIPs run on Windows", and that is its result:
+"Build check result" waits for it. With no new line the job starts no
 runner. A line can also change with the commit or the runner and no check be
 lost, and the words do not say which, so nothing judges them. The merge
 release's content checks have no such job: there a share fails a harness that

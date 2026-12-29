@@ -1,5 +1,5 @@
 {
-  "about": "sha256 is of the page text /api/page serves, UTF-8, after the open switch keeps one wording. changed is the day that wording last changed. The Last changed line uses that day, not the day the line was added. Each wording is listed with LF and with CRLF so either copy of the file matches.",
+  "about": "sha256 is of the page text /api/page serves, UTF-8, after the open switch keeps one wording. changed is the day that wording last changed. The Last changed line uses that day, not the day the line was added. The served text always has LF line ends, so a wording has one hash for each switch. The second hashes older wordings have are of their text with CRLF, from before the site served one form (#10804); they stay, because an install may have stored one.",
   "pages": {
     "terms": [
       {
@@ -570,6 +570,14 @@
       }
     ],
     "rules": [
+      {
+        "sha256": "b82d6918c32eb11344c244683adfabc74ff02a7740fb991638f3c81fe9074247",
+        "changed": "2026-12-28"
+      },
+      {
+        "sha256": "efc59846322a4545565f1ff593e4869d69c0db78cd351687c194d45d8d14e0ce",
+        "changed": "2026-12-28"
+      },
       {
         "sha256": "30d85b9d4dcc4e1cd207dfc895a3f3d6c1f9c32b5d59fc41b1a3267784aba41a",
         "changed": "2026-12-28"

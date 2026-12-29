@@ -95,11 +95,15 @@ function world(opts) {
   const said = [];
   const online = [];
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       const p = props[id] || {};
+      if (key === 'profileId') { return id; }
       if (key === 'worldOrCellDesc') { return p.worldOrCellDesc || 'a5a5:Skyrim.esm'; }
       if (key === 'pos') { return [1000, 1000, 0]; }
       return p[key] === undefined ? undefined : JSON.parse(JSON.stringify(p[key]));
@@ -110,7 +114,8 @@ function world(opts) {
     }
   });
   const FakeDate = { now: function () { return clock.now; } };
-  const g = {};
+  // A needs line goes out to a profile, for whoever hid the bars (#10760).
+  const g = { __thornswoodToProfile: function (pid, line) { said.push([pid, line]); } };
 
   if (opts.chargen !== false) {
     const chargenOf = new Function('mp', 'CHARGEN_PROPERTY', CHARGEN_OF + '\nreturn chargenOf;')(
