@@ -166,8 +166,9 @@ db.changeForms.insertMany([
         $r = RunBody $reset @('-Root', $scratch, '-Character', 'ff000a01')
         $left = (Shell $db 'print(db.changeForms.find().sort({ formDesc: 1 }).toArray().map(d => d.formDesc).join(","))') -join ''
         Yes ('Reset-Character takes the character out of a MongoDB world and leaves the world''s own forms: ' + $left) ($r.Code -eq 0 -and $left.Trim() -eq '13164:Skyrim.esm,a02')
-        $aside = @(Get-ChildItem -LiteralPath $scratch -Recurse -File -Filter 'a01.json' | Where-Object { $_.FullName -match '[\/]world-mongo-[0-9-]+[\/]changeForms[\/]_discarded-' })
-        Yes 'and keeps it on disk in world-mongo-<stamp>\changeForms\_discarded-<stamp>' ($aside.Count -eq 1)
+        $aside = @(Get-ChildItem -LiteralPath $scratch -Recurse -File -Filter 'a01.json' | Where-Object { $_.FullName.Replace('\', '/') -match '/world-mongo-(\d{8}-\d{6})/changeForms/_discarded-\1/a01\.json$' })
+        $archived = if ($aside.Count -eq 1) { [IO.File]::ReadAllText($aside[0].FullName) | ConvertFrom-Json }
+        Yes 'and keeps that character in world-mongo-<stamp>\changeForms\_discarded-<stamp>' ($aside.Count -eq 1 -and $archived.formDesc -eq 'a01' -and $archived.profileId -eq 5001)
         $list = Join-Path $scratch 'private/deleted-characters.json'
         Yes 'and names it on the release list by its runtime form id' ((Test-Path -LiteralPath $list) -and ([IO.File]::ReadAllText($list) -match '"actors":\[4278192641\]'))
 
@@ -190,15 +191,40 @@ db.changeForms.insertMany([
         $db = 'thornswood-wteste'
         $null = Shell $db 'db.dropDatabase(); db.changeForms.insertMany([{ formDesc: "a01", profileId: 5001, recType: 1 }, { formDesc: "13164:Skyrim.esm", profileId: -1, recType: 0 }])'
         Settings $db
-        $rootsLit = "'" + $scratch + "'"; $movesLit = "'world','private\characters.json'"; $wipeDoneLit = "'farms'"; $stamp = '20261116-0300'
+        # Supply the same helpers and inputs as the remote move, all under the test root.
+        $FreshLedger = Lift 'scripts/ops/Wipe-Saves.ps1' '$FreshLedger'
+        $WipeRequest = Lift 'scripts/ops/Wipe-Saves.ps1' '$WipeRequest'
+        $WipeUndo = Lift 'scripts/ops/Wipe-Saves.ps1' '$WipeUndo'
+        $Undo = ''
+        $rootsLit = "'" + $scratch.Replace("'", "''") + "'"; $movesLit = "'world','private\characters.json'"; $wipeDoneLit = "'farms'"; $stamp = '20261116-0300'
         Remove-Item -LiteralPath (Join-Path $scratch 'private') -Recurse -Force -EA SilentlyContinue
+        $serverOfLit = $rootsLit + " = 'dev'"
+        $site = Join-Path $scratch 'site-data'
+        [void][IO.Directory]::CreateDirectory($site)
+        $siteDataLit = "'" + $site.Replace("'", "''") + "'"
+        $private = Join-Path $scratch 'private'
+        [void][IO.Directory]::CreateDirectory($private)
+        $marker = Join-Path $private 'merchant-ledger.initialized'
+        [IO.File]::WriteAllText($marker, '1')
+        $entries = '{"1a66d:Skyrim.esm":{"version":1,"reference":"1a66d:Skyrim.esm","base":"1a66f:Skyrim.esm","revision":4,"purse":250,"stock":[]}}'
+        $sha = ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('[2,' + $entries + ']')))).ToLowerInvariant()
+        $ledger = '{"version":2,"entries":' + $entries + ',"sha256":"' + $sha + '"}'
+        $ledgerPath = Join-Path $private 'merchant-ledger.json'
+        [IO.File]::WriteAllText($ledgerPath, $ledger)
         $moveText = $ExecutionContext.InvokeCommand.ExpandString($wipe.Substring($start, $end - $start))
         $r = RunBody $moveText @()
         $left = (Shell $db 'print(db.changeForms.countDocuments({}))') -join ''
         $before = Join-Path $scratch 'world-before-20261116-0300/changeForms'
-        Yes ('Wipe-Saves empties a MongoDB world: ' + (($r.Out | Where-Object { $_ -match '^(moved|FAILED|RELEASE)' }) -join ' / ')) ($left.Trim() -eq '0' -and -not @($r.Out | Where-Object { $_ -like 'FAILED*' }).Count)
+        Yes ('Wipe-Saves empties a MongoDB world: ' + (($r.Out | Where-Object { $_ -match '^(moved|FAILED|RELEASE)' }) -join ' / ')) ($r.Code -eq 0 -and $left.Trim() -eq '0' -and -not @($r.Out | Where-Object { $_ -like 'FAILED*' }).Count)
         Yes 'into world-before-<stamp>\changeForms, one file per form, as a file world is set aside' ((Test-Path -LiteralPath (Join-Path $before 'a01.json')) -and (Test-Path -LiteralPath (Join-Path $before '13164_Skyrim.esm.json')) -and -not (Test-Path -LiteralPath (Join-Path $scratch 'world-mongo-20261116-0300')))
-        Yes 'and names its character on the release list' (@($r.Out | Where-Object { $_ -like 'RELEASE|*|0|1|*' }).Count -eq 1)
+        Yes 'and names only its character on the release list' (@($r.Out | Where-Object { $_ -like 'RELEASE|*|0|1|*' }).Count -eq 1 -and (Test-Path -LiteralPath $list) -and ([IO.File]::ReadAllText($list) -match '"actors":\[4278192641\]'))
+        $savedLedger = Join-Path $private "merchant-ledger-before-$stamp.json"
+        Yes 'and keeps the old merchant ledger intact' ((Test-Path -LiteralPath $savedLedger) -and [IO.File]::ReadAllText($savedLedger) -ceq $ledger)
+        $fresh = [IO.File]::ReadAllText($ledgerPath) | ConvertFrom-Json
+        Yes 'and keeps the trader with no purse yet and its ledger marked initialized' (($fresh.entries.PSObject.Properties.Name -join ',') -eq '1a66d:Skyrim.esm' -and $null -eq $fresh.entries.'1a66d:Skyrim.esm' -and [IO.File]::ReadAllText($marker) -eq '1')
+        $file = Join-Path $site "wipe-requests/dev-$stamp.json"
+        $request = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) | ConvertFrom-Json }
+        Yes 'and requests the matching Dev character list reset from the site' (@($r.Out | Where-Object { $_ -like 'WIPEREQ|*|dev|*' }).Count -eq 1 -and $request.server -eq 'dev' -and $request.stamp -eq $stamp -and $request.at -gt 0)
 
         # The nightly backup's TakeWorld, lifted, on a MongoDB world.
         $bk = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Repo 'scripts/vps/vps-nightly-backup.ps1'), [ref]$null, [ref]$null)
