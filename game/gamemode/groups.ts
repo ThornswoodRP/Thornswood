@@ -1335,6 +1335,8 @@ function thornswoodBooks(env) {
       role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
       leave: !!(mine && !ownsAccount(b, pid)),
       follows: !!b.leader,
+      // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
+      faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
       people: people,
       chat: chat,
       priceList: prices,

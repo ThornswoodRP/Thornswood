@@ -254,7 +254,7 @@
       l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
   }
   /*
-    ONE SHOT, 27 Dec 2026, deleted in the next release. The file from when a
+    27 Dec 2026, deleted once Main has run it. The file from when a
     chest filled again after some minutes: a chest that paid before the record
     said its room would never be found again as its place opens, so it goes,
     its minutes long past. A tier 1 run ended half an hour after it last paid,
@@ -262,6 +262,7 @@
     from a chest or which chests a run had. Who holds a one-of-a-kind item
     was kept without when they were last here, so that count starts now.
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function dropOldClocks(doc, now) {
     var changed = false;
     Object.keys(doc.entries).forEach(function (key) {
@@ -283,6 +284,7 @@
     });
     return changed;
   }
+  // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
   var EVENT_CHEST = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}$/;
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;

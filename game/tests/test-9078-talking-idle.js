@@ -305,7 +305,6 @@ yes("B0 the plugin names its talking idle", !!TALK);
   f.refuse(TALK);
   f.speak(true); f.frames(30);
   yes('B15 the game turns the idle down: asked once, not again on a timer', f.count(TALK) === 1);
-  yes('B15 and that is said in the log', f.logs.some(l => /talking: the game turned down/.test(l)));
   f.speak(false); f.frames(2);
   yes('B15 nothing played, so the end sends no Stop', f.count(STOP) === 0);
   f.speak(true); f.frames(3);

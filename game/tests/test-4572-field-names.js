@@ -64,7 +64,12 @@ function audit(p,label,minimum){
     menu.openTab('office-door');audit(p,'Steward claim forms',2);
     let at=0;const pick={pid:1876,find:'steel',id:'b:S',kind:'property'};
     const staffForms=[['claims',2],['rents',2],['progression',6],['give',4],['record',2],['trades',3],['boards',2]];// the menu's own Search is one of them
-    for(const [name,least] of staffForms){p.win.thornswoodMenuKit.staffOpen(name,pick);menu.setStaffPeople({at:++at,page:name,pick,data:staffPages[name](pick,null),said:null});audit(p,'Staff '+name+' forms',least);}
+    for(const [name,least] of staffForms){
+      p.win.thornswoodMenuKit.staffOpen(name,pick);
+      const current = name==='trades' ? JSON.parse(decodeURIComponent(p.sent.filter(line=>line.startsWith('/staffpage ')).pop().slice(11))).pick : pick;
+      menu.setStaffPeople({at:++at,page:name,pick:current,data:staffPages[name](current,null),said:null});
+      audit(p,'Staff '+name+' forms',least);
+    }
     const world=p.doc.querySelectorAll('[data-section]').find(n=>n.getAttribute('data-section')==='World');if(world){world.click();const company=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='staff-company');if(company){company.click();audit(p,'Staff company forms',1);}}
   }
 }

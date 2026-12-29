@@ -796,7 +796,7 @@ async function handle(req, res) {
       const blurb = BLURB[route];
       let pageTitle = null;
       if (blurb) {
-        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' Â· Thornswood';
+        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' · Thornswood';
         html = html.replace(
           /(<meta property="og:title" id="ogTitle" content=")[^"]*(")/,
           '$1' + escAttr(pageTitle) + '$2');
@@ -1696,7 +1696,10 @@ async function handle(req, res) {
       // Staff can remove approval for the original and every width at once.
       // A later request must reach this approval check, not a cached picture.
       'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff'
+      'x-content-type-options': 'nosniff',
+      // What If-Range is checked against, as on /file/ (#10636).
+      'etag': '"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"',
+      'last-modified': new Date(st.mtimeMs).toUTCString()
     };
     // Byte range when asked: a recording will not play in Safari/iOS without it,
     // the same reason public/ and /file already call rangeReply.
@@ -1757,9 +1760,12 @@ async function handle(req, res) {
         the banner video from being kept at all. No Range header means the
         whole file, with Accept-Ranges added so a client knows it may ask.
       */
-      if (!/\.css$/i.test(name) &&
-          rangeReply(req, res, file, fs.statSync(file).size, { 'content-type': type, 'cache-control': cache }, head)) return;
+      // The ETag goes with a range too, so If-Range has a tag to be checked
+      // against and a browser never joins a changed file onto the old one
+      // (#10636).
       const etag = '"' + (version || crypto.createHash('sha256').update(publicAssetBody(name)).digest('hex').slice(0, 16)) + '"';
+      if (!/\.css$/i.test(name) &&
+          rangeReply(req, res, file, fs.statSync(file).size, { 'content-type': type, 'cache-control': cache, 'etag': etag }, head)) return;
       if (noneMatch(req.headers['if-none-match'], etag)) {
         res.writeHead(304, {
           'etag': etag,
@@ -2092,7 +2098,10 @@ async function handle(req, res) {
       const video = {
         'content-type': kind,
         'content-disposition': upKind['Content-Disposition'],
-        'cache-control': 'no-store'
+        'cache-control': 'no-store',
+        // What If-Range is checked against, as on /file/ (#10636).
+        'etag': '"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"',
+        'last-modified': new Date(st.mtimeMs).toUTCString()
       };
       if (rangeReply(req, res, file, st.size, video, head)) return;
       upKind['Accept-Ranges'] = 'bytes';
@@ -4047,7 +4056,8 @@ async function handle(req, res) {
     const srv = chars.serverKey(o.channel);
     const linked = jsonFile(LINKED, {});
     let refused = null;
-    if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now);
+    const slots = slotsFor(st);
+    if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now, slots);
     else if (op === 'played') refused = chars.played(linked, d, srv, o.profileId, o.seconds, now);
     else if (op === 'forget') refused = chars.forget(linked, d, srv, o.profileId);
     else if (op === 'delete' && o.channel !== 'main' && o.channel !== 'dev') refused = 'choose the world to delete from';
@@ -4065,7 +4075,6 @@ async function handle(req, res) {
     else if (op !== '') return sendJson(res, 400, { ok: false, why: 'op', message: 'The site does not know that request.' });
 
     const pkRows = jsonFile(PK, {}) || {};
-    const slots = slotsFor(st);
     const said = chars.settle(linked, d, srv, {
       slots,
       pk: (pid) => { const bar = characterBar(pid, now); return !!(bar && bar.pk); },

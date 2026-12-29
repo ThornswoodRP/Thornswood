@@ -11,6 +11,24 @@ Enchanting is not this profession. It is
 Bladebinder and casts a spell the enchanter has unlocked. The spell
 still has to be in this book.
 
+## Contents
+
+- [Who may cast](#who-may-cast)
+- [Learning a spell](#learning-a-spell)
+- [What a rank takes off](#what-a-rank-takes-off)
+- [Summons, the raised dead and bound weapons](#summons-the-raised-dead-and-bound-weapons)
+- [What counts as work](#what-counts-as-work)
+- [Frost](#frost)
+- [A semester](#a-semester)
+- [A lesson](#a-lesson)
+- [The College](#the-college)
+- [The Archmage](#the-archmage)
+- [Magic outside the College](#magic-outside-the-college)
+- [Two rituals](#two-rituals)
+- [Three spells that work another way here](#three-spells-that-work-another-way-here)
+- [What you cannot do](#what-you-cannot-do)
+- [Where this is](#where-this-is)
+
 ## Who may cast
 
 A mage casts the spells they know, in the schools they hold, up to
@@ -58,8 +76,46 @@ spell is learned. Reading the tome is the other door. That book is
 already in hand, so reading it does not ask for a second copy. The
 spell one rank below is still required.
 
-A spell learned is 5 work in its school. Casting the spell afterwards
-is not work and is not a rank.
+## What a rank takes off
+
+A rank in a school makes that school's spells cheaper and never
+stronger: 10% less magicka at Advanced, 20% at Expert, 30% at Master.
+The price the game shows and the magicka it takes both go down
+(issue 10540).
+
+## Summons, the raised dead and bound weapons
+
+Each one lasts 3 minutes, unless the spell already gave it longer. The
+time is on the spell's own text, and Conjuration in the skill tree adds
+to it (issue 10542). A Flaming Familiar is an attack, so it still
+bursts within seconds.
+
+No Novice spell costs more than 50 magicka, half of what a new mage
+has. Conjure Familiar, Raise Zombie, Bound Sword and Oakflesh each cost
+about 100 before.
+
+## What counts as work
+
+- A spell you learn: 5 work in its school.
+- A spell you teach another mage: 5 work in its school.
+- Healing somebody who is hurt: 2 work in Restoration, once a day for
+  each person.
+- Clearing a dungeon you cast in: 3 work in each school you used there,
+  if you are inside when its last enemy falls.
+- A lesson you give at the College: 5 work in the school you teach, for
+  each person who has their semester from it.
+
+Each one says so when it counts (issue 10541). A spell cast at nothing
+is not work, and nor is healing somebody who is not hurt.
+
+To teach a spell, stand beside another mage and press Offer on the
+College part of Spells and recipes in the Esc menu. It lists the spells
+you know that they could learn now. They accept or refuse on the
+prompt, and it costs them a spell point like any other spell. A master
+spell is still learned from its tome, and so is every spell of somebody
+a master took on.
+
+Staff set all of these numbers on the XP page.
 
 ## Frost
 
@@ -89,6 +145,19 @@ does not reset it. The College does not have to be held by you. The
 doors follow [Property](property.md): if the Archmage's office holds
 the halls, you need to be let in.
 
+## A lesson
+
+A mage at Master in any school can open a lesson in one of the four
+halls, in any school they hold, from the College part of Spells and
+recipes. Whoever stays 15 minutes in one go has their semester there,
+with 1 spell point more than a desk gives: 3 for a mage, 2 for a person
+a master has taught (issue 10543).
+
+A lesson and a desk share the same 24 hours, so a day holds one or the
+other. Walking out starts the 15 minutes again. The lesson ends when
+the master ends it or leaves the hall. There is one lesson in a hall at
+a time. The desks work with or without one.
+
 ## The College
 
 Winterhold. It answers to its Archmage. That is a title, given or
@@ -97,10 +166,30 @@ mage is not the Archmage because they hit the rank. See
 [Offices](offices.md).
 
 The College does not set prices, mint coin, or grant a profession.
-The study desks are the only thing the building adds to the numbers.
+The study desks and the lessons are the only things the building adds
+to the numbers.
 
 The halls are claimable buildings. A claim on them is the College's
 problem and the court's, the same as any other hall.
+
+## The Archmage
+
+Whoever holds the doors of the Hall of the Elements is the Archmage.
+How they came to hold it is roleplay, and the same rules work whoever
+it is (issue 10546).
+
+The Archmage has a page, The College, under Office in the Esc menu,
+a tab in the College of Winterhold's own section. There they name up to five Master Wizards, one for each school, and
+invite and remove members. They invite somebody standing beside them,
+who accepts or refuses on the prompt. A Master Wizard is a member
+first.
+
+A member may open and lock each of the four halls the Archmage holds,
+and sees the open lessons wherever they are. The other rooms of the
+College go by keys. Being a member gives no spell and no spell point.
+
+The list belongs to the College. When its doors change hands the
+members stay, and the new Archmage decides who does.
 
 ## Magic outside the College
 

@@ -295,8 +295,6 @@ function standIn(root, break_, shipsLocked) {
       // property.ts lockCell: the server's lock first, then the law register.
       if (break_ !== 'cell unturned') { setLock('cell', on); cur.lockNews(0xef434, on); }
       if (break_ !== 'cell unsaved') { const l = law(); l.cells[CELL] = on; setLaw(l); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
-        : 'You unlock the cell. It opens for anybody now.' });
       cur.cellLine();
       return;
     }
@@ -318,8 +316,10 @@ function standIn(root, break_, shipsLocked) {
         await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Your account does not hold the Guard of Falkreath role in Discord.' });
         return;
       }
-      const l = law(); l.held['guard:falkreath'] = { ['p:' + pid]: { pid, name: 'Bot' } }; setLaw(l);
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: 'This character holds Guard of Falkreath now. The cells of Falkreath Jail are yours to lock.' });
+      // Taken without a word, as the Office page shows it (#10757); asked again, it says so.
+      const l = law(), had = (l.held['guard:falkreath'] || {})['p:' + pid];
+      if (had) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'This character holds Guard of Falkreath already.' }); return; }
+      l.held['guard:falkreath'] = { ['p:' + pid]: { pid, name: 'Bot' } }; setLaw(l);
       return;
     }
     if (parts[0] === '/lock') {
@@ -330,7 +330,6 @@ function standIn(root, break_, shipsLocked) {
       // (MpObjectReference::SendLockProperty, SendMessageToActorListeners):
       // a game outside hears of the outside door only.
       if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(cur.inStables() ? 0x16729 : 0x1a81e, true); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
     }
@@ -722,9 +721,9 @@ function failedAt(r, step) {
     good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept,towns');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
   if (!good.r.ok) { console.log(JSON.stringify(good.r.lines, null, 1)); }
-  yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office, the look at the cell and its three turns, ' +
+  yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office asked for twice, the look at the cell and its three turns, ' +
       'then the second join pass, the look at the cell and /deeds, then a join pass, a home and /needs for each other town, in that order',
-    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/lock,/unlock,/lock,/joinpass,/doorlook,/deeds' + TOWN_LINES);
+    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/office,/doorlook,/lock,/unlock,/lock,/joinpass,/doorlook,/deeds' + TOWN_LINES);
   yes('  and a character started in every town the creation data has, Windhelm among them (#10230): ' + (good.s.state.started || []).join(', '),
     OTHER_TOWNS.indexOf('windhelm') >= 0 && (good.s.state.started || []).slice().sort().join(',') === Object.keys(TOWNS).sort().join(','));
   yes('  and the copy\'s allowed.json gives the bot\'s profile alone the Guard of Falkreath role, the door watching only',
@@ -970,7 +969,7 @@ function failedAt(r, step) {
     const s = standIn(root, null, true);
     const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
-      r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' + TOWN_LINES &&
+      r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' + TOWN_LINES &&
       botPass.cellOn(root, {}) === false &&
       /cell door still offers its guard Lock/.test((r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
   }

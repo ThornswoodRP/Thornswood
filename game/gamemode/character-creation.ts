@@ -1572,24 +1572,6 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not clear the last picked plant:', e);
       }
 
-      // Their own profession, said back to them as they arrive, which proves
-      // the route from the server to the person's own screen (issue #509).
-      try {
-        const c = globalThis.__thornswoodCharacter;
-        const P = globalThis.__thornswoodProgression;
-        const s = c && c.stateOf ? c.stateOf(actorId) : null;
-        const prof = s && s.prof && P && P.has(P.TABLE.professions, s.prof)
-          ? P.TABLE.professions[s.prof] : null;
-        if (prof) {
-          const line = 'Your profession: ' + prof.name +
-                 (s.half && c.nameOf ? ', ' + c.nameOf(s.half) : '') + '.';
-          notify(actorId, line);
-          say(actorId, line);
-        }
-      } catch (e) {
-        log('login', actorId.toString(16), 'could not say the profession:', e);
-      }
-
       // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;

@@ -51,6 +51,8 @@ function rig() {
   const types = {};
   types[ALE] = 'ALCH'; types[BREAD] = 'ALCH';
   const Fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     lookupEspmRecordById: function (id) {

@@ -424,9 +424,8 @@ yes('H0 the second newcomer\'s panel has the steps, the Cook\'s in Riften',
     !!steps(NEW2) && steps(NEW2)[1].text.indexOf(NAMES[RCOOK.cell] || RCOOK.locationName) >= 0);
 at = heard(PID2).length;
 send(PID2, '/pick firststeps hide');
-yes('H1 Put this away takes the steps off the panel and says so once (' + heard(PID2).slice(at).join(' | ') + ')',
-    rec(NEW2).hidden > 0 && !panel(NEW2).firstSteps &&
-    heard(PID2).slice(at).filter(function (t) { return /^Put away\./.test(t); }).length === 1);
+yes('H1 Put this away takes the steps off the panel, and the chat says nothing (' + heard(PID2).slice(at).join(' | ') + ')',
+    rec(NEW2).hidden > 0 && !panel(NEW2).firstSteps && heard(PID2).slice(at).length === 0);
 at = heard(PID2).length;
 send(PID2, '/pick firststeps hide');
 yes('H2 a second press says nothing', heard(PID2).slice(at).length === 0);

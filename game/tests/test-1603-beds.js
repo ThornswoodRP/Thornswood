@@ -251,6 +251,8 @@ function needsRig() {
   const store = {};
   const g = {};
   const fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
@@ -268,6 +270,8 @@ function needsRig() {
 
 function boot(needs) {
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -509,7 +513,7 @@ function up(p) { return rest(p, 'up'); }
   press(HULDA, INN_BED);
   const lay = rest(HULDA, 'bed');
   yes('H1 the holder lies down in her own bed: 80', restingOf(HULDA) === 'bed' && /rest/i.test(lay));
-  yes('H1 getting out of a bed says so', up(HULDA) === 'You get up.' && restingOf(HULDA) === '');
+  yes('H1 getting out of a bed ends the rest and says nothing', up(HULDA) === '' && restingOf(HULDA) === '');
   rest(HULDA, 'inn');
   yes('H1 /rest inn in her own bed is still her own bed', restingOf(HULDA) === 'bed');
   up(HULDA);

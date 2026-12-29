@@ -581,10 +581,6 @@ module.exports = {
       log.record('companypropose', pid, name, 0, 'the company\'s terms',
                  said(r.pending.changes) + (r.replaced ? ', in place of ' + (r.replacedBy || 'an earlier') + '\'s proposal' : ''),
                  0, { changes: r.pending.changes });
-      toProfile(profileId, 'You propose new terms for the company: ' + said(r.pending.changes) + '. They change only ' +
-                'when staff confirm them on this page. ' + r.pending.openHaulsKeepTerms +
-                (r.pending.openHaulsKeepTerms === 1 ? ' open haul keeps' : ' open hauls keep') +
-                ' the terms it was posted under. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -602,14 +598,11 @@ module.exports = {
       if (verb === 'drop') {
         log.record('companydrop', pid, name, 0, 'the company\'s terms', from + ': ' + said(p.changes),
                    0, { changes: p.changes, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal. The company\'s terms stay as they are. It is in the staff log.');
         redrawStaff();
         return true;
       }
       log.record('companyconfirm', pid, name, 0, 'the company\'s terms', from + ': ' + said(r.changes),
                  0, { changes: r.changes, proposedBy: r.proposedBy });
-      toProfile(profileId, 'The company\'s terms change: ' + said(r.changes) + '. Hauls already posted keep the ' +
-                'terms they were posted under. It is in the staff log.');
       redrawStaff();
       return true;
     }

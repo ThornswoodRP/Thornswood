@@ -158,6 +158,11 @@ link, and the old line goes.
 - **Only a Guard of a hold pins a wanted poster on its board, in the hold's
   name.** (q-ui-wanted-poster) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A board's posts are read only at that hold's own board. Staff alone read
+  and post on every board from anywhere, on their own page, and go to a board from
+  there; a board is moved at the board, by staff and its Court. A job taken off
+  a board is on Quests in the Esc menu.** 28 Dec 2026,
+  [#10715](https://github.com/ThornswoodRP/Thornswood/issues/10715).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
@@ -531,6 +536,11 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **The chat does not say what somebody can see happen.** A door, a cell or
+  a chest that is locked or unlocked shows it, so no line says it. A line
+  that says why something was refused stays. Patrick: "you can see with your
+  eyes that it is locked or unlocked". 28 Dec 2026,
+  [#10722](https://github.com/ThornswoodRP/Thornswood/issues/10722).
 - **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
   engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
   and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
@@ -597,6 +607,13 @@ link, and the old line goes.
   the list; Reopen All lifts what Shut Down All shut and nothing else. A
   dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
   [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Office has one entry for each court, faction and business, and New group
+  after them all.** What somebody may do in one is a tab inside it, never a page
+  of its own beside it: the jail ledger, which is called Jails, is in the hold's
+  court, and the College's page in its faction. 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
+- **No page says how long something has been locked.** 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
 
 ## The box
 
@@ -1411,6 +1428,14 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A measurement on the box (a station trial or a limited build) gets a sure
+  turn at the gate: it lets the content builds already waiting go first, then
+  runs to its end, and builds asked after that wait behind it, about 20
+  minutes at most.** It replaces the 22 Dec rule that a measurement gave way
+  to every release's and merge group's build, newer ones included, which on
+  28 Dec kept one that a Dev release needed from starting for over half an
+  hour (q-10833-measurement-turn: A). 28 Dec 2026,
+  [#10833](https://github.com/ThornswoodRP/Thornswood/issues/10833).
 - **A Dev release uses the content build the merge queue already made when
   its key is the same, and builds its own when it is not.**
   (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,

@@ -156,7 +156,7 @@ class TheRealTable(unittest.TestCase):
 
     def test_the_content_build_claims_its_ids(self):
         claimed = {fid for fid, _ in H.CONTENT.claimed_ids()}
-        self.assertTrue({fid for fid, _ in OWN.claims()} <= claimed)
+        self.assertLessEqual({fid for fid, _ in OWN.claims()}, claimed)
 
 
 if __name__ == '__main__':

@@ -99,7 +99,7 @@ heardAt = w.heard(BRENNA).length;
 say(CORVIN, '/yes');
 yes('B2 he accepts and both windows open (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
   win(BRENNA).open === true && win(CORVIN).open === true && win(BRENNA).them === 'Stranger' && win(CORVIN).them === 'Stranger' &&
-  w.heardSince(BRENNA, heardAt).indexOf('Trading with Stranger.') !== -1);
+  !w.heardSince(BRENNA, heardAt).some((s) => /^Trading with/.test(s)));
 
 // ------------------------------------------------------------ C. the table --
 const names = (win(BRENNA).pack || []).map(function (l) { return l.n + ' x' + l.c; });
@@ -115,9 +115,9 @@ yes('C3 and 10 goes up (' + win(CORVIN).theirGold + ')', win(CORVIN).theirGold =
 // ----------------------------------------------------------- D. agreeing --
 heardAt = w.heard(CORVIN).length;
 say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
-yes('D1 she agrees, and Corvin is told (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
+yes('D1 she agrees, and Corvin\'s window shows it, not his chat (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
   win(BRENNA).iAgreed === true && win(CORVIN).theyAgreed === true &&
-  w.heardSince(CORVIN, heardAt).indexOf('Stranger has agreed. Agree on the trade when you are ready.') !== -1);
+  w.heardSince(CORVIN, heardAt).length === 0);
 say(CORVIN, '/trade add ' + line(CORVIN, 'Iron Ore') + ' 2');
 yes('D2 Corvin putting up two ore takes her agreement back (' + JSON.stringify(win(BRENNA).theirs) + ')',
   win(BRENNA).iAgreed === false && (win(BRENNA).theirs || []).length === 1 && win(BRENNA).theirs[0].c === 2);

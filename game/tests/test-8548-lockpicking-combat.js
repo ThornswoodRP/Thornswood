@@ -40,11 +40,7 @@ for (const name of ['attackStop', 'blockStop', 'CastStop', 'WeaponSheathe', 'sta
 }
 close('MapMenu');
 assert.equal(anim('WeaponDraw'), '', 'Closing some other menu leaves combat held');
-listeners.get('update')();
-assert.equal(reports.length, 1, 'A combat leak records one diagnostic per menu');
-assert.equal(reports[0], 'lockpicking: blocked local combat animation weaponDraw', 'The first name held is the one said');
-listeners.get('update')();
-assert.equal(reports.length, 1, 'Said once, not again on the next frame');
+assert.equal(reports.length, 0, 'Holding a swing writes no line');
 assert.equal(hook.send(0x15, 'attackStart', true), 'attackStart', 'Another character is not held');
 close('Lockpicking Menu');
 assert.equal(anim('attackStart'), 'attackStart');

@@ -263,8 +263,7 @@
           // The dead are refused above (permitted) and stay dead.
           var hurt = g.__thornswoodHurt;
           if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
-            var stood = hurt.standUp(actor, 'god mode');
-            if (stood) { tell(pid, stood); }
+            hurt.standUp(actor, 'god mode');
           }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
@@ -290,7 +289,7 @@
         }
         stuck.teleported(pid,actor);
         report(word,pid,actor,'Forward in the same cell.',{from:here.pos,to:pos});
-        tell(pid,'Moved a short distance forward.'); return true;
+        return true;
       }
       if (key === 'cleareffects') {
         var needs = g.__thornswoodNeeds;

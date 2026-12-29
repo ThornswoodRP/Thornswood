@@ -155,10 +155,6 @@
     delete watching[aActor]; delete watching[bActor];
     trades.push(t);
     push(t);
-    try {
-      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
-      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
-    } catch (e) { }
     return '';
   }
 
@@ -655,11 +651,7 @@
     // may invalidate approvals, but it is not activity that keeps a trade open.
     if (!(t.okA && t.okB)) { t.at = Date.now(); }
     push(t);
-    var them = other(t, actorId);
-    if (!(t.okA && t.okB)) {
-      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
-      return '';
-    }
+    if (!(t.okA && t.okB)) { return ''; }
     return swap(t, actorId);
   }
 
@@ -861,17 +853,12 @@
     var gone = withoutPairs((sellerInv.entries || []).slice(), pairs);
     var paid = withoutPairs((workerInv.entries || []).slice(), [[GOLD, cost]]);
     if (!gone || !paid || !(share >= 0) || !(cost >= share)) { return false; }
-    // Canonical terms may leave the seller zero. Credit no coins in that
-    // case, preserving existing coin metadata and never creating count 0.
-    var landed = share === 0;
-    for (var k = 0; share > 0 && k < gone.length; k++) {
-      if (gone[k] && gone[k].baseId === GOLD && !gone[k].worn) {
-        gone[k] = { baseId: GOLD, count: (gone[k].count || 1) + share };
-        landed = true;
-        break;
-      }
-    }
-    if (!landed) { gone.push({ baseId: GOLD, count: share }); }
+    // Canonical terms may leave the seller zero: then no coins, and never a
+    // stack of 0. The share is plain coin, so it goes onto a plain gold stack
+    // or one of its own, the way land() puts any piece down, and a stack that
+    // carries something (whose stolen coin it is, #9080) keeps it and stays
+    // apart (#10654).
+    if (share > 0) { land(gone, { baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
     return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
