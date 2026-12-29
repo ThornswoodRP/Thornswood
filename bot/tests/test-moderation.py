@@ -17,7 +17,6 @@ files in a temp folder. Only the Discord send, the client and the sleep are
 replaced. Read only. Never connects to anything.
 """
 import os
-from pathlib import Path
 import sys
 # bot\, the folder above: the bot's tests sit in bot\tests (#5341), and
 # _pyguard and the bot are found from there.
@@ -26,6 +25,7 @@ sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
 import inspect
+from pathlib import Path
 import json
 import re
 import shutil
