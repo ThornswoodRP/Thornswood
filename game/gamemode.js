@@ -95788,6 +95788,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; mp.onWardHit is in the
                   spell holds block.
+    onFallDamage  The server confirmed one fall (#8899). The injury block
+                  receives (who fell, share of maximum health lost) after
+                  protections and before onDying. It cannot refuse the loss.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -107065,6 +107068,8 @@ module.exports = {
                what somebody ate or drank, which is the meal and drink work
                (#1382). It calls exposed() with what it was, and the chances
                are here, beside the disease they start.
+    A leg break from a fall
+               onFallDamage says how much health one fall took (#8899).
     A cut, a break, a bite
                the blow that lands, by Patrick's answer on #1383 (blow, below):
                a power or sneak attack with a blade or an axe, or an arrow or a
@@ -107137,6 +107142,7 @@ module.exports = {
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
+    fallBreak: 0.5, // share of maximum health lost in one fall
     breakDays: 3,
     /*
       The broken limb and the crooked one, as the engine actor values the
@@ -107162,7 +107168,8 @@ module.exports = {
       schoolValues in the progression block sends. Both are per cent.
     */
     eye: { MarksmanPowerMod: -20, DestructionPowerMod: -20 },
-    // The most wounds one record holds, so a run of /hurt cannot grow it for ever.
+    // Ordinary wound limit, including /hurt. Keep room for a single
+    // broken leg from a fall even when all these places are taken.
     most: 12
   };
 
@@ -107435,8 +107442,12 @@ module.exports = {
     var out = fresh();
     if (!v || typeof v !== 'object') { return out; }
     var ws = Array.isArray(v.wounds) ? v.wounds : [];
-    for (var i = 0; i < ws.length && out.wounds.length < HURT.most; i++) {
+    for (var i = 0; i < ws.length && out.wounds.length <= HURT.most; i++) {
       var w = ws[i];
+      // A fall can add the first leg break after the ordinary limit (#8899).
+      // Keep every earlier wound, including its treatment and healing clock.
+      if (out.wounds.length === HURT.most &&
+          (!w || w.k !== 'break' || w.limb !== 'leg' || limbsOf(out).leg)) { break; }
       if (!w || typeof w !== 'object') { continue; }
       var k = String(w.k || '');
       if (k !== 'cut' && k !== 'bite' && k !== 'break' && k !== 'burn') { continue; }
@@ -108104,8 +108115,11 @@ module.exports = {
   function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
     var rec = read(actorId);
-    now = now || Date.now();
     if (rec.wounds.length >= HURT.most) { return ''; }
+    return openWound(actorId, rec, k, limb, now || Date.now(), light);
+  }
+
+  function openWound(actorId, rec, k, limb, now, light) {
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
@@ -108116,6 +108130,21 @@ module.exports = {
     redraw(actorId);
     return line;
   }
+
+  /*
+    ONE FALL (#8899). The server has accepted this fall's share of maximum
+    health after protections, before onDying can keep the person at DOWN.keep.
+    Ordinary health updates and landing animations carry no such receipt.
+  */
+  mp.onFallDamage = guard('onFallDamage', function (actorId, acceptedLossFraction) {
+    if (!Number.isFinite(acceptedLossFraction) || acceptedLossFraction < HURT.fallBreak || acceptedLossFraction > 1) { return; }
+    if (!Number.isInteger(actorId) || actorId <= 0 || actorId > 0xffffffff || !personal(actorId)) { return; }
+    if (mp.get(actorId, 'isDead') || mp.get(actorId, 'isGodMode')) { return; }
+    var rec = read(actorId);
+    // Leave a splint and the time the bone was set alone.
+    if (rec.down || rec.wake || limbsOf(rec).leg) { return; }
+    tell(actorId, openWound(actorId, rec, 'break', 'leg', Date.now(), false));
+  });
 
   /*
     THE FIRE, TIMED. The client reports /burn 1 when it catches and every few
