@@ -98,7 +98,7 @@ yes('B8 unclaiming asks why', !send(BRILL, { do: 'unclaim', kind: 'property', id
 v = send(BRILL, { do: 'assign', kind: 'property', id: HOUSE, to: 3000 });
 yes('B9 given to Jon, with a deed (' + v.said.text + ')', v.said.ok && P().holderOf(HOUSE).by === 3000 &&
     w.row(JON).inventory.entries.some(e => /deed/i.test(e.name || '')));
-yes('B10 Hulda is told', /gave your claim on The Old House to Jon/.test(last(HULDA)));
+yes('B10 Hulda is told, and Jon is a stranger to them (' + last(HULDA) + ')', /gave your claim on The Old House to a stranger\./.test(last(HULDA)));
 
 // ------------------------------------------------------------- C. the rent --
 w.say(BRILL, '/rent building ' + HOUSE + ' 50 it was free too long');
