@@ -378,8 +378,15 @@ function Get-ContentList([switch]$Stale) {
 # The list split into $count shares: harness i to share (i mod count) + 1,
 # or, with each harness's seconds from the map, the longest first, each to
 # the share with the least so far (ties to the lowest share), so the shares
-# end close together; a harness the map has no seconds for counts as the
-# median. The loads go in $script:Loads.
+# end close together. The loads go in $script:Loads.
+#
+# NO SECONDS YET COUNTS AS ITS CLOCK (#11092). A new or renamed harness has
+# none until the next map. Counted as the median it started late: in run
+# 52604262358 test-deploy-voice-swaps.ps1 (150.7 s) started 147th of 226 and
+# ran on by itself, and the harness that runs alone after the rest had no
+# room left for its own clock. Its clock is the most it can take, so it
+# starts with the longest. A short one then holds more of its share than it
+# uses, until the next map times it.
 #
 # LONGEST FIRST IN EACH SHARE TOO (12 Nov 2026). Each share keeps its names
 # in the order they were dealt, longest first, and Nightly-Harnesses.ps1
@@ -397,9 +404,16 @@ function Split-Shares([string[]]$list, [int]$count) {
     if (-not $script:Seconds.Count) {
         for ($i = 0; $i -lt $list.Count; $i++) { $parts[$i % $count].Add($list[$i]) }
     } else {
-        $known = @($script:Seconds.Values | Sort-Object)
-        $guess = $known[[int][Math]::Floor($known.Count / 2)]
-        $sized = @($list | ForEach-Object { [pscustomobject]@{ Name = $_; Secs = $(if ($script:Seconds.ContainsKey($_)) { $script:Seconds[$_] } else { $guess }) } } |
+        # The clock Nightly-Harnesses.ps1 gives a harness, by its Head-Of and
+        # Clock-Of; tests\test-3114-run-gate.ps1 holds this to them.
+        function Get-Clock([string]$name) {
+            . (Join-Path $Here 'Harness-Files.ps1')
+            $head = [IO.File]::ReadAllText((Get-HarnessFile $Repo $name))
+            if ($head.Length -gt 8000) { $head = $head.Substring(0, 8000) }
+            $m = [regex]::Match($head, '(?im)^[\s#/*<]*NIGHTLY CLOCK:\s*(\d+) seconds')
+            if ($m.Success) { [Math]::Min([int]$m.Groups[1].Value, 600) } else { 300 }
+        }
+        $sized = @($list | ForEach-Object { [pscustomobject]@{ Name = $_; Secs = [double]$(if ($script:Seconds.ContainsKey($_)) { $script:Seconds[$_] } else { Get-Clock $_ }) } } |
             Sort-Object @{ Expression = 'Secs'; Descending = $true }, @{ Expression = 'Name'; Descending = $false })
         foreach ($h in $sized) {
             $to = 0

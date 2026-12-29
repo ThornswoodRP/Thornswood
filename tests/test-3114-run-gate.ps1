@@ -502,6 +502,38 @@ exit 0
         (@(@($p.shares)[0]) -join ' ') -eq 'test-a.js' -and (@(@($p.shares)[1]) -join ' ') -eq 'test-c.js test-b.js' -and $r.Text -match 'Split by the seconds each took' -and $r.Text -match 'Share 1 of 2: 1 harnesses about 10 s')
     $r = Invoke-Gate 'push' 'github-hosted' -extra @('-Shard', '2', '-Of', '2') -plan $r.Plan
     Yes '  and a share of it says whole and runs its part, longest first' ($r.Asked -and $r.Asked.Only -eq 'test-c.js test-b.js' -and $r.Whole -and $r.Text -match 'Share 2 of 2 of the whole gate: 2 of its 3 harnesses')
+    # #11092: a harness the map has no seconds for starts with the longest
+    # and counts as its own clock. As the median of 10 and 5 it started last.
+    # The clocks are the runner's own rule, read out of the real file.
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/dev/Harness-Files.ps1') -Destination $dev
+    $runner = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/dev/Nightly-Harnesses.ps1'), [ref]$null, [ref]$null)
+    $rule = @($runner.EndBlock.Statements | Where-Object { $_.Extent.Text -match '^(\$PER_HARNESS =|\$MAX_CLOCK =|function (Head-Of|Clock-Of)\()' } | ForEach-Object { $_.Extent.Text })
+    Yes 'the runner''s clock rule is where this reads it' ($rule.Count -eq 4)
+    $clockOf = [scriptblock]::Create('param($file) ' + ($rule -join "`n") + "`nClock-Of (Head-Of `$file)")
+    $m.harnesses.'test-a.js'.seconds = 10; $m.harnesses.'test-b.js'.seconds = $null; $m.harnesses.'test-c.js'.seconds = 5
+    [IO.File]::WriteAllText($mj, ($m | ConvertTo-Json -Depth 20))
+    $newFile = Join-Path $sr 'tests/test-b.js'
+    foreach ($head in '// no clock named', '// NIGHTLY CLOCK: 450 seconds. Measured.', '// NIGHTLY CLOCK: 900 seconds, over the most', ('// ' + ('x' * 8000) + "`n// NIGHTLY CLOCK: 450 seconds, too far down")) {
+        Set-Content -LiteralPath $newFile -Value $head
+        $clock = & $clockOf $newFile
+        $r = Invoke-Gate 'push' 'github-hosted' -extra @('-Pick', '1')
+        $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+        $first = @(if ($p) { foreach ($n in @(@($p.shares)[0])) { [string]$n } }) -join ' '
+        Yes ('a harness with no recorded time starts with the longest, counted as its clock of ' + $clock + ' s (' + $first + ')') ($r.Code -eq 0 -and $first -eq 'test-b.js test-a.js test-c.js' -and
+            $r.Text -match ('Share 1 of 1: 3 harnesses about ' + ($clock + 15) + ' s'))
+    }
+    $r = Invoke-Gate 'push' 'github-hosted' -extra @('-Pick', '2')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes ('  and has a share to itself while the others are shorter (' + $r.Plan + ')') ($p -and (@(@($p.shares)[0]) -join ' ') -eq 'test-b.js' -and (@(@($p.shares)[1]) -join ' ') -eq 'test-a.js test-c.js')
+    # One measured longer than that clock still starts before it.
+    $m.harnesses.'test-a.js'.seconds = 420
+    [IO.File]::WriteAllText($mj, ($m | ConvertTo-Json -Depth 20))
+    Set-Content -LiteralPath $newFile -Value '// no clock named'
+    $r = Invoke-Gate 'push' 'github-hosted' -extra @('-Pick', '1')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes '  and one measured longer than its clock still starts before it' ($p -and (@(@($p.shares)[0]) -join ' ') -eq 'test-a.js test-b.js test-c.js')
+    $null = GitOk -C $sr reset -q --hard $base
+    Remove-Item -LiteralPath (Join-Path $dev 'Harness-Files.ps1')
     $env:STUB_MAP = ''
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
