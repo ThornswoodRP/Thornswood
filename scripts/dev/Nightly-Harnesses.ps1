@@ -560,11 +560,12 @@ function Get-LeftSaid([long[]]$ids) {
     foreach ($id in $ids) {
         $q = $all[$id]
         if (-not $q) { continue <# it ended by itself since the job was read #> }
-        $by = $all[[long]$q.ParentProcessId]
+        $from = [long]$q.ParentProcessId
+        $by = $all[$from]
         if ($by -and $by.CreationDate -gt $q.CreationDate) { $by = $null }
         $cmd = "$($q.CommandLine)".Trim()
         if ($cmd.Length -gt 200) { $cmd = $cmd.Substring(0, 200) + '...' }
-        '{0} {1}, started by {2}{3} ({4})' -f $id, $q.Name, $q.ParentProcessId, $(if ($by) { ' ' + $by.Name } else { ', which has ended' }), $cmd
+        '{0} {1}, started by {2}{3} ({4})' -f $id, $q.Name, $from, $(if ($by) { ' ' + $by.Name } else { ', which has ended' }), $cmd
     }
 }
 
