@@ -160,6 +160,8 @@ Thirty-two more places offer the tiers of the designer's hold lists: seven
 in Whiterun (#9582), two in Hjaalmarch (#9583), fourteen in the Pale (#9584)
 and nine in Falkreath (#9585).
 
+### The outer holds
+
 Sixty-one places in the Reach, the Rift, Haafingar, Eastmarch, Winterhold and
 on Solstheim offer tiers since Patrick approved the list on 27 December 2026
 (#10508). Fifty-one offer tiers 1 and 2, twelve of those tier 3 as well, and
@@ -182,6 +184,8 @@ open too. `scripts/mods/quest_gates.py` lists them, with what opened each in
 Skyrim. A lever, chain or plate that stands in the room still has to be used.
 Angarvunde's shaft turns into steps once its lever is worked, which its floor
 does not show, so its row says so (`stairs`).
+
+### The panel at the door
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
