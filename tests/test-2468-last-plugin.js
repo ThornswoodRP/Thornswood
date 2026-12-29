@@ -460,18 +460,12 @@ yes('B3 and the content plugin is the repository\'s (after a content change, run
 
 // #4176: B2 looks from the built files to the release. A new plugin absent
 // from both builders needs the opposite check, even without a game installed.
-function missingPlugins(order) {
-  const names = new Set(order.map((r) => r.name.toLowerCase()));
-  return record.plugins.filter((r) => !names.has(r.name.toLowerCase())).map((r) => r.name);
-}
-const absentFromLast = missingPlugins(built);
-const absentFromCatalogue = missingPlugins(catalogue.loadOrder);
-yes('B4 the last plugin used every collection plugin' +
-    (absentFromLast.length ? ' (rebuild the last plugin for ' + absentFromLast.join(', ') + ')' : ''),
-    absentFromLast.length === 0);
-yes('B5 the NPC catalogue used every collection plugin' +
-    (absentFromCatalogue.length ? ' (rebuild the NPC catalogue for ' + absentFromCatalogue.join(', ') + ')' : ''),
-    absentFromCatalogue.length === 0);
+const lastDiff = lastPlugin.collectionDifferences(COLLECTION, record, built);
+const npcDiff = lastPlugin.collectionDifferences(COLLECTION, record, catalogue.loadOrder);
+yes('B4 the last plugin used the active collection plugins' +
+    (lastDiff.length ? ' (rebuild the last plugin for ' + lastDiff.join(', ') + ')' : ''), lastDiff.length === 0);
+yes('B5 the NPC catalogue used the active collection plugins' +
+    (npcDiff.length ? ' (rebuild the NPC catalogue for ' + npcDiff.join(', ') + ')' : ''), npcDiff.length === 0);
 
 // ---------------------------------------------------------------- rebuild
 function python(args) {

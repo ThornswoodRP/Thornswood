@@ -57,6 +57,7 @@ const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
   thornswoodClawGateOpened: { not: 'a claw pedestal, whether its gate was opened (dragon-claws.ts)' },
+  thornswoodEventWork: { page: 'the world event whose work you took' },
   thornswoodDelves: { page: 'the quests you finished' },
   thornswoodLootView: { page: PANELS },
   thornswoodDungeonRune: { page: PANELS },
@@ -80,6 +81,7 @@ const KEPT = {
   thornswoodCourtPoured: { not: 'a court chest and the gold put into it' },
   thornswoodSocialCommands: { not: 'the commands they can type, a session copy, cleared on disconnect' },
   thornswoodLostMark: { not: 'a chest a fallen city emptied, and the number of its row (#10494)' },
+  thornswoodDeadLeft: { not: 'the knapsack where a character fell, and the number of its row (#10494)' },
   thornswoodSocialJournals: { not: 'a session copy, cleared on disconnect or character change' },
   thornswoodPurseHistory: { page: 'your last 30 changes in gold' },
   thornswoodStaffPeople: { page: PANELS },
@@ -89,6 +91,7 @@ const KEPT = {
   thornswoodAlchemyLearn: { page: ORDERS },
   thornswoodRideView: { page: PANELS },
   thornswoodDungeonView: { page: PANELS },
+  thornswoodChestGlow: { page: ORDERS },
   thornswoodKeptCharacters: { page: 'Which characters are yours' },
   thornswoodCharacterHeight: { page: ORDERS },
   thornswoodChargen: { page: 'appearance' },

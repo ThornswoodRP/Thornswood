@@ -132,8 +132,13 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
-The bandits outside belong to the camp and count separately (#9578).
+tier 4 only (#9928). White River Watch offers tiers 1 to 3 inside the
+cave. The bandits outside belong to the camp and count separately (#9578).
+Bloated Man's Grotto offers tiers 2 to 4 (#9579). It lies under the open
+sky, so its rooms are a worldspace, and each tier has a copy of all of it.
+Thirty-two more places offer the tiers of the designer's hold lists: seven
+in Whiterun (#9582), two in Hjaalmarch (#9583), fourteen in the Pale (#9584)
+and nine in Falkreath (#9585).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -155,8 +160,16 @@ shows locked until it is ready. The way out of a copy leads to the place's own d
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
-A place is every room with a tier joined to it by doors. A door between
-two rooms of one place never asks, and neither does the way out. A
+A place is every room with a tier joined to it by doors, and every room
+Skyrim puts in the same location that you can walk into and that is not
+another dungeon's. A door between two rooms of one place
+never asks, and neither does the way out. Kilkreath is two sets of rooms:
+the Temple opens onto the mountainside at both ends, and the Ruins, with
+the Catacombs beyond them, through a door of their own outside. Its pick
+is offered at all three doors from outside, so a tier picked at the
+Temple's front door is picked again at the Ruins door (Patrick's answer A
+on 13 December 2026, #8635). The Temple kept a tier 3 of its own before,
+which no pick led to. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
@@ -172,8 +185,18 @@ Falls Barrow tables, the template for every dungeon: at most 14 at tier
 42 at tier 4 (4 to 6). Tier 5 takes the same step again: 49, 5 to 7 a
 chamber (Patrick, 13 December 2026). A room in Skyrim holds several
 chambers, so the cap is the whole place's, or each copy's own, shared
-over its rooms by how many enemies Skyrim put in each. A place never
-holds more than Skyrim placed there.
+over its rooms by how many enemies Skyrim put in each.
+
+Where Skyrim placed less than the template asks for, the place is given
+the rest (#10368): enemies until each chamber holds the middle of its
+tier's span, a boss where the tier has one, an end chest where there was
+none, and ordinary chests until at least four containers pay. Redbelly
+Mine at tier 1 had three skeevers and one knapsack, and now has eight
+enemies, an end chest and two more chests. They stand in rooms Skyrim
+made, on ground its own creatures walk, and are listed in
+`game/data/dungeon-added.json`, which
+`scripts/dev/Place-DungeonThings.py` measures. A place that already holds
+enough is given nothing.
 
 Who stands in each tier follows the same template (Patrick's answers A
 on 13 December 2026). Each tier holds only the kinds it names in the
@@ -199,6 +222,35 @@ at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
 opens with no lockpick, as the template has it. The door's panel says all
 three for each tier: who stands there, who guards the end chest, and its
 lock.
+
+A kind Skyrim has nobody of is made for the place. White River Watch holds
+deserters of the Skyrim Army (#9578), by the designer's list: in studded
+armour with iron weapons at tier 1, in scaled armour at tier 2, and in
+studded, scaled, leather, steel and nordic carved armour with iron, steel
+and ancient nord weapons at tier 3. Two deserter leaders guard its end chest
+at tier 2, and a lieutenant and a sergeant at tier 3; both must fall before it opens.
+Its tier 1 end chest has a Novice lock and opens with nobody beaten. Who
+they are is in `game/data/dungeon-people.json`.
+
+Bloated Man's Grotto is a hunting ground of Hircine's (#9579), by the
+designer's list. Tier 2 has five wolves and an alpha wolf. Tier 3 has four
+wolves, a spriggan and a hunting werewolf. Tier 4 has feral werewolves, one
+of them guarding the end chest with a spriggan. Only silver leaves a wound
+on a werewolf that does not heal ([Werewolves](#werewolves)). A Hunter
+dresses the alpha wolf as they dress any wolf.
+
+The people the designer's hold lists name and Skyrim has nobody of are made
+the same way: renegades and mercenaries in Silent Moons Camp, deserters and
+defectors of the Imperial army in Swindler's Den, Stormcloak renegades in
+Korvanjund and Fort Fellhammer, Mythic Dawn cultists and Dremora in the
+Shrine of Mehrunes Dagon with Mehrunes Dagon himself at tier 5, Boethiah
+cultists on Knifepoint Ridge, and rogue assassins, Imperial Legion soldiers
+and Thalmor Justiciars in the Dawnstar Sanctuary. The list has slaughterfish
+in the Wreck of the Brinehammer at tier 3 as well, but none of its rooms is
+under water, so it has mudcrabs, skeevers and horkers.
+
+Three doors Skyrim keeps shut for a quest of its own are open: the Shrine of
+Mehrunes Dagon's, Irkngthand's and the Dawnstar Sanctuary's Black Door.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
 Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
@@ -258,14 +310,20 @@ traders'.
 
 A container pays by the room it belongs to: the room of the person who
 opens it, save a place's chest that Skyrim stands outside, out in the
-world. Kilkreath's end chest is on the balcony in Tamriel, reached through
-Kilkreath Temple's second door, and pays as the Temple, its tier the
-Temple's and once each time the Temple opens, whoever opens it (#8628). It paid nothing before,
-because Tamriel has no tier. Another chest of the same kind out in the
-world still pays nothing.
+world. Kilkreath's end chest stands in Tamriel by the Ruins door, the way
+out of the Catacombs, and pays as the Catacombs, where its boss is: the
+place as Skyrim has it, tier 1, once each time it opens, whoever opens it
+(#8628, #8635). Like every tier 1 end chest it opens with no lockpick.
+Another chest of the same kind out in the world still pays nothing. A
+chest outdoors is one chest for every tier, so each of Kilkreath's tier
+copies has an end chest of its own instead, on the floor beside the
+pedestal at the end of its Catacombs, with its tier's lock, and it waits
+for Malkoran (`endChest` in the table).
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
-safe, or a knapsack. A barrel, a sack, a cupboard, a dresser, a
+safe, or a knapsack. An urn pays even where Skyrim left it empty, in
+Kilkreath as everywhere: the designer's tables give every urn gold and
+ingredients (#8635). A barrel, a sack, a cupboard, a dresser, a
 shelf, or a crate does not pay. A burnt body left in the world is a
 person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.
@@ -273,6 +331,14 @@ not pay. The world's copy of that container does.
 Pinewatch's cabin has one cupboard that pays five gold and a loaf of
 bread after the cabin bandit falls, once each time Pinewatch opens,
 whoever opens it.
+
+### The glow on a chest that pays
+
+A chest that would pay you glows gold (#10368), and only you see your
+glow. It goes dark once it is emptied, while its place rests, once your
+three tier 1 runs are used, and on an end chest whose boss still stands,
+which lights when the boss falls. What glows is decided by the same rule
+that opens the list, so a dark container has nothing for you.
 
 Opening a container shows what it holds as a list to take from: the
 gold, then each thing, each with its own Take, and Take all (Patrick, 13
@@ -287,6 +353,8 @@ the dungeon opens (#8606). The end chest's
 list is headed End chest, and a take from it says it came from the end
 chest of the dungeon, so that it is never mistaken for an ordinary chest
 near it.
+
+### What each tier pays
 
 Every tier pays the designer's piles, from the Bleak Falls Barrow
 tables Patrick took as the baseline for every place on 10 December 2026
@@ -328,6 +396,35 @@ chest keeps the 100 to 250 gold tier 5 had before.
 | 4 | 13 in 100 | 22 in 100 | novice or master |
 | 5 | 20 in 100 | 30 in 100 | novice or master, half each |
 
+A place whose list from the designer has its own numbers pays by those
+instead (#9578): the gold of its urns, chests and end chest, what its end
+chest's weapon and armour are, and what its people carry. Its end chest
+gives those and no tome or burial piece. White River Watch is the first:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A deserter's body |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 to 3 | 3 to 7 | 6 to 10 | an iron weapon and studded armour | 1 to 5 gold and 1 thing |
+| 2 | 3 to 6 | 6 to 10 | 11 to 20 | an iron or steel weapon and a piece of scaled armour | 4 to 9 gold and 3 things |
+| 3 | 5 to 9 | 6 to 12 | 15 to 35 | an iron or steel weapon and a piece of any deserter's armour | 6 to 10 gold and 4 things |
+
+The things are a skull, an iron dagger, lockpicks and what that tier's
+deserters wear, no two alike on one body. The tier 3 lieutenant also
+carries the ledger [The broken oath](quests.md#dungeon-work) pays more for.
+
+Bloated Man's Grotto (#9579) pays like this, and half of what its chests
+hold is hunting goods: pelts, leather, arrows and, at tier 4, silver ingots:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A rare piece |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2 to 4 | 5 to 10 | 11 to 25 | leather or scaled armour, or a steel weapon | 5 in 100, a silver weapon |
+| 3 | 4 to 6 | 5 to 10 | 25 to 50 | leather or scaled armour, or a silver weapon | None |
+| 4 | 10 to 25 | 30 to 60 | 70 to 150 | light or steel armour, and a silver weapon | 33 in 100: a spell tome, a silver ingot or a greater soul gem |
+
+A werewolf there has its pelt and a piece of hunting gear on it, and a
+spriggan its sap.
+
+### The end chest and its boss
+
 Only the end chest rolls for a tome and a dungeon exclusive, at its
 tier's chances, and it awards a dungeon exclusive if its rolls produce
 neither, which already gives tier 4 more than the designer's 1
@@ -363,6 +460,8 @@ page. What is set is kept in
 `private/dungeon-loot-set.json`, with the most gold a chest was ever set
 to, so a pile reserved before a tier was cut is still good. If the file
 cannot be read, the rewards stop and the page says so.
+
+### What the kind of place adds
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty

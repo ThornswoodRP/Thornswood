@@ -141,7 +141,11 @@
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
   function balance(target, by, source, kind, info, kills) {
-    if (info.spell) { return; }
+    if (info.spell) {
+      // Overload, the tree's (#9823).
+      if (!kills && info.damage > 0 && g.__thornswoodPerks.overloads(by, source)) { stagger(target, by, '(Overload)'); }
+      return;
+    }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
       return;

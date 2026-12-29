@@ -14,8 +14,8 @@
        server's hits (valueAdds) and the client both take it.
     C  The gates: an unlock bought first, a school held, and a skill whose
        point the game cannot give yet takes none and says why.
-    D  What the points add up to, and a perk that is not in the game yet is
-       not counted held.
+    D  What the points add up to, that a filled skill holds its perk, and that
+       every branch's perks are in the game.
     E  The view the menu draws carries the tree, with this character's points.
     F  What the tree does to a hit the server works out (hitMods, the engine
        fork's HitMods.h): the points in Backstab, Mounted and Dual wield, and
@@ -135,11 +135,11 @@ yes('D the tree says Riposte is held', filled.key === 'onehanded' && filled.poin
   filled.perk.held === true && filled.open === false);
 let s2 = withPoints(plain, 10);
 for (let i = 0; i < 5; i++) s2 = P.spendPoint(s2, 'sneak').state;
-yes('D a full skill whose perk is not in the game yet is not counted held',
-  s2.tree.sneak === 5 && P.perks(s2).indexOf('lightstep') < 0);
-const step = [].concat(...P.treeBranches(s2)[3].groups.map(gr => gr.skills)).find(k => k.key === 'sneak');
-yes('D the tree says the perk is not in the game yet', step.points === 5 &&
-  step.perk.inGame === false && step.perk.held === false && step.open === false);
+yes('D five in Sneak holds Light Step', s2.tree.sneak === 5 && P.perks(s2).indexOf('lightstep') >= 0);
+yes('D all four Stealth perks are in the game',
+  [].concat(...P.treeBranches(plain)[3].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
+yes('D all five Magic perks are in the game',
+  [].concat(...P.treeBranches(plain)[2].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
 yes('D all nine Combat perks are in the game',
   [].concat(...P.treeBranches(plain)[1].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
 
@@ -173,6 +173,11 @@ yes('F Riposte, Shield Wall and Juggernaut each write their names',
   JSON.stringify(P.hitModsOf(tank)));
 let fighter = withPoints(plain, 20);
 for (const k of ['twohanded', 'archery', 'lightarmour', 'unarmed']) for (let i = 0; i < 5; i++) fighter = P.spendPoint(fighter, k).state;
+let flesh = P.pickProfession(P.fresh(), 'mage', ['alteration', 'conjuration']).state;
+flesh = withPoints(flesh, 10);
+for (let i = 0; i < 5; i++) flesh = P.spendPoint(flesh, 'alteration').state;
+yes('F Stoneskin is 20 more on an armour spell',
+  JSON.stringify(P.hitModsOf(flesh)) === mods({ armourSpellAdd: 20 }), JSON.stringify(P.hitModsOf(flesh)));
 yes('F Cleave is a quarter turn to either side, Deadeye a quarter more, and Fleet Foot and Iron Fist nothing here',
   JSON.stringify(P.hitModsOf(fighter)) === mods({ powerSweepAngle: 90, fullDrawMult: 1.25 }), JSON.stringify(P.hitModsOf(fighter)));
 let two = withPoints(dual.state, 10), ride = rider;
@@ -180,6 +185,10 @@ for (let i = 0; i < 3; i++) { two = P.spendPoint(two, 'dualwield').state; ride =
 yes('F three in Dual wield is 15% faster, three in Mounted 15% more from the saddle',
   JSON.stringify(P.hitModsOf(two)) === mods({ dualWieldSpeedMult: 1 + 0.05 * 3 }) &&
   JSON.stringify(P.hitModsOf(ride)) === mods({ mountedMult: 1 + 0.05 * 3 }));
+let thief = P.buyUnlock(withPoints(plain, 20), 'rob').state;
+for (let i = 0; i < 5; i++) thief = P.spendPoint(thief, 'pickpocket').state;
+yes('F Light Fingers tells the engine a worn ring may be taken',
+  JSON.stringify(P.hitModsOf(thief)) === mods({ pickpocketWornJewellery: 1 }), JSON.stringify(P.hitModsOf(thief)));
 yes('F the view carries the speed for the person\'s own game to swing at',
   C.forPanel(two, false, who).swingSpeed === 1 + 0.05 * 3 && C.forPanel(plain, false, who).swingSpeed === 1);
 C.writeState(who, tank, true);

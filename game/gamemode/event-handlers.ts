@@ -428,6 +428,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var legends = globalThis.__thornswoodLegends;
       if (legends && legends.onDeath) legends.onDeath(actorId);
     } catch (eLegend) { /* a clear must not block the rest of death */ }
+    // The last of a world event's group tells its word (#9581, world-events.ts).
+    try {
+      var events = globalThis.__thornswoodWorldEvents;
+      if (events && events.memberDied) events.memberDied(actorId, killerId);
+    } catch (eEvent) { log('a world event did not take the death of', Number(actorId).toString(16) + ':', eEvent); }
   }
   if (npcDeath && killerId) {
     try {
@@ -556,11 +561,18 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
+  // A world event that ends characters ends this one before where they wake is settled (event-for-good.ts).
+  const forGood = globalThis.__thornswoodEventForGood;
+  const crashed = globalThis.__thornswoodEventPrayer;
+  // A Lich killed by somebody is beaten, and alive again (lich.ts).
+  const lich = globalThis.__thornswoodLich;
+  if (lich) { lich.died(actorId, killerId); }
+  const rises = forGood ? forGood.died(actorId, crashed ? crashed.droppedAt(actorId) : undefined) : null;
   // The dead for good wake in the Soul Cairn (#7475) and the banished in their
   // realm (#9812), wherever they fell.
   const boundTo = globalThis.__thornswoodBoundTo;
   const bound = boundTo ? boundTo(pid) : null;
-  const arrival = bound ? bound.wake() : resolveArrival(site);
+  const arrival = rises || (bound ? bound.wake() : resolveArrival(site));
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -592,6 +604,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  // One a boss raises in its fight stands up at once, its body's loot kept (npc-fight-world.ts).
+  const fight = globalThis.__thornswoodNpcFight;
+  if (fight && fight.isRaising(actorId)) {
+    log('respawn', actorId, 'raised by its boss');
+    return;
+  }
   /*
     A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
     events block puts its slot on the dead list and takes it out of the world,
@@ -641,6 +659,8 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
   const sp = mp.get(actorId, 'spawnPoint');
   log('respawn', actorId, 'at', sp && sp.cellOrWorldDesc);
   if (!(Number(mp.get(actorId, 'profileId')) > 0)) {
+    // One that ran from its last fight was switched off with it.
+    if (fight) { fight.stood(actorId); }
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onStand) bodyLoot.onStand(actorId);

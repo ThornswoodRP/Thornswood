@@ -376,6 +376,8 @@ const WRITERS = {
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
   'property/finishTaking': [1, 'empties a chest in a city that fell (#10494), once what lay in it is on the register\'s lost book: it adds nothing (test-scenario-fallen-city.js)'],
+  'property/deathPack': [1, 'what a character dead for good carried (#10494): the stacks of their pack into the empty knapsack where they fell and out of the pack, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-dead-for-good.js)'],
+  'property/deathReturns': [1, 'the same the other way when an admin undoes the death: what is still in the knapsack into the pack and out of the knapsack, both or neither (test-scenario-dead-for-good.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
   'spoils/purse': [1, 'THE MINT: forty gold once per character'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
@@ -575,7 +577,7 @@ for (const at of Object.keys(WRITERS)) {
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
+      /var MOST_GOLD = topGold\(\)\.chest;/.test(code));
 }
 
 {
@@ -933,7 +935,8 @@ function goldDescriptors(text) {
       (sceneQuest.match(/\{item: GOLD_DESC, count: (?:row\.gold|reward)\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:reward\}/g) || []).length === 1 &&
       /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
-      /const changes=\[\{item:GOLD_DESC,count:row\.gold\}\];\s*if\(row\.claw\)changes\.push\(\{item:row\.claw,count:1\}\);[\s\S]+?return keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
+      /const pay=row\.gold\+\(row\.goldTo \? Math\.floor\(rand\(\)\*\(row\.goldTo-row\.gold\+1\)\) : 0\)\+\(brought \? row\.bonus\.gold : 0\);/.test(sceneQuest) &&
+      /const changes=\[\{item:GOLD_DESC,count:pay\}\]\.concat\(drawn\.map\([^\n]+\n\s*if\(row\.claw\)changes\.push\(\{item:row\.claw,count:1\}\);\s*if\(brought\)changes\.push\(\{item:row\.bonus\.item,count:-1\}\);[\s\S]+?return keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==reward/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&

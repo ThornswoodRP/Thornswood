@@ -308,7 +308,7 @@ if (HURT_SRC && DYING_SRC) {
       return set(id, key, value);
     };
     yes('S7 an ignored health write preserves the original down and never reports a recovery',
-      r.H.standUp(ME, 'a healing spell') === '' && r.downProp(ME).down === true &&
+      r.H.standUp(ME, 'a healing spell') === false && r.downProp(ME).down === true &&
       r.rec(ME).down?.until === down.until);
     const treatment = r.H.treat(HELPER, ME, 'bandage');
     yes('S7 failed stabilization keeps the bandage and countdown',
@@ -361,8 +361,8 @@ if (HURT_SRC && DYING_SRC) {
     r.hitToNothing(ME, 0);
     r.H.hit(ME, HELPER, { desc: 'heal-other' });
     yes('S3 a healing spell landing on them stands them up at a quarter', !r.rec(ME).down &&
-      r.actors[ME].health === 0.25 && r.downProp(ME).down === false &&
-      r.lines(ME).indexOf('You are back on your feet, still hurt.') !== -1);
+      r.actors[ME].health === 0.25 && r.downProp(ME).down === false);
+    yes('S3 and nobody is told what they can see (#10733)', !r.lines(ME).some(function (l) { return /back on your feet/.test(l); }));
   }
   {
     const r = rig();
@@ -371,7 +371,7 @@ if (HURT_SRC && DYING_SRC) {
     yes('S4 a stew that heals is food, not a potion, and does not stand them up',
       r.H.swallowed(ME, STEW) === '' && !!r.rec(ME).down);
     const line = r.H.swallowed(ME, POTION);
-    yes('S4 a healing potion stands them up at a quarter', line === 'You are back on your feet, still hurt.' &&
+    yes('S4 a healing potion stands them up at a quarter, and says nothing', line === '' &&
       !r.rec(ME).down && r.actors[ME].health === 0.25);
     yes('S4 a healing potion when nobody is down says nothing here', r.H.swallowed(ME, POTION) === '');
   }
@@ -388,7 +388,7 @@ if (HURT_SRC && DYING_SRC) {
     r.H.brewed(ME, BREW, [RESTORE]);
     const line = r.H.swallowed(ME, BREW);
     yes('S6 a healing potion brewed at a lab stands them up at a quarter',
-      line === 'You are back on your feet, still hurt.' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
+      line === '' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
       r.downProp(ME).down === false);
     r.hitToNothing(ME, 0);
     r.H.brewed(ME, BREW, [0x3eb16]);

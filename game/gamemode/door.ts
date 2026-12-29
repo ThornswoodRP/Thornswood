@@ -195,11 +195,12 @@
       // The factions each profile's account is in, by its member, Officer or
       // Leader role (#8110): faction name -> profiles. For the tier 5
       // dungeons only a faction may fight for, and the base its winner keeps.
-      var factionIds = {};
+      var factionIds = {}, factionNames = [];
       var fp = doc.factionProfiles;
       if (fp && typeof fp === 'object' && !Array.isArray(fp)) {
         for (var fn in fp) {
           if (!Object.prototype.hasOwnProperty.call(fp, fn) || !/^[^\n]{1,96}$/.test(fn) || !Array.isArray(fp[fn])) continue;
+          factionNames.push(fn);
           for (var fq = 0; fq < fp[fn].length; fq++) {
             var fid = Number(fp[fn][fq]);
             if (!fid) continue;
@@ -286,7 +287,7 @@
         }
       }
       var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
-      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, factionNames: factionNames.sort(), companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -426,6 +427,11 @@
     var n = Number(profileId);
     if (!passProved(n) || !l || !l.factionIds || !l.factionIds[n]) return [];
     return l.factionIds[n].slice();
+  };
+  /* The name of every faction the site read, for staff to pick from (#10494). */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFactionNames = function () {
+    var l = load();
+    return l && l.factionNames ? l.factionNames.slice() : [];
   };
 
   /*
@@ -1122,9 +1128,14 @@
             }, null, 2));
             readAt = 0;                       // make the next tick re-read it
             listAt = Date.now();
-            note('list refreshed from the site, ' + doc.profiles.length + ' profiles, ' +
-                 (Array.isArray(doc.devProfiles) ? doc.devProfiles.length : 0) + ' dev, ' +
-                 (Array.isArray(doc.adminProfiles) ? doc.adminProfiles.length : 0) + ' admin');
+            // Said when the numbers are not what they were (#10742), not every
+            // five minutes. A refresh that fails says so where it fails.
+            var size = function (list) { return Array.isArray(list) ? list.length : 0; };
+            var counts = [size(doc.profiles), size(doc.devProfiles), size(doc.adminProfiles)].join('/');
+            if (counts !== [size(had.profiles), size(had.devProfiles), size(had.adminProfiles)].join('/')) {
+              note('list refreshed from the site, ' + size(doc.profiles) + ' profiles, ' +
+                   size(doc.devProfiles) + ' dev, ' + size(doc.adminProfiles) + ' admin');
+            }
             /*
               The roles may have changed, so whoever keeps which character
               holds an office (the property block, #2551) reads them now: a

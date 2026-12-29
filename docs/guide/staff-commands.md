@@ -341,8 +341,8 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unban <person>` | Lifts the ban on this character |
 | `/banaccount <person> <how long> <why>` | Bans the whole Discord account: every character on it, and any new one |
 | `/unbanaccount <person>` | Lifts the ban on the account |
-| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
-| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told. What it carried stays where it fell, and its home, storage and farm are free for anybody at once |
+| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from, with what is still in its knapsack and every claim nobody else has made since; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
 | `/banish <person> <realm> <how long> <why>` | Holds this character in the Misty Grove or Pelagius' Mind, on the real clock and with `/ban`'s lengths: `/banish Aela misty grove 3d spamming the market`. Dying and `/stuck` leave them there, the way out does not open for them, and nobody can move them out. Their other characters can still play. When it ends they go back to where they were taken from. The reason goes on their record |
 | `/unbanish <person>` | Ends it now; somebody who has left is taken back when that character next joins |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
@@ -360,6 +360,7 @@ Staff. For a Gamemaster's scene, or an agreed loss the person said yes to out of
 | `/hurt <person>` | What they have now |
 | `/hurt <person> cut`, `bite`, `break arm`, `break leg` | A wound |
 | `/hurt <person> chill`, `food`, `fouled`, `fever`, `bitesick` | A disease, caught now with no roll |
+| `/hurt <person> plague` | The plague at its first stage, while a world event spreads one |
 | `/hurt <person> agreed hand`, `eye`, `scar <what people are told>` | An agreed loss |
 | `/hurt <person> unagree hand`, `eye`, `scar` | Takes back an agreed loss written down by mistake |
 | `/hurt <person> clear` | Every wound and disease, but not an agreed loss |

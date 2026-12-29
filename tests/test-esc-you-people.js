@@ -8,7 +8,8 @@
   menu (Patrick's UI redesign, December 2026).
 
     A  the purse's history (game/gamemode/purse.ts): every change of gold is a
-       row, read off the pack and never told, so the rows add up to the purse;
+       row, read off the pack (one told after it moved says how much), so
+       the rows add up to the purse;
     B  the distance walked: what counts as a step on foot;
     C  each page, drawn by the real files over one whole character, shows what
        the server sent, and each button sends the line the server answers.
@@ -43,19 +44,19 @@ function yes(what, ok, saw) {
   purse.about(1, 'fare', 'The carriage'); gold -= 20;
   let r = rows();
   yes('A  a payment said beforehand is a row with its words, who with and the gold after', r.length === 1 && r[0].what === 'Fare' && r[0].with === 'The carriage' && r[0].gold === -20 && r[0].after === 80, JSON.stringify(r));
-  gold += 45; purse.done(1, 'Trade', 'Selene');
+  gold += 45; purse.done(1, 'Trade', 'Selene', 45);
   r = rows();
   yes('A  one said after it is made is a row too, the newest first', r.length === 2 && r[0].what === 'Trade' && r[0].gold === 45 && r[0].after === 125, JSON.stringify(r));
   purse.about(1, 'Trade', 'Ulf');
   yes('A  a payment that was refused leaves no row', rows().length === 2);
   gold += 5; r = rows();
   yes('A  and its words are not put on the next change, which nobody named', r[0].what === 'Other' && r[0].gold === 5 && !r[0].with, JSON.stringify(r[0]));
-  for (let i = 0; i < 40; i++) { gold++; purse.done(1, 'Wages', 'The Bee'); }
+  for (let i = 0; i < 40; i++) { gold++; purse.done(1, 'Wages', 'The Bee', 1); }
   r = rows();
   yes('A  the last thirty are kept, and they add up', r.length === 30 && r.every((x, i) => i === 29 || x.after - x.gold === r[i + 1].after) && r[0].after === gold);
   writes = false; gold -= 3;
   let threw = false;
-  try { purse.done(1, 'Fare', ''); } catch (e) { threw = true; }
+  try { purse.done(1, 'Fare', '', -3); } catch (e) { threw = true; }
   yes('A  a history that cannot be written says so and never stops the gold', !threw && /could not write down/.test(said.join()));
 }
 

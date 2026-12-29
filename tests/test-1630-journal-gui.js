@@ -278,13 +278,10 @@ function parse(html) {
   };
   new Function('window', 'document', journalSrc)(win, doc);
   const J = win.thornswoodJournal;
-  const root = doc.body.children[0];
   yes('E0: the journal runs', !!J);
-  J.attachEsc(doc.body);
   J.setData({ journals: [{ id: 'b1', title: 'Road', pages: [{ id: 'p1', title: 'Day', text: '' }] }],
               shared: [], friends: [{ name: 'Sera', p: 7 }], group: { show: true, canBusiness: true, books: [{ id: 'g1', name: 'The Bee', kind: 'business' }] } });
-  const side = root.querySelector('#ts-journal-side');
-  yes('E18: a group is not here, its pages are its own', !/The Bee|New business/.test(root.innerHTML + side.innerHTML));
+  yes('E18: it draws nothing of its own, and holds who a journal can be shared with', doc.body.children.length === 0 && J.friends()[0].name === 'Sera');
 }
 {
   // The journal half, every verb the server's journalCommand answers and the page sends, on the real page.

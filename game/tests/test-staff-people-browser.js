@@ -119,7 +119,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Lost'); answer(); answer(); yes('what a fallen city took, whose it was and what was in it (#10494)', !!row('Lod\u2019s House') && text().indexOf('Oathkeeper') >= 0 && !button('Unclaim'));
   press('The Things'); yes('giving the things back asks for a second press', lastAsk().do !== 'givelost'); press('Press Again: All of It Goes to Their Pack'); yes('and then goes', same(lastAsk(), {do: 'givelost', id: '4'}));
   press('The Place'); press('Press Again: It Is Theirs Again'); yes('so does the place', same(lastAsk(), {do: 'returnlost', id: '4'}));
-  row('Pale farm').click(); answer(); yes('a farm has nothing to give back', !button('The Things') && !button('The Place'));
+  row('Pale farm').click(); answer(); yes('a farm has its place to give back and no things', !button('The Things') && !!button('The Place'));
+  row('What they carried').click(); answer(); yes('what the dead carried lies where they fell, and is not staff\'s to give', text().indexOf('It lies where they fell') >= 0 && !button('The Things') && !button('The Place'));
 
   // -- Doors and rent
   go('staff-rents');
@@ -171,7 +172,41 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   choose('How far back', '365'); yes('a year back', lastAsk('open').pick.days === 365); answer();
   type('Character number', '1993'); press('Read'); yes('by number', lastAsk('open').pick.pid === 1993);
   go('staff-trade-log'); yes('the trade log', row('2 Paralysis Draught').textContent.indexOf('for 240 gold') >= 0 && row('Honeyside chest').textContent.indexOf('Flagged') >= 0);
-  press('Company Sales'); yes('one kind', lastAsk('open').pick.kind === 'sale'); answer();
+  // The previous rows must leave before any reply, and a delayed error must obey the same filters (#10786).
+  var firstTradePick = lastAsk('open').pick;
+  press('Company Sales'); yes('one kind', lastAsk('open').pick.kind === 'sale');
+  var salePick = lastAsk('open').pick;
+  yes('changing kind immediately clears the table but keeps the controls', !row('Honeyside chest') && !!field('Gold') && !!field('Name, item or number'));
+  menu.setStaffPeople({at: ++at, page: 'trades', pick: firstTradePick, data: {flag: 1000, error: 'late error'}});
+  yes('a prior search cannot show an error', text().indexOf('late error') < 0);
+  answer();
+  var uses = asked().length;
+  type('Name, item or number', 'Corvus');
+  yes('editing a name hides the rows without a search on each letter', !row('Honeyside chest') && asked().length === uses);
+  answer();
+  yes('a background refresh does not restore rows while typing', !row('Honeyside chest') && field('Name, item or number').value === 'Corvus');
+  choose('Name, item or number', 'Corvus');
+  yes('committing the name starts its own search', lastAsk('open').pick.q === 'Corvus' && !row('Honeyside chest'));
+  menu.setStaffPeople({at: ++at, page: 'trades', pick: lastAsk('open').pick, data: {flag: 1000, rows: [], error: 'current error'}});
+  yes('an error on the current search is shown', text().indexOf('current error') >= 0);
+  type('Name, item or number', ''); choose('Name, item or number', '');
+  yes('a new search clears the error before a response', text().indexOf('current error') < 0);
+  var latest = lastAsk('open').pick;
+  menu.setStaffPeople({at: ++at, page: 'trades', pick: salePick, data: F.trades()});
+  yes('returning to previous filters never accepts their old response', !row('Honeyside chest'));
+  var oldAt = ++at;
+  menu.setStaffPeople({at: ++at, page: 'trades', pick: {search: latest.search, kind: 'sale', q: ''}, data: F.trades()});
+  menu.setStaffPeople({at: oldAt, page: 'trades', pick: latest, data: {flag: 1000, rows: null}});
+  yes('an older loading message cannot hide a completed search', !!row('Honeyside chest'));
+  go('staff-contracts');
+  menu.openTab('staff-trade-log');
+  menu.setStaffPeople({at: ++at, page: 'trades', pick: latest, data: F.trades()});
+  yes('reopening the same page starts a fresh search', !row('Honeyside chest'));
+  answer();
+  var net = window.thornswoodNet;
+  window.thornswoodNet = null; choose('How far back', '7'); window.thornswoodNet = net;
+  yes('a send failure clears old rows and shows why', !row('Honeyside chest') && text().indexOf('not connected') >= 0);
+  choose('How far back', '1'); answer();
   type('Gold', '5000'); press('Save'); yes('the flag is set', same(lastAsk(), {do: 'flag', n: 5000}));
 
   // -- Notice boards
@@ -180,7 +215,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Take It Down'); because('old'); yes('a post comes down with a reason', same(lastAsk(), {do: 'takedown', hold: 'whiterun', n: 2, why: 'old'}));
   type('Title', 'The gate'); type('What the notice says', 'It is shut.'); choose('Where it goes up', 'all'); press('Put It Up');
   yes('and one goes up on every board', same(lastAsk(), {do: 'post', hold: 'all', from: 'The Court of Whiterun', title: 'The gate', text: 'It is shut.'}));
-  press('Move Here', 1); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'c', bubbles: true, cancelable: true})); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); because('it blocked the door'); yes('a board is turned and moved', sent('/board move riften 5 it blocked the door'));
+  press('TP to It', 1); yes('TP to it goes to the board of that row', same(lastAsk(), {do: 'go', kind: 'board', id: 'riften', name: 'the board in Riften'}));
+  yes('no board is moved from here', !button('Move Here'));
 
   // -- Themes and loot
   go('staff-loot'); answer();

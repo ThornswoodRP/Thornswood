@@ -1957,7 +1957,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // Â§5.5.3: the reply carries identical application bytes.
+            // §5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
@@ -3401,13 +3401,42 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll', 'needs'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
           if (to && Number(p.profileId) !== to) continue;
           p.ws.send(out);
         }
+      }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+
+  /*
+    Somebody of a world event speaks (#10494): { actor, name, lines, to }.
+    Patrick, 28 Dec 2026: their talk goes in the text chat and above their
+    head, the way people's does. The gamemode says who is near enough to hear.
+    From 0, as only this service sends, and with an actor, which tells the page
+    it is somebody's line and not a notice. The first line carries what stands
+    above the head (headlines.pieces).
+  */
+  if (req.method === 'POST' && route === '/speak') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 20000, (doc) => {
+      const actor = Number(doc.actor) || 0;
+      const name = headlines.plainLine(doc.name);
+      const lines = (Array.isArray(doc.lines) ? doc.lines : []).map(headlines.plainLine).filter(Boolean);
+      const to = new Set((Array.isArray(doc.to) ? doc.to : []).map(Number));
+      if (!actor || !name || !lines.length) { res.writeHead(400).end('need actor, name and lines'); return; }
+      const at = Date.now();
+      const heads = headlines.pieces(lines);
+      for (const [, p] of peers) {
+        if (!to.has(Number(p.profileId))) continue;
+        lines.forEach((text, n) => p.ws.send({
+          t: 'chat', from: 0, profileId: 0, actor: actor, name: name, text: text, ...(n ? {} : { heads: heads }), at: at
+        }));
       }
       res.writeHead(204).end();
     });

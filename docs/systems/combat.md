@@ -59,6 +59,7 @@ one.
 | --- | --- |
 | A bash that isn't blocked | Always |
 | A power attack that isn't blocked | One time in three. With Iron Fist, every power punch |
+| A hit from a fire, frost or shock spell | One time in five, if whoever cast it has Overload |
 | A bear's blow, a troll's heavy swing | Always |
 | A giant or a mammoth | Throws you down for about two seconds |
 
