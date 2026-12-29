@@ -89,6 +89,8 @@ function person(id, cell) {
 function needsRig() {
   const g = { __thornswoodChargen: { inCreation: function (id) { return !!creating[id]; } } };
   const fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

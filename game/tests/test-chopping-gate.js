@@ -407,8 +407,8 @@ console.log('');
 {
   const front = fs.readFileSync(path.join(REPO_DIR, 'game/plugins/thornswood-front.js'), 'utf8');
   const start = front.indexOf('  let hasWoodChopImpact = false;');
-  const end = front.indexOf('    WHAT THE GAME SAYS IS IN EACH HAND', start);
-  const watch = front.slice(start, front.lastIndexOf('  /*', end));
+  const end = front.indexOf('  // Lockpicking combat guard (#8548).', start);
+  const watch = front.slice(start, end);
   function replay(native) {
     const commands = [];
     let impact, send;
@@ -424,10 +424,7 @@ console.log('');
   }
   yes('G8 the axe watcher is in the client', start >= 0 && end > start);
   const local = replay(true);
-  local.send('IdleWoodChopStart');
-  local.send('WoodChoppingSwing');
-  local.send('SoundPlay.NPCHumanWoodChop');
-  yes('G8 requests for animation do not count when the native source is present', local.commands.length === 0);
+  yes('G8 a client with the native event watches no animation', local.commands.length === 0 && !local.send);
   local.impact();
   local.impact();
   yes('G8 two native axe impacts each report one swing', local.commands.join(' ') === '/chopped /chopped');

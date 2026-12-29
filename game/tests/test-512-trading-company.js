@@ -291,18 +291,20 @@ ok('a staff member proposes on the card; nothing changes until a confirm; a rest
   const notices = { whiterun: [tc.stampHaul({ haul: true, pay: 50 }, terms), { haul: true, pay: 9 },
                                Object.assign(tc.stampHaul({ haul: true, pay: 80 }, terms), { paid: 72 })] };
   const s1 = server(d, { notices });
-  const m = s1.line(7, '/companyterms propose freightPerLoad=5 haulFee=40');
-  assert.match(m, /You propose new terms/);
-  assert.match(m, /1 open haul keeps the terms it was posted under/, 'only the open, stamped haul');
+  s1.line(7, '/companyterms propose freightPerLoad=5 haulFee=40');
+  deq(s1.said, [], 'the page shows it, so the chat says nothing');
   assert.equal(s1.c.haulFee(), 30, 'proposing changed nothing');
   deq(s1.records[0].slice(0, 5), ['companypropose', 7, 'Staffer', 0, 'the company\'s terms']);
   const p = s1.c.pending();
+  assert.equal(p.openHaulsKeepTerms, 1, 'only the open, stamped haul keeps the terms it was posted under');
   deq(p.changes, [{ term: 'haulFee', from: 30, to: 40 }, { term: 'freightPerLoad', from: 0, to: 5 }]);
   const s2 = server(d);
   deq(s2.c.pending().changes, p.changes, 'the proposal survives a restart');
   assert.match(s2.line(7, '/companyterms confirm ' + (p.at + 1)), /not the proposal waiting now/);
   assert.equal(s2.c.haulFee(), 30, 'a stale confirm changed nothing');
-  assert.match(s2.line(7, '/companyterms confirm ' + p.at), /terms change/);
+  const before = s2.said.length;
+  s2.line(7, '/companyterms confirm ' + p.at);
+  assert.equal(s2.said.length, before, 'nor does a confirm');
   assert.equal(s2.c.haulFee(), 40);
   assert.equal(s2.c.freightFor(), 5, 'the freight, set by staff');
   assert.equal(s2.c.pending(), null);
@@ -345,7 +347,7 @@ ok('every line is checked for staff again on the server, with the staff block\'s
   const at = s.c.pending().at;
   assert.match(s.line(8, '/companyterms confirm ' + at), /staff's/);
   assert.equal(s.c.haulFee(), 30, 'not staff, no confirm');
-  assert.match(s.line(7, '/companyterms drop ' + at), /drop the proposal/);
+  s.line(7, '/companyterms drop ' + at);
   assert.equal(s.c.pending(), null);
   assert.equal(s.c.haulFee(), 30);
   assert.equal(s.records[s.records.length - 1][0], 'companydrop');

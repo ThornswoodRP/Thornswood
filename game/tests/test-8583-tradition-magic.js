@@ -246,7 +246,7 @@ yes('C and by its tome: refused, so the tome is kept (' + readLine(OUT) + ')',
     outRead === false && /only its members learn it/.test(readLine(OUT)) && book(OUT).indexOf('Conjure Gloom Wraith') === -1);
 const got = pick(IN, 'spell Conjure Gloom Wraith');
 yes('C a member learns it on K for a point (' + got + ')',
-    /You learn Conjure Gloom Wraith\./.test(got) && book(IN).indexOf('Conjure Gloom Wraith') !== -1 && points(IN) === 2);
+    got === '' && book(IN).indexOf('Conjure Gloom Wraith') !== -1 && points(IN) === 2);
 yes('C and the engine is handed the spell the tome teaches', (learned[actorDesc(IN)] || []).indexOf(CHURL) !== -1);
 factions[201] = ['Daedric Cults Leader'];
 const inRead = read(OUT, T.daedric.tomes['Conjure Gloom Wraith']);

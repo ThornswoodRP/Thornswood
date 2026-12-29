@@ -78,19 +78,13 @@ function creditWork(actorId, key, n) {
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
     /*
-      AND IT SAYS SO WHEN THE WORK ACTUALLY TELLS. worked() costs rest per
-      swing now rather than nudging a rate, so it can cross a band, and a
-      band crossing is the one thing worth interrupting somebody for. Every
+      worked() costs rest per swing rather than nudging a rate, so it can
+      cross a band, and it says so itself when it does. Every
       swing before that says nothing, which is the same rule the seam and
       the chopping block already follow.
     */
-    let tiredLine;
-    try { tiredLine = needs.worked(actorId, key); }
+    try { needs.worked(actorId, key); }
     catch (e) { throw workStepThrew('the tiredness of', actorId, key, e); }
-    if (tiredLine) {
-      notify(actorId, tiredLine);
-      say(actorId, tiredLine);
-    }
   }
 
   /*

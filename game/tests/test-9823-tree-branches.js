@@ -140,6 +140,8 @@ yes('D a full skill whose perk is not in the game yet is not counted held',
 const step = [].concat(...P.treeBranches(s2)[3].groups.map(gr => gr.skills)).find(k => k.key === 'sneak');
 yes('D the tree says the perk is not in the game yet', step.points === 5 &&
   step.perk.inGame === false && step.perk.held === false && step.open === false);
+yes('D all five Magic perks are in the game',
+  [].concat(...P.treeBranches(plain)[2].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
 yes('D all nine Combat perks are in the game',
   [].concat(...P.treeBranches(plain)[1].groups.map(gr => gr.skills)).every(k => k.perk.inGame));
 
@@ -173,6 +175,11 @@ yes('F Riposte, Shield Wall and Juggernaut each write their names',
   JSON.stringify(P.hitModsOf(tank)));
 let fighter = withPoints(plain, 20);
 for (const k of ['twohanded', 'archery', 'lightarmour', 'unarmed']) for (let i = 0; i < 5; i++) fighter = P.spendPoint(fighter, k).state;
+let flesh = P.pickProfession(P.fresh(), 'mage', ['alteration', 'conjuration']).state;
+flesh = withPoints(flesh, 10);
+for (let i = 0; i < 5; i++) flesh = P.spendPoint(flesh, 'alteration').state;
+yes('F Stoneskin is 20 more on an armour spell',
+  JSON.stringify(P.hitModsOf(flesh)) === mods({ armourSpellAdd: 20 }), JSON.stringify(P.hitModsOf(flesh)));
 yes('F Cleave is a quarter turn to either side, Deadeye a quarter more, and Fleet Foot and Iron Fist nothing here',
   JSON.stringify(P.hitModsOf(fighter)) === mods({ powerSweepAngle: 90, fullDrawMult: 1.25 }), JSON.stringify(P.hitModsOf(fighter)));
 let two = withPoints(dual.state, 10), ride = rider;

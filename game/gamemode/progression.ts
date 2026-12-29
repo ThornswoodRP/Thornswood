@@ -135,11 +135,11 @@
       unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
       mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
-      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
-      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
-      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+      destruction: { name: 'Destruction',  perk: 'overload',  school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
@@ -513,16 +513,11 @@
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
 
-      Nothing here counts a spell being cast. The engine does raise one,
-      onPapyrusEvent:OnSpellCast (the list over mp.onTakeItem says what it
-      carries), but no handler in this file listens to it, there is no
-      magic-effect event, and the only magic the server performs itself is
-      Actor.AddSpell. So casting is not counted, and until now nothing else
-      counted either:
-      a mage held two novice spells for good, because a spell costs a point,
-      a point comes with a rank, and a rank came from work a mage had no way
-      to do. That circle is the defect. Two things the server does see break
-      it, and both go through creditWork, so every ceiling still holds.
+      A spell cast at nothing is never work (Patrick, 27 Dec 2026, #10541). A
+      spell costs a point, a point comes with a rank, and a rank comes from
+      work, so a mage climbs on what the server sees them learn, and on what
+      they do with it for somebody else. All of it goes through creditWork,
+      so every ceiling still holds.
 
         perSpell  a spell learned is this much work in its own school.
         perRank   a rank gained anywhere else, a class at the quarry or the
@@ -530,12 +525,27 @@
                   holds, so hours at the seam and hours at the desk are the
                   same hours. One step only: the work a raise feeds out never
                   feeds again, so nothing can run away.
+        perTaught a spell taught to somebody is this much work in its school,
+                  for the mage who taught it (#10541).
+        perHealed health given back to somebody who is hurt, once in
+                  healedHours for each person (#10541).
+        perClear  a dungeon tier brought down, in each school the mage cast
+                  in there (#10541).
+        perLesson a semester somebody took by staying to the end of a lesson,
+                  for the master who held it (#10543).
 
       classes.md does not set any of these, and it does not mention the
       College or a semester at all; LIMITS.collegeSemester came from
       somewhere else and is about spell points, not rank.
     */
-    study: { perSpell: 5, perRank: 10 },
+    study: { perSpell: 5, perRank: 10, perTaught: 5, perHealed: 2, healedHours: 24, perClear: 3, perLesson: 5 },
+
+    /*
+      A LESSON IN A HALL OF THE COLLEGE (#10543, Patrick, 27 Dec 2026): how
+      many minutes somebody stays to have their semester from it, and how many
+      spell points more than a study desk it gives.
+    */
+    lesson: { minutes: 15, extra: 1 },
 
     /*
       WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
@@ -739,6 +749,21 @@
     },
 
     /*
+      WHAT A SCHOOL'S RANK DOES TO ITS SPELLS (#10540). Patrick, 27 Dec 2026:
+      a rank makes that school's spells cheaper and never stronger. Percent
+      off the price of every spell of the school, by the rank held in it.
+
+      It lands on the cost half of schoolValues above, whose unit is a percent
+      off: the hidden perk every person holds multiplies a spell's cost by
+      1 - value / 100, which is why the game's own robes with 12 on
+      DestructionMod read 'Destruction spells cost 12% less'. The game works
+      its spell list out from the same value, so the price shown and the
+      magicka taken are one number. It adds up with Efficiency and with what
+      is worn, as those already add up with each other.
+    */
+    rankCheaper: { advanced: 10, expert: 20, master: 30 },
+
+    /*
       Which name out of perPoint is spread over the schools, which half of
       schoolValues it lands in, and WHICH WAY ROUND IT GOES. Nothing else in
       perPoint is touched: the other thirteen sub-skills name values every
@@ -822,6 +847,7 @@
         assassin           a sneak attack with a dagger deals triple, on top
                            of the game's own sneak attack: three times three
         juggernaut         all heavy pieces: 10% less damage taken
+        stoneskin          an armour spell adds 20 more
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
@@ -876,6 +902,7 @@
       deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
+      stoneskin:  { armourSpellAdd: 20 },
       shieldwall: { blockStopsShots: 1 },
       riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
       lightfingers: { pickpocketWornJewellery: 1 }
@@ -1205,6 +1232,12 @@
     return out;
   }
 
+  /** The percent a character's rank in a school takes off the price of its spells (#10540). */
+  function cheaperOf(state, school) {
+    var rank = schoolsOf(state).indexOf(school) === -1 ? null : rankOf(state, school);
+    return (rank && own(TUNING.rankCheaper, rank)) ? Number(TUNING.rankCheaper[rank]) || 0 : 0;
+  }
+
   /*
     What the tree adds up to, for the client to apply.
 
@@ -1285,6 +1318,14 @@
         var av = pair[which];
         out[av] = (own(out, av) ? out[av] : 0) + parts[i];
       }
+    }
+
+    // What the rank in each school takes off its spells' price (#10540).
+    for (var h = 0; h < held.length; h++) {
+      var off = cheaperOf(s, held[h]);
+      if (!off || !own(TUNING.schoolValues, held[h])) { continue; }
+      var costs = TUNING.schoolValues[held[h]].cost;
+      out[costs] = (own(out, costs) ? out[costs] : 0) + off;
     }
 
     for (var k in out) { if (own(out, k) && !out[k]) { delete out[k]; } }
@@ -1853,8 +1894,7 @@
   /*
     A RANK GAINED ANYWHERE IS HOURS A MAGE CAN COUNT.
 
-    The server sees no casting (see TUNING.study), so a mage's schools have
-    to climb on something else it does see. A rank gained in anything else
+    A mage's schools climb on what TUNING.study counts. A rank gained in anything else
     they hold, the class at the quarry or the other school, feeds every
     school they hold. One step only: what a raise feeds out never feeds
     again, so a chain of raises cannot run away from the thresholds.
@@ -2016,51 +2056,6 @@
     return s;
   }
 
-  /*
-    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
-    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
-    "Make sure they get the 5 points too"). Until 23 Dec a class, a
-    profession, a half and each school placed points of their own, recorded
-    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
-    (they came on 20 Dec, #9354). So, once for each character:
-
-      - every point s.placed names comes out of the tree; what was bought on
-        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
-        filled to 5 that had a placed point drops to 4 and its perk with it,
-        which the card said;
-      - a character who never had the 5 creation points gets them to spend.
-        One who has had them keeps what they did with them, and nobody gets
-        them twice.
-
-    settled marks it done, with what it did, so it never runs again. The
-    character block calls it when somebody arrives and tells them what
-    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
-  */
-  function settleStartingPoints(state, creating) {
-    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
-    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
-    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
-    Object.keys(placed).forEach(function (k) {
-      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
-      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
-      if (!out) return;
-      took += out;
-      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
-      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
-    });
-    delete s.placed;
-    // Somebody still making their character is given the 5 by the hall.
-    if (!creating && !s.creationPointsGranted) {
-      s.creationPointsGranted = true;
-      s.creationGrant = TUNING.treeCreationPoints;
-      s.creationLeft = s.creationGrant;
-      gave = s.creationGrant;
-      s.points = (Number(s.points) || 0) + gave;
-    }
-    s.settled = { took: took, gave: gave };
-    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
-  }
-
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -2219,9 +2214,17 @@
   }
 
   function pickSpell(state, name, holdsTome, member) {
-    var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    var shut = pickShut(state, spell, holdsTome, member);
+    if (shut) { return shut; }
+    var s = clone(state);
+    // Everybody in the world has a home; only somebody still being made has none.
+    return addToBook(s, spell, s.home ? 'a point' : 'start');
+  }
+  /** The refusal of a pick, or null when it stands. Reads the state and copies nothing, so a list of picks may ask it. */
+  function pickShut(state, spell, holdsTome, member) {
+    var s = state || fresh();
     // A tradition's spell is its members' (#8583): member is the list of
     // traditions whose faction book holds this character.
     if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
@@ -2267,8 +2270,35 @@
     if (spell.rank === 'master' && !holdsTome) {
       return no('a master spell needs its tome in the pack, master rank in that school, and a spell point');
     }
-    // Everybody in the world has a home; only somebody still being made has none.
-    return addToBook(s, spell, s.home ? 'a point' : 'start');
+    return null;
+  }
+
+  /*
+    ONE MAGE TEACHES ANOTHER A SPELL (#10541). The teacher knows it and holds
+    its school; the learner is a mage and passes every gate pickSpell asks,
+    the point it costs among them, so a lesson is never a way round one. A
+    Master spell still wants its tome, and somebody a Master mage took on
+    still learns from tomes, so neither is taught this way. pickSpell writes
+    the learner; the teacher's work is the caller's to count.
+  */
+  function teachSpell(teacher, learner, name, member) {
+    var spell = spellAt(name);
+    if (!spell) { return no('no such spell'); }
+    if (!teacher || teacher.prof !== 'mage' || !knowsSpell(teacher, spell.name)) { return no('you do not know ' + spell.name); }
+    if (schoolsOf(teacher).indexOf(spell.school) === -1) { return no(spell.school + ' is not one of your schools'); }
+    var r = pickSpell(learner, spell.name, false, member);
+    if (!r.ok) { return r; }
+    r.state.spellFrom[spell.name] = 'a mage';
+    r.spell = spell;
+    return r;
+  }
+  /** The names of the spells the teacher could teach this person now, in the teacher's own order. */
+  function teachable(teacher, learner, member) {
+    if (!teacher || !learner || teacher.prof !== 'mage' || learner.prof !== 'mage' || spellPoints(learner) <= 0) { return []; }
+    return ((teacher.spells && teacher.spells.known) || []).filter(function (name) {
+      var spell = spellAt(name);
+      return !!spell && schoolsOf(teacher).indexOf(spell.school) !== -1 && !pickShut(learner, spell, false, member);
+    });
   }
 
   /**
@@ -2492,6 +2522,11 @@
     return last ? last + LIMITS.semesterHours * 3600000 : 0;
   }
 
+  /** The spell points a study desk hands this character for a semester. */
+  function semesterGain(state) {
+    return state.prof === 'mage' ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+  }
+
   function hoursAndMinutes(ms) {
     var m = Math.max(1, Math.ceil((Number(ms) || 0) / 60000));
     var h = Math.floor(m / 60);
@@ -2502,7 +2537,7 @@
     return parts.join(' and ');
   }
 
-  function study(state, now, giver) {
+  function study(state, now, giver, extra) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
@@ -2518,7 +2553,8 @@
       return r;
     }
     if (!s.spells) { s.spells = { points: 0, known: [] }; }
-    var gain = mage ? LIMITS.collegeSemester : LIMITS.outsiderSemester;
+    // A lesson gives more than a desk (#10543).
+    var gain = semesterGain(s) + (Number(extra) || 0);
     s.spells.points = (Number(s.spells.points) || 0) + gain;
     s.studied = t;
     var out = yes(s);
@@ -2791,22 +2827,22 @@
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
-    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
+    nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies, cheaperOf: cheaperOf,
     has: own,
-    pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
+    pickSpell: pickSpell, teachSpell: teachSpell, teachable: teachable, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
     TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
     traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
-    study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
+    study: study, bookClean: bookClean, semesterOpens: semesterOpens, semesterGain: semesterGain, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,
     STAFF_HALF: STAFF_HALF, isEnchanter: isEnchanter, staffTaught: staffTaught,
     staffKnown: staffKnown, knowsStaff: knowsStaff, staffPoints: staffPoints,

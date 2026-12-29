@@ -121,7 +121,18 @@ def pr_texts(gh, repo, number):
     if pr is None:
         raise RuntimeError('there is no pull request %s#%d' % (repo, number))
     texts = [('its title', str(pr.get('title') or '')), ('its body', str(pr.get('body') or ''))]
-    commits = _gh(gh, 'repos/%s/pulls/%d/commits?per_page=100' % (repo, number)) or []
+    # GitHub answers 100 commits a page, so a pull request with more (a long
+    # one that took main in often) is read page by page; and when the pages
+    # hold fewer than the pull request says it has (GitHub lists 250 at
+    # most), not every text was read, so it is not called clean.
+    commits = []
+    for page in range(1, 4):
+        got = _gh(gh, 'repos/%s/pulls/%d/commits?per_page=100&page=%d' % (repo, number, page)) or []
+        commits.extend(got)
+        if len(got) < 100:
+            break
+    if len(commits) < int(pr.get('commits') or 0):
+        raise RuntimeError('only %d of the %d commits of %s#%d could be read' % (len(commits), int(pr.get('commits')), repo, number))
     for c in commits:
         texts.append(('commit %s' % str(c.get('sha') or '')[:7],
                       str((c.get('commit') or {}).get('message') or '')))

@@ -51,8 +51,8 @@ pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install>
 It writes `temp\real-client\<run>\`: `summary.md`, `run.log`, the plugin's
 `results.jsonl`, the launcher's log for the run, a `.png` for each
 screenshot, and under `game\` the game's own logs that the run's game wrote
-(`skyrim-platform.log` with the plugins' Trace lines, and the Thornswood
-logs beside it), which the next game start writes over. `-Root` must name a
+(`skyrim-platform.log` with the engine's Trace lines, and the plugins' own
+`thornswood-*.log`), which the next game start writes over. `-Root` must name a
 Dev install of its own, outside Main's folder and outside the launcher's
 shared home, `%LOCALAPPDATA%\Thornswood`. It holds its own `Launcher` (with
 `install-root.txt` in it pointing back to that folder), `Game`, `Profile` and
@@ -188,7 +188,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"wait","for":"cell","name":"Bannered Mare"}` | the character is in a cell whose name holds that; with `"in": false`, in one whose name does not. With `"skip"` it passes over the trip to a place the character is in already. |
 | `{"do":"wait","for":"shut","menus":["InventoryMenu"]}` | none of those menus is open. |
 | `{"do":"wait","for":"crosshair","what":"bed"}` | a bed is under the crosshair, so the game shows its prompt. |
-| `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: the second spell of mining needs a seam the first did not empty. |
+| `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: a second crop or seam the first did not empty. |
 | `{"do":"face","what":"forge"}` | as a face step, before the nearest furniture in the cell whose name holds "forge". |
 | `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |

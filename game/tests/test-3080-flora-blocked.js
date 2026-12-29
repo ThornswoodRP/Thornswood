@@ -200,7 +200,7 @@ if (parts.wrap && parts.showPicked && parts.packCounts && parts.packGrew && part
 
 yes('the last picked plant is cleared in the per-session hook',
     /mp\.get\(actorId, PICKED_PROPERTY\)[\s\S]{0,120}mp\.set\(actorId, PICKED_PROPERTY, \{ ref: '', at: 0 \}\)/.test(src) &&
-    src.indexOf("PICKED_PROPERTY, { ref: '', at: 0 }") < src.indexOf('Their own profession, said back to them'));
+    src.indexOf("PICKED_PROPERTY, { ref: '', at: 0 }") < src.indexOf('A new session looks at a pair of cuffs they wear afresh'));
 
 // ---- the fork blocks the press ------------------------------------------
 

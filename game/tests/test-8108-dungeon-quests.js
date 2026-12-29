@@ -59,7 +59,8 @@ function jobsOf(src) {
   return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
 }
 const ALL = jobsOf(SOURCE);
-const JOBS = ALL.filter(j => !j.claw);
+const JOBS = ALL.filter(j => !j.claw && j.delve.place === 'Bleak Falls Barrow');
+const WATCH = ALL.filter(j => j.delve.place === 'White River Watch');
 const CLAWS = ALL.filter(j => !!j.claw);
 yes('the custom quests block holds the two barrow jobs, each a lesson with a delve',
   JOBS.length === 2 && JOBS.every(j => j.kind === 'lesson' && j.delve && j.delve.place === 'Bleak Falls Barrow'));
@@ -86,6 +87,17 @@ function box(jobs) {
   };
   new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
   return { g, props, said, logs, open, finished, Q: g.__thornswoodDungeonQuests };
+}
+
+{
+  // #9578: the designer's rewards for White River Watch at tier 3.
+  const j = WATCH[0], place = TIERS.places.find(p => p.name === 'White River Watch');
+  yes('and the one White River Watch row: tier 3, 40 to 70 gold, a weapon, a piece of armor, and more for the ledger',
+    WATCH.length === 1 && j.delve.tier === 3 && j.gold === 40 && j.goldTo === 70 && j.draws.length === 2 &&
+    j.draws[0].every(r => /^(Steel|Orcish) /.test(r[1])) && j.bonus.gold > 0);
+  const w = box(WATCH), T = place.copies['3'].cells['151f9:Skyrim.esm'];
+  yes('it is bound to the tier 3 copy, and its end chest does the work', w.Q.bound(j.id) && (w.open[A + ':' + j.id] = true) &&
+    w.Q.endChest(A, T).join() === j.id && w.Q.done(A, j.id));
 }
 
 // ===================================================================== A
@@ -131,9 +143,10 @@ function box(jobs) {
   const LOOT = read('game/gamemode/dungeon-loot.ts');
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
-    at > 0 && /var boss = !!bronze \|\| BOSS_WORD\.test\(baseName\);\s+if \(boss && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
-  const spent = LOOT.indexOf('if (isEmpty(left)) {', at);
-  yes('B: before the chest says it is empty, so one somebody already emptied still counts', spent > 0 && at < spent);
+    at > 0 && /if \(boss && !chest\.standing && !chest\.event\) \{/.test(LOOT.slice(at - 400, at)) &&
+    /standing: boss && tier >= 2 && bossStanding\(cell\)/.test(LOOT));
+  const spent = LOOT.indexOf("if (chest.state === 'left')");
+  yes('B: before the chest says it is empty, so one somebody already emptied still counts', at > 0 && at < spent);
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',

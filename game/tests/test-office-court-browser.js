@@ -156,6 +156,32 @@ const expression = C.readText + ';(' + (function (sources) {
     if (named('Back')) press('Back');
   });
 
+  // ---- what an office lets them do is in the court (Patrick, 28 Dec)
+  function sections() { return all('.section-nav button').map(function (b) { return b.textContent; }).join(' | '); }
+  function inside() { return all('.panel > .nav button').map(function (b) { return b.textContent; }).join(' '); }
+  function hall(hold, name, cell) { return { hold: hold, where: name, canLock: true, people: [], cells: [{ id: cell, name: 'Cell 1', locked: true, by: 'Dagny', in: ['Vex'], metres: 3, canLock: true }] }; }
+  function at(hold, where, seat) { return { hold: hold, where: where, seat: seat }; }
+  var office = { jarls: [at('whiterun', 'Whiterun', 'Jarl')], stewardOf: [], courtOf: [], guardOf: [at('riften', 'Riften', 'Guard')], toHold: [], clash: [], steward: true, staff: false, pages: [], door: null, grant: [],
+    buildings: [{ id: 'a', name: 'Breezehome', hold: 'whiterun', by: null, rent: null, owing: [], free: true, kind: 'building' }],
+    boards: [{ hold: 'whiterun', where: 'whiterun', near: '', facing: 0, moved: 0, fees: [] }], stand: { near: '', facing: 0 },
+    jails: [hall('whiterun', 'Dragonsreach Dungeon', 'c1'), hall('riften', 'Riften Jail', 'c2')], courtBoxes: [{ hold: 'whiterun', where: 'Whiterun', rows: [], records: [], fares: [], rent: 0, gold: 0 }] };
+  var book1 = { key: 'book:c', kind: 'faction', name: 'Mages of the North', faction: 'College of Winterhold', read: true, people: [], look: {}, roles: [], priceList: [], submitted: [], notes: [], chat: [] };
+  var college = { key: 'college:winterhold', kind: 'college', name: 'The College', within: 'College of Winterhold', look: {}, people: [], schools: [], halls: [], lessons: [] };
+  menu.setOffice(office); view([court(), book1, college], { can: { business: true } });
+  menu.openTab('office-jail');
+  yes('each court and faction is one entry, with New Group last (' + sections() + ')', sections() === 'Whiterun Court | Mages of the North | Riften Court | New Group');
+  yes('the court has its own tabs and what the offices give, in one row (' + inside() + ')', inside() === 'Seats Guards Jails Door Coffer Taxes Drop Box Board Notice Board Events Chat');
+  yes('Jails is this court\'s jail alone, and no column says how long a cell has been locked (' + all('th').map(function (h) { return h.textContent; }).join() + ')', /Dragonsreach Dungeon/.test(words()) && !/Riften Jail/.test(words()) &&
+    all('th').map(function (h) { return h.textContent; }).join() === 'Cell,State,In it,Locked by,You are,');
+  menu.openTab('office-jail-riften');
+  yes('the jail of another hold is in that hold\'s court', /Riften Jail/.test(words()) && !/Dragonsreach Dungeon/.test(words()) && inside().indexOf('Seats') < 0);
+  press('Unlock'); yes('and its button names its own cell', last() === '/jailoffice unlock c2');
+  menu.openTab('group-college:winterhold-college');
+  yes('the College is a tab of its faction, whatever that calls itself (' + inside() + ')', inside() === 'People Prices Board Chat College' && all('.section-nav .on').map(function (b) { return b.textContent; }).join() === 'Mages of the North');
+  view([college]); menu.openTab('group-college:winterhold-college');
+  yes('and somebody of the College who is not in that faction sees it by the faction\'s name', all('.section-nav .on').map(function (b) { return b.textContent; }).join() === 'College of Winterhold');
+  menu.setOffice(null); view([court()]);
+
   // ---- staff
   var book = { key: 'book:a', kind: 'business', name: 'The Bee', ownerName: 'Ada', staff: true, read: true, people: [], look: {}, roles: [], priceList: [], submitted: [], notes: [] };
   view([court({ staff: true, role: '' }), book]);

@@ -52,6 +52,13 @@ function ledger() { return w.readPrivate('contracts.json') || { offers: [], sign
 
 yes('P1 the contracts block is running', !!w.box().__thornswoodContracts);
 
+// Ana and Bjorn are friends, so each knows the other's name; a stranger's
+// is Stranger on a contract too (#10653), which tests/test-4561-contracts.js
+// covers.
+say(ANA, '/friend ' + hex(BJORN));
+say(BJORN, '/yes');
+yes('P2 Ana and Bjorn are friends', !!(w.box().__thornswoodSocial && w.box().__thornswoodSocial.isFriend(ANA, 1202)));
+
 // ------------------------------------------------------- A. an offer --
 let answer = say(ANA, '/contract offer ' + hex(BJORN) + ' :: Ana guards Bjorn\'s cart to Riften.\\nBjorn pays her at the gate.');
 yes('A1 Ana signs it and gives it to Bjorn (' + answer + ')', /^You signed the contract and gave it to Bjorn\./.test(answer));

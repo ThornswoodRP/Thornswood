@@ -43,7 +43,22 @@
 
   function say(what) { return K.net('/staffpage ' + encodeURIComponent(JSON.stringify(what))); }
   function told(words, kind) { S.status = words || ''; S.statusKind = kind || ''; K.drawFoot(); }
-  function ask(page) { up = page; say({do: 'open', page: page, pick: pages[page].me.pick}); }
+  var tradeSearch = 0, lastTradePick = '';
+  function ask(page) {
+    var p = pages[page];
+    // The server echoes the pick. Returning to the same filters or reopening the log
+    // starts a new search, so a late answer to the first one cannot fill it (#10786).
+    if (page === 'trades' && (up !== page || lastTradePick !== JSON.stringify(p.me.pick))) {
+      p.me.pick = Object.assign({}, p.me.pick, {search: ++tradeSearch});
+      lastTradePick = JSON.stringify(p.me.pick);
+      if (p.got) p.got = {data: {flag: p.got.data.flag, rows: null}};
+    }
+    up = page;
+    if (!say({do: 'open', page: page, pick: p.me.pick}) && page === 'trades') {
+      p.got = {data: {flag: p.got ? p.got.data.flag : undefined, error: 'The server is not connected.'}};
+      K.refresh(true);
+    }
+  }
   function letGo() {
     if (!up) return;
     say({do: 'close'});
@@ -91,12 +106,17 @@
   function view(t) {
     var p = pages[t.page], d = p.got && p.got.data;
     if (!d) { K.show(K.none('Reading\u2026')); return; }
-    if (d.error) S.elBody.appendChild(K.el('div', 'said no', d.error));
+    if (d.error && t.page !== 'trades') S.elBody.appendChild(K.el('div', 'said no', d.error));
     p.draw(d, p.me);
   }
   function came(d) {
     var p = d && pages[d.page];
     if (!p || d.page !== up) return;
+    // The native property may put object fields in a different order.
+    var matches = d.page === 'trades' ? d.pick && ['search', 'q', 'kind', 'days', 'flagged'].every(function (key) {
+      return d.pick[key] === p.me.pick[key];
+    }) : JSON.stringify(d.pick) === JSON.stringify(p.me.pick);
+    if (d.page === 'trades' && (!matches || (p.got && d.at <= p.got.at))) return;
     if (d.said) {
       if (d.said.marker) {
         K.close('');
@@ -107,7 +127,7 @@
       if (d.said.ok) p.me.typed = {};
     }
     // An answer to what was picked before this is not what the page shows now.
-    if (JSON.stringify(d.pick) === JSON.stringify(p.me.pick) || d.data && d.data.error) { p.got = d; K.refresh(false); }
+    if (matches || d.data && d.data.error) { p.got = d; K.refresh(false); }
   }
   function mine(t) { return !!t && t.source === 'staff-people'; }
   function shown(t) { if (!mine(t)) return false; ask(t.page); return true; }

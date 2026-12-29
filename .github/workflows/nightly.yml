@@ -10,7 +10,8 @@
 #   GitHub    pull requests open more than two days and branches other than
 #             main, which are merged or closed (docs/guide/how-work-moves.md,
 #             "Dev first, notes, and open branches"); issues
-#             and comments of the last day not written plain (#3692)
+#             and comments of the last day not written plain (#3692);
+#             tests and one-time changes whose issue is closed (#10723)
 #
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives: a tag is a moving pointer.
@@ -319,6 +320,31 @@ jobs:
           # red until it is rewritten. tests\test-nightly-plain-issues.ps1
           # runs it against a stand-in GitHub.
           .\scripts\dev\Nightly-PlainIssues.ps1 -Run
+
+      - name: No test or one-time change outlives its issue
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUES_REPO: ${{ github.repository }}
+        run: |
+          # #10723: a test, a log line or a one-time change put in for a while
+          # is marked with its issue, and comes out once that is closed
+          # (docs/guide/rules.md, "Temporary tests and logs"). The engine
+          # fork's marks are read at the pin, fetched as the steps above do.
+          node scripts/dev/Check-Temporary.js --nightly
+          $code = $LASTEXITCODE
+          git -c core.longpaths=true submodule update --init --depth 1 engine/skymp
+          $fetched = ($LASTEXITCODE -eq 0)
+          if ($fetched) {
+            node scripts/dev/Check-Temporary.js --nightly --tree engine/skymp
+            if ($LASTEXITCODE -ne 0) { $code = 1 }
+          } else {
+            Write-Host '::error file=.gitmodules::engine/skymp could not be fetched at its pin, so its temporary tests were not read'
+            $code = 1
+          }
+          git -c core.longpaths=true submodule deinit -q -f engine/skymp
+          exit $code
 
       - name: Each GitHub App holds only what its record gives it
         if: ${{ !cancelled() }}

@@ -165,6 +165,10 @@ property claim. Nobody claims a room of such a Legend for themselves;
 once it is cleared and held by nobody, a Leader of one of its factions
 claims it at the door, for the faction.
 
+The four halls of the College are ordinary claims with one rule more: a
+member of the College opens and locks each one the Archmage holds. See
+[The Archmage](magic.md#the-archmage).
+
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property
@@ -205,7 +209,8 @@ however it was got: claimed, granted by a Steward, or a faction's.
 - A notice waits in your Inbox, in the world or not. It says what you lost,
   lists every item that was in your storage there, and says to speak with
   staff to get it back.
-- Nobody can claim a building, storage or a farm there until it is over.
+- Nobody can claim a building, storage or a farm there until it is over, and
+  its houses are locked. Anybody inside one can walk out.
 
 Staff give it back on Claims, under Staff, People: Lost lists what each
 person had there. The things goes to their pack, or waits for them until
@@ -294,7 +299,7 @@ The name on that copy is the building and its hold: Deed to Breezehome,
 Whiterun is not Deed to Honeyside, Riften. Some names are carried by more
 than one building (six Halls of the Dead), so the hold is what tells them
 apart, and where two in one hold share a name a number follows it, as on
-a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
+a master key: Guard Barracks, Whiterun, no. 2. Newly mapped doors and rooms
 carry a short site code so two nearby gates can keep distinct deeds even
 when they have the same name. Keys and key molds identify the same site.
 Keys and master keys sit under Keys in the inventory, beside Skyrim's
@@ -333,7 +338,9 @@ turn it too. A lock is the same for everybody (#9062, Patrick, 14 Dec:
 "if it's locked it should be locked for everyone"). Locked, the holder
 finds it locked too until they unlock it, and anybody without a key has
 to pick the lock. A pick, or a key, opens it for everybody. The server
-keeps the lock, so it stays as it was left over a restart.
+keeps the lock, so it stays as it was left over a restart. The chat says
+nothing when a lock turns, at a door, a cell, storage or a coffer: the line
+at the door shows it. It still says why a lock was not turned.
 
 A lock keeps people out and never shuts them in. The game keeps one lock
 for both halves of a front door, so a house locked from the street is

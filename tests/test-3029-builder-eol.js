@@ -193,8 +193,10 @@ yes('E  none of the ' + chain.steps.length + ' steps takes its line ending from 
 
 // ---- F ------------------------------------------------------------------------
 const roles = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'merchant-role-tables.json'), 'utf8'));
+// A build of other inputs keeps its own cut decisions aside (Get-ContentBuild.ps1).
+const madeFrom = function (f) { const own = path.join(ROOT, 'temp', 'content-decided', f); return fs.existsSync(own) ? own : path.join(ROOT, f); };
 const stale = Object.keys(roles.sources || {}).filter(function (f) {
-  return crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex') !== roles.sources[f];
+  return crypto.createHash('sha256').update(fs.readFileSync(madeFrom(f))).digest('hex') !== roles.sources[f];
 });
 yes('F  merchant-role-tables.json pins the bytes of its ' + Object.keys(roles.sources || {}).length + ' inputs as they are checked out' + some(stale),
   Object.keys(roles.sources || {}).length > 0 && stale.length === 0);

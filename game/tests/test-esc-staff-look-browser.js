@@ -261,8 +261,22 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   press('Switch Every Event On');
   sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press Again: Every One Stands, and 3 Claims Are Lost'); });
   yes('the uprising, on, has no Bring Its People Back', !all('tr').filter(function (r) { return /The Undead Uprising/.test(r.textContent); })[0].textContent.includes('Bring Its People Back'));
+  // A friend's prayer for somebody who dropped out and died for good (#9581).
+  yes('with no prayer there is nothing about them', !/Prayers to Arkay/.test(text()));
+  var prayed = copy(D.world.worldevents); prayed.mayGive = true;
+  prayed.prayers = [{id: 'p', at: 1798000300000, name: 'Imani Saadia', said: 'Arkay, the line fell and Kesh fell with it.', about: [{pid: 2300, who: 'Kesh Ironhand', event: 'The Siege of Markarth', at: 1798000060000, droppedAt: 1798000000000}]}];
+  world('worldevents', {worldevents: prayed, admin: false});
+  yes('a prayer says who dropped out, when, where they died and who prays', /Kesh Ironhand/.test(text()) && text().indexOf(new Date(1798000000000).toLocaleString()) > 0 && /The Siege of Markarth/.test(text()) && /the line fell/.test(text()) && /Imani Saadia/.test(text()), text().slice(0, 400));
+  sends('one press gives them back', '/staffworld worldevents giveback ' + wire([2300]), function () { inRow('Kesh Ironhand', 'Give Back'); });
+  prayed.mayGive = false; world('worldevents', {worldevents: prayed, admin: false});
+  yes('staff who may not end a character read it and press nothing', /Kesh Ironhand/.test(text()) && !button('Give Back'));
+  // Which factions fight the undead and the plague (#10494).
+  world('worldevents', {});
+  yes('the factions that always count are named, and the event that asks for one', /Vigilants of Stendarr and Dawnguard always count/.test(text()) && /The Cleansing of Falkreath/.test(text()));
+  sends('any other faction has a tick', '/staffworld worldevents fighter ' + wire([12, 'Silver Hand', true]), function () { root.querySelector('[aria-label="Silver Hand"]').click(); });
+  sends('and it can be taken away', '/staffworld worldevents fighter ' + wire([12, 'The Companions', false]), function () { root.querySelector('[aria-label="The Companions"]').click(); });
   world('worldevents', {admin: false});
-  yes('who is not an admin only reads the events', !button('Switch On') && !button('Switch Off') && !button('Switch Every Event On') && /Whiterun Held/.test(text()));
+  yes('who is not an admin only reads the events', !root.querySelector('[aria-label="Silver Hand"]') && !button('Switch On') && !button('Switch Off') && !button('Switch Every Event On') && /Whiterun Held/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});
@@ -311,9 +325,11 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   // An office is one character's (#2551), and a role two accounts hold acts for neither.
   var two = copy(S); two.toHold = [{office: 'steward', hold: 'riften', where: 'Riften', role: 'Steward of Riften', by: null}]; two.clash = [{hold: 'markarth', where: 'Markarth', seat: 'Jarl'}]; menu.setOffice(two);
   menu.openTab('office'); look('office');
-  yes('an office none of the account\'s characters holds is offered, and one held twice says why it does nothing', /Held by none of your characters yet/.test(text()) && /neither of you acts as Jarl/.test(text()));
+  yes('an office none of the account\'s characters holds is offered', /Held by none of your characters yet/.test(text()) && !/neither of you acts as Jarl/.test(text()));
   silent('Hold it here asks first', /Hold Steward of Riften with this character/, function () { press('Hold It Here'); });
   sends('and then takes it', '/office hold steward riften', function () { sure(); });
+  menu.openTab('office-markarth'); look('office-markarth');
+  yes('and one held twice says in its own court why it does nothing', /neither of you acts as Jarl/.test(text()) && !/Hold It Here/.test(text()));
   menu.setOffice({staff: true, pages: []});
   yes('an office taken away takes its pages', !menu.availableTabs().some(function (t) { return t.group === 'Office'; }));
   yes('nothing on any page threw', !errors.length, errors.slice(0, 3).join(' | '));

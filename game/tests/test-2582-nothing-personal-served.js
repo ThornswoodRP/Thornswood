@@ -59,9 +59,14 @@ const SHIPPED = {
   'guild-sites.json': 'the ten guild sites, from the repository',
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
+  'dungeon-quests.json': 'Skyrim\'s dungeon quests and their rooms (#10116), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'dungeon-people.json': 'the kinds of enemy the server made for a dungeon, by kind and never a person\'s name (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
+  'quest-givers.json': 'who stands on a road to give a quest, by their rank (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'world-events.json': 'the staff World events (#9721): where each group stands and which buildings a held city locks, from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
+  'event-stories.json': 'what the people of a world event say and what comes of it (#9581), from the repository, naming nobody. On a server STAFF_DATA carries it; a harness or a checkout reads it from the disk beside the gamemode',
+  'own-rooms.json': 'the rooms of our own and the hatches into them (#10494), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'mod-settings.json': 'mod settings the server sets for everybody (#9209): setting names and numbers, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
 };
 
@@ -111,7 +116,7 @@ for (const f of files) {
 }
 yes('every file the game server names under data is one read and found to hold nobody', allBad.length === 0, allBad.join('; '));
 // The registers that moved to private (#541 on 25 Sep, the books with #2582) are kept there.
-for (const name of ['farm-claims.json', 'property.json', 'books.json', 'office.json', 'courts.json', 'last-left.json']) {
+for (const name of ['farm-claims.json', 'property.json', 'books.json', 'office.json', 'courts.json', 'college.json', 'last-left.json']) {
   yes(name + ' is kept in private', new RegExp("join\\(\\s*(?:env\\.)?privDir\\s*,\\s*'" + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'").test(gm));
 }
 

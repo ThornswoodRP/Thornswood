@@ -43,10 +43,12 @@
 //           the merge queue's map of HEAD (#5961): its own traces, and its
 //           base map's entries for the harnesses the change cannot reach;
 //           writes the folder Gate-Map.ps1 -Fetch reads
-//   linux:  node scripts/dev/Affected-Harnesses.js linux <platforms.json> <tree.gz> <commit> <out.txt>
+//   linux:  node scripts/dev/Affected-Harnesses.js linux <platforms.json> <tree.gz> <commit> <out.txt> <map.json> <skips.json>
 //           the harnesses whose Linux verdict is about the file HEAD has
 //           (#10718), one a line to <out.txt>; prints each one it leaves out
-//           because its file changed since
+//           because its file changed since. To <skips.json>, for each that
+//           can load a test helper changed since, the SKIP lines its
+//           measured run said (#10734)
 //
 // The change is every difference between the tree the map was traced on
 // (its commit) and <head>; on a pull request <head> is GitHub's merge
@@ -661,8 +663,37 @@ function namedCode(file, text) {
   for (const to of named) { if (testCode(to)) { add(to); } }
   return out.filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
 }
+// The test code a .ps1 file runs, a harness or a helper (#9569, #10856):
+// called with & or a dot, or given to -File or node, where it is named or by
+// the variable its path was put in. test-4233-tests-cannot-pass-blind.ps1
+// runs test-collection-revision-2.ps1, and only the child names what the
+// build writes, so until 28 Dec 2026 the queue held the child back over an
+// older build and ran the parent, which ran the child there and stopped. One
+// that is only read as text, or named in a list, is no run. The path is the
+// quoted parts of its line, from the file's folder or the repository's root.
+// Only a file that is there, in a tests folder, counts.
+function ranHarnesses(file, text) {
+  const out = [], roots = [path.dirname(file), REPO];
+  const code = text.replace(/<#[\s\S]*?#>/g, '').split('\n').filter(l => !/^\s*#/.test(l));
+  const runsVariable = (v) => code.some(l => new RegExp('(?:&|-File\\b|\\bnode\\b|^\\s*\\.\\s)[\\s\'",+(]*\\$' + v + '\\b', 'i').test(l));
+  for (const line of code) {
+    const parts = [];
+    for (const m of line.matchAll(/'([^']*)'|"([^"]*)"/g)) {
+      const part = (m[1] !== undefined ? m[1] : m[2]).replace(/\\/g, '/');
+      parts.push(part);
+      if (!/(^|\/)[\w.-]+\.(ps1|js)$/.test(part)) { continue; }
+      const put = /^\s*\$(\w+)\s*=/.exec(line);
+      if (!/(?:&\s*\(|-File\s|\bnode\s|^\s*\.\s)[^;|]*$/i.test(line.slice(0, m.index)) && !(put && runsVariable(put[1]))) { continue; }
+      const tried = roots.map(r => path.resolve(r, part)).concat(roots.map(r => path.resolve(r, parts.join('/'))));
+      const hit = tried.find(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
+      if (hit && /(^|[\\/])tests[\\/][^\\/]+$/.test(path.relative(REPO, hit)) && out.indexOf(hit) < 0) { out.push(hit); }
+    }
+  }
+  return out;
+}
 // A harness's file and every code file of this repository it names, by
-// namedCode, and each of theirs: the files that say what it reads.
+// namedCode, or runs, by ranHarnesses, and each of theirs: the files that say
+// what it reads.
 function requiredFiles(file) {
   const seen = [], todo = [path.resolve(file)];
   const root = path.resolve(REPO) + path.sep;
@@ -672,10 +703,10 @@ function requiredFiles(file) {
     let text;
     try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
     seen.push(f);
-    if (!/\.(c|m)?js$/i.test(f)) { continue; }
     // Code only: a data file a harness requires is what it reads, not what
     // says where it reads, and plugin names stand in its rows.
-    for (const hit of namedCode(f, text)) {
+    const hits = /\.(c|m)?js$/i.test(f) ? namedCode(f, text) : /\.ps1$/i.test(f) ? ranHarnesses(f, text) : [];
+    for (const hit of hits) {
       if (hit.startsWith(root) && seen.indexOf(hit) < 0 && todo.indexOf(hit) < 0) { todo.push(hit); }
     }
   }
@@ -937,7 +968,9 @@ function platforms(windowsStarts, linuxStarts, commit) {
       if (more.length) { why = 'says on Linux what it does not on Windows: ' + more[0]; }
       else if (l.passes < w.passes) { why = 'passed ' + l.passes + ' checks on Linux and ' + w.passes + ' on Windows'; }
     }
-    harnesses[name] = why ? { linux: false, why: why } : { linux: true };
+    // The SKIP lines the verdict was measured with (both runs said them), for
+    // a later run to be held to when a helper changed (measuredSkips below).
+    harnesses[name] = why ? { linux: false, why: why } : { linux: true, skips: l.skips };
   }
   const all = Object.values(harnesses);
   return { format: 1, commit: commit || '', linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses };
@@ -954,8 +987,8 @@ function platforms(windowsStarts, linuxStarts, commit) {
   hold the verdicts to that, so one that is kept is always about the file in
   its map's own tree.
 
-  Only the harness's own file counts, not the code it loads: a changed
-  helper keeps the verdicts of the harnesses that load it.
+  Only the harness's own file counts here, not the code it loads: a changed
+  helper is held another way (measuredSkips below).
 
   base: the tree of the file's commit; head: the tree to hold it to.
 */
@@ -970,6 +1003,38 @@ function heldPlatforms(plat, base, head) {
   }
   const all = Object.values(harnesses);
   return { platforms: Object.assign({}, plat, { linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses }), changed: changed };
+}
+
+/*
+  A CHANGED HELPER (#10734). A harness can also lose a check on Linux through
+  code it loads: a helper that now skips a part there. Sending every harness
+  that loads a changed helper to Windows would hold that, but about 100 load
+  tests/Launcher-Csc.ps1 and about 100 tests/Windows.ps1. So they stay on
+  Linux, and the share holds each to the SKIP and NOT RUN lines its measured
+  run said: one that says another fails there (Nightly-Harnesses.ps1
+  -MeasuredSkips), since nothing ran that part.
+
+  A helper is code in a tests folder that is no harness. Which harnesses load
+  a changed one is what the map says they read; one the map cannot clear
+  (it always runs, or is not named) counts as loading it. One whose platforms
+  file does not say its lines (from before they were kept) has nothing to be
+  held to, so it runs on Windows.
+
+  A helper that quietly checks less and says no SKIP is not seen here. The
+  gate map sees it, by its count of passing lines.
+*/
+function measuredSkips(plat, map, base, head) {
+  const helpers = new Set(changesBetween(base, head).map(c => c.path)
+    .filter(p => CODE.test(p) && /^([^/]+\/)?tests\//.test(p) && !/^test-/.test(path.posix.basename(p))).map(lower));
+  const out = { helpers: helpers.size, skips: {}, unknown: [] };
+  if (!helpers.size) { return out; }
+  for (const [name, v] of Object.entries(plat.harnesses)) {
+    if (!v.linux) { continue; }
+    const h = entryOf(map, name);
+    if (h && !h.always && !h.reads.some(r => helpers.has(lower(r)))) { continue; }
+    if (Array.isArray(v.skips)) { out.skips[name] = v.skips; } else { out.unknown.push(name); }
+  }
+  return out;
 }
 
 if (require.main === module) {
@@ -995,14 +1060,19 @@ function cli() {
     fs.writeFileSync(c, JSON.stringify(p, null, 1) + '\n');
     console.log(`wrote ${c}: ${p.linux} harnesses run on Linux as fully as on Windows, ${p.windows} stay on Windows`);
     for (const [n, h] of Object.entries(p.harnesses)) { if (!h.linux) { console.log('  Windows: ' + n + ': ' + h.why); } }
-  } else if (cmd === 'linux' && a && b && c && d) {
-    // linux <platforms.json> <tree.gz> <commit> <out.txt>
+  } else if (cmd === 'linux' && a && b && c && d && e && process.argv[8]) {
+    // linux <platforms.json> <tree.gz> <commit> <out.txt> <map.json> <skips.json>
     const p = JSON.parse(fs.readFileSync(a, 'utf8'));
     if (p.commit !== c) { throw new Error('the platforms file is of ' + p.commit + ', not ' + c); }
     const base = readTreeFile(require('zlib').gunzipSync(fs.readFileSync(b))).tree;
-    const r = heldPlatforms(p, base, parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD'])));
-    fs.writeFileSync(d, Object.entries(r.platforms.harnesses).filter(x => x[1].linux).map(x => x[0] + '\n').join(''));
+    const head = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD']));
+    const r = heldPlatforms(p, base, head);
+    const m = measuredSkips(r.platforms, loadMap(e, c), base, head);
+    fs.writeFileSync(d, Object.entries(r.platforms.harnesses).filter(x => x[1].linux && m.unknown.indexOf(x[0]) < 0).map(x => x[0] + '\n').join(''));
+    fs.writeFileSync(process.argv[8], JSON.stringify(m.skips) + '\n');
     for (const n of r.changed) { console.log('  Windows: ' + n + ': ' + r.platforms.harnesses[n].why); }
+    for (const n of m.unknown) { console.log('  Windows: ' + n + ': a test helper it can load changed, and its platforms file does not say what it skipped on Linux'); }
+    if (m.helpers) { console.log(`${m.helpers} test helper(s) changed: ${Object.keys(m.skips).length} harnesses that can load one are held on Linux to the SKIP lines their measured runs said.`); }
   } else if (cmd === 'select' && a && b) {
     const map = JSON.parse(fs.readFileSync(a, 'utf8'));
     const base = git(['rev-parse', map.commit]).toString().trim(), head = git(['rev-parse', b]).toString().trim();
@@ -1058,8 +1128,8 @@ function cli() {
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }
   } else {
-    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | linux <platforms.json> <tree.gz> <commit> <out.txt> | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
+    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | linux <platforms.json> <tree.gz> <commit> <out.txt> <map.json> <skips.json> | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
     return 2;
   }
 }
-module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, chainWrites: chainWrites, platforms: platforms, heldPlatforms: heldPlatforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, chainWrites: chainWrites, platforms: platforms, heldPlatforms: heldPlatforms, measuredSkips: measuredSkips, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };

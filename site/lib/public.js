@@ -80,8 +80,10 @@ function publicPageBody(route) {
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';
   } else if (route === '/gallery') {
-    const shots = publicJson(GALLERY, []);
-    const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
+    // The newest 24, as the page's own "Newest first" and /api/public list
+    // them (#10635): gallery.json keeps a picture where it was approved, at
+    // its end, so its first 24 rows are the oldest.
+    const approved = galleryPage(0, 24, 'newest').gallery;
     body += '<div class="shots">';
     for (const g of approved) {
       if (!/^\/shot\/[^?#]+$/.test(g.url || '')) continue;
@@ -246,5 +248,5 @@ Object.assign(module.exports, { PAGES, PUBLIC_ORIGIN });
 const { readLists } = require('./store');
 const { readRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
-const { publicJson } = require('./limits');
+const { galleryPage, publicJson } = require('./limits');
 const { GALLERY } = require('./uploads');
