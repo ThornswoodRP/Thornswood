@@ -73,7 +73,7 @@
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll' || channel === 'needs') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.

@@ -251,6 +251,8 @@ function needsRig() {
   const store = {};
   const g = {};
   const fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
@@ -268,6 +270,8 @@ function needsRig() {
 
 function boot(needs) {
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

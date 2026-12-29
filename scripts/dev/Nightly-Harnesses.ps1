@@ -161,6 +161,13 @@
   of one is a warning, not a failed harness, and does not make the exit 1.
   Every one must be a harness here, or nothing runs and the exit is 2.
 
+.PARAMETER MeasuredSkips
+  A JSON file, {"name": ["SKIP ..."]}, from Run-Gate.ps1 on a Linux share
+  (#10734): each harness named can load a test helper that changed, and may
+  say no SKIP or NOT RUN line but the ones listed, which its measured run
+  said. One that passes and says another fails: the part it skipped ran
+  nowhere, since the harness is on Linux only because it left nothing out.
+
 .PARAMETER Throttle
   The most harnesses at once, 1 to 16. 1, one at a time, unless asked.
 
@@ -213,6 +220,7 @@ param(
     [int]$BudgetSeconds = 2400,
     [string]$Only = '',
     [string]$Unjudged = '',
+    [string]$MeasuredSkips = '',
     [int]$Throttle = 1,
     [string]$Root = '',
     [string]$OutDir = '',
@@ -245,6 +253,11 @@ if ($Throttle -lt 1 -or $Throttle -gt 16) { Write-Host "::error::-Throttle $Thro
 if ($Share -eq 0) { $Share = $Throttle }
 if ($Share -lt 1 -or $Share -gt $Throttle) { Write-Host "::error::-Share $Share is not 1 to -Throttle ($Throttle)"; exit 2 }
 if ($StartLog) { $StartLog = [IO.Path]::GetFullPath($StartLog) }
+$measured = @{}
+if ($MeasuredSkips) {
+    $measuredRead = [IO.File]::ReadAllText([IO.Path]::GetFullPath($MeasuredSkips)) | ConvertFrom-Json
+    foreach ($measuredOne in $measuredRead.PSObject.Properties) { $measured[$measuredOne.Name] = @($measuredOne.Value) }
+}
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $Root = [IO.Path]::GetFullPath($Root)
 function Get-RootEntries([string]$path) {
@@ -593,8 +606,12 @@ function Finish-One($r, [bool]$timedOut) {
     }
     elseif ($timedOut) { Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $path, $t.Clock) }
     elseif ($code -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1}){2}" -f $path, $code, (Get-FailSaid $printed)) }
+    # -MeasuredSkips (#10734): what it left out here that its measured run ran.
+    $newSkips = @()
+    if ($code -eq 0 -and $measured.ContainsKey($t.Name)) { $newSkips = @($skips | Where-Object { @($measured[$t.Name]) -cnotcontains $_ }) }
+    if ($newSkips.Count) { Write-Host ("::error file={0}::harness said on Linux what its measured run did not: {1}. A test helper it can load changed, and nothing ran this part. If the skip is meant, say so in the harness's own file: a harness whose file changes runs on Windows." -f $path, ($newSkips -join '; ')) }
     if ($left.Count) { Write-Host ("::error file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
-    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left) }
+    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left); NewSkips = $newSkips }
 }
 
 # -Report (#5295): the checks a harness printed, one for each line starting
@@ -618,6 +635,9 @@ function Checks-Of($res) {
     # What it left running fails it whatever it printed (#6056).
     if ($res.PSObject.Properties['Left'] -and @($res.Left).Count) {
         $checks.Add([pscustomobject]@{ What = ('the harness left {0} process(es) running when it ended: {1}' -f @($res.Left).Count, (@($res.Left) -join ', ')); Is = 'FAIL' })
+    }
+    if ($res.PSObject.Properties['NewSkips'] -and @($res.NewSkips).Count) {
+        $checks.Add([pscustomobject]@{ What = ('the harness said on Linux what its measured run did not: ' + (@($res.NewSkips) -join '; ')); Is = 'FAIL' })
     }
     $checks
 }
@@ -766,8 +786,9 @@ while ($next -lt $order.Count -or $running.Count) {
 $cpuAll = Busy-Between $cpuFirst (Read-Cpu)
 $cpuPeak = [Math]::Max($cpuPeak, $cpuAll)
 
-$failed = @($results | Where-Object { ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) -or ($_.PSObject.Properties['Left'] -and @($_.Left).Count) } | ForEach-Object {
+$failed = @($results | Where-Object { ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) -or ($_.PSObject.Properties['Left'] -and @($_.Left).Count) -or @($_.NewSkips).Count } | ForEach-Object {
     if ($_.Code -ne 0 -and $notJudged -notcontains $_.Name) { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } }
+    elseif (@($_.NewSkips).Count) { $_.Name + ' (skipped more than its measured run)' }
     else { $_.Name + ' (left ' + (@($_.Left) -join ', ') + ' running)' } })
 $failedUnjudged = @($results | Where-Object { $_.Code -ne 0 -and $notJudged -contains $_.Name } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
 Write-Host ''

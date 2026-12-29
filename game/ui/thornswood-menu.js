@@ -285,7 +285,7 @@
   }
   /* The page that draws a tab. One nobody claims is a list of the server menu block's numbers. */
   function viewOf(t) {
-    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.key] || K.views[t.ready ? 'numbers' : 'later'];
+    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.view || t.key] || K.views[t.ready ? 'numbers' : 'later'];
   }
   function drawTool(tool) {
     var o = officePage();

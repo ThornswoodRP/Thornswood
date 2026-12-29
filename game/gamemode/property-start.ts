@@ -11,8 +11,9 @@
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The step of this release alone: it goes, with claimRulesOnce, in the next one.
+    // The steps of this release alone: they go, with their functions, in the next one.
     property.claimRulesOnce();
+    property.shutCellsOnce();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====
