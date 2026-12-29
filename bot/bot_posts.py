@@ -106,7 +106,11 @@ ON_THE_BOARD = {
 # post from then on, so a rename does not lose it.
 KEPT_UP = {('test-findings', 'kaltecs findings')}
 
-_ID = re.compile(r'(?<![\d.])\d{17,20}(?![\d.])')
+# A Discord id is 17 to 20 digits standing alone. A full stop straight after
+# it ends a sentence or a channel link and is not part of a number, so only a
+# full stop with a digit beside it (a decimal) keeps the digits from being an
+# id (#10975).
+_ID = re.compile(r'(?<!\d)(?<!\d\.)\d{17,20}(?!\d)(?!\.\d)')
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+(\.[\w-]+)+')
 
 
