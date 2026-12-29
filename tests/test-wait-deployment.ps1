@@ -72,9 +72,9 @@ function gh {
     if ($null -eq $a) { return '[]' }
     return (ConvertTo-Json -Compress -InputObject @([ordered]@{ state = $a[0]; description = $a[1]; creator = @{ login = 'thornswood-box-admin[bot]' } }))
 }
-function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried) {
+function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried, [switch]$Queued) {
     $global:TwAsks = @{}
-    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried *>&1 | ForEach-Object { "$_" }
+    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried -Queued:$Queued *>&1 | ForEach-Object { "$_" }
     return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
 
@@ -102,6 +102,17 @@ Yes '   and says the box had not started it, never that it failed (#9130)' ($r.T
 $global:TwPlan[7] = @(,@('in_progress', 'building'))
 $r = Run @(7) 0
 Yes '   one the box began and had not ended says it had not finished it' ($r.Code -eq 1 -and $r.Text -match 'deployment 7 has only "in_progress" \(building\) after 0 minutes: the box had not finished it\.')
+
+# The last read can be the first one with a result. Use it, even at the deadline.
+$global:TwPlan[8] = @(@('in_progress', 'building'), @('inactive', 'the queue let go of the merge'))
+$r = Run @(8) 0 -Queued
+Yes 'a drop on the last read is still a drop' ($r.Code -eq 2 -and $r.Text -match 'deployment 8: inactive .*the queue let go' -and $r.Text -notmatch 'had not finished')
+$global:TwPlan[9] = @($null, @('success', 'built the queued merge'))
+$r = Run @(9) 0 -Queued
+Yes 'the last read can confirm a successful build' ($r.Code -eq 0 -and $r.Text -match 'deployment 9: success')
+$global:TwPlan[10] = @(@('in_progress', 'building'), @('failure', 'the builder stopped'))
+$r = Run @(10) 0 -Queued
+Yes 'a failed build on the last read keeps its reason' ($r.Code -eq 1 -and $r.Text -match 'deployment 10: failure .*the builder stopped' -and $r.Text -notmatch 'had not finished')
 
 # queue-content.yml's Step says these words in refused.txt, which the merge
 # group's pick stops with: every stream, so Write-Host's lines are in it, and
