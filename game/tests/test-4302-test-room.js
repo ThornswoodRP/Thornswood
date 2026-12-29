@@ -4,6 +4,13 @@ const server = require('../../tests/stand-in-server.js');
 const t = server.checks();
 for (const channel of ['main', '', 'dev']) {
   const w = server.world({ name: '4302-room-' + (channel || 'missing'),
+    before: `(function (read) {
+      globalThis.droppedBaseReads = 0;
+      mp.get = function (id, key) {
+        if (id === 0xff00008d && key === 'baseDesc' && !mp.hasForm(id)) globalThis.droppedBaseReads++;
+        return read.apply(mp, arguments);
+      };
+    })(mp.get);\n`,
     settings: { thornswoodServer: channel, thornswoodDevs: [201], thornswoodPlaytesters: [202] } });
   const room = '32ae7:Skyrim.esm';
   const staff = w.person(0xff004301, { profileId: 201, name: 'Guide',
@@ -30,7 +37,7 @@ for (const channel of ['main', '', 'dev']) {
     ['roomCabbage', 'bcf48:Skyrim.esm', '64b3f:Skyrim.esm'],
     ['roomPotato', 'bcf47:Skyrim.esm', '64b41:Skyrim.esm'],
     ['roomGourd', 'be3e6:Skyrim.esm', '10d666:Skyrim.esm'],
-    ['roomCarrot', '2493d:JKs Skyrim.esp', '64b40:Skyrim.esm'],
+    ['roomCarrot', "1503ff:JK's Whiterun's Outskirts.esp", '64b40:Skyrim.esm'],
     ['roomWheat', 'bb953:Skyrim.esm', '4b0ba:Skyrim.esm'],
     ['roomYam', '206e8:Dragonborn.esm', '206e7:Dragonborn.esm'],
     ['roomTomato', "18d5d7:JK's Whiterun's Outskirts.esp", '64b42:Skyrim.esm']
@@ -72,6 +79,9 @@ for (const channel of ['main', '', 'dev']) {
       w.record(base, 'FURN');
       w.ref(ref, { base, cell: room, pos: [x, y, z] });
     }
+    // #9569. A collection change dropped the old plant from the saved world
+    // while the separate station register still named its runtime ID.
+    w.writePrivate('benches.json', { roomCarrot: 0xff00008d });
   }
   t.yes('boot ' + channel, w.boot());
   t.yes('the server admits players after boot', !w.logged(/NPC server runtime failed to start/).length);
@@ -123,6 +133,15 @@ for (const channel of ['main', '', 'dev']) {
     }
   }
   const mine = fixtures.roomIron, plot = fixtures.roomLeek, water = fixtures.roomFishing;
+  const dropped = 0xff00008d;
+  const newPlant = fixtures.roomCarrot;
+  const savedPlot = () => (w.readPrivate('benches.json') || {}).roomCarrot;
+  t.yes('startup never reads the base of the dropped plant', w.box().droppedBaseReads === 0);
+  t.yes('the replacement carrot is saved before the dropped ID can be reused',
+    newPlant && newPlant !== dropped && savedPlot() === newPlant &&
+    w.row(newPlant).baseDesc === sources.roomCarrot[0] && !w.row(dropped));
+  const otherRef = w.ref(dropped, { base: '7:Skyrim.esm', cell: '3c:Skyrim.esm', pos: [108, 222, 300], angle: [0, 0, 42] });
+  const whereItWas = here(otherRef);
   t.yes('all gathering stations stand in the test room',
     Object.entries(sources).every(([site, [base]]) => w.row(fixtures[site]) &&
       w.row(fixtures[site]).baseDesc === base && w.row(fixtures[site]).worldOrCellDesc === room));
@@ -179,6 +198,14 @@ for (const channel of ['main', '', 'dev']) {
     w.mp().getAllForms(0xff).length === count);
   t.yes('a restart finds the saved gathering references', w.restart().loaded &&
     Object.keys(sources).every(key => refs()[key] === fixtures[key]));
+  t.yes('the restart keeps the replacement and leaves the new occupant of the old ID alone',
+    savedPlot() === newPlant && here(otherRef) === whereItWas);
+  // Also cover a stale register restored after the engine reused the ID.
+  w.writePrivate('benches.json', { ...w.readPrivate('benches.json'), roomCarrot: dropped });
+  t.yes('a stale ID on a different base cannot move or turn the unrelated reference',
+    w.restart().loaded && here(otherRef) === whereItWas && w.row(otherRef).baseDesc === '7:Skyrim.esm' &&
+    savedPlot() !== dropped && savedPlot() === refs().roomCarrot &&
+    w.row(refs().roomCarrot).baseDesc === sources.roomCarrot[0]);
   w.row(water).worldOrCellDesc = '3c:Skyrim.esm';
   t.yes('the fishing spot does not follow supplies taken out of the room',
     !w.box().__thornswoodProperty.roomFishingSpot(water));

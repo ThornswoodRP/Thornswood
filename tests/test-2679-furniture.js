@@ -169,6 +169,8 @@ function world() {
     t: 1000000, logs: [], lines: {}, shows: {}, book: null, nextRef: 0xff000001,
     refs: {}, actors: {}, claims: {}, deeds: {}, masters: {}, keys: {}, online: [], refuse: '', throwPlace: false,
     staff: {}, staffLog: [], arrangeLog: [],
+    // Who knows whose name, by profile, each way (#7476): nobody, until a check makes two friends.
+    friends: {},
     // Out of doors is Tamriel; its town is the square of ground at 0..4096 (#8129).
     outdoors: { '3c:Skyrim.esm': true },
     townAt: function (w, pos) { return w === '3c:Skyrim.esm' && pos[0] >= 0 && pos[0] < 4096 && pos[1] >= 0 && pos[1] < 4096; },
@@ -200,6 +202,8 @@ function world() {
     whereIs: function (w) { return 'near ' + w; },
     who: function (id) { return 'p' + id; },
     nameOfPerson: function (id) { return 'n' + id; },
+    nameSeenBy: function (v, id) { return W.api.knowsProfile(v, W.actors[id] ? W.actors[id].pid : 0) ? 'n' + id : 'Stranger'; },
+    knowsProfile: function (v, pid) { return !!(W.actors[v] && (W.friends[W.actors[v].pid] || []).indexOf(Number(pid)) >= 0); },
     profileOf: function (id) { return W.actors[id] ? W.actors[id].pid : 0; },
     isOutdoors: function (d) { return !!W.outdoors[d]; },
     inTown: function (w, pos) { return W.townAt(w, pos); },
@@ -663,7 +667,15 @@ const B1 = 'b1:Skyrim.esm';
   actor(W,0x15,2,B1,[110,110,0],0,{[CHAIR]:1});
   const F=create(W.api), action=(id,verb,...args)=>F.command(id,['edit',verb,'1:1',...args]);
   F.command(0x14, ['open']);
+  const near = JSON.stringify((W.shows[0x14] || {}).nearby);
+  yes('the holder reads a guest they do not know as Stranger under Nearby, not by name (' + near + ')', near === '[{"id":2,"name":"Stranger"}]');
   yes('owner can grant nearby characters furniture rights', action(0x14,'grant','2')==='' && F.lineFor(0x15).may);
+  F.command(0x14, ['open']);
+  yes('and the list of who may place reads her as Stranger too', JSON.stringify(W.shows[0x14].grants) === '{"2":"Stranger"}');
+  W.friends[1] = [2];
+  F.command(0x14, ['open']);
+  yes('once they are friends it names her', JSON.stringify(W.shows[0x14].grants) === '{"2":"n21"}');
+  W.friends[1] = [];
   F.command(0x15,['open']);
   yes('guest cannot grant further edit rights', /Only the holder/.test(action(0x15,'grant','3')));
   yes('editor rejects out-of-room-radius positions', /valid position/.test(action(0x14,'place','chair','99999','0','0','0')));

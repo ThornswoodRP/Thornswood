@@ -21,7 +21,7 @@
       b.oninput = function () { d[key] = b.value; };
       return b;
     }
-    return K.sheet(d.action === 'add' ? 'New stage' : 'Edit ' + d.name, '', [
+    return K.sheet(d.action === 'add' ? 'New Stage' : 'Edit ' + d.name, '', [
       K.pairs([['Short name', field('id', 'Short name', 32)], ['Name', field('name', 'Name', 60)], ['What it says', field('text', 'What it says', 300, 'textarea')], ['Force', field('force', 'Force', 80)]]),
       K.line(K.press('Save', function () {
         if (!/^[a-z0-9-]{1,32}$/.test(d.id)) { K.settingsTold('The short name is small letters, numbers and dashes.', 'no'); return; }
@@ -44,14 +44,14 @@
       var is = r.id === now.id, change = K.press('Edit', function () { edit('edit', r); });
       var gone = K.press('Delete', function () { K.confirmChoice('Delete ' + r.name, 'It leaves the list of stages.', function () { K.officeSay('/world catalogue delete ' + revision + ' ' + r.id); }); }, 'bad');
       change.disabled = !may; gone.disabled = !may || !r.removable;
-      return K.sheet(r.name, is ? 'now' : '', [
-        K.pairs([['Text', r.text || 'none'], ['Force', r.force || 'none'], is && now.since ? ['Since', K.day(now.since)] : null, r.notice ? ['Its notice', 'put up in the name of ' + r.notice] : null]),
+      return K.sheet(r.name, is ? 'Now' : '', [
+        K.pairs([['Text', r.text || 'None'], ['Force', r.force || 'None'], is && now.since ? ['Since', K.day(now.since)] : null, r.notice ? ['Its notice', 'Put up in the name of ' + r.notice] : null]),
         K.line(is ? '' : K.press('Propose this stage', function () { K.officeSay('/world propose ' + r.id); }), change, gone)
       ]);
     }
     K.show(
       w.catalogueError ? el('div', 'said no', w.catalogueError) : null,
-      K.line(el('span', 'dim', 'Now:'), K.box('chip stat on', now.name || now.id || 'none', 'span'), null, add),
+      K.line(el('span', 'dim', 'Now:'), K.box('chip stat on', now.name || now.id || 'None', 'span'), null, add),
       K.beside([K.table(['Stage', 'What it says', ''], rows.map(function (r) {
         return {on: one === r, pick: function () { K.whenLeave(function () { picked = r.id; draft = null; K.draw(true); }); }, cells: [r.name, r.text, r.id === now.id ? K.dot('gold', 'now') : null]};
       }))], [

@@ -526,7 +526,8 @@ const creation = {};
       // creation-options.json makes a new character of its own every time and
       // forgets it at the end; tests/test-9531-creation-options.js runs its
       // steps at the choice page and holds whose character they touch.
-      const ownOnly = n === 'creation-options.json';
+      // menu-look.json makes one the same way, with the same lines.
+      const ownOnly = n === 'creation-options.json' || n === 'menu-look.json';
       if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
@@ -564,13 +565,13 @@ const creation = {};
     // placed one skips all of it and the trip to town.
     if (doc && Array.isArray(doc.steps)) {
       const st = doc.steps;
-      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the Doors/.test(s.js || ''); });
       if (walk >= 0) {
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        // A look step reads the finished face and a shot takes it, moving nothing.
-        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        // A look step reads the finished face and a shot takes it, moving nothing, and neither does a pause or a page step that only looks.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot' && s.for !== 'time' && !(s.do === 'page' && !/click|say\(/.test(s.js)); });
         const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
@@ -590,7 +591,7 @@ const creation = {};
       if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
     }
     if (n === 'switch.json') {
-      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change Character/.test(s.js || ''); });
       const m = escPages();
       m.feed(escCharacter(Date.now())); m.open('identity');
       const ran = presses.map(function (s) { return page(m, s.js); });
@@ -1417,6 +1418,21 @@ foreach ($scan in @(1,23,36)) {
         pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
         !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
         door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
+    // #9061: the function dump. In the world, 9 with O and L held together
+    // for a second, the keys skymp 515's dump listens for, then a wait while
+    // the game writes it, and no other key or click of the run's own.
+    let fd = [];
+    try { fd = JSON.parse(read(path.join('tests', 'real-client', 'functions-dump.json')) || '{}').steps || []; } catch (e6) { fd = []; }
+    const fdTask = fd.filter(function (x) { return x.task === 9061; });
+    const chord = fdTask.filter(function (x) { return x.do === 'key'; });
+    const chordAt = fd.indexOf(chord[0]);
+    yes('functions-dump.json joins the world, then holds 9, O and L together for a second and waits for the dump, pressing nothing else',
+        chord.length === 1 && chord[0].code === 10 && Array.isArray(chord[0].with) && chord[0].with.length === 2 &&
+        chord[0].with.indexOf(24) >= 0 && chord[0].with.indexOf(38) >= 0 && chord[0].hold >= 1000 &&
+        fd.slice(0, chordAt).some(function (x) { return x.do === 'shot' && x.name === 'in-world'; }) &&
+        !fdTask.some(function (x) { return x.do === 'click'; }) &&
+        fd.slice(chordAt + 1).some(function (x) { return x.do === 'wait' && x.for === 'time' && x.ms >= 10000; }) &&
+        fd[fd.length - 1].do === 'end' && fd.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9061; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
@@ -1556,6 +1572,36 @@ foreach ($scan in @(1,23,36)) {
   yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
       door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
       door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
+  // 28 Dec: pictures of the skirt standing, walking and fighting, so the
+  // cause can be named from them as well as from the bone lines.
+  const shotAt = function (n) { return list.findIndex(function (x) { return x.do === 'shot' && x.name === n; }); };
+  const faceFalmer = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.what === 'actor' && o.x.name === 'Falmer'; });
+  yes('  after the spawn the Falmer is faced and pictured standing and walking before the fight watch, and faced again for a picture in the fight after it',
+      sp.length === 1 && faceFalmer.length === 2 && faceFalmer[0].k > sp[0].k &&
+      shotAt('falmer-standing') > faceFalmer[0].k && shotAt('falmer-walking') > shotAt('falmer-standing') &&
+      list.indexOf(ws[1]) > shotAt('falmer-walking') && faceFalmer[1].k > list.indexOf(ws[1]) && shotAt('falmer-fighting') > faceFalmer[1].k &&
+      faceFalmer.every(function (o) { return o.x.task === undefined; }));
+}
+
+// #8589: the gates of Serpent's Bluff Redoubt. In by its door at the first
+// tier with god mode on, E on the wall button for gate 26401 and the altar
+// plate stood on for gate d2815, each gate's open state read after.
+{
+  let sb = [];
+  try { sb = JSON.parse(read(path.join('tests', 'real-client', 'serpents-bluff.json')) || '{}').steps || []; } catch (e) { sb = []; }
+  const at = function (f) { return sb.findIndex(f); };
+  const tp = sb.find(function (x) { return x.do === 'page' && /\/tp serpent's bluff redoubt/.test(x.js); });
+  const button = at(function (x) { return x.do === 'face' && x.ref === '26402:Skyrim.esm' && !x.stay; });
+  const press = at(function (x, k) { return k > button && x.do === 'key' && x.code === 18; });
+  const gateRead = at(function (x, k) { return k > press && x.do === 'refs' && x.refs.indexOf('26401:Skyrim.esm') >= 0; });
+  const plate = at(function (x) { return x.do === 'face' && x.ref === '26460:Skyrim.esm' && Number(x.out) > 0; });
+  const plateRead = at(function (x, k) { return k > plate && x.do === 'refs' && x.refs.indexOf('d2815:Skyrim.esm') >= 0; });
+  yes('serpents-bluff.json goes in by the dungeon panel with god mode on, presses the wall button and stands on the altar plate, and reads each gate after',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf('/tp ') &&
+      sb.some(function (x) { return x.do === 'page' && /ts-dungeon/.test(x.js) && /data-do=\\?"enter/.test(x.js); }) &&
+      button > 0 && press > button && gateRead > press && plate > gateRead && plateRead > plate &&
+      sb.some(function (x, k) { return k < button && x.do === 'refs' && ['26401', '26402', '26460', 'd2815'].every(function (r) { return x.refs.indexOf(r + ':Skyrim.esm') >= 0; }); }) &&
+      sb[sb.length - 1].do === 'end');
 }
 
 // Blows that take no health (#9552, #8592). An actor face step stands before
@@ -1772,6 +1818,54 @@ foreach ($scan in @(1,23,36)) {
   });
   yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
+// The counted fight (#8650): what one blow of each kind of weapon does, how
+// many of six fast swings the server refuses, and what a person takes with and
+// without armour. A blow counts only with god mode off, on an enemy of its own
+// that the step before it stood in front of.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'combat-count.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const tasks = [];
+  list.forEach(function (x) { if (x.task !== undefined && tasks.indexOf(x.task) < 0) { tasks.push(x.task); } });
+  const of = function (t) { return list.filter(function (x) { return x.task === t; }); };
+  const kinds = ['Iron Dagger', 'Iron Sword', 'Iron War Axe', 'Iron Mace', 'Iron Greatsword', 'Iron Battleaxe', 'Iron Warhammer', 'Hunting Bow'];
+  yes('combat-count.json: a task for each of seven blades and blunts and the bow, one for fast swings and one for blows taken',
+      JSON.stringify(tasks) === JSON.stringify(kinds.map(function (k) { return '8650 ' + k; }).concat('8650 fast swings', '8650 blows taken')));
+  yes('  whose steps follow each other, so one that fails leaves the others', tasks.every(function (t) {
+    const first = list.indexOf(of(t)[0]);
+    return of(t).every(function (x, k) { return list[first + k] === x; });
+  }));
+  const godAt = function (steps, k) {
+    return steps.slice(0, k).reduce(function (on, x) { return /\/godmode on/.test(x.js || '') ? true : /\/godmode off/.test(x.js || '') ? false : on; }, null);
+  };
+  yes('  each spawns an enemy of its own, healed and with god mode off, before the first blow', tasks.every(function (t) {
+    const steps = of(t), spawn = steps.findIndex(function (x) { return /'\/godmode off'.*'\/heal'.*'\/spawn restless draugr'/.test(x.js || ''); });
+    return spawn >= 0 && spawn < steps.findIndex(function (x) { return x.do === 'click'; });
+  }));
+  yes('  every counted blow is struck with god mode off, and the one that clears the enemy away with it on, last', tasks.every(function (t) {
+    const steps = of(t), watches = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch'; });
+    return watches.length >= 2 && watches.every(function (o, j) { return godAt(steps, o.k) === (j === watches.length - 1) && /clearing$/.test(o.x.label) === (j === watches.length - 1); });
+  }));
+  yes('  a weapon strikes with itself in hand: two swings and a held power attack, a bow two full draws, each straight after a face step', kinds.every(function (k) {
+    const steps = of('8650 ' + k), inHand = steps.filter(function (x) { return x.do === 'equip' && x.draw; });
+    const clicks = steps.map(function (x, i) { return { x: x, before: steps[i - 1] }; }).filter(function (o) { return o.x.do === 'click'; });
+    const holds = clicks.map(function (o) { return o.x.hold; });
+    return inHand.length === 1 && inHand[0].give === '/give ' + k.toLowerCase() &&
+      clicks.every(function (o) { return o.before.do === 'face' && o.before.name === 'Restless Draugr'; }) &&
+      JSON.stringify(holds) === JSON.stringify(k === 'Hunting Bow' ? [1800, 1800, 1800] : [150, 150, 1200, 150]);
+  }));
+  const taken = of('8650 blows taken'), waits = taken.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'wait' && o.x.ms === 12000; });
+  const wornAt = function (k) {
+    const worn = {};
+    taken.slice(0, k).forEach(function (x) { if (x.do === 'equip') { worn[x.form] = true; } else if (x.do === 'unequip') { delete worn[x.form]; } });
+    return Object.keys(worn).length;
+  };
+  yes('  it is struck for twelve seconds in no armour and twelve in four pieces, then blocks with a shield, and takes it all off again',
+      waits.length === 2 && wornAt(waits[0].k) === 0 && wornAt(waits[1].k) === 4 &&
+      taken.some(function (x, k) { return x.do === 'click' && x.button === 'right' && x.hold === 9000 && taken[k - 1].do === 'face' && taken.slice(0, k).some(function (y) { return y.do === 'equip' && y.form === '12eb6'; }); }) &&
+      ['12e49', '12e4b', '12e46', '12e4d', '12eb6'].every(function (f) { return taken.slice(-5).some(function (x) { return x.do === 'unequip' && x.form === f; }); }));
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || '') && list[list.length - 2].task === undefined);
+}
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
 // sent unless the game window is in front, a button sent down is always let
@@ -1786,6 +1880,46 @@ foreach ($scan in @(1,23,36)) {
   yes('  and the ack loop presses a click only through that check',
       /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  // A point step's mouse moves (#10431). tests/test-10431-real-clicks.js runs
+  // the plugin's half on the real pages.
+  const moveFunctions = ['Invoke-GameMove', 'Test-MoveRequest'].map(function (n) { return (new RegExp('function ' + n + '\\b[\\s\\S]*?\\n}\\n').exec(RUNNER) || [''])[0]; });
+  yes('the runner moves the mouse only for a point step, through its check',
+      moveFunctions.every(Boolean) && /elseif \(\$o\.do -ceq 'move'\) \{[\s\S]*?if \(Test-MoveRequest \$o \$runId \$stepsJson\.steps \$moveRequests\) \{\s*\$delivery = Invoke-GameMove/.test(RUNNER));
+  if (ver.status === 0 && moveFunctions.every(Boolean)) {
+    const moves = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground; public static bool Activate; public static string Sent = "";
+    public static bool SetForegroundWindow(IntPtr h) { if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseMove(int dx, int dy) { Sent += dx + "," + dy + ";"; return 1u; }
+  }
+}
+'@
+${moveFunctions.join('\n')}
+function Case($handle, $foreground, $activate) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground; [ThornswoodRealClient.Win]::Activate = $activate; [ThornswoodRealClient.Win]::Sent = ''
+  $r = Invoke-GameMove ([IntPtr]$handle) -12 34
+  "$($r.ok) $([ThornswoodRealClient.Win]::Sent)"
+}
+'CASES ' + (@((Case 0 0 $true), (Case 42 99 $false), (Case 42 99 $true), (Case 42 42 $false)) -join '|')
+$plans = @([pscustomobject]@{ do = 'point' }, [pscustomobject]@{ do = 'click' })
+$used = @{}
+function Req($i, $dx, $dy, $run='r1', $do='move') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ dx = $dx; dy = $dy } } }
+'MOVES ' + (@((Test-MoveRequest (Req 0 600 -600) 'r1' $plans $used), (Test-MoveRequest (Req 0 601 0) 'r1' $plans $used), (Test-MoveRequest (Req 0 'x' 0) 'r1' $plans $used),
+  (Test-MoveRequest (Req 1 5 5) 'r1' $plans $used), (Test-MoveRequest (Req 0 5 5 'r2') 'r1' $plans $used), (Test-MoveRequest (Req 7 5 5) 'r1' $plans $used)) -join ',')
+$n = 1; while (Test-MoveRequest (Req 0 1 1) 'r1' $plans $used) { $n++ }
+"MOST $n"
+`;
+    const mr = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(moves, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    yes('  nothing moves without the game window in front', /CASES False \|False \|True -12,34;\|True -12,34;/.test(mr.stdout || ''));
+    yes('  600 either way at most, only for this run\'s own point step, and 40 for one step',
+        /MOVES True,False,False,False,False,False/.test(mr.stdout || '') && /MOST 40\b/.test(mr.stdout || ''));
+    if (mr.status !== 0) { console.log(mr.stderr || mr.stdout); }
+  }
   if (ver.status === 0 && clickFunction && matchFunction) {
     const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -2179,7 +2313,9 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+  // Skyrim Platform has findClosestReferenceOfType at a point, not Papyrus's
+  // FromRef wrapper (#7090), so the stand-in offers only that.
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) {
     asked.push(['near', base.getFormID(), r]);
     return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
   };
@@ -2239,7 +2375,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
     getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) { asked.push([base.getFormID(), r]); return board; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   const at = { x: 0, y: 0 };
   g.world.cell = cell;
@@ -2255,7 +2391,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
 {
   const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
   g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function () { return null; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   g.world.cell = cell;
   g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };
@@ -2323,21 +2459,12 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }
-// The second spell of mining needs a seam the first did not empty: a face
+// Farming needs a crop the step before did not empty: a face
 // step with "other" passes over every reference a face step stood before.
 {
   yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
       /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
       /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
-  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
-  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
-  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
-      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
-      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
-  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
-  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
 }
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });
@@ -2428,7 +2555,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
   yes('  every page step\'s script parses', tt.every(function (x) { if (x.do !== 'page') { return true; } try { new Function('return ' + x.js); return true; } catch (e) { return false; } }));
   const tp = read(path.join('game', 'gamemode', 'teleport.ts'));
-  yes('  its dice check reads the lines the server writes', /rwho \+ ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rwho \+ ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));
+  yes('  its dice check reads the lines the server writes', /rline = ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rline = ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));
 }
 // The world-runs wait: passes while updates keep coming, fails on a pause.
 {

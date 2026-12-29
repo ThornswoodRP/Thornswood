@@ -34,6 +34,9 @@
     L  Shut Down All: every one, built ones too, one turned on after it, and
        over a restart that comes while they close. Open Now opens one of them.
        Reopen All ends it, but not for one that was shut down by itself.
+    M  The staff page asks for each of these by its own button's line, says
+       what came of it, and shows a custom dungeon as open, shut down or
+       stopped by a fault; Teleport puts staff at it.
     Z  Nothing threw.
 
   Read only, apart from its temp folders, which it removes.
@@ -56,6 +59,14 @@ const keep = require('../gamemode-tables/NPC_POPULATION_DATA.json').keep;
 const w = standIn.world({ name: 'staff-dungeons', settings: { thornswoodAdmins: [1101] },
   files: { 'private/dungeon-rest.json': { version: 1, places: { '1382e:skyrim.esm': { active: true, left: 50 * MIN, until: 0, visited: false, lastOut: 0 } } } } });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+// The pedestals of the claws a gate waits for (#8492), which a place's waking sets back.
+const CLAWS = require('fs').readFileSync(require('path').join(__dirname, '..', 'gamemode', 'scripted-activators.ts'), 'utf8')
+  .match(/const DRAGON_CLAWS = (\{[\s\S]*?\n\});/)[1];
+const GATED = Object.values(new Function('return ' + CLAWS)()).filter(function (c) { return !!c.gate; });
+GATED.forEach(function (c) {
+  w.ref(w.idOf(c.pedestal), { base: '31897:Skyrim.esm', cell: c.cell, pos: c.pos });
+  w.record(c.pedestal, 'REFR', { fields: [{ type: 'NAME', data: { ref: '31897:Skyrim.esm' } }] });
+});
 const BASE = '20671:Skyrim.esm';
 w.record(BASE, 'CONT', { editorId: 'TreasDraugrChest', fields: [{ type: 'EDID', data: Array.from(Buffer.from('TreasDraugrChest\0', 'latin1')) }] });
 // The spider a cave draws, which no other table declares.
@@ -309,6 +320,37 @@ yes('L17 the turns open the number again within minutes (' + open().length + ')'
 yes('L18 the same Legends are open as before, no more (' + legends().length + ')', legends().slice().sort().join() === tenNow);
 w.run(16 * MIN);
 yes('L19 the built ones are open again', row(cellar).active && row(late).active && row(keyOf(MINE)).active);
+
+// ----------------------------------------------------------------- M --
+let answer = {};
+const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
+const page = function () { return (w.row(ADA).thornswoodStaffWorld || {}).dungeons; };
+function ask(line) {
+  answer = {};
+  w.say(ADA, '/staffworld dungeons ' + line);
+  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.said) { answer = v; } }
+  return answer.said || '';
+}
+const shown = function () { w.run(5 * SEC); ask('query ' + wire(['The Old Cellar', 0])); return page().rows[0]; };
+w.arrive(ADA);
+w.run(SEC);
+if (!row(cellar).active) { R().staffTurn(cellar, true); w.run(5 * SEC); }
+yes('M1 the custom dungeon is on the page, open, with no fault and a way to it (' + JSON.stringify(shown()) + ')',
+    shown().key === cellar && shown().built && shown().active && shown().fault === false && shown().go === true);
+yes('M2 Close Now (' + ask('cooldown ' + wire(cellar)) + ')', answer.ok && answer.said === 'The Old Cellar is on its cooldown.' && !shown().active && shown().until > w.now());
+yes('M3 Shut Down (' + ask('shut ' + wire(cellar)) + ')', answer.ok && answer.said === 'The Old Cellar is shut down.' && shown().shut && !shown().active);
+yes('M4 Open Now (' + ask('open ' + wire(cellar)) + ')', answer.ok && answer.said === 'The Old Cellar is open.' && !shown().shut && shown().active);
+yes('M5 Teleport puts staff in the room it was built in (' + ask('goto ' + wire(cellar)) + ')', answer.ok && lower(w.row(ADA).worldOrCellDesc) === lower(HOUSE));
+yes('M6 Close All (' + ask('closeall ' + wire('')) + ')', answer.ok && (w.run(30 * SEC), rows().every(function (r) { return !r.active; })));
+yes('M7 Open All (' + ask('openall ' + wire('')) + ')', answer.ok && (w.run(30 * SEC), rows().every(function (r) { return r.active !== r.shut; })));
+const lone = watch;
+R().staffTurn(lone, true); R().staffShut(lone);
+yes('M8 Shut Down All (' + ask('shutall ' + wire('')) + ')', answer.ok && page().allShut === true && (w.run(30 * SEC), rows().every(function (r) { return r.shut && !r.active; })) && shown().shut);
+yes('M9 Reopen All (' + ask('reopenall ' + wire('')) + ')', answer.ok && page().allShut === false && !row(cellar).shut && row(lone).shut);
+ask('open ' + wire(cellar));
+w.run(5 * SEC);
+D().engine.runs.get(cellar).status = 'faulted';
+yes('M10 one that a fault stopped says so', shown().fault === true);
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

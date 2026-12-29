@@ -228,11 +228,11 @@ namespace Thornswood
             Meter.Rendered(stereo.Slice(0, frames * 2));
         }
 
-        // The session's report (VoiceSession.Ping), on the meter's own reader.
+        // What the mix did since this was last asked, on the meter's own reader.
         public string AudioSummary(long intervalMs) { return AudioSummary(null, intervalMs); }
 
         // A reader from Meter.NewReader counts on its own, so whoever reads
-        // it never cuts the session's report short, nor the other way (#9627).
+        // it never cuts another reader's window short (#9627).
         public string AudioSummary(VoiceMeter.Reader reader, long intervalMs)
         {
             lock (gate)

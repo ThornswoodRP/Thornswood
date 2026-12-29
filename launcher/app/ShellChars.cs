@@ -173,7 +173,7 @@ namespace Thornswood
         static void DrawInGameBrowser()
         {
             if (pathRows == null || cfg == null) return;
-            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "not known yet" : cfg.BrowserBackend;
+            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "Not known yet" : cfg.BrowserBackend;
             if (browserLine == null || !pathRows.IsLogicalAncestorOf(browserLine)) browserLine = AddFactRow(pathRows, "Browser", words);
             else { browserLine.Text = words; ToolTip.SetTip(browserLine, words); }
         }
@@ -271,6 +271,9 @@ namespace Thornswood
         /// </summary>
         static readonly HashSet<string> forgotten = new HashSet<string>();
 
+        // The pick the last join pass was asked for, by the time in the choice file.
+        static long passPickedAt;
+
         static void PollChoice()
         {
             // The delete icon at the menu. Each id once, whatever the file says
@@ -305,6 +308,17 @@ namespace Thornswood
             try { id = Chars.ReadChoice(out pickedAt); } catch { id = 0; }
             if (id <= 0) return;
             if (!Checks.SkyrimStillRunning()) return;
+            // Every pick starts a session of its own on the game server, the
+            // same character again too (Change character, or back from being
+            // idle), and a pass proves one session only (#1320, #10712). So a pass is
+            // asked for at each pick. Until 28 Dec 2026 only another character
+            // got one, and the same one again waited up to a minute, for the
+            // next renewal, with nothing they did counting.
+            if (id != chosenId || pickedAt != passPickedAt)
+            {
+                passPickedAt = pickedAt;
+                JoinPass.For(id, PresenceLog);
+            }
             if (id == chosenId)
             {
                 // A process lookup that raced the first choice must not lose voice.
@@ -317,7 +331,6 @@ namespace Thornswood
             TimeSpan beforeRan = Stopwatch.GetElapsedTime(PlayCountedFrom());
             if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
-            JoinPass.For(id, PresenceLog);
             Voice.PlayCharacter(id, pickedAt);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);

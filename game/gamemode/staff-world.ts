@@ -170,7 +170,7 @@
       }
       row.placed++;
       if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
-      if(r[6]==='trader'||r[6]==='transport')row.protected++;
+      if(r[6]==='trader'||r[6]==='transport'||r[6]==='giver')row.protected++;
     });
     return habitatsKnown=Array.from(groups.values());
   }
@@ -195,6 +195,16 @@
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* Whether a fault stopped every run of a dungeon staff built, so it lets nobody in (dungeons.ts). */
+  function faulted(r){
+    var dungeons=g.__thornswoodDungeons,place=g.__thornswoodDungeonRest.placeFor(r.key),states=[];
+    if(!place)return dungeons.staffPopulationRows().some(d=>d.id===r.key&&d.status==='faulted');
+    Object.keys(place.rooms).forEach(function(room){
+      var s=dungeons.entryState(room);
+      if(s&&s.offered.length)states=states.concat(s.copies?s.offered.map(t=>(s.runs[t]||{}).status):[s.status]);
+    });
+    return states.length>0&&states.every(s=>s==='faulted');
+  }
   /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
   function dungeonRows(query){
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
@@ -204,8 +214,23 @@
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
-    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+    var shown=matches.slice(offset,offset+size).map(r=>r.built?Object.assign({},r,{fault:faulted(r)}):r);
+    return Object.assign({},all,{rows:shown,people:all.rows.reduce((n,r)=>n+r.inside,0),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
   }
+  /*
+    Where the Teleport button beside a dungeon puts staff: outside, in front of
+    its door (dungeon-entry.ts), or in it where the staff built one in rooms
+    that are no dungeon of their own (dungeons.ts). null for no such spot.
+  */
+  var fronts=Object.create(null);
+  function frontOf(key){
+    if(key in fronts)return fronts[key];
+    var rest=g.__thornswoodDungeonRest,entry=g.__thornswoodDungeonEntry,place=rest&&rest.placeFor?rest.placeFor(key):null;
+    if(!place&&g.__thornswoodDungeons)return g.__thornswoodDungeons.staffPopulationDestination(key);
+    if(!place||place.key!==key||place.plain||!entry||!entry.frontOf)return null;
+    return fronts[key]=entry.frontOf(place.rooms);
+  }
+  function maySend(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'movement','staff'):true;}
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -219,12 +244,19 @@
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
-    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
-    if(tab==='dungeons')r.dungeons=dungeonRows(select);
+    if(tab==='spawns'){r.spawns=spawnRows(select);r.canGo=maySend(pid);}
+    if(tab==='dungeons'){
+      r.dungeons=dungeonRows(select);
+      if(r.dungeons&&maySend(pid))r.dungeons.rows.forEach(function(row){row.go=!!frontOf(row.key);});
+    }
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
-    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.worldevents=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
+    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.worldevents=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};
+      // Prayers for whoever dropped out and died for good, and whether this person may give them back (event-crash-prayer.ts).
+      var prayer=g.__thornswoodEventPrayer;if(prayer){r.worldevents.prayers=prayer.prayers();r.worldevents.mayGive=prayer.mayGive(pid);}
+      // Who asks to take an event's offer (lich.ts).
+      var offer=g.__thornswoodLich;if(offer)r.worldevents.asking=offer.asking();}
     return r;
   }
   /*
@@ -346,7 +378,7 @@
     var season=g.__thornswoodSeason,staff=g.__thornswoodStaff,not=[],did=0,index=['spring','summer','autumn','winter'].indexOf(ask.season);
     function part(words,ok,what,why){if(ok){did++;staff.record(what,pid,name(actor),0,'',why,0,{from:'game',realm:realm()});}else not.push(words);}
     if(ask.rate!==undefined)part('the clock',Number.isInteger(ask.rate)&&setClock(ask.clock,'rate',ask.rate),'gameclock','rate '+ask.rate);
-    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.setEpoch(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
+    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.turnTo(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
     if(ask.winterCold!==undefined)part('the winter cold',!!season&&season.setWinterCold(ask.winterCold),'season','winter '+ask.winterCold+' degrees colder');
     var weather=season?season.staffWeatherView():null,revision=ask.weather;
     if(ask.sky!==undefined&&(!Array.isArray(ask.sky)||ask.sky.length>10||!ask.sky.every(Array.isArray)))return {no:'That weather could not be read.'};
@@ -429,11 +461,20 @@
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
-      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
-        var place=sent(3),rests=g.__thornswoodDungeonRest;
-        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
-        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
-        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='goto'){
+        var door=sent(3),front=typeof door==='string'?frontOf(door):null,known=front&&g.__thornswoodDungeonRest.staffRows().rows.filter(r=>r.key===door)[0];
+        if(!known)said={no:'That dungeon has no door to stand at.'};
+        else if(!staff.goToSpot||!staff.goToSpot(cmd,pid,actor,front,known.name||'the dungeon'))said={no:'You cannot go there now.'};
+        else said='You are '+(g.__thornswoodDungeonRest.placeFor(door)?'outside ':'in ')+(known.name||'the dungeon')+'.';
+      }else if(tab==='dungeons'&&['open','cooldown','shut','openall','closeall','shutall','reopenall'].includes(action)){
+        var place=sent(3),rests=g.__thornswoodDungeonRest,every=action.endsWith('all');
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open or close a dungeon.'};
+        else if(typeof place!=='string'||!rests)said={no:'That dungeon cannot be changed.'};
+        else{try{
+          var turned=action==='shutall'||action==='reopenall'?rests.staffShutAll(action==='shutall'):every?rests.staffAll(action==='openall'):action==='shut'?rests.staffShut(place):rests.staffTurn(place,action==='open');
+          staff.record('dungeonrest',pid,name(actor),0,'',action+' '+(every?'':turned+' '+place),0,{from:'game',realm:realm()});
+          said=every?turned:turned+(action==='open'?' is open.':action==='shut'?' is shut down.':' is on its cooldown.');
+        }catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{
@@ -453,6 +494,44 @@
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may switch the world events.'};
         else if(!Array.isArray(every)||every.length!==2||!Number.isSafeInteger(every[0])||typeof every[1]!=='boolean'||!allEvents||!allEvents.setAll||!allEvents.setAll(every[0],every[1]))said={no:'The events could not be switched. Refresh first.'};
         else{staff.record('worldevent',pid,name(actor),0,'','every event '+(every[1]?'on':'off'),0,{from:'game',realm:realm()});said='Every event is '+(every[1]?'on':'off')+'.';}
+      }else if(tab==='worldevents'&&action==='again'){
+        // Start Over, and whether everybody who died in this try comes back (#10494): [revision, event, give back].
+        // The site answers for each of them in its own time, and can say no.
+        var again=sent(3),overEvents=g.__thornswoodWorldEvents,over=null,giver=g.__thornswoodEventPrayer;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may start a world event over.'};
+        else if(!Array.isArray(again)||again.length!==3||!Number.isSafeInteger(again[0])||typeof again[1]!=='string'||typeof again[2]!=='boolean')said={no:'The event could not be started over. Refresh first.'};
+        else if(again[2]&&(!giver||!giver.mayGive(pid)))said={no:'Only staff who may end a character may give one back.'};
+        else if(!overEvents||!overEvents.startOver||!(over=overEvents.startOver(again[0],again[1],again[2])))said={no:'The event could not be started over. Refresh first.'};
+        else{
+          staff.record('worldevent',pid,name(actor),0,'',again[1]+' started over'+(over.died?', and its '+over.died+' dead '+(again[2]?'given back':'stay dead'):''),0,{from:'game',realm:realm()});
+          said='The event has started over.';
+          var left=over.back.length,answers=[];
+          if(left){over.back.forEach(function(p){g.__thornswoodEventGiveBack(p,pid,'The event started over, and its dead with it',function(ok,words){answers.push(words);if(--left===0&&viewers[actor]===request)show(actor,pid,tab,said+' '+answers.join(' '),request.query);});});return;}
+        }
+      }else if(tab==='worldevents'&&action==='giveback'){
+        // Somebody who dropped out and died for good, prayed for: [profile]. The site answers in its own time.
+        var given=sent(3),prayed=g.__thornswoodEventPrayer;
+        if(!prayed||!Array.isArray(given)||given.length!==1||!Number.isSafeInteger(given[0]))said={no:'They could not be given back. Refresh first.'};
+        else{prayed.answer(given[0],pid,function(ok,words){if(viewers[actor]===request)show(actor,pid,tab,ok?words:{no:words},request.query);});return;}
+      }else if(tab==='worldevents'&&action==='offer'){
+        // Yes or no to whoever asks to take an event's offer (lich.ts): [profile, yes].
+        var wish=sent(3),lich=g.__thornswoodLich,judge=g.__thornswoodEventPrayer,verdict=null;
+        if(!judge||!judge.mayGive(pid))said={no:'Only staff who may end a character may answer this.'};
+        else if(!lich||!Array.isArray(wish)||wish.length!==2||!Number.isSafeInteger(wish[0])||typeof wish[1]!=='boolean'||!(verdict=lich.answer(wish[0],wish[1])))said={no:'It could not be answered. Refresh first.'};
+        else{staff.record('worldevent',pid,name(actor),wish[0],'','the offer: '+(wish[1]?'yes':'no'),0,{from:'game',realm:realm()});said=verdict;}
+      }else if(tab==='worldevents'&&action==='hand'){
+        // The work of an event, given out by whoever staff play to the parties beside them (event-story.ts, hand): [event].
+        var gift=sent(3),story=g.__thornswoodEventStory,took=-1;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may give out the work of an event.'};
+        else if(!story||!Array.isArray(gift)||gift.length!==1||typeof gift[0]!=='string'||(took=story.hand(actor,gift[0]))<0)said={no:'This event has no work to give out now. Refresh first.'};
+        else if(!took)said={no:'Nobody whose party may take it stands near you.'};
+        else{staff.record('worldevent',pid,name(actor),0,'',gift[0]+' work given out',0,{from:'game',realm:realm()});said='The work is in the journal of '+took+(took===1?' person.':' people.');}
+      }else if(tab==='worldevents'&&action==='fighter'){
+        // A faction counts as fighting the undead and the plague, or no longer (#10494): [revision, faction, on].
+        var tick=sent(3),tickEvents=g.__thornswoodWorldEvents;
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may tick a faction.'};
+        else if(!Array.isArray(tick)||tick.length!==3||!Number.isSafeInteger(tick[0])||typeof tick[1]!=='string'||typeof tick[2]!=='boolean'||!tickEvents||!tickEvents.setFighter||!tickEvents.setFighter(tick[0],tick[1],tick[2]))said={no:'The faction could not be changed. Refresh first.'};
+        else{staff.record('worldevent',pid,name(actor),0,'',tick[1]+(tick[2]?' counts':' no longer counts')+' as fighting the undead',0,{from:'game',realm:realm()});said=tick[1]+(tick[2]?' counts':' no longer counts')+' as fighting the undead and the plague.';}
       }else if(tab==='worldevents'&&action==='people'){
         // A freed city's people brought back, while its event is off: [revision, event].
         var back=sent(3),peopleEvents=g.__thornswoodWorldEvents;

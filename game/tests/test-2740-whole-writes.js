@@ -21,7 +21,11 @@
 //   1. Each of the eight writers writes through mp.writeFileWhole and no
 //      writeFileSync or renameSync touches its file.
 //   2. No in-place fallback is left anywhere in gamemode.js: no catch of a
-//      refused rename that writes the same file in place.
+//      refused rename that writes the same file in place. And no store is
+//      put over its old file with node's rename, which Windows refuses while
+//      any program reads the old one: the jail register's save was refused
+//      that way beside the bot pass on 29 Dec, and stayed off the disk. Three
+//      renames of a new file over an old one are left, each named below.
 //   3. The online writer, run against a stand-in mp: both files go through
 //      mp.writeFileWhole; a refused write leaves the files as they were, is
 //      said on the console once for each reason, and is not counted as
@@ -105,6 +109,12 @@ yes('no catch of a refused rename writes the file in place anywhere in gamemode.
     fallbacks.length === 0);
 yes('the three that did (the roster, the take limit, the mod settings) have no .tmp of their own left',
     !/var tmp = FILE \+ '\.tmp';/.test(src));
+// The two of the release list are the one text server-log.js carries as well,
+// which has no engine to ask, and are written only as a server starts (#4920).
+// The third is the mark beside a private ledger, which only the server opens.
+const over = (src.match(/renameSync\(\s*(?:[\w.]+ \+ '\.tmp'|tmp),\s*[\w.]+\s*\)/g) || []).sort();
+yes('no other store is renamed over its old file with node (' + over.join(', ') + ')',
+    over.join('|') === ["renameSync(TAKEN + '.tmp', TAKEN)", "renameSync(st.file + '.tmp', st.file)", 'renameSync(tmp,target)'].join('|'));
 
 // ---- 3: the online writer, run ----------------------------------------------------
 const START = '  // ------------------------------------------------------------- online ---';

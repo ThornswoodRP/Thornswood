@@ -37,6 +37,8 @@
                              board, for the books that go with it.
     private\courts.json     each hold's taxes and shifts, and who has a seat
                              or a rank in its court.
+    private\college.json    who is a member of the College, and its Master
+                             Wizards.
     private\last-left.json   when each character last left the world.
     private\take-limit.json  how much each character has taken from each
                              container lately.
@@ -45,6 +47,8 @@
                              paid. Both go, so the next start makes a fresh
                              one, as on a first deploy: one without the other
                              stops the dungeon rewards.
+    private\dungeon-claims.json how often each dungeon with a claim rule
+                             was cleared, in the world set aside (#9586).
     private\deleted-characters.json, a list of deleted characters the server
                              has not let go of yet (#2351). It names entries in
                              the registers above, so it goes aside with them
@@ -127,7 +131,7 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books, office, courts, contracts) are marked done in it. 'saves', the
+  dungeon, cargo, stalls, carts, books, office, courts, college, contracts, furniture) are marked done in it. 'saves', the
   gamemode's last part (the characters themselves, #9567), is not among
   them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
@@ -308,11 +312,11 @@ function Remote($script) {
 $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 # What a wipe moves aside, in each server folder: the header says why each one.
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
-           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json',
+           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json', 'private\college.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
-           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
+           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\dungeon-claims.json',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
            'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
@@ -322,7 +326,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
-$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'contracts')
+$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'contracts', 'furniture')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }

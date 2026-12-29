@@ -244,7 +244,8 @@
     on another character is still the friend the list names. You always know
     your own. Everybody else is Stranger, in every place this gamemode tells
     one person another's name: the look prompt, the P panel, the party list
-    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    and its map markers, an offer, a trade, a contract (knowsProfile,
+    below, #10653), and the chat (knownOf, below,
     goes to the voice service). A friend request is the one offer that says the
     asker's real name (offer, below), because it is them introducing
     themselves. The name over a head is the engine's: knownTick hands it
@@ -271,6 +272,19 @@
   function sees(s, pid) {
     var disguise = g.__thornswoodDisguise;
     return !!s.friends[pid] && !(disguise && disguise.worn(pid));
+  }
+
+  /*
+    knowsName for a person kept only by profile, who may be offline: a
+    contract's other signer (#10653). Themselves, or a friend not in a
+    disguise.
+  */
+  function knowsProfile(viewerActor, pid) {
+    var want = Number(pid) || 0;
+    if (!viewerActor || !want) { return false; }
+    if (profileOf(viewerActor) === want) { return true; }
+    var s = read(viewerActor);
+    return !!(s && sees(s, want));
   }
 
   function nameSeenBy(viewerActor, otherActor) {
@@ -438,6 +452,9 @@
     // And whether it offers a Master "Take on as apprentice" (#1634). See
     // takeOnMark in the character block.
     var ch = g.__thornswoodCharacter;
+    // And the spells they could teach them, for Teach a spell in the Esc
+    // menu (#10541). See teachMark in magic-for-others.ts.
+    var forOthers = g.__thornswoodMagicForOthers;
     // And whether it offers "Dye their hair" (#2675): you carry a dye.
     var dyes = g.__thornswoodHairDye;
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
@@ -452,6 +469,7 @@
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
         if (a === b) { continue; }
@@ -489,6 +507,12 @@
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
+        // ts: the spells you could teach them (#10541).
+        if (forOthers) {
+          if (mage === null) { mage = forOthers.teacherRecord(me.id) || false; }
+          var teach = mage ? forOthers.teachMark(mage, them.id) : null;
+          if (teach) { w[them.id.toString(16)].ts = teach; }
+        }
         // t: they have a wound to tend, and the prompt offers it (#1383).
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
@@ -730,7 +754,9 @@
     var mineFull = !mine.friends[theirPid] && Object.keys(mine.friends).length >= SOCIAL.mostFriends;
     var theirsFull = !theirs.friends[myPid] && Object.keys(theirs.friends).length >= SOCIAL.mostFriends;
     if (mineFull) {
-      return { mine: 'Your friends list is full.', theirs: nameOfPerson(actorId) + '\'s friends list is full.' };
+      // Said to the asker, who learns the name only when they are friends
+      // (#7476), and this refusal makes them none (#10963).
+      return { mine: 'Your friends list is full.', theirs: nameInLine(otherActor, actorId, true) + '\'s friends list is full.' };
     }
     if (theirsFull) {
       return { mine: nameOfPerson(otherActor) + '\'s friends list is full.', theirs: 'Your friends list is full.' };
@@ -1506,8 +1532,11 @@
     }
     if (hits.length === 1) { return { pid: hits[0], why: '' }; }
     if (hits.length > 1) { return { pid: 0, why: 'More than one friend by that name.' }; }
+    // Everybody online is looked through by the names friends know, and only a
+    // friend found that way is an answer: a stranger is answered as nobody, or
+    // the answers would spell out strangers' names (#7476, #10967).
     var target = findPerson(want);
-    if (!target.actorId) { return { pid: 0, why: 'Nobody on your friends list by that name.' }; }
+    if (!target.actorId || !s.friends[profileOf(target.actorId)]) { return { pid: 0, why: 'Nobody on your friends list by that name.' }; }
     return { pid: profileOf(target.actorId), why: '' };
   }
 
@@ -1668,7 +1697,9 @@
       if (all[i] === actorId) { continue; }
       var theirs = read(all[i]);
       if (!theirs) { continue; }
-      var who = nameOfPerson(all[i]);
+      // The owner as this reader knows them: a share passed on by a delegate or
+      // made to an office reaches people who are not the owner's friends (#10967).
+      var who = nameSeenBy(actorId, all[i]);
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
         var pages = [], others = 0;
@@ -1912,6 +1943,7 @@
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
         fame: String(nr.fm || ''),
+        teach: Array.isArray(nr.ts) ? nr.ts : [],
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
@@ -1993,16 +2025,7 @@
       // The letters they were handed, for the inbox: lettersView in the property block.
       letters: (function () {
         var prop = g.__thornswoodProperty;
-        return prop && prop.lettersView ? prop.lettersView(mine) : null;
-      })(),
-      // J's Boards tab: the ten towns, the board picked there, read only,
-      // and your jobs under it (#1627).
-      boards: (function () {
-        try {
-          var prop = g.__thornswoodProperty;
-          if (!prop || !prop.boardsView) { return null; }
-          return prop.boardsView(mine);
-        } catch (eBoards) { return null; }
+        return prop && prop.lettersView ? prop.lettersView(mine, actorId) : null;
       })()
     };
   }
@@ -2346,7 +2369,7 @@
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
-    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    STRANGER: STRANGER, knowsName: knowsName, knowsProfile: knowsProfile, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,

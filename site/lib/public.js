@@ -19,17 +19,13 @@ const crypto = require('crypto');
 const { PUBLIC } = require('./base');
 const { BLURB, escAttr, pageHtml } = require('./pages');
 const { knownBody, roadmapBody, writtenBody } = require('./written');
-const { DEPLOYED_BUILD, feedFile, readJsonQuiet } = require('./feed');
+const { DEPLOYED_BUILD, clientCommit, readJsonQuiet } = require('./feed');
 const newsPictures = require('../public/news-pictures');
 function creditsFacts() {
-  const feeds = {};
-  for (const pair of [['public', 'feed'], ['dev', 'feed-dev']]) {
-    const f = feedFile(pair[1]);
-    const v = f ? readJsonQuiet(f) : null;
-    const c = v && v.clientRuntime && v.clientRuntime.forkCommit;
-    if (typeof c === 'string') feeds[pair[0]] = c;
-  }
-  return { deployed: readJsonQuiet(DEPLOYED_BUILD), feeds: feeds };
+  return {
+    deployed: readJsonQuiet(DEPLOYED_BUILD),
+    clients: { public: clientCommit('main'), dev: clientCommit('dev') }
+  };
 }
 
 // Public discovery uses the configured project domain, never a request's Host.
@@ -73,17 +69,17 @@ function publicPageBody(route) {
     if (feed.launcher) body += '<p>Launcher <b>' + escAttr(feed.launcher) + '</b> is current.</p>';
     body += '<div id="newsAll">';
     for (const n of news) {
-      const details = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
       body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><div><h2>' +
         escAttr(n.title || '') + '</h2>' + (n.body ? '<p>' + escAttr(n.body) + '</p>' : '') +
-        (details.length ? '<ul>' + details.map(d => '<li>' + escAttr(d) + '</li>').join('') + '</ul>' : '') +
-        newsPictures.list(n.images) + '</div></article>';
+        newsPictures.lines(n) + newsPictures.list(n.images) + '</div></article>';
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';
   } else if (route === '/gallery') {
-    const shots = publicJson(GALLERY, []);
-    const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
+    // The newest 24, as the page's own "Newest first" and /api/public list
+    // them (#10635): gallery.json keeps a picture where it was approved, at
+    // its end, so its first 24 rows are the oldest.
+    const approved = galleryPage(0, 24, 'newest').gallery;
     body += '<div class="shots">';
     for (const g of approved) {
       if (!/^\/shot\/[^?#]+$/.test(g.url || '')) continue;
@@ -248,5 +244,5 @@ Object.assign(module.exports, { PAGES, PUBLIC_ORIGIN });
 const { readLists } = require('./store');
 const { readRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
-const { publicJson } = require('./limits');
+const { galleryPage, publicJson } = require('./limits');
 const { GALLERY } = require('./uploads');

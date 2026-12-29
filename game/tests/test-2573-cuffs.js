@@ -188,7 +188,7 @@ if (C && typeof C.used === 'function') {
   r.face(R, P);
   // One gesture and one key for both (Patrick, 27 Dec 2026): what cuffs somebody uncuffs them.
   yes('a guard putting a pair on facing them frees them, and that pair stays in the guard\'s pack',
-    C.used(R) === true && !C.cuffedBy(P) && r.count(R, CUFFS) === 1 && r.count(P, CUFFS) === 0 && /You take the cuffs off/.test(r.last(R)));
+    C.used(R) === true && !C.cuffedBy(P) && r.count(R, CUFFS) === 1 && r.count(P, CUFFS) === 0);
   yes('...and the key cuffs them again, in Whiterun\'s name, for a Whiterun guard with a pair',
     (r.addItem(G, '10e039:Skyrim.esm', 1), r.face(G, P), C.mayCuff(G, 11) === true && C.putOn(G, P) === true) &&
     C.cuffedBy(P).hold === 'whiterun' && r.count(G, CUFFS) === 0 && r.count(P, CUFFS) === 1);
@@ -242,7 +242,7 @@ if (C && typeof C.used === 'function') {
   yes('...and somebody not in cuffs is not offered it', C.canFree(R, P) === false && C.takeOff(R, P) === false && /not in cuffs/.test(r.last(R)));
   const freed = r.props[P][PROP];
   yes('...and the record says free, with a new stamp for their game', freed.bound === false && freed.at > rec.at);
-  yes('...and they are told a guard freed them', /A guard takes the cuffs off/.test(r.last(P)));
+  yes('...and neither is told, they both see it (#10733)', !/cuffs off/.test(r.last(P)) && !/cuffs off/.test(r.last(R)));
   yes('freed, they drop cuffs as they like again', C.mayLetGo(P, CUFFS, 1) === true);
   yes('freed, a weapon goes in their hands again', r.mp.onEquipItemAttempt(P, 0x12eb7) === true);
   const G2 = r.person(0xff000005, 15, 'whiterunCell:T.esm'); r.guards[15] = ['whiterun'];
@@ -264,6 +264,20 @@ if (C && typeof C.used === 'function') {
     r3.people[pr].place = 'riftenCell:T.esm'; r3.people[g1].place = 'riftenCell:T.esm';
     r3.face(g1, pr);
     yes('...and in Riften, the Whiterun guard who cuffed them frees them too', C3.takeOff(g1, pr) === true && !C3.cuffedBy(pr));
+  }
+
+  // Somebody whose owner left in the middle of a fight still stands there (#9823).
+  {
+    const r4 = rig(), C4 = r4.C;
+    const g4 = r4.person(0xff000021, 31, 'whiterunCell:T.esm'), gone = r4.person(0xff000022, 32, 'whiterunCell:T.esm');
+    r4.guards[31] = ['whiterun']; r4.addItem(g4, C_, 1); r4.face(g4, gone);
+    r4.people[gone].npc = true;   // not online
+    r4.g.__thornswoodBlows = { staying: function () { return []; } };
+    yes('somebody not online is not in front of anybody', C4.facing(g4) === 0);
+    r4.g.__thornswoodBlows.staying = function () { return [gone]; };
+    // Their session took their join pass with it.
+    r4.g.__thornswoodPassHeld = function (pid) { return pid === 32; };
+    yes('somebody who left in a fight and still stands there is cuffed like anybody', C4.used(g4) === true && !!C4.cuffedBy(gone));
   }
 
   // Place rules.
@@ -662,40 +676,16 @@ yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, 
     /!cuffs\.isCuffed\(them\.id\)\) \{\s*if \(cuffing < 0\) \{ cuffing = cuffs\.mayCuff\(me\.id, me\.pid\) \? 1 : 0; \}\s*if \(cuffing\) \{ w\[them\.id\.toString\(16\)\]\.cu = 1; \}/.test(gm));
 }
 
-// What the server holds off, as the front plugin reads it (#2620). The
-// controls watchdog and the stuck rescue are gone, so nothing in the plugin
-// switches fighting back on; the cuffs' own script keeps it off while bound,
-// and the input line names it as held rather than off.
+// What the cuffs' own script keeps off while somebody is bound, by name, for
+// the talking idle, which never plays over it.
 const front = fs.readFileSync(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(String.fromCharCode(13)).join('');
 function frontSlice(a, b) { const i = front.indexOf(a); const j = i < 0 ? -1 : front.indexOf(b, i); return (i >= 0 && j >= 0) ? front.slice(i, j + b.length) : null; }
-const controlsBlock = frontSlice('  const CONTROLS = [', '  function pulseControls() {');
-const pulseControlsSrc = frontSlice('  function pulseControls() {', '\n  }\n');
-yes('the front plugin reads what the server holds off', !!controlsBlock && controlsBlock.indexOf('function heldOff()') >= 0 && !!pulseControlsSrc);
-if (controlsBlock && pulseControlsSrc) {
-  const calls = [];
-  const flags = { fighting: true };
-  const Game = {
-    enablePlayerControls: function () { calls.push([].slice.call(arguments)); },
-    getPlayer: function () { return { getParentCell: () => null, isWeaponDrawn: () => false }; },
-    disablePlayerControls: function (move, fight) { if (fight) flags.fighting = false; }
-  };
-  [['movement', 'isMovementControlsEnabled'], ['fighting', 'isFightingControlsEnabled'], ['camera', 'isCamSwitchControlsEnabled'],
-   ['looking', 'isLookingControlsEnabled'], ['sneaking', 'isSneakingControlsEnabled'], ['menus', 'isMenuControlsEnabled'],
-   ['activate', 'isActivateControlsEnabled'], ['journal', 'isJournalControlsEnabled']].forEach(function (p) {
-    Game[p[1]] = function () { return flags[p[0]] !== false; };
-  });
-  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Game: Game };
-  const H = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + controlsBlock.replace('  function pulseControls() {', '') + pulseControlsSrc +
-    '\nreturn { heldOff: heldOff, line: pulseControls };')(fsp, { now: function () { return 1000; } });
-  yes('nothing held: nothing named', H.heldOff().length === 0 && H.line() === ', controls on');
-  fsp.Debug = { sendAnimationEvent() {} };
-  if (C) new Function('ctx', C.ownerScript())({ sp: fsp, state: {}, value: { bound: true, at: 1 } });
-  yes('first cuffs write an object that the talking idle can read', typeof fsp.storage.thornswoodControlsHeld === 'object');
-  yes('cuffed: fighting is named', H.heldOff().join() === 'fighting');
-  yes('...and the input line names it as held, not as off (' + H.line() + ')', H.line() === ', controls on, held [fighting]');
-  flags.camera = false;
-  yes('...while anything else off is still named as off (' + H.line() + ')', H.line() === ', controls off [camera], held [fighting]');
-  yes('...and nothing switched any control on', calls.length === 0);
+if (C) {
+  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Debug: { sendAnimationEvent() {} },
+    Game: { getPlayer: () => ({ getParentCell: () => null, isWeaponDrawn: () => false }), disablePlayerControls() {}, enablePlayerControls() {} } };
+  new Function('ctx', C.ownerScript())({ sp: fsp, state: {}, value: { bound: true, at: 1 } });
+  const held = fsp.storage.thornswoodControlsHeld;
+  yes('first cuffs write an object that names fighting as held', !!held && typeof held === 'object' && !!held.fighting);
 }
 {
   const look = require('../../tests/fixtures/look-actions')(front);

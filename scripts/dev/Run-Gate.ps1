@@ -113,7 +113,9 @@
   new sources to old tables and say nothing of the change. It names each,
   and the run is not the whole gate. The merge release runs every content
   check over the merge's own build before anything carries it, so none is
-  lost, only moved to where its build is. Before any of that, each share
+  lost, only moved to where its build is. The merge queue lays the merge's
+  own build instead (#6879), and its pick adds every content check to what
+  the change reaches (#9629). Before any of that, each share
   builds the tables that need no game from the checkout itself
   (scripts\release\Rebuild-RunnerTables.ps1, #9629), so the code a pull
   request changes is not held to main's copies of those.
@@ -265,8 +267,21 @@ function Read-MapOnce([string]$maps) {
         if (Test-Path -LiteralPath $pf) {
             $plat = [IO.File]::ReadAllText($pf) | ConvertFrom-Json
             if ([string]$plat.commit -eq [string]$m.commit) {
-                foreach ($h in $plat.harnesses.PSObject.Properties) { if ($h.Value.linux -eq $true) { $null = $script:OnLinux.Add($h.Name) } }
-                Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
+                # Each verdict is about the harness's file as it was measured,
+                # so one whose file this checkout has otherwise runs on
+                # Windows (#10718).
+                $lf = Join-Path $env:RUNNER_TEMP 'gate-linux.txt'
+                # One that can load a changed test helper keeps its verdict
+                # and is held on its share to the SKIP lines it was measured
+                # with (#10734), which go into the plan.
+                $sf = Join-Path $env:RUNNER_TEMP 'gate-linux-skips.json'
+                & node $Affected linux $pf (Join-Path $maps ([string]$m.key + '.tree.gz')) ([string]$m.commit) $lf $traces $sf 2>&1 | ForEach-Object { Say ([string]$_) }
+                if ($LASTEXITCODE -eq 0) {
+                    $measured = [IO.File]::ReadAllText($sf) | ConvertFrom-Json
+                    foreach ($p in $measured.PSObject.Properties) { $script:LinuxSkips[$p.Name] = @($p.Value) }
+                    foreach ($n in [IO.File]::ReadAllLines($lf)) { if ($n.Trim()) { $null = $script:OnLinux.Add($n.Trim()) } }
+                    Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
+                } else { Say ('Its platforms file could not be held to this checkout (exit ' + $LASTEXITCODE + ', the lines above say why), so every harness runs on Windows.') }
             } else { Say ('Its platforms file is of ' + [string]$plat.commit + ', not the map''s commit, so every harness runs on Windows.') }
         } else { Say 'It says nothing of Linux (no platforms file), so every harness runs on Windows.' }
         return [pscustomobject]@{ Commit = [string]$m.commit; Traces = $traces; Tree = (Join-Path $maps ([string]$m.key + '.tree.gz')) }
@@ -347,7 +362,9 @@ function Get-ContentList([switch]$Stale) {
         # Not every input: the shares build some tables again themselves, and
         # a source only those read leaves nothing stale (ContentPaths.ps1).
         [IO.File]::WriteAllLines($inputsFile, (Get-ThornswoodStaleInputs $Repo 'scripts/mods/Add-ContentRecords.py' $built))
-        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
+        $oldFile = Join-Path $tmp 'content-stale-writes.txt'
+        [IO.File]::WriteAllLines($oldFile, (Get-ThornswoodStaleWrites $Repo 'scripts/mods/Add-ContentRecords.py' $built))
+        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out $oldFile 2>&1 | ForEach-Object { Say ([string]$_) }
     } else {
         & node $Affected checks $mapFile '-' $commit $gateFile $writesFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
     }
@@ -399,6 +416,7 @@ function Split-Shares([string[]]$list, [int]$count) {
 
 $script:Seconds = @{}
 $script:OnLinux = [System.Collections.Generic.HashSet[string]]::new()
+$script:LinuxSkips = @{}
 $run = $gate
 $whole = $true
 # What a run that is not the whole gate left out (#7101 thread, 29 Nov 2026):
@@ -428,6 +446,7 @@ if ($Stale) {
 }
 
 $left = ''
+$measuredFile = ''
 if ($Pick -gt 0) {
     # THE PICK (#5183): one job before the shares picks and splits, so every
     # share runs its part of one list from one map. Each share fetching the
@@ -494,6 +513,21 @@ if ($Pick -gt 0) {
                 if (-not $left) { $left = 'content' }
                 Say ('{0} content checks do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $list.Count))
             }
+        } elseif ([string]$env:CONTENT_SAME -eq 'yes' -and $env:GITHUB_EVENT_NAME -eq 'merge_group' -and $null -ne $traced) {
+            # EVERY CONTENT CHECK IN THE QUEUE (#9629). The change from the
+            # map is one between two trees, and git holds nothing the content
+            # build writes, so the list above misses a check that reads only
+            # what was built: a merge that changes a builder would land with
+            # the checks of the table it now writes otherwise first run after
+            # it. They run beside the rest, under the trace as they do: on 22
+            # Dec 2026 about 30 more harnesses a merge, 220 s of them in all.
+            $every = Get-ContentList
+            $more = @($every | Where-Object { $list -notcontains $_ })
+            if ($more.Count) {
+                $list = @($list) + $more
+                $traced = $list
+                Say ('{0} content checks more run here, which the change from the map does not reach: each reads what the content build writes, and git does not hold that.' -f $more.Count)
+            }
         }
     } catch {
         Write-Host ('::error::' + $_.Exception.Message)
@@ -552,6 +586,17 @@ if ($Pick -gt 0) {
     $l = Split-For $toLinux (Get-MostShares $toLinux $LinuxShares 'Linux') 'Linux'
     Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } elseif ($left -eq 'map') { 'what the change from the map reaches' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
     $plan = [ordered]@{ of = $w.Of; whole = $whole; gate = $gate.Count; shares = $w.Parts; linux = [ordered]@{ of = $l.Of; shares = $l.Parts } }
+    # Only when a changed test helper leaves some to hold (#10734): for each
+    # Linux share a 1 or a 0 a harness, in its order, and the lines of those
+    # that have any. Not every name again: the plan is one environment
+    # variable, which Linux keeps to 131,072 characters, and 2,162 names
+    # took 77,797 of them on 28 Dec 2026.
+    if (@($toLinux | Where-Object { $script:LinuxSkips.ContainsKey($_) }).Count) {
+        $plan.linux.held = @(foreach ($part in $l.Parts) { -join @(foreach ($n in $part) { [int]$script:LinuxSkips.ContainsKey($n) }) })
+        $lines = [ordered]@{}
+        foreach ($n in $toLinux) { if (@($script:LinuxSkips[$n]).Where({ $_ }).Count) { $lines[$n] = @($script:LinuxSkips[$n]) } }
+        $plan.linux.skips = $lines
+    }
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
@@ -596,6 +641,24 @@ if ($Of -gt 1 -or $planText) {
         $whole = [bool]$plan.whole
         if ($whole -and $all.Count -ne $gate.Count) { Write-Host ('::error::the pick''s plan says whole and holds ' + $all.Count + ' of the gate''s ' + $gate.Count); exit 1 }
         $run = @(foreach ($n in @(@($mine.shares)[$Shard - 1])) { if ($null -ne $n) { [string]$n } })
+        # What a Linux share holds a harness to when a test helper it can
+        # load changed (#10734): its part of the plan's, in a file, for the
+        # lines are too long for a command line.
+        if ($mine.PSObject.Properties['held']) {
+            $marks = [string]@($mine.held)[$Shard - 1]
+            if ($marks.Length -ne $run.Count) { Write-Host ('::error::the pick''s plan marks ' + $marks.Length + ' harnesses of this share, and it has ' + $run.Count); exit 1 }
+            $held = [ordered]@{}
+            for ($i = 0; $i -lt $run.Count; $i++) {
+                if ($marks[$i] -ne '1') { continue }
+                $p = $mine.skips.PSObject.Properties[$run[$i]]
+                $held[$run[$i]] = @(if ($p) { $p.Value })
+            }
+            if ($held.Count) {
+                $measuredFile = Join-Path $env:RUNNER_TEMP 'gate-measured-skips.json'
+                [IO.File]::WriteAllText($measuredFile, ($held | ConvertTo-Json -Compress))
+                Say ('{0} of them can load a test helper that changed, so each is held to the SKIP lines its measured run said.' -f $held.Count)
+            }
+        }
         Say ('{0}Share {1} of {2} of {3}: {4} of its {5} harnesses, as the job "Pick the gate harnesses" split them (its log says why each runs).' -f $(if ($Platform -eq 'Linux') { 'Linux ' } else { '' }), $Shard, $Of, $(if ($whole) { 'the whole gate' } else { 'what this change can reach' }), $run.Count, $all.Count)
     } else {
         $run = (Split-Shares $gate $Of)[$Shard - 1]
@@ -643,6 +706,7 @@ if ($run.Count) {
     $with = @{ Only = ($run -join ' '); Throttle = $Throttle; Share = $share; BudgetSeconds = $BudgetSeconds }
     if ($StartLog) { $with.StartLog = $StartLog }
     if ($Unjudged.Trim()) { $with.Unjudged = $Unjudged }
+    if ($measuredFile) { $with.MeasuredSkips = $measuredFile }
     if ($Report) { $with.Report = $Report }
     if ($Summary) { $with.Summary = $Summary; $with.Title = $title }
     & (Join-Path $Here 'Nightly-Harnesses.ps1') @with

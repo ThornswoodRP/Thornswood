@@ -4,6 +4,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 var fs = require('fs');
 var path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 // The repo is wherever this file is, never a path off one machine: a test
 // that names somebody's home folder is a test only that machine can run,
@@ -40,6 +41,7 @@ function idOf(desc) {
 function log() { /* quiet */ }
 
 var mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   // A form by its plugin (#6245): the reverse of idOf above.
   getDescFromId: function (id) {
@@ -167,8 +169,10 @@ var CELL = '3c:Skyrim.esm';
 // reset with the fixtures, because outliving a restart is what it is for.
 var FAR = 40000;
 var CABBAGE = 'bcf48:Skyrim.esm';
-var APPLE = '2c91:JKs Skyrim.esp';
 var XJKWO_APPLE = "141081:JK's Whiterun's Outskirts.esp";
+// JKs Skyrim.esp's orchard left the collection in revision 7 (#9569). The
+// Outskirts' green apple is the expert tree without the quest orchard's rule.
+var APPLE = "141088:JK's Whiterun's Outskirts.esp";
 
 var pass = 0, fail = 0;
 function check(what, got, want) {
@@ -180,7 +184,7 @@ function check(what, got, want) {
 
 // 1. The table: the four bases the crops pass does not list, and the cap.
 check('the JK Whiterun apple tree is a crop', own(CROPS, XJKWO_APPLE), 'true');
-check('the carrot plant is a crop', own(CROPS, '2493d:JKs Skyrim.esp'), 'true');
+check('the carrot plant is a crop', own(CROPS, "1503ff:JK's Whiterun's Outskirts.esp"), 'true');
 var over = Object.keys(CROPS).filter(function (d) { return CROPS[d].growMinutes >= 60; });
 check('every wait is under the engine hour', over.length, '0');
 check('cabbage is a novice crop', CROPS[CABBAGE].rank, 'novice');
@@ -190,7 +194,11 @@ check('the orchard is expert', CROPS[APPLE].rank, 'expert');
 ['1045e', '1045f', '10460', '110b9', '110ba', '110cd'].forEach(function (id) {
   check('the Hearthfires planter ' + id + ' is a crop (#3141)', own(CROPS, id + ':HearthFires.esm'), 'true');
 });
-check('crop count', Object.keys(CROPS).length, '20');
+// The crops the pass read out of the load order, and the six planters. The
+// number moves with the plugins, so it is read from the table.
+var beyondThePass = Object.keys(CROPS).filter(function (d) { return !own(CROPS_BY_BASE, d); });
+check('the crops are the pass\'s ' + Object.keys(CROPS_BY_BASE).length + ' and the planters', beyondThePass.length, '6');
+check('and every crop of the pass is one', Object.keys(CROPS_BY_BASE).every(function (d) { return own(CROPS, d); }), 'true');
 check('tundra cotton is not a farm crop (#626)', own(CROPS, 'bb947:Skyrim.esm'), 'false');
 
 // 2. The rank gate is live (findings 8 and 14).

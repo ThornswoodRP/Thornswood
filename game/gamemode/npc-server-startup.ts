@@ -31,7 +31,8 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings)
+    .update(JSON.stringify(globalThis.__thornswoodDungeonCamps && globalThis.__thornswoodDungeonCamps.DOC || null)).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -106,6 +107,10 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        // Who gives a quest and trades nothing (#9578).
+        givers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['quest-givers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['quest-givers.json']))
+          : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
@@ -127,6 +132,8 @@ try {
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
       // #9721: the world events switched on, as the world events block below read them.
       events:()=>globalThis.__thornswoodWorldEventTable,
+      // #9587: the outdoor camps, as the camps block below read them.
+      camps:()=>globalThis.__thornswoodDungeonCamps,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
@@ -145,8 +152,12 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        // #10494: a member of a world event starts a fight with a person.
+        fightBegan:(id,person)=>{const events=globalThis.__thornswoodWorldEvents;if(events && events.fightBegan) events.fightBegan(id,person);},
+        // What a fight asks of the rest of the server (npc-fight-world.ts).
+        ...globalThis.__thornswoodNpcFight.options,
         // How Skyrim places a gate, for one the server has not moved (#9536).
-        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
+        startPose:id=>globalThis.__thornswoodPlacedScripts.startPose(id)});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

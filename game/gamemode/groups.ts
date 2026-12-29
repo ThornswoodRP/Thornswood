@@ -135,6 +135,18 @@ function thornswoodBooks(env) {
     };
   }
 
+  /*
+    The name somebody who was asked in is shown by (#7476, #10882): their
+    name when the one reading knows them, Stranger when not. The look prompt
+    and the Invite buttons already say Stranger; the answer and the Asked
+    list say the same.
+  */
+  function nameKnownBy(viewerActor, pid, name) {
+    if (env.knows) { return env.knows(viewerActor, pid) ? name : 'Stranger'; }
+    var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
+    return soc && soc.knowsProfile && soc.knowsProfile(viewerActor, pid) ? name : 'Stranger';
+  }
+
   function onlineMap() {
     if (env.online) { return env.online() || {}; }
     var out = {};
@@ -174,12 +186,7 @@ function thornswoodBooks(env) {
 
   function writeJson(file, obj) {
     try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { }
-    var body = JSON.stringify(obj);
-    var tmp = file + '.tmp';
-    fs.writeFileSync(tmp, body);
-    var fd = fs.openSync(tmp, 'r+');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, file);
+    env.saveWhole(file, JSON.stringify(obj));
   }
 
   /*
@@ -735,7 +742,7 @@ function thornswoodBooks(env) {
     if (asked) { return asked; }
     pending[hit.pid] = { bookId: book.id, from: Number(pid), at: now(), name: hit.name || 'somebody' };
     refresh();
-    return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
+    return 'You asked ' + nameKnownBy(actorId, hit.pid, hit.name || 'them') + '. They have 45 seconds.';
   }
 
   function accept(pid, name) {
@@ -1335,6 +1342,8 @@ function thornswoodBooks(env) {
       role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
       leave: !!(mine && !ownsAccount(b, pid)),
       follows: !!b.leader,
+      // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
+      faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
       people: people,
       chat: chat,
       priceList: prices,
@@ -1488,7 +1497,7 @@ function thornswoodBooks(env) {
       if (v.invite) {
         v.near = (env.near ? env.near(actorId) : []).filter(function (o) { return !memberOf(b, o.pid); }).map(function (o) { return { id: o.id, name: o.name }; });
         v.asked = Object.keys(pending).filter(function (p) { return pending[p].bookId === b.id && now() - pending[p].at <= OFFER_MS; }).map(function (p) {
-          return { pid: Number(p), name: pending[p].name, at: pending[p].at };
+          return { pid: Number(p), name: nameKnownBy(actorId, Number(p), pending[p].name), at: pending[p].at };
         });
       }
       if (v.canPrices) { v.atBoard = validHold(standingHold(actorId).toLowerCase()); }
@@ -1623,9 +1632,31 @@ function thornswoodBooks(env) {
     return { counts: c, saved: true };
   }
 
+  /*
+    A STAFF RENAME IN THE BOOKS (#10894). Their place in every book carries
+    their new name, the one its pages, its owner line and the Discord ask
+    for a faction rank read, as a door does (property.ts, A STAFF RENAME).
+    A save that fails puts the books back, as release does.
+  */
+  function renamed(pid, name) {
+    var c = { members: 0 }, p = Number(pid) || 0, n = String(name || '');
+    if (!active) { return { counts: c, saved: false }; }
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var before = JSON.parse(JSON.stringify(store));
+    store.forEach(function (book) {
+      book.members.forEach(function (m) { if (m.pid === p && m.name !== n) { m.name = n; c.members++; } });
+    });
+    if (!c.members) { return { counts: c, saved: true }; }
+    try { save(); }
+    catch (e) { store = before; return { counts: c, saved: false }; }
+    refresh();
+    return { counts: c, saved: true };
+  }
+
   return {
     provider: provider,
     release: release,
+    renamed: renamed,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
@@ -1722,7 +1753,7 @@ function thornswoodBooks(env) {
       return Object.assign({ hauls: hauls }, ships ? ships.fleet() : { ships: [], routes: [] });
     }
     var api = thornswoodBooks({
-      fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
+      fs: fs, path: path, privDir: privDir, saveWhole: function (file, text) { mp.writeFileWhole(file, text); }, rewardPrices: table('COMMISSION_REWARD_PRICES'),
       ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
       halls: function (pid) { return g.__thornswoodProperty.ownedBy(pid).map(building); },
       // The hall stands while anybody in the group holds the building.
@@ -1740,6 +1771,7 @@ function thornswoodBooks(env) {
     });
     g.__thornswoodBooks = api;
     if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('books', api.release); }
+    (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).books = api.renamed;
     g.__thornswoodBooksTimer = setInterval(function () {
       try { api.noteTick(); } catch (e3) { }
     }, 5000);

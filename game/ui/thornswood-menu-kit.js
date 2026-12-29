@@ -10,7 +10,7 @@
 
     name       what the page is called
     views      which tabs it draws, { '<tab>': function (t) }, by the tab's own
-               key, 'via:<via>' for a tab the server menu block sent, or
+               key or the view it names, 'via:<via>' for a tab the server menu block sent, or
                'from:<source>' for one thornswood-menu-tabs.js adds
     tools      which staff tools of the K view's officePage it draws,
                { '<tool>': function (officePage) }
@@ -65,9 +65,15 @@
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
     catch (e) { /* no plugin to tell, outside the game: nothing holds the keyboard for it */ }
   }
-  function net(line) {
+  function net(line, mustAccept) {
     try {
-      if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line); return true; }
+      var chat = window.thornswoodNet;
+      if (!chat || !chat.say) return false;
+      // Only a caller about to give up a draft needs proof of acceptance.
+      // Chat answers false both for refusals and for lines held until reconnection.
+      var before = mustAccept === true && chat.state && chat.state().enqueued;
+      var sent = window.thornswoodNet.say(line);
+      return mustAccept !== true || sent === true || (typeof before === 'number' && chat.state().enqueued > before);
     } catch (e) { /* the line is not sent; false says so */ }
     return false;
   }
@@ -105,7 +111,8 @@
   /*
     THE LOOK. The colours, sizes and controls are thornswood-theme.js's, under
     the menu's root; these are the frame's own rules and the pages'. A colour is
-    always a name (--acc, --dim), so a theme reaches all of it. No :hover and no
+    always a name (--acc, --dim), so a theme reaches all of it. A button
+    under the arrow and one pressed are the theme's (TOUCH), and there are no
     transitions.
   */
   var THEME = window.thornswoodTheme;
@@ -182,11 +189,6 @@
     '& .menu-status.no{border-color:var(--bad);color:var(--bad)}',
     '& .menu-status.ok{border-color:var(--ok);color:var(--ok)}',
 
-    '& .menu-leave{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:var(--over)}',
-    '& .menu-leave .card{position:relative;width:420px;max-width:calc(var(--sw,100vw) - 48px);gap:12px;padding:24px 26px;border-color:transparent;background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
-    '& .menu-leave .card>.name{font-size:max(12px,calc(var(--size) + 4px))}',
-    '& .menu-leave .row{justify-content:flex-end;margin:0}',
-
     '& .lead,& .card .desc,& .card .inn,& .desc{margin:0;color:var(--dim);line-height:1.5}',
     '& .said{padding:8px 12px;border:1px solid var(--edge);border-radius:var(--round);background:var(--accsoft);color:var(--bright)}',
     '& .said.no{border-color:var(--bad);color:var(--bad)}',
@@ -206,8 +208,8 @@
     '& .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;border:0!important;outline:0!important;background:none!important;box-shadow:none!important}',
     '& .esc-embedded>.panel>h2,& .esc-embedded>.panel>.head,& .esc-embedded>.panel>.ts-thorns{display:none!important}',
     '& .esc-embedded [data-act="help"],& .esc-embedded [data-act="settings"],& .esc-embedded [data-act="close"],& .esc-embedded button[id$="-close"],& .esc-embedded button[id$="-settings"],& .esc-embedded button[id$="-help"]{display:none!important}',
-    '& #ts-party>.panel,& #ts-journal>.panel{grid-template-rows:minmax(0,1fr)}',
-    '& #ts-party>.panel>.foot,& #ts-journal>.panel>.foot{display:none}',
+    '& #ts-party>.panel{grid-template-rows:minmax(0,1fr)}',
+    '& #ts-party>.panel>.foot{display:none}',
     '& .esc-embedded:not(.themed)>.panel button{min-height:26px;padding:3px 10px;border-color:var(--line);border-radius:max(2px,calc(var(--round) - 2px));background:var(--panel2);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);letter-spacing:normal;text-transform:none}',
     '& .esc-embedded:not(.themed)>.panel button.go,& .esc-embedded:not(.themed)>.panel button.on,& .esc-embedded:not(.themed)>.panel button.primary,& .esc-embedded:not(.themed)>.panel button.mine{border-color:var(--acc2);background:linear-gradient(180deg,var(--acc),var(--acc2));color:var(--acc-ink);font-weight:600}',
     '& .esc-embedded:not(.themed) h3{color:var(--acc);font:max(12px,calc(var(--size) + 1px)) var(--head);letter-spacing:normal;text-transform:none}',
@@ -227,10 +229,15 @@
     S.status = 'Sent.'; S.statusKind = '';
     drawFoot();
   }
-  /* A question over the menu, with the border the menus have. */
-  function over(layer, card) {
+  /* True while the mouse is down on something in root: draw then runs once the click is over (thornswood-bridge.js, A PRESS IS FINISHED). */
+  function pressed(root, draw) {
+    var d = window.thornswoodDialog;
+    return !!(d && d.pressed && d.pressed(root, draw));
+  }
+  /* A question over a menu, the Esc menu's unless another root is named, with the border the menus have. */
+  function over(layer, card, root) {
     layer.appendChild(card);
-    S.root.appendChild(layer);
+    (root || S.root).appendChild(layer);
     if (window.thornswoodThorns) window.thornswoodThorns.put(card, {size: 0.42, foot: false});
   }
   function confirmChoice(title, warning, run) {
@@ -314,7 +321,7 @@
     frame: null,             // thornswood-menu.js, once it is in
     tell: tell, net: net, el: el, cap: cap, fmt: fmt,
     whenOpens: whenOpens, officePage: officePage, drawFoot: drawFoot, own: own, officeSay: officeSay,
-    confirmChoice: confirmChoice, over: over,
+    confirmChoice: confirmChoice, over: over, pressed: pressed,
     reasonAction: reasonAction, durationReason: durationReason, cancelLeave: cancelLeave, navButton: navButton
   };
   // The frame is the last file in, so a page asks it through here.

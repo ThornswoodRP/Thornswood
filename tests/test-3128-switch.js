@@ -161,7 +161,7 @@ let G = game();
       departed.box.globalThis.__thornswoodInWorld === false && departed.box.menuPhase === 0 &&
       departed.box.menuAgain?.id === 4242 && departed.box.menuAgain?.switched === true);
   yes('return to title removes the old needs display before asking for a character',
-      departed.js.some(function (s) { return /getElementById\('ts-hud'\)/.test(s); }));
+      departed.js.some(function (s) { return /'ts-hud'/.test(s) && /\.remove\(\)/.test(s); }));
   yes('return to title removes the native labels and clears our overhead entries',
       departed.textsDestroyed.join() === '19,20' && departed.noticesCleared === 1 &&
       Object.keys(departed.box.sp.storage.idTextNickname).length === 0);
@@ -330,8 +330,8 @@ yes('the page\'s message reaches the change character block', /if \(what === 'me
 {
   const m = require('./fixtures/esc-pages')();
   m.show('identity');
-  yes('the Character page has Change character', !!m.button('Change character'));
-  m.press('Change character');
+  yes('the Character page has Change character', !!m.button('Change Character'));
+  m.press('Change Character');
   yes('which shuts the menu and then says menu:switch', !m.S.shown && m.told.pop() === 'thornswood-front menu:switch' && m.told.pop() === 'thornswood-front menu:closed');
 }
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));

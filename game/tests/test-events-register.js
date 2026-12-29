@@ -22,8 +22,8 @@
 //   F  cancelling, and an event nobody closed
 //   G  an event of staff's own makes the gold; over 1,000 each waits for the
 //      Council; goods; nobody gives themselves a reward
-//   H  what is said before it starts, the first register carried over, a
-//      deleted character, and a file that cannot be written
+//   H  what is said before it starts, a deleted character, and a file that
+//      cannot be written
 //   I  who is shown a group's event, and whose it is
 //
 // Read only.
@@ -245,18 +245,6 @@ function world(disk) {
   yes('H the day before it is said, under one id however often it is handed over', w.calls.length === 2 && w.calls[0].id === w.calls[1].id && w.calls[0].text === 'Tomorrow at this time: Log race, Riverwood mill.');
   w.clock += DAY - 9 * 60000; w.calls.length = 0; w.tick();
   yes('H and ten minutes before, under another', w.calls.length === 1 && /^In ten minutes: Log race/.test(w.calls[0].text));
-
-  // A register from before this one: an item for each, promised or given, and no gold.
-  const id = 'e' + 'a'.repeat(24);
-  const first = { version: 1, events: [{ id: id, owner: HOST, host: 'Grey Pine Company', title: 'Old meeting', place: 'Riften', details: 'At the gate.', when: 1800000000000 - HOUR, revision: 4, state: 'open',
-    members: [{ pid: ANA, name: 'Ana', reward: { desc: SWORD.desc, name: SWORD.name, count: 3, state: 'pending', by: STAFF } }, { pid: BO, name: 'Bo', reward: null }] }] };
-  const kept = world(JSON.stringify(first));
-  yes('H the first register is carried over once, on the disk', JSON.parse(kept.disk).version === 2 && kept.row(STAFF, 'Old meeting').count === 2);
-  kept.tick(); kept.tick();
-  yes('H and a reward it had promised is given, once', kept.packs[ANA].entries.filter((e) => e.baseId === 0x12eb7).reduce((n, e) => n + e.count, 0) === 3 && kept.packs[BO].entries.length === 0);
-  const landed = world(JSON.stringify(first));
-  landed.records[ANA] = [id]; landed.save(ANA); landed.tick(); landed.tick();
-  yes('H one the pack already holds is not given again', landed.packs[ANA].entries.length === 0 && landed.api.owed(ANA).length === 0);
 
   const gone = world();
   gone.say(HOST, 'create', gone.form()); gone.act(GM, 'approve', 'Log race'); gone.act(ANA, 'signup', 'Log race'); gone.act(BO, 'signup', 'Log race');

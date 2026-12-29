@@ -3560,14 +3560,14 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// "game 1.6.1170" in the corner and in the hero line, or what the exe
+        /// "Game 1.6.1170" in the corner and in the hero line, or what the exe
         /// actually is when it is not that. Redrawn after a downgrade.
         /// </summary>
         static void DrawBuildLine()
         {
             string build = Downgrade.Needed(cfg) ? Downgrade.Describe(cfg) : "1.6.1170";
-            if (txtBuildLine != null) txtBuildLine.Text = "game " + build;
-            if (txtHeroLine != null) txtHeroLine.Text = Checks.EnabledPlugins() + " plugins  ·  game " + build + "  ·  launcher " + Updater.Version;
+            if (txtBuildLine != null) txtBuildLine.Text = "Game " + build;
+            if (txtHeroLine != null) txtHeroLine.Text = Checks.EnabledPlugins() + " plugins  ·  Game " + build + "  ·  Launcher " + Updater.Version;
         }
 
         /// <summary>
@@ -3966,7 +3966,7 @@ namespace Thornswood
             foreach (Keys.Binding b in all)
             {
                 if (!string.Equals(b.Id, id, StringComparison.Ordinal)) continue;
-                if (string.IsNullOrEmpty(b.Value) || b.Value == "not bound") return;
+                if (string.IsNullOrEmpty(b.Value) || b.Value == "Not bound") return;
                 AddKey(b.Value, what);
                 return;
             }
@@ -4128,16 +4128,16 @@ namespace Thornswood
         /// </summary>
         static void StartPing()
         {
-            // Only the first check says "checking". After that the last answer
+            // Only the first check says "Checking". After that the last answer
             // stays up and changes in place when the new one lands (#596).
-            if (string.IsNullOrEmpty(txtPing.Text) || txtPing.Text == "no address")
+            if (string.IsNullOrEmpty(txtPing.Text) || txtPing.Text == "No address")
             {
-                txtPing.Text = "checking";
+                txtPing.Text = "Checking";
                 dotServer.Fill = Res("Faint");
             }
 
             string host = cfg.ServerAddress;
-            if (string.IsNullOrEmpty(host)) { txtPing.Text = "no address"; return; }
+            if (string.IsNullOrEmpty(host)) { txtPing.Text = "No address"; return; }
 
             // Main resources are on 3000; Dev on 7788 (same pair Online.AskOther uses).
             int mainPort = 3000;

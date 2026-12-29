@@ -8,8 +8,47 @@ namespace Thornswood.DeployAgent;
 /// <summary>What one gate verb printed, and how it ended. Taken is false
 /// when the broker never took the line (it was busy past the wait, or its
 /// pipe refused this account), so the verb never started; a step after a
-/// deploy (#5186) then runs with the next Deployment instead.</summary>
-public sealed record GateRun(int Code, List<string> Lines, bool Taken = true);
+/// deploy (#5186) then runs with the next Deployment instead. Ended is
+/// false when the broker went away before it said how the verb ended: what it
+/// started may still run (#9605).</summary>
+public sealed record GateRun(int Code, List<string> Lines, bool Taken = true, bool Ended = true);
+
+/// <summary>The gate's own record of what it ran, gate.log (GateBroker.ps1):
+/// "&lt;when&gt; START &lt;run&gt; [&lt;line&gt;]" as a run begins and
+/// "&lt;when&gt; END &lt;run&gt; &lt;code&gt; ..." once it has ended.</summary>
+public static class GateLog
+{
+    public const string Default = @"C:\Thornswood-Gate\log\gate.log";
+    public const string When = "yyyy-MM-ddTHH:mm:ssZ";
+
+    /// <summary>What the broker writes for a caller that was gone when its
+    /// turn came, or still in line as the broker stopped. It names no line,
+    /// but one that is somebody else's does no harm: a caller that is gone
+    /// has nothing run for it whenever its turn comes.</summary>
+    static readonly string[] NeverRan = [" GONE a caller went away while it waited its turn", " REFUSED a caller in line: the gate stopped before its turn came"];
+
+    /// <summary>"" when the record says the run a caller asked for with line,
+    /// at begunUtc, has ended or never began; otherwise why that cannot be
+    /// said. waited is whether the gate told that caller to wait its turn,
+    /// and run the id it gave, "" when the caller was gone before either.</summary>
+    public static string NotEnded(string path, string line, string begunUtc, bool waited, string run)
+    {
+        string[] since;
+        try
+        {
+            since = Encoding.UTF8.GetString(Files.ReadShared(path)).Split('\n').Select(l => l.TrimEnd('\r'))
+                .Where(l => l.Length > begunUtc.Length && string.CompareOrdinal(l[..begunUtc.Length], begunUtc) >= 0).ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"the gate's record does not read ({e.Message})"; }
+        var start = new Regex(@"^\S+ START (\S+) \[" + Regex.Escape(line) + @"\]$");
+        var runs = since.Select(l => start.Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        if (run != "") runs.Add(run);
+        if (runs.Count == 0)
+            return waited && since.Any(l => NeverRan.Any(n => l.Contains(n, StringComparison.Ordinal))) ? "" : "the gate's record does not say what became of it";
+        var open = runs.FirstOrDefault(r => !since.Any(l => l.Contains($" END {r} ", StringComparison.Ordinal)));
+        return open == null ? "" : $"the gate's record has no end for its run {open}";
+    }
+}
 
 /// <summary>Runs a verb of the deploy gate (#2841) on this box.</summary>
 public interface IGate
@@ -61,6 +100,6 @@ public sealed class GatePipe(string pipeName = "thornswood-gate") : IGate
         // reads its end: either way the broker is gone.
         catch (IOException e) { gone = " (" + e.Message + ")"; }
         lines.Add("the gate broker went away before it said how the verb ended" + gone + "; C:\\Thornswood-Gate\\log\\gate.log on the box says what it ran");
-        return new GateRun(65, lines);
+        return new GateRun(65, lines, Ended: false);
     }
 }

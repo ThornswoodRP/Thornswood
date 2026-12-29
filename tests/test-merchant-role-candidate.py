@@ -1,8 +1,17 @@
-"""A role derivation PR must prove its retained measurements before using them."""
+"""A role derivation PR must prove its retained measurements before using them.
+
+#6879: a role input the laid build made from code or sources this change
+changes is not this change's, so the check says so and leaves the role
+tables to the merge queue's run, which lays the box's build of the merge
+itself, held to its content key; every source of a role input is a path of
+that key, so nothing is stale there.
+"""
 
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -14,6 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('role_candidate', ROOT / 'scripts/dev/Check-MerchantRoleCandidate.py')
 candidate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(candidate)
+# The load order every build made here is of, and the builder's own reading
+# of it: the check hands the tables the plugins their build had (#10822).
+ORDER = [{'name': 'Skyrim.esm'}]
+builder = importlib.util.spec_from_file_location('candidate_roles_10822', ROOT / candidate.BUILDER)
+builder_module = importlib.util.module_from_spec(builder)
+builder.loader.exec_module(builder_module)
+active_of = builder_module.active_of
 
 
 class CandidateTrustTests(unittest.TestCase):
@@ -26,6 +42,7 @@ class CandidateTrustTests(unittest.TestCase):
                     mock.patch.object(candidate, 'assert_unchanged'), \
                     mock.patch.object(candidate, 'git', return_value=b'unchanged'), \
                     mock.patch.object(candidate, 'module_at'), \
+                    mock.patch.object(candidate, 'stale_sources', return_value=[]), \
                     mock.patch.object(candidate, 'pr_sources') as sources, \
                     mock.patch.object(candidate, 'candidate_check') as derive, \
                     mock.patch.object(candidate.subprocess, 'run') as test, \
@@ -72,6 +89,7 @@ class CandidateTrustTests(unittest.TestCase):
                     mock.patch.object(candidate, 'assert_unchanged'),
                     mock.patch.object(candidate, 'git', side_effect=[b'', b'old', b'new']),
                     mock.patch.object(candidate, 'module_at') as module,
+                    mock.patch.object(candidate, 'stale_sources', return_value=[]),
                     mock.patch.object(candidate, 'pr_sources'),
                     mock.patch.object(candidate, 'held_digest') as held,
                     mock.patch.object(candidate, 'candidate_check') as derive,
@@ -134,7 +152,7 @@ class CandidateTrustTests(unittest.TestCase):
         """A laid build with one tracked input (cut.json) that HEAD may change."""
         root = Path(folder)
         laid = {'cut.json': json.dumps(laid_cut).encode(), 'other.json': b'{"kept":true}',
-                candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                candidate.CATALOGUE: json.dumps({'loadOrder': ORDER, 'records': {'r': 1}}).encode()}
         for rel, data in laid.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_bytes(data)
@@ -155,26 +173,26 @@ class CandidateTrustTests(unittest.TestCase):
             root, manifest, git = self.pr_world(folder, {'cut': ['gold']}, {'cut': []})
             seen = []
 
-            def derive(cut, other, records):
-                seen.append((cut, other, records))
+            def derive(cut, other, records, *, active):
+                seen.append((cut, other, records, active))
                 if 'gold' in cut['cut']:
                     raise ValueError('An excluded item enters a public source: gold')
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=derive)
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=derive, active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 with self.assertRaisesRegex(ValueError, 'This change to cut.json breaks the merchant role tables.*gold'):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
-            self.assertEqual(seen, [({'cut': ['gold']}, {'kept': True}, {'r': 1})])
+            self.assertEqual(seen, [({'cut': ['gold']}, {'kept': True}, {'r': 1}, {'skyrim.esm'})])
 
     def test_pr_sources_pass_a_change_that_derives_and_skip_an_unchanged_one(self):
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), ['cut.json'])
             roles.derive.assert_called_once()
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': []}, {'cut': []})
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), [])
             roles.derive.assert_not_called()
@@ -183,7 +201,7 @@ class CandidateTrustTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
             (root / 'other.json').write_bytes(b'{"kept":false}')
-            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock(), active_of=active_of)
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 with self.assertRaisesRegex(ValueError, 'does not match its digest'):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
@@ -208,7 +226,7 @@ class CandidateTrustTests(unittest.TestCase):
                     ores['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [1, 2]]}}
                 laid = {rel: json.dumps(value).encode() for rel, value in
                         zip(roles.INPUTS, (recipes, harvests, hunts, items, cuts, ores))}
-                laid[candidate.CATALOGUE] = json.dumps({'records': records}).encode()
+                laid[candidate.CATALOGUE] = json.dumps({'loadOrder': ORDER, 'records': records}).encode()
                 for rel, raw in laid.items():
                     (root / rel).parent.mkdir(parents=True, exist_ok=True)
                     (root / rel).write_bytes(raw)
@@ -242,7 +260,7 @@ class CandidateTrustTests(unittest.TestCase):
             root = Path(folder)
             laid = {'game/data/cut-items.json': json.dumps(laid_cut).encode(),
                     'game/data/recipes.json': json.dumps(laid_recipes).encode(),
-                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+                    candidate.CATALOGUE: json.dumps({'loadOrder': ORDER, 'records': {'r': 1}}).encode()}
             for rel, data in laid.items():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
@@ -256,13 +274,109 @@ class CandidateTrustTests(unittest.TestCase):
                 raise AssertionError('unexpected git call ' + repr(args))
             seen = []
             roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut-items.json'),
-                                    derive=lambda recipes, cuts, records: seen.append(recipes))
+                                    active_of=active_of,
+                                    derive=lambda recipes, cuts, records, *, active: seen.append(recipes))
             with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
                 candidate.pr_sources(roles, manifest, 'a' * 40)
         self.assertEqual(seen, [{'recipes': {'a:X.esp': {'owner': 'Smith', 'book': 'cut'},
                                              'b:X.esp': {'owner': 'Tailor', 'roll': 'remnant'},
                                              'c:X.esp': {'owner': 'Cook'}}}])
 
+
+    def chain_world(self, folder):
+        """A chain of two steps: recipes.json from a builder that loads a
+        helper and names a records file, and roles from recipes.json."""
+        root = Path(folder)
+        files = {
+            'scripts/mods/content-tables.json': json.dumps({
+                'steps': [
+                    {'tool': 'scripts/dev/Build-Recipes.ps1', 'data': '-Data', 'reads': ['game/data/races.json'],
+                     'uses': ['game/gamemode'], 'readsBack': ['game/data/cut.json'], 'writes': ['game/data/recipes.json']},
+                    {'tool': 'scripts/dev/Write-Cut.js', 'reads': ['game/data/recipes.json'], 'writes': ['game/data/cut.json']},
+                ],
+                'committed': {'game/data/cut.json': 'a source the chain also writes'}}),
+            'scripts/dev/Build-Recipes.ps1': ". (Join-Path $PSScriptRoot '..\\deploy\\Order.ps1')\n"
+                                             "$names = Join-Path $PSScriptRoot '..\\..\\records\\owners.json'\n",
+            'scripts/deploy/Order.ps1': '# nothing more\n',
+        }
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding='utf-8')
+        return root
+
+    def test_made_from_follows_the_writer_its_code_and_its_reads_not_a_committed_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.chain_world(folder)
+            chain = json.loads((root / candidate.CHAIN).read_text(encoding='utf-8'))
+            with mock.patch.object(candidate, 'ROOT', root):
+                made = candidate.made_from(chain, 'game/data/recipes.json')
+            self.assertEqual(made, {'scripts/dev/Build-Recipes.ps1', 'scripts/deploy/Order.ps1', 'records/owners.json',
+                                    'game/gamemode', 'game/content', 'game/data/races.json'})
+
+    def test_a_role_input_made_from_what_this_change_changes_is_stale(self):
+        # #9572: the recipe owners renamed in records\recipe-owners.json made
+        # the laid recipes.json the old owners', and the check read it.
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.chain_world(folder)
+            roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut.json', 'game/data/items.json'))
+            manifest = {'files': {'game/data/recipes.json': 'a' * 64, 'game/data/cut.json': 'b' * 64}}
+            asked = []
+
+            def git(*args):
+                asked.append(args)
+                return b'records/owners.json\n'
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                stale = candidate.stale_sources(roles, manifest, 'c' * 40)
+            self.assertEqual(stale, [('game/data/recipes.json', ['records/owners.json'])])
+            # Only the built input is followed: the committed cut list is
+            # pr_sources' to read, and a tracked input is read as itself.
+            self.assertEqual(len(asked), 1)
+            self.assertEqual(asked[0][:4], ('diff', '--name-only', 'c' * 40, 'HEAD'))
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', return_value=b''):
+                self.assertEqual(candidate.stale_sources(roles, manifest, 'c' * 40), [])
+
+    def test_stale_role_inputs_are_said_and_left_to_the_queue(self):
+        stale = [('game/data/recipes.json', ['records/owners.json'])]
+        with mock.patch('builtins.print') as said:
+            candidate.hand_to_queue(stale, 'c' * 40)
+        self.assertIn('CHECKED IN THE MERGE QUEUE: game/data/recipes.json is made from records/owners.json', said.call_args.args[0])
+
+    def test_every_source_of_a_role_input_is_in_the_content_key_so_the_queue_never_finds_one_stale(self):
+        # The queue's build is held to the merge's content key, so a role
+        # input made from a path outside the key could be a build of other
+        # sources there, and the queue would leave it too.
+        pwsh = shutil.which('pwsh')
+        if not pwsh:
+            self.skipTest('SKIP: no pwsh here to read the content key\'s paths (ContentPaths.ps1)')
+        listed = subprocess.run([pwsh, '-NoProfile', '-Command',
+                                 '. ./scripts/mods/ContentPaths.ps1; (Get-ThornswoodContentPaths -Repo . -Tool scripts/mods/Add-ContentRecords.py).Paths'],
+                                cwd=candidate.ROOT, capture_output=True, text=True, check=True).stdout.split()
+        self.assertTrue(listed)
+        chain = json.loads((candidate.ROOT / candidate.CHAIN).read_text(encoding='utf-8'))
+        roles = candidate.module_at(candidate.ROOT / candidate.BUILDER, 'key_roles')
+        for rel in roles.INPUTS:
+            outside = sorted(path for path in candidate.made_from(chain, rel)
+                             if not any(path == key or path.startswith(key.rstrip('/') + '/') for key in listed))
+            self.assertEqual(outside, [], rel + ' is made from paths the content key leaves out')
+
+    def test_check_derives_nothing_from_a_stale_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'temp').mkdir()
+            (root / 'temp/content-laid.json').write_text(json.dumps({'server': 'dev', 'commit': 'a' * 40}))
+            stale = [('game/data/recipes.json', ['records/owners.json'])]
+            with mock.patch.object(candidate, 'ROOT', root), \
+                    mock.patch.object(candidate, 'assert_unchanged'), \
+                    mock.patch.object(candidate, 'git', return_value=b''), \
+                    mock.patch.object(candidate, 'module_at'), \
+                    mock.patch.object(candidate, 'stale_sources', return_value=stale), \
+                    mock.patch.object(candidate, 'hand_to_queue') as hand, \
+                    mock.patch.object(candidate, 'pr_sources') as sources, \
+                    mock.patch.object(candidate, 'exact_check') as exact:
+                candidate.check(allow_candidate=True)
+            hand.assert_called_once_with(stale, 'a' * 40)
+            sources.assert_not_called()
+            exact.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

@@ -266,6 +266,9 @@ async function main() {
     t5.api.newestSetup('main'); for (let n = 0; n < 40; n++) await tick();
     return t5;
   };
+  t = await look5b({ Main: [[813, 'build-1.3.23', 'success']] });
+  yes('a Main build without a new installer keeps its own collection build beside the earlier installer',
+      (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22' && t.api.newestSetup('main').build === 'build-1.3.23');
   t = await look5b({ Dev: [[902, 'build-1.3.22', 'failure'], [901, 'build-1.3.21', 'success']],
     Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
   yes('a new install gets the build its server runs, not a newer one whose Deployment the box refused: dev is ' + (t.api.newestSetup('dev') || {}).tag,
@@ -317,7 +320,20 @@ async function main() {
   ];
   const stand = (by, list) => {
     const s = { list: list || list5c };
-    s.t = load((p) => p.startsWith('/releases?') ? releases(s.list) : { status: 404, why: 'GitHub answered 404' }, {});
+    // GitHub as the look asks it: one Release by its tag, and the tags by the
+    // start of their names, oldest name first as GitHub lists them.
+    s.t = load((p) => {
+      if (p.startsWith('/releases?')) return releases(s.list);
+      if (p.startsWith('/releases/tags/')) {
+        const r = s.list.find((x) => x.tag_name === decodeURIComponent(p.slice('/releases/tags/'.length)));
+        return r ? { status: 200, body: r } : { status: 404, why: 'GitHub answered 404' };
+      }
+      if (p.startsWith('/git/matching-refs/tags/')) {
+        const start = p.slice('/git/matching-refs/tags/'.length);
+        return releases(s.list.map((x) => x.tag_name).filter((x) => x.startsWith(start)).sort().map((x) => ({ ref: 'refs/tags/' + x })));
+      }
+      return { status: 404, why: 'GitHub answered 404' };
+    }, {});
     s.t.env.deploys = deploysOf(by);
     s.t.api.signed(true);
     s.is = async (ch, v) => { const g = await s.t.api.launcherStanding(ch, v); return g.is + (g.need ? ' ' + g.need : ''); };
@@ -329,6 +345,22 @@ async function main() {
       await c.is('dev', '1.3.22') === 'on' && await c.is('dev', '1.3.21') === 'off 1.3.22');
   yes('  each channel by its own Deployment: main is on 1.3.21 while dev is on 1.3.22',
       await c.is('main', '1.3.21') === 'on' && await c.is('main', '1.3.22') === 'off 1.3.21');
+  // On 28 Dec 2026 the first person in after a release got no join pass: the
+  // look read all 525 Releases, eleven seconds, where the pass has ten.
+  c = stand({ Dev: [DEV22, DEV21] });
+  await c.is('dev', '1.3.22');
+  yes('  and the first ask after a release reads that build\'s own Release, never the whole list',
+      c.t.calls.join(' ') === '/releases/tags/build-1.3.22');
+  c = stand({ Main: [[811, 'build-1.3.21', 'success']] });
+  await c.is('main', '1.3.21');
+  yes('  main its main-build Release', c.t.calls.join(' ') === '/releases/tags/main-build-1.3.21');
+  c = stand({ Dev: [[930, 'build-1.3.110', 'success']] }, [rel('build-1.3.9', '2026-11-10T01:00:00Z', [feedOn('', 'dev')]),
+    rel('build-20261108.4', '2026-11-08T01:00:00Z', [feedOn('', 'dev')]), rel('build-1.3.108', '2026-12-01T01:00:00Z', [feedOn('', 'dev')]),
+    rel('build-1.3.109', '2026-12-01T02:00:00Z', []), rel('build-1.3.110', '2026-12-01T03:00:00Z', []),
+    rel('build-1.3.111', '2026-12-01T04:00:00Z', [feedOn('', 'dev')])]);
+  yes('with no launcher on that build, the ones below it are read newest first, to the first that has one',
+      await c.is('dev', '1.3.108') === 'on' && c.t.calls.join(' ') === '/releases/tags/build-1.3.110 /git/matching-refs/tags/build- ' +
+        '/releases/tags/build-1.3.109 /releases/tags/build-1.3.108');
   c = stand({ Dev: [[904, 'build-1.3.24', 'success'], DEV22] });
   yes('a build that carries no launcher leaves its channel on the one before it', await c.is('dev', '1.3.22') === 'on' &&
       await c.is('dev', '1.3.21') === 'off 1.3.22');

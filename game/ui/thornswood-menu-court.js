@@ -58,7 +58,7 @@
         lines.push([s.label, [h.name, h.pid === me ? ' (you)' : '', h.chosen === false ? el('span', 'g-dim', ' \u00b7 no character holds it yet') : ''], String(h.pid), tools]);
       });
       if (!s.held.length || (s.many && gives)) {
-        lines.push([s.label, s.held.length ? '' : el('span', 'g-faint', 'empty'), '', gives ? pick('Name somebody') : '']);
+        lines.push([s.label, s.held.length ? '' : el('span', 'g-faint', 'Empty'), '', gives ? pick('Name somebody') : '']);
       }
     });
     S.elBody.appendChild(table(['Seat', 'Held by', 'Number', ''], lines));
@@ -83,7 +83,7 @@
         rank.value = g.rank;
         rank.onchange = function () { G.send('rank', row, g.pid, rank.value); };
       }
-      return [g.name, String(g.pid), rank, g.since ? el('span', 'g-ok', 'on since ' + G.when(g.since)) : el('span', 'g-faint', 'off'), g.hours + ' h',
+      return [g.name, String(g.pid), rank, g.since ? el('span', 'g-ok', 'On since ' + G.when(g.since)) : el('span', 'g-faint', 'Off'), g.hours + ' h',
         row.names ? button('Remove', 'small bad', function () {
           K.confirmChoice('Remove ' + g.name, 'They are no longer a guard here.', function () { G.send('unguard', row, g.pid); });
         }) : ''];

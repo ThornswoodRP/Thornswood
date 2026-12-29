@@ -17,6 +17,7 @@ for (const channel of ['main', 'dev', undefined]) {
   const ctx = {
     require, setTimeout, clearTimeout, Date, serverRunId: () => "test-run", removeSpawned() {},
     // #3296: the startup names its NPC code from the file that is loading.
+    __thornswoodNpcFight: { options: {} },
     __filename: path.join(__dirname, '../../game/gamemode.js'),
     // #2675: what the merchants are told is not the plain item (a hair dye).
     mintedEntry: () => false,
@@ -37,6 +38,7 @@ for (const channel of ['main', 'dev', undefined]) {
     startSharedNpcServerRuntime: (api,timers,now,report,population,options) => {
       runtime++;assert.equal(options.suspended,true);return { stop() {},start:()=>true };
     },
+    STAFF_DATA:{'quest-givers.json':{givers:{}}},
     MERCHANT_TRADING: { prepareRoles: population => ({population,catalog:{byRef:{}},roleTables:{}}), installMerchantTrading: env => {
       quotes++;assert.equal(env.suspended,true);
       return {nativeReady:()=>true,start(){starts++;},shutdown() { shutdowns++; }};

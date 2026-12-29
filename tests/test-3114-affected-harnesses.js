@@ -69,7 +69,8 @@
 //      test-merchant-roster-runtime.js run another harness's fixture; all
 //      three stopped over the older build in the queue). Product code read
 //      by its path is not followed: reading the gamemode as text reads no
-//      table.
+//      table. Nor is a .ps1 harness's text all it reads: one that runs
+//      other test code is held back with it (#10856).
 //  11. the traces of the gate's shares are joined into one file (#8060:
 //      gate-map.yml traces the gate in shares, since the whole of it left up
 //      to 585 harnesses unrun on one runner), and the map built from that
@@ -371,6 +372,28 @@ try {
     yes('  nor one whose run did not list its SKIP lines', h['test-g.js'].linux === false && /did not say which SKIP lines/.test(h['test-g.js'].why));
     yes('  nor one in only one of the runs', h['test-h.js'].linux === false && /did not run on Linux/.test(h['test-h.js'].why) && h['test-i.js'].linux === false && /did not run on Windows/.test(h['test-i.js'].why));
     yes('  and it counts them and names the commit', p.format === 1 && p.commit === 'c'.repeat(40) && p.linux === 2 && p.windows === 7);
+    // #10718: a verdict is about the file it was measured on.
+    const was = new Map([['tests/test-a.js', '100644 1'], ['tests/test-b.ps1', '100644 2'], ['tests/test-c.ps1', '100644 3']]);
+    const same = A.heldPlatforms(p, was, was);
+    yes('  every verdict stands for a tree with the same harness files', same.changed.length === 0 && same.platforms.linux === 2 && same.platforms.harnesses['test-a.js'].linux === true);
+    const edited = A.heldPlatforms(p, was, new Map([...was, ['tests/test-a.js', '100644 9'], ['tests/test-b.ps1', '100644 9']]));
+    yes('  one whose own file changed goes to Windows, and the others keep theirs', edited.changed.join(' ') === 'test-a.js' && edited.platforms.harnesses['test-a.js'].linux === false &&
+        /its file is not the one its Linux run was measured on/.test(edited.platforms.harnesses['test-a.js'].why) && edited.platforms.harnesses['test-c.ps1'].linux === true && edited.platforms.linux === 1 && edited.platforms.windows === 8);
+    yes('  one that stays on Windows anyway keeps its own reason', edited.platforms.harnesses['test-b.ps1'].why === h['test-b.ps1'].why);
+    yes('  and one whose file the measured tree does not hold has no verdict', A.heldPlatforms(p, new Map(), was).platforms.linux === 0);
+    const product = { commit: 'c'.repeat(40), harnesses: { 'game/tests/test-x.js': { linux: true } } };
+    yes('  a harness in a product\'s tests folder is found by its own path', A.heldPlatforms(product, new Map([['game/tests/test-x.js', '100644 1']]), new Map([['game/tests/test-x.js', '100644 1']])).platforms.linux === 1);
+    // #10734: a changed helper. The harnesses that can load it stay on Linux
+    // and are held to the SKIP lines their verdict was measured with.
+    yes('  a verdict keeps the SKIP lines it was measured with', JSON.stringify(h['test-c.ps1'].skips) === '["SKIP  no box here"]' && JSON.stringify(h['test-a.js'].skips) === '[]');
+    const hp = { harnesses: { 'test-loads.js': { linux: true, skips: ['SKIP  x'] }, 'test-not.js': { linux: true, skips: [] }, 'test-always.js': { linux: true, skips: [] }, 'test-new.js': { linux: true, skips: [] }, 'test-old.js': { linux: true }, 'test-win.js': { linux: false, why: 'x' } } };
+    const hm = { harnesses: { 'test-loads.js': { reads: ['tests/test-loads.js', 'tests/Helper.js'] }, 'test-not.js': { reads: ['tests/test-not.js'] }, 'test-always.js': { always: 'asks git' }, 'test-old.js': { reads: ['tests/test-old.js', 'tests/Helper.js'] }, 'test-win.js': { reads: ['tests/test-win.js', 'tests/Helper.js'] } } };
+    const t0 = new Map([['tests/Helper.js', '100644 1'], ['tests/test-not.js', '100644 2'], ['docs/a.md', '100644 3']]);
+    const ms = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/Helper.js', '100644 9']]));
+    yes('  a changed helper holds the harnesses that load it, always run or are not in the map, and no other', JSON.stringify(ms.skips) === '{"test-loads.js":["SKIP  x"],"test-always.js":[],"test-new.js":[]}');
+    yes('  and names one whose lines were not kept, to run on Windows', ms.unknown.join(' ') === 'test-old.js');
+    const none = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/test-not.js', '100644 9'], ['docs/a.md', '100644 9']]));
+    yes('  a change to no helper holds none', none.helpers === 0 && Object.keys(none.skips).length === 0 && none.unknown.length === 0);
     const noCount = [end('test-a.js', 0, [], undefined)];
     fs.writeFileSync(lf, noCount.join('\n') + '\n');
     yes('  a run from before the passing lines were counted keeps it on Windows', A.platforms(wf, lf, '').harnesses['test-a.js'].linux === false);
@@ -490,6 +513,26 @@ try {
   yes('  an input added to the folder it lists is a new name, so one that opens the built file is held back (' + (grown.why[names] || 'not held') + ')', grown.run.indexOf(names) >= 0 && grown.run.indexOf(ops) < 0);
   const tabled = A.staleChecks(wmap, wall, base, head, [fix, 'tests/fixtures/new-records.json'], ['scripts/dev'], [fix]);
   yes('  and a built file the change adds to the folder it lists holds it back (' + (tabled.why[ops] || 'not held') + ')', tabled.run.indexOf(ops) >= 0);
+  // A change to the load order leaves every table a game step builds of the
+  // old plugins, and a harness holding the gamemode to one of them reads no
+  // input itself (#9569: revision 7 took 36 plugins out, and the gamemode's
+  // crops were held to the old harvests.json, which still had theirs).
+  const produce = 'game/tests/test-produce.js', quiet = 'game/tests/test-quiet.js', beside2 = 'game/tests/test-other-table.js';
+  const harvests = 'game/data/harvests.json', ts = 'game/gamemode/scripted-activators.ts', dropped = 'records/collection-dropped.json';
+  const omap = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {} };
+  omap.harnesses[produce] = { seconds: 1, reads: [produce, harvests, ts], lists: [] };
+  omap.harnesses[quiet] = { seconds: 1, reads: [quiet, harvests], lists: [] };
+  omap.harnesses[beside2] = { seconds: 1, reads: [other, 'game/data/doors.json', ts], lists: [] };
+  const otree = (o) => new Map(Object.entries(Object.assign({ [ts]: '100644 1', [dropped]: '100644 2' }, o || {})));
+  const obase = otree(), ohead = otree({ [ts]: '100644 3', [dropped]: '100644 4' });
+  const owrites = [harvests, 'game/data/doors.json'], oall = [produce, quiet, beside2];
+  const before = A.staleChecks(omap, oall, obase, ohead, owrites, ['records']);
+  yes('without the stale tables a harness that holds a changed gamemode part to a table of the old load order runs (as on 28 Dec)', before.run.indexOf(produce) < 0);
+  const order = A.staleChecks(omap, oall, obase, ohead, owrites, ['records'], undefined, [harvests]);
+  yes('  with them it is held back, saying why (' + (order.why[produce] || 'not held') + ')',
+      order.run.indexOf(produce) >= 0 && /older source/.test(order.why[produce]) && /scripted-activators\.ts/.test(order.why[produce]));
+  yes('  one that reads the old table and nothing the change changed runs', order.run.indexOf(quiet) < 0);
+  yes('  as does one that reads a changed part beside a table the change leaves as it was', order.run.indexOf(beside2) < 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
@@ -555,8 +598,13 @@ try {
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const file = path.join(__dirname, 'test-nowhere.js');\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-said.js'), "// the gamemode-tables folder is the build's; this reads none of it\nconst t = 'gamemode-tables';\n");
+    // test-4233-tests-cannot-pass-blind.ps1: runs another PowerShell harness (#9569).
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-tables.ps1'), "$generated = Join-Path $Repo 'game\\gamemode-tables'\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs.ps1'), "$other = Join-Path $PSScriptRoot 'test-tables.ps1'\n& $Shell -File $other\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs-js.ps1'), "node (Join-Path $PSScriptRoot 'test-page.js')\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-product.ps1'), "$gm = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\\game\\gm.js'))\n");
     const name = (n) => rel + '/tests/' + n;
-    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js'].map(name);
+    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js', 'test-runs.ps1', 'test-runs-js.ps1', 'test-product.ps1'].map(name);
     for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
     const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
     const why = (n) => s10.why[name(n)] || 'not held', held = (n) => s10.run.indexOf(name(n)) >= 0;
@@ -566,6 +614,11 @@ try {
         held('test-intent.js') && new RegExp('names game/gamemode-tables through ' + rel + '/tests/test-page\\.js').test(why('test-intent.js')));
     yes('  and one that runs another\'s fixture from its path parts (' + why('test-vm.js') + ')',
         held('test-vm.js') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-vm.js')));
+    yes('  and a PowerShell one that runs another that names them (' + why('test-runs.ps1') + ')',
+        held('test-runs.ps1') && new RegExp('through ' + rel + '/tests/test-tables\\.ps1').test(why('test-runs.ps1')));
+    yes('  or runs a JavaScript one that does (' + why('test-runs-js.ps1') + ')',
+        held('test-runs-js.ps1') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-runs-js.ps1')));
+    yes('  a PowerShell one that reads product code as text is not (' + why('test-product.ps1') + ')', !held('test-product.ps1'));
     yes('  one that reads product code as text is not, though that code names the tables (' + why('test-text.js') + ')', !held('test-text.js'));
     yes('  nor one that reads only a data file by path (' + why('test-rows.js') + ')', !held('test-rows.js'));
     yes('  nor one whose named code file is not there', !held('test-missing.js'));
@@ -581,6 +634,78 @@ try {
     yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
         sr.run.indexOf(n) >= 0);
   }
+  // The rule for the docs people write (#4336) judges no built page, so an
+  // older build is no reason to leave it for the release. Until 28 Dec 2026
+  // it held the built pages too and named one, so it was left out, and pages
+  // that broke it merged and stopped the Dev release. The harness that holds
+  // the built pages is still held back.
+  const writesNow = A.chainWrites(fs10.readFileSync(path.join(REPO, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
+  const docs = ['test-4336-long-docs-contents.js', 'test-6103-built-contents.js'];
+  const md = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of docs) md.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sd = A.staleChecks(md, docs, base10, head10, writesNow, ['scripts/dev']);
+  yes('  the rule for the docs people write is not held back over a build of other inputs (' + (sd.why[docs[0]] || 'not held') + ')', sd.run.indexOf(docs[0]) < 0);
+  yes('  and the one for the built pages is (' + (sd.why[docs[1]] || 'not held') + ')', sd.run.indexOf(docs[1]) >= 0);
+}
+
+// 10b. a .ps1 harness and the .ps1 harnesses it runs (#10856)
+{
+  const fsB = require('fs');
+  const treeB = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const baseB = treeB(), headB = treeB({ 'scripts/dev/Build-X.js': '100644 4' });
+  const mB = { format: 1, commit: BASE, harnesses: {} };
+  fsB.mkdirSync(path.join(REPO, 'temp'), { recursive: true });
+  const tmp = fsB.mkdtempSync(path.join(REPO, 'temp', '10856-'));
+  try {
+    const rel = path.relative(REPO, tmp).split(path.sep).join('/');
+    fsB.mkdirSync(path.join(tmp, 'tests'));
+    const files = {
+      'test-child.ps1': "$generated = Join-Path $Repo 'game\\gamemode-tables'\n",
+      // test-4233-tests-cannot-pass-blind.ps1: its path in a variable, then -File.
+      'test-by-file.ps1': "$rev2 = Join-Path $PSScriptRoot 'test-child.ps1'\n$out = & $Shell -NoProfile -File $Rev2 -Offline 2>&1 | Out-String\n",
+      // test-deploy-bot-swaps.ps1: called where it is named.
+      'test-by-call.ps1': "& (Join-Path $PSScriptRoot 'test-child.ps1') -Part Bot\n",
+      // test-5925-restore-said.ps1: from the repository's root, after -File.
+      'test-by-root.ps1': "$said = @(& (Get-BoxPowerShell) -NoProfile -File (Join-Path $repo '" + rel.split('/').join('\\') + "\\tests\\test-child.ps1') 2>&1)\n",
+      // test-4169-nexus-console-437.ps1: in the text of a command.
+      'test-by-text.ps1': "$Nexus = Join-Path (Join-Path $Up 'tests') 'test-child.ps1'\n$child = \"exit 0; & '\" + $Nexus.Replace(\"'\", \"''\") + \"' -Only\"\n",
+      // test-publish-server-build.ps1: loads a helper that names the build.
+      'Rig.ps1': "$tables = 'game/gamemode-tables'\n",
+      'test-by-dot.ps1': ". (Join-Path $PSScriptRoot 'Rig.ps1')\n",
+      // test-4233-tests-cannot-pass-blind.ps1 runs test-third-party.js so.
+      'test-page.js': "// boots over game/gamemode-tables\n",
+      'test-by-node.ps1': "$third = Join-Path $PSScriptRoot 'test-page.js'\n$out = & node $third 2>&1\n",
+      'test-twice.ps1': "& (Join-Path $PSScriptRoot 'test-by-call.ps1')\n",
+      // test-6119-secrets-walk-scratch.ps1: reads it as text.
+      'test-reads.ps1': "$path = Join-Path $PSScriptRoot 'test-child.ps1'\n$text = [IO.File]::ReadAllText($path)\n",
+      'test-says.ps1': "<#\n  & (Join-Path $PSScriptRoot 'test-child.ps1')\n#>\n# & (Join-Path $PSScriptRoot 'test-child.ps1')\n$names = @('test-child.ps1')\n",
+      'test-gone.ps1': "& (Join-Path $PSScriptRoot 'test-nowhere.ps1')\n",
+    };
+    for (const n of Object.keys(files)) { fsB.writeFileSync(path.join(tmp, 'tests', n), files[n]); }
+    const name = (n) => rel + '/tests/' + n;
+    const all = Object.keys(files).map(name);
+    for (const n of all) mB.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+    const sB = A.staleChecks(mB, all, baseB, headB, ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+    const why = (n) => sB.why[name(n)] || 'not held', held = (n) => sB.run.indexOf(name(n)) >= 0;
+    const through = (n) => held(n) && why(n).indexOf('names game/gamemode-tables through ' + name('test-child.ps1') + ', which the build writes') >= 0;
+    yes('a .ps1 harness that names the tables is held back over a build of other inputs (' + why('test-child.ps1') + ')', held('test-child.ps1'));
+    yes('  and so is one that runs it with -File, by a variable (' + why('test-by-file.ps1') + ')', through('test-by-file.ps1'));
+    yes('  one that calls it where it names it (' + why('test-by-call.ps1') + ')', through('test-by-call.ps1'));
+    yes('  one that runs it by its path from the root (' + why('test-by-root.ps1') + ')', through('test-by-root.ps1'));
+    yes('  one that runs it in the text of a command (' + why('test-by-text.ps1') + ')', through('test-by-text.ps1'));
+    yes('  one that loads a helper that names them (' + why('test-by-dot.ps1') + ')', held('test-by-dot.ps1') && why('test-by-dot.ps1').indexOf(name('Rig.ps1')) >= 0);
+    yes('  one that runs a JavaScript harness by a variable (' + why('test-by-node.ps1') + ')', held('test-by-node.ps1') && why('test-by-node.ps1').indexOf(name('test-page.js')) >= 0);
+    yes('  and one that runs a harness that runs it (' + why('test-twice.ps1') + ')', through('test-twice.ps1'));
+    yes('  one that reads it as text is not (' + why('test-reads.ps1') + ')', !held('test-reads.ps1'));
+    yes('  nor one that only says its name or has the call in a comment (' + why('test-says.ps1') + ')', !held('test-says.ps1'));
+    yes('  nor one whose child is not there', !held('test-gone.ps1'));
+  } finally { fsB.rmSync(tmp, { recursive: true, force: true }); }
+  // The one that stopped the queue on 28 Dec 2026: the pick held the child
+  // back over an older build, and the parent ran it there.
+  const pair = ['test-4233-tests-cannot-pass-blind.ps1', 'test-collection-revision-2.ps1'];
+  for (const n of pair) mB.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sp = A.staleChecks(mB, pair, baseB, headB, ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+  yes('  ' + pair[0] + ' is held back with ' + pair[1] + ', which it runs (' + (sp.why[pair[0]] || 'not held') + ')', sp.run.length === 2);
 }
 
 // 11. the shares' traces joined (#8060)

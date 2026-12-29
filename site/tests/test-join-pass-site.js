@@ -73,7 +73,7 @@ const HELPERS = [
   // A Velopack launcher's number, against the channel's Releases (#4825).
   src.slice(src.indexOf('const RELEASE_LOOK_MS'), src.indexOf('\n', src.indexOf('const RELEASE_LOOK_MS'))),
   src.slice(src.indexOf('const NATIVE_ASK_MS'), src.indexOf('let nativeAskedAt = 0;') + 'let nativeAskedAt = 0;'.length),
-  grab('function nativeTag('), grab('async function nativePublished('),
+  grab('function nativeTag('), grab('async function nativePublished('), grab('async function carriesLauncher('),
   grab('async function hasLeft('), grab('async function departed('),
   // What a refusal for want of a role says, alpha or open (#428).
   grab('function notAcceptedYet('),
@@ -201,11 +201,14 @@ async function ask(o) {
       if (!r) return { status: 404, why: 'GitHub answered 404' };
       return { status: 200, body: r };
     },
-    // The launcher the channel is on (#10247): the one asking, unless a check
-    // says another. test-release-copies.js runs the real one.
+    // The launcher the channel is on (#10247): the one asking when its Release
+    // is out with the channel's feed on it, unless a check says another.
+    // test-release-copies.js runs the real one.
     launcherStanding: async function (ch, v) {
-      if (o.on === 'down') return { is: 'unknown' };
-      return !o.on || o.on === v ? { is: 'on' } : { is: 'off', need: o.on };
+      const r = (o.releases || {})[runTag(ch, v)];
+      if (o.on === 'down' || r === 'down') return { is: 'unknown' };
+      const out = !!r && !r.draft && r.assets.some(function (a) { return a.name === 'releases.' + ch + '.json'; });
+      return (o.on ? o.on === v : out) ? { is: 'on' } : { is: 'off', need: o.on || '9.9.9' };
     },
     newestSetup: function (ch) { return (o.setups && o.setups[ch]) || null; },
     // Which PC asked (#6278, pcs.js): kept here so a check can read it.
@@ -376,8 +379,11 @@ async function main() {
             releases: { 'build-20261102.3': DEVREL }, setups: SETUP };
   r = await ask(q);
   yes('a Velopack launcher whose build Release is out with releases.dev.json gets a dev pass', r.code === 200 && readPass(r.obj.pass).v === '2026.1102.3');
-  yes('  asked of GitHub by its own tag, build-20261102.3', q.asked && q.asked.length === 1 && q.asked[0] === '/releases/tags/build-20261102.3');
-  q = { body: { ticket: '111', profileId: 700, version: '2026.1102.3' }, linked: MINE, releases: { 'main-build-20261102.3': MAINREL }, setups: SETUP };
+  yes('  and the launcher the channel is on is not looked up a second time by itself', !q.asked);
+  q = Object.assign({}, q, { on: '2026.1102.4' });
+  await ask(q);
+  yes('  another one is asked of GitHub by its own tag, build-20261102.3', q.asked && q.asked.length === 1 && q.asked[0] === '/releases/tags/build-20261102.3');
+  q = { body: { ticket: '111', profileId: 700, version: '2026.1102.3' }, linked: MINE, releases: { 'main-build-20261102.3': MAINREL }, setups: SETUP, on: '2026.1102.4' };
   r = await ask(q);
   yes('main reads the same number from main-build-20261102.3, with releases.main.json', r.code === 200 && q.asked[0] === '/releases/tags/main-build-20261102.3');
   r = await ask({ body: { ticket: '111', profileId: 700, version: '2026.1102.3' }, linked: MINE,

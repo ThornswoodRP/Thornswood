@@ -136,7 +136,8 @@ if (Test-Path -LiteralPath $UpdaterPath) {
 $RuleIds = @($Rules | ForEach-Object { $_.Id })
 
 function Test-ForPeople([string]$rel) {
-    if ($rel -match '^(lore|engine|docs/archive)/' -or $rel -match '(^|/)node_modules/') { return $false }
+    # engine/skymp is the submodule; engine/README.md beside it is read (#10649).
+    if ($rel -match '^(lore|docs/archive)/' -or $rel -match '^engine/skymp(/|$)' -or $rel -match '(^|/)node_modules/') { return $false }
     if ($Named -contains $rel) { return $true }
     if ($rel -match '\.md$') { return $true }
     if ($rel -match '^site/public/[^/]+\.html$') { return $true }

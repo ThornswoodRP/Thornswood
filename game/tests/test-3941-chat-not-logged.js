@@ -52,6 +52,7 @@ function between(src, start, end) {
 }
 
 const OVERHEAD = between(front, '  const HEAD_MS = 6000;', "  sp.on('update', guard('overhead'");
+const UPDATE = between(front, "  sp.on('update', guard('overhead'", '\n  }));\n') + '\n  }));\n';
 const MAIN_START = "  sp.on('browserMessage', guard('browserMessage', (event) => {";
 const MAIN_BODY = between(front, MAIN_START, '\n  }));\n');
 yes('the overhead block is in the plugin', !!OVERHEAD && OVERHEAD.indexOf('function overheadMessage(what)') >= 0);
@@ -70,7 +71,7 @@ const MAIN = MAIN_BODY + '\n  }));\n';
 }
 
 function rig() {
-  const w = { logs: [], handlers: [], touched: {}, switches: [], marksOn: true };
+  const w = { now: 1000000, frames: [], logs: [], handlers: [], touched: {}, switches: [], marksOn: true };
   function blank(name) {
     const f = function () { return undefined; };
     return new Proxy(f, {
@@ -84,11 +85,12 @@ function rig() {
   }
   const own = {
     sp: {
-      on: function (ev, fn) { if (ev === 'browserMessage') { w.handlers.push(fn); } },
+      on: function (ev, fn) { if (ev === 'browserMessage') { w.handlers.push(fn); } if (ev === 'update') { w.frames.push(fn); } },
       printConsole: function () { w.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
       getTextString: function () { return ''; },
       destroyText: function () { }
     },
+    Date: { now: function () { return w.now; } },
     guard: function (name, fn) { return fn; },
     setNumber: function (name) { w.switches.push(name); return w.marksOn ? 1 : 0; },   // Settings, Voice
     log: function () { w.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
@@ -111,7 +113,7 @@ function rig() {
   // Sloppy on purpose: `with` is how every name the lifted code does not
   // declare reaches the pretend game.
   const run = new Function('scope',
-    'with (scope) {\n' + OVERHEAD + MAIN + '\n return { heads: overheadHeads, marks: overheadMarks };\n}');
+    'with (scope) {\n' + OVERHEAD + UPDATE + MAIN + '\n return { heads: overheadHeads, marks: overheadMarks };\n}');
   const state = run(scope);
   w.heads = state.heads;
   w.marks = state.marks;
@@ -145,6 +147,12 @@ const HEAD = 'head:' + JSON.stringify({ who: 'ff000816', text: SAID, profile: 43
   w.marksOn = false;
   w.send('marks:' + JSON.stringify([{ a: 'ff000816', m: 'yell' }]));
   yes('C3 with the marks turned off on Settings nobody has one', w.switches.indexOf('VoiceMarks') >= 0 && Object.keys(w.marks).every(function (k) { return !w.marks[k]; }));
+
+  // Somebody of a world event says more than one line: each stands four seconds, the last six (#10494).
+  const over = function (ms) { w.now += ms; w.frames.forEach(function (fn) { fn(); }); return w.heads.ff000123 ? w.heads.ff000123.text : ''; };
+  w.send('head:' + JSON.stringify({ who: 'ff000123', text: 'Two came back.', next: ['I am one.', 'Find the hunter.'], profile: 0, actor: 'ff000123' }));
+  yes('A4 the pieces of a speech stand over a head one after another',
+      over(3900) === 'Two came back.' && over(200) === 'I am one.' && over(4000) === 'Find the hunter.' && over(5000) === 'Find the hunter.' && over(1100) === '');
 
   w.send('head:not json at all ' + SAID);
   w.send('marks:{not a list');

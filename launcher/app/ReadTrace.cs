@@ -1,3 +1,4 @@
+// TEMPORARY #8963: how far a failed read of the server got
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -255,3 +256,4 @@ namespace Thornswood
         }
     }
 }
+// END TEMPORARY #8963

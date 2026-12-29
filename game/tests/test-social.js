@@ -398,6 +398,12 @@ if (social && trade) {
     yes('and again puts them back', w.soc.toggleNamesAll(A) === false);
     const known = w.soc.resolveKnown(A, 'Sera');
     yes('a known name resolves to the profile', known.pid === 102 && known.why === '');
+    // A share looks up friends only: a stranger online is answered as nobody,
+    // or a few letters at a time would spell out their name (#10967).
+    w.person(0xff000003, 'Cassia Vane', 103, 'town:X.esm', [200, 0, 0]);
+    const stranger = w.soc.resolveShare(A, 'Cas'), nobody = w.soc.resolveShare(A, 'Zed');
+    yes('a share to a stranger by a prefix of their name is answered as for nobody',
+        stranger.pid === 0 && stranger.why === nobody.why && nobody.why === 'Nobody on your friends list by that name.');
   }
 
   // -------------------------------------------------------------- journals
@@ -430,7 +436,8 @@ if (social && trade) {
     // Sharing is with a friend and nobody else.
     yes('you cannot share with somebody who is not a friend',
         w.soc.share(A, jid, '', 102) === 'You can only share with a friend.');
-    w.soc.addFriend(A, B);
+    // Friends both ways, as Accept makes them: each then knows the other's name.
+    w.soc.befriend(A, B);
     yes('and you can with one', w.soc.share(A, jid, '', 102) === '');
     const mineB = w.soc.sharedWithMe(B);
     yes('it turns up on their side', mineB.length === 1 && mineB[0].from === 'Bjorn');
@@ -454,6 +461,7 @@ if (social && trade) {
     w.soc.addFriend(B,C);
     w.soc.share(A,jid,'',102,'share');
     yes('delegate can grant a friend a read share',w.soc.delegateJournalShare(B,101,jid,pid,103,'read')===''&&w.soc.sharedWithMe(C).length===1);
+    yes('and that friend, a stranger to the owner, sees the owner as a stranger (#10967)',!w.soc.knowsName(C,A)&&w.soc.sharedWithMe(C)[0].from===w.soc.nameSeenBy(C,A)&&!/C|Bjorn/.test(w.soc.sharedWithMe(C)[0].from));
     w.soc.share(A,jid,'',102,'read');
     yes('read access cannot re-share',/cannot share/.test(w.soc.delegateJournalShare(B,101,jid,pid,103,'edit')));
 
@@ -463,6 +471,7 @@ if (social && trade) {
     w.soc.writePage(A,officeBook.id,'','Office','Group secret');
     yes('share with a live office membership',w.soc.share(A,officeBook.id,'','office:guild1','read')==='');
     yes('office member receives the share',w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id));
+    yes('and an office member who is not the owner\'s friend sees the owner as a stranger (#10967)',w.soc.sharedWithMe(C).find(b=>b.id===officeBook.id).from!=='Bjorn');
     officeMembers=[101,102];
     yes('office role removal and addition changes access without editing the journal',!w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id)&&w.soc.sharedWithMe(B).some(b=>b.id===officeBook.id));
 
@@ -864,12 +873,12 @@ if (social && trade) {
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note', 'window',
-    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
-    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
+    'var ws=null, joined=false, queue=[], enqueued=0; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
+    'return {net:{' + chat.slice(sa,sb) + '},queue, count:()=>enqueued};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');
   yes('D3: an offline deliberate action is queued once, marked as a press, and visibly acknowledged',
-    offline.queue.length===1 && offline.queue[0].text==='/friend ff000004' && offline.queue[0].press===true &&
+    offline.queue.length===1 && offline.count()===1 && offline.queue[0].text==='/friend ff000004' && offline.queue[0].press===true &&
     notices.length===1 && /queued/.test(notices[0]));
   notices.length=0;
   delete page.thornswoodNet; verb('friend');

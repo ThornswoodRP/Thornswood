@@ -74,7 +74,7 @@ function fair(s) { return typeof s === 'string' && s.indexOf(EMDASH) < 0 && !new
   const kind = (id) => root.querySelector('[data-kind="' + id + '"]').onclick();
   yes('1 Report a problem is a page of the help, with its kinds, a box and Send',
       !!box() && send().textContent === 'Send' &&
-      root.querySelectorAll('button[data-kind]').map((b) => b.textContent).join() === 'Bug,A person,Stuck');
+      root.querySelectorAll('button[data-kind]').map((b) => b.textContent).join() === 'Bug,A Person,Stuck');
   yes('1 a bug says what goes with it before it is sent: the board is public', /Sent with where you are and this game's logs/.test(at('body').textContent));
   yes('1 and the box is only there', (help.open('talking'), !box()) && (help.open('report'), !!box()));
   send().onclick();

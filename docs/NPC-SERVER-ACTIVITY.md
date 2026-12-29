@@ -6,6 +6,20 @@ including later saved-form loads. Main and dev both start this controller:
 `game/gamemode.js` starts it when `thornswoodServer` is main or dev (or unset,
 which reads as main), since 6e4488e4 on 3 October.
 
+## Contents
+
+- [Who is kept](#who-is-kept)
+- [Where the lists come from](#where-the-lists-come-from)
+- [How often NPCs are stepped](#how-often-npcs-are-stepped)
+- [Walking](#walking)
+- [Creatures staff spawn](#creatures-staff-spawn)
+- [Fights](#fights)
+- [Saves and gamemode reloads](#saves-and-gamemode-reloads)
+- [Dungeon tiers and returns](#dungeon-tiers-and-returns)
+- [Work hours](#work-hours)
+- [What it does not do](#what-it-does-not-do)
+- [How it is checked](#how-it-is-checked)
+
 ## Who is kept
 
 A cut actor is never made on the server, and since #2468 it is meant never to
@@ -20,7 +34,7 @@ addon: 5,038 actors made with the plugin at the end of the load order, none
 of them a cut one, against 11,273 without it and without the cut list). The
 plugin is the servers' last plugin and ships from this repository like the
 content plugin (#2486), so the gamemode no longer hands the server a cut list
-of its own (`tests/test-2468-last-plugin.js` holds the two together). The
+of its own (`game/tests/test-2468-last-plugin.js` holds the two together). The
 native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
@@ -81,8 +95,9 @@ steps a minute on 22 Oct, and those steps were most of the 0.18 of a core
 dev's JavaScript thread was busy. The first try, a step every 4 seconds, was
 no fewer steps than that, and the profiles showed it. An NPC in a fight or a flight nobody can see is
 stepped every 100 ms, as often as one somebody can see, and one within 4,096
-units of somebody is stepped as before. The minute report counts the
-background steps.
+units of somebody is stepped as before. The server's own line in
+thornswood.log counts the background steps, with how the NPCs stand, every
+10 minutes and every minute while somebody is on (#10742).
 
 Each NPC waits its turn in a queue ordered by when it is due, and a pass takes
 only the ones that are due. The first version walked the whole cast in order
@@ -102,8 +117,8 @@ its timers and the minute line's count of each run at about 2.5 s of the
 15.5 s its JavaScript thread was busy in 120 s (#3181).
 
 The background pass keeps its beat of 20 ms after each pass, and runs on a
-beat only when the first NPC in its queue is due by then, or the minute report
-is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
+beat only when the first NPC in its queue is due by then, or its look at the
+merchant purses, once a minute, is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
 NPC stationary it still ran 3,000 times a minute: 85 ms a minute of a server
 with nobody near, and 8.6 million runs, about 240 s, of the two days the
 spoilage and gold scenarios play in the stand-in server (#7738).
@@ -179,10 +194,95 @@ skeever has no Enemy faction toward people, and it attacks them through its
 radius (1,500 units). The warn radius alone starts no fight. Accepted damage can provoke temporary retaliation.
 Confidence zero flees along safe local navigation. Targets are read again before
 an attack; disconnected human identities and profiles are protected immediately.
+Being hostile is not enough: an NPC has to notice a person first
+([Sight and hearing](#sight-and-hearing)).
 Melee uses owned equipped weapons, or unarmed damage, with the existing native
 reach, cooldown, damage, block, health, and death pipeline. Health, death, attack,
 and terminal stop messages are reliable. Ordinary movement is unreliable, with
 one message per directly connected observer.
+
+### Sight and hearing
+
+An NPC fights or flees a person once it sees or hears them (#10552, Patrick, 27
+December 2026). It sees somebody upright from 1,200 units and somebody crouched
+from 450, within 70 degrees of where it faces. It hears a run from 700, a walk
+from 300, and somebody still or crouched from 100, on any side. Points in Sneak
+shorten both crouched numbers, and with Light Step nobody crouched is heard at
+all. The straight line between the two has to stay on the navmesh, past no shut
+gate and no shut door; the end of it may leave the floor where somebody stands
+on a rock.
+
+Light is a share of how far it sees: all of it by day and in a lit room, six
+tenths out of doors at night, and down to half in a room whose own light is next
+to none. A room's light is its record's ambient colour or its lighting
+template's. The lamps in it are not counted. A torch in the hand puts somebody in
+full light. A spell that blinds an enemy shortens how far it sees, never how far it hears.
+
+One that has neither seen nor heard whom it fights for ten seconds has lost
+them. Until then it goes to where it last saw them. After that it looks about
+there for twenty seconds, weapon in hand, and then goes back.
+
+### Friends, running and cover
+
+One that takes a blow from a person and lives calls up to three friends of its
+own kind from within 1,050 units, by a way that no shut door cuts. Those it
+calls do not call in turn. One killed outright calls nobody.
+
+People (bandits and the like, never a boss) run when they are nearly dead, and
+sooner when no friend is near; how soon goes by how brave the game made them.
+One that gets out of everybody's sight is gone: it counts as beaten for its
+dungeon, nobody is paid for it, and it comes back by its own time. One with
+nowhere to run fights on, and so does one a Courage or a Rally holds there. The
+undead, machines and beasts never give up.
+
+The way to them is looked for twice (#8546): first over the 128 triangles
+nearest the enemy, every step, and when that finds nothing, straight for them
+over up to 1,024, once a second. With the first search alone an enemy gave up on
+somebody a room away.
+
+One that has no way to whoever it fights faces them for three seconds and then
+goes where they cannot see it, or as far off as it can. It comes back once there
+is a way to them. One that can shoot or cast from where it stands does that.
+
+One a Bulwark struck or bashed stays on them for six seconds, whoever else hits
+it.
+
+### Creatures that enemies summon
+
+A creature an enemy's spell summoned is on that enemy's side. It fights whoever
+its caster fights, follows the caster when there is nobody to fight, and answers
+a blow. It never turns on its caster or its caster's own kind, nor they on it.
+
+### Enemies under command
+
+A spell can put an enemy under somebody's command. While it lasts the enemy
+fights as that person's own summon does: it follows them on foot, fights who
+attacks them, and never turns on them, their party or their party's creatures.
+It stays in its own cell. When the spell ends it forgets those fights, goes home
+if it is far from there, and is their enemy again.
+
+### Blows by tier
+
+| Where | What an enemy does |
+| --- | --- |
+| The open world and tier 1 | swings, and now and then raises its shield |
+| Tiers 2 and 3 | power attacks too |
+| Tiers 4 and 5 | more of both, and it bashes somebody who holds up a shield |
+
+Which of these it has is what its race's attacks, its weapon and its shield
+allow; the engine says so (`mp.getServerNpcMoves`).
+
+Bosses of tiers 4 and 5 have moves of their own, by kind (#10553,
+`game/gamemode/npc-boss-moves.ts`):
+
+| Move | What it does |
+| --- | --- |
+| Call | once, at half its health: the undead raise two of their dead who lie near, others call friends of the whole room |
+| Slam | a power attack that throws down everybody close as it lands; a stagger stops it |
+| Burst | a dragon priest stands still for a moment and throws everybody back |
+| Rush | leaves whoever is in front of it for somebody far off, and strikes them down |
+| Guard | stays behind its shield for a while and bashes out of it |
+| Fury | in its last quarter of health, power attacks one after another |
 
 ### Archers
 
@@ -193,8 +293,11 @@ nearly every one. While its target is within that range, further off than a
 blow reaches, and in a clear line, the archer stands, turns to them and
 shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
-walks up as any fighter does, and within reach of a blow it uses the bow for
-one.
+walks up as any fighter does. Within reach of a blow it puts the bow away for
+the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
+strikes with the bow when it has none. It takes the bow again once its target
+is further off than it could run while the bow comes out (1.5 seconds), or
+stands where it has no way to them, and when the fight is over.
 
 The server has no walls, only the navmesh, which ends at them. A clear line is
 one that runs over joined triangles all the way, past no shut gate, with no
@@ -270,8 +373,7 @@ before. `game/tests/test-npc-shared-runtime.js` and
 ## What it does not do
 
 This is shared local activity, melee combat and archery. It does not implement every
-vanilla package, doorway transition, flying behavior, magic
-decision, or authored sleep schedule; work hours are the guild traders' only.
+vanilla package, doorway transition, flying behavior, or authored sleep schedule; work hours are the guild traders' only.
 NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant
 economy, custom quest offers and the new fishery content remain separate

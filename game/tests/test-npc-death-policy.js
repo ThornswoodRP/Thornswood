@@ -11,7 +11,11 @@ function handler(name) {
   assert.ok(start >= 0 && end > start,'Extract the production '+name+' handler');
   return source.slice(start,end+4);
 }
-const handlerSource = handler('onDeath')+'\n'+handler('onRespawn');
+// Who shares the kill is the real function over the handler.
+const sharedAt = source.indexOf('function warriorsIn(killer, helpers) {');
+assert.ok(sharedAt >= 0,'Extract the production warriorsIn');
+const sharedBy = source.slice(sharedAt,source.indexOf('\n}\n',sharedAt)+3);
+const handlerSource = sharedBy+handler('onDeath')+'\n'+handler('onRespawn');
 const NPC = 0xff002001, HUMAN = 0xff000101, OTHER_NPC = 0xff002002;
 const home = {cellOrWorldDesc:'home:Skyrim.esm',pos:[1,2,3],rot:[0,0,0]};
 const temple = {desc:'temple:Skyrim.esm',pos:[100,200,300],rot:[0,0,90],
@@ -21,7 +25,7 @@ function fixture(options = {}) {
   const states = new Map([
     [NPC,{profileId:-1,baseDesc:options.carcass ? 'wolf:Skyrim.esm' : 'guard:Skyrim.esm',
       spawnPoint:plain(home),spawnDelay:25,worldOrCellDesc:'3c:Skyrim.esm',pos:[999,999,999],isDead:false}],
-    [HUMAN,{profileId:17,baseDesc:'person:Skyrim.esm',spawnPoint:plain(home),spawnDelay:25,
+    [HUMAN,{profileId:17,isOnline:true,baseDesc:'person:Skyrim.esm',spawnPoint:plain(home),spawnDelay:25,
       worldOrCellDesc:'3c:Skyrim.esm',pos:[5,6,7],isDead:false}],
     [OTHER_NPC,{profileId:-1,baseDesc:'bandit:Skyrim.esm',spawnPoint:plain(home),isDead:false}]
   ]);

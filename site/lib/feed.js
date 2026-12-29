@@ -11,7 +11,7 @@
 // file).
 module.exports = { askReleaseCopies, assetLocation, feedFile, feedReleaseTag, feedSettings,
   feedMove, feedMoveVersion, feedView, launcherStanding, nativePublished, nativeTag, newestSetup, readJsonQuiet, releaseAsset, releaseCopy,
-  releaseList, releaseNotes, serverRevision, setupChannel };
+  releaseList, releaseNotes, serverCollection, clientCommit, setupChannel };
 
 const https  = require('https');
 const fs     = require('fs');
@@ -479,9 +479,11 @@ async function deployedBuild(environment) {
 async function lookSetups() {
   const out = { main: null, dev: null };
   const top = {};
+  const builds = {};
   for (const ch of Object.keys(SETUP_KINDS)) {
     const on = await deployedBuild(SETUP_ENVIRONMENTS[ch]);
     if (on.why) return { found: false, why: on.why };
+    builds[ch] = on.tag;
     top[ch] = buildOrder(on.tag);
   }
   for (let page = 1; !((out.main || !top.main) && (out.dev || !top.dev)); page++) {
@@ -500,7 +502,7 @@ async function lookSetups() {
         const m = /^sha256:([0-9a-f]{64})$/.exec(String(a.digest || ''));
         if (!Number.isInteger(a.id) || a.id <= 0 || !m || !Number.isInteger(a.size) || a.size <= 0) continue;
         out[ch] = { name: k.name, id: a.id, size: a.size, sha256: m[1], tag: r.tag_name, at: Date.parse(r.published_at || '') || 0,
-                    move: setupMove(r, k.move) };
+                    build: builds[ch], move: setupMove(r, k.move) };
       }
     }
     if (list.body.length < 100) break;
@@ -548,7 +550,7 @@ function setupChannel(name) {
   return '';
 }
 // The newest setup program of a channel, 'main' or 'dev', as GitHub last said
-// it, or null: { name, id, size, sha256, tag, at, move }.
+// it, or null. The server's build can be newer than the installer's tag.
 function newestSetup(channel) {
   askSetups();
   return setups[channel] || null;
@@ -775,16 +777,22 @@ async function nativePublished(channel, said) {
   if (had && Date.now() - had.at < RELEASE_LOOK_MS) return 'no';
   if (Date.now() - nativeAskedAt < NATIVE_ASK_MS) return 'unknown';
   nativeAskedAt = Date.now();
+  const got = await carriesLauncher(channel, tag);
+  if (got.why) return 'unknown';
+  nativeSeen[key] = got.yes ? { ok: true } : { at: Date.now() };
+  if (got.yes) console.log('[thornswood-docs] launcher ' + said + ' is published on ' + channel + ' (' + tag + ')');
+  return got.yes ? 'yes' : 'no';
+}
+// Whether the Release with this tag is out with the channel's Velopack feed on
+// it, as { yes }, or { why } when GitHub could not say. One call, for that one
+// Release.
+async function carriesLauncher(channel, tag) {
   const got = await releaseGitHub('/releases/tags/' + encodeURIComponent(tag));
-  if (got.status === 404) { nativeSeen[key] = { at: Date.now() }; return 'no'; }
-  if (got.status !== 200 || !got.body) return 'unknown';
+  if (got.status === 404) return { yes: false };
+  if (got.status !== 200 || !got.body) return { why: got.why || 'the Release ' + tag + ' did not read' };
   const r = got.body;
-  const feedName = 'releases.' + channel + '.json';
-  const ok = r.tag_name === tag && !r.draft && Array.isArray(r.assets) &&
-    r.assets.some((a) => a && a.name === feedName && a.state === 'uploaded');
-  nativeSeen[key] = ok ? { ok: true } : { at: Date.now() };
-  if (ok) console.log('[thornswood-docs] launcher ' + said + ' is published on ' + channel + ' (' + tag + ')');
-  return ok ? 'yes' : 'no';
+  return { yes: r.tag_name === tag && !r.draft && Array.isArray(r.assets) &&
+    r.assets.some((a) => a && a.name === 'releases.' + channel + '.json' && a.state === 'uploaded') };
 }
 /* THE LAUNCHER A CHANNEL IS ON (#10247). A launcher reads its update once and
    can stay open while its server moves to the next build, so a number the
@@ -802,10 +810,15 @@ async function nativePublished(channel, said) {
    anything older than ON_ASK_MS is asked again. That is shorter than a
    launcher takes to fetch its update and start the game, so one on the new
    build is never refused on an answer from before the move, and nobody can
-   spend the site's calls by sending numbers. A look costs one call: the
-   Release list is read again only when the Deployment names another build,
-   by a read begun after it, since a Release is published before its
-   Deployment is made. */
+   spend the site's calls by sending numbers. A look costs one call, and when
+   the Deployment names another build, one more for its success and one for
+   that build's own Release, which is published before its Deployment is made.
+   Somebody entering the world waits on this look for their join pass, so it
+   reads only those. It used to read the whole Release list, every page of it
+   with every file's record: on 28 Dec 2026 that was 525 Releases and 25 MB,
+   eleven seconds, longer than the ten the pass has (PLAY_ANSWER_MS), so the
+   first person in after each release or site restart got no pass until the
+   launcher asked again a minute later (#10712). */
 const ON_ASK_MS = 10 * 1000;
 const channelOn = { main: { build: '', tag: '', at: 0, busy: null }, dev: { build: '', tag: '', at: 0, busy: null } };
 async function lookChannelOn(channel) {
@@ -813,15 +826,25 @@ async function lookChannelOn(channel) {
   if (on.why) return { why: on.why };
   if (!on.tag) return { why: 'no Deployment to ' + SETUP_ENVIRONMENTS[channel] + ' has succeeded' };
   if (on.tag === channelOn[channel].build) return { build: on.tag, tag: channelOn[channel].tag };
-  if (releaseListHeld.busy) await releaseListHeld.busy;
-  releaseListHeld.at = 0;
-  const had = releaseListHeld.notes;
-  await askReleaseList();
-  if (releaseListHeld.notes === had) return { why: 'the Release list did not read' };
+  const ahead = channel === 'main' ? 'main-' : '';
+  const own = await carriesLauncher(channel, ahead + on.tag);
+  if (own.why) return { why: own.why };
+  if (own.yes) return { build: on.tag, tag: ahead + on.tag };
+  // That build carries no launcher, so the channel is on the one before it:
+  // the Releases below it by their tags' names, newest first, to the first
+  // that does. A few builds in a row at most go without one.
+  const names = await releaseGitHub('/git/matching-refs/tags/' + ahead + 'build-');
+  if (names.status !== 200 || !Array.isArray(names.body)) return { why: names.why || 'the tags of ' + channel + ' did not read' };
   const top = buildOrder(on.tag);
-  const r = releaseListHeld.notes.find((x) => SETUP_KINDS[channel].tag.test(x.tag) &&
-    buildAtOrBelow(x.tag.replace(/^main-/, ''), top) && releaseListHeld.files[x.tag]['releases.' + channel + '.json']);
-  return r ? { build: on.tag, tag: r.tag } : { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
+  const below = names.body.map((x) => String((x && x.ref) || '').replace(/^refs\/tags\//, ''))
+    .filter((t) => SETUP_KINDS[channel].tag.test(t) && t !== ahead + on.tag && buildAtOrBelow(t.slice(ahead.length), top))
+    .sort((a, b) => buildAtOrBelow(a.slice(ahead.length), buildOrder(b.slice(ahead.length))) ? 1 : -1);
+  for (const tag of below) {
+    const r = await carriesLauncher(channel, tag);
+    if (r.why) return { why: r.why };
+    if (r.yes) return { build: on.tag, tag };
+  }
+  return { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
 }
 function askChannelOn(channel) {
   const c = channelOn[channel];
@@ -851,35 +874,54 @@ async function launcherStanding(channel, said) {
   if (c.tag && c.tag === tag) return { is: 'on' };
   return known ? { is: 'off', need: c.tag.replace(/^(?:main-)?build-/, '') } : { is: 'unknown' };
 }
-/* THE SERVERS' COLLECTION REVISION (#5767). The revision a channel's servers
-   run is the one in the signed manifest of the Release that channel is on
-   (New-SignedManifest.ps1 writes collectionRevision from the commit's
-   records/collection-plugins.json): main's promoted build, by the tag of
-   main's setup program (main-build-1.3.<n> is build-1.3.<n>), and dev's newest
-   build. Until 11 Nov the Downloads page took it from the feed, which only a
-   Ship writes, and releases stopped going through a Ship: revision 8 sat
-   behind 7 from 8 to 11 Nov. A manifest never changes, so each is read once;
-   0 until it has been, or for a record from before the field. The page reads
-   only the number; launchers hold the record to its signature (VeloRecord.cs). */
-const revisionOf = {};   // build tag -> the collectionRevision its manifest names
-const revisionBusy = {};
-function serverRevision(channel) {
-  const st = newestSetup(channel);
-  if (!st || typeof st.tag !== 'string') return 0;
-  const tag = st.tag.replace(/^main-/, '');
-  if (Object.prototype.hasOwnProperty.call(revisionOf, tag)) return revisionOf[tag];
-  if (!revisionBusy[tag]) {
-    revisionBusy[tag] = true;
-    readManifestRevision(tag).then((n) => {
-      revisionOf[tag] = n;
-      console.log('[thornswood-docs] ' + channel + ' runs ' + tag + ', collection revision ' + n);
-    }, (e) => {
-      console.error('[thornswood-docs] the collection revision of ' + tag + ': ' + (e && e.message));
-    }).then(() => { revisionBusy[tag] = false; });
-  }
-  return 0;
+/* THE SERVERS' COLLECTION (#5767, #7877). The Main collection number and
+   the commit that names it come from the deployed build's signed manifest.
+   New-SignedManifest.ps1 reads both the collection and its revision from
+   records/collection-plugins.json but writes only the revision for Main.
+   The launcher checks the signature (VeloRecord.cs). For the Downloads
+   link, read the same record at that exact commit, even when Main reuses
+   an older installer. Never take a slug from Dev, the feed or the news. */
+const byBuild = new Map();
+// Downloads follows the server. Credits follow each channel's installer,
+// which can stay on the previous build across a server-only release.
+function serverCollection() {
+  const setup = newestSetup('main');
+  if (!setup || !setup.build) return null;
+  const tag = setup.build;
+  return buildFact(tag, 'collection', readCollection);
 }
-async function readManifestRevision(tag) {
+function clientCommit(channel) {
+  const setup = newestSetup(channel);
+  if (!setup || !setup.tag) return null;
+  return buildFact(setup.tag.replace(/^main-/, ''), 'client', readClientCommit);
+}
+// Tags come only from the site's setup list. Share the immutable manifest
+// across lookups. A failed record does not hide the other page's result.
+function buildFact(tag, key, read) {
+  if (!byBuild.has(tag)) byBuild.set(tag, {});
+  const build = byBuild.get(tag);
+  const cached = build[key];
+  if (cached && (!cached.retryAt || Date.now() < cached.retryAt)) return cached.value;
+  const entry = { value: null };
+  build[key] = entry;
+  if (!build.manifest) {
+    build.manifest = readBuildManifest(tag).catch((error) => {
+      delete build.manifest;
+      throw error;
+    });
+  }
+  build.manifest.then(read).then((value) => {
+    entry.value = value;
+    if (key === 'collection') {
+      console.log('[thornswood-docs] main runs ' + tag + ', collection revision ' + (value ? value.revision : 0));
+    }
+  }, (e) => {
+    entry.retryAt = Date.now() + (githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS);
+    console.error('[thornswood-docs] ' + key + ' of ' + tag + ': ' + e.message);
+  });
+  return null;
+}
+async function readBuildManifest(tag) {
   const where = await releaseAsset(tag, 'manifest.json');
   if (!where.url) throw new Error(where.missing ? 'it has no manifest.json' : (where.why || 'its manifest.json could not be found'));
   const text = await new Promise((resolve, reject) => {
@@ -895,9 +937,50 @@ async function readManifestRevision(tag) {
     req.on('error', reject);
   });
   const doc = JSON.parse(text);
-  if (!doc || doc.tag !== tag) throw new Error('its manifest.json names another Release');
-  const n = Number(doc.collectionRevision);
-  return Number.isInteger(n) && n > 0 ? n : 0;
+  if (!doc || doc.tag !== tag || doc.schema !== 1 || doc.repo !== RELEASE_REPO ||
+      typeof doc.commit !== 'string' || !/^[0-9a-f]{40}$/.test(doc.commit)) {
+    throw new Error('its manifest.json does not identify this Release and commit');
+  }
+  return doc;
+}
+async function readRecord(doc, path) {
+  const answer = await releaseGitHub('/contents/' + path + '?ref=' + doc.commit);
+  const file = answer.body;
+  if (answer.status !== 200 || !file || file.path !== path || file.type !== 'file' ||
+      file.encoding !== 'base64' || typeof file.content !== 'string') {
+    throw new Error(answer.why || path + ' could not be read');
+  }
+  return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+}
+async function readCollection(doc) {
+  const revision = doc.collectionRevision;
+  if (revision === undefined) return null; // Releases from before #5767.
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('invalid collection revision');
+  const path = 'records/collection-plugins.json';
+  const record = await readRecord(doc, path);
+  if (!record || record.version !== 1 || record.revision !== revision ||
+      typeof record.collection !== 'string' || !/^[A-Za-z0-9]+$/.test(record.collection)) {
+    throw new Error('the collection record does not match the manifest');
+  }
+  return { slug: record.collection, revision };
+}
+// The launcher embeds client-build.json. Its abbreviated commit must
+// identify the same source as the full engine pin (EnginePin.ps1).
+async function readClientCommit(doc) {
+  const client = await readRecord(doc, 'records/client-build.json');
+  if (!client || client.fork !== 'https://github.com/ThornswoodRP/skymp' ||
+      typeof client.forkCommit !== 'string' || !/^[0-9a-f]{7,40}$/.test(client.forkCommit)) {
+    throw new Error('invalid client build record');
+  }
+  const path = 'engine/skymp';
+  const answer = await releaseGitHub('/contents/' + path + '?ref=' + doc.commit);
+  const pin = answer.body;
+  if (answer.status !== 200 || !pin || pin.type !== 'submodule' || pin.path !== path ||
+      pin.submodule_git_url !== client.fork + '.git' || typeof pin.sha !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(pin.sha) || !pin.sha.startsWith(client.forkCommit)) {
+    throw new Error(answer.why || 'the engine pin does not match the client build');
+  }
+  return pin.sha;
 }
 /* ---- end release copies ---- */
 

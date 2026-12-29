@@ -59,7 +59,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains("this Release's gamemode runs on 3 plugins, and dev loads 2", log);
         Assert.Contains($"{Eyes} from the box's store of 7essxf revision 8", log);
         Assert.Contains("on its load order of 3 plugins", log);
@@ -116,7 +116,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-2\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        Assert.Contains("dev loads the 2 plugins this Release's gamemode runs on", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Contains("dev loads the 2 plugins this Release's gamemode runs on", s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal(2, seen()!["loadOrder"]!.AsArray().Count);
     }
@@ -135,6 +135,70 @@ public sealed partial class AgentTests
     }
 
     static readonly byte[] OldEyes = B("plugin eyes of the revision before");
+
+    // #10491: an approved Main promotion has no Dev bot pass. The name,
+    // position and size of the plugin all stay the same across revisions.
+    static readonly byte[] PreviousEyes = B("plugin EYES");
+
+    (Agent a, FakeGitHub gh, FakeServer s, long id) MainWithChangedPlugin(string body, bool inStore = true)
+    {
+        var (a, gh, s, cfg) = MakeMain();
+        var (files, rec) = Build(ForkA);
+        Install(s, files, rec);
+        PutPlugin(s, Eyes, PreviousEyes);
+        var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
+        settings["loadOrder"] = new JsonArray("Skyrim.esm", Path.Combine(s.Root, ServerPlugins.Dir, Eyes).Replace('\\', '/'));
+        File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
+        GiveScripts(s, cfg.Environments["main"], cfg);
+        if (inStore) File.WriteAllBytes(Path.Combine(cfg.CollectionStore, "7essxf-8", Eyes), EyesEsp);
+        gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), (Eyes, EyesEsp));
+        gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
+        BotRelease(gh, "build-91", body, tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        return (a, gh, s, Promoted(gh, "build-91", 91));
+    }
+
+    [Fact]
+    public async Task MainPromotionReplacesAChangedPluginWithoutChangingTheOrder()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n");
+        var order = OrderOf(s);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        Assert.Equal(order, OrderOf(s));
+        var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.Equal(PreviousEyes, File.ReadAllBytes(Path.Combine(prev, ServerPlugins.Dir, Eyes)));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task MainPromotionRestoresThePreviousPluginWhenTheReleaseDoesNotLoad()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("BROKEN gamemode\n");
+        var before = s.Read(ServerOrder.Settings);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains($"{Eyes} changed, 2 plugins", log);
+        Assert.Contains("the previous server build is back and answering", log);
+        Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
+        Assert.Equal(before, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+    }
+
+    [Fact]
+    public async Task MainPromotionStopsBeforeTheSwapIfTheChangedPluginIsMissing()
+    {
+        var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n", inStore: false);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.True(s.Running);
+    }
 
     // #9605: the order is the same and a plugin in it is not. Only the gate's
     // Deploy-DevGamemode, after the Deployment was in, sent such a plugin.
@@ -337,7 +401,7 @@ public sealed partial class AgentTests
         var last = gh.Last(id)!;
         Assert.Equal("failure", (string)last["state"]!);
         Assert.StartsWith("not applied: the load order: ", (string)last["description"]!);
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains(how switch
         {
             "drop" => "leaves out Thornswood.esp, which the server loads",
@@ -369,7 +433,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains("Thornswood.esp leaves the server's order: records/collection-dropped.json takes it out with 7essxf revision 8", log);
         Assert.Equal(new[] { "Skyrim.esm", Eyes }, OrderOf(s).Select(ServerOrder.NameOf));
         Assert.Equal(new[] { "Skyrim.esm", Eyes }, seen()!["loadOrder"]!.AsArray().Select(x => ServerOrder.NameOf(x!.GetValue<string>())));
@@ -378,6 +442,80 @@ public sealed partial class AgentTests
         Assert.Contains("Thornswood.esp goes in forgetPlugins", log);
         Assert.Equal(new[] { "Thornswood.esp" }, ForgetOf(s));
         Assert.Equal(new[] { "Thornswood.esp" }, seen()!["forgetPlugins"]!.AsArray().Select(x => x!.GetValue<string>()));
+    }
+
+    // The one-time swap of a forgotten plugin's items (#9569): a row's
+    // becomes names them, and the Deployment that first forgets the plugin
+    // has the gate rewrite the saves between its stop and its start.
+    static byte[] DroppedWithSwap(string becomes) => B(new JsonObject
+    {
+        ["version"] = 1, ["collection"] = "7essxf", ["revision"] = 8,
+        ["dropped"] = new JsonArray(new JsonObject { ["name"] = "Thornswood.esp", ["mod"] = 1, ["why"] = "its water becomes Skyrim's", ["becomes"] = new JsonObject { ["13f598:Thornswood.esp"] = becomes } }),
+    }.ToJsonString());
+    const string SwapLine = "Swap-ForgottenForms -Server dev -Swap 13f598:Thornswood.esp=18042:Skyrim.esm";
+
+    [Fact]
+    public async Task TheDeploymentThatForgetsAPluginSwapsItsItemsInTheSavesWhileTheServerIsStopped()
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var gate = new FakeGate();
+        gate.Answers[SwapLine] = new GateRun(0, ["SWAPPED 3 forms, 1 registers, 9 items", "SWAP DONE on dev"]);
+        a.Gate = gate;
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        BotRelease(gh, "build-5", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
+        Assert.Contains("every 13f598:Thornswood.esp in dev's saves becomes 18042:Skyrim.esm while the server is stopped", log);
+        Assert.Single(gate.Asked, SwapLine);
+        Assert.True(log.IndexOf("the saves first: " + SwapLine, StringComparison.Ordinal) > log.IndexOf("swapped in ", StringComparison.Ordinal));
+        Assert.Equal(new[] { "Thornswood.esp" }, ForgetOf(s));
+
+        // The next Deployment finds it forgotten already, and swaps nothing.
+        BotRelease(gh, "build-6", "// newer gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id2 = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-6\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id2, "in_progress,success");
+        Assert.Single(gate.Asked, SwapLine);
+    }
+
+    [Theory]
+    [InlineData("stops")]
+    [InlineData("no gate")]
+    public async Task ASwapThatDoesNotHappenLeavesTheServerOnItsOldOrder(string how)
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var gate = new FakeGate();
+        gate.Answers[SwapLine] = new GateRun(1, ["LEFT register ledger.json: names 13f598:thornswood.esp after the swap", "STOP 1 thing(s) above keep a swapped item, so nothing was written"]);
+        if (how == "stops") a.Gate = gate;
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        var before = s.Read("server-settings.json");
+        BotRelease(gh, "build-5", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
+        Assert.Contains(how == "stops" ? "the saves were not swapped: STOP 1 thing(s) above keep a swapped item" : "this agent runs no gate", log);
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("13f598:Skyrim.esm", "18042:Skyrim.esm", "is not an item of Thornswood.esp")]
+    [InlineData("13f598:Thornswood.esp", "18042:Thornswood.esp", "not an item of a plugin the revision keeps")]
+    [InlineData("13f598:Thornswood.esp", "water", "not an item of a plugin the revision keeps")]
+    public void ASwapIsAnItemOfTheRowsPluginForOneOfAPluginKept(string from, string to, string refusal)
+    {
+        var doc = B(new JsonObject
+        {
+            ["version"] = 1, ["collection"] = "7essxf", ["revision"] = 8,
+            ["dropped"] = new JsonArray(new JsonObject { ["name"] = "Thornswood.esp", ["mod"] = 1, ["why"] = "x", ["becomes"] = new JsonObject { [from] = to } }),
+        }.ToJsonString());
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp"))));
+        var e = Assert.Throws<InvalidDataException>(() => ServerOrder.Becomes(doc, record));
+        Assert.Contains(refusal, e.Message);
+        Assert.Empty(ServerOrder.Becomes(DroppedRecord(8, "Thornswood.esp", "x"), record));
     }
 
     // The way back past a Release that added a plugin (#10059): the Release
@@ -594,7 +732,7 @@ public sealed partial class AgentTests
         // The cellar's plugin is at 02 now, on dev and on the bot pass's copy.
         foreach (var on in new[] { JsonNode.Parse(s.Read("server-settings.json"))!, copy! })
             Assert.Equal("[{\"pos\":[1568,-224,0],\"worldOrCell\":\"0x0202A000\",\"angleZ\":180}]", on["startPoints"]!.ToJsonString());
-        Assert.Contains("a new character starts in 2a000:Thornswood-Content.esp, 0x0202A000 in this order", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Contains("a new character starts in 2a000:Thornswood-Content.esp, 0x0202A000 in this order", s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.True(s.Running);
     }
 
@@ -669,7 +807,7 @@ public sealed partial class AgentTests
         Assert.Equal("failure", (string)last["state"]!);
         Assert.StartsWith("not applied: the load order: ", (string)last["description"]!);
         Assert.Contains(how == "another revision" ? "leaves out Thornswood.esp, which the server loads" : "without a plugin's file name and why it can go",
-            s.Read(Path.Combine("data", $"deploy-{id}.log")));
+            s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.Null(seen());
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));

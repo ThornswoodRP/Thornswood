@@ -73,7 +73,8 @@ function at(dx) { return [SQUARE[0] + dx, SQUARE[1], SQUARE[2]]; }
 const DOOR_BASE = '1a6f4:Skyrim.esm', FORGE_BASE = '1a2ad:Skyrim.esm';
 w.record(DOOR_BASE, 'DOOR');
 w.record(FORGE_BASE, 'FURN');
-const DOOR = w.ref(w.idOf('5cb0:The Great City of Solitude.esp'), { base: DOOR_BASE, cell: SOLITUDE, pos: at(0) });
+// Proudspire Manor's front door (Patrick's pick for the embassy, 23 Dec 2026).
+const DOOR = w.ref(w.idOf('37f40:Skyrim.esm'), { base: DOOR_BASE, cell: SOLITUDE, pos: at(0) });
 const FORGE = w.ref(0xff200030, { base: FORGE_BASE, cell: SOLITUDE, pos: at(600) });
 const HAMMER = w.idOf('5cae1:Skyrim.esm');
 const CHARCOAL = w.idOf('15481:Thornswood-Content.esp');
@@ -152,22 +153,22 @@ w.activate(DOOR, ALDIS);
 const line = w.prop(ALDIS, 'thornswoodDoorLine') || {};
 const property = w.box().__thornswoodProperty;
 const embassy = E().EMBASSY_BUILDING;
-yes('D1 the unclaimed embassy warehouse offers an ordinary claim', line.x === 'claim' && !property.holderOf(embassy));
-yes('D2 a person off the roll can claim the warehouse (' + say(ALDIS, '/claim') + ')',
+yes('D1 the unclaimed embassy, Proudspire Manor, offers an ordinary claim', line.x === 'claim' && !property.holderOf(embassy));
+yes('D2 a person off the roll can claim the embassy building (' + say(ALDIS, '/claim') + ')',
     property.holderOf(embassy)?.by === 1001 && !onRoll(ALDIS));
 const rollBeforeEviction = JSON.stringify(roll());
 say(HROKI, '/office hold steward solitude');
-yes('D3 Hroki takes the office of Steward of Haafingar (' + last(HROKI) + ')', /holds Steward of /.test(last(HROKI)));
+yes('D3 Hroki takes the office of Steward of Haafingar ', property.isStewardOf(2000, 'solitude'));
 w.activate(DOOR, HROKI);
 yes('D3 the steward ends the actual claim without changing the roll (' + say(HROKI, '/evict') + ')',
     !property.holderOf(embassy) && JSON.stringify(roll()) === rollBeforeEviction);
 say(HROKI, '/office grant 1001');
 const grant = property.holderOf(embassy);
-yes('D4 the steward can grant the vacant warehouse to someone off the roll',
+yes('D4 the steward can grant the vacant embassy building to someone off the roll',
     grant?.by === 1001 && grant.granted?.by === 2000 && !onRoll(ALDIS));
 say(HROKI, '/office grant 1000');
-yes('D5 a second grant respects the existing claim and leaves the roll alone',
-    property.holderOf(embassy)?.by === 1001 && JSON.stringify(roll()) === rollBeforeEviction);
+yes('D5 a second grant gives it to somebody else (#9586) and leaves the roll alone',
+    property.holderOf(embassy)?.by === 1000 && JSON.stringify(roll()) === rollBeforeEviction);
 
 // ------------------------------------------------------------- E. restart --
 const kept = JSON.stringify(roll());
