@@ -151,11 +151,16 @@ async function check() {
     linkPrevious();
     fs.writeFileSync(lock, '', { flag: 'wx' });
     let reader = open(output, 'r');
+    let owner;
     let replacements = 0;
     try {
       fs.openSync = function (file, ...args) {
         if (file === output) assert.equal(reader, undefined, 'second builder inspected a busy output');
-        try { return open.call(this, file, ...args); } catch (error) {
+        try {
+          const handle = open.call(this, file, ...args);
+          if (file === lock) owner = handle;
+          return handle;
+        } catch (error) {
           if (file !== lock || error.code !== 'EEXIST' || reader === undefined) throw error;
           fs.closeSync(reader);
           reader = undefined;
@@ -168,7 +173,7 @@ async function check() {
       };
       fs.renameSync = (from, to) => {
         assert.equal(to, output);
-        assert.ok(fs.existsSync(lock));
+        assert.ok(fs.fstatSync(owner).isFile(), 'the replacing builder still owns the lock');
         replacements++;
         rename(from, to);
       };
@@ -180,8 +185,8 @@ async function check() {
       fs.renameSync = rename;
       if (reader !== undefined) fs.closeSync(reader);
     }
-    assert.equal(fs.existsSync(lock), false);
-    assert.equal(fs.readFileSync(output, 'utf8'), good);
+    assert.ok(source.matchesBuilt(output, Buffer.from(good)));
+    assert.deepEqual(fs.readdirSync(path.dirname(output)).sort(), ['gamemode', 'gamemode.js']);
     assert.equal(fs.readFileSync(previous, 'utf8'), '// retained build\n');
   }
   pass('the next builder checks the finished bytes and replaces only a different build');
