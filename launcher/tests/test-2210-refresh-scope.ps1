@@ -413,8 +413,8 @@ namespace Thornswood
             string exe = Path.Combine(own, runtime), dll = Path.Combine(own, logger);
             var files = Record();
             Yes("Make keeps both deployed Crash Logger symbols as collection files",
-                files.ContainsKey(runtime) && files[runtime].Contains("|V|") && File.ReadAllText(exe) == "RUNTIME" &&
-                files.ContainsKey(logger) && files[logger].Contains("|V|") && File.ReadAllText(dll) == "LOGGER");
+                files.ContainsKey(runtime) && files[runtime].Contains("|V|") && File.Exists(exe) && File.ReadAllText(exe) == "RUNTIME" &&
+                files.ContainsKey(logger) && files[logger].Contains("|V|") && File.Exists(dll) && File.ReadAllText(dll) == "LOGGER");
             Yes("other symbols, lookalike paths and logs stay out",
                 !File.Exists(Path.Combine(own, @"Data\SKSE\Plugins\Other.pdb")) &&
                 !File.Exists(Path.Combine(own, @"Data\SKSE\Plugins\old\SkyrimSE.pdb")) &&
@@ -423,7 +423,8 @@ namespace Thornswood
             // Rule 18 recorded the deployment but rejected both files as logs.
             foreach (string rel in new string[] { runtime, logger })
             {
-                File.Delete(Path.Combine(own, rel));
+                string at = Path.Combine(own, rel);
+                if (File.Exists(at)) File.Delete(at);
                 files.Remove(rel);
                 File.AppendAllText(LeftOutTxt, rel + "  (log)\r\n");
             }
