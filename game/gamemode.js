@@ -128248,7 +128248,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         fought and hit them with its bow. Now it stands, faces them and
         shoots while it has a clear shot, and the engine says how long each
         shot keeps it busy. Within reach of a blow it takes the blade it
-        carries (s.spareBlade), and with none uses the bow as before.
+        carries (s.spareBlade). With none it shoots on: a bow strikes for next
+        to nothing, and Falmer, draugr and skeletons have no blow with one, so
+        they stood there and did nothing (#10192).
       */
       const shooting=!flee && shotAt===target && at<a.shotUntil;
       const far=distance(a.pos,targetState.pos);
@@ -128263,7 +128265,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
         return clear;
       };
-      const shoots=shooting || seen && !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && inTheOpen();
+      const shoots=shooting || seen && !flee && s.shotRange>0 && (far>attackDistance || !s.spareBlade) && far<=s.shotRange && inTheOpen();
       // What spells it has, before a blow or a shot of its own (#10552).
       const carries=!flee && casting && !shooting ? casting.rangeOf(a.id) : 0;
       let casts=carries>0 && at<a.castUntil;
