@@ -272,6 +272,10 @@ if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)
 }
+if ($cs.ModRule.Count) {
+    $params.ModRule = Join-Path $Work 'mod-rule.json'
+    [IO.File]::WriteAllText($params.ModRule, (ConvertTo-Json -InputObject @($cs.ModRule | ForEach-Object { [ordered]@{ fileId = [long]$_.fileId; after = [long[]]@($_.after) } }) -Depth 4), $utf8)
+}
 if (-not $cs.Move.Count -and -not $cs.Add.Count -and -not $cs.Answers.Count) { Say '  none' }
 
 if ($WhatIf) {
