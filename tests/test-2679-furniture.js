@@ -725,15 +725,15 @@ const B1 = 'b1:Skyrim.esm';
   yes('this harness runs in both workflows (it is not in tests/gate-excluded.txt, #3009)', !/^test-2679-furniture\.js\s/m.test(read('tests/gate-excluded.txt')));
 }
 
-// ------------------------------------ on a machine with the game: the bases
-{
-  const esm = 'C:\\Thornswood\\Game\\Data\\Skyrim.esm';
-  if (!fs.existsSync(esm)) {
-    console.log('SKIP  no ' + esm + ' here, so the bases are not read');
+// ------------------------------------------------------------- the bases
+function checkBases(pieces, load, check, skip) {
+  const plugin = load('Skyrim.esm');
+  if (!plugin) {
+    skip('Skyrim.esm', pieces.length);
   } else {
-    const buf = fs.readFileSync(esm);
+    const buf = plugin.buf;
     const want = {};
-    doc.pieces.forEach(function (r) { want[parseInt(r.base, 16)] = r; });
+    pieces.forEach(function (r) { want[parseInt(r.base, 16)] = r; });
     const found = {};
     const hs = buf.readUInt32LE(4);
     let p = 24 + hs;
@@ -764,15 +764,59 @@ const B1 = 'b1:Skyrim.esm';
       }
       p += buf.toString('ascii', p, p + 4) === 'GRUP' ? size : 24 + size;
     }
-    doc.pieces.forEach(function (r) {
+    pieces.forEach(function (r) {
       const f = found[parseInt(r.base, 16)];
-      yes(r.key + ': ' + r.base + ' is a ' + r.type + ' in Skyrim.esm', !!f && f.type === r.type);
+      check(r.key + ': ' + r.base + ' is a ' + r.type + ' in Skyrim.esm', !!f && f.type === r.type);
       if (r.type === 'CONT') {
-        yes(r.key + ': the container neither respawns nor carries contents', !!f && !f.compressed && !f.cnto && !f.respawn);
+        check(r.key + ': the container neither respawns nor carries contents', !!f && !f.compressed && !f.cnto && !f.respawn);
       }
     });
   }
 }
+
+// #10024. Two files can both own object 801. An override in the second
+// file still belongs to its master, even when it has the type we want.
+{
+  function group(type, id, field, flag) {
+    const buf = Buffer.alloc(field ? 59 : 48);
+    buf.write('GRUP'); buf.writeUInt32LE(buf.length, 4); buf.write(type, 8);
+    buf.write(type, 24); buf.writeUInt32LE(buf.length - 48, 28); buf.writeUInt32LE(id, 36);
+    if (field) { buf.write(field, 48); buf.writeUInt16LE(5, 52); buf[54] = flag; }
+    return buf;
+  }
+  function file(name, masters, groups) {
+    const header = Buffer.alloc(24);
+    header.write('TES4');
+    return { name, masters, buf: Buffer.concat([header, ...groups]), start: 24 };
+  }
+  const files = {
+    'Skyrim.esm': file('Skyrim.esm', [], [group('FURN', 0x801)]),
+    'Other.esp': file('Other.esp', ['Skyrim.esm'], [
+      group('STAT', 0x1000801), group('STAT', 0x802),
+      group('CONT', 0x1000803, 'DATA', 0), group('CONT', 0x1000804, 'DATA', 2),
+      group('CONT', 0x1000805, 'CNTO', 1)
+    ])
+  };
+  function trial(...rows) {
+    const seen = [];
+    checkBases(rows.map(([base, type]) => ({ key: base, base, type })), name => files[name],
+      (_, ok) => seen.push(ok ? 'pass' : 'fail'), (name, count) => seen.push('skip ' + count + ' in ' + name));
+    return seen.join(', ');
+  }
+  yes('a chair and a static with the same number are found in their own files',
+      trial(['801:Skyrim.esm', 'FURN'], ['801:Other.esp', 'STAT']) === 'pass, pass');
+  yes('a record in the wrong file, an override and a wrong type all fail',
+      trial(['801:Other.esp', 'FURN'], ['802:Other.esp', 'STAT'], ['801:Skyrim.esm', 'STAT']) === 'fail, fail, fail');
+  yes('a missing plugin skips only its own rows and a missing base in a present file still fails',
+      trial(['801:Absent.esp', 'STAT'], ['802:Absent.esp', 'FURN'], ['812:Other.esp', 'STAT']) === 'skip 2 in Absent.esp, fail');
+  yes('only the empty container that never refills is safe',
+      trial(['803:Other.esp', 'CONT'], ['804:Other.esp', 'CONT'], ['805:Other.esp', 'CONT']) === 'pass, pass, pass, fail, pass, fail');
+}
+
+checkBases(doc.pieces, name => {
+  const file = path.join('C:\\Thornswood\\Game\\Data', name);
+  return fs.existsSync(file) ? { buf: fs.readFileSync(file) } : null;
+}, yes, (name, count) => console.log('SKIP  no ' + name + ' here, so ' + count + ' bases are not read'));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
