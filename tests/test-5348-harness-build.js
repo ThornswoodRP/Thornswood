@@ -142,6 +142,61 @@ async function check() {
   assert.equal(fs.readFileSync(previous, 'utf8'), '// retained build\n');
   assert.equal(fs.readFileSync(output, 'utf8'), good);
   pass('a local compiler and a harness can publish one complete build together');
+  // Hold the previous file open as the first builder inspects it. Finish
+  // that build only when the second has actually found the name occupied.
+  // This orders the race without relying on process startup times.
+  const lock = output + '.lock';
+  const rename = fs.renameSync;
+  for (const winner of [good, 'x'.repeat(Buffer.byteLength(good))]) {
+    linkPrevious();
+    fs.writeFileSync(lock, '', { flag: 'wx' });
+    let reader = open(output, 'r');
+    let replacements = 0;
+    try {
+      fs.openSync = function (file, ...args) {
+        if (file === output) assert.equal(reader, undefined, 'second builder inspected a busy output');
+        try { return open.call(this, file, ...args); } catch (error) {
+          if (file !== lock || error.code !== 'EEXIST' || reader === undefined) throw error;
+          fs.closeSync(reader);
+          reader = undefined;
+          const ready = path.join(tmp, 'winner.js');
+          fs.writeFileSync(ready, winner, { flag: 'wx' });
+          rename(ready, output);
+          fs.unlinkSync(lock);
+          throw error;
+        }
+      };
+      fs.renameSync = (from, to) => {
+        assert.equal(to, output);
+        assert.ok(fs.existsSync(lock));
+        replacements++;
+        rename(from, to);
+      };
+      assert.equal(source.publishBuilt(output, good), winner !== good);
+      assert.equal(reader, undefined);
+      assert.equal(replacements, winner === good ? 0 : 1);
+    } finally {
+      fs.openSync = open;
+      fs.renameSync = rename;
+      if (reader !== undefined) fs.closeSync(reader);
+    }
+    assert.equal(fs.existsSync(lock), false);
+    assert.equal(fs.readFileSync(output, 'utf8'), good);
+    assert.equal(fs.readFileSync(previous, 'utf8'), '// retained build\n');
+  }
+  pass('the next builder checks the finished bytes and replaces only a different build');
+  linkPrevious();
+  const denied = Object.assign(new Error('replacement refused'), { code: 'EPERM' });
+  let attempts = 0;
+  try {
+    fs.renameSync = () => { attempts++; throw denied; };
+    assert.throws(() => source.publishBuilt(output, good), error => error === denied);
+  } finally { fs.renameSync = rename; }
+  assert.equal(attempts, 1);
+  assert.equal(fs.readFileSync(output, 'utf8'), '// retained build\n');
+  assert.deepEqual(fs.readdirSync(path.dirname(output)).sort(), ['gamemode', 'gamemode.js']);
+  assert.equal(prepare(), rebuilt);
+  pass('a refused replacement keeps the old file and releases the name for the next build');
   // Change a part while the builder is running. It must not publish that
   // result under the key measured at the start.
   fs.appendFileSync(compiler, [

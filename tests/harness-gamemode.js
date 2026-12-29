@@ -28,10 +28,7 @@ function prepare(root) {
   }
   const inputs = key(compiler);
   const bytes = Buffer.from(source.build(dir));
-  checkInputs();
-  source.publishBuilt(output, bytes);
-  checkInputs();
-  if (!source.matchesBuilt(output, bytes)) throw new Error('Gamemode changed before the harnesses could start');
+  source.publishBuilt(output, bytes, checkInputs);
   console.log('Harness gamemode ' + inputs + ' built bytes ' + sha(bytes));
 }
 

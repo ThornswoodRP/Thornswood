@@ -139,10 +139,50 @@ function matchesBuilt(file, bytes) {
   return inspectBuilt(file, bytes)?.same === true;
 }
 
-// Both the compiler and the harnesses can build in this checkout. Replace
-// the name in one step so readers and hard links keep the complete old file.
-function publishBuilt(out, content) {
+// On Windows even the other builder's inspection of the stale output can
+// prevent a rename. Own the name before opening it. Only an existing owner
+// makes us wait. Never retry a failed replacement or take another's lock.
+function acquirePublication(out) {
+  const lock = out + '.lock';
+  const { O_CREAT, O_EXCL, O_WRONLY, UV_FS_O_TEMPORARY = 0 } = fs.constants;
+  const until = performance.now() + 30000;
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    let fd;
+    try {
+      // Delete on close where Windows supports it, even if a job is killed.
+      fd = fs.openSync(lock, O_CREAT | O_EXCL | O_WRONLY | UV_FS_O_TEMPORARY, 0o600);
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      if (performance.now() >= until) throw new Error('Gamemode publication lock still held: ' + lock, { cause: e });
+      Atomics.wait(wait, 0, 0, 20);
+      continue;
+    }
+    return () => {
+      fs.closeSync(fd);
+      if (!UV_FS_O_TEMPORARY) fs.unlinkSync(lock);
+    };
+  }
+}
+
+function publishBuilt(out, content, checkInputs) {
   const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  const release = acquirePublication(out);
+  try {
+    // The harness can have lost its input snapshot while another build ran.
+    if (checkInputs) checkInputs();
+    const changed = replaceBuilt(out, bytes);
+    if (checkInputs) {
+      checkInputs();
+      if (!matchesBuilt(out, bytes)) throw new Error('Gamemode changed before the harnesses could start');
+    }
+    return changed;
+  } finally { release(); }
+}
+
+// Replace the name in one step so readers and hard links keep the complete
+// old file. Inspect again under ownership even if a previous build finished.
+function replaceBuilt(out, bytes) {
   const prior = inspectBuilt(out, bytes);
   if (prior?.same) return false;
   const tmp = out + '.' + randomUUID() + '.tmp';
@@ -150,10 +190,7 @@ function publishBuilt(out, content) {
   const fd = fs.openSync(tmp, 'wx', prior?.mode);
   try {
     try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
-    try { fs.renameSync(tmp, out); } catch (e) {
-      if (!matchesBuilt(out, bytes)) throw e;
-      return false;
-    }
+    fs.renameSync(tmp, out);
   } finally {
     fs.rmSync(tmp, { force: true });
   }
