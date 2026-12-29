@@ -2,7 +2,7 @@
 /*
   test-10953-live-log.js
 
-      node tests\test-10953-live-log.js
+      node site\tests\test-10953-live-log.js
 
   The live log on the staff site's live page (#9079) is the game server's
   log after a place in it, read by serverLogTail in site\lib\serverlogs.js
@@ -25,7 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'site', 'lib', 'serverlogs.js'), 'utf8').split('\r\n').join('\n');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'lib', 'serverlogs.js'), 'utf8').split('\r\n').join('\n');
 function grab(name) {
   const at = SRC.indexOf('function ' + name + '(');
   if (at < 0) throw new Error('site/lib/serverlogs.js has no function ' + name);
@@ -47,6 +47,9 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-livelog-'));
 process.on('exit', function () { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* gone already */ } });
 const LOG = path.join(TMP, 'server.log');
 const SERVER_LOGS = { main: LOG, dev: path.join(TMP, 'server-dev.log') };
+// The log's length, read from its bytes: the harness writes the file itself
+// between looks, so a stat before a write would only be a stat of then.
+function logBytes() { return fs.readFileSync(LOG).length; }
 void SERVER_LOGS;
 const lifted = ['TAIL_FIRST', 'TAIL_MOST', 'TAIL_LINES', 'LINE_MOST'].map(grabLine)
   .concat([grab('serverLogTail'), grab('lineAfter')]).join('\n') + '\n({ serverLogTail })';
@@ -81,7 +84,7 @@ yes('one answer holds at most 500 lines, the first ones', r.lines.length === 500
 let f = follow(open.next, 3);
 yes('every one of 600 lines reaches the page, in order',
     f.got.length === 600 && f.got.every((l, i) => l === 'line ' + (i + 1)));
-yes('and the place ends at the end of the file', f.next === fs.statSync(LOG).size);
+yes('and the place ends at the end of the file', f.next === logBytes());
 
 // ---- a line longer than one read ------------------------------------------
 fs.writeFileSync(LOG, 'first line\n');
@@ -94,7 +97,7 @@ f = follow(open.next, 3);
 yes('a line longer than one read goes out cut at 2000 characters',
     f.got.length === 2 && f.got[0] === 'x'.repeat(2000) + '...');
 yes('and the line after it still comes', f.got[1] === 'after the long line');
-yes('and the place ends at the end of the file after it', f.next === fs.statSync(LOG).size);
+yes('and the place ends at the end of the file after it', f.next === logBytes());
 
 // ---- opening the page ------------------------------------------------------
 body = 'a half line from before the window\n';
@@ -102,7 +105,7 @@ for (let i = 1; i <= 3000; i++) body += 'entry ' + String(i).padStart(5, '0') + 
 fs.writeFileSync(LOG, body);
 open = serverLogTail('main', -1);
 yes('opening shows the last 500 whole lines', open.lines.length === 500 && open.lines[499] === 'entry 03000' && open.lines[0] === 'entry 02501');
-yes('and the place is the end of the file', open.next === fs.statSync(LOG).size);
+yes('and the place is the end of the file', open.next === logBytes());
 fs.writeFileSync(LOG, 'y'.repeat(100 * 1024));
 r = serverLogTail('main', -1);
 yes('an end of file with no line end yet sends nothing and opens again next time', r.ok && r.lines.length === 0 && r.next === -1);
