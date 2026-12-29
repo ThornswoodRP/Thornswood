@@ -712,7 +712,17 @@ last answer to `Profile\door.txt`; when the site cannot be reached, or
 answers that it could not ask Discord, a yes in that file less than 72 hours
 old still lets the person in. Discord.cs also
 sends both ends of every session and its logs (`/api/play/start`, `/end`,
-`/logs`), remembering an unsent set in `Profile\logs-pending.txt`.
+`/logs`). `Profile\logs-pending.txt` identifies the running session, its
+account by a per-session hash, and its start time by the file's time.
+Earlier markers hold just the session id and still work. Before another
+Play can replace the logs, the launcher saves the scrubbed files and
+local checks together in `Profile\logs-retry-<session>.dat`. Windows
+protects each copy for the current user. It holds no ticket. At the next
+start with no game running, the launcher retries with a current ticket
+for the same Discord account. Play waits only for local capture. A
+successful upload, a set already kept, or a session the site does not
+know retires that copy. On capture and recovery the launcher keeps up to
+eight sets for seven days, each at most 1 MiB before encryption.
 
 **Chars, AutoJoin and Roster** (Chars.cs, AutoJoin.cs, Roster.cs). Characters.
 There is no class called Creation: the person picks or makes a character at
@@ -1173,7 +1183,8 @@ Written or rewritten, when anything needed changing:
 
 - `Profile`: `door.txt`, `Characters\saves`,
   `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `Parked\` and
-  `parked.txt`, `swap.json`, `logs-pending.txt`, `played.flag`, `stats.txt`,
+  `parked.txt`, `swap.json`, `logs-pending.txt`, `logs-retry-<session>.dat`,
+  `played.flag`, `stats.txt`,
   `launcher.log`, and with a local server `server.pid` and
   `server.log`.
 - `Game\Data\Platform`: `Plugins\skymp5-client-settings.txt`, any kept file

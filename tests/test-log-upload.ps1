@@ -82,6 +82,7 @@ $want = [ordered]@{
   ReadLogEnds   = 'static string ReadLogEnds('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
+  LogJson       = 'static string LogJson('
   SendSessionLogs = 'static void SendSessionLogs('
 }
 $have = @{}
@@ -100,8 +101,7 @@ $name = 'LiftedDiscord' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
 $post = @'
 const string Site = "https://example.invalid";
 public static string Posted;
-static string IssuesJson() { return "[]"; }
-static string ChecksJson() { return "[{\"name\":\"\u754c\"}]"; }
+static void FinishLogs(string id) { throw new InvalidOperationException("A 503 must leave the report pending."); }
 static int PostJson(string url, string json, out string reply)
 {
     Posted = json;
@@ -180,14 +180,15 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
 
   # The HTTP cap counts UTF-8 bytes in the escaped JSON, including the
   # envelope, commas and closing braces. A 413 loses the crash too (#9556).
-  if ($T -and $have.SendSessionLogs) {
+  if ($T -and $have.SendSessionLogs -and $have.LogJson) {
     $wire = [Text.Encoding]::UTF8
     $wide = [string][char]0x754c
+    $checks = '[{"name":"' + $wide + '"}]'
     $prefix = '{"ticket":"tk","session":"id","issues":[],"checks":[{"name":"' + $wide + '"}],"logs":{'
     $logs = [Collections.Generic.List[string]]::new()
     $logs.Add('"launcher.log":"start"')
     $logs.Add('"crash.log":"fault"')
-    $T::SendSessionLogs('id', 'tk', $logs)
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs)
     Yes 'ordinary logs keep their names, contents and order' ($T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
 
     # Use six ordinary file limits. All fit when measured in characters,
@@ -199,7 +200,7 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
     $logs.Add('"thornswood-emotes.log":"' + ($wide * 64KB) + '"')
     $logs.Add('"thornswood-input.log":"' + ($wide * 64KB) + '"')
     $logs.Add('"thornswood-loadorder.txt":"short"')
-    $T::SendSessionLogs('id', 'tk', $logs)
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs)
     Yes 'a large multilingual set fits without losing the crash or the later small log' (
       $wire.GetByteCount($T::Posted) -le 1MB -and
       $T::Posted -ceq ($prefix + ($logs[0,1,2,3,4,6] -join ',') + '}}'))
@@ -209,11 +210,11 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
     $tail = '"thornswood-input.log":"' + $T::Escape("a\folder" + [char]10 + $wide)
     $room = 1MB - $wire.GetByteCount($prefix + ($logs -join ',') + ',' + $tail + '"}}')
     $logs.Add($tail + ('a' * $room) + '"')
-    $T::SendSessionLogs('id', 'tk', $logs)
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs)
     Yes 'a log ending at exactly one MiB is kept whole' (
       $wire.GetByteCount($T::Posted) -eq 1MB -and $T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
     $logs[5] = $tail + ('a' * ($room + 1)) + '"'
-    $T::SendSessionLogs('id', 'tk', $logs)
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs)
     Yes 'one byte over the limit omits just that log' ($T::Posted -ceq ($prefix + ($logs[0..4] -join ',') + '}}'))
   }
 
@@ -449,10 +450,9 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
     $play -match '(?s)static async Task SendCapturedSessionLogs\(Task<Action> capture\).*?await capture\.ConfigureAwait\(false\).*?await Task\.Run\(send\)')
   Yes 'the end snapshots its session id, character list and logs before scheduling the post' (
     $shell -match '(?s)string endBody = Discord\.SessionEndBody\(playedAs, ranFor, exceptionExit\.Length > 0 \? "crash" : "quit"\);.*?string endedSession = Discord\.SessionId;.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?Discord\.SessionEnd\(endBody\);.*?SendCapturedSessionLogs\(capture\)')
-  Yes 'the deferred log post receives only captured file data and handles readiness checks itself' (
-    !$body.Contains('IssuesJson()') -and !$body.Contains('ChecksJson()') -and
-    $body.Contains('return () => SendSessionLogs(id, ticket, logs);') -and
-    $src.IndexOf('Append(IssuesJson())', $end) -gt $end -and $src.IndexOf('Append(ChecksJson())', $end) -gt $end)
+  Yes 'the deferred log post receives the captured files and original local checks, with HTTP off the capture path' (
+    $body -match '(?s)issues = IssuesJson\(\), checks = ChecksJson\(\);.*SaveLogCopy\(id, snapshot\);.*return \(\) =>.*SendSessionLogs\(id, ticket, issues, checks, logs\);' -and
+    !$body.Contains('PostJson(') -and $src.IndexOf('PostJson(Site + "/api/play/logs", body, out reply)', $end) -gt $end)
   Yes 'clearing an old game finishes its session before a fast Play can replace it' (
     $play -match '(?s)static async Task<bool> ClearStuckGame\(.*?await CloseGameAway\(\).*?if \(playing && !Checks\.GameStillRunning\(\)\) FinishGameSession\(\);' -and
     $play -match '(?s)await OffThread\(delegate \{ Swap\.Apply\(\); \}\);\s*await sessionLogCapture;\s*playing = true;' -and

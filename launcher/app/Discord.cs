@@ -32,6 +32,7 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
@@ -932,7 +933,13 @@ namespace Thornswood
         /// <summary>The game has just been started. Call it from a pool thread.</summary>
         public static void SessionStart(string id, int profileId)
         {
-            Send("start", Site + "/api/play/start", Head(id, profileId) + "}");
+            string body;
+            lock (AccountLock)
+            {
+                if (!OwnsSession(id)) return;
+                body = Head(id, profileId) + "}";
+            }
+            Send("start", Site + "/api/play/start", body);
         }
 
         /// <summary>
@@ -947,14 +954,39 @@ namespace Thornswood
         static string PendingFile { get { return Path.Combine(Folder, "logs-pending.txt"); } }
         static readonly object pendingLock = new object();
 
+        // This binds a receipt to its original account across ticket renewals.
+        // The site's ticket and session check still authorizes the upload.
+        static string LogOwner(string id, string ticket)
+        {
+            string account = AccountIdOf(ticket);
+            return account.Length == 0 ? "" :
+                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + ":" + account)));
+        }
+
+        static bool OwnsSession(string id)
+        {
+            if (id.Length == 0 || PendingSession(PendingFile) != id) return false;
+            string owner = LogOwner(id, Ticket);
+            if (owner.Length == 0) return false;
+            try
+            {
+                string marker = File.ReadAllText(PendingFile).Trim();
+                // Old launchers wrote just the id. Keep their ordinary recovery.
+                return marker == id || marker == id + "\n" + owner;
+            }
+            catch (Exception ex) { Swallow.Note("Discord.OwnsSession", ex); return false; }
+        }
+
         static void MarkPending(string id, DateTime startedUtc)
         {
             try
             {
+                string owner = LogOwner(id, Ticket);
+                if (owner.Length == 0) return;
                 lock (pendingLock)
                 {
                     Directory.CreateDirectory(Folder);
-                    WholeFile.WriteText(PendingFile, id);
+                    WholeFile.WriteText(PendingFile, id + "\n" + owner);
                     File.SetLastWriteTimeUtc(PendingFile, startedUtc);
                 }
             }
@@ -978,8 +1010,8 @@ namespace Thornswood
             try
             {
                 if (!File.Exists(file)) return "";
-                string id = (File.ReadAllText(file) ?? "").Trim();
-                return Regex.IsMatch(id, @"^[a-fA-F0-9]{32}$") ? id : "";
+                string marker = File.ReadAllText(file).Trim();
+                return Regex.IsMatch(marker, @"^[a-fA-F0-9]{32}(?:\n[A-F0-9]{64})?$") ? marker.Substring(0, 32) : "";
             }
             catch (Exception ex) { Swallow.Note("Discord.PendingSession", ex); return ""; }
         }
@@ -1006,11 +1038,19 @@ namespace Thornswood
         {
             try
             {
-                if (!Linked) return null;
+                List<string> waiting = WaitingLogs();
                 string id = PendingSession(PendingFile);
-                if (id.Length == 0) return null;
-                Note("The last session ended without sending its logs. Sending them now.");
-                return CaptureSessionLogs(id);
+                // A protected snapshot is authoritative. Do not read changed
+                // game files on top of it, even if we cannot open it here.
+                Action recent = null;
+                if (id.Length != 0 && !File.Exists(LogFileFor(id)))
+                    recent = CaptureSessionLogs(id);
+                if (waiting.Count == 0) return recent;
+                return () =>
+                {
+                    foreach (string saved in waiting) RetrySessionLogs(saved);
+                    recent?.Invoke();
+                };
             }
             catch (Exception ex) { Swallow.Note("Discord.CapturePendingLogs", ex); return null; }
         }
@@ -1029,13 +1069,18 @@ namespace Thornswood
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
             string reason = why == "update" || why == "crash" ? why : "quit";
-            return Head(session, profileId) + PlayedJson() +
-                   ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
-                   ",\"why\":\"" + reason + "\"}";
+            lock (AccountLock)
+            {
+                if (PendingSession(PendingFile) == session && !OwnsSession(session)) return "";
+                return Head(session, profileId) + PlayedJson() +
+                       ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
+                       ",\"why\":\"" + reason + "\"}";
+            }
         }
 
         public static void SessionEnd(string body)
         {
+            if (body.Length == 0) return;
             Send("end", Site + "/api/play/end", body);
         }
 
@@ -1065,7 +1110,13 @@ namespace Thornswood
         {
             try
             {
-                if (!Linked || id.Length == 0) return null;
+                string owner;
+                lock (AccountLock)
+                {
+                    if (!OwnsSession(id)) return null;
+                    owner = LogOwner(id, CurrentTicket());
+                }
+                if (File.Exists(LogFileFor(id))) return () => RetrySessionLogs(id);
 
                 // Name, then where it is. The names are the ones the site
                 // accepts; anything else it drops on the floor.
@@ -1108,7 +1159,6 @@ namespace Thornswood
                 // page can reach it (#2319, CrashDump.Remember).
                 CrashDump.Remember(want[1][1], id);
 
-                string ticket = Ticket;
                 var logs = new List<string>();
                 for (int i = 0; i < want.Length; i++)
                 {
@@ -1116,7 +1166,27 @@ namespace Thornswood
                     if (text.Length > 0) logs.Add("\"" + Escape(want[i][0]) + "\":\"" + Escape(text) + "\"");
                 }
                 if (logs.Count == 0) return null;
-                return () => SendSessionLogs(id, ticket, logs);
+                // Both scans are local. Freeze them with the logs, before the
+                // next Play can change either. HTTP stays on the deferred path.
+                string issues = IssuesJson(), checks = ChecksJson();
+                string snapshot = LogJson(id, owner, null, issues, checks, logs, out int count);
+                if (count == 0) return null;
+                try
+                {
+                    SaveLogCopy(id, snapshot);
+                }
+                catch (Exception ex)
+                {
+                    // An unavailable disk or DPAPI must not suppress delivery
+                    // of this capture or ever write the cleartext instead.
+                    Swallow.Note("Discord.SaveLogCopy", ex);
+                }
+                return () =>
+                {
+                    string ticket = Ticket;
+                    if (owner.Length != 0 && owner == LogOwner(id, ticket))
+                        SendSessionLogs(id, ticket, issues, checks, logs);
+                };
             }
             catch (Exception ex)
             {
@@ -1125,44 +1195,148 @@ namespace Thornswood
             }
         }
 
-        static void SendSessionLogs(string id, string ticket, List<string> logs)
+        // A retry holds just this session's captured report. The one active
+        // marker may be replaced at the next Play, independently (#11076).
+        const int LogCopies = 8;
+        const int SealedLimit = 1536 * 1024; // one MiB, DPAPI overhead and base64
+        static string LogFileFor(string id) => Path.Combine(Folder, "logs-retry-" + id + ".dat");
+
+        static void FinishLogs(string id)
+        {
+            lock (pendingLock)
+            {
+                ClearPending(id);
+                File.Delete(LogFileFor(id));
+            }
+        }
+
+        // Only names generated here. No directory traversal or following
+        // links. The launcher mutex excludes other instances for this profile.
+        static List<string> WaitingLogs()
+        {
+            var waiting = new List<string>();
+            lock (pendingLock)
+            {
+                if (!Directory.Exists(Folder)) return waiting;
+                var files = new DirectoryInfo(Folder).GetFiles("logs-retry-*.dat*");
+                Array.Sort(files, (a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                DateTime cutoff = DateTime.UtcNow.AddDays(-7);
+                foreach (var file in files)
+                {
+                    var match = Regex.Match(file.Name, @"\Alogs-retry-([0-9a-fA-F]{32})\.dat(\.new)?\z");
+                    if (!match.Success || (file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    string id = match.Groups[1].Value;
+                    if (match.Groups[2].Success) file.Delete(); // interrupted atomic write
+                    else if (file.LastWriteTimeUtc < cutoff || waiting.Count == LogCopies) FinishLogs(id);
+                    else waiting.Add(id);
+                }
+            }
+            return waiting;
+        }
+
+        static void SaveLogCopy(string id, string snapshot)
+        {
+            string sealedText = Secrets.Protect(snapshot);
+            if (!sealedText.StartsWith("dpapi:", StringComparison.Ordinal) || sealedText.Length > SealedLimit)
+                throw new InvalidDataException("Could not protect the session report.");
+            lock (pendingLock)
+            {
+                string file = LogFileFor(id);
+                if (File.Exists(file)) return;
+                // This profile may contain an unfinished .new from a prior run.
+                if (File.Exists(WholeFile.Next(file))) File.Delete(WholeFile.Next(file));
+                WholeFile.WriteText(file, sealedText, new UTF8Encoding(false), Secrets.LockDown);
+                WaitingLogs();
+            }
+        }
+
+        static void RetrySessionLogs(string id)
         {
             try
             {
-                var sb = new StringBuilder();
-                sb.Append("{\"ticket\":\"").Append(Escape(ticket)).Append("\"");
-                sb.Append(",\"session\":\"").Append(Escape(id)).Append("\"");
-                sb.Append(",\"issues\":").Append(IssuesJson());
-                sb.Append(",\"checks\":").Append(ChecksJson());
-                sb.Append(",\"logs\":{");
-                // Send writes UTF-8 and the site limits the bytes it receives.
-                // Count the escaped fields and reserve the two closing braces.
-                int bytes = Encoding.UTF8.GetByteCount(sb.ToString()) + 2;
-                int n = 0;
-                foreach (string one in logs)
+                string stored;
+                lock (pendingLock)
                 {
-                    // Keep the other logs when this one would exceed the upload limit.
-                    int cost = Encoding.UTF8.GetByteCount(one) + (n > 0 ? 1 : 0);
-                    if (bytes + cost > LogBodyMax) continue;
-                    if (n > 0) sb.Append(",");
-                    sb.Append(one);
-                    bytes += cost;
-                    n++;
+                    string file = LogFileFor(id);
+                    if (!File.Exists(file) || (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) return;
+                    using var input = File.OpenRead(file);
+                    if (input.Length == 0 || input.Length > SealedLimit) return;
+                    var bytes = new byte[(int)input.Length];
+                    input.ReadExactly(bytes);
+                    stored = Encoding.UTF8.GetString(bytes);
                 }
-                sb.Append("}}");
+                // Secrets.Unprotect accepts unencrypted legacy tickets. This
+                // format has no plaintext predecessor, so refuse such files.
+                if (!stored.StartsWith("dpapi:", StringComparison.Ordinal)) return;
+                string clear = Secrets.Unprotect(stored);
+                if (clear.Length == 0 || Encoding.UTF8.GetByteCount(clear) > LogBodyMax) return;
+                using var report = JsonDocument.Parse(clear);
+                var root = report.RootElement;
+                if (root.GetProperty("session").GetString() != id) return;
+                string owner = root.GetProperty("owner").GetString();
+                var logs = new List<string>();
+                foreach (var log in root.GetProperty("logs").EnumerateObject())
+                    logs.Add("\"" + Escape(log.Name) + "\":" + log.Value.GetRawText());
+                string ticket = Ticket;
+                if (string.IsNullOrEmpty(owner) || owner != LogOwner(id, ticket)) return;
+                SendSessionLogs(id, ticket, root.GetProperty("issues").GetRawText(),
+                                root.GetProperty("checks").GetRawText(), logs);
+            }
+            catch (Exception ex) { Swallow.Note("Discord.RetrySessionLogs", ex); }
+        }
+
+        // A local record has the owner instead of a credential. Rebuild the
+        // request with the current ticket each time. Its length can change.
+        static string LogJson(string id, string owner, string ticket, string issues, string checks,
+                              List<string> logs, out int n)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{").Append(owner != null ? "\"owner\":\"" : "\"ticket\":\"")
+              .Append(Escape(owner ?? ticket)).Append("\"");
+            sb.Append(",\"session\":\"").Append(Escape(id)).Append("\"");
+            sb.Append(",\"issues\":").Append(issues);
+            sb.Append(",\"checks\":").Append(checks);
+            sb.Append(",\"logs\":{");
+            // Send writes UTF-8 and the site limits the bytes it receives.
+            // Count the escaped fields and reserve the two closing braces.
+            int bytes = Encoding.UTF8.GetByteCount(sb.ToString()) + 2;
+            n = 0;
+            foreach (string one in logs)
+            {
+                // Keep the other logs when this one would exceed the upload limit.
+                int cost = Encoding.UTF8.GetByteCount(one) + (n > 0 ? 1 : 0);
+                if (bytes + cost > LogBodyMax) continue;
+                if (n > 0) sb.Append(",");
+                sb.Append(one);
+                bytes += cost;
+                n++;
+            }
+            return sb.Append("}}").ToString();
+        }
+
+        static void SendSessionLogs(string id, string ticket, string issues, string checks, List<string> logs)
+        {
+            try
+            {
+                string body = LogJson(id, null, ticket, issues, checks, logs, out int n);
                 if (n == 0) return;
 
                 string reply;
-                int code = PostJson(Site + "/api/play/logs", sb.ToString(), out reply);
+                int code = PostJson(Site + "/api/play/logs", body, out reply);
 
                 // 200 is stored, 409 is a set already there. Both mean there
                 // is nothing still owed for this session, so the marker goes.
                 // 404 means the site has no row for it and never will, so the
                 // marker goes too rather than being retried at every start for
                 // ever. Anything else is worth trying again next time.
-                if (code == 200) { ClearPending(id); Note("Sent " + n + " log(s) from this session to thornswood.net."); return; }
-                if (code == 409) { ClearPending(id); Note("This session's logs were already sent; the site kept the first set."); return; }
-                if (code == 404) { ClearPending(id); Note("The site has no record of that session, so its logs were not kept."); return; }
+                if (code == 200 || code == 409 || code == 404)
+                {
+                    FinishLogs(id);
+                    Note(code == 200 ? "Sent " + n + " log(s) from this session to thornswood.net." :
+                         code == 409 ? "This session's logs were already sent; the site kept the first set." :
+                                       "The site has no record of that session, so its logs were not kept.");
+                    return;
+                }
                 Note("Could not send this session's logs: " +
                      (code == 0 ? "the site could not be reached" : "it answered " + code) +
                      ". They will be sent at the next start.");
@@ -1205,7 +1379,7 @@ namespace Thornswood
                     sb.Append(",\"absent\":").Append(i.Absent ? "true" : "false");
                     if (!string.IsNullOrEmpty(i.Plugin))
                     {
-                        sb.Append(",\"plugin\":\"").Append(Escape(i.Plugin)).Append("\"");
+                        sb.Append(",\"plugin\":\"").Append(Escape(Scrub(i.Plugin))).Append("\"");
                         sb.Append(",\"wantSize\":").Append(i.WantSize.ToString(CultureInfo.InvariantCulture));
                         sb.Append(",\"wantCrc\":").Append(i.WantCrc.ToString(CultureInfo.InvariantCulture));
                         sb.Append(",\"wantIndex\":").Append(i.WantIndex.ToString(CultureInfo.InvariantCulture));
@@ -1329,7 +1503,7 @@ namespace Thornswood
             try
             {
                 if (string.IsNullOrEmpty(id) || !File.Exists(pendingFile)) return DateTime.MinValue;
-                if ((File.ReadAllText(pendingFile) ?? "").Trim() != id) return DateTime.MinValue;
+                if (PendingSession(pendingFile) != id) return DateTime.MinValue;
                 return File.GetLastWriteTimeUtc(pendingFile);
             }
             catch { return DateTime.MinValue; }

@@ -205,6 +205,52 @@ namespace Thornswood
                     && reports.All(p => !File.Exists(p)) && !File.Exists(marker));
                 Yes("unrelated files are untouched", Reports().Length == 1);
             }
+            if (args[1] == "wide")
+            {
+                Link("123456", "old");
+                string id = Start("unicode");
+                string many = new string('\u754c', 64 * 1024);
+                foreach (var name in new[] { "front", "voice", "emotes", "input" })
+                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(gameLog), "thornswood-" + name + ".log"), many);
+                File.WriteAllText(Paths.LogFile, many);
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(gameLog), "thornswood-loadorder.txt"),
+                                  new string('\u754c', 20 * 1024));
+                File.WriteAllText(Path.Combine(Files.SkseLogDir, "skyrim-platform.log"), "short");
+                Discord.CaptureSessionLogs(id);
+                string path = Path.Combine(folder, "logs-retry-" + id + ".dat");
+                if (File.Exists(path))
+                {
+                    string saved = Secrets.Unprotect(File.ReadAllText(path));
+                    Yes("the sealed file and its decoded report are bounded", new FileInfo(path).Length <= 1536 * 1024
+                        && Encoding.UTF8.GetByteCount(saved) <= 1024 * 1024 && saved.Contains("thornswood-loadorder.txt"));
+                }
+                Link("123456", new string('x', 4096));
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("a longer ticket still fits with the crash and a later short log", Http.Bodies.Count == 1
+                    && Encoding.UTF8.GetByteCount(Http.Bodies[0].GetRawText()) <= 1024 * 1024
+                    && Http.Bodies[0].GetProperty("logs").GetProperty("crash.log").GetString().Contains("error unicode")
+                    && !Http.Bodies[0].GetProperty("logs").TryGetProperty("thornswood-loadorder.txt", out _)
+                    && Http.Bodies[0].GetProperty("logs").GetProperty("skyrim-platform.log").GetString() == "short");
+            }
+            if (args[1] == "damaged")
+            {
+                Link("123456", "old");
+                string id = Start("damaged");
+                Discord.CaptureSessionLogs(id);
+                string path = Path.Combine(folder, "logs-retry-" + id + ".dat");
+                if (File.Exists(path))
+                {
+                    string clear = Secrets.Unprotect(File.ReadAllText(path));
+                    File.WriteAllText(path, clear);
+                    Discord.CapturePendingLogs()?.Invoke();
+                    File.WriteAllText(path, "dpapi:" + new string('a', 1536 * 1024));
+                    Discord.CapturePendingLogs()?.Invoke();
+                    File.WriteAllText(path, Secrets.Protect(clear.Replace(id, new string('a', 32))));
+                    Discord.CapturePendingLogs()?.Invoke();
+                }
+                Yes("plaintext, oversized and mismatched copies never reach HTTP or recapture changed files",
+                    File.Exists(path) && Http.Bodies.Count == 0);
+            }
             return errors == 0 ? 0 : 1;
         }
     }
@@ -215,7 +261,7 @@ $exe = Build-LauncherCode -Exe -Source $source -File $files
 $dir = [IO.Directory]::CreateTempSubdirectory('tw-session-retry-')
 $failed = 0
 try {
-    foreach ($stage in 'capture','other','retry','ownership','limits') {
+    foreach ($stage in 'capture','other','retry','ownership','wide','damaged','limits') {
         Invoke-LauncherExe $exe $dir.FullName $stage | ForEach-Object { Write-Host $_ }
         if ($LASTEXITCODE -ne 0) { $failed++ }
     }
