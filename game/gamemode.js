@@ -2164,7 +2164,25 @@ const STAFF_DATA = {
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
             "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          },
+          "shared": {
+            "21edb:Skyrim.esm": {
+              "why": "The Tribune, Morokei's chamber: a worldspace only tier 5 gets into (doorsFor and lockedOutside), so it is tier 5's own, with a boss and the end chest (Patrick's answer A on the tenth dungeon question, 13 Dec 2026, #9540).",
+              "bossRef": "86cf4:Skyrim.esm",
+              "bossChest": {
+                "ref": "ca310:Skyrim.esm",
+                "base": "20671:Skyrim.esm",
+                "why": "The chest behind Morokei is Labyrinthian's end chest. Skyrim gives it a boss chest's base and no mark."
+              }
+            }
           }
+        }
+      },
+      "bosses": {
+        "5": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm",
+          "species": "dragonpriest"
         }
       },
       "enemies": {
@@ -57211,8 +57229,9 @@ module.exports = {
     of the drop box. Deleting one takes its words out of the register.
 
     The social view carries letters: { list, open }. list is every one, newest
-    first: { id, from, by, at, parcel }, by being the courier's name, or ''
-    for one collected at a drop box, and parcel what came with it, or ''. open
+    first: { id, from, by, at, parcel }, by being the courier's name, "a
+    stranger" while the reader does not know it (#7476), or '' for one
+    collected at a drop box, and parcel what came with it, or ''. open
     is the one being read, { id, text }, so no words are sent until they are
     asked for. /board letter <id> opens one, with no id it closes, and
     /board forget <id> deletes one. Nobody types either.
@@ -57229,7 +57248,8 @@ module.exports = {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '', at: n.delivered,
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
       });
@@ -57243,9 +57263,14 @@ module.exports = {
     var at = String(id).split(':');
     return notices[at[0]][Number(at[1]) - 1];
   }
-  function lettersView(profileId) {
+  function lettersView(profileId, actorId) {
     var id = letterReads[profileId], n = id ? letterKept(profileId, id) : null;
-    return { list: lettersOf(profileId), open: n ? { id: id, text: n.text } : null };
+    var soc = g.__thornswoodSocial;
+    var list = lettersOf(profileId).map(function (l) {
+      return { id: l.id, from: l.from, at: l.at, parcel: l.parcel,
+               by: l.byPid && !(soc && soc.knowsProfile && soc.knowsProfile(actorId, l.byPid)) ? 'a stranger' : l.by };
+    });
+    return { list: list, open: n ? { id: id, text: n.text } : null };
   }
   function letterCmd(verb, id, actorId, profileId, toProfile) {
     var n = id ? letterKept(profileId, id) : null;
@@ -59459,7 +59484,7 @@ module.exports = {
     out: the stack is the one its notice holds, which landParcel took off the
     sender's pack. Answers the courier's line.
   */
-  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier) {
+  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, seen) {
     var c = null;
     for (var i = 0; i < parcels.length && !c; i++) {
       if (!parcelBusy(parcels[i].hold, parcels[i].at, parcels[i].n)) { c = parcels[i]; }
@@ -59476,7 +59501,7 @@ module.exports = {
       entries.push(give);
       return { entries: entries, taken: [] };
     }, 'parcel-hand', { hold: c.hold, at: c.at, stamp: c.n.at, courier: profileId, courierName: courier,
-                       toPid: theirPid, toName: theirName });
+                       courierIs: seen.first, courierBy: seen.mid, toPid: theirPid, toName: theirName });
     if (r.why) {
       plog('a parcel from', c.n.name, 'could not go into', theirName + '\'s pack:', r.why);
       return 'The parcel could not go into ' + theirName + '\'s pack just now. You still have it.';
@@ -59501,7 +59526,7 @@ module.exports = {
     var right = !!n && !!n.parcel && typeof n.parcel === 'object' && Number(n.at) === Number(d.stamp);
     if (!landed) {
       return 'The parcel ' + (right ? 'from ' + n.name + ' ' : '') + 'did not go into your pack. ' +
-             d.courierName + ' still has it.';
+             d.courierIs + ' still has it.';
     }
     if (!right || n.delivered) {
       plog('a parcel went into', d.toName + '\'s pack and its notice is not on', d.hold + '\'s board as it was:', d.at + 1);
@@ -59522,7 +59547,7 @@ module.exports = {
       n.owedFor = 'carried';
     }
     plog(d.courierName, 'handed', d.toName, 'a parcel from', n.name, 'off the board in', d.hold + ':', count, what);
-    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierName + '. ' +
+    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierBy + '. ' +
            (count > 1 ? count + ' ' : '') + what + ' is in your pack.' + (n.text ? ' With it:\n' + n.text : '');
   }
 
@@ -59567,7 +59592,7 @@ module.exports = {
       return true;
     }
     var soc = g.__thornswoodSocial;
-    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf) {
+    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf || !soc.nameInLine) {
       toProfile(profileId, 'That is not running on this server.');
       return true;
     }
@@ -59598,12 +59623,14 @@ module.exports = {
     }
     if (!mine.length) {
       // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
-      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
-      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+      var seen = soc.nameInLine(actorId, them, true);
+      toProfile(profileId, seen + ' is not who it is for. What you carry is for ' +
                 fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
+    // What the one handed it reads the courier as: their name only if they know it (#7476).
+    var courierSeen = { first: soc.nameInLine(them, actorId, true), mid: soc.nameInLine(them, actorId, false) };
     var paid = 0;
     var handed = 0;
     var parcels = [];
@@ -59623,14 +59650,14 @@ module.exports = {
       handed++;
       plog(courier, 'handed', theirName, 'a letter from', c.n.name, 'off the board in', c.hold,
            'and was paid', got);
-      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courier + ':\n' + c.n.text);
+      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courierSeen.mid + ':\n' + c.n.text);
     }
     if (handed) {
       toProfile(profileId, 'You hand ' + theirName + (handed === 1 ? ' the letter. ' : ' ' + handed +
                 ' letters. ') + paid + ' gold is yours.');
     }
     if (parcels.length) {
-      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier));
+      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, courierSeen));
     }
     if (handed || parcels.length) {
       refreshPanel(actorId);
@@ -65684,6 +65711,8 @@ module.exports = {
     (scripts/mods/dungeon_copies.py writes the copies into
     Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
     place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    A copy's shared names a worldspace that tier has to itself, uncopied:
+    Morokei's chamber is Labyrinthian's tier 5 (#9540).
     The population catalogue gives their enemies the same tiers
     (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
     places from here (dungeon-entry.ts), so the three cannot say different
@@ -65722,6 +65751,10 @@ module.exports = {
       Object.keys(cells).forEach(function (c) {
         TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
         ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
+      Object.keys(place.copies[t].shared || {}).forEach(function (w) {
+        TIER_ROOMS[w.toLowerCase()] = Number(t);
+        ROOM_LOOT[w.toLowerCase()] = loot[t];
       });
     });
   });
@@ -66115,16 +66148,18 @@ module.exports = {
     Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
     in the masters: the only other holders are a test cell's chests and
     Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
-    is not cut or made. Morokei is not here: the rooms of Labyrinthian
-    anybody can reach have no end chest, and Morokei's own chamber is
-    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    is not cut or made. Morokei is the mask of the dragon priest whose
+    chamber is the end of Labyrinthian's tier 5 (Patrick's answer A on 13 Dec
+    2026, #9540); Skyrim gives it to him alone, and the priest who stands
+    there now carries none, so the chest behind him has it. The Golden Claw is not
     here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
     quest, one claw per character, that others can buy so they can do Bleak
     Falls Barrow too, so it is a key many characters hold, not a reward
     made once.
   */
   var UNIQUES = [
-    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 },
+    { desc: '61c8b:Skyrim.esm', name: 'Morokei', say: 'Morokei, the dragon priest\'s mask', place: 'Labyrinthian', tier: 5 }
   ];
 
   function clampTier(tier) {
@@ -66684,6 +66719,7 @@ module.exports = {
       Object.keys(place.copies || {}).forEach(function (t) {
         var cells = place.copies[t].cells;
         Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+        rooms = rooms.concat(Object.keys(place.copies[t].shared || {}));
       });
       for (var j = 0; j < rooms.length; j++) {
         if (String(rooms[j]).toLowerCase() === key) return place.name;
@@ -66869,6 +66905,8 @@ module.exports = {
     var next = JSON.parse(JSON.stringify(ledger));
     var kept = next.entries[look.key];
     var keptLeft = leftOf(kept);
+    // Whoever takes first from an end chest gets the clue that lies in it.
+    var firstTake = look.title === 'End chest' && keptLeft.gold === kept.gold && keptLeft.items.length === kept.items.length;
     keptLeft.gold -= gold;
     items.forEach(function (it) {
       for (var i = 0; i < keptLeft.items.length; i++) {
@@ -66902,6 +66940,13 @@ module.exports = {
       var page = '';
       try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
       if (page) line += ' ' + page;
+    }
+    if (firstTake) {
+      // The end of a tier 3 or a tier 4 leads on to a deeper place.
+      var onward = '';
+      try { onward = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.endClue(look.cell, look.tier, actorId) : ''; }
+      catch (e10) { console.log('[dungeon] the end chest had no clue: ' + e10); }
+      if (onward) line += ' ' + onward;
     }
     if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
     try {
@@ -68278,6 +68323,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     for (var c in cells) {
       if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
     }
+    // A worldspace only that tier gets into: Morokei's chamber (#9540).
+    Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
   }
 
@@ -69558,6 +69605,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         Object.keys(p.copies || {}).forEach(function (t) {
           var cells = (p.copies[t] && p.copies[t].cells) || {}, copy = {};
           Object.keys(cells).forEach(function (c) { copy[lower(cells[c])] = true; });
+          Object.keys((p.copies[t] && p.copies[t].shared) || {}).forEach(function (w) { copy[lower(w)] = true; });
           parts.push(copy);
         });
         parts.forEach(function (rooms) { Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = parts; }); });
@@ -72940,7 +72988,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -73082,6 +73130,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
@@ -73821,7 +73871,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   guild traders' (his answer of 6 Dec). Until this, a place with a pick of
   tiers could only be found by somebody who already knew where it was.
 
-  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  Three ways in, all about the places with a pick of tiers (dungeon-tiers.json,
   through the dungeon loot block's TIER_PLACES):
 
   - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
@@ -73832,6 +73882,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     a torn page of an expedition report naming a place that goes down to tier
     3 or deeper, the nearest first, a different one each run. Said with the
     chest's line; nothing more is kept of it.
+  - A CLUE AT THE END. The end chest of a tier 3 holds an expedition report
+    naming a place with a tier 4, and the end chest of a tier 4 a chronicle's
+    page naming a Legend that stands open, for whoever takes from it first.
+    One of the three nearest, another each day. Where the guild knows the
+    way into that tier 4 (dungeon-quests.ts doorRefusal), it says so too.
 
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
@@ -73877,9 +73932,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
     return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
+  /* The tiers a place's door lets people into now: a Legend counts while it stands open. */
+  function tiersNow(place) {
+    var L = g.__thornswoodLegends;
+    return (place.tiers || []).map(Number).filter(function (t) {
+      return t !== 5 || !L || typeof L.standing !== 'function' || L.standing(place.name).state === 'open';
+    });
+  }
   function deepest(place) {
-    var t = (place.tiers || []).map(Number);
-    return t.length ? Math.max.apply(null, t) : 0;
+    return Math.max.apply(null, [0].concat(tiersNow(place)));
   }
   var guildTowns = null;
   function townOf(hold) {
@@ -73945,7 +74006,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = (place.tiers || []).map(Number);
+    var t = tiersNow(place);
     if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
     return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
@@ -73957,6 +74018,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       for (var t in (p.copies || {})) {
         var cells = p.copies[t].cells || {};
         for (var c in cells) { if (lower(cells[c]) === key) return p; }
+        for (var w in (p.copies[t].shared || {})) { if (lower(w) === key) return p; }
       }
     }
     return null;
@@ -74012,7 +74074,27 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       ', and says its halls go down to tier ' + deepest(place) + '.';
   }
 
-  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+  /*
+    The clue in the end chest of a tier 3 or a tier 4: the place and tier it
+    leads on to, or '' where no other place has that tier open.
+  */
+  function endClue(cell, tier, actorId, now) {
+    var from = placeOfRoom(cell), next = Number(tier) + 1;
+    if (!from || (next !== 4 && next !== 5)) return '';
+    var list = byNearness(spotOf(from), places().filter(function (p) {
+      return p.name !== from.name && tiersNow(p).indexOf(next) >= 0;
+    })).slice(0, 3);
+    if (!list.length) return '';
+    var place = list[(Math.floor((now === undefined ? Date.now() : now) / DAY_MS) + turn(from.name)) % list.length];
+    var at = place.name + ', ' + whereIs(place);
+    if (next === 5) return 'Under it lies a page of a chronicle. It names a Legend that nobody has ended yet: ' + at + ', at tier 5.';
+    var line = 'Under it lies a written expedition report. It names ' + at + ', and says a party of 3 or more can go in there at tier 4.';
+    var Q = g.__thornswoodDungeonQuests, shut = '';
+    try { shut = Q && Q.doorRefusal ? Q.doorRefusal(actorId, place.name, next) : ''; } catch (e) { rlog('the way into ' + place.name + ' could not be asked: ' + e); }
+    return shut ? line + ' ' + shut : line;
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, endClue: endClue, whereIs: whereIs };
 })();
 // ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
@@ -96491,6 +96573,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; mp.onWardHit is in the
                   spell holds block.
+    onFallDamage  The server confirmed one fall (#8899). The injury block
+                  receives (who fell, share of maximum health lost) after
+                  protections and before onDying. It cannot refuse the loss.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -99973,7 +100058,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
-      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameOfPerson(id)};}) : [];
+      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameSeenBy(actorId,id)};}) : [];
+      // Who was let place here, by name only where the holder knows it (#7476): the register keeps the real one.
+      var granted = {};
+      if (owner) { Object.keys(room.grants).forEach(function (pid) { granted[pid] = api.knowsProfile(actorId, pid) ? room.grants[pid] : 'Stranger'; }); }
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
@@ -99982,7 +100070,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
-               grants: owner ? room.grants : {}, nearby: nearby,
+               grants: granted, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
                layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
@@ -101309,6 +101397,16 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     },
     nameOfPerson: function (actorId) {
       try { return String((mp.get(actorId, 'appearance') || {}).name || '') || 'somebody'; } catch (e) { return 'somebody'; }
+    },
+    // What one person reads another as: their name once they are friends, Stranger until then (#7476).
+    nameSeenBy: function (viewerId, actorId) {
+      var soc = g.__thornswoodSocial;
+      return soc && soc.nameSeenBy ? soc.nameSeenBy(viewerId, actorId) : 'Stranger';
+    },
+    // The same by profile, for a guest who may be offline: a friend not in a disguise, as social.ts knows it.
+    knowsProfile: function (viewerId, pid) {
+      var soc = g.__thornswoodSocial;
+      return !!(soc && soc.knowsProfile && soc.knowsProfile(viewerId, Number(pid)));
     },
     profileOf: function (actorId) {
       try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -107768,6 +107866,8 @@ module.exports = {
                what somebody ate or drank, which is the meal and drink work
                (#1382). It calls exposed() with what it was, and the chances
                are here, beside the disease they start.
+    A leg break from a fall
+               onFallDamage says how much health one fall took (#8899).
     A cut, a break, a bite
                the blow that lands, by Patrick's answer on #1383 (blow, below):
                a power or sneak attack with a blade or an axe, or an arrow or a
@@ -107840,6 +107940,7 @@ module.exports = {
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
+    fallBreak: 0.5, // share of maximum health lost in one fall
     breakDays: 3,
     /*
       The broken limb and the crooked one, as the engine actor values the
@@ -107865,7 +107966,8 @@ module.exports = {
       schoolValues in the progression block sends. Both are per cent.
     */
     eye: { MarksmanPowerMod: -20, DestructionPowerMod: -20 },
-    // The most wounds one record holds, so a run of /hurt cannot grow it for ever.
+    // Ordinary wound limit, including /hurt. Keep room for a single
+    // broken leg from a fall even when all these places are taken.
     most: 12
   };
 
@@ -108138,8 +108240,12 @@ module.exports = {
     var out = fresh();
     if (!v || typeof v !== 'object') { return out; }
     var ws = Array.isArray(v.wounds) ? v.wounds : [];
-    for (var i = 0; i < ws.length && out.wounds.length < HURT.most; i++) {
+    for (var i = 0; i < ws.length && out.wounds.length <= HURT.most; i++) {
       var w = ws[i];
+      // A fall can add the first leg break after the ordinary limit (#8899).
+      // Keep every earlier wound, including its treatment and healing clock.
+      if (out.wounds.length === HURT.most &&
+          (!w || w.k !== 'break' || w.limb !== 'leg' || limbsOf(out).leg)) { break; }
       if (!w || typeof w !== 'object') { continue; }
       var k = String(w.k || '');
       if (k !== 'cut' && k !== 'bite' && k !== 'break' && k !== 'burn') { continue; }
@@ -108807,8 +108913,11 @@ module.exports = {
   function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
     var rec = read(actorId);
-    now = now || Date.now();
     if (rec.wounds.length >= HURT.most) { return ''; }
+    return openWound(actorId, rec, k, limb, now || Date.now(), light);
+  }
+
+  function openWound(actorId, rec, k, limb, now, light) {
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
@@ -108819,6 +108928,21 @@ module.exports = {
     redraw(actorId);
     return line;
   }
+
+  /*
+    ONE FALL (#8899). The server has accepted this fall's share of maximum
+    health after protections, before onDying can keep the person at DOWN.keep.
+    Ordinary health updates and landing animations carry no such receipt.
+  */
+  mp.onFallDamage = guard('onFallDamage', function (actorId, acceptedLossFraction) {
+    if (!Number.isFinite(acceptedLossFraction) || acceptedLossFraction < HURT.fallBreak || acceptedLossFraction > 1) { return; }
+    if (!Number.isInteger(actorId) || actorId <= 0 || actorId > 0xffffffff || !personal(actorId)) { return; }
+    if (mp.get(actorId, 'isDead') || mp.get(actorId, 'isGodMode')) { return; }
+    var rec = read(actorId);
+    // Leave a splint and the time the bone was set alone.
+    if (rec.down || rec.wake || limbsOf(rec).leg) { return; }
+    tell(actorId, openWound(actorId, rec, 'break', 'leg', Date.now(), false));
+  });
 
   /*
     THE FIRE, TIMED. The client reports /burn 1 when it catches and every few
@@ -112843,7 +112967,7 @@ module.exports = {
       // The letters they were handed, for the inbox: lettersView in the property block.
       letters: (function () {
         var prop = g.__thornswoodProperty;
-        return prop && prop.lettersView ? prop.lettersView(mine) : null;
+        return prop && prop.lettersView ? prop.lettersView(mine, actorId) : null;
       })()
     };
   }

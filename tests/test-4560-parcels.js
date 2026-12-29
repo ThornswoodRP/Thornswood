@@ -261,9 +261,9 @@ function places(e, doc) {
   return [inPacks, onBoard, boxDaggers(doc)];
 }
 /* A parcel on the board, posted and saved, and taken by Bob. Answers the engine and the property block. */
-function posted(dir) {
+function posted(dir, said) {
   const e = engine();
-  const W = boot(dir, e);
+  const W = boot(dir, e, said);
   sendParcel(dir, W);
   e.savePack(ALICE.a);
   settle(dir, W);
@@ -340,7 +340,8 @@ try {
   // ------------------------------------------------------------------ C
   {
     const dir = folder();
-    const s = posted(dir);
+    const told = [];
+    const s = posted(dir, told);
     const heard = [];
     const said = command(dir, s.W, BOB, '/deliver ' + (CARA.a >>> 0).toString(16), heard);
     const inPackBefore = s.e.count(CARA.a, DAGGER);
@@ -354,6 +355,9 @@ try {
     yes('C2 once her pack is saved it is off the board as delivered to her, once, and Bob is owed the 25 off the ledger',
         !!n && !!n.down && n.deliveredTo === CARA.pid && n.owed === 25 && n.owedTo === BOB.pid && n.owedFor === 'carried' &&
         n.pay === 0 && doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10 && (doc.debits || []).length === 0);
+    const cara = told.filter(function (t) { return t[0] === CARA.a && /^A parcel from/.test(String(t[1])); }).map(function (t) { return t[1]; }).join(' ');
+    yes('C2b Cara, who is not Bob\'s friend, reads it as handed over by a stranger ("' + cara.slice(0, 60) + '")',
+        /handed to you by a stranger\./.test(cara) && cara.indexOf('Bob') === -1);
     yes('C3 one dagger, in Cara\'s pack and nowhere else', s.e.count(CARA.a, DAGGER) === 1 && places(s.e, doc).join() === '2,0,0' &&
         s.e.count(ALICE.a, DAGGER) === 1);
     const again = command(dir, s.W, BOB, '/deliver ' + (CARA.a >>> 0).toString(16));

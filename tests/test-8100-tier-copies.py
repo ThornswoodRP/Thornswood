@@ -1258,6 +1258,77 @@ class TheCast(unittest.TestCase):
             cast_build(t)
 
 
+class TheWorldspaceOneTierHasToItself(unittest.TestCase):
+    """#9540: Morokei's chamber is a worldspace nobody below tier 5 gets into,
+    so it is that tier's own, with its boss and its end chest written over
+    where they stand."""
+    HALL, HALL_CELL = 0x3E, 0x720
+    IN = '%x:Skyrim.esm' % 0x730
+
+    def build(self, change=None, more=()):
+        here = (self.HALL, self.HALL_CELL, 8, None, None)
+        door = sub(b'NAME', struct.pack('<I', 0x31))
+        t = cast_table()
+        place = t['places'][0]
+        place['doorsFor'] = {self.IN: {'tiers': [3], 'why': 'only tier 3 reaches the hall'}}
+        place['waysOut'] = {'731:Skyrim.esm': {'room': '100:Skyrim.esm', 'tier': 3, 'why': 'the way back'}}
+        row = {'why': 'only tier 3 gets in', 'bossRef': '732:Skyrim.esm',
+               'bossChest': {'ref': '733:Skyrim.esm', 'base': '45:Skyrim.esm', 'why': 'the chest behind it'}}
+        place['copies']['3']['shared'] = {'3e:Skyrim.esm': row}
+        if change:
+            change(place, row)
+        saved = list(CAST_FILES['Skyrim.esm'])
+        CAST_FILES['Skyrim.esm'] += [
+            Entry(b'WRLD', self.HALL, sub(b'EDID', b'TestHall\x00')),
+            Entry(b'CELL', self.HALL_CELL, sub(b'DATA', b'\x02\x00'), (self.HALL, None, None, True)),
+            Entry(b'REFR', 0x730, door + xtel(0x731), (None, 0x100, 9, None, None)),
+            Entry(b'REFR', 0x731, door + xtel(0x730), here),
+            Entry(b'ACHR', 0x732, sub(b'NAME', struct.pack('<I', 0x605)), here),
+            Entry(b'REFR', 0x733, sub(b'NAME', struct.pack('<I', 0x45)), here),
+            Entry(b'ACHR', 0x734, sub(b'NAME', struct.pack('<I', 0x601)), here)] + list(more)
+        worlds = []
+        try:
+            cells, _, copies = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t, {},
+                                        world_records=lambda pairs: {}, worlds_out=worlds)
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = saved
+        return cells, copies, worlds
+
+    def test_its_boss_and_its_chest_are_written_over_and_nothing_of_it_is_copied(self):
+        cells, copies, worlds = self.build()
+        self.assertEqual({c for _, _, _, _, m in copies for c in m}, {0x100})
+        over = {f: dict(fields(d)) for kind, world, c, persistent, kids in worlds for f, _, _, d in kids
+                if (kind, world, c, persistent) == ('over', self.HALL, self.HALL_CELL, True)}
+        self.assertEqual(sorted(over), [0x731, 0x732, 0x733])
+        self.assertEqual(struct.unpack('<I', over[0x732][b'NAME'])[0], 0x642)
+        self.assertEqual(over[0x732][b'XLRT'], struct.pack('<I', DC.BOSS_TYPE))
+        self.assertEqual(over[0x733][b'XLRT'], struct.pack('<I', DC.BOSS_CHEST_TYPE))
+        self.assertEqual(over[0x733][b'XLOC'], struct.pack('<B3xIB3x8x', 25, 0, 0))
+
+    def test_a_way_in_for_anybody_else_stops_it(self):
+        def two_tiers(place, row):
+            place['doorsFor'][self.IN]['tiers'] = [2, 3]
+        with self.assertRaisesRegex(ValueError, 'the door 730 leads into it for anybody'):
+            self.build(two_tiers)
+        outside = Entry(b'REFR', 0x740, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x731), (WORLD, 0x900, 8, None, None))
+        with self.assertRaisesRegex(ValueError, 'the door 740 leads into it for anybody'):
+            self.build(more=[outside])
+        self.build(lambda place, row: place.update(lockedOutside={'740:Skyrim.esm': 'the back way in'}), [outside])
+
+    def test_a_row_that_does_not_say_its_boss_its_chest_or_why_stops_it(self):
+        for key in ('why', 'bossRef', 'bossChest'):
+            with self.subTest(without=key), self.assertRaisesRegex(ValueError, 'without its why, bossRef and bossChest'):
+                self.build(lambda place, row: row.pop(key))
+        with self.assertRaisesRegex(ValueError, 'is no actor standing in it'):
+            self.build(lambda place, row: row.update(bossRef='701:Skyrim.esm'))
+        with self.assertRaisesRegex(ValueError, 'names no boss for that tier'):
+            self.build(lambda place, row: place['bosses'].pop('3'))
+
+    def test_morokeis_chamber_is_labyrinthians_tier_5(self):
+        got = [(p['name'], t, w, row['bossRef'], row['bossChest']['ref']) for p, t, w, row in DC.shared_worlds(DC.load())]
+        self.assertEqual(got, [('Labyrinthian', 5, '21edb:Skyrim.esm', '86cf4:Skyrim.esm', 'ca310:Skyrim.esm')])
+
+
 class TheRealCast(unittest.TestCase):
     def test_every_tier_of_a_place_with_copies_says_who_stands_there(self):
         real = DC.load()
@@ -1821,13 +1892,14 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
             'const own = r(0xf82b8, 0, [[0x1cdd9, 1], [0x1e3d7, 8]]);'
             'const back = r(0x22794, 0, [[0x21edb, 1], [0x21edc, 8]]);'
             'const elsewhere = r(0x22795, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const boss = r(0x86cf4, 0, back.groups), chest = r(0xca310, 0, [[0x21edb, 1], [0x21eee, 9]]);'
             'const door = r(0x354cd, 0, [[0x3c, 1], [0xd74, 8]]), shut = r(0x354cd, 0x800, door.groups);'
-            'JSON.stringify([[copied, own, back, door, elsewhere].map(t.declares),'
+            'JSON.stringify([[copied, own, back, door, boss, chest, elsewhere].map(t.declares),'
             ' t.wrongOutside([door], () => undefined).includes(0x354cd),'
             ' t.wrongOutside([shut], () => undefined).includes(0x354cd),'
             ' t.wrongOutside([door], () => p.SHUT).includes(0x354cd)])') % (chasm + 0x100, chasm)
         said = subprocess.run(['node', '-p', script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(said), [[True, True, True, True, False], False, True, True])
+        self.assertEqual(json.loads(said), [[True] * 6 + [False], False, True, True])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]

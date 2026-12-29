@@ -87,8 +87,9 @@ function liftThrough(from, anchor, to) {
 // one holds and what a ward stopped (#10541, #10534, #10535), and
 // onWeaponPoisoned, which it added to say a poison went on a weapon (#10529).
 // onCraftWork and onEquipItemAttempt came with the pin at c5e01b53 (#4896).
+// onFallDamage reports one accepted fall (#8899).
 const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
-                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
+                'onEquipItemAttempt', 'onFallDamage', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
                 'onSpellHealed', 'onSpellHold', 'onTakeItem', 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit',
                 'onWeaponPoisoned'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
@@ -160,6 +161,12 @@ yes('every one is an event the fork actually raises, so none of them is a handle
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
+// The injury system registers inside its own scope. The top-level list
+// above deliberately excludes nested wrappers around other handlers.
+const fallHandlers = src.match(/^[ \t]*mp\.onFallDamage\s*=(?!=).*$/gm) || [];
+yes('the engine fall has a single guarded handler in the injury system',
+    fallHandlers.length === 1 && EVENTS.includes('onFallDamage') &&
+    fallHandlers[0].trim().startsWith("mp.onFallDamage = guard('onFallDamage', function"));
 yes('onTakeItem is registered', registered.some(function (h) { return h.name === 'onTakeItem'; }));
 yes('onDropItem is registered', registered.some(function (h) { return h.name === 'onDropItem'; }));
 yes('and each event is registered once, so a later line cannot quietly replace an earlier one',

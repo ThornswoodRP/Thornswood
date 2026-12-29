@@ -634,23 +634,10 @@ function harnessFile(name) { return name.indexOf('/') >= 0 ? path.join(REPO, nam
 // 30 Nov 2026: following it held 131 more of the 1073 .js harnesses). A
 // path is a path.join of __dirname and string parts, or one string, from the
 // file's folder. Only a .js file that is there counts.
-// A PowerShell harness names the one it runs as Join-Path $PSScriptRoot and
-// one string (#9569): test-4233-tests-cannot-pass-blind.ps1 runs
-// test-collection-revision-2.ps1, which reads the tables, and names nothing
-// the build writes itself. Until 28 Dec 2026 only JavaScript was followed, so
-// with no read of it in the map it ran over a build that still had Elysium
-// Estate, which the change (PR 10823) had taken out, and stopped the queue.
 function namedCode(file, text) {
   const dir = path.dirname(file), out = [];
-  const add = (to) => { if (/\.(?:(c|m)?js|ps1)$/i.test(to) && out.indexOf(to) < 0) { out.push(to); } };
+  const add = (to) => { if (/\.(c|m)?js$/i.test(to) && out.indexOf(to) < 0) { out.push(to); } };
   const testCode = (to) => /(^|[\\/])tests[\\/][^\\/]+$/.test(path.relative(REPO, to));
-  if (/\.ps1$/i.test(file)) {
-    for (const m of text.matchAll(/Join-Path\s+\$PSScriptRoot\s+(?:'([^'\n]*)'|"([^"$\n]*)")/gi)) {
-      const to = path.resolve(dir, (m[1] !== undefined ? m[1] : m[2]).split('\\').join('/'));
-      if (testCode(to)) { add(to); }
-    }
-    return out.filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
-  }
   const re = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
   let r;
   while ((r = re.exec(text))) {
@@ -668,8 +655,37 @@ function namedCode(file, text) {
   for (const to of named) { if (testCode(to)) { add(to); } }
   return out.filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
 }
+// The test code a .ps1 file runs, a harness or a helper (#9569, #10856):
+// called with & or a dot, or given to -File or node, where it is named or by
+// the variable its path was put in. test-4233-tests-cannot-pass-blind.ps1
+// runs test-collection-revision-2.ps1, and only the child names what the
+// build writes, so until 28 Dec 2026 the queue held the child back over an
+// older build and ran the parent, which ran the child there and stopped. One
+// that is only read as text, or named in a list, is no run. The path is the
+// quoted parts of its line, from the file's folder or the repository's root.
+// Only a file that is there, in a tests folder, counts.
+function ranHarnesses(file, text) {
+  const out = [], roots = [path.dirname(file), REPO];
+  const code = text.replace(/<#[\s\S]*?#>/g, '').split('\n').filter(l => !/^\s*#/.test(l));
+  const runsVariable = (v) => code.some(l => new RegExp('(?:&|-File\\b|\\bnode\\b|^\\s*\\.\\s)[\\s\'",+(]*\\$' + v + '\\b', 'i').test(l));
+  for (const line of code) {
+    const parts = [];
+    for (const m of line.matchAll(/'([^']*)'|"([^"]*)"/g)) {
+      const part = (m[1] !== undefined ? m[1] : m[2]).replace(/\\/g, '/');
+      parts.push(part);
+      if (!/(^|\/)[\w.-]+\.(ps1|js)$/.test(part)) { continue; }
+      const put = /^\s*\$(\w+)\s*=/.exec(line);
+      if (!/(?:&\s*\(|-File\s|\bnode\s|^\s*\.\s)[^;|]*$/i.test(line.slice(0, m.index)) && !(put && runsVariable(put[1]))) { continue; }
+      const tried = roots.map(r => path.resolve(r, part)).concat(roots.map(r => path.resolve(r, parts.join('/'))));
+      const hit = tried.find(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
+      if (hit && /(^|[\\/])tests[\\/][^\\/]+$/.test(path.relative(REPO, hit)) && out.indexOf(hit) < 0) { out.push(hit); }
+    }
+  }
+  return out;
+}
 // A harness's file and every code file of this repository it names, by
-// namedCode, and each of theirs: the files that say what it reads.
+// namedCode, or runs, by ranHarnesses, and each of theirs: the files that say
+// what it reads.
 function requiredFiles(file) {
   const seen = [], todo = [path.resolve(file)];
   const root = path.resolve(REPO) + path.sep;
@@ -679,10 +695,10 @@ function requiredFiles(file) {
     let text;
     try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
     seen.push(f);
-    if (!/\.(?:(c|m)?js|ps1)$/i.test(f)) { continue; }
     // Code only: a data file a harness requires is what it reads, not what
     // says where it reads, and plugin names stand in its rows.
-    for (const hit of namedCode(f, text)) {
+    const hits = /\.(c|m)?js$/i.test(f) ? namedCode(f, text) : /\.ps1$/i.test(f) ? ranHarnesses(f, text) : [];
+    for (const hit of hits) {
       if (hit.startsWith(root) && seen.indexOf(hit) < 0 && todo.indexOf(hit) < 0) { todo.push(hit); }
     }
   }

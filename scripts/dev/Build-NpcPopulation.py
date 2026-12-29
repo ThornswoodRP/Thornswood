@@ -200,25 +200,31 @@ def dungeon_themes(context, rows, rooms):
        #9579) takes the theme of the location its cells name. 'general' is
        left out."""
     enemies = collections.defaultdict(collections.Counter)
+    worlds = {}
     for r in rows:
-        if r['keep'] and r['role'] == 'enemy' and r.get('tier') and not r.get('world') and r.get('cell'):
+        if not (r['keep'] and r['role'] == 'enemy' and r.get('tier') and r.get('cell')):
+            continue
+        if not r.get('world'):
             enemies[r['cell']][r['species']] += 1
+        elif tier_room(r, rooms):
+            enemies[r['world']][r['species']] += 1
+            worlds.setdefault(r['world'], r['location'])
     cells = {key.lower(): key for key in context.cells}
     wanted = set(enemies) | {cells[room] for room in rooms if room in cells}
     out = {}
     for cell in sorted(wanted):
-        theme = theme_of_location(context, context.cells.get(cell, {}).get('location'))
+        theme = theme_of_location(context, worlds.get(cell) or context.cells.get(cell, {}).get('location'))
         if not theme and enemies.get(cell):
             species = enemies[cell].most_common(1)[0][0]
             theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
         if theme:
             out[cell.lower()] = theme
-    worlds = {key.lower(): key for key in context.t[b'WRLD']}
+    named = {key.lower(): key for key in context.t[b'WRLD']}
     of_world = collections.defaultdict(set)
     for cell in context.cells.values():
         if cell.get('location') and (cell.get('world') or '').lower() in rooms:
             of_world[cell['world']].add(cell['location'])
-    for world in sorted(worlds[room] for room in rooms if room in worlds):
+    for world in sorted(named[room] for room in rooms if room in named):
         theme = next((t for t in (theme_of_location(context, l) for l in sorted(of_world[world])) if t), '')
         if theme:
             out[world.lower()] = theme
@@ -430,11 +436,16 @@ def classify(context, ref, actor, head=None):
     sides = set(members)
     if head and {str(actor.get(k) or '').lower() for k in ('cell', 'world')} & getattr(context, 'tier_rooms', frozenset()):
         sides |= {context.fact_edid.get(f, f) for f, rank in context.factions_of(head).items() if rank >= 0}
-    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides)
     role, because = context.role(base)
     # Arena spectators and generic hunting encounters are not guild shops.
     vendors = [e for e in because if e not in {'LSDspectateurs', 'WEServicesHunterFaction',
                                               'CurrentFollowerFaction'}]
+    # The faction somebody sells through is their shop, not a side they fight
+    # on: the Dremora Merchant's only one with "Dremora" in its name is
+    # DLC2DremoraMerchantFaction, so reading it as a side made that trader an
+    # enemy and stopped the content build (#10494).
+    shops = set(vendors) if role == 'traders' else set()
+    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides - shops)
     if role == 'traders' and vendors and not hostile_identity:
         return decide('trader', True, 'Vendor faction with a buy and sell list: ' + ', '.join(vendors))
     if role == 'transport':
@@ -484,7 +495,9 @@ def classify(context, ref, actor, head=None):
 def dungeon_tier_rooms(path=DUNGEON_TIERS):
     """({cell, lower case: tier}, [(original room, its copy)]) for every room of
     every place the dungeon tier table names: the place's own rooms at its
-    lowest tier and each copy's rooms at the copy's (#8100)."""
+    lowest tier and each copy's rooms at the copy's (#8100), with the
+    worldspace a tier has to itself (shared, #9540). A room may be a
+    worldspace, whose actors stand in its cells (tier_room)."""
     with open(path, encoding='utf-8') as fh:
         table = json.load(fh)
     rooms, copies = {}, []
@@ -495,16 +508,25 @@ def dungeon_tier_rooms(path=DUNGEON_TIERS):
             for original, cell in copy_['cells'].items():
                 rooms[cell.lower()] = int(tier)
                 copies.append((original.lower(), cell.lower()))
+            for world in copy_.get('shared') or {}:
+                rooms[world.lower()] = int(tier)
     return rooms, copies
+
+
+def tier_room(row, rooms):
+    """The room of rooms a placed actor stands in, lower case, or None: its
+    worldspace where that is one, or else its interior cell."""
+    return next((room for room in ((row.get(key) or '').lower() for key in ('world', 'cell')) if room in rooms), None)
 
 
 def dungeon_room_places(path=DUNGEON_TIERS):
     """{room, lower case: (its place's name, its place's own location)}, the
-    copies' rooms too."""
+    copies' rooms and the worldspaces a tier has to itself too."""
     with open(path, encoding='utf-8') as fh:
         table = json.load(fh)
     return {cell.lower(): (place['name'], place['location']) for place in table['places'] for cell in
-            place['cells'] + [c for copy_ in (place.get('copies') or {}).values() for c in copy_['cells'].values()]}
+            place['cells'] + [c for copy_ in (place.get('copies') or {}).values()
+                              for c in list(copy_['cells'].values()) + list(copy_.get('shared') or {})]}
 
 
 def dungeon_ways_in(path=DUNGEON_TIERS):
@@ -551,7 +573,7 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
                 copy_ = (place.get('copies') or {}).get(tier)
                 if not copy_:
                     raise ValueError('%s gives tier %s a boss but has no copy at that tier' % (place['name'], tier))
-                cells = list(copy_['cells'].values())
+                cells = list(copy_['cells'].values()) + list(copy_.get('shared') or {})
             for cell in cells:
                 kinds[cell.lower()] = species, {row['base'], row.get('ambush')}
     return kinds
@@ -571,7 +593,7 @@ def tier_boss_target(context, ref, actor, boss_kinds):
     in the first and its own flag in the second. Nothing may be drawn for an
     actor that is off, so asking the stand-in for a draugr stopped every
     content build."""
-    species, bases = boss_kinds.get(str(actor.get('cell') or '').lower(), (None, ()))
+    species, bases = boss_kinds.get(tier_room(actor, boss_kinds), (None, ()))
     if not species or not (actor.get('boss') or actor.get('base') in bases) or actor.get('deleted') or context.off(ref):
         return None
     return 'enemy', species
@@ -1103,9 +1125,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
-        # A room of the tier table is an interior or a worldspace of its own.
-        room = (r['world'] or r['cell'] or '').lower()
-        if room in rooms:
+        room = tier_room(r, rooms)
+        if room:
             r['tier'] = r['dungeonTier'] = rooms[room]
             r['dungeonPlace'] = places[room][0]
         if r['role'] == 'trader':

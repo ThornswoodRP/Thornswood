@@ -28,7 +28,7 @@ const ownId = name => 0x05000000 + FIRST +
 // toId turns a "hex:plugin" descriptor into the plugin's own form id. A record
 // is {fid, flags, groups: [[label, type]]}.
 function placements(root, toId) {
-  const rooms = new Set(), copies = new Set(), out = new Set(), shut = new Set(), open = new Set(), back = new Set();
+  const rooms = new Set(), copies = new Set(), out = new Set(), shut = new Set(), open = new Set(), back = new Set(), led = new Set();
   // An end chest Skyrim stands outdoors (endChest), with the lock its place's
   // lowest tier has: written over where it stands (THE END CHEST OUTDOORS).
   const ends = new Map();
@@ -38,7 +38,11 @@ function placements(root, toId) {
     lowest.set(place.name, place.tiers[0]);
     if (place.endChest) { ends.set(toId(place.endChest.ref), { ...table.enemies.endChestLock, ...place.endChestLock }[String(place.tiers[0])]); }
     for (const c of place.cells || []) { rooms.add(toId(c)); }
-    for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); } }
+    for (const copy of Object.values(place.copies || {})) {
+      for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); }
+      // The boss and the end chest of a worldspace a tier has to itself.
+      for (const row of Object.values(copy.shared || {})) { led.add(toId(row.bossRef)).add(toId(row.bossChest.ref)); }
+    }
     for (const key of Object.keys(OUTSIDE)) { for (const d of Object.keys(place[key] || {})) { sets[OUTSIDE[key]].add(toId(d)); } }
     // A way out that leads back into the tier it came from is written over
     // where it stands, outside the rooms (A WAY BACK INTO A TIER).
@@ -68,11 +72,13 @@ function placements(root, toId) {
   const mastersOwn = r => (r.fid >>> 24) < 5;
   return {
     rooms, copies, out, shut, open, ends, back, added, inCell,
-    // A thing in a copied room or one of our own, a thing a place is given or a way into a room of our own, a thing of Skyrim's written over in a place's
-    // own rooms (its lowest tier), one outside that a place names, its end chest
-    // outdoors, or a way back into a tier.
+    // A thing in a copied room or one of our own, a thing a place is given or a
+    // way into a room of our own, a thing of Skyrim's written over in a place's
+    // own rooms (its lowest tier), one outside that a place names, its end
+    // chest outdoors, a way back into a tier, or who leads and pays in a
+    // worldspace a tier has to itself.
     declares: r => inCell(r, copies) || ownRooms.some(o => r.fid > o.from && r.fid < o.to && inCell(r, o.cell)) || (added.has(r.fid) && inCell(r, added.get(r.fid))) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) || ends.has(r.fid) ||
-      (mastersOwn(r) && (back.has(r.fid) || inCell(r, rooms))),
+      (mastersOwn(r) && (back.has(r.fid) || led.has(r.fid) || inCell(r, rooms))),
     // The things outside that are not as the table says: missing, not the
     // masters' record, not switched off, without the lock, opened and still
     // off or locked, or an end chest without its tier's lock. lockOf gives a record's XLOC, or undefined.

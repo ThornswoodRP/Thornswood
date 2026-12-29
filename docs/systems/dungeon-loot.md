@@ -258,8 +258,12 @@ Three doors Skyrim keeps shut for a quest of its own are open: the Shrine of
 Mehrunes Dagon's, Irkngthand's and the Dawnstar Sanctuary's Black Door.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
-Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
-behind him can be reached.
+Tribune, which only a quest of Skyrim's would drop, so his chamber can be
+reached. Tier 5 is the only tier that gets in, so the Tribune is one of tier
+5's rooms: its enemies are tier 5's, a dragon priest stands where Morokei
+stood and guards the end chest behind him, and the Legend is cleared when
+nothing is left standing there either (Patrick's answer A on 13 December
+2026).
 
 ## Outdoor camps
 
@@ -339,7 +343,11 @@ the sea, tell of two on the mainland). Which one turns over each day, and
 the traders of one hold do not all tell the same thing. The chest that
 starts a tier 1 run holds a torn page of an expedition report naming a
 place that goes down to tier 3 or deeper, the nearest first, a different
-one each run.
+one each run. The end chest of a tier 3 holds an expedition report naming a
+place with a tier 4, and the end chest of a tier 4 a page naming a Legend
+that stands open, for whoever takes from it first: one of the three nearest,
+another each day. Where the guild must first be asked the way in, the report
+says so.
 
 Each says where the place is: which way from its hold's guild town and
 roughly how far ("a short way west of Solitude", "north-east of
@@ -715,6 +723,7 @@ in a pack: it can be traded, sold or kept. If the character who holds it
 is deleted it goes with them, and it is not made again.
 
 - Wuuthrad, at Ysgramor's Tomb, tier 5
+- Morokei, the dragon priest's mask, at Labyrinthian, tier 5
 
 Nothing else in the world holds it, and no bench makes it. Decided by
 Patrick on 6 December 2026 (#8114).
