@@ -181,15 +181,15 @@ yes('G1 a parcel goes up from the board, and its gold and goods leave the pack (
   last.parcel && last.parcel.count === 2 && last.toPid === 1001 && gold(BRENNA) === had - 23 && w.count(BRENNA, BREAD) === 1);
 submit(BRENNA, 'letter', ['1001', 'L'.repeat(600)]);
 yes('G2 a letter may say 600 characters', rows().at(-1).text === 'L'.repeat(600));
-const letters = who => P().lettersView(PID[who]);
+const letters = who => P().lettersView(PID[who], who);
 const parcelAt = rows().length - 1, letterAt = rows().length;
 yes('H1 nobody has a letter before it is handed over', letters(CORVIN).list.length === 0);
 say(GUARD, '/take ' + parcelAt); say(GUARD, '/take ' + letterAt);
 say(GUARD, '/deliver ' + CORVIN.toString(16)); w.run(4000);
 say(GUARD, '/deliver ' + CORVIN.toString(16)); w.run(4000);
 let kept = letters(CORVIN).list;
-yes('H2 both are kept for whoever they were handed to: from whom, by whom, and what came with them',
-  kept.length === 2 && kept.every(l => l.from === 'Brenna' && l.by === 'Hrongar' && l.at > 0) && kept.some(l => /^2 /.test(l.parcel)) && kept.some(l => l.parcel === ''));
+yes('H2 both are kept for whoever they were handed to: from whom, by a stranger they do not know, and what came with them',
+  kept.length === 2 && kept.every(l => l.from === 'Brenna' && l.by === 'a stranger' && l.at > 0) && kept.some(l => /^2 /.test(l.parcel)) && kept.some(l => l.parcel === ''));
 yes('H3 the list carries no words, and nobody else has it', !JSON.stringify(letters(CORVIN)).includes('Eat well') &&
   letters(BRENNA).list.length === 0 && letters(GUARD).list.length === 0);
 const bread = kept.filter(l => l.parcel)[0];

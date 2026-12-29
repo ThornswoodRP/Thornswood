@@ -560,6 +560,24 @@ class PopulationTests(unittest.TestCase):
         # Mehrunes Dagon kept none of its Dremora and no Dremora lord (#9584).
         self.assertTrue(self.population.ENEMY_FACTIONS.search("DremoraFaction"))
 
+    def test_the_faction_somebody_sells_through_is_no_side_they_fight_on(self):
+        # The Dremora Merchant (1eeb1:Dragonborn.esm) is in this vendor faction
+        # and in no Dremora one. Reading its name as a side cut that trader,
+        # whom the roster's history names, and stopped main's content build
+        # on 28 Dec 2026 (#10494).
+        cat = self.catalogue
+        shop, side = desc(0x4f0), desc(0x4f1)
+        cat.tables[b"FACT"][shop] = {"edid": "DLC2DremoraMerchantFaction", "flags": CAST.VENDOR, "sells": desc(0x900)}
+        cat.tables[b"FACT"][side] = {"edid": "DremoraFaction", "flags": 0, "sells": None}
+        ref, actor = cat.placement("vendor", "city", 0x3710)
+        person = cat.tables[b"NPC_"][actor["base"]]
+        for sides, role in (({shop: 0}, "trader"), ({shop: 0, side: 0}, "cut")):
+            person["factions"] = list(sides.items())
+            context = CAST.Cast(cat.tables)
+            context.habitat_annotations = {}
+            result = self.population.classify(context, ref, actor)
+            self.assertEqual((result["role"], result["keep"]), (role, role == "trader"), result["reason"])
+
     def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
         # Seven enemies in the cave and three on the road share Skyrim's
         # location. The hunters' wolf is a published target in the cave.

@@ -425,11 +425,16 @@ def classify(context, ref, actor, head=None):
     sides = set(members)
     if head and {str(actor.get(k) or '').lower() for k in ('cell', 'world')} & getattr(context, 'tier_rooms', frozenset()):
         sides |= {context.fact_edid.get(f, f) for f, rank in context.factions_of(head).items() if rank >= 0}
-    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides)
     role, because = context.role(base)
     # Arena spectators and generic hunting encounters are not guild shops.
     vendors = [e for e in because if e not in {'LSDspectateurs', 'WEServicesHunterFaction',
                                               'CurrentFollowerFaction'}]
+    # The faction somebody sells through is their shop, not a side they fight
+    # on: the Dremora Merchant's only one with "Dremora" in its name is
+    # DLC2DremoraMerchantFaction, so reading it as a side made that trader an
+    # enemy and stopped the content build (#10494).
+    shops = set(vendors) if role == 'traders' else set()
+    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides - shops)
     if role == 'traders' and vendors and not hostile_identity:
         return decide('trader', True, 'Vendor faction with a buy and sell list: ' + ', '.join(vendors))
     if role == 'transport':
