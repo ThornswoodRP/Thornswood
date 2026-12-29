@@ -250,6 +250,14 @@ yes('what they said is in, as typed, in a block GitHub reads no markdown in',
     '<pre>I want rods.' in body and '# not a heading</pre>' in body)
 yes('no Discord id in the issue, not even inside a mention',
     not re.search(r'(?<![\d.])\d{17,20}(?![\d.])', body) and '[a Discord id, left out]' in body)
+yes('an id that ends a sentence is left out too (#10975)',
+    bot.kept_private('my id is 615236910243119104.') == 'my id is [a Discord id, left out].')
+yes('and so is the last id of a channel link at the end of a sentence',
+    re.findall(r'\d{17,20}', bot.kept_private('here https://discord.com/channels/'
+                                              '1100000000000000001/1200000000000000002/1300000000000000003.')) == [])
+yes('a number with a decimal point is not an id',
+    bot.kept_private('it rose 1.234567890123456789 and 123456789012345678.5') ==
+    'it rose 1.234567890123456789 and 123456789012345678.5')
 yes('no email address in the issue', 'example.com' not in body and '[an email address, left out]' in body)
 yes('not who wrote it', 'Kaltec' not in filed_asks[1][1] and '12' not in re.sub(r'\d{3,}', '', body.split('\n')[0]))
 yes('its files are counted, not linked', 'It came with 2 pictures or files, on the post.' in body)
