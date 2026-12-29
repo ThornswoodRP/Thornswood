@@ -126,7 +126,7 @@
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
                     'thornswood-menu-world-announce.js', 'thornswood-menu-world-patrols.js',
                     'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-world-events.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
-                    'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
+                    'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js', 'thornswood-menu-college.js',
                     'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
                     'thornswood-creation.js'];

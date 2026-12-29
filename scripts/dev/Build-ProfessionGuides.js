@@ -109,7 +109,7 @@ function ladderOf(gm) {
   const rest = one(gm, /\n {4}work: \{ novice: ([\d.]+), advanced: ([\d.]+), expert: ([\d.]+), master: ([\d.]+) \},/, 'needs work rest line');
   const craftRest = one(gm, /var CRAFT_REST = (\d+);/, 'CRAFT_REST');
   const party = one(gm, /partyBonus: ([\d.]+),/, 'partyBonus');
-  const study = one(gm, /study: \{ perSpell: (\d+), perRank: (\d+) \}/, 'study');
+  const study = one(gm, /study: \{ perSpell: (\d+), perRank: (\d+), /, 'study');
   const tool = one(gm, /\nconst TOOL_USES = (\d+);/, 'TOOL_USES');
   return {
     per: { advanced: Number(per[1]), expert: Number(per[2]), master: Number(per[3]) },
