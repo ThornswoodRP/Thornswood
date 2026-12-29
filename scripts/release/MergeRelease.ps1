@@ -24,9 +24,11 @@
                                  -After <scriptblock> [-HeadContentKey <key>]
           the merge a run releases: -Head when its content matches the build,
           or the merge the box built when main moved to other content inputs
-      Get-MergeReleasePrint -Manifest <obj> -Part <name>
+      Get-MergeReleaseGamemodeFiles -Paths <files> -Commit <sha> [-Hotfix]
+          the server program, stamp, tables and optional public Dev record
+      Get-MergeReleasePrint -Manifest <obj> -Part <name> [-Hotfix]
           one line that changes exactly when the part's content does
-      Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>]
+      Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>] [-Hotfix]
           the parts whose print differs from the Release before
       Test-MergeReleaseVelopack -LauncherVersion <a.b.c> -GameZipSha256 <hex>
                                 [-Previous <obj>]
@@ -156,8 +158,32 @@ function Resolve-MergeReleaseSince {
   return ($hits[0] -split "`t", 2)[0]
 }
 
+# Stage the release commit's own record beside the gamemode, once for both
+# the comparison and signing. A local settings file must never be published.
+# Hotfixes go straight to Main and carry no Dev settings (#9605).
+function Get-MergeReleaseGamemodeFiles {
+  param([Parameter(Mandatory = $true)][string[]]$Paths,
+        [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
+        [string]$RepoDir = '.', [switch]$Hotfix)
+  if ($Hotfix) { return $Paths }
+  $entry = @(& git -C $RepoDir ls-tree $Commit -- deploy/dev-settings.json)
+  if ($LASTEXITCODE) { throw 'Could not check the release commit for dev-settings.json.' }
+  if ($entry.Count -eq 0) { return $Paths }
+  if ($entry.Count -ne 1 -or $entry[0] -cnotmatch '^100644 blob ([0-9a-f]{40})\tdeploy/dev-settings\.json$') {
+    throw 'deploy/dev-settings.json must be a regular file.'
+  }
+  $blob = $Matches[1]
+  $record = Join-Path (Split-Path -Parent $Paths[0]) 'dev-settings.json'
+  # Native redirection preserves the original bytes in PowerShell 7.4+.
+  & git -C $RepoDir cat-file blob $blob > $record
+  if ($LASTEXITCODE) { throw 'Could not read the release commit''s dev-settings.json.' }
+  $saved = & git hash-object --no-filters -- $record
+  if ($LASTEXITCODE -or $saved -cne $blob) { throw 'dev-settings.json changed while staging the gamemode.' }
+  return $Paths + $record
+}
+
 function Get-MergeReleasePrint {
-  param([Parameter(Mandatory = $true)]$Manifest, [Parameter(Mandatory = $true)][string]$Part)
+  param([Parameter(Mandatory = $true)]$Manifest, [Parameter(Mandatory = $true)][string]$Part, [switch]$Hotfix)
   if ($null -eq $Manifest -or $null -eq $Manifest.parts) { return '' }
   $p = $Manifest.parts.PSObject.Properties[$Part]
   if ($null -eq $p) { return '' }
@@ -168,6 +194,8 @@ function Get-MergeReleasePrint {
   $lines = foreach ($f in @($p.Value)) {
     $n = [string]$f.name
     if ($Part -eq 'gamemode' -and $n -eq 'thornswood-build.json') { continue }
+    # The live base of a Main hotfix can be a regular Dev release.
+    if ($Hotfix -and $Part -eq 'gamemode' -and $n -eq 'dev-settings.json') { continue }
     if ($Part -eq 'server' -and $n -ne 'server-build.json') { continue }
     if ($Part -eq 'game' -and $n -ne 'game.zip') { continue }
     if ($Part -eq 'after' -and $n -eq 'verbs.json') { continue }
@@ -179,11 +207,11 @@ function Get-MergeReleasePrint {
 }
 
 function Get-MergeReleaseChanged {
-  param([Parameter(Mandatory = $true)]$Manifest, $Previous = $null)
+  param([Parameter(Mandatory = $true)]$Manifest, $Previous = $null, [switch]$Hotfix)
   $changed = New-Object System.Collections.Generic.List[string]
   foreach ($p in @($Manifest.parts.PSObject.Properties)) {
     if ($p.Name -in 'velopack', 'main') { continue }
-    if ($null -eq $Previous -or (Get-MergeReleasePrint $Manifest $p.Name) -ne (Get-MergeReleasePrint $Previous $p.Name)) { $changed.Add($p.Name) }
+    if ($null -eq $Previous -or (Get-MergeReleasePrint $Manifest $p.Name -Hotfix:$Hotfix) -ne (Get-MergeReleasePrint $Previous $p.Name -Hotfix:$Hotfix)) { $changed.Add($p.Name) }
   }
   # Unrolled: callers take it as @(...), which gives an empty array for none.
   return $changed.ToArray()

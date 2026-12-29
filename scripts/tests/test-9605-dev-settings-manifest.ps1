@@ -67,6 +67,60 @@ try {
     $b = New-Probe $argsForBuild
     Assert-Record 'a setting alone changes the gamemode part' ((@(Get-MergeReleaseChanged $b $a) -join ',') -eq 'gamemode')
 
+    Assert-Record 'a Main hotfix ignores Dev settings on either side of the comparison' (
+        @(Get-MergeReleaseChanged $old $a -Hotfix).Count -eq 0 -and
+        @(Get-MergeReleaseChanged $b $old -Hotfix).Count -eq 0 -and
+        @(Get-MergeReleaseChanged $b $a -Hotfix).Count -eq 0 -and
+        @(Get-MergeReleaseChanged $old $a).Count -eq 1)
+    [IO.File]::WriteAllText($gm, '// a different program')
+    $changed = New-Probe $legacy
+    Assert-Record 'a new program still counts as changed in a Main hotfix' (
+        (@(Get-MergeReleaseChanged $changed $a -Hotfix) -join ',') -eq 'gamemode')
+    [IO.File]::WriteAllText($gm, '// example')
+
+    # Exercise the same inputs the action passes from comparison to signing.
+    # Only a tracked file in the selected commit is eligible.
+    $repoDir = Join-Path $scratch 'release checkout'
+    $null = [IO.Directory]::CreateDirectory((Join-Path $repoDir 'deploy'))
+    $local = Join-Path $repoDir 'deploy/dev-settings.json'
+    function Git-Here {
+        $result = & git -C $repoDir -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false -c core.autocrlf=false @args
+        if ($LASTEXITCODE) { throw 'Could not create the settings checkout.' }
+        return $result
+    }
+    Git-Here init -q
+    Git-Here commit -q --allow-empty -m 'before settings'
+    $before = Git-Here rev-parse HEAD
+    [IO.File]::WriteAllText($local, $sample)
+    $stage = [IO.Directory]::CreateDirectory((Join-Path $scratch 'staged files')).FullName
+    $paths = @('gamemode.js', 'thornswood-build.json', 'gamemode-tables.zip' | ForEach-Object { Join-Path $stage $_ })
+    foreach ($p in $paths) { [IO.File]::WriteAllText($p, 'fixture') }
+    $fromTree = @{ Paths = $paths; RepoDir = $repoDir }
+    Assert-Record 'a local file outside the selected commit never goes on a release' (
+        @(Get-MergeReleaseGamemodeFiles @fromTree -Commit $before).Count -eq 3)
+    Git-Here add -- deploy/dev-settings.json
+    Git-Here commit -q -m 'record settings'
+    $at = Git-Here rev-parse HEAD
+    [IO.File]::WriteAllText($local, '{"TW9605-HIDDEN-KEY":"TW9605-HIDDEN-VALUE"}')
+    Assert-Record 'a hotfix takes no copy, even when the record is committed' (
+        @(Get-MergeReleaseGamemodeFiles @fromTree -Commit $at -Hotfix).Count -eq 3 -and
+        -not (Test-Path -LiteralPath (Join-Path $stage 'dev-settings.json')))
+    $gmFiles = @(Get-MergeReleaseGamemodeFiles @fromTree -Commit $at)
+    $probe = $argsForBuild.Clone()
+    $probe.Files = $gmFiles
+    $probe.Commit = $at
+    $compared = New-Probe $probe
+    $savedList = ConvertTo-Json -InputObject $gmFiles -Compress
+    [IO.File]::WriteAllText($local, $sample.Replace('7901', '8000'))
+    $probe.Files = @($savedList | ConvertFrom-Json)
+    $published = New-Probe $probe
+    Assert-Record 'the probe and final list carry only the committed bytes, with no local settings' (
+        $gmFiles.Count -eq 4 -and $compared.parts.gamemode[3].sha256 -ceq $sha -and
+        $published.parts.gamemode[3].sha256 -ceq $sha -and
+        @(Get-MergeReleaseChanged $published $compared).Count -eq 0)
+    Assert-Record 'a release without a record still omits a stale staged copy' (
+        @(Get-MergeReleaseGamemodeFiles @fromTree -Commit $before).Count -eq 3)
+
     foreach ($case in @(
         @('another schema', '"schema":1', '"schema":2'),
         @('unknown fields', '}', ',"TW9605-HIDDEN-KEY":"TW9605-HIDDEN-VALUE"}'),

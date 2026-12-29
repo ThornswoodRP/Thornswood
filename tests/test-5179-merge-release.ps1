@@ -898,8 +898,15 @@ function gh {
         $wf.Contains('payload = [ordered]@{ release = $env:TAG; part = $part }') -and $wf.Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}"))
     # The tables the gamemode reads (#5191) ride the gamemode part.
     Yes 'the gamemode part carries gamemode-tables.zip, zipped by App-Part.ps1, in the compare and the signed Release' ($wf.Contains('./scripts/release/App-Part.ps1 -Part tables -Out $tables') -and
-        $wf.Contains('-Part gamemode -Files $gm, $stamp, $tables -BotFiles') -and $wf.Contains('-Part gamemode -Files $env:GAMEMODE, $env:STAMP, $env:TABLES -BotFiles') -and
-        $wf.Contains('TABLES: ${{ steps.changed.outputs.tables }}'))
+        $wf.Contains('Get-MergeReleaseGamemodeFiles -Paths $gm, $stamp, $tables -Commit $env:RELEASE_SHA -Hotfix:([bool]$env:HOTFIX_OF)') -and
+        ([regex]::Matches($wf, [regex]::Escape('-Part gamemode -Files $gmFiles -BotFiles'))).Count -eq 2 -and
+        $wf.Contains('("gamemode_files=" + (ConvertTo-Json -InputObject $gmFiles -Compress))') -and
+        $wf.Contains('GAMEMODE_FILES: ${{ steps.changed.outputs.gamemode_files }}') -and
+        $wf.Contains('$gmFiles = @($env:GAMEMODE_FILES | ConvertFrom-Json)'))
+    Yes 'a Dev settings change starts a regular build and a Main hotfix ignores the setting on both sides' (
+        $pushPaths -ccontains 'deploy/dev-settings.json' -and
+        $wf.Substring($stampAt, $wf.IndexOf('        $probe = Join-Path', $stampAt) - $stampAt).Contains('HOTFIX_OF: ${{ inputs.hotfix_of }}') -and
+        $wf.Contains('Get-MergeReleaseChanged -Manifest $m -Previous $prev -Hotfix:([bool]$env:HOTFIX_OF)'))
     $tz1 = Join-Path $tmp 'tables1/gamemode-tables.zip'; $tz2 = Join-Path $tmp 'tables2/gamemode-tables.zip'
     & pwsh -NoProfile -File (Join-Path $Repo 'scripts/release/App-Part.ps1') -Part tables -Out $tz1 -RepoDir $Repo *> $null; $e1 = $LASTEXITCODE
     Start-Sleep -Milliseconds 1100
