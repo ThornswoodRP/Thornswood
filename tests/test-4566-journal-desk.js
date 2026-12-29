@@ -18,7 +18,7 @@ function menu(journals) {
   p.dialog = () => p.S.root.querySelector('.jpop');
   p.popupText = () => p.dialog() ? p.dialog().textContent : '';
   p.openDesk = function () {
-    if (!p.press('Writing desk')) throw new Error('Missing Writing desk button');
+    if (!p.press('Writing Desk')) throw new Error('Missing Writing Desk button');
     const match = /^\/journal desk ([A-Za-z0-9_-]{1,80})$/.exec(p.lines.at(-1));
     if (!match) throw new Error('Missing desk request');
     return match[1];
@@ -34,9 +34,9 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
 {
   const p = menu();
   const req = p.openDesk();
-  yes('opening asks for the current desk before spending', p.lines.length === 1 && !p.press('Bind journal'));
+  yes('opening asks for the current desk before spending', p.lines.length === 1 && !p.press('Bind Journal'));
   p.receive('old');
-  yes('a stale reply never enables binding', !p.press('Bind journal'));
+  yes('a stale reply never enables binding', !p.press('Bind Journal'));
   p.receive(req);
   const text = p.popupText();
   yes('a binder sees the title, page count, cost and what is left out',
@@ -45,26 +45,26 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   yes('the desk warns about circulation, future edits and cost before binding',
       /anyone.*book.*read and copy/i.test(text) && /edit.*copies.*permanent/i.test(text) &&
       /one Roll of Paper and one Inkwell/i.test(text));
-  const bind = p.button('Bind journal');
-  yes('one press binds the selected journal', p.press('Bind journal'));
+  const bind = p.button('Bind Journal');
+  yes('one press binds the selected journal', p.press('Bind Journal'));
   const send = /^\/journal bind j1 ([A-Za-z0-9_-]{1,80}) abc_123$/.exec(p.lines.at(-1));
   yes('the action names the journal, a fresh request and the current token only', send && send[1] !== req);
   bind.click();
   p.receive(req);
-  yes('a second press and a late refresh cannot send a second order', !p.press('Bind journal') && p.lines.length === 2);
+  yes('a second press and a late refresh cannot send a second order', !p.press('Bind Journal') && p.lines.length === 2);
   p.receive(send[1], {paper: 1, ink: 0, books}, 'Bound Field notes.');
   yes('the receipt, changed inventory and missing supply appear together',
-    p.popupText().includes('Bound Field notes.') && !p.press('Bind journal') && !p.press('Copy') && /need.*inkwell/i.test(p.popupText()));
+    p.popupText().includes('Bound Field notes.') && !p.press('Bind Journal') && !p.press('Copy') && /need.*inkwell/i.test(p.popupText()));
   yes('the journal is unchanged', p.text() === 'Snow.');
   p.page.fire(p.doc.activeElement, 'keydown', 'Escape');
-  yes('Escape returns the keyboard to the desk opener', p.doc.activeElement === p.button('Writing desk'));
+  yes('Escape returns the keyboard to the desk opener', p.doc.activeElement === p.button('Writing Desk'));
   yes('Escape closes the desk and leaves the journal open', !p.dialog() && p.win.thornswoodJournal.isOpen());
 }
 {
   const p = menu([]);
   const req = p.openDesk();
   p.receive(req, {books});
-  yes('a writer without a journal can copy from the pack', !p.press('Bind journal') && p.button('Copy'));
+  yes('a writer without a journal can copy from the pack', !p.press('Bind Journal') && p.button('Copy'));
   yes('a copier also sees the public reading and copying warning', /anyone.*book.*read and copy/i.test(p.popupText()));
   yes('same titles have distinct numbers and title markup is literal',
       p.popupText().includes('#11') && p.popupText().includes('#17') && p.popupText().includes('<b>Letter</b>'));
@@ -89,11 +89,11 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   const req = p.openDesk();
   yes('edits are sent before requesting a desk', p.lines[0].startsWith('/journal-write-v1 '));
   p.receive(req, {books});
-  yes('no bind before the exact save answer', !p.press('Bind journal'));
+  yes('no bind before the exact save answer', !p.press('Bind Journal'));
   p.data.journalSave = {journalId: 'j1', pageId: 'p1', title: 'Day one', text: 'Fresh snow.', status: 'refused'};
   p.feed();
   yes('a refused save keeps the draft, explains the block and still permits copying',
-    p.text() === 'Fresh snow.' && /sav/i.test(p.popupText()) && !p.press('Bind journal') && p.press('Copy'));
+    p.text() === 'Fresh snow.' && /sav/i.test(p.popupText()) && !p.press('Bind Journal') && p.press('Copy'));
 }
 {
   const p = menu();
@@ -101,7 +101,7 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.type('Too long', words);
   const req = p.openDesk();
   p.receive(req, {books});
-  yes('an oversized unsaved page cannot bind its older saved text', !p.press('Bind journal') && p.lines.length === 1);
+  yes('an oversized unsaved page cannot bind its older saved text', !p.press('Bind Journal') && p.lines.length === 1);
   p.press('Refresh');
   p.receive(p.lines.at(-1).split(' ')[2], {books});
   p.press('Done');
@@ -115,16 +115,16 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.data.journalSave = {journalId: 'j1', pageId: 'p1', title: 'New', text: 'A fresh page', status: 'saved'};
   Object.assign(p.data.journals[0].pages[0], {title: 'New', text: 'A fresh page'});
   p.feed();
-  yes('the exact save answer enables binding', p.press('Bind journal'));
+  yes('the exact save answer enables binding', p.press('Bind Journal'));
 }
 {
   const p = menu();
   p.data.shared = [Object.assign(journal(), {owner: 17, from: 'Lin', access: 'share', whole: true})];
   p.feed();
-  yes('open a journal shared with you', p.press(/^Shared with me/));
+  yes('open a journal shared with you', p.press(/^Shared with Me/));
   const req = p.openDesk();
   p.receive(req, {books});
-  yes('sharing rights never confer binding rights', !p.press('Bind journal') && p.press('Copy'));
+  yes('sharing rights never confer binding rights', !p.press('Bind Journal') && p.press('Copy'));
 }
 {
   const p = menu();
@@ -133,13 +133,13 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.win.thornswoodNet.state = () => ({joined: true});
   p.win.thornswoodNet.say = () => false;
   yes('a socket that closes during a press never leaves the desk waiting',
-      p.press('Bind journal') && /connect/i.test(p.popupText()) && p.press('Refresh'));
+      p.press('Bind Journal') && /connect/i.test(p.popupText()) && p.press('Refresh'));
 }
 {
   const p = menu();
   p.win.thornswoodNet = null;
   yes('a missing connection never leaves an order in flight',
-    p.press('Writing desk') && /could not|couldn.t|not connected/i.test(p.popupText()) && p.press('Refresh') && !p.lines.length);
+    p.press('Writing Desk') && /could not|couldn.t|not connected/i.test(p.popupText()) && p.press('Refresh') && !p.lines.length);
 }
 {
   const p = menu();
@@ -148,15 +148,15 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.go('Empty');
   const req = p.openDesk();
   p.receive(req, {books});
-  yes('no journal pages disables Bind, not Copy', !p.press('Bind journal') && p.button('Copy') && !p.button('Copy').disabled);
+  yes('no journal pages disables Bind, not Copy', !p.press('Bind Journal') && p.button('Copy') && !p.button('Copy').disabled);
   p.press('Done');
   p.data.journals[1].pages.push({id: 'p9', title: 'Letter', text: 'Thank you.'});
   p.feed();
   p.receive(p.openDesk(), {books, token: ''});
-  yes('no token means no order', !p.press('Bind journal') && !p.press('Copy'));
+  yes('no token means no order', !p.press('Bind Journal') && !p.press('Copy'));
   p.press('Refresh');
   p.receive(p.lines.at(-1).split(' ')[2], {books});
-  yes('the chosen journal is bound even when not first in the list', p.press('Bind journal') && p.lines.at(-1).startsWith('/journal bind j2 '));
+  yes('the chosen journal is bound even when not first in the list', p.press('Bind Journal') && p.lines.at(-1).startsWith('/journal bind j2 '));
 }
 {
   const p = menu();
@@ -164,7 +164,7 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.receive(req, {books});
   yes('the opening focus never spends supplies', p.doc.activeElement === p.button('Done'));
   const done = p.button('Done');
-  const first = p.button('Bind journal');
+  const first = p.button('Bind Journal');
   p.page.fire(done, 'keydown', 'Tab');
   yes('Tab stays on the desk instead of reaching the journal behind it', p.doc.activeElement === first);
   p.page.fire(first, 'keydown', 'Tab', {shiftKey: true});
@@ -191,6 +191,6 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   const p = menu();
   delete p.data.writingDesk;
   p.feed();
-  yes('servers without desk support do not get a dead button', !p.button('Writing desk'));
+  yes('servers without desk support do not get a dead button', !p.button('Writing Desk'));
 }
 console.log('\n' + pass + ' passed, 0 failed');

@@ -34,16 +34,16 @@ function run() {
     return state;
   }
   p.type('New title', 'Snow <3');
-  const start = press('Writing desk', 2);
+  const start = press('Writing Desk', 2);
   yes('the desk opens after saving the latest page', start && start.paper === 2 && start.ink === 2 &&
       journals().journalSave.status === 'saved' && p.text() === 'Snow <3');
   if (!start || !start.result.ok) return;
-  const bound = press('Bind journal', 1);
+  const bound = press('Bind Journal', 1);
   yes('binding spends one of each supply on one book', bound && bound.paper === 1 && bound.ink === 1 && w.count(actor, book) === 1);
   if (!bound || !bound.result.ok) return;
   const copied = press('Copy', 1);
   yes('copying uses the last supplies and disables both actions', copied && copied.paper === 0 && copied.ink === 0 &&
-      w.count(actor, book) === 2 && !p.press('Copy') && !p.press('Bind journal'));
+      w.count(actor, book) === 2 && !p.press('Copy') && !p.press('Bind Journal'));
   p.press('Done'); p.type('Later', 'Sunshine');
   w.say(actor, p.save()); w.run(2200); p.feed();
   const row = w.prop(actor, 'inventory').entries.find(e => e.baseId === book);

@@ -49,13 +49,13 @@ names it.
 ## Making a book
 
 Stand by a writing desk, open one of your own journals in **J** and
-choose **Writing desk**. Try the desk at the Riften Fishery or one
+choose **Writing Desk**. Try the desk at the Riften Fishery or one
 of the [four desks at the College](station-placement.md#writing-desks-4-23-dec-2026-4672).
 Bring one Roll of Paper from a [Haberdasher](professions/tailor/haberdasher.md)
 and one Inkwell from a [Charburner](professions/woodworker/charburner.md)
 for each book, including the first.
 
-**Bind journal** puts a book in your pack under the journal's title.
+**Bind Journal** puts a book in your pack under the journal's title.
 Check every saved page first, including pages added by friends. The
 book keeps the titles, words and line breaks. Map pins, type styles
 and sharing permissions stay in the journal. If the words are too
