@@ -28,8 +28,9 @@
        not the one storage they claim of their own. Hulda claims one storage
        and is refused a second.
     C  A dungeon with no loot tier, a gate that stands in one, and the chests
-       in it and on its ground outdoors are claimed by nobody. A working mine
-       is claimed.
+       in it and on its ground outdoors are claimed by nobody. Nor are the
+       chests of the outdoor camps, whatever ground they stand on. A working
+       mine is claimed.
     D  Hulda claims the Frozen Hearth. The chests in it, in its cellar and on
        its porch are Hulda's with no claim: they open for Hulda and not for
        Brenuin, and nobody is offered them. A chest across the street, one on
@@ -192,6 +193,17 @@ yes('B5 but not two', !offers(w, BRILL, C.innTwo) && claimChest(w, BRILL, C.innT
   yes('C a chest on or in ' + row[0] + ' is offered to nobody and refused (' + claimChest(w, HULDA, row[1]) + ')',
       !offers(w, HULDA, row[1]) && /nobody's storage/.test(last(w, HULDA)));
 });
+// Out in the world on ground no dungeon stands on: the camps with tiers (#9587) and an end chest outside its rooms (#8628).
+const CAMPS = require('../data/dungeon-camps.json').camps, TIERS = require('../data/dungeon-tiers.json').places;
+// Each is stood on such ground here, since only some of them have it in the game.
+const outdoors = [].concat.apply([], CAMPS.map(c => Object.keys(c.chests).map(ref => [c.name, ref])))
+  .concat(TIERS.filter(p => p.endChest).map(p => [p.name, p.endChest.ref]));
+const taken = outdoors.filter(row => {
+  const id = w.ref(w.idOf(row[1]), { base: CHEST_BASE, cell: TAMRIEL, pos: [240000, 0, 0] });
+  return offers(w, HULDA, id) || !/nobody's storage/.test(claimChest(w, HULDA, id));
+}).map(row => row[0] + ' ' + row[1]);
+yes('C every chest of an outdoor camp, and an end chest outside its rooms, is offered to nobody and refused (' + outdoors.length + '; ' + taken.join(', ') + ')',
+    !DUNGEON[TAMRIEL + ' 58,0'] && outdoors.length > 20 && taken.length === 0);
 yes('C a working mine is claimed (' + claimDoor(w, NENYA, D.mine) + ')', holder(STEAMSCORCH) === 3000);
 
 // ------------------------------------------------- E, first half: Brenuin's chest --
@@ -289,16 +301,23 @@ yes('G5 the step ran once and does not run again', step > 0 && !!Q().claims()[DU
 // The build before ran the step while Dawnstar Sanctuary had no tier and its storage could be claimed.
 const SANCTUARY = '193ee:Skyrim.esm';
 const between = town('claim-rules-tiers', { claims: {}, storage: {
-  '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: SANCTUARY, label: 'Storage in Dawnstar Sanctuary' }) },
+  '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: SANCTUARY, label: 'Storage in Dawnstar Sanctuary' }),
+  // The end chest at Hamvir's Rest, claimed before it was a camp with tiers.
+  'ee601:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: TAMRIEL, label: 'Storage at Hamvir\'s Rest' }) },
   funds: {}, notices: {}, steps: { jailRule: T0, claimRules: T0 } });
 const sanctuaryChest = between.chestAt(SANCTUARY, [0, 0, 0], [{ baseId: between.idOf(CHEESE), count: 3 }]);
+const restChest = between.ref(between.idOf('ee601:Skyrim.esm'), { base: CHEST_BASE, cell: TAMRIEL, pos: [-18800, 21700, -6860],
+  inventory: { entries: [{ baseId: between.idOf(CHEESE), count: 6 }] } });
 const later = people(between);
 between.boot();
 between.arrive(later.BRENUIN);
+between.arrive(later.BRILL);
 between.run(30000);
 yes('G9 a chest claimed after that step, in a place that became a dungeon since, is given back',
     !Object.keys(between.box().__thornswoodProperty.storage()).length && !between.row(sanctuaryChest).inventory.entries.length &&
     between.count(later.BRENUIN, between.idOf(CHEESE)) === 3);
+yes('G10 and so is one claimed at a camp before the camp had tiers',
+    !between.row(restChest).inventory.entries.length && between.count(later.BRILL, between.idOf(CHEESE)) === 6);
 yes('G6 no handler threw (' + old.faults.concat(old.threw).slice(0, 3).join(' | ') + ')', old.faults.length === 0 && old.threw.length === 0);
 
 t.done(old);

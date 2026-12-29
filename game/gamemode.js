@@ -61128,10 +61128,13 @@ module.exports = {
     // A dungeon that is a world of its own, the Tribune (#10189) and Blackreach, is a dungeon place.
     return isDungeonPlace(cell) || isDungeonRoom(cell);
   }
-  /* This container stands in a dungeon, or on the ground of one outdoors. */
+  /* This container stands in a dungeon, on the ground of one outdoors, or is a dungeon's or a camp's own out in the world. */
   function inDungeon(id, cell) {
     if (isPublicDungeonSpace(cell)) { return true; }
-    try { return isDungeonGround(cell, mp.get(id, 'pos')); } catch (e) { return false; }
+    var loot = g.__thornswoodDungeonLoot;
+    try {
+      return isDungeonGround(cell, mp.get(id, 'pos')) || !!(loot && loot.roomOfChestOutdoors && loot.roomOfChestOutdoors(mp.getDescFromId(id)));
+    } catch (e) { return false; }
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -67261,13 +67264,22 @@ module.exports = {
       refills: '', state: state, event: ev };
   }
 
+  /*
+    The dungeon a chest out in the world is of, or '': an outdoor camp's
+    (#9587), or an end chest that stands outside its rooms and pays as one of
+    them (#8628). Whoever asks whether a chest is a dungeon's asks this too,
+    since the ground it stands on doesn't say.
+  */
+  function roomOfChestOutdoors(reference) {
+    var key = String(reference || '').toLowerCase(), camps = campsHere();
+    return camps && camps.roomOfChest(key) || (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, key) ? CHEST_ROOMS[key] : '');
+  }
+
   function chestFor(actorId, reference, baseName, cell) {
     var own = eventChest(reference, baseName, cell);
     if (own) return own.state ? own : null;
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var camps = campsHere(), camp = camps ? camps.roomOfChest(reference) : '';
-    if (camp) cell = camp;
+    cell = roomOfChestOutdoors(reference) || cell;
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
@@ -68254,6 +68266,7 @@ module.exports = {
     roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
     GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
+    roomOfChestOutdoors: roomOfChestOutdoors,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
