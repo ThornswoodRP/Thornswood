@@ -131,7 +131,8 @@ w.moveTo(CORVIN, AT_CAMP.cell, at(1));
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' bandage');
 h0 = hp(BRENNA);
 w.run(5000);
-yes('B3 beside her, his bandage stops the bleeding and comes out of his pack, and neither learns the other\'s name (' + answer + ', ' + last(BRENNA) + ', ' + h0 + ' -> ' + hp(BRENNA) + ')',
+// Brenna and Corvin have not met, so each reads the other as a stranger (#10881).
+yes('B3 beside her, his bandage stops the bleeding and comes out of his pack (' + answer + ', ' + last(BRENNA) + ', ' + h0 + ' -> ' + hp(BRENNA) + ')',
   answer === 'You bandage Stranger\'s cut. The bleeding stops.' && last(BRENNA) === 'Stranger bandages your cut. The bleeding stops.' &&
   hp(BRENNA) === h0 && w.count(CORVIN, w.idOf(BANDAGE)) === 1);
 
