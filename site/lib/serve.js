@@ -117,7 +117,7 @@ const { LINKED, post, sendInboxReply } = require('./discord');
 const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
   ROSTER_HELD_FRESH_MS, slotsFor } = require('./roster');
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
-const { searchLedger, takeLedger } = require('./ledger');
+const { searchLedger, takeLedger, LEDGER_KINDS } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
@@ -1345,7 +1345,7 @@ async function handle(req, res) {
     const days = o.days == null ? 90 : o.days;
     const kind = o.kind == null ? '' : o.kind;
     if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || ![1,7,30,90].includes(days) ||
-        !['','trade','sale','take','drop','put','takeback','staff'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
+        (kind!=='' && !LEDGER_KINDS.includes(kind)) || (o.q!=null && typeof o.q!=='string') ||
         (o.flagged!=null && typeof o.flagged!=='boolean')) return sendJson(res,400,{error:'Invalid ledger filters.'});
     for (const [key, at] of staffLedgerReads) if(now-at>=1000) staffLedgerReads.delete(key);
     const readKey = srv+':'+id;
