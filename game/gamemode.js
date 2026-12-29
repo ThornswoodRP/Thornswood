@@ -56592,7 +56592,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var lever = { type: 'form', desc: way.lever };
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', lever, [lever, false]);
       mp.callPapyrusFunction('method', 'Quest', 'SetStage', quest, [way.stage]);
-      dlog('the way past', way.falls, 'is open');
     });
   }
   /*
