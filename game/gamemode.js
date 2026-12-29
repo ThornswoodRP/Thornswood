@@ -39285,9 +39285,16 @@ log('gamemode loaded:',
     var roles=g.__thornswoodCommandRoles;
     return !!(roles&&typeof roles[tier]==='function'&&roles[tier](pid));
   }
+  // A saved choice on the Roles page is the field at its own tier, the same
+  // thing its default is (#11010): allowed opens the field where its tier
+  // asks, never the admin-only parts a caller asks of it above that, which
+  // still go by the role's tier. Not allowed closes every part of it.
   function roleAllows(role,key,tier) {
     if(role.council)return true;
-    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key))return doc.overrides[role.name][key];
+    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key)) {
+      if(!doc.overrides[role.name][key])return false;
+      if(tiers[tier]<=tiers[known[key][2]])return true;
+    }
     return tiers[role.tier]>=tiers[tier];
   }
   function allows(pid,key,tier) {

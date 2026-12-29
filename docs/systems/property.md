@@ -925,26 +925,22 @@ thornswood.log, and `for-bot\moderation.log` with `did` evict, rent,
 norent or rentpaid, `by`, `byName`, `who`, `whoName`, `why` (the building and its
 hold, and the rent set or paid), `building`, `buildingName`, `hold` and `at`.
 A press is refused when that log cannot be reached.
-`tests\test-2551-building-holds.js` drives it at all 850 buildings.
+`tests\test-2551-building-holds.js` checks every building in the table.
 
-Skyrim and the collection's mods put 17 more buildings on Tamriel's
-ground in no hold. Patrick, 17 Oct, decision 2 = B on #2551, gave them
-one, and `Thornswood-Last.esp` carries it (the policy's `placeHolds` in
-`game\data\last-plugin-policy.json`, built by
-`scripts\mods\Build-LastPlugin.py`): Castle Volkihar's location and
-Jakob's and Frederik's houses' are put in Haafingar, Nightingale Hall's
-and Dayspring Canyon's (Fort Dawnguard's valley) in the Rift, with Dead
-Drop Falls' put in the valley, Ironbind Barrow's in Winterhold and
-Darkfall Cave's in the Reach. Three rooms have no location at all and
-are given one: Oar's Rest's utility room takes Oar's Rest's, which the
-mod puts in Falkreath Hold, Mossy Glen Cave the valley's, and the Lost
-Hut the Reach's own. Each is a copy of the record that wins the load
-order with only its parent or its location changed, so the game, the
-server and this table all read the same hold. The roster's place name,
-the main menu's Last location and the launcher's "last seen in", reads
-the same parents and names the hold: "Volkihar Keep, Haafingar". Outdoors
-it names the ground by the square of the map (#10246): "Rorikstead,
-Whiterun Hold", and in the wild the hold alone.
+For buildings with no hold on the map, `Thornswood-Last.esp` supplies
+the missing links (Patrick, 17 Oct, decision 2 = B on #2551).
+`scripts\mods\Build-LastPlugin.py` reads the `placeHolds` entries in
+`game\data\last-plugin-policy.json`. Castle Volkihar belongs to Haafingar,
+Nightingale Hall and Dayspring Canyon (Fort Dawnguard's valley) to the
+Rift, Ironbind Barrow to Winterhold and Darkfall Cave to the Reach.
+Dead Drop Falls, Dead Drop Mine and Mossy Glen Cave take the valley's hold.
+
+The plugin copies the last record in the load order and changes only
+its parent or location. The game, the server and the table then agree
+on the hold. The roster, Last location in the main menu and "last seen
+in" in the launcher all show the same name, such as "Volkihar Keep,
+Haafingar". Outdoors the name comes from the map square (#10246),
+such as "Rorikstead, Whiterun Hold". In the wild you see the hold alone.
 
 Claiming, locking, unlocking and cutting a key are the lock key, with
 nothing typed (#1637). The server writes the door's word, Claim, Lock or

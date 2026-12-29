@@ -28,6 +28,11 @@ const { isDeepStrictEqual } = require('node:util');
 const { isFormId, formIdOf } = require('../../game/form-id');
 const commissions = require('../../game/merchant-commission-state');
 const roster = require('../../game/data/merchant-roster.json');
+// world.js exports every stored form, even those the engine stopped loading.
+// These are the exact reference/base pairs removed from the ea62bae9b roster
+// in de3effea3. They never count as current ledger entries or proof of release.
+const oldPairs = require('./merchant-copies-revision-7.json');
+const dropped = new Map(oldPairs);
 const live = require('../../records/mongodb.json').servers.find(s => s.name === 'live').database;
 
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -180,15 +185,16 @@ function inspect(dir, request) {
   const history = new Map(roster.history);
   const active = new Set(roster.merchants.map(m => m.reference));
   check(history.size === roster.history.length && history.size === Object.keys(ledger.entries).length);
+  check(dropped.size === oldPairs.length && oldPairs.every(([ref]) => !history.has(ref)));
   const group = () => ({ entries: 0, copies: 0, ledgerMatches: 0, copyMatches: 0 });
-  const counts = { active: group(), retired: group() };
-  const bucket = ref => active.has(ref) ? counts.active : counts.retired;
+  const counts = { active: group(), retired: group(), dropped: { copies: 0, copyMatches: 0 } };
+  const bucket = ref => dropped.has(ref) ? counts.dropped : active.has(ref) ? counts.active : counts.retired;
   // A request can include several characters. Positives from unrelated
   // customers or traders do not prove that a ledger row and its copy cleared.
   const matches = new Set(), paired = new Map(), ownersByActor = new Map();
   const entries = new Map(), copies = new Map();
   function record(ref, state, copy) {
-    const hit = names(state, ref, history.get(ref), ([actor, plugin, profile]) => {
+    const hit = names(state, ref, history.get(ref) ?? dropped.get(ref), ([actor, plugin, profile]) => {
       if (!request.match(plugin ? 0 : actor, profile)) return false;
       // Placed forms can be left over under a profile but cannot witness a
       // runtime character's deletion.
@@ -246,7 +252,8 @@ function inspect(dir, request) {
     const state = form.dynamicFields.thornswoodMerchant;
     if (state == null) continue;
     const ref = form.formDesc;
-    check(history.has(ref) && history.get(ref) === form.baseDesc && !copies.has(ref) &&
+    const expected = history.get(ref) ?? dropped.get(ref);
+    check(expected && expected === form.baseDesc && !copies.has(ref) &&
           form.recType === 1 && form.profileId === -1 && !form.isDeleted);
     bucket(ref).copies++;
     record(ref, state, true);
@@ -298,8 +305,15 @@ function advanced(before, after) {
     if (was.hit && (now.state.purse !== was.state.purse ||
                     !isDeepStrictEqual(now.state.stock, was.state.stock))) return false;
   }
+  // There is no live trader to rewrite a dropped copy. Neither a missing
+  // copy nor a changed one can be credited to the release.
+  if (before.counts.dropped.copies !== after.counts.dropped.copies) return false;
   for (const [ref, was] of before.copies) {
     const now = after.copies.get(ref);
+    if (dropped.has(ref)) {
+      if (!now || !isDeepStrictEqual(was.state, now.state)) return false;
+      continue;
+    }
     if (!now || (now.state.revision || 0) < (was.state.revision || 0)) return false;
     if (was.hit && !isDeepStrictEqual(now.state, after.entries.get(ref)?.state)) return false;
   }
@@ -316,7 +330,7 @@ function verify(dir) {
     check(before.time < after.time &&
           request.done.every(at => before.time <= at && at <= after.time));
     const matches = (snapshot, key) => snapshot.counts.active[key] + snapshot.counts.retired[key];
-    const remains = matches(after, 'ledgerMatches') || matches(after, 'copyMatches');
+    const remains = matches(after, 'ledgerMatches') || matches(after, 'copyMatches') || after.counts.dropped.copyMatches;
     const covered = removed(request, before, after) && advanced(before, after);
     return { code: remains ? 2 : covered ? 0 : 3, before: before.counts, after: after.counts };
   } catch {
