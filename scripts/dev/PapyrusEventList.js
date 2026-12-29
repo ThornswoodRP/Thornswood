@@ -370,18 +370,9 @@ function readServer(src) {
   src.read(sending.filter(function (f) { return /\.cpp$/.test(f); }));
   sending.forEach(function (file) {
     if (!/\.cpp$/.test(file)) { return; }
-    const body = stripComments(src.show(file));
-    const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
-    let m;
-    while ((m = re.exec(body)) !== null) {
-      const arg = firstArg(body, m.index + m[0].length);
-      const names = (arg || '').match(/"([A-Za-z]+)"/g) || [];
-      if (names.length) {
-        names.forEach(function (s) { sends.push(s.replace(/"/g, '')); });
-      } else if (!(path.basename(file) === 'PapyrusEventEvent.cpp' && arg === 'form')) {
-        unread.push(path.basename(file) + ' ' + arg);
-      }
-    }
+    const read = papyrusSends(stripComments(src.show(file)), path.basename(file));
+    read.names.forEach(function (n) { sends.push(n); });
+    read.unread.forEach(function (n) { unread.push(n); });
   });
   if (unread.length) {
     throw new Error('a SendPapyrusEvent call sends a name this cannot read: ' + unread.join('; '));
@@ -523,18 +514,16 @@ function readServer(src) {
   };
 }
 
-// The names a script class hands to RegisterFunction itself, as PapyrusActor.cpp
-// does for the CritStage properties (fork #450). The name is written out in the
-// call, or it is the variable of a for loop round the call that goes over a
-// list of names written out in the loop. Any other name stops the reader.
-function registeredDirectly(code, file) {
+// The for loops that go over a list of names written out in the loop: the
+// variable each gives its name to, the names, and where its body is.
+function writtenLoops(code, file) {
   const loops = [];
   const head = /\bfor\s*\(([^(){};:]*):\s*\{([^{}]*)\}\s*\)\s*\{/g;
   let m;
   while ((m = head.exec(code)) !== null) {
     const open = m.index + m[0].length - 1;
     const body = braceBody(code, open);
-    if (body === null) { throw new Error(file + ': a loop over script function names does not close'); }
+    if (body === null) { throw new Error(file + ': a loop over names does not close'); }
     // A list with anything in it but written out names is not a list of names.
     const items = m[2].trim().replace(/,$/, '').split(',').map(function (n) { return /^"([^"\\]+)"$/.exec(n.trim()); });
     if (items.indexOf(null) >= 0) { continue; }
@@ -543,8 +532,44 @@ function registeredDirectly(code, file) {
       from: open, to: open + body.length,
     });
   }
+  return loops;
+}
+// The names a variable has at one place in the code: those of the innermost
+// such loop round it that has the variable, or null.
+function namesOf(loops, variable, at) {
+  const from = loops.filter(function (l) { return l.variable === variable && at > l.from && at < l.to; }).pop();
+  return from ? from.names : null;
+}
+
+// The names one C++ file's SendPapyrusEvent calls send an event under, and
+// the calls whose name this cannot read. A name is written out in the call,
+// or it is the variable of a loop over written out names, as WorldState.cpp
+// sends OnInit and OnReset to what it puts back (fork #504). The one call
+// allowed neither is the hand-off to the scripts in PapyrusEventEvent.cpp,
+// which takes the form first and the name second.
+function papyrusSends(code, base) {
+  const names = [], unread = [], loops = writtenLoops(code, base);
+  const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const arg = firstArg(code, m.index + m[0].length);
+    const written = ((arg || '').match(/"([A-Za-z]+)"/g) || []).map(function (s) { return s.replace(/"/g, ''); });
+    const found = written.length ? written : namesOf(loops, arg, m.index);
+    if (found) { found.forEach(function (n) { names.push(n); }); }
+    else if (!(base === 'PapyrusEventEvent.cpp' && arg === 'form')) { unread.push(base + ' ' + arg); }
+  }
+  return { names: names, unread: unread };
+}
+
+// The names a script class hands to RegisterFunction itself, as PapyrusActor.cpp
+// does for the CritStage properties (fork #450). The name is written out in the
+// call, or it is the variable of a loop over written out names round the call.
+// Any other name stops the reader.
+function registeredDirectly(code, file) {
+  const loops = writtenLoops(code, file);
   const names = [];
   const call = /\bRegisterFunction\s*\(/g;
+  let m;
   while ((m = call.exec(code)) !== null) {
     const start = m.index + m[0].length;
     const script = firstArg(code, start);
@@ -552,10 +577,9 @@ function registeredDirectly(code, file) {
     const name = comma < 0 ? null : firstArg(code, comma + 1);
     const written = /^"([^"\\]+)"$/.exec(name || '');
     if (written) { names.push(written[1]); continue; }
-    // The innermost loop with that variable is the one the name comes from.
-    const from = loops.filter(function (l) { return l.variable === name && m.index > l.from && m.index < l.to; }).pop();
+    const from = namesOf(loops, name, m.index);
     if (!from) { throw new Error(file + ': a script function is registered under a name this cannot read'); }
-    from.names.forEach(function (n) { names.push(n); });
+    from.forEach(function (n) { names.push(n); });
   }
   return names;
 }
@@ -777,7 +801,7 @@ function main(argv) {
 module.exports = {
   RECORD: RECORD, FILES: FILES, pinOf: pinOf, forkDir: forkDir, hasCommit: hasCommit,
   readList: readList, readRecord: readRecord, differences: differences, archivesWriters: archivesWriters,
-  stripComments: stripComments, fingerprint: fingerprint, build: build,
+  stripComments: stripComments, papyrusSends: papyrusSends, fingerprint: fingerprint, build: build,
 };
 
 if (require.main === module) { process.exitCode = main(process.argv); }
