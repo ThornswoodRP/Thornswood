@@ -345,7 +345,7 @@ attempt('the board panel', function () {
                j.text === 'Until the bells.' && j.reward === 5;
       }));
   const back = s.say(BOB, '/dropjob 1');
-  yes('P3 Put it back on that row hands it back at this board', /You put it back on the board/.test(back) &&
+  yes('P3 Put it back on that row hands it back at this board', !back &&
       !s.notices().whiterun[0].taken);
   yes('P4 and the one in Riften goes back only at Riften\'s board',
       /Stand at the board you took it from/.test((w.move(BOB, TAMRIEL, FAR), s.say(BOB, '/dropjob 1'))) &&
