@@ -60,9 +60,9 @@
   records' n + offset, and the layout is named for it
   (Install-NexusRevision.ps1 -RecordSlug -RecordRevision).
 
-  WHAT THE LOG SHOWS. The steps, the change, and a STOP line from any script
-  that stopped. The scripts' own output is not printed, as Nexus-Run.ps1
-  keeps it out of the public log (#2841).
+  WHAT THE LOG SHOWS. The steps, the change and a revision refusal. A failed
+  layout reports its phase and, for an exception, the script line when known,
+  exception type and error number. The installer's output stays private.
 
   -RefreshTag repairs the selected mod identities when the published files
   already match the record. The draft must change only those tags and their
@@ -141,7 +141,22 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $log = Join-Path $Work ('step-' + $script:Step + '-' + $Name + '.txt')
     $b64 = [Convert]::ToBase64String($utf8.GetBytes(($Params | ConvertTo-Json -Depth 6 -Compress)))
     $path = (Join-Path $Here ($Name + '.ps1')).Replace("'", "''")
-    $cmd = "`$p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64')) | ConvertFrom-Json -AsHashtable; & '$path' @p; exit `$LASTEXITCODE"
+    $run = {
+        param($scriptPath, $arguments64)
+        $p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($arguments64)) | ConvertFrom-Json -AsHashtable
+        try { & $scriptPath @p; exit $LASTEXITCODE }
+        catch {
+            # Preserve the original error in the private log. The parent reads
+            # only the source line and the type, never the path or message.
+            $cause = $_.Exception.GetBaseException()
+            $line = if ($_.InvocationInfo.ScriptName -eq $scriptPath) { $_.InvocationInfo.ScriptLineNumber }
+                    elseif ($_.ScriptStackTrace -match ([regex]::Escape($scriptPath) + ': line (\d+)')) { [int]$Matches[1] }
+                    else { 0 }
+            [Console]::Error.WriteLine(('LayoutException {0} {1} 0x{2:X8}' -f $line, $cause.GetType().Name, $cause.HResult))
+            throw
+        }
+    }
+    $cmd = "& { $run } '$path' '$b64'"
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $shell
     foreach ($a in @('-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd)))) { $psi.ArgumentList.Add($a) }
@@ -155,7 +170,27 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $se = $proc.StandardError.ReadToEndAsync()
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
-    foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    if ($Name -eq 'Install-NexusRevision') {
+        if ($proc.ExitCode -ne 0) {
+            # These are Head captions from the installer. Die also prints the
+            # paths and messages it was given, so do not forward its STOP text.
+            $phase = 'Starting the layout'
+            $known = @('The archives', 'Installing, as Vortex would', 'Deploying, as Vortex would',
+                       'The scripts', 'The modlist', 'The scripts the modlist places')
+            foreach ($l in ($so.Result -split "`r?`n")) {
+                if ($known -ccontains $l) { $phase = $l }
+            }
+            $detail = ''
+            if ($se.Result -cmatch '(?m)^LayoutException ([0-9]+) ([A-Za-z0-9]+Exception) (0x[A-F0-9]{8})\r?$') {
+                if ($Matches[1] -ne '0') { $detail += ', line ' + $Matches[1] }
+                $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')'
+            }
+            Say ('  ' + $Name + ': STOP. ' + $phase + $detail) 'Red'
+        }
+    }
+    else {
+        foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    }
     return $proc.ExitCode
 }
 

@@ -530,6 +530,7 @@ try {
         [IO.File]::WriteAllText($install, 'Write-Host "STOP. PRIVATE-MARK"; exit 0', $utf8)
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{}
         Yes 'D8 a successful layout prints nothing from the child' ($rc -eq 0 -and $messages.Count -eq 0)
+        $messages.Clear()
         [IO.File]::WriteAllText((Join-Path $Here 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; exit 3', $utf8)
         $rc = Invoke-RecordStep 'New-NexusRevision' @{}
         Yes 'D9 an explicit revision refusal still reaches the operator' ($rc -eq 3 -and $messages.Count -eq 1 -and $messages[0] -match 'New-NexusRevision: STOP\. draft refused')

@@ -672,7 +672,8 @@ foreach ($e in $col.Entries) {
   # -Record places nothing, so each file is measured now and the mod's
   # unpacked copy goes before the next is unpacked.
   if ($Record) {
-    foreach ($s in $plan.Files.Values) { $script:Facts[$s.Full] = [pscustomobject]@{ Size = (Get-Item -LiteralPath $s.Full).Length; Sha256 = [Thornswood.Layout.NexusLayout]::Sha256Of($s.Full) } }
+    # 7-Zip preserves hidden attributes. Read every file the plan selected.
+    foreach ($s in $plan.Files.Values) { $script:Facts[$s.Full] = [pscustomobject]@{ Size = (Get-Item -LiteralPath $s.Full -Force).Length; Sha256 = [Thornswood.Layout.NexusLayout]::Sha256Of($s.Full) } }
     foreach ($s in $plan.Files.Values) { if ($s.Full -match '\.(esp|esm|esl)$') { $script:PluginHeads[$s.Full] = [pscustomobject]@{ Header = (Read-PluginRuleHeader $s.Full) } } }
     # -Modlist: each file by its xxHash64 and its path in the archive, and a
     # patched one's delta from the archive's copy, before the copy goes.
@@ -866,7 +867,7 @@ Say '  working out every file''s sha256' 'DarkGray'
 foreach ($x in $placed) {
   $f = $script:Facts[$x.Full]
   if ($f) { $x.Size = $f.Size; $x.Sha256 = $f.Sha256 }
-  else { $x.Size = (Get-Item -LiteralPath $x.Full).Length; $x.Sha256 = [Thornswood.Layout.NexusLayout]::Sha256Of($x.Full) }
+  else { $x.Size = (Get-Item -LiteralPath $x.Full -Force).Length; $x.Sha256 = [Thornswood.Layout.NexusLayout]::Sha256Of($x.Full) }
 }
 $bytesAll = ($placed | Measure-Object -Property Size -Sum).Sum
 Say ('  ' + ([double]$bytesAll / 1GB).ToString('N2') + ' GB in all')
@@ -1040,7 +1041,7 @@ if ($Record) {
     $mo2Count = 0
     foreach ($f in [IO.Directory]::EnumerateFiles($mo2Un, '*', [IO.SearchOption]::AllDirectories)) {
       $rel = [IO.Path]::GetRelativePath($mo2Un, $f).Replace([IO.Path]::DirectorySeparatorChar, '\')
-      $ml.FromArchive($mo2Xx, $rel, [Thornswood.XxHash64]::OfFile($f), (Get-Item -LiteralPath $f).Length, $rel)
+      $ml.FromArchive($mo2Xx, $rel, [Thornswood.XxHash64]::OfFile($f), (Get-Item -LiteralPath $f -Force).Length, $rel)
       $mo2Count++
     }
     Remove-Tree $mo2Un

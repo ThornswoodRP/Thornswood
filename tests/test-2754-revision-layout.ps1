@@ -670,6 +670,11 @@ Write-Col $colHidden (Collection @($alphaE, (Entry 'hidden' 'Hidden' @{})) @())
 $r = Run @('-CollectionArchive', $colHidden, '-Revision', '5', '-Cache', (P $T 'cache-hidden'), '-Record', $hiddenRec)
 $expectedHidden = (ShaText 'hidden sample') + "`t13`t900099`tData\textures\" + $member
 YesR 'the layout records the size, sha256 and source of a hidden archive member' ($r.Code -eq 0 -and [IO.File]::ReadAllLines((P $hiddenRec 'files.txt')) -contains $expectedHidden) $r
+if ($win) {
+    $r = Run @('-CollectionArchive', $colHidden, '-Revision', '5', '-Cache', (P $T 'cache-hidden'), '-Game', (P $T 'game-hidden'), '-WhatIf')
+    YesR 'a preview also hashes the hidden file without a saved record' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath (P $T 'game-hidden'))) $r
+}
+
 if (-not $win) {
     $colMu = P $T 'col-mu'
     Write-Col $colMu (Collection @($muE) @())
@@ -895,6 +900,7 @@ Yes 'xxHash64 names "abc" as Wabbajack does (mQl3rfUsvEQ=)' ([Thornswood.XxHash6
 $moSrc = P $T 'src\mo2'
 Put (P $moSrc 'ModOrganizer.exe') 'organizer'
 Put (P $moSrc 'plugins\installer_fomod.dll') 'fomod plugin'
+if ($win) { [IO.File]::SetAttributes((P $moSrc 'plugins\installer_fomod.dll'), [IO.FileAttributes]::Hidden) }
 $moName = 'Mod.Organizer-9.9.9.7z'
 New-Item -ItemType Directory -Force -Path (P $cache 'mo2') | Out-Null
 $moFile = P $cache ('mo2\' + $moName)
