@@ -53,6 +53,16 @@ async function run(options = {}) {
       }
       else if (request.method === 'Runtime.evaluate' && options.silent && request.params.expression === 'audio-expression') return;
       else if (request.method === 'Runtime.evaluate' && options.silent === 'page') return;
+      else if (request.method === 'Runtime.evaluate' && options.groups && options.groups.includes(request.params.expression)) {
+        const at = options.groups.indexOf(request.params.expression);
+        const elapsed = options.times[at];
+        if (elapsed === null) return;
+        // Deliver the reply before Node's timer callback, even when the
+        // deadline passed while it was busy processing the previous reply.
+        now += elapsed;
+        if (at === options.throws) answer({ id: request.id, result: { exceptionDetails: { text: 'layout failed' } } });
+        else answer({ id: request.id, result: { result: { value: 'measured ' + at } } });
+      }
       else if (request.method === 'Runtime.evaluate') answer({ id: request.id, result: { result: { value: 'rendered' } } });
       else answer({ id: request.id, result: {} });
     }
@@ -67,7 +77,12 @@ async function run(options = {}) {
   };
   vm.runInNewContext(source, sandbox, { filename: 'actual-chrome-audio.js' });
   let value, error;
-  try { value = await sandbox.module.exports.evaluate('owned-chrome', 'audio-expression', options.ms); }
+  const C = sandbox.module.exports;
+  try {
+    value = options.groups
+      ? await C.evaluateGroups('owned-chrome', options.groups, 180000, 225000)
+      : await C.evaluate('owned-chrome', 'audio-expression', options.ms);
+  }
   catch (e) { error = e; }
   return { value, error, trace, now };
 }
@@ -96,6 +111,29 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
     busy.trace.calls[2].params.url === page && busy.trace.calls[3].params.expression === 'audio-expression');
   const early = await run({ loadFirst: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a load that comes before the navigation\'s answer is not waited for again', early.value === 'rendered' && !early.error);
+  // #11080. Only a complete answer advances the clock. The diagnostic on
+  // another socket can succeed even when the layout promise never resolves.
+  const groups = ['first', 'second', 'third'];
+  const series = (times, throws) => run({ groups, times, throws, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
+  const sent = r => r.trace.calls.filter(c => c.method === 'Runtime.evaluate' && groups.includes(c.params.expression))
+    .map(c => c.params.expression).join();
+  const slow = await series([90000, 90000, 20000]);
+  yes('three completed groups can outlast a single call without opening another page or losing results',
+    !slow.error && slow.value.join() === 'measured 0,measured 1,measured 2' && sent(slow) === groups.join() &&
+    slow.trace.fetch.length === 1 && slow.trace.close === 1 && slow.trace.removed.length === 1);
+  const stuck = await series([10000, null, 2000]);
+  yes('a stalled second group still fails on its own deadline even when the page responds to diagnostics',
+    !!stuck.error && /Runtime\.evaluate.*2 of 3/.test(stuck.error.message) && /still runs script/.test(stuck.error.message) &&
+    stuck.now === 190050 && sent(stuck) === 'first,second' && stuck.trace.close === 1 && stuck.trace.removed.length === 1);
+  const total = await series([130000, 80000, null]);
+  yes('successive groups cannot extend the overall deadline',
+    !!total.error && /3 of 3/.test(total.error.message) && total.now === 225000 && total.trace.close === 1);
+  const late = await series([180010, 0, 0]);
+  yes('a late answer does not start the next group even if the timer has not fired',
+    !!late.error && sent(late) === 'first' && late.trace.removed.length === 1);
+  const threw = await series([1000, 1000, 1000], 1);
+  yes('a page exception aborts that share with the original cause and cleans up',
+    !!threw.error && /layout failed/.test(threw.error.message) && sent(threw) === 'first,second' && threw.trace.close === 1);
   // #9986: a question Chrome leaves unanswered is named, with whether the page
   // itself still runs script.
   for (const [silent, says] of [['expression', /still runs script \(rendered\)/], ['page', /ran no script for 5 s/]]) {
