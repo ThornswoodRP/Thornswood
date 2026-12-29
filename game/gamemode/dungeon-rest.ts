@@ -246,8 +246,9 @@
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;

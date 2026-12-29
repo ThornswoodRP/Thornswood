@@ -73,7 +73,7 @@ function lift(from, fnName) {
 }
 
 const walk = lift('  const CELL_TYPES = [', 'walkCellSlice');
-const fires = lift('  let fireBases = 0;', 'fireDistance');
+const fires = lift('  let fireWhy = \'\';', 'fireDistance');
 const reach = /const FIRE_REACH = (\d+);/.exec(src);
 const inside = /const FIRE_INSIDE = (\d+);/.exec(src);
 yes('the cell walk is in the plugin', walk !== null);
@@ -99,6 +99,7 @@ function standingClock() {
 function harness(clock, bases) {
   const logs = [];
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
+  const threw = [];
   const time = clock || standingClock();
   const sp = {
     Game: {
@@ -111,24 +112,23 @@ function harness(clock, bases) {
       }
     }
   };
-  const fn = new Function('sp', 'log', 'FIRE_BASES', 'FIRE_FILES',
+  const fn = new Function('sp', 'log', 'placeCannot', 'FIRE_BASES', 'FIRE_FILES',
     'FIRE_REACH', 'FIRE_INSIDE', 'performance', 'Date', 'clientTable', 'WADE_DEEP', walk + fires +
     '\nreturn {' +
     '  spots: fireSpotsHere,' +
     '  distance: fireDistance,' +
     '  flame: function () { return fireFlame; },' +
     '  loaded: typeof fireCellLoaded === "function" ? fireCellLoaded : function () { },' +
-    '  walked: function () { return fireWalked; },' +
-    '  hits: function () { return fireHits; },' +
-    '  threw: function () { return fireThrew; },' +
-    '  bases: function () { return fireBases; },' +
+    '  hits: function () { return fireHere ? fireHere.length : 0; },' +
+    '  bases: function () { return fireIds ? fireIds.length : 0; },' +
     '  precise: SLICE_PRECISE,' +
     '  sliceMs: FIRE_SLICE_MS' +
     '};');
-  const api = fn(sp, log,
+  const api = fn(sp, log, function (what) { threw.push(what); },
     bases || [['Skyrim.esm', FXFIRE01], ['Skyrim.esm', EMBERS_HEAVY]], ['Skyrim.esm'],
     Number(reach[1]), Number(inside[1]), time.performance, time.Date, function () { return []; }, 70);
   api.logs = logs;
+  api.threw = threw;
   api.clock = time;
   api.sp = sp;
   return api;
@@ -160,7 +160,7 @@ function cell(id, byType, calls, onRead) {
       if (byType[t] === 'throw') { throw new Error('no count for type ' + t); }
       return (byType[t] || []).length;
     },
-    getNthRef: function (i, t) { if (onRead) { onRead(); } return byType[t][i]; }
+    getNthRef: function (i, t) { calls.read = (calls.read || 0) + 1; if (onRead) { onRead(); } return byType[t][i]; }
   };
 }
 
@@ -197,11 +197,9 @@ if (walk !== null && fires !== null && reach && inside) {
     yes('S1 it keeps the two lit fires of ours and nothing else',
         spots.err === null && spots.value.length === 2 &&
         spots.value[0][0] === 100 && spots.value[1][0] === 1000);
-    yes('S1 the heartbeat counter says four things were looked at',
-        h.walked() === 4);
-    yes('S1 the log line says the same four',
-        h.logs.indexOf('fires: 2 of ours in this cell, out of 4 thing(s) looked at') >= 0);
-    yes('S1 the form type that threw is counted, not fatal', h.threw() === 1);
+    yes('S1 four things were looked at', calls.read === 4);
+    yes('S1 and nothing is logged for it', h.logs.length === 0);
+    yes('S1 the form type that threw is said, not fatal', h.threw.length === 1);
     yes('S1 both bases resolved', h.bases() === 2 && h.hits() === 2);
 
     // S2: the same cell again is the kept list, not a second walk.
@@ -221,9 +219,7 @@ if (walk !== null && fires !== null && reach && inside) {
         (next.err ? ' (it threw: ' + next.err + ')' : ''), next.err === null);
     yes('S3 and it was walked', calls2.n === 4);
     yes('S3 a fire past reach is no fire', next.value === -1);
-    yes('S3 the counter moved to the new cell', h.walked() === 1);
-    yes('S3 and the line says so',
-        h.logs.indexOf('fires: 1 of ours in this cell, out of 1 thing(s) looked at') >= 0);
+    yes('S3 its one thing was looked at', calls2.read === 1);
   }
 
   // S4: nowhere at all, which is the loading screen.
@@ -248,22 +244,20 @@ if (walk !== null && fires !== null && reach && inside) {
     const me = standingIn(hall);
 
     const first = tryIt(function () { return h.distance(100, 0, 0, me); });
-    yes('S5 the first slice stops once its time is spent: ' + h.walked() + ' of 5 read, ' +
-        h.sliceMs + ' fit', first.err === null && h.walked() === h.sliceMs);
-    yes('S5 and a walk not finished is no fire yet, with nothing logged about it',
-        first.value === -1 && h.logs.every(function (l) { return l.indexOf('in this cell') < 0; }));
+    yes('S5 the first slice stops once its time is spent: ' + calls.read + ' of 5 read, ' +
+        h.sliceMs + ' fit', first.err === null && calls.read === h.sliceMs);
+    yes('S5 and a walk not finished is no fire yet', first.value === -1);
 
-    const read = [h.walked()];
+    const read = [calls.read];
     let last = first;
     while (last.err === null && last.value === -1 && read.length < 20) {
       last = tryIt(function () { return h.distance(100, 0, 0, me); });
-      read.push(h.walked());
+      read.push(calls.read);
     }
     yes('S5 the next slices carry it on where it stopped, read so far after each: ' + read.join(', '),
         last.err === null && read.join(',') === '2,4,5');
     yes('S5 and it ends with every fire, each read once',
-        last.value === 0 && h.walked() === 5 && h.hits() === 5 &&
-        h.logs.indexOf('fires: 5 of ours in this cell, out of 5 thing(s) looked at') >= 0);
+        last.value === 0 && calls.read === 5 && h.hits() === 5);
   }
 
   // S6: ONE SLICE FOR BOTH. Resolving the bases comes out of the same slice
@@ -312,11 +306,8 @@ if (walk !== null && fires !== null && reach && inside) {
         later.err === null && later.value === -1 && calls.n === asked);
     const ev = tryIt(function () { return h.loaded({ cell: forge }); });
     yes('S7 the cell finishing loading does not throw', ev.err === null);
-    yes('S7 and says what the walk before it had seen',
-        h.logs.indexOf('fires: cell 16bdf finished loading after it was walked (0 of ours, out of 1 thing(s) looked at), so it is walked again') >= 0);
     const after = tryIt(function () { return h.distance(0, 0, 0, me); });
-    yes('S7 the walk after it finds the fire', after.err === null && after.value === 20 &&
-        h.logs.indexOf('fires: 1 of ours in this cell, out of 2 thing(s) looked at') >= 0);
+    yes('S7 the walk after it finds the fire', after.err === null && after.value === 20 && h.hits() === 1);
     const n2 = calls.n;
     h.clock.t += 3600 * 1000;
     tryIt(function () { return h.distance(0, 0, 0, me); });
@@ -374,12 +365,14 @@ if (walk !== null && fires !== null && reach && inside) {
     const me = standingIn(yard);
     const r = tryIt(function () { return h.distance(0, 0, 0, me); });
     yes('S10 nothing resolved is no fire, no throw', r.err === null && r.value === -1);
-    yes('S10 and says so once', h.logs.indexOf('fires: 0 of 2 bases resolved, across 1 plugin(s), so no fire warms or burns anybody this session') >= 0);
+    const none = function () { return h.logs.filter(function (l) { return l === 'fires: none of 2 bases resolved, across 1 plugins, so no fire warms or burns anybody this session'; }).length; };
+    yes('S10 and says so once', none() === 1);
     const once = asks;
     for (let k = 0; k < 3; k++) {
       h.clock.t += 3600 * 1000;
       h.distance(0, 0, 0, standingIn(cell(0x9a7e + k, { 24: [] }, calls)));
     }
+    yes('S10 still once after more cells', none() === 1);
     yes('S10 the bases are not asked for again in later cells', asks === once && once === 2);
     yes('S10 and no cell is walked for nothing', calls.n === 0);
   }

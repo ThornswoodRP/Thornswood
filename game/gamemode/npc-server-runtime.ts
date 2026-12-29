@@ -823,13 +823,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
-  // onto the floor. found keeps how far off it was, for the heights line.
+  // onto the floor.
   function setDown(a,s) {
     if(s.swims) return;
     const floor=npcSurface(a.node,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    a.found=a.pos[2]-floor;
     nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
     a.pos=pos;a.path=[];
   }
@@ -1049,21 +1048,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // live: the state just read from the engine, where a person must be connected.
   function lostTarget(a,t,room,live) {
-    if(t.isDead) return 'the target died';
-    if(t.isHuman && t.isDown) return 'the target is down';
-    if(t.isDisabled) return 'the target is disabled';
-    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
-    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
-    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
-    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
-    return '';
-  }
-  function fightEnded(a,why) {
-    const t=humans.get(a.target);
-    if(!t) return;
-    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
-    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
-      Math.round(distance(a.pos,t.pos))+' away, '+home);
+    return t.isDead || t.isHuman && t.isDown || t.isDisabled || live && t.isHuman && !t.isConnected ||
+      t.cellOrWorld!==a.cell || distance(a.pos,t.pos)>4096 || !room(a,t.pos);
   }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
@@ -1394,7 +1380,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,why='',facing=null;
+    let target=0,targetState=null,retaliation=false,engaged=false,facing=null;
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
@@ -1446,21 +1432,17 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
     const room=fighting ? withinCell : withinHome;
-    if(targetState) {
-      why=lostTarget(a,targetState,room);
-      if(why) {target=0;targetState=null;}
-    }
+    if(targetState && lostTarget(a,targetState,room)) {target=0;targetState=null;}
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
         if(validState(live) && live.isHuman) live.isDown=downOf(target);
-        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
-        if(why) {target=0;targetState=null;}
-        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
-          why='it is no longer hostile';target=0;targetState=null;
+        if(!validState(live) || lostTarget(a,live,room,true) ||
+          !retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
+          target=0;targetState=null;
         }
         else targetState=live;
-      } catch(e) {why='its state did not read';target=0;targetState=null;}
+      } catch(e) {target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -1537,15 +1519,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           } else a.path=ahead;
         }
       } else {
-        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
-          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
-          'no route found within '+PATH_LIMIT+' triangles';
         target=0;targetState=null;
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState && !owner) {
-      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
@@ -1624,30 +1602,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
     }
   }
-  // How far off the navmesh each walking NPC was found before it was set
-  // down on it (#6474), and how many stand off it now, which is none once
-  // each has had its first step. Said when it changes, with the largest.
-  let heightsLine='';
-  function heightsReport() {
-    let walking=0,off=0,above16=0,above32=0,above64=0,below16=0;const largest=[];
-    for(const a of actors.values()) {
-      if(!a.state || a.state.swims) continue;
-      walking++;
-      const floor=npcSurface(a.node,a.pos);
-      if(floor!==null && Math.abs(a.pos[2]-floor)>1) off++;
-      const found=a.found || 0;
-      if(found>16) above16++;
-      if(found>32) above32++;
-      if(found>64) above64++;
-      if(found<-16) below16++;
-      if(found) largest.push(a);
-    }
-    largest.sort((x,y)=>Math.abs(y.found)-Math.abs(x.found));
-    const line='NPC heights over their navmesh: '+walking+' walking, '+off+' off it now; set down from above 16 units '+above16+
-      ', above 32 '+above32+', above 64 '+above64+', below -16 '+below16+'; largest '+
-      largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
-    if(line!==heightsLine) {report(line);heightsLine=line;}
-  }
   function backgroundPass() {
     inBackground=true;
     try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
@@ -1676,7 +1630,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
         ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
       moved=0;background=0;attacks=0;shots=0;lastReport=now();
-      heightsReport();
     }
   }
   function nearTick() {

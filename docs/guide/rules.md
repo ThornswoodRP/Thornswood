@@ -182,6 +182,43 @@ written beside it, and it stops and says so instead of looping.
 Every pull request says, under What changed, what the cause was and how it
 was found. One that cannot say it is not merged.
 
+## Temporary tests and logs
+
+Patrick, 28 Dec 2026: "we need to start take the test and logging out as we
+dont need them, anymore". That day 38 tests and logs for solved problems were
+still running in the game, the launcher and on the servers (#10723).
+
+A test, a counter, a probe or a log line that is there to find a fault is put
+in a mark that names its issue, and comes out in the pull request that solves
+it:
+
+```
+// TEMPORARY #1234: what it looks for
+...
+// END TEMPORARY #1234
+```
+
+It works in any kind of comment. Two issues are `TEMPORARY #1234, #1235:`,
+and in the engine fork the number is this repository's,
+`TEMPORARY Thornswood #1234:`. A change to saved data that runs once is
+`ONE-TIME #1234:` and `END ONE-TIME #1234`; its issue stays open until Main has
+run it, and the change comes out then.
+
+`scripts/dev/Check-Temporary.js` holds this:
+
+- The check "Release note" refuses a pull request that finishes an issue
+  (`Closes #N`, `Test task for #N:`, `No test task for #N:`) while a TEMPORARY
+  mark still names it. Take the test out. When it is still needed, the issue is
+  not finished, and the body says `More to come on #N: <what is left>`.
+- It refuses a new log line outside a mark, unless the body has a line
+  `New log lines: <who reads them and why they stay>`. Lines that say a thing
+  failed, in a `catch`, are not asked about.
+- Every night it names each mark whose issue is closed.
+
+It cannot see a test nobody marked that writes no log line, so the person who
+adds one marks it. Nobody takes out a log that is not marked without asking
+Patrick first.
+
 ## Buttons, not chat commands
 
 Decided by Patrick on 4 Oct: "no more commands for things [people] do,

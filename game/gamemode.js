@@ -10115,92 +10115,6 @@ try { (function () {
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
         }).join('; ') || 'nothing ran'));
-    netLines(people, secs);
-  }
-
-  /*
-    WHAT EACH CONNECTION DID, one "net:" line a person a minute (#5053).
-
-    "The dev server lags, worst at the Whiterun market" was measured on 26 Nov
-    2026 from every source the box holds, and none of them showed it: the
-    server was 5 to 7% of one core with its loop p99 at 8 ms, and testers'
-    games drew the market as fast as anywhere outdoors. Nothing on the server
-    or in the games said what a connection did, so lag between the server and
-    one person could be neither shown nor ruled out. The engine's transport
-    knows (mp.getConnectionStats, fork PR #202), and this says it beside where
-    the person stood:
-
-      ping       the transport's last, average and lowest round trip
-      sent       bytes a second to this person over the minute, on the wire,
-                 resends included; resent, the part sent again
-      received   bytes a second from them
-      waiting    messages queued to send right now, and sent but not yet
-                 acknowledged; a queue that grows is the server sending
-                 faster than the link takes it
-      loss       the packets lost since they connected
-      and "held back by congestion control" when the transport is slowing
-      itself down for this link.
-      creates    the minute's CreateActor messages sent to them, and the
-                 plugin references left out because their own plugins already
-                 place them so (#6253): entering a city is a minute with many
-                 left out and few sent
-
-    READ IT AS the same person in the market and elsewhere: a ping, a queue
-    or a rate that rises only in the market is the server's traffic there,
-    and one that is high everywhere is the person's link. Reads only.
-  */
-  let netWas = {};
-  function netLines(people, secs) {
-    if (!people.length) { return; }
-    if (typeof mp.getConnectionStats !== 'function') {
-      netWas = {};
-      log('net: not measured; this engine has no getConnectionStats');
-      return;
-    }
-    const seen = {};
-    const kib = function (bytes) { return (bytes / secs / 1024).toFixed(1); };
-    for (let i = 0; i < people.length; i++) {
-      const actor = people[i];
-      let user = -1, s = null;
-      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
-      if (typeof user !== 'number' || user < 0) { continue; }
-      try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
-      if (!s || typeof s !== 'object') { continue; }
-      // The engine assigns a new runtime identity when a client takes this
-      // actor, even if the actor ID and transport user slot are both reused.
-      let runtime = '';
-      if (typeof mp.getActorRuntimeIdentity === 'function') {
-        try { runtime = mp.getActorRuntimeIdentity(actor) || ''; } catch (e) { runtime = ''; }
-      }
-      const key = user + ':' + actor;
-      const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
-      if (runtime) {
-        seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
-                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
-      }
-      let rates = runtime ? 'its first minute' : 'rate not measured';
-      if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
-        rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
-                kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
-                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
-      }
-      let cell, at = '?';
-      try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
-      try {
-        const pos = mp.get(actor, 'pos');
-        if (pos && pos.length >= 2) { at = Math.round(pos[0]) + ',' + Math.round(pos[1]); }
-      } catch (e) { at = '?'; }
-      log('net: ' + (actor >>> 0).toString(16) + ' in ' + cell + ' at ' + at + ': ping ' + s.lastPingMs +
-          'ms (average ' + s.averagePingMs + ', lowest ' + s.lowestPingMs + '), ' + rates + ', ' +
-          s.messagesWaiting + ' waiting to send, ' + s.messagesToResend + ' unacknowledged, loss ' +
-          (Number(s.packetLoss || 0) * 100).toFixed(1) + '%' +
-          (s.limitedByCongestion ? ', held back by congestion control' : ''));
-    }
-    for (const k in netWas) {
-      if (Object.prototype.hasOwnProperty.call(netWas, k) && !seen[k]) { delete netWas[k]; }
-    }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -10213,8 +10127,7 @@ try { (function () {
   EACH PERSON'S OWN PING, HANDED TO THEM (#9081).
 
   A tester who said "it lags" had no number to say with it: no ping was
-  shown anywhere in the game, and the server's "net:" line above was in a
-  log only staff read. The transport measures each connection's round trip
+  shown anywhere in the game. The transport measures each connection's round trip
   (the engine pings every connection every 5 s since fork PR #387; before
   it the reading was the one taken as they connected), so every 5 s each
   person on is handed theirs: last, the newest; average, the transport's
@@ -19304,7 +19217,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -19312,6 +19227,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -19334,6 +19250,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.
@@ -31517,51 +31434,6 @@ log('gamemode loaded:',
     return s;
   }
 
-  /*
-    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
-    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
-    "Make sure they get the 5 points too"). Until 23 Dec a class, a
-    profession, a half and each school placed points of their own, recorded
-    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
-    (they came on 20 Dec, #9354). So, once for each character:
-
-      - every point s.placed names comes out of the tree; what was bought on
-        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
-        filled to 5 that had a placed point drops to 4 and its perk with it,
-        which the card said;
-      - a character who never had the 5 creation points gets them to spend.
-        One who has had them keeps what they did with them, and nobody gets
-        them twice.
-
-    settled marks it done, with what it did, so it never runs again. The
-    character block calls it when somebody arrives and tells them what
-    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
-  */
-  function settleStartingPoints(state, creating) {
-    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
-    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
-    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
-    Object.keys(placed).forEach(function (k) {
-      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
-      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
-      if (!out) return;
-      took += out;
-      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
-      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
-    });
-    delete s.placed;
-    // Somebody still making their character is given the 5 by the hall.
-    if (!creating && !s.creationPointsGranted) {
-      s.creationPointsGranted = true;
-      s.creationGrant = TUNING.treeCreationPoints;
-      s.creationLeft = s.creationGrant;
-      gave = s.creationGrant;
-      s.points = (Number(s.points) || 0) + gave;
-    }
-    s.settled = { took: took, gave: gave };
-    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
-  }
-
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -32292,7 +32164,7 @@ log('gamemode loaded:',
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
@@ -32941,39 +32813,11 @@ log('gamemode loaded:',
     one place the forced weather is let go, and the next place it is forced
     again is a different climate, which is meant to look different.
   */
-  /*
-    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
-    tester saw the weather change "like 5 times in the span of a few
-    seconds" near Windstad Manor, and nothing could say why: the client's
-    log kept on the box began three minutes later, and the server wrote
-    nothing when it forced a new sky on somebody. Now each change says who,
-    the climate and sky it was and is, and where they stood, by the cell and
-    the point the climate was read from, so the next report of a jumping
-    sky is read off the log instead of guessed at.
-  */
-  function skyLine(actorId, was, key) {
-    var cell = '';
-    var pos = null;
-    try {
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { cell = ''; }
-    var at = (pos && typeof pos.length === 'number')
-      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
-    function said(k) {
-      var bar = k.indexOf('|');
-      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
-    }
-    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
-         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
-  }
-
   function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
     climate = String(climate || '');
     var key = climate + '|' + desc;
     if (pushed[actorId] === key) { return; }
-    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
     try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
@@ -32983,7 +32827,6 @@ log('gamemode loaded:',
       return;
     }
     pushed[actorId] = key;
-    skyLine(actorId, was, key);
   }
 
   /*
@@ -42652,28 +42495,6 @@ module.exports = {
   }
 
   /*
-    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
-    board fees that were rows in the drop boxes go to the coffers, where they
-    are put now.
-  */
-  function moveCourtGold() {
-    var moved = 0;
-    Object.keys(dropbox).forEach(function (hold) {
-      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
-      var d = dropboxOf(hold);
-      d.items = d.items.filter(function (it) {
-        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
-        var c = courtOf(hold), gold = Number(it.count) || 0;
-        c.total += gold;
-        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
-        moved += gold;
-        return false;
-      });
-    });
-    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
-  }
-
-  /*
     Trade ship cargo nobody collected (#511, Patrick 22 Oct 2026: B). After
     the staff list's days at the dock it comes off the ship into this hold's
     box under the recipient's name, put in by the ship rather than a person,
@@ -48703,6 +48524,7 @@ module.exports = {
     A jail somebody holds without being its Steward stays theirs until it
     lapses or is evicted, as a palace's claim did (#5969).
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function claimRulesOnce() {
     if (steps.claimRules) { return; }
     var ended = [];
@@ -48730,7 +48552,9 @@ module.exports = {
     ended.forEach(claimEnded);
     pushAll();
   }
+  // END ONE-TIME #10723
 
+  // ONE-TIME #10717: Main has not run it yet.
   /*
     THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
     with this, and gone from the next release (#10717). Until 24 December the
@@ -48751,6 +48575,7 @@ module.exports = {
     steps.shutCells = Date.now();
     if (!save(true)) { delete steps.shutCells; }
   }
+  // END ONE-TIME #10717
 
   /*
     The container this press or look is about, and whether it may be
@@ -50533,7 +50358,6 @@ module.exports = {
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
-  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {
@@ -51507,21 +51331,12 @@ module.exports = {
     if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
     return value;
   }
-  /* ONE SHOT, 22 Dec 2026, deleted in the next release: a hold's own fares had no ferry fare, so they get the one it paid. */
-  function addFerryFares(value) {
-    if (value && value.fares && value.holds) {
-      Object.keys(value.holds).forEach(function (k) {
-        if (Array.isArray(value.holds[k]) && value.holds[k].length===2) value.holds[k].push(value.fares.ferry);
-      });
-    }
-    return value;
-  }
   if (typeof require === 'function') try {
     var fs = require('fs'), path = require('path');
     var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
     rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
     if (fs.existsSync(rulesFile)) {
-      rideRules = cleanRules(addFerryFares(JSON.parse(fs.readFileSync(rulesFile,'utf8'))));
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
       if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
     }
   } catch (e) {
@@ -51680,7 +51495,7 @@ module.exports = {
   /*
     WHAT A PRESS FOUND IS SAID (#4581). Every press on a driver that people
     made from 15 to 27 November reached this server as /ride e with the
-    driver's own id (Read-RideLines, the chat logs), and not one opened the
+    driver's own id, and not one opened the
     panel, while the server said nothing about any of them. So each press
     says here which of the three ways it went, with what decided it: the
     base the server read for that id when it is no driver's, where both
@@ -52782,13 +52597,14 @@ module.exports = {
       l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
   }
   /*
-    ONE SHOT, 27 Dec 2026, deleted in the next release. The file from when a
+    27 Dec 2026, deleted once Main has run it. The file from when a
     chest filled again after some minutes: a chest that paid before the record
     said its room would never be found again as its place opens, so it goes,
     its minutes long past. A tier 1 run ended half an hour after it last paid,
     so one that old is over now, and nothing needs to know any more who took
     from a chest or which chests a run had.
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function dropOldClocks(doc, now) {
     var changed = false;
     Object.keys(doc.entries).forEach(function (key) {
@@ -52808,6 +52624,7 @@ module.exports = {
     });
     return changed;
   }
+  // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
@@ -56226,8 +56043,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
@@ -67388,9 +67206,6 @@ return module.exports;
       s = active.state;
     }
     s.v = 1;
-    // A class, a profession, a half or a school once placed points of its own
-    // and kept a record of them (placed). Nothing places points now (Patrick,
-    // 17 and 23 Dec 2026); settleEveryone below takes them back once.
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -69180,73 +68995,6 @@ return module.exports;
     }
     return writeState(actorId, stateOf(actorId));
   }
-
-  /*
-    THE STARTING POINTS SETTLED, ONCE, AT SERVER START (Patrick, page answer
-    B on q-placed-points-main, 23 Dec 2026). P.settleStartingPoints says what
-    is taken back and given. The world has every saved character in memory
-    before the gamemode runs (PartOne::AttachSaveStorage reads them all), so
-    every one is settled here, the offline ones too: the profiles in this
-    server's character register and in the site's allowed list, each looked
-    up. Each changed character gets a notice in its Inbox, waiting for them.
-    A character is marked settled, so a restart or a reload does nothing
-    twice. ONE RELEASE ONLY: the release after Main has run it takes this and
-    P.settleStartingPoints out.
-  */
-  function settledNotice(r) {
-    var points = Number(r.state.points) || 0, words = [];
-    if (r.took) {
-      words.push('Everybody now starts with the same 5 skill points to place, so the ' + r.took +
-        (r.took === 1 ? ' point' : ' points') + ' your profession, half or class placed in your skill tree ' + (r.took === 1 ? 'was' : 'were') + ' taken back.');
-    }
-    if (r.gave) words.push((r.took ? 'You have been given the 5 starting points too.' : 'Everybody now starts with 5 skill points to place, and you have been given yours.'));
-    if (r.unfilled.length) {
-      words.push((r.unfilled.length === 1 ? r.unfilled[0] + ' is' : r.unfilled.join(' and ') + ' are') + ' at 4 now, so ' + (r.unfilled.length === 1 ? 'its perk waits' : 'their perks wait') + ' until you fill ' + (r.unfilled.length === 1 ? 'it' : 'them') + ' again.');
-    }
-    if (points > 0) words.push('You have ' + points + (points === 1 ? ' skill point' : ' skill points') + ' to spend on the Skill tree: Esc, then You, then Skill tree.');
-    return { id: 'starting-points', at: Date.now(), title: 'Your skill points', text: words.join(' ') };
-  }
-  function settleEveryone() {
-    if (typeof mp.getActorsByProfileId !== 'function' || !P.settleStartingPoints) return;
-    var fs = null, path = null;
-    try { fs = require('fs'); path = require('path'); } catch (e) { return; }
-    var priv = 'private';
-    try { var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); if (cfg && cfg.privDir) priv = String(cfg.privDir); }
-    catch (e) { clog('starting points: server-settings.json unread, so the private folder is', priv + ':', e && e.message); }
-    var pids = {};
-    try {
-      var book = JSON.parse(fs.readFileSync(path.join(priv, 'characters.json'), 'utf8').replace(/^\uFEFF/, ''));
-      Object.keys((book && book.who) || {}).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no character register to read:', e && e.message); }
-    try {
-      var allowed = JSON.parse(fs.readFileSync(path.join(priv, 'allowed.json'), 'utf8').replace(/^\uFEFF/, ''));
-      ((allowed && allowed.profiles) || []).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no allowed list to read:', e && e.message); }
-    var settled = 0, told = 0;
-    Object.keys(pids).forEach(function (pid) {
-      var actors = [];
-      try { actors = mp.getActorsByProfileId(Number(pid)) || []; } catch (e) { clog('starting points: the characters of', pid, 'could not be listed:', e); actors = []; }
-      actors.forEach(function (actorId) {
-        var s = readState(actorId);
-        if (!s) return;
-        var chargen = null;
-        try { chargen = mp.get(actorId, 'thornswoodChargen'); } catch (e) { clog('starting points: no creation record for', actorId.toString(16) + ':', e); chargen = null; }
-        var creating = !(chargen && chargen.stage === 'done');
-        var r = P.settleStartingPoints(s, creating);
-        if (!r.ran) return;
-        // Somebody still making their character sees the tree as it is now.
-        if (!creating && (r.took || r.gave)) {
-          r.state.notices = (Array.isArray(r.state.notices) ? r.state.notices : []).filter(function (n) { return n && n.id !== 'starting-points'; });
-          r.state.notices.push(settledNotice(r));
-          told++;
-        }
-        try { mp.set(actorId, CHAR_PROPERTY, r.state); settled++; }
-        catch (e) { clog('starting points: could not settle', actorId.toString(16) + ':', e); }
-      });
-    });
-    clog('starting points: settled ' + settled + ' character(s), ' + told + ' told in their Inbox');
-  }
-  settleEveryone();
 
   /*
     A notice in a character's Inbox, in the world or not, waiting until they
@@ -89243,24 +88991,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
-    /*
-      WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
-      on main with Rest still at 24 and nothing on the server could say why:
-      how long they were away, what they logged out on, and the meters before
-      and after were never written down. The logging out table (exhaustion.md)
-      gives 24 back as 24 for anybody who logged out on their feet or a seat,
-      and Rest 100 for a night in a bed that gives one. This line tells the two
-      apart.
-    */
-    if (arriving) {
-      var after = projected.needs;
-      nlog(actorId.toString(16), 'back after', Math.round(Math.max(0, now - n.at) / 60000) + 'm,',
-           'logged out on', (n.resting || 'their feet') + ':',
-           'rest', Math.round(n.rest), '->', Math.round(after.rest) + ',',
-           'hunger', Math.round(n.food), '->', Math.round(after.food) + ',',
-           'thirst', Math.round(n.drink), '->', Math.round(after.drink),
-           projected.slept ? '(a night slept)' : '(no night given)');
-    }
     if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
@@ -111336,13 +111066,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
-  // onto the floor. found keeps how far off it was, for the heights line.
+  // onto the floor.
   function setDown(a,s) {
     if(s.swims) return;
     const floor=npcSurface(a.node,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    a.found=a.pos[2]-floor;
     nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
     a.pos=pos;a.path=[];
   }
@@ -111562,21 +111291,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   // live: the state just read from the engine, where a person must be connected.
   function lostTarget(a,t,room,live) {
-    if(t.isDead) return 'the target died';
-    if(t.isHuman && t.isDown) return 'the target is down';
-    if(t.isDisabled) return 'the target is disabled';
-    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
-    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
-    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
-    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
-    return '';
-  }
-  function fightEnded(a,why) {
-    const t=humans.get(a.target);
-    if(!t) return;
-    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
-    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
-      Math.round(distance(a.pos,t.pos))+' away, '+home);
+    return t.isDead || t.isHuman && t.isDown || t.isDisabled || live && t.isHuman && !t.isConnected ||
+      t.cellOrWorld!==a.cell || distance(a.pos,t.pos)>4096 || !room(a,t.pos);
   }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
@@ -111907,7 +111623,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,why='',facing=null;
+    let target=0,targetState=null,retaliation=false,engaged=false,facing=null;
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
@@ -111959,21 +111675,17 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
     const room=fighting ? withinCell : withinHome;
-    if(targetState) {
-      why=lostTarget(a,targetState,room);
-      if(why) {target=0;targetState=null;}
-    }
+    if(targetState && lostTarget(a,targetState,room)) {target=0;targetState=null;}
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
         if(validState(live) && live.isHuman) live.isDown=downOf(target);
-        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
-        if(why) {target=0;targetState=null;}
-        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
-          why='it is no longer hostile';target=0;targetState=null;
+        if(!validState(live) || lostTarget(a,live,room,true) ||
+          !retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
+          target=0;targetState=null;
         }
         else targetState=live;
-      } catch(e) {why='its state did not read';target=0;targetState=null;}
+      } catch(e) {target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -112050,15 +111762,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           } else a.path=ahead;
         }
       } else {
-        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
-          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
-          'no route found within '+PATH_LIMIT+' triangles';
         target=0;targetState=null;
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState && !owner) {
-      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
@@ -112137,30 +111845,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
     }
   }
-  // How far off the navmesh each walking NPC was found before it was set
-  // down on it (#6474), and how many stand off it now, which is none once
-  // each has had its first step. Said when it changes, with the largest.
-  let heightsLine='';
-  function heightsReport() {
-    let walking=0,off=0,above16=0,above32=0,above64=0,below16=0;const largest=[];
-    for(const a of actors.values()) {
-      if(!a.state || a.state.swims) continue;
-      walking++;
-      const floor=npcSurface(a.node,a.pos);
-      if(floor!==null && Math.abs(a.pos[2]-floor)>1) off++;
-      const found=a.found || 0;
-      if(found>16) above16++;
-      if(found>32) above32++;
-      if(found>64) above64++;
-      if(found<-16) below16++;
-      if(found) largest.push(a);
-    }
-    largest.sort((x,y)=>Math.abs(y.found)-Math.abs(x.found));
-    const line='NPC heights over their navmesh: '+walking+' walking, '+off+' off it now; set down from above 16 units '+above16+
-      ', above 32 '+above32+', above 64 '+above64+', below -16 '+below16+'; largest '+
-      largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
-    if(line!==heightsLine) {report(line);heightsLine=line;}
-  }
   function backgroundPass() {
     inBackground=true;
     try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
@@ -112189,7 +111873,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
         ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
       moved=0;background=0;attacks=0;shots=0;lastReport=now();
-      heightsReport();
     }
   }
   function nearTick() {
@@ -118120,31 +117803,12 @@ function questItemBlocked(baseId) {
     return !!row && validId(row.id) && validPid(row.pid) && str(row.title, 70) && whole(row.gold, 0, MOST_GOLD * MOST_PLACES) && validItem(row.item) &&
       (row.gold > 0 || row.item !== null) && ['reward', 'back'].includes(row.kind);
   }
-  /*
-    ONE TIME, FOR THE RELEASE AFTER 21 DEC 2026: the first register held one
-    item for each person and no gold. Deleted in the release after that one.
-    A reward it had promised and not finished keeps the event's id, which is
-    the id the character's own receipt carries when it did land.
-  */
-  function fromFirst(data) {
-    var next = { version: 2, events: [], payments: [] };
-    data.events.forEach(function (e) {
-      next.events.push({ id: e.id, owner: e.owner, host: e.host, group: e.group, only: e.only, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
-        revision: e.revision, state: e.state === 'closed' ? 'done' : e.state, staff: false, gold: 0, places: MOST_PLACES, item: null, spot: null,
-        members: e.members.map(function (m) { return { pid: m.pid, name: m.name, came: !!m.reward, place: 0 }; }) });
-      e.members.forEach(function (m) {
-        if (m.reward && m.reward.state === 'pending') next.payments.push({ id: e.id, pid: m.pid, title: e.title, gold: 0, item: { desc: m.reward.desc, name: m.reward.name, count: m.reward.count }, kind: 'reward' });
-      });
-    });
-    return next;
-  }
   function load() {
     try {
-      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')), first = !!data && data.version === 1 && Array.isArray(data.events);
-      if (first) data = fromFirst(data);
+      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
       if (!data || data.version !== 2 || !Array.isArray(data.events) || !data.events.every(validEvent) || !Array.isArray(data.payments) || !data.payments.every(validPayment) ||
           new Set(data.events.map(function (e) { return e.id; })).size !== data.events.length) throw Error('Invalid event register');
-      if (first) save(data); else store = data;
+      store = data;
     } catch (e) { if (e.code !== 'ENOENT') { error = 'The event register cannot be read.'; log('events: ' + e); } }
   }
   function save(next) {
@@ -124029,9 +123693,12 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The steps of this release alone: they go, with their functions, in the next one.
+    // ONE-TIME #10723: goes with claimRulesOnce, once Main has run it.
     property.claimRulesOnce();
+    // END ONE-TIME #10723
+    // ONE-TIME #10717: goes with shutCellsOnce, once Main has run it.
     property.shutCellsOnce();
+    // END ONE-TIME #10717
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====
