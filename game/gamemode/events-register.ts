@@ -369,6 +369,24 @@
     next.payments=next.payments.filter(function(p){if(!who.profile(p.pid))return true;counts.payments++;return false;});
     return {saved:JSON.stringify(next)===JSON.stringify(store)||save(next),counts:counts};
   });
+  /* A staff rename (#10894): an event they host and a place they took carry their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var p = Number(pid) || 0, n = String(name || ''), counts = { events: 0, signups: 0 };
+    if (error) return { saved: false, counts: counts };
+    if (!(p > 0) || !n) return { saved: true, counts: counts };
+    var next = copy(store);
+    next.events.forEach(function (e) {
+      var had = counts.events + counts.signups;
+      if (e.owner === p && !e.staff && e.host !== n.slice(0, 120)) { e.host = n.slice(0, 120); counts.events++; }
+      e.members.forEach(function (m) { if (m.pid === p && m.name !== n.slice(0, 120)) { m.name = n.slice(0, 120); counts.signups++; } });
+      if (counts.events + counts.signups !== had) e.revision++;
+    });
+    if (!counts.events && !counts.signups) return { saved: true, counts: counts };
+    var saved = save(next);
+    if (saved) refresh();
+    return { saved: saved, counts: counts };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).events = renamed;
   // Somebody comes on at any moment, and a pack is saved some seconds after it changes.
   var timer=setInterval(function(){try{announce();settle();}catch(e){log('events: could not settle: '+e);}},5000);
   g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,settle:settle,reminders:reminders,owed:owed,shutdown:function(){clearInterval(timer);transfers.shutdown();}};
