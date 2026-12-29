@@ -199,6 +199,49 @@ public sealed partial class AgentTests
     }
 
     [Fact]
+    public async Task SettingsEditedDuringTheCountdownCancelBothNoticesBeforeTheStop()
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (files, build) = Build(ForkA);
+        Install(s, files, build);
+        SettingsRelease(gh, DevRecord);
+        var request = Path.Combine(server.DataDir(), "restart.json");
+        var edit = JsonNode.Parse(s.Read(ServerOrder.Settings))!;
+        edit["dataDir"] = "other-data";
+        edit["password"] = "SECRET-CHANGED";
+        var edited = edit.ToJsonString();
+        string? id = null;
+        server.Wait = (_, _) =>
+        {
+            var notice = Notice(cfg, "dev");
+            Assert.Equal(RestartNotice.Coming, (string?)notice["state"]);
+            id = (string?)notice["id"];
+            Assert.Equal("notice", (string?)JsonNode.Parse(File.ReadAllText(request))!["mode"]);
+            File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), edited);
+            return Task.CompletedTask;
+        };
+
+        var result = await a.ApplyRelease("dev", "build-1", Commit, "settings", said.Add, (_, _) => { }, default);
+        Assert.Equal("failure", result.State);
+        Assert.Equal(DevSettings.Changed, result.Summary);
+        Assert.NotNull(id);
+        var final = Notice(cfg, "dev");
+        Assert.Equal(id, (string?)final["id"]);
+        Assert.Equal(RestartNotice.Off, (string?)final["state"]);
+        Assert.True(JsonNode.Parse(File.ReadAllText(request))!["cancel"]!.GetValue<bool>());
+        Assert.False(File.Exists(Path.Combine(s.Root, "other-data", "restart.json")));
+        Assert.Equal(edited, s.Read(ServerOrder.Settings));
+        Assert.DoesNotContain("SECRET-CHANGED", string.Join("\n", said));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        var control = (FakeControl)server.Control;
+        Assert.Empty(control.SavedStops);
+        Assert.Equal((0, 0), (control.Stops, control.Starts));
+        Assert.True(s.Running);
+        Assert.Null(SwapNote.Read(s.Root));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".agent-stage-*"));
+    }
+
+    [Fact]
     public async Task AFailedRestartRestoresDevSettingsAlongWithTheGamemode()
     {
         var (a, gh, s, server, _) = Make();
