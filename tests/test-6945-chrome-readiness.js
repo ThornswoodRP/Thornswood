@@ -81,7 +81,10 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
   }
   const busy = await run({ busy: true, windows: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a busy profile readiness file is never consulted', busy.value === 'rendered' && busy.trace.reads === 0 && busy.trace.exists === 0);
-  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'--no-startup-window'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--disable-updater-scheduler','--user-data-dir=' + busy.trace.dir,'--no-startup-window'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  // #5438: 19 s after it starts, Chrome wakes its own updater, which outlives
+  // it and is no part of the owned profile.
+  yes('Chrome is started with its updater left asleep', busy.trace.args.includes('--disable-updater-scheduler'));
   // Alert 334: the page is a file in the owned folder, opened before the
   // expression runs, so a harness's page reads its own files and nothing
   // read from disk is sent over the socket.
