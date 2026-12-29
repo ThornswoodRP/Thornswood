@@ -67424,8 +67424,8 @@ module.exports = {
     }
     if (!prior || prior.kind !== 'body') return null;
     var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
+    // A second search of an emptied body is silence, and so is a body others won.
+    if (isEmpty(left) || othersWon(actorId, refrId)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var look = bodyLook(actorId, refrId, reference, prior);
@@ -67436,14 +67436,20 @@ module.exports = {
     return '';
   }
 
+  /* The room a body pays as: its outdoor camp's, else the one the person at it is in. */
+  function bodyRoom(actorId, refrId) {
+    try { return campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
+  }
+  /* The dead of a cleared dungeon are for those who cleared it (dungeon-rest.ts, pays). */
+  function othersWon(actorId, refrId) {
+    var cell = bodyRoom(actorId, refrId), director = g.__thornswoodDungeons, resting = g.__thornswoodDungeonRest;
+    if (director && director.entryState && director.entryState(cell)) return false;
+    return !!(resting && resting.pays) && !resting.pays(cell, actorId);
+  }
   /* What a take from this body is held to, or null when the place has no runs left for them. */
   function bodyLook(actorId, refrId, reference, prior) {
-    var bodyCell = '';
-    try { bodyCell = campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var bodyCell = bodyRoom(actorId, refrId);
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
-    // The dead of a cleared dungeon are for those who cleared it.
-    var resting = g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.pays && !resting.pays(bodyCell, actorId)) return null;
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
     var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, managed && managed.runId) : null;
@@ -67495,6 +67501,7 @@ module.exports = {
       } catch (e) { return; } // a body the world no longer has
       if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
       if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      if (othersWon(casterId, refrId)) return;
       var look = bodyLook(casterId, refrId, reference, prior);
       if (!look) { spent = true; return; }
       var done = takeOut(casterId, look, 'all', '');
@@ -68174,10 +68181,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     rooms is every room of it. Of several ways in, one in Skyrim or on
     Solstheim comes first, then one in another open world, then one in the
     building before it, and in each of those a door that asks for a tier.
-    null when no door of it can be stood at.
+    null when no door of it can be stood at. An outdoor camp has no door: its
+    spot is on the way to it, just before the panel opens.
   */
   function frontOf(rooms) {
-    var look = g.__thornswoodLookups, p = prop(), best = null;
+    var look = g.__thornswoodLookups, p = prop(), best = null, camp = camps() && camps().frontOf(rooms);
+    if (camp) return camp;
     if (!look || !look.doorAt) return null;
     Object.keys(rooms).sort().forEach(function (room) {
       doorsIntoCell(room).forEach(function (door) {
@@ -68855,7 +68864,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
+    pressed: pressed, show: show, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };

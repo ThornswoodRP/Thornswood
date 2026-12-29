@@ -346,7 +346,7 @@ const lost = [];
 DOC.camps.forEach(function (c) {
   const key = endOf(c).toLowerCase();
   if (!R().isActive(key)) { R().staffTurn(key, true); }
-  const spot = C().frontOf(R().placeFor(key).rooms);
+  const spot = w.box().__thornswoodDungeonEntry.frontOf(R().placeFor(key).rooms);
   // The way staff.ts moves somebody: cell or world, spot and turn.
   w.moveTo(ADA, spot.desc, spot.pos);
   w.run(2500);
@@ -360,6 +360,37 @@ DOC.camps.forEach(function (c) {
 });
 yes('K7 staff are put before each camp with no panel up, and twenty metres toward it the panel comes (' + lost.join('; ') + ')', lost.length === 0);
 yes('K8 a place that is no camp has no such spot', C().frontOf({ '1529d:skyrim.esm': true }) === null && C().frontOf(null) === null);
+ask('/staffworld dungeons view');
+yes('K8b and the page offers Teleport for each camp', DOC.camps.every(function (c) { return rowOf(c).go === true; }));
+
+// Staff open, close and shut down every dungeon there is: the camps with them.
+const standing = function () { return DOC.camps.filter(function (c) { return on(c).length > 0; }).length; };
+// Whoever left one uncleared left it over five minutes ago, so its own rule has closed it.
+w.run(6 * MIN);
+const opened = function () { return DOC.camps.filter(function (c) { return rowOf(c).active; }).length; };
+ask('/staffworld dungeons openall ' + wire(''));
+w.run(2 * MIN);
+ask('/staffworld dungeons view');
+yes('K9 Open All opens every camp, each with its first tier there (' + answer.said + ' ' + [opened(), standing()] + ')', opened() === 16 && standing() === 16);
+ask('/staffworld dungeons closeall ' + wire(''));
+w.run(2 * MIN);
+ask('/staffworld dungeons view');
+yes('K10 Close All closes and empties them (' + [opened(), standing()] + ')', opened() === 0 && standing() === 0);
+ask('/staffworld dungeons shut ' + wire(gorge));
+yes('K11 a camp is shut down (' + answer.said + ')', answer.ok && rowOf(GORGE).shut === true);
+w.run(6 * 60 * MIN);
+yes('K12 and stays empty whoever is at it, over its turn', on(GORGE).length === 0 && !R().isActive(gorge));
+go(ANN, west(GORGE, 100 * 70));
+yes('K13 with no panel', !panel(ANN).open);
+yes('K14 the server restarts', w.restart().loaded);
+ALL.concat(ADA).forEach(w.arrive);
+w.run(MIN);
+yes('K15 and it is shut down still', on(GORGE).length === 0 && !R().isActive(gorge) && R().isShut(gorge));
+ask('/staffworld dungeons open ' + wire(gorge));
+yes('K16 until staff open it (' + answer.said + ')', answer.ok && same(on(GORGE), wants(GORGE, 1)));
+ask('/staffworld dungeons shutall ' + wire(''));
+w.run(2 * MIN);
+yes('K17 Shut Down All empties every camp', standing() === 0);
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

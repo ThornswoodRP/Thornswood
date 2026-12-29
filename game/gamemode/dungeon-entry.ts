@@ -258,10 +258,12 @@
     rooms is every room of it. Of several ways in, one in Skyrim or on
     Solstheim comes first, then one in another open world, then one in the
     building before it, and in each of those a door that asks for a tier.
-    null when no door of it can be stood at.
+    null when no door of it can be stood at. An outdoor camp has no door: its
+    spot is on the way to it, just before the panel opens.
   */
   function frontOf(rooms) {
-    var look = g.__thornswoodLookups, p = prop(), best = null;
+    var look = g.__thornswoodLookups, p = prop(), best = null, camp = camps() && camps().frontOf(rooms);
+    if (camp) return camp;
     if (!look || !look.doorAt) return null;
     Object.keys(rooms).sort().forEach(function (room) {
       doorsIntoCell(room).forEach(function (door) {
@@ -939,7 +941,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
+    pressed: pressed, show: show, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };

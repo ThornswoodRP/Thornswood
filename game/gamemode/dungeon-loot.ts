@@ -2357,8 +2357,8 @@
     }
     if (!prior || prior.kind !== 'body') return null;
     var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
+    // A second search of an emptied body is silence, and so is a body others won.
+    if (isEmpty(left) || othersWon(actorId, refrId)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var look = bodyLook(actorId, refrId, reference, prior);
@@ -2369,14 +2369,20 @@
     return '';
   }
 
+  /* The room a body pays as: its outdoor camp's, else the one the person at it is in. */
+  function bodyRoom(actorId, refrId) {
+    try { return campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
+  }
+  /* The dead of a cleared dungeon are for those who cleared it (dungeon-rest.ts, pays). */
+  function othersWon(actorId, refrId) {
+    var cell = bodyRoom(actorId, refrId), director = g.__thornswoodDungeons, resting = g.__thornswoodDungeonRest;
+    if (director && director.entryState && director.entryState(cell)) return false;
+    return !!(resting && resting.pays) && !resting.pays(cell, actorId);
+  }
   /* What a take from this body is held to, or null when the place has no runs left for them. */
   function bodyLook(actorId, refrId, reference, prior) {
-    var bodyCell = '';
-    try { bodyCell = campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var bodyCell = bodyRoom(actorId, refrId);
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
-    // The dead of a cleared dungeon are for those who cleared it.
-    var resting = g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.pays && !resting.pays(bodyCell, actorId)) return null;
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
     var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, managed && managed.runId) : null;
@@ -2428,6 +2434,7 @@
       } catch (e) { return; } // a body the world no longer has
       if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
       if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      if (othersWon(casterId, refrId)) return;
       var look = bodyLook(casterId, refrId, reference, prior);
       if (!look) { spent = true; return; }
       var done = takeOut(casterId, look, 'all', '');
