@@ -390,7 +390,9 @@ try {
     [void](Wait-Until { (Out-Of 'nb') -match 'waits its turn: the gate runs' } 40)
     & $go 'ma'
     Yes '  then it runs, though ask 11''s build is still being put up, and a newer ask waits behind it' ((Wait-Until { $null -ne (Code-Of 'ta') } 60) -and (Code-Of 'ta') -eq 0 -and (Out-Of 'ta') -match '(?m)^\| ran ta$' -and (Out-Of 'ta') -match '(?m)^\| the builds that waited before it have ended; it runs now, to its end$' -and (Out-Of 'ta') -notmatch 'Deployment 13')
-    Yes '  in that order' ((Wait-Until { $null -ne (Code-Of 'nb') } 60) -and (& $since 'ha') -eq 'ha started,na started,ma started,ta started,nb started')
+    $ok = (Wait-Until { $null -ne (Code-Of 'nb') } 60)
+    $ran = & $since 'ha'
+    Yes ('  in that order' + $(if ($ran -ne 'ha started,na started,ma started,ta started,nb started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'ha started,na started,ma started,ta started,nb started')
     $hub.Said = @(); $hub.Ended = @(10, 11, 13)
 
     # A steady stream (#10833): main's build is in line behind the trial when
@@ -414,7 +416,9 @@ try {
     $hub.Asks = @((& $ask 14)) + $hub.Asks
     & $go 'mc'
     Yes 'builds asked after a trial let what waited go first do not go before it: it runs next, to its end' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Out-Of 'tc') -notmatch 'still steps behind')
-    Yes '  and they run after it, in the order they came' ((Wait-Until { $null -ne (Code-Of 'my') } 60) -and (Code-Of 'mx') -eq 0 -and (Code-Of 'my') -eq 0 -and (& $since 'hc') -eq 'hc started,mc started,tc started,mx started,my started')
+    $ok = (Wait-Until { $null -ne (Code-Of 'my') } 60) -and (Code-Of 'mx') -eq 0 -and (Code-Of 'my') -eq 0
+    $ran = & $since 'hc'
+    Yes ('  and they run after it, in the order they came' + $(if ($ran -ne 'hc started,mc started,tc started,mx started,my started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hc started,mc started,tc started,mx started,my started')
     $hub.Ended = @($hub.Ended) + 14
 
     # ---- 7. a merge group's build goes first too (#9130) ---------------------
@@ -429,20 +433,27 @@ try {
     $hub.Said = @(21)
     & $go 'mq'
     [void](Start-Caller 'mq' ('Build-Content -Queued ' + $qa + ' -Name mq'))
-    Yes '  and runs once that merge''s build has ended' ((Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0 -and (& $since 'hq') -eq 'hq started,mq started,tq started')
+    $ok = (Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0
+    $ran = & $since 'hq'
+    Yes ('  and runs once that merge''s build has ended' + $(if ($ran -ne 'hq started,mq started,tq started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hq started,mq started,tq started')
     $hub.Said = @(); $hub.Ended = @($hub.Ended) + 21
 
     # A trial that runs is never ended: a release's build and a held merge's
     # that come into line wait behind it. A limited measurement is a trial too.
     [void](Start-Caller 'te' 'Build-Content -Limited -Name te')
     Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'te started' } 60)
+    # Each caller is its own process, so the next starts only once this one
+    # is in line: the gate takes them in the order they come.
     [void](Start-Caller 'me' 'Build-Content -Name me')
+    Must '  a release''s build comes into line' (Wait-Until { (Out-Of 'me') -match 'waits its turn: the gate runs' } 40)
     [void](Start-Caller 'mf' ('Build-Content -Queued ' + $qa + ' -Name mf'))
-    [void](Wait-Until { (Out-Of 'mf') -match 'waits its turn: the gate runs' } 40)
+    Must '  and a held merge''s behind it' (Wait-Until { (Out-Of 'mf') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
     Start-Sleep -Seconds 12
     Yes 'a running trial is not ended when a release''s build or a held merge''s comes into line' ((& $count 'te') -eq 1 -and $null -eq (Code-Of 'te') -and (Out-Of 'te') -notmatch 'the gate ended it' -and (Order) -notcontains 'me started')
     & $go 'te'; & $go 'me'; & $go 'mf'
-    Yes '  it ends, and they run after it' ((Wait-Until { $null -ne (Code-Of 'mf') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Code-Of 'mf') -eq 0 -and (& $since 'te') -eq 'te started,me started,mf started')
+    $ok = (Wait-Until { $null -ne (Code-Of 'mf') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Code-Of 'mf') -eq 0
+    $ran = & $since 'te'
+    Yes ('  it ends, and they run after it' + $(if ($ran -ne 'te started,me started,mf started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'te started,me started,mf started')
 
     # An ask a trial let go first that the agent answers with no turn here
     # (made inactive by a newer ask) frees it within a minute of an empty line.
