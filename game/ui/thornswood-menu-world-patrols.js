@@ -62,7 +62,7 @@
     var on = 'road ' + r.id + ' on', back = 'road ' + r.id + ' back', reach = 'road ' + r.id + ' reach', at = may && typedOr(me, on, r.on);
     return K.sheet(r.name, r.id, [
       K.pairs([
-        ['Walks', may ? K.toggle('Enable ' + r.name, at, function (now) { me.type(on, now === r.on ? undefined : now); me.draw(); }) : r.on ? 'yes' : 'no'],
+        ['Walks', may ? K.toggle('Enable ' + r.name, at, function (now) { me.type(on, now === r.on ? undefined : now); me.draw(); }) : r.on ? 'Yes' : 'No'],
         ['Back after', [box(me, back, r.name + ' return time', r.returnMinutes, 1, 1440, may), el('span', 'dim', ' minutes')]],
         ['Strays by', [box(me, reach, r.name + ' leash', r.leash, 256, 8192, may), el('span', 'dim', ' units')]]
       ]),
@@ -85,7 +85,7 @@
       b.oninput = function () { adding[key] = b.value; };
       return b;
     }
-    return K.sheet('New road', '', [
+    return K.sheet('New Road', '', [
       K.line(field('name', 'Name'), field('id', 'Short name, like pale-road')),
       K.line(K.press('Start it where I stand', function () {
         if (!adding.name.trim() || !/^[a-z0-9-]{1,32}$/.test(adding.id.trim())) { K.told('Give it a name, and a short name of small letters, numbers and dashes.', 'no'); return; }
@@ -106,8 +106,8 @@
         may ? [me.unsaved(), K.button('Undo', function () { Object.keys(me.typed()).forEach(function (k) { me.type(k); }); me.draw(); }), K.button('Save', function () { save(p, me); })] : ''),
       K.beside({wide: 1.4, parts: [
         roads.length ? K.table(['Road', 'Points', 'Members', 'Back after', 'Out now'], roads.map(function (r) {
-          return {on: r === one, pick: function () { picked = r.id; me.draw(); }, cells: [r.name, r.points, r.members === null ? el('span', 'faint', 'unknown') : r.members,
-            r.returnMinutes + ' min', r.active ? el('span', 'ok', 'yes') : el('span', 'faint', 'no')]};
+          return {on: r === one, pick: function () { picked = r.id; me.draw(); }, cells: [r.name, r.points, r.members === null ? el('span', 'faint', 'Unknown') : r.members,
+            r.returnMinutes + ' min', r.active ? el('span', 'ok', 'Yes') : el('span', 'faint', 'No')]};
         })) : K.none('No roads yet'),
         one ? road(p, one, me, may) : null,
         may ? newRoad(p) : null,

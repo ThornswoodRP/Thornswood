@@ -406,9 +406,14 @@ ReleaseNews.cs is the News tab's half (#5187). On the update check's own
 thread, `FillNews()` asks GitHub, through GitHub.cs, for the newest
 successful Deployment to this channel's environment (Dev or Main) that names
 a build Release (`payload.release`), and reads the Release list the update
-check reads. Each published `Release build-<day>.<n>` at or before that one is
-a note: the first line of its body the title, each `- ` line one line of what
-changed, the time it was published the date. On a dev launcher a note main's
+check reads. Main's notes are one for each Main update (#10489): the Release
+`main-news-1.3.<n>`, whose title names the build Main ran before it, so each
+leads to the next older one, asked for by its tag when the list no longer has
+it. A dev launcher has first each published build Release Main does not have
+yet, at or before the one Dev runs. The first line of a body is the title,
+each `### ` line a heading, each `- ` line one line of what changed, and the
+time it was published the date. What only staff have ("Staff only") is left
+out. On a dev launcher a note main's
 Deployment has not reached is marked DEV. The answer is kept for the update
 check's half hour (`NewsEvery`), and a Deployment that succeeded is not asked
 again; a read that fails keeps the notes before and says why in
@@ -1197,8 +1202,8 @@ empty stand-ins where parked plugins were.
 the person picks (`Chars.cs:310 ReadChoice()`); a new id is told to the
 site, which keeps the list (`Chars.cs:336 Chose()`), handed to voice and
 checked in. The same tick keeps a join pass for the character picked
-(`JoinPass.cs:82 Tick()`, #937): fetched from the site when they pick and
-every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
+(`JoinPass.cs:82 Tick()`, #937): fetched from the site at every pick, the same
+character picked again too, and every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
 for the front plugin to hand the game server, which ends a session without
 one. The pass's own key goes beside it in `thornswood-pass-key.txt`, named by
 the pass's mac, for the client to prove the pass on its own connection when

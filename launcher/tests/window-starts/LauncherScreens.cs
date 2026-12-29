@@ -43,7 +43,7 @@ namespace Thornswood.Tests
             SetText("TxtServerDevAwake", "1 of 40");
             SetText("TxtReadyTitle", "All 9 checks pass");
             SetText("TxtDiscordInitial", "?");
-            SetText("TxtVersion", "1.3.220"); SetText("TxtBuildLine", "game\n1.6.1170");
+            SetText("TxtVersion", "1.3.220"); SetText("TxtBuildLine", "Game\n1.6.1170");
             var shell = assembly.GetType("Thornswood.Shell", true);
             shell.GetField("win", Static).SetValue(null, w);
             shell.GetField("cfg", Static).SetValue(null, new Config());
@@ -67,13 +67,13 @@ namespace Thornswood.Tests
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);
             Fact("PathRows", "Install", @"C:\Thornswood", true); Fact("PathRows", "Game", @"C:\Thornswood\Game", true);
-            Fact("PathRows", "Settings", @"C:\Thornswood\Profile\MyGames", true); Fact("PathRows", "Browser", "not known yet", true);
+            Fact("PathRows", "Settings", @"C:\Thornswood\Profile\MyGames", true); Fact("PathRows", "Browser", "Not known yet", true);
             Fact("OwnGameRows", "State", "Not made yet", false); Fact("OwnGameRows", "Vortex", "Found in the Steam library", true);
             w.FindControl<Border>("DevBuildCard").IsVisible = true;
             Fact("DevBuildRows", "Copy", "Old copy, no longer updates", false);
             w.FindControl<CheckBox>("ChkVSync").IsChecked = true;
             DiagScreens.Populate(w, shell, false);
-            var news = new NewsItem[] { new NewsItem { date = "12-18-2026", title = "The fixes from our latest playtest", body = "Character creation, travel and game stability.", details = new[] { "Improved character appearance", "Fixed several dungeon encounters" } }, new NewsItem { date = "12-16-2026", title = "An update to the world", body = "The latest changes to the holds and their services." } };
+            var news = new NewsItem[] { new NewsItem { date = "12-18-2026", title = "Dungeons and characters", groups = new[] { new NewsGroup { Area = "Dungeons", Details = new[] { "The road camp no longer takes places away from the bandits inside the cave." } }, new NewsGroup { Area = "Characters", Details = new[] { "Pick Dance once on the wheel. It repeats until you move.", "Your hands stay bound when you speak in cuffs." } } } }, new NewsItem { date = "12-16-2026", title = "An update to the world", body = "The latest changes to the holds and their services." } };
             shell.GetMethod("DrawNews", Static)?.Invoke(null, new object[] { news, false, DateTime.MinValue });
             w.FindControl<Button>("BtnServerMain").Tag = "on";
             w.FindControl<Control>("RadioServerMain").IsVisible = true;

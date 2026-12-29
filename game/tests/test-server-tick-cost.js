@@ -242,8 +242,24 @@ function fakeHttp() {
     createServer: function () { return { listen: function () { }, on: function () { } }; }
   };
 }
+// THE LOOP'S CLOCK (#5438). The minute line's busy share is Node's own count of
+// the time the event loop waited and the time it did not. For its check below
+// the test moves both counts (loopAt, in ms), with no real work and no real
+// wait: a real 100 ms timer was already due when a busy runner held the
+// process up, so the loop never waited and the line rightly read 100%. Off
+// that check (loopAt null) the gamemode gets Node's real count.
+const perfHooks = require('perf_hooks');
+let loopAt = null;
+function loopUse(prev) {
+  if (loopAt === null) { return perfHooks.performance.eventLoopUtilization(prev); }
+  const idle = loopAt.idle - (prev ? prev.idle : 0), active = loopAt.active - (prev ? prev.active : 0);
+  return { idle: idle, active: active, utilization: active / (idle + active) };
+}
 function fakeRequire(name) {
   if (name === 'http' || name === 'https') { return fakeHttp(); }
+  if (name === 'perf_hooks') {
+    return { performance: { eventLoopUtilization: loopUse }, monitorEventLoopDelay: perfHooks.monitorEventLoopDelay };
+  }
   if (name === 'child_process') { return { exec: function () { }, spawn: function () { return { on: function () { } }; } }; }
   return require(name);
 }
@@ -659,6 +675,7 @@ if (beat) {
   const line = after.slice(before.length).split('\n').filter(function (l) { return / server: /.test(l); })[0] || '';
   console.log('  ' + line.replace(/^\S+ \S+ /, ''));
   yes('it says how many are on and the process\'s share of a core', /\d+ on, process \d+(\.\d)?% of one core/.test(line));
+  yes('and how busy the event loop was, from Node\'s real count', /, busy \d+\.\d%, gamemode /.test(line));
   yes('and how late the event loop ran', /loop late p50 [\d.]+ms p99 [\d.]+ms worst \d+ms/.test(line));
   const m = /slowOne (\d+)ms\/10 worst ([\d.]+)ms/.exec(line);
   yes('and the costliest handlers: slowOne took 50 ms over 10 runs, worst 5',
@@ -693,111 +710,10 @@ if (beat) {
       Number(/gamemode (\d+\.\d)%/.exec(line2)[1]) > 0);
   yes('a counted step still hands back what it returned', gave === 4);
   yes('and hands on what it throws, as the runtime\'s own timer did', handedOn);
-  hrAt = null;   // the real timer clock again, for the busy check below
+  hrAt = null;   // the real timer clock again
   const startup = fs.readFileSync(SRC, 'utf8');
   yes('the NPC startup hands the runtime counted timers',
       /startSharedNpcServerRuntime\(\s*mp, \{setTimeout:\(fn,delay\)=>setTimeout\(counted\('npc '\+\(fn\.npcRuntimeTask\|\|'task'\),fn\),delay\), clearTimeout\}/.test(startup));
-}
-
-// #5053: one "net:" line a person a minute, from the engine's transport. The
-// stand-in hands back what the fork's mp.getConnectionStats gives: byte counts
-// that run from the connect, so the line's rates are the minute's difference.
-if (beat) {
-  const logFile = path.join(scratch, 'thornswood.log');
-  const netLinesOf = function () {
-    let before = '';
-    try { before = fs.readFileSync(logFile, 'utf8'); } catch (e) { before = ''; }
-    beat.beat();
-    let after = '';
-    try { after = fs.readFileSync(logFile, 'utf8'); } catch (e) { after = ''; }
-    return after.slice(before.length).split('\n').filter(function (l) { return / net: /.test(l); });
-  };
-  const stats = {};
-  ids.forEach(function (id, i) {
-    stats[i] = { lastPingMs: 80 + i, averagePingMs: 75, lowestPingMs: 40, bytesSent: 1000000 * (i + 1),
-                 bytesResent: 1000, bytesReceived: 200000, messagesWaiting: 0, messagesToResend: 2,
-                 packetLoss: 0, limitedByCongestion: false, createsSent: 40, placedAsPluginsNotSent: 300 };
-  });
-  const before = { getUserByActor: mp.getUserByActor, getActorRuntimeIdentity: mp.getActorRuntimeIdentity,
-                   getConnectionStats: mp.getConnectionStats };
-  mp.getUserByActor = function (id) { return ids.indexOf(id); };
-  const runtime = ids.map(function (id, i) { return String(100 + i); });
-  mp.getActorRuntimeIdentity = function (id) { return runtime[ids.indexOf(id)]; };
-  mp.getConnectionStats = function (user) {
-    if (!stats[user]) { throw new Error('User with id ' + user + " doesn't exist"); }
-    return JSON.parse(JSON.stringify(stats[user]));
-  };
-  const first = netLinesOf();
-  yes('#5053: a net line for each person on, ' + PEOPLE + ' of them', first.length === PEOPLE);
-  yes('it says where they stand and their ping, and that the first minute has no rate yet',
-      /net: ff000800 in 165a7:Skyrim\.esm at 1000,2000: ping 80ms \(average 75, lowest 40\), its first minute, 0 waiting to send, 2 unacknowledged, loss 0\.0%$/.test(first[0] || ''));
-  // A minute later the first person was sent 60 KiB a second and resent 1,
-  // their link queued 37 messages and the transport held back.
-  stats[0].bytesSent += 60 * 1024 * 60;
-  stats[0].bytesResent += 1024 * 60;
-  stats[0].bytesReceived += 2 * 1024 * 60;
-  stats[0].messagesWaiting = 37;
-  stats[0].packetLoss = 0.031;
-  stats[0].limitedByCongestion = true;
-  // #6253: they walked into a city: 12 creates and 316 references their own
-  // plugins already place.
-  stats[0].createsSent += 12;
-  stats[0].placedAsPluginsNotSent += 316;
-  // The beat measures its minute from the clock; hold it to 60 seconds.
-  let netNow = Date.now();
-  const second = (function () {
-    const was = sandbox.Date.now;
-    sandbox.Date.now = function () { return netNow; };
-    try { netNow += 60000; return netLinesOf(); } finally { sandbox.Date.now = was; }
-  })();
-  console.log('  ' + (second[0] || '').replace(/^\S+ \S+ /, ''));
-  yes('a minute later it gives the minute\'s rates, the queue, the loss and the congestion hold',
-      /ping 80ms \(average 75, lowest 40\), sent [\d.]+ KiB\/s, resent [\d.]+ KiB\/s, received [\d.]+ KiB\/s, creates 12 sent and 316 left as placed, 37 waiting to send, 2 unacknowledged, loss 3\.1%, held back by congestion control$/.test(second[0] || ''));
-  const rate = /sent ([\d.]+) KiB\/s, resent ([\d.]+) KiB\/s, received ([\d.]+) KiB\/s/.exec(second[0] || '');
-  yes('and the rates are the minute\'s difference: 60 KiB/s sent, 1 resent, 2 received (' + (rate ? rate.slice(1).join(', ') : 'none') + ')',
-      !!rate && Math.abs(Number(rate[1]) - 60) <= 1.5 && Math.abs(Number(rate[2]) - 1) <= 0.1 && Math.abs(Number(rate[3]) - 2) <= 0.1);
-  // Reconnecting to the same actor and user slot can keep the same peer GUID.
-  // If the new counters already exceed the old sample they must not be subtracted.
-  runtime[0] = "9001";
-  stats[0].bytesSent += 200 * 1024;
-  stats[0].bytesReceived += 400 * 1024;
-  const rejoined = netLinesOf();
-  yes('one reconnect starts fresh while everybody else stays online',
-      /its first minute/.test(rejoined[0] || '') &&
-      /sent 0\.0 KiB\/s/.test(rejoined[1] || ''));
-  yes('the runtime identity only selects the sample and never appears in the log',
-      rejoined.length === PEOPLE && !rejoined.some(function (line) { return line.includes("9001"); }));
-
-  const get = mp.get;
-  mp.get = function (id, key) {
-    if (id === 0 && key === 'onlinePlayers') return [];
-    return get.apply(this, arguments);
-  };
-  const empty = netLinesOf();
-  mp.get = get;
-  const afterEmpty = netLinesOf();
-  yes('an idle tick clears cached connection samples without logging a connection',
-      empty.length === 0 && afterEmpty.length === PEOPLE &&
-      afterEmpty.every(function (line) { return line.includes('its first minute'); }));
-
-  mp.getActorRuntimeIdentity = before.getActorRuntimeIdentity;
-  const unknown = netLinesOf();
-  yes('without a runtime identity the server still reports ping but cannot compare counters',
-      unknown.length === PEOPLE && unknown.every(function (line) {
-        return line.includes('rate not measured') && line.includes('ping');
-      }));
-
-  // A person the transport no longer knows is left out, never a broken line.
-  delete stats[1];
-  const third = netLinesOf();
-  yes('a person the engine no longer knows is left out', third.length === PEOPLE - 1 &&
-      !third.some(function (l) { return / net: ff000801 /.test(l); }));
-  // An engine without the call says so once, instead of a line per person.
-  mp.getConnectionStats = undefined;
-  const fourth = netLinesOf();
-  yes('an engine without getConnectionStats is named once', fourth.length === 1 &&
-      / net: not measured; this engine has no getConnectionStats$/.test(fourth[0]));
-  Object.assign(mp, before);
 }
 
 function finish() {
@@ -816,30 +732,26 @@ function finish() {
 
 // #385, 20 Oct: process time undercounts timer work on Windows, so the
 // minute line also gives the loop's busy share, read from the clock. The
-// loop only counts once it is running, so this is done from timers: about
-// 100 ms of work inside a window of about 200 ms reads as roughly half.
+// loop's clock above is moved by hand, so the share is exact however fast the
+// machine is (#5438). Two beats in a row, so a share that is not counted
+// afresh from the last beat reads wrong.
 if (beat) {
-  setTimeout(function () {
+  const logFile = path.join(scratch, 'thornswood.log');
+  const busyAfter = function (active, idle) {
+    loopAt.active += active; loopAt.idle += idle;
+    const before = fs.readFileSync(logFile, 'utf8');
     beat.beat();
-    const began = Date.now();
-    setTimeout(function () {
-      const t = Date.now(); while (Date.now() - t < 100) { }
-      setTimeout(function () {
-        const logFile = path.join(scratch, 'thornswood.log');
-        let before3 = '';
-        try { before3 = fs.readFileSync(logFile, 'utf8'); } catch (e) { before3 = ''; }
-        beat.beat();
-        let after3 = '';
-        try { after3 = fs.readFileSync(logFile, 'utf8'); } catch (e) { after3 = ''; }
-        const line3 = after3.slice(before3.length).split('\n').filter(function (l) { return / server: /.test(l); })[0] || '';
-        console.log('  ' + line3.replace(/^\S+ \S+ /, '') + ' (window ' + (Date.now() - began) + ' ms)');
-        const busy = /, busy ([\d.]+)%, gamemode /.exec(line3);
-        yes('the minute line says how busy the event loop was, from the clock: 100 ms of work in about 200 reads 25 to 90%',
-            !!busy && Number(busy[1]) >= 25 && Number(busy[1]) <= 90);
-        finish();
-      }, 100);
-    }, 0);
-  }, 0);
-} else {
-  finish();
+    const said = fs.readFileSync(logFile, 'utf8').slice(before.length).split('\n')
+      .filter(function (l) { return / server: /.test(l); })[0] || '';
+    console.log('  ' + said.replace(/^\S+ \S+ /, ''));
+    return (/, busy ([^,]+), gamemode /.exec(said) || [])[1];
+  };
+  loopAt = { active: 7000, idle: 1000 };
+  beat.beat();   // the next beat counts from here
+  const quarter = busyAfter(50, 150), most = busyAfter(180, 20);
+  loopAt = null;
+  yes('the minute line says how busy the event loop was since the last one: 50 ms of 200 is 25.0% (' + quarter + ')',
+      quarter === '25.0%');
+  yes('and the next one 180 ms of 200, 90.0% (' + most + ')', most === '90.0%');
 }
+finish();

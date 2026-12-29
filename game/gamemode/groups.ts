@@ -295,6 +295,8 @@ function thornswoodBooks(env) {
       failure.bookSaveFailed = true;
       throw failure;
     }
+    // Who is in a faction decides what its members cast in (#10547).
+    if (env.saved) { env.saved(); }
     tellDiscord();
   }
   function saveLeft() { writeJson(leftFile(), leftAt); }
@@ -1333,6 +1335,8 @@ function thornswoodBooks(env) {
       role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
       leave: !!(mine && !ownsAccount(b, pid)),
       follows: !!b.leader,
+      // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
+      faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
       people: people,
       chat: chat,
       priceList: prices,
@@ -1729,6 +1733,7 @@ function thornswoodBooks(env) {
         return held && members.indexOf(Number(held.by)) >= 0 ? building(cell) : null;
       },
       company: companyWork,
+      saved: function () { if (g.__thornswoodFactionRobes) { g.__thornswoodFactionRobes.tellAll(); } },
       // Who the look prompt could name, by the same list and the same names.
       near: function (actorId) {
         var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};

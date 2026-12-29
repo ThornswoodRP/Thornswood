@@ -13,7 +13,7 @@
 // THE GAME. The idle check in thornswood-front.js is lifted out between its
 // heading and the end of its update handler and run in a vm with a stand-in
 // game, a clock of its own and the page calls written down: the 15 minutes,
-// what counts as input, the window and its keyboard, "I am still here", the
+// what counts as input, the window and its keyboard, "I Am Still Here", the
 // minute running out, and what leaving the world does (the connection closed,
 // the main menu, the choice back with the place in line, "/afk out").
 //
@@ -157,7 +157,7 @@ yes('and the log says why', /idle: nothing from the keyboard, mouse or character
 G.pass(30000, function () { G.fire('buttonEvent'); G.pos.x += 100; });
 yes('while it is up only its button counts: keys and moving do not close it', G.windowUp());
 G.api.afkStillHere();
-yes('"I am still here" closes it, gives the keyboard back and tells the server',
+yes('"I Am Still Here" closes it, gives the keyboard back and tells the server',
     !G.windowUp() && G.claims.afk === false && G.told.indexOf('/afk here') >= 0 &&
     G.js.some(function (s) { return /thornswoodAfk&&window\.thornswoodAfk\.close\(\)/.test(s); }));
 G.pass(14 * MIN);
@@ -203,7 +203,7 @@ yes('the next key press takes it away', C.shows() === '');
 C.pass(15 * MIN + 1000);
 yes('it is still counting when the question opens', C.windowUp() && /^Idle 15:0/.test(C.shows()));
 C.api.afkStillHere();
-yes('"I am still here" takes it away too', C.shows() === '');
+yes('"I Am Still Here" takes it away too', C.shows() === '');
 C.pass(6 * MIN);
 yes('it comes back when they go quiet again', /^Idle 6:0/.test(C.shows()));
 C.box.globalThis.__thornswoodInWorld = false; C.pass(1000);
@@ -345,8 +345,8 @@ yes('the window file puts window.thornswoodAfk on the page and shows nothing by 
 W.win.thornswoodAfk.ask(60);
 yes('ask(60) shows it and says so', W.win.thornswoodAfk.isOpen() && W.told.indexOf('thornswood-front afk:shown') >= 0);
 const HTML = W.root().innerHTML;
-yes('it asks "Are you still here?" with an "I am still here" button',
-    /Are you still here\?/.test(HTML) && />I am still here<\/button>/.test(HTML));
+yes('it asks "Are you still here?" with an "I Am Still Here" button',
+    /Are you still here\?/.test(HTML) && />I Am Still Here<\/button>/.test(HTML));
 yes('the words are clean', clean(HTML) && clean(W.left()));
 yes('it counts down from 60 seconds', W.left() === 'Back to the character choice in 60 seconds.');
 W.clock.now += 59000; W.win.thornswoodAfk.close(); W.win.thornswoodAfk.ask(1);
@@ -647,7 +647,7 @@ yes('the choice page opens in the place kept for the character they were',
 yes('it says they were away, and why, and that the place is kept',
     /elTitle\.textContent = away \? 'You were away' : 'The world is full';/.test(page) &&
     /var AWAY_WORDS = 'Nothing from you for 15 minutes';/.test(page));
-yes('Choose another character shows the slots and keeps the place', />Choose another character<\/button>/.test(page) &&
+yes('Choose another character shows the slots and keeps the place', />Choose Another Character<\/button>/.test(page) &&
     /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Place in line kept\./.test(page));
 yes('the page words are clean', clean((page.match(/var AWAY_WORDS = [\s\S]*?;\n/) || [''])[0]) &&
     clean((page.match(/function chooseOther[\s\S]*?\n  \}\n/) || [''])[0]));

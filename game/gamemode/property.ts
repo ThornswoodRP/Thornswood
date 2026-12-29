@@ -229,7 +229,7 @@
   // from Skyrim.esm already has a fixed load-order slot.
   function keepPropertyItems(doc) {
     var result = {};
-    ['dropbox', 'notices', 'debits', 'owing'].forEach(function (key) {
+    ['dropbox', 'notices', 'debits', 'owing', 'lost'].forEach(function (key) {
       var value = doc[key];
       result[key] = hasNumericPluginIds(value) ? packIds(mp, value, 'out', 'property ' + key) : value;
     });
@@ -239,7 +239,7 @@
     if (!value || typeof value !== 'object') { return false; }
     if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
         value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
-        value.made || value.madeEnchantment)) { return true; }
+        value.made || value.madeEnchantment || value.madePoison)) { return true; }
     return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
   }
 
@@ -391,7 +391,7 @@
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
-        owing: owing, storage: storage, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook };
+        owing: owing, storage: storage, emptied: emptied, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook, lost: lostBook };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -423,8 +423,12 @@
   var owing = loadOwing();
   // And the storage people claimed (#7471), for the same reason.
   var storage = loadStorage();
+  // And the chests emptied back to whoever claimed them. See WHOSE STORAGE A HOUSE'S IS.
+  var emptied = loadPlain('emptied', function (v) { return typeof v === 'string' && v.length > 0; });
   // And every court's gold and the taxes owed to it, for the same reason. See A COURT'S GOLD.
   var courtBook = loadCourtBook();
+  // And what people had in a city that fell (#10494), for the same reason. See WHAT PEOPLE HAD IN A CITY THAT FELL.
+  var lostBook = loadLost();
 
   function loadPlain(key, right) {
     var out = {}, src = registerRead.doc && registerRead.doc[key];
@@ -885,7 +889,7 @@
     offices say who holds an office, and they are not written back.
   */
   function loadLaw() {
-    var out = { cells: {}, held: {}, cellTimes:{}, cellBy:{}, cellIn:{} };
+    var out = { cells: {}, held: {}, cellBy:{}, cellIn:{} };
     var raw = lawRead.doc;
     if (!raw) { return out; }
     var dropped = 0;
@@ -894,7 +898,6 @@
       if (!Object.prototype.hasOwnProperty.call(cs, d)) { continue; }
       if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
         out.cells[d] = cs[d] === true;
-        var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
         var by=raw.cellBy&&raw.cellBy[d];if(out.cells[d]&&by&&Number(by.pid)>0)out.cellBy[d]={pid:Number(by.pid),name:String(by.name||'somebody').slice(0,60)};
         var shut=raw.cellIn&&raw.cellIn[d];
         if(out.cells[d]&&shut&&(shut.side===1||shut.side===-1)&&Array.isArray(shut.people))out.cellIn[d]={side:shut.side,
@@ -933,7 +936,7 @@
 
   function saveLaw() {
     try {
-      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellTimes: law.cellTimes, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
+      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
       return true;
     } catch (e) {
       plog('law: could not write the register:', e);
@@ -1230,12 +1233,12 @@
     }
     law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
       var shut = shutIn(gate, actorId);
       if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
-    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
+    } else { delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
-    // record of which cells a guard locked, and when. Said as it is, not
+    // record of which cells a guard locked, and who did. Said as it is, not
     // turned back: saveLaw logs why it could not write.
     if (saveLaw() === false) {
       toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
@@ -1243,22 +1246,9 @@
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
          'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
-    toProfile(profileId, on
-      ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
-      : 'You unlock the cell. It opens for anybody now.');
-    var said = on ? 'The cell door is locked.' : 'The cell door is unlocked.';
+    // Nothing in the chat (SAID IN THE CHAT, OR SEEN AT THE DOOR, at setLock).
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e2) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      var oid = online[i];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e3) { opid = 0; }
-      if (!opid || opid === Number(profileId)) { continue; }
-      toProfile(opid, said);
-    }
     // The ledger every guard of the hold and its Jarl may have open.
     for (var g2 = 0; g2 < online.length; g2++) {
       var keeper = profileOf(online[g2]);
@@ -1526,8 +1516,29 @@
     // A FACTION'S BASE below), so it is not an ordinary dungeon open to all.
     var legends = g.__thornswoodLegends;
     if (legends && typeof legends.factionPlace === 'function' && legends.factionPlace(building)) { return false; }
+    if (isDungeonPlace(building)) { return true; }
     var loot = g.__thornswoodDungeonLoot;
     return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(building));
+  }
+
+  /*
+    WHICH PLACES ARE DUNGEONS, TIER OR NO TIER. Patrick, 23 December 2026:
+    "the dungeons that are perment dungeons and not claimable afterwards
+    people should not be able to claim the property or any sotrage inside".
+    The tier table names the rooms a dungeon is offered at, so 150 rooms of
+    dungeons with no tier of their own, and the gates in Blackreach and the
+    Tribune, could be claimed like a house (measured 24 December).
+    scripts\dev\Build-DungeonPlaces.py reads the answer out of the plugins:
+    each room, gate and world whose location the game marks as a dungeon, and
+    each square of ground outdoors one stands on ("3c:Skyrim.esm 12,-5"). A
+    working mine, and a room people live in, is not one.
+  */
+  var DUNGEON_PLACE = table('DUNGEON_PLACE');
+  function isDungeonPlace(place) {
+    return Object.prototype.hasOwnProperty.call(DUNGEON_PLACE, String(place || ''));
+  }
+  function isDungeonGround(world, pos) {
+    return !!pos && isDungeonPlace(world + ' ' + Math.floor(Number(pos[0]) / 4096) + ',' + Math.floor(Number(pos[1]) / 4096));
   }
 
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
@@ -1545,9 +1556,10 @@
         named in last-plugin-policy.json, and it stayed on the old hall when
         creation moved to the cellar (#9614);
       - a public dungeon, and a gate standing inside one. A room of a dungeon
-        is known by its own id. A gate in a dungeon that is a world of its
-        own (Labyrinthian and its tier copies) is a site named after the
-        door, so it is asked about the world it stands in.
+        is known by its own id, and so is a gate of the game's own
+        (isDungeonPlace). A gate in a tier copy of a dungeon that is a world
+        of its own (Labyrinthian's) is a site named after the door, so it is
+        asked about the world it stands in.
 
     Answers what a person who tries is told, or '' for a place like any other.
   */
@@ -1587,6 +1599,16 @@
     var events = g.__thornswoodWorldEvents;
     try { return events && events.claimRefusal ? events.claimRefusal(building) : null; }
     catch (e) { plog('world events lock check failed:', e); return 'The world events could not be read, so nothing is claimed now. Ask staff to check them.'; }
+  }
+
+  /*
+    And the ground of a city an event holds, for a chest or a farm on it
+    (#10494, Patrick, 27 Dec 2026: "All are now unclaimbale"): the line that
+    refuses it, or ''.
+  */
+  function heldPlace(cell, pos) {
+    var events = g.__thornswoodWorldEvents;
+    return events && events.placeRefusal ? events.placeRefusal(cell, pos) || '' : '';
   }
 
   /*
@@ -1646,14 +1668,22 @@
     return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
   }
 
-  // A building only its hold's Steward claims: a city entrance or a palace.
+  /*
+    A building only its hold's Steward claims: a city entrance, a palace, or
+    a jail. Patrick, 23 December 2026: "the jails, dungeons, and jail cells
+    need to be only claimable by a stweard just like the gates and
+    palacles", and of the dungeons, "I was refering to the ones under a
+    holds keep". Those are the hold's jails, the Dragonsreach Dungeon and the
+    Castle Dour Dungeon among them, which JAIL_BUILDING lists. Their cells
+    stay the guards' to lock (lockCell).
+  */
   function isStewardsClaim(building) {
-    return isCityEntrance(building) || isPalace(building);
+    return isCityEntrance(building) || isPalace(building) || !!jailOfBuilding(building);
   }
 
   // What a Steward's claim is, for what people are told about one.
   function stewardsClaimIs(building) {
-    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+    return isCityEntrance(building) ? 'a city entrance' : isPalace(building) ? 'a palace' : 'a jail';
   }
 
   function canClaimStewardsClaim(profileId, building) {
@@ -2229,8 +2259,8 @@
       toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances and its palace are claimed through the office,
-    // separately from a home (#5969).
+    // A city's entrances, its palace and its jail are claimed through the
+    // office, separately from a home (#5969).
     var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
@@ -2276,6 +2306,7 @@
     // A new claim is not locked, so nothing anybody sees changes yet. The push
     // is here anyway because the claim is the moment the building stops being
     // nobody's, and a view that is right from the first second costs one write.
+    houseTakesStorage(building);
     pushAll();
     var handed = giveDeed(actorId, building);
     // The master key comes with the deed (#2254). See MASTER KEYS.
@@ -2283,6 +2314,7 @@
     plog(who, 'claimed', nameOf(building), handed ? 'and took the deed' : 'and got no deed',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
+              (isCityEntrance(building) ? '' : 'The storage inside it and on its porch is yours with it. ') +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
                       : 'The deed could not be handed over, so tell staff with /helpme. ') +
@@ -2324,14 +2356,12 @@
     claim is refused while the character holds a building it did not get by
     a steward's grant. A farm is no property claim: plots are farming's, and
     a field on a held property answers to the house (claimCovering), so
-    its holder works every plot on it. A jail building is an ordinary
-    property since #7071 and counts like any other: no office holds it
-    (#4836), and its cells stay the hold's guards'. A deed carried through
+    its holder works every plot on it. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    A city entrance or a palace is the Steward's office's, not their own
-    property (#5969). Claims made before the rule stay until they lapse or
-    are evicted.
+    A city entrance, a palace or a jail is the Steward's office's, not their
+    own property (#5969). Claims made before the rule stay until they lapse
+    or are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
@@ -2414,6 +2444,7 @@
       toProfile(profileId, 'The register could not save the grant. Ask staff to check it.');
       return true;
     }
+    houseTakesStorage(building);
     pushAll();
     var handed = giveDeed(them, building);
     var master = handed ? issueMaster(them, building, claims[building]) : 0;
@@ -2652,6 +2683,65 @@
   }
 
   /*
+    THE HOUSES OF A CITY AN EVENT HOLDS ARE SHUT (#10494). Patrick, 28 Dec
+    2026: "go ahead and lock the doors, start the events over the places make
+    them all unclaimble". The world events block asks shutPlan, as such an
+    event goes on, which doors that is: the ways in of every building there
+    that somebody could claim, but for those the event itself uses (open) and
+    the city's own gates. It keeps the answer, and has turnShut turn them and
+    openShut put each back as it was once the city is free.
+
+    A door shut so takes a key nobody has (REQUIRES_KEY), because a lock that
+    can be picked opens the house for everybody. Each row keeps what the door
+    was before: { door, far, level, locked, latched }.
+
+    NOBODY IS SHUT IN. The far half of every door shut, by its record, is
+    latched: whoever is inside goes out through it. That is each door's own far half,
+    where latchWaysOut takes the ways out of one building, because a door
+    between two rooms of a hall is a way in to both. And a door that stands
+    in a room that stays open and is not the event's (a dungeon under the
+    city) is left as it is, since it may be the only way out of there.
+  */
+  var REQUIRES_KEY = 255;
+  function shutPlan(spec) {
+    var look = g.__thornswoodLookups, rows = [];
+    if (!look || !look.farHalf) { throw new Error('the door records are not read on this server'); }
+    var houses = spec.buildings.filter(function (b) { return spec.open.indexOf(b) < 0 && !isCityEntrance(b) && !nobodysPlace(b); });
+    var from = spec.grounds.concat(spec.open, houses);
+    houses.forEach(function (b) {
+      waysIn(b).forEach(function (d) {
+        try {
+          var id = idOf(d);
+          if (from.indexOf(String(mp.get(id, 'worldOrCellDesc') || '')) < 0) { return; }
+          var far = look.farHalf(d);
+          rows.push({ door: d, far: far, locked: mp.get(id, 'isLocked') === true, latched: !!far && mp.get(idOf(far), 'lockLatch') === true,
+                      level: Number(mp.callPapyrusFunction('method', 'ObjectReference', 'GetLockLevel', { type: 'form', desc: d }, [])) || 0 });
+        } catch (e) { plog('could not read the door', d, 'of', nameOf(b) + ', so it stays as it is:', e); }
+      });
+    });
+    return rows;
+  }
+  /* Shuts them. Doing it again changes nothing, so a stop halfway is made good at the next start. */
+  function turnShut(rows) {
+    rows.forEach(function (r) {
+      try {
+        if (r.far) { mp.set(idOf(r.far), 'lockLatch', true); }
+      } catch (e) { plog('could not latch', r.far + ', so', r.door, 'stays open:', e); return; }
+      // A lock the game itself put there is shut already, and stays the game's.
+      if (setLockLevel(r.door, REQUIRES_KEY) && !r.locked) { turnLock(r.door, true); }
+    });
+  }
+  /* Puts them back. Answers the rows that would not, for the caller to keep. */
+  function openShut(rows) {
+    return rows.filter(function (r) {
+      var back = setLockLevel(r.door, r.level) && (r.locked || turnLock(r.door, false));
+      try { if (r.far && !r.latched) { mp.set(idOf(r.far), 'lockLatch', false); } }
+      catch (e) { plog('could not take the latch off', r.far + ':', e); back = false; }
+      return !back;
+    });
+  }
+
+  /*
     A CLAIM THAT ENDS UNLOCKS ITS DOORS (the lapse, giving it up, an eviction
     and a character's release): its holder's lock goes with the claim.
   */
@@ -2746,18 +2836,9 @@
     // Quick Test Cell, Solitude
     '2f9c:Update.esm': 1,
     'b1783:Skyrim.esm': 2,
-    // Ruins of Old Haafingar, Solitude
-    '186c2:SkyrimSewers.esp': 1,
-    '64fc2:SkyrimSewers.esp': 2,
     // Skuldafn Temple, Windhelm
     'a0877:Skyrim.esm': 1,
-    'a73f4:Skyrim.esm': 2,
-    // Storm's Tale Dormitory, Falkreath
-    '37a28:AnotherOakwood.esp': 1,
-    '37a29:AnotherOakwood.esp': 2,
-    // Warehouse, Windhelm
-    '90232:WindhelmSSE.esp': 1,
-    '965b3:Skyrim.esm': 2
+    'a73f4:Skyrim.esm': 2
   };
 
   /*
@@ -3004,6 +3085,8 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base lets its people in (#8110). See A FACTION'S BASE.
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // The College's halls let its members in (#10546, college-office.ts).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -3017,8 +3100,8 @@
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed, a master key and the people of a faction's base lock as
-    they unlock.
+    a key, the deed, a master key, the people of a faction's base and the
+    College's members lock as they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
@@ -3026,10 +3109,16 @@
     if (profileId && held.by === profileId) { return true; }
     // A faction's base is locked by its people as by its holder (#8110).
     if (held.faction && factionMember(profileId, held.faction)) { return true; }
+    // And the College's halls by its members (#10546).
+    if (collegeOpens(profileId, building, held)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }
     return false;
+  }
+  function collegeOpens(profileId, building, held) {
+    var college = g.__thornswoodCollegeOffice;
+    return !!college && college.opens(profileId, building, held.by);
   }
 
   /** Whether this person may turn the building's lock to on (lock) or off (unlock). */
@@ -3058,7 +3147,13 @@
       if (!Object.prototype.hasOwnProperty.call(claims, h) || nobodysPlace(h)) { continue; }
       var held = holderOf(h);
       // A faction's base is its people's too (#8110). See A FACTION'S BASE.
-      if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
+      if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) {
+        // The rooms entered only from inside it are its holder's too. See WHOSE STORAGE A HOUSE'S IS.
+        own.push(String(h));
+        roomsBehind(h).forEach(function (room) {
+          if (idOf(room) && own.indexOf(room) < 0) { own.push(room); }
+        });
+      }
     }
     return own;
   }
@@ -3114,6 +3209,13 @@
     (#9062). Whoever may unlock it (mayPass) unlocks it, and the same less
     the jail road's guards (mayLock) lock it. Anybody else inside
     goes out through its latch and leaves it locked (HOW A LOCK WORKS HERE).
+
+    SAID IN THE CHAT, OR SEEN AT THE DOOR. A turned lock is not said in the
+    chat, to whoever turned it or to the people near it: the door shows it
+    (Patrick, 28 Dec 2026: "you can see with your eyes that it is locked or
+    unlocked"). The same goes for a cell, claimed storage and a coffer. What
+    the world does not show is still said: why a lock was not turned. #2256's
+    lines to the people near the door went with it.
   */
   function setLock(actorId, profileId, toProfile, on) {
     var building = keyBuilding(here(actorId));
@@ -3151,45 +3253,8 @@
     }
     plog(nameOf(building), on ? 'locked' : 'unlocked', 'by',
          personName(actorId), '(profile ' + profileId + '), held by', held.name);
-    toProfile(profileId, lockLine(building, on, true));
     doorLine(actorId, profileId);
-    /*
-      #615 and #2256: after locking, say so plainly, for you and everyone, so
-      nobody wonders whether it is locked only for them. It is not: the lock
-      is the building's, the same for everybody.
-
-      To the people standing near enough to see the door (LOCK_HEARD), not to
-      the whole server: before #2256 every lock in Skyrim was announced to
-      every player online.
-    */
-    var said = lockLine(building, on, false);
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var oi = 0; oi < online.length; oi++) {
-      var oid = online[oi];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e) { opid = 0; }
-      if (!opid || opid === profileId) { continue; }
-      toProfile(opid, said);
-    }
     return true;
-  }
-
-  /* About thirty metres at seventy units to the metre: the street in front of the door. */
-  var LOCK_HEARD = 2000;
-
-  /** What a lock or an unlock says, to whoever turned it (mine) or to the people near it (#2256). */
-  function lockLine(building, on, mine) {
-    var name = nameOf(building);
-    if (on) {
-      return (mine ? 'You lock ' + name + '. ' : '') + name + ' is locked for everyone now. ' +
-             'Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; ' +
-             'anybody else has to pick the lock.';
-    }
-    return (mine ? 'You unlock ' + name + '. ' : '') + name + ' is open to everyone now.';
   }
 
   /*
@@ -5337,28 +5402,6 @@
   }
 
   /*
-    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
-    board fees that were rows in the drop boxes go to the coffers, where they
-    are put now.
-  */
-  function moveCourtGold() {
-    var moved = 0;
-    Object.keys(dropbox).forEach(function (hold) {
-      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
-      var d = dropboxOf(hold);
-      d.items = d.items.filter(function (it) {
-        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
-        var c = courtOf(hold), gold = Number(it.count) || 0;
-        c.total += gold;
-        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
-        moved += gold;
-        return false;
-      });
-    });
-    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
-  }
-
-  /*
     Trade ship cargo nobody collected (#511, Patrick 22 Oct 2026: B). After
     the staff list's days at the dock it comes off the ship into this hold's
     box under the recipient's name, put in by the ship rather than a person,
@@ -7131,8 +7174,8 @@
   }
 
   /*
-    THE NEWEST FORTY, NUMBERED BY WHERE THEY REALLY ARE. What a board shows, on
-    its own panel and under Boards in the Esc menu (#1627).
+    THE NEWEST FORTY, NUMBERED BY WHERE THEY REALLY ARE. What a board shows on
+    its own panel, to somebody standing at it.
 
     The typed reader this replaced had two faults in one loop. It showed the
     OLDEST ten, so the eleventh paid posting in a hold was invisible for ever
@@ -7378,28 +7421,6 @@
   }
 
   /*
-    EVERY TOWN'S BOARD, ON J (#1627). noticeboards.md: "Reading another
-    hold's board by name does not require standing there." That was
-    /board <hold>, typed. Patrick, 4 Oct: nothing people do is a chat
-    command. J has a Boards tab with the ten towns, and picking one sends
-    /board <hold>, which nobody is told to type. The server keeps which board
-    that character is reading, and the social view carries that one wall,
-    read only, with their jobs under it. Only the one they picked is sent,
-    so ten walls are not pushed to everybody on every tick.
-
-    boardReads is not saved. After a restart J shows the towns with none
-    picked, which is true: nobody has asked this server for one yet.
-  */
-  var boardReads = {};
-
-  /*
-    WHERE EACH BOARD IS, FOR THE OBJECT (#1597). Every client puts the message
-    board object down at every board, so each row also carries the board's
-    cell or worldspace and point. A board keeps its own facing; one a steward
-    walked has none, and keeps its town's from BOARD_SITES, the facing its
-    object had before (0 where neither has one).
-  */
-  /*
     THE LETTERS SOMEBODY WAS HANDED, to read again (U25, Patrick, 16 Dec: a
     letter you are handed "also lands in the inbox to read again", and 21 Dec:
     it stays until they delete it). Nothing is copied. A letter that has come
@@ -7456,36 +7477,6 @@
     }
     refreshPanel(actorId);
     return true;
-  }
-
-  function boardsView(profileId) {
-    var list = [];
-    for (var i = 0; i < LEDGER_HOLDS.length; i++) {
-      var h = LEDGER_HOLDS[i];
-      if (!Object.prototype.hasOwnProperty.call(boards, h)) { continue; }
-      var bh = boards[h];
-      var row = { hold: h, where: (bh && bh.where) || h };
-      if (bh && typeof bh.cell === 'string' && bh.pos && bh.pos.length === 3) {
-        var site = Object.prototype.hasOwnProperty.call(BOARD_SITES, h) ? BOARD_SITES[h] : null;
-        var face = Number(bh.facing);
-        if (!isFinite(face)) { face = site ? Number(site.facing) : 0; }
-        row.cell = bh.cell;
-        row.x = bh.pos[0]; row.y = bh.pos[1]; row.z = bh.pos[2];
-        row.face = isFinite(face) ? face : 0;
-      }
-      list.push(row);
-    }
-    var hold = Object.prototype.hasOwnProperty.call(boardReads, profileId) ? boardReads[profileId] : '';
-    if (!hold || !Object.prototype.hasOwnProperty.call(boards, hold)) {
-      return { list: list, read: null, jobs: null };
-    }
-    var seen = wallOf(hold, profileId);
-    return {
-      list: list,
-      read: { hold: hold, where: (boards[hold] && boards[hold].where) || hold,
-              wall: seen.rows, older: seen.older },
-      jobs: jobsOf(profileId)
-    };
   }
 
   /*
@@ -7554,7 +7545,6 @@
     plog(staff ? 'staff moved board: ' + String(reason).slice(0, 200) : 'a steward put', hold + '\'s board where they stood, at',
          cell, pos[0] + ',' + pos[1] + ',' + pos[2], 'facing', boards[hold].facing);
     standBoard(hold, actorId);
-    toProfile(profileId, hold + '\'s board is here now.');
     return true;
   }
 
@@ -7629,15 +7619,18 @@
     } catch (e) { return false; }
   }
 
-  /* The reference stands in this cell, within a unit of this point, turned to this angle. */
+  /* The reference stands in this cell, within a unit of this point, turned to this angle, or tilted to these three. */
   function refAt(id, baseDesc, cell, pos, turn) {
     if (!refStands(id, baseDesc, cell)) { return false; }
     try {
       var p = mp.get(id, 'pos'), a = mp.get(id, 'angle');
       if (!p || !a) { return false; }
-      for (var i = 0; i < 3; i++) { if (Math.abs(p[i] - pos[i]) > 1) { return false; } }
-      var d = Math.abs((((Number(a[2]) - turn) % 360) + 540) % 360 - 180);
-      return Number(a[0]) === 0 && Number(a[1]) === 0 && d < 0.5;
+      var want = Array.isArray(turn) ? turn : [0, 0, turn];
+      for (var i = 0; i < 3; i++) {
+        if (Math.abs(p[i] - pos[i]) > 1) { return false; }
+        if (!(Math.abs((((Number(a[i]) - want[i]) % 360) + 540) % 360 - 180) < 0.5)) { return false; }
+      }
+      return true;
     } catch (e) { return false; }
   }
 
@@ -7854,7 +7847,7 @@
       roomStations.roomCabbage = roomStation('bcf48:Skyrim.esm', 'cabbage', 448, 2304);
       roomStations.roomPotato = roomStation('bcf47:Skyrim.esm', 'potato', 448, 1792);
       roomStations.roomGourd = roomStation('be3e6:Skyrim.esm', 'gourd', 832, 1792);
-      roomStations.roomCarrot = roomStation('2493d:JKs Skyrim.esp', 'carrot', 832, 2352);
+      roomStations.roomCarrot = roomStation("1503ff:JK's Whiterun's Outskirts.esp", 'carrot', 832, 2352);
       roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
       roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
       roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);
@@ -7877,6 +7870,12 @@
         var id = Number(raw[site]) >>> 0;
         if (id) { out[site] = id; }
       }
+    }
+    // The dragon claws (dragon-claws.ts, #8492) and a world event's things
+    // (world-events.ts, #10494) are stood after this block loads, so what
+    // they stand is kept by its name.
+    for (var name in raw) {
+      if (/^(claw|event):/.test(name) && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
     }
     return out;
   }
@@ -7926,10 +7925,16 @@
     return true;
   }
 
-  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
-  function standStation(site) {
-    var s = roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
+  /*
+    Stand this station where STATIONS_THE_SERVER_STANDS says, or where row
+    does: the same fields, for a thing another block stands (dragon-claws.ts).
+    Its angle is a turn about the upright, or all three angles for a thing
+    that lies tilted. Answers whether it stands.
+  */
+  function standStation(site, row) {
+    var s = row || roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
     if (!s) { return false; }
+    var angle = Array.isArray(s.angle) ? s.angle : [0, 0, s.angle];
     var nextTo = 0;
     try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
     var at = '';
@@ -7940,14 +7945,14 @@
       return false;
     }
     var id = benchRefs[site] || 0;
-    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    if (refAt(id, s.base, s.cell, s.pos, angle)) { return true; }
     try {
       if (!refStands(id, s.base, '')) {
         var base = placedBase(s.base);
         if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
         id = mp.place(base);
       }
-      refCall('SetAngle', id, [0, 0, s.angle]);
+      refCall('SetAngle', id, angle);
       moveOnto(id, nextTo, s.pos);
     } catch (e3) {
       plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
@@ -7956,8 +7961,23 @@
     benchRefs[site] = id;
     saveBenchRefs();
     plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
-         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+         s.pos.join(','), 'turned', angle[2], 'beside', s.beside);
     return true;
+  }
+
+  /* Which thing of standStation this reference is, by its site, or ''. */
+  function stationOf(id) {
+    var want = Number(id) >>> 0;
+    return Object.keys(benchRefs).find(function (site) { return want && (Number(benchRefs[site]) >>> 0) === want; }) || '';
+  }
+
+  /* Takes a thing standStation stood out of the world, for a block that stands it only for a while (world-events.ts). */
+  function takeStation(site) {
+    var id = benchRefs[site] || 0;
+    if (!id) { return; }
+    try { refCall('Delete', id, []); } catch (e) { plog('stations: could not take', site, 'out of the world:', e); return; }
+    delete benchRefs[site];
+    saveBenchRefs();
   }
 
   /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
@@ -7970,7 +7990,7 @@
       if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
       standStation(station);
     }
-    Object.keys(roomStations).forEach(standStation);
+    Object.keys(roomStations).forEach(function (site) { standStation(site); });
   }
 
   /*
@@ -8313,10 +8333,14 @@
     if (!(pid > 0) || !(count > 0) || !propertyBase(entry.baseId)) { return false; }
     var row = JSON.parse(JSON.stringify(entry));
     row.count = count;
-    var key = String(pid);
-    if (!Object.prototype.hasOwnProperty.call(owing, key)) { owing[key] = []; }
-    owing[key].push({ id: newId(), entries: [row], line: String(line || '') });
+    oweRow(pid, [row], line);
     return true;
+  }
+  function oweRow(pid, entries, line) {
+    var key = String(pid), row = { id: newId(), entries: entries, line: String(line || '') };
+    if (!Object.prototype.hasOwnProperty.call(owing, key)) { owing[key] = []; }
+    owing[key].push(row);
+    return row;
   }
 
   /* Rebuilt field by field, the same discipline as the rest of the register. */
@@ -8545,7 +8569,7 @@
         toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
       }
       var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days, { pid: profileId, name: personName(actorId) });
-      toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
+      if (!result.ok) { toProfile(profileId, result.why); } refreshPanel(actorId); return true;
     }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
         (kind === 'notice' && reward !== 0) || typeof title !== 'string' || typeof body !== 'string') {
@@ -8702,7 +8726,7 @@
     An office's notice is the office's word, not somebody's purchase: no fee
     is taken, nothing goes onto any hold's ledger and nothing is held there,
     so funds and heldOn are as they were. It is otherwise a notice like a
-    person's, on the wall and under Boards in the Esc menu, with the same 60 and 600
+    person's, on the wall, with the same 60 and 600
     limits. It is put up by nobody: by is 0, which is no profile, so no
     person sees it as their own and only that hold's Guard or Jarl takes it
     down, the same as any post on their board (#502, #2551). name is the
@@ -8771,7 +8795,7 @@
       var oldFees = Object.assign({}, boardFees[feeHold]);
       BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[feeHold][type] = Number(amounts[i]); });
       if (!save(true)) { boardFees[feeHold] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
-      toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
+      refreshPanel(actorId); return true;
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
     if (arg === 'reopen') { return reopenBounty(standing, parts, actorId, profileId, toProfile); }
@@ -8807,23 +8831,9 @@
       return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
     }
 
-    /*
-      READING A BOARD IS A PANEL, NOT A LINE IN THE CHAT (#1627). Clicking
-      the board opens its panel there, and J's Boards tab sends
-      /board <hold> for any town's, from anywhere. That line puts the board
-      on J (boardsView) and answers nothing in the chat. With no town, it
-      says where the boards are.
-    */
-    if (!arg) {
-      toProfile(profileId, 'Click a notice board to read it. Every town\'s board is on Boards in the Esc menu.');
-      return true;
-    }
-    if (!Object.prototype.hasOwnProperty.call(boards, arg)) {
-      toProfile(profileId, 'No board in ' + arg + '.');
-      return true;
-    }
-    boardReads[profileId] = arg;
-    refreshPanel(actorId);
+    // A board is read standing at it, on its panel (boardPanel). Only staff read one from
+    // anywhere, on Notice boards under Staff (staffWall).
+    toProfile(profileId, 'Stand at a notice board and click it to read it.');
     return true;
   }
 
@@ -9043,11 +9053,10 @@
   }
 
   /*
-    What somebody is carrying off the boards, anywhere in Skyrim: Your jobs,
-    on the board panel and under Boards in the Esc menu (#1627). It was /jobs, typed.
-    A job is handed back only at the board it came from (dropJob), so the
-    panel puts Put it back on the rows of the board you stand at, and J,
-    which is read only, has none.
+    What somebody is carrying off the boards, anywhere in Skyrim: My jobs on
+    the board panel, and Quests in the Esc menu (#1627). It was /jobs, typed.
+    The panel has Hand it back on the rows of the board you stand at, and
+    Quests has it on every row (/myquests board-leave).
   */
   function jobsOf(profileId, includeWaiting) {
     var out = [];
@@ -9094,7 +9103,6 @@
     n.taken = 0; n.takenName = null;
     if (save() === false) { Object.assign(n, had); toProfile(profileId, 'Could not save that. The bounty is still taken.'); return true; }
     plog('law:', personName(actorId), 'put a bounty in', hold, 'back up:', n.title, 'that', had.takenName, 'had');
-    toProfile(profileId, 'The bounty is back up: ' + n.title + '.');
     if (Number(had.taken) !== Number(profileId) && onlineActorOf(Number(had.taken))) {
       toProfile(had.taken, 'The bounty you took in ' + boardPlace(hold) + ' is back on the board: ' + n.title + '.');
     }
@@ -9164,7 +9172,6 @@
     }
     if(save()===false){Object.assign(n,previous);toProfile(profileId,'Could not safely put that job back.');return true;}
     plog(profileId, 'gave a job back in', hold);
-    toProfile(profileId, 'You put it back on the board.');
     refreshPanel(actorId);
     return true;
   }
@@ -10937,8 +10944,6 @@
     officeRedraw(actorId, had ? had.pid : 0);
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-    toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
-              officeDoes(office, hold));
     return true;
   }
 
@@ -10996,7 +11001,6 @@
       var had = holdHere(office, hold, pid, who);
       plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
            role + ', a role their account holds' + (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
-      toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
       told();
       done(true);
@@ -11078,12 +11082,16 @@
       - outside a dungeon, a cave or a sewer, whose chests fill again from
         the place's tier for whoever comes next (the dungeon loot block);
       - not in the room new characters are made in (isCreationRoom);
+      - in a palace or a jail, only by that hold's Steward, and it is not
+        the one storage they claim of their own (stewardsStorage). Patrick,
+        23 December 2026: "the storage inside of the palces, and dungeons and
+        jail cells should also only be claimable by a steward";
       - not a trade ship's or a cart stop's crate, which opens its panel;
-      - not in a building somebody holds: what is inside a held building
+      - not in a building somebody holds, nor on its porch: what is there
         is its holder's already (#6883), and the holder's own chests need
         no claim of their own: they open for the holder and whoever has
         the building's key, and nobody else (#9507, WHAT STANDS IN A HELD
-        BUILDING).
+        BUILDING, and WHOSE STORAGE A HOUSE'S IS).
 
     A character claims one storage of their own, the way they claim one
     property (#6894), and it lapses on the same clock: 14 real days after
@@ -11167,9 +11175,13 @@
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    // The Tribune is shared beyond the tier-five door (#10189). It has no
-    // loot tier and the population table lists only interiors, not worlds.
-    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
+    // A dungeon that is a world of its own, the Tribune (#10189) and Blackreach, is a dungeon place.
+    return isDungeonPlace(cell) || isDungeonRoom(cell);
+  }
+  /* This container stands in a dungeon, or on the ground of one outdoors. */
+  function inDungeon(id, cell) {
+    if (isPublicDungeonSpace(cell)) { return true; }
+    try { return isDungeonGround(cell, mp.get(id, 'pos')); } catch (e) { return false; }
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -11219,9 +11231,299 @@
   }
 
   /*
+    WHOSE STORAGE A HOUSE'S IS. Patrick, 23 December 2026: "SOmeone who has a
+    claim over a property should automically gain the claim of all the
+    storage inside of said property or like if it's on the proch of a
+    builing or something". So a container is a held building's when it stands
+
+      - in the building's own room;
+      - in a room that is entered only from inside it (a cellar, an upstairs),
+        unless somebody holds that room by itself, or it is a jail;
+      - on its porch: outdoors, within PORCH_REACH of one of its street doors,
+        and no other building's door is nearer. A container the server set
+        down outdoors is nobody's porch: the drop box stands on a board and a
+        camp is its owner's.
+
+    houseOf answers which building that is, held or not, and storageHouse the
+    one that is held. Doors never move, so where they stand is read once.
+  */
+  var PORCH_REACH = 512;    // about 7 metres from the door
+  var PORCH_HEIGHT = 192;   // and on its floor, not the balcony over it or the street under it
+  var houseDoors = null;
+  function doorsStand() {
+    if (houseDoors) { return houseDoors; }
+    var at = { from: Object.create(null), porch: Object.create(null), behind: Object.create(null), stands: Object.create(null) }, read = 0;
+    for (var d in BUILDING_BY_DOOR) {
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, d)) { continue; }
+      var b = BUILDING_BY_DOOR[d], id = idOf(d), cell = '', pos = null;
+      if (!id) { continue; }
+      try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); pos = mp.get(id, 'pos'); } catch (e) { continue; }
+      if (!cell) { continue; }
+      // One door in each room, wherever it leads: a cellar's only door goes up into the house.
+      if (pos && isRoom(cell) && !at.stands[cell]) { at.stands[cell] = pos; }
+      // A gate has no inside, so nothing is in it or on its porch; and a way out leads into nothing.
+      if (isGateSite(b) || wayOut(d)) { continue; }
+      read++;
+      if (cell === b) { continue; }
+      if (!at.from[b]) { at.from[b] = []; }
+      if (at.from[b].indexOf(cell) < 0) { at.from[b].push(cell); }
+      if (!isRoom(cell) && pos) {
+        if (!at.porch[cell]) { at.porch[cell] = []; }
+        at.porch[cell].push({ b: b, pos: pos });
+      }
+    }
+    Object.keys(at.from).forEach(function (room) {
+      var outer = outerOf(at.from[room], room);
+      if (!outer) { return; }
+      if (!at.behind[outer]) { at.behind[outer] = []; }
+      at.behind[outer].push(room);
+    });
+    // A server whose doors are not up yet is asked again.
+    if (read) { houseDoors = at; }
+    return at;
+  }
+  function isGateSite(building) { return isCityEntrance(building) || buildingOf(building) === building; }
+  function isRoom(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
+
+  /*
+    The building a room is entered from, when every door into it stands in
+    that one building; or ''. A jail behind a barracks (Falkreath's,
+    Dawnstar's and Morthal's) is its Steward's all the same, never the
+    barracks holder's.
+  */
+  function outerOf(from, room) {
+    if (!from || from.length !== 1 || !isRoom(from[0])) { return ''; }
+    return isStewardsClaim(room) && !isStewardsClaim(from[0]) ? '' : from[0];
+  }
+  function outerRoom(room) { return outerOf(doorsStand().from[room], room); }
+  /* A room's holder, or the holder of the building it is entered from: the building held, or ''. */
+  function heldAround(room) {
+    var seen = [];
+    while (room && seen.indexOf(room) < 0 && !nobodysPlace(room)) {
+      if (holderOf(room)) { return room; }
+      seen.push(room);
+      room = outerRoom(room);
+    }
+    return '';
+  }
+  /* Every room behind a held building that nobody holds by itself. */
+  function roomsBehind(building) {
+    var out = [], next = [building], behind = doorsStand().behind;
+    while (next.length) {
+      (behind[next.pop()] || []).forEach(function (room) {
+        if (out.indexOf(room) >= 0 || room === building || nobodysPlace(room) || holderOf(room)) { return; }
+        out.push(room);
+        next.push(room);
+      });
+    }
+    return out;
+  }
+  /* The building whose porch this spot outdoors is on: the nearest street door's in reach, or ''. */
+  function porchOf(world, pos) {
+    var doors = (pos && doorsStand().porch[world]) || [], best = '', near = PORCH_REACH * PORCH_REACH;
+    for (var i = 0; i < doors.length; i++) {
+      var p = doors[i].pos, dx = p[0] - pos[0], dy = p[1] - pos[1], dz = Math.abs(p[2] - pos[2]);
+      if (dz > PORCH_HEIGHT || dx * dx + dy * dy > near) { continue; }
+      near = dx * dx + dy * dy;
+      best = doors[i].b;
+    }
+    return best;
+  }
+  /* The held building this container belongs to, or ''. */
+  function storageHouse(id) {
+    var cell = '', pos = null;
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); pos = mp.get(id, 'pos'); } catch (e) { return ''; }
+    if (!cell) { return ''; }
+    if (isRoom(cell) || holderOf(cell)) { return heldAround(cell); }
+    if ((Number(id) >>> 0) >= 0xff000000 || isPublicDungeonSpace(cell)) { return ''; }
+    var house = porchOf(cell, pos);
+    return house && holderOf(house) ? house : '';
+  }
+
+  /* A room whose storage only its hold's Steward claims: a palace's or a jail's. */
+  function stewardsStorage(cell) { return isPalace(cell) || !!jailOfBuilding(cell); }
+  /* The storage somebody claimed of their own, which leaves out what they claimed as Steward. */
+  function ownStorageOf(profileId) {
+    return storageHeldBy(profileId).filter(function (d) { return !stewardsStorage(storage[d].cell); });
+  }
+
+  /*
+    A BUILDING THAT IS CLAIMED TAKES ITS STORAGE WITH IT. Somebody may have
+    claimed a chest in it, or on its porch, while nobody held the building.
+    That claim ends, and what is in the chest goes back to whoever claimed it,
+    into their pack when they are next in the world, so nobody loses a thing
+    because somebody else claimed the house. A chest the new holder claimed
+    themselves is simply the house's now, with everything left in it.
+  */
+  function houseTakesStorage(building) {
+    var held = holderOf(building);
+    if (!held) { return; }
+    Object.keys(storage).forEach(function (desc) {
+      var id = idOf(desc), c = storageHolder(desc);
+      if (!c || !id || storageHouse(id) !== building) { return; }
+      if (c.by !== held.by) {
+        storageBack(desc, held.name + ' holds ' + placeOf(building) + ' now, so ' + c.label + ' is no longer yours. What was in it is in your pack.');
+        return;
+      }
+      delete storage[desc];
+      if (!save()) { storage[desc] = c; return; }
+      turnLock(desc, false);
+      plog(c.label, '(' + desc + ') goes with', nameOf(building) + ', which', held.name, 'holds');
+    });
+  }
+
+  /*
+    A CHEST EMPTIED BACK TO WHOEVER CLAIMED IT. Two stores change: the
+    register, which owes them what was in it (OWED INTO A PACK, #4258), and
+    the chest, which the engine saves on its own clock. A server that stopped
+    between the two would come back with the things in both. So the register
+    is written first, with a mark in emptied[chest], and the chest is given
+    the same mark in the turn it is emptied, so the engine saves both or
+    neither. At the next start a chest without its mark was never saved empty,
+    and is emptied then (emptiedAtStart).
+  */
+  var EMPTIED = 'thornswoodStorageEmptied';
+  try {
+    mp.makeProperty(EMPTIED, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { plog('could not make', EMPTIED + ':', e); }
+
+  function storageBack(desc, line) {
+    var c = storage[desc], id = idOf(desc), things = [];
+    try { things = ((mp.get(id, 'inventory') || {}).entries || []).filter(function (e) { return e && e.count > 0; }); }
+    catch (e) { plog('could not read', c.label, '(' + desc + ') to give it back, so it stays claimed:', e); return false; }
+    things = JSON.parse(JSON.stringify(things));
+    if (!things.every(function (e) { return propertyBase(e.baseId) && Number.isInteger(e.count); })) {
+      plog(c.label, '(' + desc + ') holds a thing the register cannot keep, so it stays claimed');
+      return false;
+    }
+    var key = String(c.by), had = emptied[desc], owed = null;
+    if (things.length) { owed = oweRow(c.by, things, line); emptied[desc] = owed.id; }
+    delete storage[desc];
+    if (!save(true)) {
+      storage[desc] = c;
+      if (owed) {
+        owing[key].splice(owing[key].indexOf(owed), 1);
+        if (!owing[key].length) { delete owing[key]; }
+        if (had) { emptied[desc] = had; } else { delete emptied[desc]; }
+      }
+      return false;
+    }
+    if (owed) { emptyChest(desc); } else if (onlineActorOf(c.by)) { tellPerson(c.by, line.replace(/ What was in it.*$/, '')); }
+    turnLock(desc, false);
+    plog(c.label, '(' + desc + '), claimed by', c.name + ', ended:', things.length, 'thing(s) owed back to them');
+    return true;
+  }
+  function emptyChest(desc) {
+    var id = idOf(desc);
+    mp.set(id, EMPTIED, emptied[desc]);
+    mp.set(id, 'inventory', { entries: [] });
+  }
+  function emptiedAtStart() {
+    var done = 0;
+    Object.keys(emptied).forEach(function (desc) {
+      var id = idOf(desc);
+      if (!id) { return; }
+      if (mp.get(id, EMPTIED) === emptied[desc]) { delete emptied[desc]; done++; } else { emptyChest(desc); }
+    });
+    if (done) { save(); }
+  }
+
+  /*
+    The rooms that had a tier in the build Main ran before these rules
+    (1.3.288) and that isDungeonRoom does not name. The step below reads it
+    and takes it along when it goes.
+  */
+  var OPEN_BEFORE = {
+    '15224:skyrim.esm': 1, '15233:skyrim.esm': 1, '1526a:skyrim.esm': 1, '15275:skyrim.esm': 1,
+    '15284:skyrim.esm': 1, '1ab5f:skyrim.esm': 1, '1ab60:skyrim.esm': 1, '1cdd9:skyrim.esm': 1,
+    '1db4e:skyrim.esm': 1, '1db9:dawnguard.esm': 1, '240000:thornswood-content.esp': 1,
+    '244000:thornswood-content.esp': 1, '248000:thornswood-content.esp': 1,
+    '298000:thornswood-content.esp': 1, '29c000:thornswood-content.esp': 1,
+    '2a0000:thornswood-content.esp': 1, '2c8000:thornswood-content.esp': 1,
+    '2c8001:thornswood-content.esp': 1, '2cc000:thornswood-content.esp': 1,
+    '2cc001:thornswood-content.esp': 1, '2d0000:thornswood-content.esp': 1,
+    '2d0001:thornswood-content.esp': 1, '2ec002:thornswood-content.esp': 1,
+    '2f0002:thornswood-content.esp': 1, '2f4002:thornswood-content.esp': 1,
+    '2f8002:thornswood-content.esp': 1, '308000:thornswood-content.esp': 1, '34864:skyrim.esm': 1,
+    '3486e:skyrim.esm': 1, '362d8:skyrim.esm': 1, '37d7:dawnguard.esm': 1, '5b88b:skyrim.esm': 1,
+    '65ab6:skyrim.esm': 1, '6daa0:skyrim.esm': 1
+  };
+
+  /*
+    THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
+    them, and gone from the next release. Its mark is steps.tierRooms, so it
+    runs once more where steps.claimRules stands: that build ran it before
+    Dawnstar Sanctuary and the Shrine of Mehrunes Dagon were dungeons, and
+    storage in those was still claimed (#10371):
+      - a claim on a place nobody may hold ends, its doors unlock, and rent
+        owed on it stays owed;
+      - a chest claimed in a dungeon ends. One that was somebody's until now
+        is given back what is in it; one the dungeon rule already opened to
+        everybody holds the dungeon's own loot, which stays. Which rooms that
+        rule had opened is read from OPEN_BEFORE and isDungeonRoom, never
+        from today's tier table: a room that got its tier after these rules
+        was still somebody's storage when they came;
+      - a chest in or on the porch of a building somebody holds goes with the
+        building, and what is in it goes back (houseTakesStorage).
+    A jail somebody holds without being its Steward stays theirs until it
+    lapses or is evicted, as a palace's claim did (#5969).
+  */
+  // ONE-TIME #10723: Main has not run it yet.
+  function claimRulesOnce() {
+    if (steps.tierRooms) { return; }
+    var ended = [];
+    Object.keys(claims).forEach(function (b) {
+      if (!nobodysPlace(b)) { return; }
+      keepOwed(b, claims[b], Date.now());
+      plog('the claim of', claims[b].name, 'on', nameOf(b), 'ends: nobody may hold it');
+      delete claims[b];
+      ended.push(b);
+    });
+    Object.keys(storage).forEach(function (desc) {
+      var c = storageHolder(desc);
+      if (!c || !idOf(desc) || !inDungeon(idOf(desc), c.cell)) { return; }
+      if (!OPEN_BEFORE[c.cell.toLowerCase()] && !isDungeonRoom(c.cell)) {
+        storageBack(desc, c.label + ' is in a dungeon, which nobody claims now. What was in it is in your pack.');
+        return;
+      }
+      delete storage[desc];
+      turnLock(desc, false);
+    });
+    Object.keys(claims).forEach(houseTakesStorage);
+    steps.tierRooms = Date.now();
+    if (!save(true)) { delete steps.tierRooms; return; }
+    ended.forEach(claimEnded);
+    pushAll();
+  }
+  // END ONE-TIME #10723
+
+  // ONE-TIME #10717: Main has not run it yet.
+  /*
+    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
+    with this, and gone from the next release (#10717). Until 24 December the
+    server kept such a door as open and locked. Every game near it swung the
+    door it had just locked, several times a second, and one whose person
+    could pick the lock would have opened it for everybody. A lock shuts its
+    door now, so each of these is locked again.
+  */
+  function shutCellsOnce() {
+    if (steps.shutCells) { return; }
+    Object.keys(law.cells).forEach(function (cell) {
+      if (law.cells[cell] !== true) { return; }
+      cellDoors(cell).forEach(function (d) {
+        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
+        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
+      });
+    });
+    steps.shutCells = Date.now();
+    if (!save(true)) { delete steps.shutCells; }
+  }
+  // END ONE-TIME #10717
+
+  /*
     The container this press or look is about, and whether it may be
-    claimed: { desc, cell, pos, why }, why '' when it may, or null when it is
-    not a container at all.
+    claimed: { desc, cell, pos, why, house }, why '' when it may, house the
+    held building it belongs to, or null when it is not a container at all.
   */
   function storageAt(refrId, profileId) {
     var id = Number(refrId) >>> 0;
@@ -11235,17 +11537,13 @@
       cell = String(mp.get(id, 'worldOrCellDesc') || '');
       pos = mp.get(id, 'pos');
     } catch (e) { return null; }
-    var out = { desc: desc, cell: cell, pos: pos, why: '' };
+    var out = { desc: desc, cell: cell, pos: pos, why: '', house: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
     if (isCreationRoom(cell)) {
       out.why = CREATION_ROOM_CLAIM;
-      return out;
-    }
-    if (isPublicDungeonSpace(cell)) {
-      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
     if (cofferOf(desc)) {
@@ -11261,11 +11559,20 @@
         return out;
       }
     }
-    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) ? holderOf(cell) : null;
-    if (house) {
-      out.why = house.by === profileId
-        ? 'This is in ' + nameOf(cell) + ', which you hold, so what is in it is yours already.'
-        : 'This is in ' + nameOf(cell) + ', which somebody holds, so it is theirs.';
+    var fallen = heldPlace(cell, pos);
+    if (fallen) {
+      out.why = fallen;
+      return out;
+    }
+    out.house = storageHouse(id);
+    if (out.house) {
+      out.why = holderOf(out.house).by === profileId
+        ? 'This belongs to ' + nameOf(out.house) + ', which you hold, so it is yours already.'
+        : 'This belongs to ' + nameOf(out.house) + ', which somebody holds, so it is theirs.';
+    } else if (inDungeon(id, cell)) {
+      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
+    } else if (stewardsStorage(cell) && !canClaimStewardsClaim(profileId, cell)) {
+      out.why = 'Only the steward of this hold claims storage in ' + stewardsClaimIs(cell) + '.';
     }
     return out;
   }
@@ -11318,7 +11625,7 @@
       } else if (held) {
         line.t = lockedNow(at.desc) ? 'Claimed storage, locked.' : 'Claimed storage.';
       } else if (profileId) {
-        var mine = storageHeldBy(profileId);
+        var mine = stewardsStorage(at.cell) ? [] : ownStorageOf(profileId);
         if (mine.length >= STORAGE_PER_CHARACTER) {
           line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
         } else {
@@ -11379,7 +11686,7 @@
                                                  : 'Somebody has claimed this already.');
       return true;
     }
-    var mine = storageHeldBy(profileId);
+    var mine = stewardsStorage(at.cell) ? [] : ownStorageOf(profileId);
     if (mine.length >= STORAGE_PER_CHARACTER) {
       toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +
                 'of their own. Give it up on the property page of K first.');
@@ -11440,9 +11747,6 @@
     held.touched = Date.now();
     save();
     plog(held.name, on ? 'locked' : 'unlocked', held.label, '(' + desc + ')');
-    toProfile(profileId, on
-      ? 'You lock your storage, for everyone. Anybody else has to pick the lock.'
-      : 'You unlock your storage. Anybody can open it until you lock it again.');
     return true;
   }
 
@@ -11458,7 +11762,8 @@
     var desc = containerDesc(refrId);
     // A coffer's own lock is what keeps people out of it, in a held building too.
     if (desc && cofferOf(desc)) { return ''; }
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
+    // A held building's storage is its holder's, whoever claimed the chest before.
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc) || storageHouse(refrId)) { return heldBuildingStorage(actorId, refrId); }
     var c = storageHolder(desc);
     if (!c) { return ''; }
     var pid = 0;
@@ -11481,19 +11786,19 @@
     nobody else: the holder, and whoever holds its key, its deed or the
     master key cut for them, which is how a holder gives somebody the house.
     A guard's way through a jail's doors is no way into its chests, and a
-    house left unlocked lets people in, not into its storage. The cell the
-    container stands in now decides, so a chest the holder set down is
-    covered as well as the world's own.
+    house left unlocked lets people in, not into its storage. Where the
+    container stands now decides (storageHouse), so a chest the holder set
+    down inside is covered as well as the world's own.
   */
   function heldBuildingStorage(actorId, refrId) {
-    var cell = String(mp.get(refrId, 'worldOrCellDesc') || '');
-    var held = cell ? holderOf(cell) : null;
+    var house = storageHouse(refrId);
+    var held = house ? holderOf(house) : null;
     if (!held) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (pid && held.by === pid) { return ''; }
-    if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
-    return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
+    if (holdsKey(actorId, house) || holdsDeed(actorId, house) || holdsMasterKey(actorId, house)) { return ''; }
+    return 'This belongs to ' + nameOf(house) + ', which somebody holds, and only they and whoever has its key open it.';
   }
 
   /*
@@ -11520,7 +11825,6 @@
     if (!turnLock(desc, on)) { toProfile(profileId, 'The lock did not turn, so nothing changed. Ask staff to check it.'); return true; }
     g.__thornswoodOffice.lockTurned(desc);
     plog(personName(actorId), on ? 'locked' : 'unlocked', 'the coffer of', coffer.name, '(' + desc + ')');
-    toProfile(profileId, on ? 'You lock the coffer.' : 'You unlock the coffer. Anybody can open it until it is locked again.');
     return true;
   }
 
@@ -11575,7 +11879,7 @@
   function chestFor(actorId, ownerId) {
     var at = chestNear(actorId, ownerId);
     if (!at) { return { why: NO_CHEST }; }
-    var claimed = storageHolder(at.desc), house = holderOf(at.cell);
+    var claimed = storageHolder(at.desc), house = at.house ? holderOf(at.house) : null;
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
     if (!ours || isPublicDungeonSpace(at.cell)) {
@@ -11604,7 +11908,7 @@
     var id = idOf(desc), cell = '';
     try { cell = id ? String(mp.get(id, 'worldOrCellDesc') || '') : ''; } catch (e) { cell = ''; }
     var kept = false;
-    if (cell && owner.pid && !holderOf(cell) && !storageHeldBy(owner.pid).length) {
+    if (cell && owner.pid && !storageHouse(id) && !stewardsStorage(cell) && !ownStorageOf(owner.pid).length) {
       var now = Date.now();
       storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell, containerPos(desc)) };
       kept = save();
@@ -11624,8 +11928,9 @@
     plugins know nothing of claims, so a held house's own chests were its
     old NPC owner's, and taking from them stole from somebody who is not
     there. This says who it is: the holder of storage claimed at the chest,
-    else the holder of the building the reference is in, as the character
-    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    else the holder of the building the reference is in, or of the one its
+    room is entered from, or whose porch a chest stands on (WHOSE STORAGE A
+    HOUSE'S IS), as the character who holds it (mp.getActorsByProfileId). null is no claim here, and the
     plugins' owner stands. A press on a container or an item asks it, and
     onActivate writes the answer on the reference before anything is taken
     (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
@@ -11650,7 +11955,8 @@
     if (!held) {
       var cell = '';
       try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
-      held = cell ? holderOf(cell) : null;
+      var at = storageAt(refrId, 0), house = heldAround(cell) || (at && at.house);
+      held = house ? holderOf(house) : null;
     }
     return held ? characterOf(held.by) : null;
   }
@@ -11852,6 +12158,481 @@
   }
 
   /*
+    WHAT PEOPLE HAD IN A CITY THAT FELL (#10494). Patrick, 27 Dec 2026, on
+    what becomes of homes and shops in fallen Falkreath: "all property and
+    styoage is lost and a notification to any that has that is sent to speak
+    with staff to reclaim and than it lissts of the itmes that were in said
+    stroages, and they get their free property and storage claims back".
+
+    The world events block calls eventTakes when an event that takes homes is
+    on: spec is { event, run, name, inside(cell, pos) }. Every building,
+    storage and farm somebody holds on its ground ends there and then, so
+    they can claim elsewhere at once, and what lay in their chests goes on
+    the lost book, a part of this register:
+
+      lostBook.falls  the run of each event that has taken already, so a run
+                      takes once, however often the server starts in it
+      lostBook.seq    the number of the last row
+      lostBook.rows   one row for each thing lost: { n, event, name, at, by,
+                      who, kind, id, label, claim, chests, told, given,
+                      returned }. claim is the claim as it was; chests is
+                      [{ desc, name, items: [{ name, count }], entries }],
+                      entries being the stacks as the engine keeps them.
+                      unread is on a row with a chest that could not be read:
+                      that chest is left as it is, and the notice says so.
+
+    NOTHING IS LOST TO A STOP HALFWAY. The rows, the ended claims and the run
+    go to disk in one write, before a chest is touched: a stop before it has
+    taken nothing, and the next start takes. After it each chest is emptied
+    and marked with its row's number (LOST_MARK) in one turn of the event
+    loop, and the engine saves a chest and its marks together. So a chest
+    that comes back from a stop with an older mark than its row still holds
+    what the row says was taken, and is emptied then (finishTaking); one with
+    the row's mark, or a later one, was emptied and saved, and what is in it
+    now was put there since. A new process that reads the mark back writes
+    the chest down as done, and nothing looks at it for that row again.
+
+    STAFF GIVE IT BACK from the Claims page: the things go to their holder's
+    pack through owe, whether or not they are in the world, in the same write
+    that marks the row given, so they are given once. The place goes back as
+    the claim it was, so its deed and keys fit again, once the city is free
+    and nobody else holds it.
+
+    A CHARACTER DEAD FOR GOOD leaves what they had by the same book (see WHAT
+    A CHARACTER DEAD FOR GOOD LEAVES), with their rows under the event 'death'
+    and lostBook.dead saying whose has been seen to.
+
+    A group's coffer is the group's, not its owner's, so it stays where it is
+    behind its own lock. Furniture somebody set down stays in the building,
+    as it does when any claim ends, and is theirs again with the building.
+  */
+  var LOST_MARK = 'thornswoodLostMark';
+  try { mp.makeProperty(LOST_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by an earlier load. harmless. */ }
+
+  function loadLost() {
+    var raw = registerRead.doc && registerRead.doc.lost, out = { seq: 0, falls: {}, dead: {}, rows: [] };
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) { return out; }
+    out.seq = Number.isSafeInteger(raw.seq) && raw.seq > 0 ? raw.seq : 0;
+    Object.keys(raw.falls || {}).forEach(function (k) {
+      if (/^[a-z0-9-]{1,32}$/.test(k) && /^[0-9a-f]{16}$/.test(String(raw.falls[k]))) { out.falls[k] = String(raw.falls[k]); }
+    });
+    Object.keys(raw.dead || {}).forEach(function (k) {
+      if (/^[1-9][0-9]{0,15}$/.test(k) && raw.dead[k] && Number(raw.dead[k].at) > 0) { out.dead[k] = raw.dead[k]; }
+    });
+    raw.rows.forEach(function (r) {
+      if (!r || !Number.isSafeInteger(r.n) || r.n < 1 || !(Number(r.by) > 0) || ['property', 'storage', 'farm', 'pack'].indexOf(r.kind) < 0 || !Array.isArray(r.chests)) {
+        plog('a row of what a fallen city took would not read and is left out:', r && r.n);
+        return;
+      }
+      out.seq = Math.max(out.seq, r.n);
+      out.rows.push(r);
+    });
+    if (out.rows.length) { plog('read', out.rows.length, 'row(s) of what people had in a fallen city'); }
+    return out;
+  }
+
+  /* What lies in a container, as the engine keeps it, or null when it could not be read. */
+  function lyingIn(id) {
+    try {
+      var inv = mp.get(id, 'inventory');
+      return ((inv && inv.entries) || []).filter(function (e) { return e && Number(e.count) > 0; }).map(function (e) { return JSON.parse(JSON.stringify(e)); });
+    } catch (e) { plog('could not read what lies in', containerDesc(id) + ':', e); return null; }
+  }
+  /*
+    Every container standing in a room, wherever in it. The engine answers
+    for the grid squares round one spot, so each square something was found
+    in is asked in turn until none is new. Null when the room has no door
+    to start from.
+  */
+  function containersIn(cell) {
+    var start = insideOf(cell) || doorsStand().stands[cell], ask = [start], squares = {}, seen = {}, out = [];
+    if (!start) { return null; }
+    while (ask.length) {
+      var at = ask.pop(), square = Math.floor(at[0] / 4096) + ',' + Math.floor(at[1] / 4096);
+      if (squares[square]) { continue; }
+      squares[square] = true;
+      (mp.getNeighborsByPosition(cell, at) || []).forEach(function (id) {
+        if (!id || seen[id]) { return; }
+        seen[id] = true;
+        if (String(mp.get(id, 'worldOrCellDesc') || '') !== cell) { return; }
+        var pos = mp.get(id, 'pos');
+        if (pos) { ask.push(pos); }
+        if (kindIsContainer(String(mp.get(id, 'baseDesc') || ''))) { out.push(id); }
+      });
+    }
+    return out;
+  }
+  /*
+    Every container that goes with a held building (storageHouse): in it, in
+    the rooms reached only from it and on its porch; and whether every one of
+    those rooms could be looked through.
+  */
+  function chestsOf(building) {
+    var out = [], whole = true;
+    [building].concat(roomsBehind(building)).forEach(function (room) {
+      var there = containersIn(room);
+      if (there) { out = out.concat(there); } else { whole = false; }
+    });
+    var porches = doorsStand().porch;
+    Object.keys(porches).forEach(function (world) {
+      porches[world].forEach(function (door) {
+        if (door.b !== building) { return; }
+        (mp.getNeighborsByPosition(world, door.pos) || []).forEach(function (id) {
+          if (id && out.indexOf(id) < 0 && kindIsContainer(String(mp.get(id, 'baseDesc') || '')) && storageHouse(id) === building) { out.push(id); }
+        });
+      });
+    });
+    return { there: out, whole: whole };
+  }
+  function lostChest(id, name) {
+    var entries = lyingIn(id);
+    if (!entries) { return { unread: true }; }
+    if (!entries.length) { return null; }
+    return { desc: containerDesc(id), name: name, entries: entries,
+             items: entries.map(function (e) { return { name: itemName(e), count: Number(e.count) }; }) };
+  }
+  /* What somebody holds on this ground now: { kind, id, claim, label } each. A lapsed claim is no claim. */
+  function heldInside(inside) {
+    var out = [], farm = g.__thornswoodFarming;
+    Object.keys(claims).forEach(function (b) {
+      var c = inside(b, null) ? holderOf(b) : null;
+      if (c) { out.push({ kind: 'property', id: b, claim: c, label: placeOf(b) }); }
+    });
+    Object.keys(storage).forEach(function (d) {
+      var s = storageHolder(d);
+      if (s && inside(s.cell, containerPos(d))) { out.push({ kind: 'storage', id: d, claim: s, label: s.label }); }
+    });
+    ((farm && farm.farms) ? farm.farms() : []).forEach(function (f) {
+      if (inside(f.cell, [f.x, f.y, 0])) { out.push({ kind: 'farm', id: String(f.pid), claim: { by: f.pid, name: f.name, cell: f.cell, x: f.x, y: f.y }, label: 'a farm' }); }
+    });
+    return out;
+  }
+
+  function eventTakes(spec) {
+    if (lostBook.falls[spec.event] === spec.run) { return { ok: true, taken: 0 }; }
+    var before = { claims: claims, storage: storage, arrears: arrears, lostBook: lostBook }, now = Date.now();
+    var held = heldInside(spec.inside), rows = [];
+    var draft = JSON.parse(JSON.stringify(before));
+    held.forEach(function (h) {
+      var chests = [], unread = false;
+      if (h.kind === 'property') {
+        var found = { there: [], whole: false };
+        try { found = chestsOf(h.id); } catch (e) { plog('could not look for the chests in', nameOf(h.id) + ':', e); }
+        unread = !found.whole;
+        found.there.forEach(function (id) {
+          var desc = containerDesc(id);
+          // A chest somebody claimed there is a row of its own, and a coffer is its group's.
+          if (cofferOf(desc) || storageHolder(desc)) { return; }
+          chests.push(lostChest(id, baseItemName(idOf(String(mp.get(id, 'baseDesc') || ''))) || 'Chest'));
+        });
+      } else if (h.kind === 'storage') { chests.push(lostChest(idOf(h.id), h.label)); }
+      unread = unread || chests.some(function (c) { return c && c.unread; });
+      rows.push({ n: ++draft.lostBook.seq, event: spec.event, name: spec.name, at: now, by: Number(h.claim.by), who: String(h.claim.name || 'somebody'),
+                  kind: h.kind, id: h.id, label: h.label, claim: JSON.parse(JSON.stringify(h.claim)), unread: unread,
+                  chests: chests.filter(function (c) { return c && !c.unread; }) });
+    });
+    draft.lostBook.rows = draft.lostBook.rows.concat(rows);
+    draft.lostBook.falls[spec.event] = spec.run;
+    claims = draft.claims; storage = draft.storage; arrears = draft.arrears; lostBook = draft.lostBook;
+    rows.forEach(function (r) {
+      // What the holder owed, counted up to now and no further, stays theirs (#3950).
+      if (r.kind === 'property') { keepOwed(r.id, claims[r.id], now); delete claims[r.id]; }
+      if (r.kind === 'storage') { delete storage[r.id]; }
+    });
+    if (!save(true)) {
+      claims = before.claims; storage = before.storage; arrears = before.arrears; lostBook = before.lostBook;
+      plog(spec.name + ': the register could not be written, so nobody lost anything');
+      return { ok: false, taken: 0 };
+    }
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { claimEnded(r.id); }
+      if (r.kind === 'storage') { turnLock(r.id, false); }
+    });
+    plog(spec.name + ':', rows.length, 'claim(s) ended and', rows.reduce(function (n, r) { return n + r.chests.length; }, 0), 'chest(s) taken');
+    finishTaking();
+    pushAll();
+    rows.forEach(function (r) { redrawPanel(onlineActorOf(r.by)); });
+    return { ok: true, taken: rows.length };
+  }
+
+  /*
+    The rest of a taking, after its write: the chests emptied, the farms let
+    go and each holder told. At once, and again as the gamemode starts, for
+    whatever a stop left undone.
+  */
+  function finishTaking() {
+    var farming = g.__thornswoodFarming, character = g.__thornswoodCharacter, changed = false, tell = {};
+    // What this process emptied itself, over a gamemode reload too: its mark is not known to be on disk yet.
+    var mine = globalThis.__thornswoodLostEmptied = globalThis.__thornswoodLostEmptied || {};
+    lostBook.rows.forEach(function (r) {
+      r.chests.forEach(function (c) {
+        if (c.done) { return; }
+        var id = idOf(c.desc);
+        try {
+          if (!id) { return; }
+          if (Number(mp.get(id, LOST_MARK) || 0) >= r.n) {
+            if (!mine[r.n + ' ' + c.desc]) { c.done = true; changed = true; }
+            return;
+          }
+          mp.set(id, 'inventory', { entries: [] });
+          mp.set(id, LOST_MARK, r.n);
+          mine[r.n + ' ' + c.desc] = true;
+        } catch (e) { plog('could not empty the chest', c.desc, 'of row', r.n + ':', e); }
+      });
+      if (r.kind === 'farm' && !r.ended) {
+        var f = farming && farming.farmOf ? farming.farmOf(r.by) : null, here = f && f.cell === r.claim.cell && f.pos[0] === r.claim.x && f.pos[1] === r.claim.y;
+        if (farming && (!here || farming.giveUp(r.by).saved)) { r.ended = true; changed = true; }
+      }
+      if (!r.told && r.kind !== 'pack') { (tell[r.by + ' ' + r.event + ' ' + r.at] = tell[r.by + ' ' + r.event + ' ' + r.at] || []).push(r); }
+    });
+    Object.keys(tell).forEach(function (key) {
+      var rows = tell[key], notice = lostNotice(rows);
+      if (!character || !character.leaveNotice || !character.leaveNotice(rows[0].by, notice)) { plog('no notice could be left for profile', rows[0].by, 'of what', rows[0].name, 'took'); return; }
+      rows.forEach(function (r) { r.told = true; });
+      changed = true;
+    });
+    if (changed && !save(true)) { plog('the register could not keep who was told of what a fallen city took, so they are told again at the next start'); }
+  }
+  function lostThings(chests) {
+    return chests.map(function (c) { return c.name + ': ' + c.items.map(function (i) { return i.count + ' ' + i.name; }).join(', ') + '.'; });
+  }
+  function lostNotice(rows) {
+    var lists = rows.reduce(function (out, r) { return out.concat(lostThings(r.chests)); }, []);
+    return { id: 'lost-' + rows[0].n, at: rows[0].at, title: rows[0].name + ' has fallen',
+      text: 'What you held there is lost: ' + rows.map(function (r) { return r.label; }).join('; ') + '. Speak with staff to get it back. You are free to claim somewhere else.' +
+        (lists.length ? '\n\nWhat was in your storage there:\n' + lists.join('\n') : rows.some(function (r) { return r.unread; }) ? '' : '\n\nNothing was in your storage there.') +
+        rows.filter(function (r) { return r.unread; }).map(function (r) { return '\n\nNot every chest in ' + r.label + ' could be read, and one that could not was left as it was. Tell staff, who can look.'; }).join('') };
+  }
+
+  /*
+    WHAT A CHARACTER DEAD FOR GOOD LEAVES (#10494). Patrick, 27 Dec 2026, C on
+    q-10494-falk-8-belongings: "The pack stays where they fell, and the house
+    is free at once, with everything in it for whoever comes first." Every
+    character dead for good, wherever and however.
+
+    The Soul Cairn block (soul-cairn.ts) calls these from its tick, before it
+    takes anybody there: deathTakes for each dead profile, deathReturns for
+    one an admin brought back. lostBook.dead[profile] is { at, n, ref, cell,
+    pos, packed } once their claims have ended: ref is the knapsack their pack
+    goes into, and packed is said when it is in it.
+
+    Their buildings, storage and farm end in the write that puts them on the
+    book, chests and all left as they are. A faction's base is the faction's
+    and stays, and passes to its next Leader. The pack goes into a knapsack
+    standing where they fell, open to anybody: the engine sets both packs in
+    one call and saves them together, and DEAD_MARK goes on the character in
+    the same turn, so a start after a stop knows from the character itself
+    whether the pack has left it.
+
+    Brought back, they get what is still in the knapsack, and each claim that
+    nobody else has made since. One given back after dropping out of an event
+    gets the claims alone (deathPackStays).
+  */
+  var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
+  try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by an earlier load. harmless. */ }
+
+  function characterOf(pid) {
+    try { return (mp.getActorsByProfileId(pid) || [])[0] || 0; }
+    catch (e) { plog('could not find the character of profile', pid + ':', e); return 0; }
+  }
+  /*
+    The rule began on a server that had dead characters already: whoever was
+    dead before it keeps what they have. Once, and only from a list that has
+    been read.
+  */
+  function deadBefore(pids) {
+    if (steps.deadLeave) { return true; }
+    steps.deadLeave = Date.now();
+    pids.forEach(function (pid) { lostBook.dead[pid] = { at: steps.deadLeave, packed: true, before: true }; });
+    if (save(true)) { return true; }
+    delete steps.deadLeave;
+    lostBook.dead = {};
+    return false;
+  }
+  function deathTakes(pid, where) {
+    pid = Number(pid);
+    if (!lostBook.dead[pid] && !deathClaims(pid, where)) { return false; }
+    return lostBook.dead[pid].packed === true || deathPack(pid);
+  }
+  function deathClaims(pid, where) {
+    var actor = characterOf(pid), now = Date.now(), before = { claims: claims, storage: storage, arrears: arrears, lostBook: lostBook };
+    if (!actor || !where) { return false; }
+    var who = personName(actor), rows = [];
+    var held = heldInside(function () { return true; }).filter(function (h) { return Number(h.claim.by) === pid && !h.claim.faction; });
+    var draft = JSON.parse(JSON.stringify(before));
+    held.forEach(function (h) {
+      rows.push({ n: ++draft.lostBook.seq, event: 'death', name: '', at: now, by: pid, who: who, kind: h.kind, id: h.id, label: h.label,
+                  claim: JSON.parse(JSON.stringify(h.claim)), chests: [], told: true });
+    });
+    draft.lostBook.rows = draft.lostBook.rows.concat(rows);
+    draft.lostBook.dead[pid] = { at: now, n: ++draft.lostBook.seq, cell: where.desc, pos: where.pos.slice(), ref: 0, packed: false };
+    claims = draft.claims; storage = draft.storage; arrears = draft.arrears; lostBook = draft.lostBook;
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { keepOwed(r.id, claims[r.id], now); delete claims[r.id]; }
+      if (r.kind === 'storage') { delete storage[r.id]; }
+    });
+    if (!save(true)) {
+      claims = before.claims; storage = before.storage; arrears = before.arrears; lostBook = before.lostBook;
+      return false;
+    }
+    rows.forEach(function (r) {
+      if (r.kind === 'property') { claimEnded(r.id); }
+      if (r.kind === 'storage') { turnLock(r.id, false); }
+    });
+    plog(who, 'is dead for good:', rows.length, 'claim(s) are free');
+    finishTaking();
+    pushAll();
+    return true;
+  }
+  function deathPack(pid) {
+    var d = lostBook.dead[pid], actor = characterOf(pid), entries, base, before;
+    if (!actor) { return false; }
+    try {
+      if (Number(mp.get(actor, DEAD_MARK) || 0) >= d.n) { return packLeft(pid, d); }
+      entries = lyingIn(actor);
+      if (!entries) { return false; }
+      if (!entries.length) { return packLeft(pid, d); }
+      if (!refStands(d.ref, KNAPSACK, d.cell)) {
+        base = placedBase(KNAPSACK);
+        if (!base) { plog('the knapsack for what the dead carry is not in the load order'); return false; }
+        before = d.ref;
+        d.ref = mp.place(base) >>> 0;
+        mp.set(d.ref, 'locationalData', { cellOrWorldDesc: d.cell, pos: d.pos.slice(), rot: [0, 0, 0] });
+        // The knapsack is on the book before anything is in it.
+        if (!save(true)) { refCall('Delete', d.ref, []); d.ref = before; return false; }
+      }
+      entries.forEach(function (e) { delete e.worn; delete e.wornLeft; });
+      if (mp.setInventoriesTogether(actor, { entries: [] }, d.ref, { entries: entries }) !== true) { return false; }
+      mp.set(actor, DEAD_MARK, d.n);
+    } catch (e) { plog('what profile', pid, 'carried could not be left where they fell:', e); return false; }
+    lostBook.rows.push({ n: d.n, event: 'death', name: '', at: d.at, by: pid, who: personName(actor), kind: 'pack', id: String(pid), label: 'What they carried',
+      claim: { cell: d.cell }, told: true, chests: [{ desc: '', name: 'Knapsack', done: true, items: entries.map(function (e) { return { name: itemName(e), count: Number(e.count) }; }) }] });
+    plog('what profile', pid, 'carried lies where they fell, in', d.ref.toString(16));
+    return packLeft(pid, d);
+  }
+  function packLeft(pid, d) {
+    d.packed = true;
+    if (save(true)) { return true; }
+    d.packed = false;
+    lostBook.rows = lostBook.rows.filter(function (r) { return r.n !== d.n; });
+    return false;
+  }
+  function deathReturns(pid) {
+    pid = Number(pid);
+    var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
+    if (!d) { return true; }
+    if (!actor) { return false; }
+    if (!d.before && !d.stays && refStands(d.ref, KNAPSACK, d.cell)) {
+      try {
+        left = lyingIn(d.ref); mine = lyingIn(actor);
+        if (!left || !mine) { return false; }
+        if (left.length && mp.setInventoriesTogether(d.ref, { entries: [] }, actor, { entries: mine.concat(left) }) !== true) { return false; }
+        refCall('Delete', d.ref, []);
+      } catch (e) { plog('what profile', pid, 'left could not be given back:', e); return false; }
+    }
+    var back = [], gone = [];
+    delete lostBook.dead[pid];
+    if (!save(true)) { lostBook.dead[pid] = d; return false; }
+    lostBook.rows.forEach(function (r) {
+      if (r.event !== 'death' || r.by !== pid || r.returned || r.kind === 'pack' || r.at < d.at) { return; }
+      (staffReturnLost(String(r.n), me).ok ? back : gone).push(r.label);
+    });
+    plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
+    if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
+    return true;
+  }
+  /*
+    Given back after they dropped out (event-crash-prayer.ts, #9581): what
+    they carried lies where they fell, for whoever finds it. Only their claims
+    come back.
+  */
+  function deathPackStays(pid) {
+    var d = lostBook.dead[pid];
+    if (!d) { return; }
+    d.stays = true;
+    if (!save(true)) { delete d.stays; }
+  }
+  function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
+  function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
+
+  /* For staff: everything a fallen city took or the dead left, newest first. */
+  function staffLost() {
+    return lostBook.rows.map(function (r) {
+      var things = r.chests.reduce(function (n, c) { return n + c.items.reduce(function (m, i) { return m + i.count; }, 0); }, 0);
+      return { id: String(r.n), name: r.label, kind: r.kind, by: r.who, pid: r.by, from: r.name, died: r.event === 'death', hold: (r.kind === 'property' ? holdOfBuilding(r.id) : holdOfBuilding(r.claim.cell)) || '',
+               at: r.at, things: things, unread: r.unread === true, given: r.given || null, returned: r.returned || null };
+    }).reverse();
+  }
+  function lostRow(id) { return lostBook.rows.filter(function (r) { return String(r.n) === String(id); })[0] || null; }
+  function lostItems(id) { var r = lostRow(id); return r ? r.chests.map(function (c) { return { name: c.name, items: c.items }; }) : []; }
+  /* The things go to whoever lost them, once: owed into their pack in the write that says so. */
+  function staffGiveLost(id, me) {
+    var r = lostRow(id), key = r && String(r.by), had = r && owing[key] ? owing[key].slice() : null;
+    if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
+    if (r.event === 'death') { return { ok: false, said: 'It lies where they fell, for whoever finds it.' }; }
+    if (r.given) { return { ok: false, said: 'Those were given back already, by ' + r.given.name + '.' }; }
+    var all = r.chests.reduce(function (out, c) { return out.concat(c.entries || []); }, []);
+    if (!all.length) { return { ok: false, said: 'Nothing was in it.' }; }
+    var line = 'Staff gave you back what was in ' + r.label + '. It is in your pack.';
+    // Every stack or none: one that owe will not take leaves the row as it was.
+    var owed = all.every(function (e, i) { return owe(r.by, e, i ? '' : line); });
+    var chests = r.chests;
+    if (owed) {
+      // They are in the register's owing now, and the list keeps the words.
+      r.given = { at: Date.now(), by: me.pid, name: me.name };
+      r.chests = chests.map(function (c) { var kept = Object.assign({}, c); delete kept.entries; return kept; });
+    }
+    if (!owed || !save(true)) {
+      if (had) { owing[key] = had; } else { delete owing[key]; }
+      delete r.given;
+      r.chests = chests;
+      return { ok: false, said: owed ? NOT_SAVED : 'Something in it could not be given back, so nothing was. Check the server log.' };
+    }
+    return { ok: true, said: 'It goes into ' + r.who + '\'s pack' + (onlineActorOf(r.by) ? ' now.' : ' when they are next in the world.'), who: r.by, whoName: r.who, note: 'what was in ' + r.label };
+  }
+  function farmBack(r, me, now) {
+    var farm = g.__thornswoodFarming, why = farm && farm.restore ? farm.restore(r.by, r.who, r.claim) : 'Farming is not running on this server.';
+    if (why) { return { ok: false, said: why }; }
+    r.returned = { at: now, by: me.pid, name: me.name };
+    if (!save(true)) { delete r.returned; plog('the farm of profile', r.by, 'went back, and the register could not say so'); }
+    tellPid(r.by, 'Your farm is yours again.');
+    return { ok: true, said: 'The farm is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: 'the farm' };
+  }
+  /* The place goes back as the claim it was: its deed and keys fit again. */
+  function staffReturnLost(id, me) {
+    var r = lostRow(id), now = Date.now(), c, taken;
+    if (!r) { return { ok: false, said: 'That is not on the list now.' }; }
+    if (r.returned) { return { ok: false, said: 'It was given back already, by ' + r.returned.name + '.' }; }
+    if (r.kind === 'pack' || lostBook.dead[r.by]) { return { ok: false, said: 'Their character is dead for good. An admin undoes that, and what nobody has claimed since goes back with it.' }; }
+    var shut = heldPlace(r.kind === 'property' ? r.id : r.claim.cell, r.kind === 'storage' ? containerPos(r.id) : r.kind === 'farm' ? [r.claim.x, r.claim.y, 0] : null);
+    if (shut) { return { ok: false, said: shut }; }
+    if (r.kind === 'farm') { return farmBack(r, me, now); }
+    taken = r.kind === 'property' ? holderOf(r.id) : storageHolder(r.id) || holderOf(r.claim.cell);
+    if (taken) { return { ok: false, said: taken.name + ' holds it now.' }; }
+    if (r.kind === 'storage' && storageHeldBy(r.by).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: r.who + ' has storage already.' }; }
+    c = Object.assign({}, JSON.parse(JSON.stringify(r.claim)), { touched: now });
+    if (r.kind === 'property') {
+      // Staff gave it, so it is not the one property they claim themselves. An undone death leaves it as it was.
+      if (me.pid) { c.granted = { by: me.pid, name: me.name, at: now }; }
+      c.upkeep = { until: now + UPKEEP_WEEK_MS };
+      if (c.rent) { c.rent.owed = 0; c.rent.since = now; }
+      claims[r.id] = c;
+    } else { storage[r.id] = c; }
+    r.returned = { at: now, by: me.pid, name: me.name };
+    if (!save(true)) {
+      if (r.kind === 'property') { delete claims[r.id]; } else { delete storage[r.id]; }
+      delete r.returned;
+      return { ok: false, said: NOT_SAVED };
+    }
+    if (r.kind === 'property') { hallMoved(r.id); } else { turnLock(r.id, true); }
+    pushAll();
+    tellPid(r.by, 'You have back ' + r.label + '.' + (r.kind === 'property' ? ' Your deed and keys to it work again.' : ''));
+    return { ok: true, said: r.label + ' is ' + r.who + '\'s again.', who: r.by, whoName: r.who, note: r.label };
+  }
+
+  /*
     WHAT STAFF SEE AND CHANGE ON THE CLAIMS, DOORS AND BOARDS PAGES (Staff,
     People and World in the Esc menu). staff-people.ts asks for these: it
     checks who is asking and writes the staff log. Each change answers
@@ -12032,7 +12813,9 @@
     var c = storageHolder(desc), them = onlineActorOf(pid);
     if (!c) { return { ok: false, said: 'Nobody holds that now.' }; }
     if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
-    if (storageHeldBy(pid).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: personName(them) + ' has storage already.' }; }
+    if (stewardsStorage(c.cell)) {
+      if (!canClaimStewardsClaim(pid, c.cell)) { return { ok: false, said: 'Only the steward of the hold holds storage in ' + stewardsClaimIs(c.cell) + '.' }; }
+    } else if (ownStorageOf(pid).length >= STORAGE_PER_CHARACTER) { return { ok: false, said: personName(them) + ' has storage already.' }; }
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
@@ -12085,6 +12868,7 @@
       return { n: i + 1, at: Number(n.at) || 0, name: n.name || 'somebody', pid: Number(n.by) || 0,
                kind: n.parcel ? 'Parcel' : n.letter ? 'Letter' : n.haul ? 'Haul' : n.wanted ? 'Wanted' : n.job ? 'Job' : 'Notice',
                title: String(n.title || ''), text: n.letter ? sealed(n) : n.haul ? haulText(n) : String(n.text || ''),
+               pays: n.job ? Math.floor(Number(n.wanted && n.bounty != null ? n.bounty : n.pay)) || 0 : 0,
                taken: n.taken ? n.takenName || 'somebody' : '' };
     }).filter(Boolean).reverse();
   }
@@ -12189,7 +12973,7 @@
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':jailOfBuilding(id)?'jail':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -12261,7 +13045,7 @@
       var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
       return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
-        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
+        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
     var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
@@ -12362,7 +13146,8 @@
       beds        a night they were let sleep, and every guest of a building
                   they held, ends
       owing       gold or goods owed into their pack and not yet in it
-                  (#4258) go
+                  (#4258) go, and so does what they had in a city that fell
+                  (#10494)
       the word    the holders' word (#2680, wordBook): a word to them goes,
                   sent or not, as there is nobody to tell; a word whose pick
                   or presented deed they were among keeps its count and
@@ -12390,7 +13175,7 @@
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0, taxes: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0, taxes: 0, lost: 0 };
     var reg = false, lawChanged = false, beds = false;
     Object.keys(rideJourneys).forEach(function(pid) {
       if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
@@ -12501,6 +13286,10 @@
       for (var tp in courtBook.holds[ch].owed) { if (mine(tp)) { delete courtBook.holds[ch].owed[tp]; c.taxes++; reg = true; } }
     }
     for (var ck in courtBook.clocks) { if (mine(courtBook.clocks[ck].by)) { delete courtBook.clocks[ck]; reg = true; } }
+    // What they had in a city that fell (#10494) has nobody to go back to.
+    var lostLeft = lostBook.rows.filter(function (r) { return !mine(r.by); });
+    if (lostLeft.length !== lostBook.rows.length) { c.lost = lostBook.rows.length - lostLeft.length; lostBook.rows = lostLeft; reg = true; }
+    Object.keys(lostBook.dead).forEach(function (pid) { if (mine(pid)) { delete lostBook.dead[pid]; reg = true; } });
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
       if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
@@ -12524,7 +13313,6 @@
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
-  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {
@@ -12533,6 +13321,7 @@
              storagePlace: function (desc) { var c = storageHolder(desc); return c ? staffPlace(c.cell, true) : null; },
              boardPlace: staffBoardPlace, chests: staffChests, rename: staffRename, addDays: staffDays, locks: staffLocks,
              assign: staffAssign, unclaim: staffUnclaim, storage: staffStorage, storageRename: staffStorageRename, storageAssign: staffStorageAssign,
+             lost: staffLost, lostItems: lostItems, giveLost: staffGiveLost, returnLost: staffReturnLost,
              storageItems: function (desc) { return boxItems(idOf(desc)); }, pack: boxItems, rents: staffRents, forgive: staffForgive,
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
@@ -12564,7 +13353,7 @@
     LABEL_NO: LABEL_NO,
     KEY: KEY, MOLD: MOLD,
     BENCH_PROPERTY: BENCH_PROPERTY, FORGE: FORGE,
-    lapseDays: lapseDays, DEED: DEED, DOOR_MEMORY_MS: DOOR_MEMORY_MS,
+    lapseDays: lapseDays, lapsesAt: lapsesAt, DEED: DEED, DOOR_MEMORY_MS: DOOR_MEMORY_MS,
     coversGround: coversGround, groundHere: groundHere,
     DOOR_PROPERTY: DOOR_PROPERTY,
     claims: function () { return claims; },
@@ -12609,7 +13398,12 @@
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
-    storage: function () { return storage; },
+    storage: function () { return storage; }, storageHouse: storageHouse,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
+    // What people had in a city that fell (#10494), for the world events block.
+    // And what the dead for good leave, for the Soul Cairn block.
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,
+    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside, shutPlan: shutPlan, turnShut: turnShut, openShut: openShut,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
@@ -12634,8 +13428,8 @@
     },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
-    standStation: standStation,
-    boardsView: boardsView, lettersView: lettersView, lettersCarried: lettersCarried,
+    standStation: standStation, stationOf: stationOf, takeStation: takeStation,
+    lettersView: lettersView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName
   };

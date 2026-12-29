@@ -118,6 +118,8 @@ holds the two to each other. The gamemode's own tables from that build go to
 |---|---|
 | `data.json` | by hand |
 | `dungeon-tiers.json` | by hand (the ways in measured from the masters, which the content build checks) |
+| `dungeon-people.json` | by hand |
+| `dungeon-added.json` | `scripts\dev\Place-DungeonThings.py`, run by hand with the five masters |
 | `items.json` | by hand |
 | `chargen.json` | by hand |
 | `creation-cellar.json` | by hand |
@@ -144,7 +146,10 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `thalmor-patrols.json` | by hand |
 | `trading-company.json` | by hand |
 | `war-stages.json` | by hand |
+| `event-stories.json` | by hand (what is said and chosen in a world event with a story, `docs\systems\world-events.md`) |
+| `own-rooms.json` | by hand (the rooms of our own, each a copy of one of Skyrim's, `docs\systems\world-events.md`) |
 | `world-events.json` | by hand, from points measured in Skyrim's records (`docs\systems\world-events.md`) |
+| `craft-balance.json` | by hand (why each outlier of the crafting comparison stands, `docs\systems\crafting-balance.md`) |
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
@@ -154,6 +159,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
+| `quest-givers.json` | Who stands somewhere to give a quest and trades nothing, by hand: each row is an exception Patrick allowed (`docs\DECIDED.md`). `scripts\mods\Add-ContentRecords.py` places them |
 | `village-drivers.json` | Authored carriage stop locations, NPC bases and fresh placement IDs for the nineteen village coach drivers, measured against the collection road markers. `scripts\mods\Add-ContentRecords.py` places them; `scripts\dev\Build-NpcPopulation.py` includes them in the population. |
 
 ## On your machine

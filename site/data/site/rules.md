@@ -3,7 +3,7 @@
 Two lists, because they are two different jobs. The first is about being decent
 to each other. The second is about playing here.
 
-Last changed: 4 December 2026.
+Last changed: 28 December 2026.
 
 <!-- alpha -->
 Thornswood is in alpha, and the world is open by application. The application
@@ -118,8 +118,9 @@ temple. That happened. Move on.
 
 **Staff can end a character for good.** They do it for serious rule breaking,
 or in an event its owner agreed to. That character goes to the Soul Cairn, the
-realm of the dead, and can be played there and nowhere else. You can make a new
-one in the slot it freed. Nobody else is told.
+realm of the dead, and can be played there and nowhere else. What it carried
+stays where it fell, and its home is free for anybody to claim. You can make a
+new one in the slot it freed. Nobody else is told.
 
 ## 3. Fights start freely. What they cost does not
 
@@ -158,6 +159,11 @@ to the best villain on the server exactly as much as to everybody else.
 
 It ends the scene rather than undoing it, though. Read rule 9 before you
 reach for it to get out of a mugging.
+
+Closing the game does not end a fight with somebody. Your character stays
+where it stands for a minute, and what happens to it in that minute happened.
+If your game crashed, come straight back in, and if the crash cost you
+something, tell staff.
 
 ## 4. Theft and property
 

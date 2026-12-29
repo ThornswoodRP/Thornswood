@@ -52,15 +52,18 @@
   }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
-    that waits sealed in the line, or that was cleared, is told of by nobody
-    (#8112, legends.ts).
+    that waits sealed in the line, that was cleared, or that rests between
+    two clears, is told of by nobody (#8112, #9577, legends.ts). Nor is
+    one staff shut down (dungeon-rest.ts).
   */
   function goesIn(place) {
+    var rest = g.__thornswoodDungeonRest;
+    if (rest && rest.isShut && (place.cells || []).some(rest.isShut)) return false;
     var t = (place.tiers || []).map(Number);
     if (!(t.length && t[0] === 5)) return true;
     var L = g.__thornswoodLegends;
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
-    return state !== 'waiting' && state !== 'cleared';
+    return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
   function deepest(place) {
     var t = (place.tiers || []).map(Number);
@@ -95,9 +98,11 @@
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
     (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
-    for (var door in doors) {
-      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
-      var id = 0, pos = null, where = '';
+    // Its ways in as the tier table names them, then every door the door table
+    // leads into it: a place that is a worldspace has none there (#9579).
+    var ways = Object.keys(place.waysIn || {}).concat(Object.keys(doors).filter(function (d) { return rooms[lower(doors[d])]; }));
+    for (var w = 0; w < ways.length; w++) {
+      var door = ways[w], id = 0, pos = null, where = '';
       try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
       try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }

@@ -653,8 +653,10 @@ function walkedOff(why) {
   play(STOP);
 }
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0, bardStopsAt = 0;
-// The wheel emote being measured (#9548), from watchStart until watchEnd.
+// TEMPORARY #9548: how long an emote from the wheel plays
+// The wheel emote being measured, from watchStart until watchEnd.
 let emoteWatch = null;
+// END TEMPORARY #9548
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next, stopsAt) {
   if (bardEvent === next) return;
@@ -682,6 +684,7 @@ function readAnswer() {
   inFlight.leaves = Number(parts[4]) || 0;
 }
 
+// TEMPORARY #9548: how long an emote from the wheel plays
 /*
   HOW LONG AN EMOTE PLAYS, MEASURED (#9548). The clip ends inside the graph.
   The game gives no send hook for that transition.
@@ -723,6 +726,7 @@ function watchEnd(why, when) {
   log('stopped watching', emoteWatch.event, 'after', ((when || Date.now()) - emoteWatch.at) + 'ms,', why);
   emoteWatch = null;
 }
+// END TEMPORARY #9548
 
 function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
@@ -770,7 +774,9 @@ function drain() {
       if (inFlight.event === 'IdleCiceroDance1' && inFlight.name && !inFlight.consumed && !queued.length && T.ready) {
         dance = { event: inFlight.event, name: inFlight.name, at: Date.now(), activity: inFlight.activity, active: false };
       }
+      // TEMPORARY #9548: how long an emote from the wheel plays
       if (!inFlight.repeatDance) { emoteWatch = inFlight.name ? watchStart(inFlight.event) : null; }
+      // END TEMPORARY #9548
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (inFlight.repeatDance) { emoteOn = false; }
@@ -815,7 +821,9 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
+      // TEMPORARY #9548: how long an emote from the wheel plays
       watchEnd('stopped');
+      // END TEMPORARY #9548
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -912,6 +920,7 @@ try {
 } catch (e) {
   log('could not watch emote idles:', e);
 }
+// TEMPORARY #9548: how long an emote from the wheel plays
 try {
   // Another idle, a jump or an attack took the measured emote's place
   // (#9548). Told a frame later, on this thread (#9057): time is when the
@@ -929,6 +938,7 @@ try {
 } catch (e) {
   log('could not watch what ends a measured emote:', e);
 }
+// END TEMPORARY #9548
 
 /*
   TALKING WHILE SPEAKING (#9078). While somebody speaks on voice, the people
@@ -1014,7 +1024,7 @@ function talkNoteAnimation(name, succeeded) {
   const low = String(name || '').toLowerCase();
   if (!low) { return; }
   if (low === TALK_LOW) {
-    if (talkAsked) { talkAsked = 0; if (!succeeded) { talkRefused = true; log('talking: the game turned down', TALK); } }
+    if (talkAsked) { talkAsked = 0; if (!succeeded) { talkRefused = true; } }
     if (succeeded) { talkPlaying = true; }
     return;
   }
@@ -1083,13 +1093,11 @@ function blockedActor(pc) {
   return '';
 }
 
-let talkBlockSaid = '';
 function talkStep(now) {
   if (talkAsked) {
     if (now - talkAsked < TALK_ANSWER_MS) { return; }
     talkAsked = 0;
     talkRefused = true;
-    log('talking: no answer from the game for', TALK);
   }
   if (!talkWanted) {
     if (!talkPlaying) { return; }
@@ -1097,17 +1105,11 @@ function talkStep(now) {
     if (!pc) { talkPlaying = false; return; }
     talkPlaying = false;
     sp.Debug.sendAnimationEvent(pc, STOP);
-    log('talking: stopped');
     return;
   }
   if (talkPlaying || talkRefused) { return; }
   const pc = player();
-  const why = talkBlockedBy(pc);
-  if (why) {
-    if (why !== talkBlockSaid) { talkBlockSaid = why; log('talking: not over', why); }
-    return;
-  }
-  talkBlockSaid = '';
+  if (talkBlockedBy(pc)) { return; }
   talkAsked = now;
   sp.Debug.sendAnimationEvent(pc, TALK);
 }
@@ -1117,7 +1119,6 @@ function talkSaid(on) {
   if (on === talkWanted) { return; }
   talkWanted = on;
   talkRefused = false;
-  talkBlockSaid = '';
 }
 
 sp.on('loadGame', guard('talking load', () => {

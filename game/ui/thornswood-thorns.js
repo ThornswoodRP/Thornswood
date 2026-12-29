@@ -8,6 +8,11 @@
   round a box of any size:
 
       window.thornswoodThorns.put(box)
+      window.thornswoodThorns.put(box, { size: .42, foot: false })
+
+  size is how large the drawing is, 0.5 unless told: smaller for a small
+  question. foot false leaves the gem at the bottom out, where a small box
+  has its buttons. shine(box, on) lights the gem at the top.
 
   The box needs a position of its own (relative, absolute or fixed) and must
   not cut off what hangs over its edge. The vine runs along the box's edge,
@@ -38,7 +43,8 @@
   // Down a side the arms stop short of the star, which that menu has not got: 331 pixels from
   // the top and from the bottom the vine looks the same, so the two arms meet there unseen.
   var TURN = { across: [160, W / 2 - 130], down: [160, 320] };
-  var WHOLE = { across: W / 2, down: 331 };
+  // plain is how far an arm along the top or the bottom goes where no gem lies over the middle.
+  var WHOLE = { across: W / 2, plain: W / 2 - 130, down: 331 };
   // What lies over the middle of each side: its centre and its points, half as wide and half as high.
   var MIDDLES = [
     { x: 768, y: 54, w: 35, h: 46, side: 'top' }, { x: 768, y: 966, w: 35, h: 46, side: 'bottom' },
@@ -64,8 +70,8 @@
     return out;
   }
 
-  /* One corner and its two arms. right and bottom say which; w and h are the canvas in the drawing's pixels. */
-  function corner(g, art, right, bottom, w, h) {
+  /* One corner and its two arms. right and bottom say which; w and h are the canvas in the drawing's pixels; gem is whether its long side has one. */
+  function corner(g, art, right, bottom, w, h, gem) {
     // One stretch along an arm, a pixel longer than it is so the next one covers its end.
     function piece(from, to, at, down) {
       var back = to < from, low = Math.min(from, to), long = Math.abs(to - from) + 1;
@@ -93,7 +99,7 @@
       right ? w - CORNER : 0, bottom ? h - CORNER : 0, CORNER, CORNER);
     [false, true].forEach(function (down) {
       var at = CORNER;
-      run(down ? h / 2 : w / 2, down ? WHOLE.down : WHOLE.across, down ? TURN.down : TURN.across).forEach(function (p) {
+      run(down ? h / 2 : w / 2, down ? WHOLE.down : gem ? WHOLE.across : WHOLE.plain, down ? TURN.down : TURN.across).forEach(function (p) {
         piece(p[0], p[1], at, down);
         at += Math.abs(p[1] - p[0]);
       });
@@ -109,12 +115,13 @@
     var cw = Math.round(wide * dots), ch = Math.round(high * dots);
     if (canvas.width === cw && canvas.height === ch && canvas.drawn) { return; }
     canvas.width = cw; canvas.height = ch; canvas.drawn = true;
-    var g = canvas.getContext('2d'), k = SIZE * dots, w = cw / k, h = ch / k;
+    var g = canvas.getContext('2d'), k = canvas.thorns.size * dots, w = cw / k, h = ch / k;
     g.imageSmoothingQuality = 'high';
     g.scale(k, k);
-    corner(g, art, false, false, w, h); corner(g, art, true, false, w, h);
-    corner(g, art, false, true, w, h); corner(g, art, true, true, w, h);
+    corner(g, art, false, false, w, h, true); corner(g, art, true, false, w, h, true);
+    corner(g, art, false, true, w, h, canvas.thorns.foot); corner(g, art, true, true, w, h, canvas.thorns.foot);
     MIDDLES.forEach(function (m) {
+      if (m.side === 'bottom' && !canvas.thorns.foot) { return; }
       // Only a side too short for the arms to meet in plain vine has its star, over the place they meet.
       if ((m.side === 'left' || m.side === 'right') && h / 2 >= WHOLE.down) { return; }
       var x = m.side === 'left' ? m.x : m.side === 'right' ? w - (W - m.x) : w / 2;
@@ -137,15 +144,19 @@
   // The window's size changes the scale of a box and not always its own size.
   window.addEventListener('resize', function () { window.requestAnimationFrame(drawAll); });
 
-  function put(box) {
+  function put(box, how) {
     if (!box || !watch) { return; }
     for (var i = 0; i < box.children.length; i++) { if (box.children[i].className === 'ts-thorns') { return; } }
     var canvas = document.createElement('canvas');
+    var size = how && how.size || SIZE;
+    canvas.thorns = { size: size, foot: !how || how.foot !== false };
     canvas.className = 'ts-thorns';
+    // The page's own, in no panel's markup: a panel that draws itself again leaves it (thornswoodDialog.patch).
+    canvas.thornswoodOwn = true;
     canvas.setAttribute('aria-hidden', 'true');
     // Measured from the box's own edge, its border included.
     var line = window.getComputedStyle(box);
-    function out(side) { return VINE[side] * SIZE + (parseFloat(line['border-' + side + '-width']) || 0) / 2; }
+    function out(side) { return VINE[side] * size + (parseFloat(line['border-' + side + '-width']) || 0) / 2; }
     canvas.style.cssText = 'position:absolute;z-index:2;pointer-events:none;' +
       'left:' + -out('left') + 'px;top:' + -out('top') + 'px;' +
       'width:calc(100% + ' + (out('left') + out('right')) + 'px);height:calc(100% + ' + (out('top') + out('bottom')) + 'px)';
@@ -159,5 +170,19 @@
     art.src = 'thornswood-thorns.webp';
   }
 
-  window.thornswoodThorns = { put: put, run: run };
+  /* Light round the gem at the top of a box, while something waits for whoever it belongs to. */
+  function shine(box, on) {
+    var light = box.querySelector(':scope > .ts-shine');
+    if (light) { light.style.display = on ? '' : 'none'; return; }
+    if (!on) { return; }
+    light = document.createElement('div');
+    light.className = 'ts-shine';
+    light.thornswoodOwn = true;
+    light.setAttribute('aria-hidden', 'true');
+    light.style.cssText = 'position:absolute;z-index:3;pointer-events:none;left:50%;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;' +
+      'background:radial-gradient(circle,rgba(214,232,255,.85) 0,rgba(134,180,255,.55) 12%,rgba(96,150,240,.28) 32%,transparent 68%);mix-blend-mode:screen';
+    box.appendChild(light);
+  }
+
+  window.thornswoodThorns = { put: put, run: run, shine: shine };
 })();

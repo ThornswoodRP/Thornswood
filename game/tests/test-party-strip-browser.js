@@ -7,7 +7,7 @@
 
     A  the strip: indoors in one place is green and "same room"; out of doors
        the same worldspace is an arrow and a distance in gold; another place
-       is "elsewhere" with neither; Hidden in Settings takes it away at once.
+       is "Elsewhere" with neither; Hidden in Settings takes it away at once.
     B  a request: its seconds and its bar run down, the last ten change
        colour, and one that ends unanswered says so for three seconds. One
        taken back or answered says nothing.
@@ -25,7 +25,7 @@ const C = require('../../tests/chrome-audio');
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 const page = (n) => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + n + '.js'));
-const files = ['party'].map(page);
+const files = ['theme', 'party'].map(page);
 const voice = page('voice');
 
 const expression = C.readText + ';(' + (async function (files, voice) {
@@ -67,7 +67,7 @@ const expression = C.readText + ';(' + (async function (files, voice) {
   const strip = () => [...$('ts-party-strip').children].map((e) => e.textContent.trim().replace(/\s+/g, ' ') + '|' + colour(e));
   const GREEN = 'rgb(159, 207, 146)', GOLD = 'rgb(233, 209, 155)';
   P.setWhere(mates, true);
-  yes('A1 indoors: same room in green, elsewhere in gold', strip()[0] === '↑ Brynja 10 m, same room|' + GREEN && strip()[1] === 'Kesh elsewhere|' + GOLD, strip());
+  yes('A1 indoors: same room in green, elsewhere in gold', strip()[0] === '↑ Brynja 10 m, same room|' + GREEN && strip()[1] === 'Kesh Elsewhere|' + GOLD, strip());
   P.setWhere(mates, false);
   yes('A2 out of doors nobody is in the same room, and far is in km', strip()[0] === '↑ Brynja 10 m|' + GOLD && strip()[2] === '→ Torvar 2 km|' + GOLD, strip());
   yes('A3 it is under the compass, where the drawing has it', Math.abs($('ts-party-strip').getBoundingClientRect().top - 76 / 1.5) < 1, $('ts-party-strip').getBoundingClientRect().top);
@@ -85,10 +85,11 @@ const expression = C.readText + ';(' + (async function (files, voice) {
   feed({ offers: [o] });
   yes('B1 the card has the seconds, a full bar and both keys', left() === '45 s' && bar() === '100%' && /Accept.*Page up.*Refuse.*Page down/.test(card().textContent), [left(), bar(), card().textContent]);
   yes('E2 no words under 12 pixels on the card', small().length === 0, small());
+  const warning = () => { const e = ask.appendChild(doc.createElement('i')); e.style.color = 'var(--bad)'; const c = colour(e); e.remove(); return c; };
   now += 22500; await wait(300);
   yes('B2 half way', left() === '23 s' && bar() === '50%' && !card().classList.contains('last'), [left(), bar()]);
   now += 14000; await wait(300);
-  yes('B3 the last ten seconds change colour', left() === '9 s' && colour(ask.querySelector('[data-clock]')) === 'rgb(217, 162, 122)', [left(), colour(ask.querySelector('[data-clock]'))]);
+  yes('B3 the last ten seconds change colour', left() === '9 s' && colour(ask.querySelector('[data-clock]')) === warning(), [left(), colour(ask.querySelector('[data-clock]'))]);
   now += 8500; feed({ offers: [] });
   yes('B4 unanswered to the end, it says so', ask.textContent === 'Request ran out', ask.textContent);
   await wait(3100);
@@ -105,9 +106,9 @@ const expression = C.readText + ';(' + (async function (files, voice) {
   yes('C2 and nobody who is muted', talking() === '1001', talking());
   const button = () => [...host.querySelectorAll('[data-do="strangers"]')][0];
   button().click();
-  yes('D1 Mute all strangers turns it on', button().textContent === 'Mute all strangers' && lines.pop() === '/mute strangers on');
+  yes('D1 Mute all strangers turns it on', button().textContent === 'Mute All Strangers' && lines.pop() === '/mute strangers on');
   feed({ strangersOff: true }); button().click();
-  yes('D2 Strangers muted turns it off', button().textContent === 'Strangers muted' && lines.pop() === '/mute strangers off', button().textContent);
+  yes('D2 Strangers muted turns it off', button().textContent === 'Strangers Muted' && lines.pop() === '/mute strangers off', button().textContent);
   yes('E3 no words under 12 pixels on Online', small().length === 0, small());
   P.detachEsc(); P.attachEsc(host, 'party');
   yes('C3 Party marks the member who is talking', talking() === '1001', talking());

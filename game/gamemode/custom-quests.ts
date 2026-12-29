@@ -13,6 +13,10 @@
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
+  // The field of a quest record that says a dragon claw was taken, one for each
+  // of DRAGON_CLAWS (scripted-activators.ts).
+  var CLAWS_KEPT = ['folgunthurIvoryClaw', 'ironClaw', 'ebonyClaw', 'rubyClaw', 'emeraldClaw', 'glassClaw', 'coralClaw',
+    'sapphireClaw'];
   var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
@@ -198,7 +202,29 @@
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
+    /*
+      THE BROKEN OATH (#9578). The designer's tier 3 quest for White River
+      Watch, given by the Skyrim Army's lieutenant on the road below it
+      (game/data/quest-givers.json), who is no guild trader: Patrick's answer B,
+      27 Dec 2026, an exception for this quest alone. It pays 40 to 70 gold,
+      one steel or orcish weapon and one mid-tier piece of armor, each drawn
+      when the work is turned in (goldTo, draws), and more for the ledger the
+      deserters' lieutenant carries (bonus), which is handed over with it.
+      gives says what comes with the gold.
+    */
+    {id:'q-white-river-oath', kind:'lesson', name:'The broken oath',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Army', merchantRef:'9b6a02:Thornswood-Content.esp', place:'White River Watch, tier 3', gold:40, goldTo:70,
+      gives:'up to 30 more, a steel or orcish weapon and a piece of armor',
+      check:'“They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to the Army lieutenant on the road below White River Watch.',
+      draws:[
+        [['13989:Skyrim.esm','Steel Sword'],['13983:Skyrim.esm','Steel War Axe'],['13986:Skyrim.esm','Steel Dagger'],['13988:Skyrim.esm','Steel Mace'],['13987:Skyrim.esm','Steel Greatsword'],['13984:Skyrim.esm','Steel Battleaxe'],['1398a:Skyrim.esm','Steel Warhammer'],
+          ['13991:Skyrim.esm','Orcish Sword'],['1398b:Skyrim.esm','Orcish War Axe'],['13990:Skyrim.esm','Orcish Mace'],['1398e:Skyrim.esm','Orcish Dagger']],
+        [['13952:Skyrim.esm','Steel Armor'],['13954:Skyrim.esm','Steel Helmet'],['13955:Skyrim.esm','Steel Shield'],['1b3a3:Skyrim.esm','Scaled Armor'],['1b39f:Skyrim.esm','Scaled Boots'],['1b3a0:Skyrim.esm','Scaled Bracers'],['1b3a1:Skyrim.esm','Scaled Helmet'],
+          ['1cd97:Dragonborn.esm','Nordic Carved Armor'],['1cd96:Dragonborn.esm','Nordic Carved Boots'],['1cd98:Dragonborn.esm','Nordic Carved Gauntlets']]],
+      bonus:{item:'c1aacf:Thornswood-Content.esp', gold:25},
+      delve:{place:'White River Watch', tier:3, room:'151f9:Skyrim.esm'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -472,10 +498,9 @@
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
-      if (own(raw, 'folgunthurIvoryClaw')) {
-        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-      }
+      CLAWS_KEPT.forEach(function (key) {
+        if (own(raw, key)) { out[key] = out.before[key] = raw[key]; }
+      });
       return out;
     }
     /*
@@ -519,6 +544,9 @@
     // Whether the work a dungeon lesson follows (#8108) is finished on this account.
     /* A dungeon that is away until its turn comes (dungeon-rest.ts, #10367): its work has no last day, so it may be taken and waits. */
     function awayWords(place) {return ' '+place+' is quiet now, with nothing to fight there. This work waits until it is dangerous again.';}
+    /* One staff shut down: nobody is sent there, and work already held waits. */
+    function shutWords(place) {return ' '+place+' is closed for now, and nobody is sent there.';}
+    function delveShut(row) {return !!row.delve && typeof deps.roomShut==='function' && deps.roomShut(row.delve.room);}
     function delveOpen(row,held,others) {
       var after=row.delve && row.delve.after;
       if(!after)return true;
@@ -581,7 +609,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','log'].concat(CLAWS_KEPT).forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -678,6 +706,7 @@
         if(had)return {ok:false,why:had};
         // Dungeon work that follows other work (#8108) waits for it.
         if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
+        if(delveShut(row))return {ok:false,why:'unavailable'};
       }
       var left=waitOf(b,row.perCharacter?null:others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
@@ -1061,13 +1090,18 @@
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
-        const changes=[{item:GOLD_DESC,count:row.gold}];
+        const rand=deps.random || Math.random;
+        const brought=!!row.bonus && deps.countGoods(actor,row.bonus.item)>0;
+        const pay=row.gold+(row.goldTo ? Math.floor(rand()*(row.goldTo-row.gold+1)) : 0)+(brought ? row.bonus.gold : 0);
+        const drawn=(row.draws||[]).map(function(list){return list[Math.floor(rand()*list.length)];});
+        const changes=[{item:GOLD_DESC,count:pay}].concat(drawn.map(function(got){return {item:got[0],count:1};}));
         if(row.claw)changes.push({item:row.claw,count:1});
+        if(brought)changes.push({item:row.bonus.item,count:-1});
         delete b.open[id];
         b.lessons[id]=true;
-        handedIn(b,id,row.gold);
+        handedIn(b,id,pay);
         return keep(actor,b,changes,eligible) ?
-          {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+          {ok:true,gold:pay,items:drawn.map(function(got){return got[1];})} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
       var changes = [], reward=row.gold;
@@ -1267,6 +1301,9 @@
     }
     function activeView(actor){
       var written=deps.written?deps.written().activeView(actor):[];
+      // The work of a world event, whose story keeps it (event-story.ts).
+      var story=typeof globalThis!=='undefined'&&globalThis.__thornswoodEventStory;
+      if(story)written=written.concat(story.journal(actor));
       var held=questsOf(actor),others=othersOf(actor);
       if(!held||!others)return written;
       var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
@@ -1351,11 +1388,11 @@
         const account=(mine || others.account) && held.lessons;
         const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
         const had=!complete && !open && clawRefusal(actor,row);
-        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
+        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had || delveShut(row)?'unavailable':
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
-          check:row.check+(row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
-          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+          check:row.check+(delveShut(row) ? shutWords(row.delve.place) : row.delve && typeof deps.roomAway==='function' && deps.roomAway(row.delve.room) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
+          once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
           canTake:ready && state==='available',canAbandon:ready && state==='open',
@@ -1374,7 +1411,7 @@
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : '')+
-            (kills.away(row.id) ? awayWords(source.place) : ''),
+            (kills.shut(row.id) ? shutWords(source.place) : kills.away(row.id) ? awayWords(source.place) : ''),
           gold:payFor(row,open),count:row.count,foe:row.match||'',exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
           who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
@@ -1412,22 +1449,30 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function takeIvoryClaw(actor, stillInReach) {
+    /*
+      A dragon claw taken where it lies (#8742, #8492): one of each for a
+      character, for good, since a claw is quest-bound and cannot be sold,
+      dropped or stored (quest-items.js). row is DRAGON_CLAWS' (gamemode.js:
+      const DRAGON_CLAWS): kept is the field that says it was taken. Answers
+      {held, given, line}: whether the character has the claw now, whether
+      this press gave it, and what to say.
+    */
+    function takeClaw(actor, row, stillInReach) {
       var held = questsOf(actor);
-      var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
-      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
-        return 'You have already recovered the Ivory Dragon Claw.';
+      var busy = {held: false, given: false, line: 'You cannot take the claw right now. Try again in a moment.'};
+      if (!held || CLAWS_KEPT.indexOf(row.kept) < 0) { return busy; }
+      if (own(held, row.kept) || deps.countGoods(actor, row.claw) > 0) {
+        return {held: true, given: false, line: 'You have already recovered the ' + row.name + '.'};
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to take the claw.';
+        return {held: false, given: false, line: 'You are too far away to take the claw.'};
       }
-      held.folgunthurIvoryClaw = true;
+      held[row.kept] = true;
       held.admission = stillInReach;
-      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
-        return 'You cannot take the claw right now. Try again in a moment.';
+      if (!keep(actor, held, [{ item: row.claw, count: 1 }], function () { return deps.countGoods(actor, row.claw) === 0; })) {
+        return busy;
       }
-      return 'You recover the Ivory Dragon Claw.';
+      return {held: true, given: true, line: 'You recover the ' + row.name + '.'};
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -1448,7 +1493,7 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
       holdsOpen: holdsOpen, lessonComplete: lessonComplete,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
@@ -1711,8 +1756,10 @@
         identity: questTransactions.identity,
         killContracts: MERCHANT_TRADING.createKillContracts({mp:mp,population:NPC_POPULATION_DATA,expandedRows:expandedRows,
           raceOf:raceEdidOf,identity:questTransactions.identity,
-          away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);}}),
+          away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);},
+          shut:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShutFor(id);}}),
         roomAway:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && !rest.isActive(room);},
+        roomShut:function(room){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShut(room);},
         available: questTransactions.available,
         ready: function (actor) {
           var merchants = globalThis.__thornswoodMerchantTrade;

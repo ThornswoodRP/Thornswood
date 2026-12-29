@@ -56,14 +56,14 @@
 
   var CSS = [
     // Fields, headings and scrollbars are the theme's (thornswood-theme.js).
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;background:rgba(0,0,0,.6)}',
-    '#' + ID + '.on{display:grid;place-items:center}',
+    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;background:var(--veil)}',
+    '#' + ID + '.on{display:grid;place-items:center;place-content:center}',
     '#' + ID + '.esc-embedded{position:relative;inset:auto;z-index:auto;display:block;background:none;width:100%;height:100%;min-width:0}',
     '#' + ID + '.esc-embedded .panel{width:100%;height:100%;max-width:none;background:none;border:0;box-shadow:none;grid-template-rows:1fr}',
     '#' + ID + '.esc-embedded .panel>h2,#' + ID + '.esc-embedded .foot{display:none}',
-    '#' + ID + ' .panel{width:980px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;',
-    '  background:linear-gradient(180deg,var(--bg1),var(--bg2));border:1px solid var(--edge);border-radius:var(--round);box-shadow:0 30px 90px rgba(0,0,0,.65)}',
-    '#' + ID + ' h2{margin:0;padding:14px 18px 12px;font:400 20px/1.3 var(--head);color:var(--bright);border-bottom:1px solid var(--line)}',
+    '#' + ID + ' .panel{position:relative;width:calc(980px*var(--wide,1)*var(--big,1));max-width:calc(var(--sw,100vw) - 48px);height:calc((var(--sh,100vh) - 72px)*var(--tall,1));max-height:calc(var(--sh,100vh) - 72px);display:grid;grid-template-rows:auto 1fr auto;',
+    '  background:linear-gradient(180deg,var(--bg1),var(--bg2));border-radius:var(--round);box-shadow:0 30px 90px rgba(0,0,0,.65)}',
+    '#' + ID + ' h2{margin:0;padding:14px 18px 12px;font:400 calc(var(--size,15px) + 6px)/1.3 var(--head);color:var(--bright);border-bottom:1px solid var(--line)}',
     '#' + ID + ' .cols{display:grid;grid-template-columns:minmax(260px,34%) minmax(0,1fr);gap:20px;align-items:stretch;min-height:0}',
     '#' + ID + ':not(.esc-embedded) .cols{padding:14px 18px}',
     '#' + ID + '.esc-embedded .cols{height:100%}',
@@ -87,21 +87,21 @@
     '#' + ID + ' button.row{display:block;width:100%;margin:0 0 4px;padding:7px 12px;border-color:transparent;background:none;text-align:left}',
     '#' + ID + ' button.row:hover{background:var(--panel2)}',
     '#' + ID + ' button.row.sel{background:var(--accsoft);box-shadow:inset 2px 0 0 var(--acc)}',
-    '#' + ID + ' .row small{display:block;color:var(--dim);font-size:12px}',
+    '#' + ID + ' .row small{display:block;color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '#' + ID + ' p.warn{color:var(--bad)}',
-    '#' + ZID + '{position:fixed;z-index:11800;top:10.5vh;left:50%;width:min(820px,76vw);transform:translateX(-50%);',
+    '#' + ZID + '{position:fixed;z-index:11800;top:10.5vh;left:50%;width:min(calc(820*var(--hud)),76vw);transform:translateX(-50%);',
     '  color:var(--text,#e8dfca);text-align:center;pointer-events:none;display:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;',
     '  text-shadow:0 2px 2px #000,0 0 18px rgba(0,0,0,.9)}',
     '#' + ZID + '.on{display:block}',
-    '#' + ZID + ' .rule{display:grid;grid-template-columns:1fr 10px 1fr;align-items:center;gap:13px;color:var(--acc,rgba(186,159,91,.82))}',
+    '#' + ZID + ' .rule{display:grid;grid-template-columns:1fr 10px 1fr;align-items:center;gap:calc(13*var(--hud));color:var(--acc,rgba(186,159,91,.82))}',
     '#' + ZID + ' .rule span{height:1px;background:currentColor}',
     '#' + ZID + ' .rule i{width:7px;height:7px;border:1px solid currentColor;transform:rotate(45deg)}',
-    '#' + ZID + ' h2{margin:13px 0 8px;font-size:44px;font-weight:normal;letter-spacing:.18em;text-transform:uppercase}',
-    '#' + ZID + ' .progress{margin:4px 0;color:var(--dim,#c9b98c);font-size:14px;letter-spacing:.08em}',
-    '#' + ZID + ' .cooldown{color:var(--dim,rgba(210,201,180,.75));font-size:13px;letter-spacing:.2em;text-transform:uppercase}',
+    '#' + ZID + ' h2{margin:calc(13*var(--hud)) 0 calc(8*var(--hud));font-size:calc(44*var(--hud));font-weight:normal;letter-spacing:.18em;text-transform:uppercase}',
+    '#' + ZID + ' .progress{margin:calc(4*var(--hud)) 0;color:var(--dim,#c9b98c);font-size:calc(14*var(--hud));letter-spacing:.08em}',
+    '#' + ZID + ' .cooldown{color:var(--dim,rgba(210,201,180,.75));font-size:calc(13*var(--hud));letter-spacing:.2em;text-transform:uppercase}',
     '#' + ZID + ' .cooldown b{color:var(--edge,#bca365);font-weight:normal;margin-left:10px}',
-    '#' + ZID + '.compact{top:4vh;left:97%;width:min(360px,34vw);transform:translateX(-100%)}',
-    '#' + ZID + '.compact h2{font-size:20px;margin:8px 0 5px;letter-spacing:.13em}',
+    '#' + ZID + '.compact{top:4vh;left:97%;width:min(calc(360*var(--hud)),34vw);transform:translateX(-100%)}',
+    '#' + ZID + '.compact h2{font-size:calc(20*var(--hud));margin:calc(8*var(--hud)) 0 calc(5*var(--hud));letter-spacing:.13em}',
     '#' + ZID + '.leaving{opacity:0}'
   ].join('\n');
 
@@ -153,23 +153,23 @@
     var out = '';
     if (d.said) { out += '<div class="said' + (d.ok ? '' : ' bad') + '">' + esc(d.said) + '</div>'; }
     if (d.error) { out += '<div class="said bad">' + esc(d.error) + '</div>'; }
-    out += '<h3>A new dungeon</h3><p>It starts where you stand. You may hold ' + (d.max ? d.max.own : 5) + '.</p>' +
+    out += '<h3>A New Dungeon</h3><p>' + (d.max ? d.max.own : 5) + ' at most</p>' +
       '<div class="line"><select name="kind" aria-label="What kind of place">' + (d.kinds || []).map(function (k) { return '<option value="' + esc(k.key) + '">' + esc(k.name) + '</option>'; }).join('') + '</select>' +
-      '<input name="newname" aria-label="Its name" maxlength="80" placeholder="Its name" data-enter="create"><button data-do="create">Make it</button></div>';
-    out += '<h3>' + (d.admin || d.embedded&&d.staff ? 'Every dungeon' : 'Your dungeons') + ' (' + d.total + ')</h3>';
+      '<input name="newname" aria-label="Its name" maxlength="80" placeholder="Its name" data-enter="create"><button data-do="create">Make It</button></div>';
+    out += '<h3>' + (d.admin || d.embedded&&d.staff ? 'Every Dungeon' : 'Your Dungeons') + ' (' + d.total + ')</h3>';
     if (d.admin || d.embedded&&d.staff) {
       out += '<div class="line"><input name="search" aria-label="Search" value="' + esc(d.search) + '" placeholder="Search" data-enter="search"><button data-do="search">Search</button></div>';
     }
     var sel = d.detail ? d.detail.id : '';
     out += (d.rows || []).map(function (r) { return rowHtml(r, r.id === sel); }).join('') || '<p>None yet.</p>';
     if (d.admin) {
-      out += '<h3>Admin</h3><p>Draft every interior the dungeon loot gives a tier. Nothing anybody built is changed.</p>' +
-        '<div class="line"><button data-do="scan">Draft the dungeon places</button></div>' +
-        '<p>Set every dungeon the search finds, for their next run:</p><div class="line">' +
+      out += '<h3>Admin</h3>' +
+        '<div class="line"><button data-do="scan">Draft the Dungeon Places</button></div>' +
+        '<p>Every dungeon found, from its next run:</p><div class="line">' +
         '<label>Tier <input type="number" name="bulkTier" min="1" max="5" step="1"></label>' +
         '<label>Health <input type="number" name="bulkHealth" min="0.1" max="20" step="0.1"></label>' +
         '<label>Damage <input type="number" name="bulkDamage" min="0.1" max="20" step="0.1"></label>' +
-        '<button data-do="bulk">Set them</button></div>';
+        '<button data-do="bulk">Set Them</button></div>';
     }
     return out;
   }
@@ -181,7 +181,7 @@
   }
   function detailHtml(d) {
     var x = d.detail;
-    if (!x) { return '<p>Choose a dungeon, or make one. Stand where an enemy should wait and add a point; add the chests that pay; walk it once; turn it on.</p>' + contentHtml(d); }
+    if (!x) { return contentHtml(d); }
     var out = '<h3>' + esc(x.name) + '</h3><p>' + esc(x.kindWord) + ', tier ' + x.tier + ', by ' + esc(x.owner || 'nobody') + '. ' +
       (x.enabled ? 'It is on.' : x.verified ? 'Walked and off.' : 'A draft: it needs a walk before it can be turned on.') + '</p>';
     if (x.sourceChanged) { out += '<p class="warn">The load order changed since it was walked. Walk it again.</p>'; }
@@ -190,42 +190,42 @@
         (x.progress.cooldownEndsAt ? '<span data-dungeon-end="'+Number(x.progress.cooldownEndsAt)+'"></span>' : '') + '.</p>';
       if (x.progress.error) { out += '<p class="warn">' + esc(x.progress.error) + '</p>'; }
       if (x.progress.recoveryReason && d.admin) {
-        out += '<div class="line"><button data-do="recover">Back up and close the failed run</button></div><p>Its progress resets with no reward.</p>';
+        out += '<div class="line"><button data-do="recover">Back Up and Close the Failed Run</button></div><p>Its progress resets with no reward.</p>';
       }
     }
     var may = x.may, draft = may && !x.enabled && !x.progress;
     out += '<div class="line">';
-    if (may) { out += '<button class="go" data-do="' + (x.enabled ? 'disable' : 'enable') + '"' + (!x.enabled && !x.verified ? ' disabled' : '') + '>' + (x.enabled ? 'Turn off' : 'Turn on') + '</button>'; }
-    if (may && !x.enabled) { out += x.walk && x.walk.status === 'checking' ? '<button data-do="stop">Stop the walk</button>' : '<button data-do="validate">Check the layout</button>'; }
-    if (d.staff) { out += '<button data-do="teleport">Go there</button>'; }
-    if (draft) { out += '<button data-do="delete">' + (confirmDelete === x.id ? 'Delete it for good' : 'Delete') + '</button>'; }
+    if (may) { out += '<button class="go" data-do="' + (x.enabled ? 'disable' : 'enable') + '"' + (!x.enabled && !x.verified ? ' disabled' : '') + '>' + (x.enabled ? 'Turn Off' : 'Turn On') + '</button>'; }
+    if (may && !x.enabled) { out += x.walk && x.walk.status === 'checking' ? '<button data-do="stop">Stop the Walk</button>' : '<button data-do="validate">Check the Layout</button>'; }
+    if (d.staff) { out += '<button data-do="teleport">Go There</button>'; }
+    if (draft) { out += '<button data-do="delete">' + (confirmDelete === x.id ? 'Delete It for Good' : 'Delete') + '</button>'; }
     out += '</div>';
     if (x.walk) {
       out += '<p>The walk: ' + esc(x.walk.status) + ', ' + x.walk.checked + ' of ' + x.walk.total + ' checked. ' + esc(x.walk.message) + '</p>';
       if (x.walk.remaining && x.walk.remaining.length) { out += '<p>Still to reach: ' + esc(x.walk.remaining.join(', ')) + '</p>'; }
+      (x.walk.noRoom || []).forEach(function (p) { out += '<p class="warn">Left out: ' + esc(p.what) + ', because ' + esc(p.why) + '.</p>'; });
     }
     out += '<h3>Enemy points (' + x.points.length + ')</h3>';
     if (draft) {
       out += '<div class="line"><select name="role" aria-label="Which enemy"><option value="normal">An enemy</option><option value="elite">A stronger enemy</option>' +
-        '<option value="boss">The boss</option></select><button data-do="point">Add a point where I stand</button></div>';
+        '<option value="boss">The boss</option></select><button data-do="point">Add a Point Where I Stand</button></div>';
     }
     out += x.points.map(function (p) {
       return '<div class="line" data-row-key="' + esc(p.id) + '">' + esc(p.id) + ': ' + esc(p.monster) + (p.role !== 'normal' ? ' (' + esc(p.role) + ')' : '') +
-        (draft ? ' <button data-do="unpoint" data-id="' + esc(p.id) + '">Take out</button>' : '') + '</div>';
+        (draft ? ' <button data-do="unpoint" data-id="' + esc(p.id) + '">Take Out</button>' : '') + '</div>';
     }).join('');
     out += '<h3>Reward chests (' + x.chests.length + ')</h3>';
-    if (draft) { out += '<div class="line"><button data-do="chest">' + (x.picking ? 'Press E on a chest now' : 'Add a chest') + '</button></div>'; }
+    if (draft) { out += '<div class="line"><button data-do="chest">' + (x.picking ? 'Press E on a Chest Now' : 'Add a Chest') + '</button></div>'; }
     out += x.chests.map(function (c) {
       return '<div class="line" data-row-key="' + esc(c.id) + '">' + esc(c.kind === 'barrel' ? 'A barrel' : 'A chest') + ' (' + esc(c.id) + ')' +
-        (draft ? ' <button data-do="unchest" data-id="' + esc(c.id) + '">Take out</button>' : '') + '</div>';
+        (draft ? ' <button data-do="unchest" data-id="' + esc(c.id) + '">Take Out</button>' : '') + '</div>';
     }).join('');
-    out += '<h3>Its enemies</h3><div class="line"><select name="theme" aria-label="Theme"' + (may ? '' : ' disabled') + '>' + (d.themes || []).map(function (t) {
+    out += '<h3>Its Enemies</h3><div class="line"><select name="theme" aria-label="Theme"' + (may ? '' : ' disabled') + '>' + (d.themes || []).map(function (t) {
       return '<option value="' + esc(t.id) + '"' + (t.id === x.themeId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
-    }).join('') + '</select>' + (may ? '<button data-do="theme">Use this theme</button>' : '') + '</div>' +
-      '<p>' + esc(x.monsters.map(function (m) { return m.name; }).join(', ')) + '. No people and no Dragon Priest; Dwemer machines only in a Dwarven ruin.</p>';
+    }).join('') + '</select>' + (may ? '<button data-do="theme">Use This Theme</button>' : '') + '</div>' +
+      '<p>' + esc(x.monsters.map(function (m) { return m.name; }).join(', ')) + '</p>';
     if (x.replaced || x.protectedActors) { out += '<p>The world\'s own enemies switched off while it runs: ' + x.replaced + '; kept: ' + x.protectedActors + '.</p>'; }
-    out += '<h3>Settings, for its next run</h3>' + settingsHtml(x, d) + (may ? '<div class="line"><button data-do="set">Save the settings</button></div>' : '');
-    out += '<p>Every chest and barrel rolls its own loot from its loot tier once the last enemy is down. Tier and the multipliers are separate.</p>';
+    out += '<h3>Settings, for Its Next Run</h3>' + settingsHtml(x, d) + (may ? '<div class="line"><button data-do="set">Save the Settings</button></div>' : '');
     if (x.warnings && x.warnings.length) { out += '<p class="warn">' + esc(x.warnings.join(', ')) + '</p>'; }
     return out + contentHtml(d);
   }
@@ -237,8 +237,8 @@
     out += '<div class="line"><input name="themeId" aria-label="Theme id" placeholder="theme id" maxlength="80"><input name="themeName" aria-label="Theme name" placeholder="Its name" maxlength="100">' +
       '<label><input type="checkbox" name="themeDwarven"> Dwarven ruins only</label></div><div class="line">' +
       (d.monsterChoices || []).map(function (m) { return '<label><input type="checkbox" name="mon-' + esc(m.key) + '"> ' + esc(m.name) + '</label>'; }).join('') +
-      '</div><div class="line"><button data-do="themesave">Save the theme</button><button data-do="themedelete">Delete the theme</button></div>';
-    out += '<h3>Loot tiers</h3>' + (d.lootTiers || []).map(function (t) {
+      '</div><div class="line"><button data-do="themesave">Save the Theme</button><button data-do="themedelete">Delete the Theme</button></div>';
+    out += '<h3>Loot Tiers</h3>' + (d.lootTiers || []).map(function (t) {
       var p = function (k) { var x = t[k]; return k + ' ' + Math.round(x.fillChance * 100) + '% full, ' + x.items.length + ' items, else ' + x.fallback.count + ' of ' + x.fallback.baseId.toString(16); };
       return '<p data-row-key="tier-' + t.tier + '">Tier ' + t.tier + ': ' + esc(p('chest')) + '; ' + esc(p('barrel')) + '</p>';
     }).join('');
@@ -246,7 +246,7 @@
       '<option value="barrel">Barrel</option></select><label>Full % <input type="number" name="ltFill" min="0" max="100" step="1" value="90"></label>' +
       '<label>Else <input name="ltFallback" value="6f993:1" maxlength="20"></label></div>' +
       '<div class="line"><input name="ltItems" aria-label="Loot items" style="width:100%" placeholder="form id:least:most:chance %, ..." maxlength="600"></div>' +
-      '<div class="line"><button data-do="tiersave">Save the loot tier</button></div>';
+      '<div class="line"><button data-do="tiersave">Save the Loot Tier</button></div>';
     return out;
   }
   function draw() {

@@ -181,7 +181,6 @@ const PANELS = {
   'thornswood-bridge.js': { typed: 2 },
   'thornswood-carcass.js': { say: 1 },
   'thornswood-fishing.js': { say: 1 },
-  'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
   'thornswood-menu-kit.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
@@ -211,8 +210,8 @@ for (const f of fs.readdirSync(UI).filter((n) => /^thornswood-.*\.js$/.test(n) &
   const src = rd(path.join(UI, f));
   for (let m; (m = CALL.exec(src));) {
     const callee = m[1];
-    // The chat page's object, by its name or a local holding it (the journal's n).
-    if (!/(^|\.)thornswoodNet$/.test(callee) && !(f === 'thornswood-journal.js' && callee === 'n')) continue;
+    // The chat page's object, by its name.
+    if (!/(^|\.)thornswoodNet$/.test(callee)) continue;
     const args = argAt(src, m.index + m[0].length);
     sites.push({ file: f, callee: callee, kind: m[2], args: args === null ? '' : args });
   }

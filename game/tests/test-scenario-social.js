@@ -85,7 +85,8 @@ yes('P1 the four bandits of the camp are loaded and server-controlled',
 
 function hex(a) { return a.toString(16); }
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
-function say(a, text) { w.say(a, text); w.run(300); return last(a); }
+// What the chat said to them for it: '' when a page or the prompt shows it.
+function say(a, text) { const n = w.heard(a).length; w.say(a, text); w.run(300); return w.heardSince(a, n).pop() || ''; }
 function view(a) { return w.prop(a, 'thornswoodSocialView') || {}; }
 // The journals and what is shared with them go apart from the panel (#4485).
 function journals(a) { return w.prop(a, 'thornswoodSocialJournals') || {}; }
@@ -114,7 +115,7 @@ yes('A4 an ask Dagny leaves for 45 seconds runs out (' + answer + ')', answer ==
 say(BRENNA, '/friend ' + hex(DAGNY));
 answer = say(DAGNY, '/no');
 yes('A5 she turns the next one down, and Brenna is told (' + answer + ', ' + last(BRENNA) + ')',
-  answer === 'You turned Brenna down.' && last(BRENNA) === 'A stranger said no.' && friendPids(BRENNA).join() === '1002');
+  answer === '' && last(BRENNA) === 'A stranger said no.' && friendPids(BRENNA).join() === '1002');
 w.leave(CORVIN);
 w.run(3000);
 refresh(BRENNA);
@@ -218,7 +219,7 @@ yes('C1 P on Corvin asks him (' + answer + ', ' + last(CORVIN) + ')',
 answer = say(CORVIN, '/yes');
 refresh(BRENNA);
 yes('C2 he joins, and she leads (' + answer + ', ' + partyNames(BRENNA).join() + ')',
-  answer === 'You joined Brenna\'s party.' && partyNames(BRENNA).join() === 'Brenna*,Corvin');
+  answer === '' && partyNames(BRENNA).join() === 'Brenna*,Corvin');
 answer = say(BRENNA, '/party ' + hex(CORVIN));
 yes('C3 he is not asked again (' + answer + ')', answer === 'Corvin is already in your party.');
 answer = say(CORVIN, '/party kick 1000');
@@ -251,29 +252,29 @@ yes('C8 six in the party, and the seventh accept is refused (' + answer + ', ' +
 answer = say(BRENNA, '/party lead 1002');
 refresh(CORVIN);
 yes('C9 Lead hands it to Corvin (' + answer + ', ' + partyNames(CORVIN).join() + ')',
-  answer === 'They lead the party now.' && partyNames(CORVIN).indexOf('Corvin*') !== -1);
+  answer === '' && partyNames(CORVIN).indexOf('Corvin*') !== -1);
 answer = say(CORVIN, '/party leave');
 refresh(BRENNA);
 const lead = (view(BRENNA).party || []).find(function (m) { return m.leader; }) || {};
 yes('C10 he leaves without handing it on, and the lead passes to the next on the list (' + answer + ', ' + lead.name + ')',
-  answer === 'You left the party.' && lead.name === 'Brenna' && partyNames(BRENNA).length === 5);
+  answer === '' && lead.name === 'Brenna' && partyNames(BRENNA).length === 5);
 ['Dagny', 'Eirik', 'Frida'].forEach(function (n) { say(BRENNA, '/party kick ' + n); });
 answer = say(BRENNA, '/party kick Gunnar');
 refresh(BRENNA); refresh(FIVE[2]);
 yes('C11 a party of one ends (' + answer + ', ' + partyNames(BRENNA).join() + ')',
-  answer === 'They left the party.' && partyNames(BRENNA).length === 0 && partyNames(FIVE[2]).length === 0);
+  answer === '' && partyNames(BRENNA).length === 0 && partyNames(FIVE[2]).length === 0);
 [FIVE[3], FIVE[4]].forEach(function (a) { say(BRENNA, '/party ' + hex(a)); say(a, '/yes'); });
 answer = say(BRENNA, '/party disband');
 refresh(BRENNA); refresh(FIVE[3]); refresh(FIVE[4]);
 yes('C12 Disband ends it for everyone (' + answer + ')',
-  answer === 'The party is ended.' && partyNames(BRENNA).length === 0 && partyNames(FIVE[3]).length === 0 && partyNames(FIVE[4]).length === 0);
+  answer === '' && partyNames(BRENNA).length === 0 && partyNames(FIVE[3]).length === 0 && partyNames(FIVE[4]).length === 0);
 say(BRENNA, '/party ' + hex(CORVIN));
 say(CORVIN, '/yes');
 
 // --------------------------------------------------------------- D. remove --
 answer = say(BRENNA, '/friend remove 1002');
 yes('D1 Remove beside Corvin takes him off her list, and not her off his (' + answer + ')',
-  answer === 'Corvin is no longer on your list.' && friendPids(BRENNA).length === 0 && friendPids(CORVIN).join() === '1000');
+  answer === '' && friendPids(BRENNA).length === 0 && friendPids(CORVIN).join() === '1000');
 
 // -------------------------------------------------------------- E. restart --
 const r = w.restart();

@@ -34,10 +34,26 @@
 # through the API, and the pictures its note names are looked for in the
 # checked out tree, so the note never names one the site will not have.
 #
+# WHO IS TOLD, AND TOLD ONCE (#10489). The note names its news area, which
+# puts it under a heading, in the title, or before staff alone (NewsArea in
+# NoteRules.cs). And it is compared with what people were already told
+# (tools/ReleaseNotes/told.js, NoteRepeats.cs), about five calls, so only for a
+# note that is otherwise right, on an open pull request, and not again in the
+# queue. The engine pin's note is the engine's own notes, each compared in the
+# engine's pull request.
+#
 # A MERGE THAT WOULD START NOTHING (#10242). The same job fails a pull request
 # whose title or commits hold one of GitHub's skip instructions, and in the
 # queue one whose merge commit does: main's push workflows, the release first,
 # would not start for it. scripts/dev/Skip-Words.js says why and reads them.
+#
+# WHAT WAS PUT IN FOR A WHILE (#10723). The same job fails a pull request that
+# finishes an issue and leaves a test or a log line in that was put in to find
+# it, and one that adds a log line and does not say why it stays.
+# scripts/dev/Check-Temporary.js says how both are written down. It reads what
+# the change adds against the commit it goes on, so the checkout holds two.
+# Pull requests from before the rule, under 10760, are not asked about their
+# log lines.
 #
 # A PULL REQUEST THE WORKFLOW TOKEN OPENED (plan part 8). engine-pin.yml opens
 # and updates engine-pin/next's pull request with the run's own token, which
@@ -68,10 +84,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
           sparse-checkout: |
             /tools/ReleaseNotes/
             /site/public/news-*
-            /scripts/dev/Skip-Words.js
+            /game/plugins/
+            /game/gamemode/
+            /game/ui/
+            /launcher/app/
+            /voice/
+            /bot/
+            /site/
+            !/site/public/
+            /site/public/news-*
+            /scripts/
+            /deploy/
+            /installer/
+            /tools/
           sparse-checkout-cone-mode: false
       - name: Check that the merge starts its workflows
         env:
@@ -82,6 +111,14 @@ jobs:
           QUEUED: ${{ github.event_name == 'merge_group' }}
           QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}
         run: node scripts/dev/Skip-Words.js
+      - name: Check that no solved test or new log line stays
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+          HEAD_REF: ${{ github.ref_name }}
+        run: node scripts/dev/Check-Temporary.js --pr --from 10760
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -102,6 +139,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.ref_name }}
           QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+          COMPARE: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.head_ref != 'engine-pin/next' }}
           DOTNET_CLI_TELEMETRY_OPTOUT: '1'
           DOTNET_NOLOGO: '1'
         run: |
@@ -137,5 +176,14 @@ jobs:
           [IO.File]::WriteAllLines($list, [string[]]$changed)
           $with = @('pr', '--body-file', $f, '--files-from', $list, '--root', $env:GITHUB_WORKSPACE, '--number', $num)
           if ($author) { $with += @('--author', $author) }
-          dotnet (Join-Path $env:RUNNER_TEMP 'notes/thornswood-notes.dll') @with
+          $notes = Join-Path $env:RUNNER_TEMP 'notes/thornswood-notes.dll'
+          $said = @(dotnet $notes @with)
+          $ok = $LASTEXITCODE
+          $said | ForEach-Object { Write-Host $_ }
+          if ($ok -ne 0 -or $env:COMPARE -ne 'true' -or -not ($said -match 'as the release will carry it')) { exit $ok }
+          $env:NUMBER = $num
+          $told = Join-Path $env:RUNNER_TEMP 'told.json'
+          node tools/ReleaseNotes/told.js $told
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet $notes @with --told $told
           exit $LASTEXITCODE

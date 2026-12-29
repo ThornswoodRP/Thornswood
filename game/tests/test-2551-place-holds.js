@@ -6,10 +6,11 @@
 
   #2551, Patrick, 17 October 2026, decision 2 = B: the places on Tamriel's
   ground that Skyrim and the collection's mods put in no hold get one.
-  Castle Volkihar, Jakob's and Frederik's houses to Haafingar; Nightingale
-  Hall and Fort Dawnguard's valley (Dayspring Canyon) to the Rift; Ironbind
-  Barrow to Winterhold; Oar's Rest's utility room to Falkreath; the Lost Hut
-  and Darkfall Cave to the Reach. Apocrypha, the Soul Cairn, Sovngarde, the
+  Castle Volkihar to Haafingar; Nightingale Hall and Fort Dawnguard's valley
+  (Dayspring Canyon) to the Rift; Ironbind Barrow to Winterhold; Darkfall
+  Cave to the Reach. Jakob's and Frederik's houses, Oar's Rest's utility room
+  and the Lost Hut were mods' places, and went when revision 7 of the
+  collection took those mods out (#9569). Apocrypha, the Soul Cairn, Sovngarde, the
   Forgotten Vale, Misty Grove and the test and Creation Club cells stay in no
   hold. Dayspring Canyon's caves (Dead Drop Falls, Dead Drop Mine, Mossy
   Glen Cave) are put in the valley, so the game reads them in the Rift as
@@ -23,7 +24,7 @@
     P  the policy, the manifest and the committed plugin agree: each
        location is overridden with the policy's parent, each room with its
        location, and nothing else of the policy's is missing
-    B  game/data/building-holds.json: the 17 buildings of those places are
+    B  game/data/building-holds.json: the 13 buildings of those places are
        measured in the hold Patrick named; the named exceptions still have
        no hold, and every current property site is counted once
     L  the place name, run out of gamemode.js on the PLACES table built from
@@ -57,8 +58,7 @@ const NAMED = {
   '803:Dawnguard.esm': 'solitude', '19dfe:Dawnguard.esm': 'solitude', '285a:Dawnguard.esm': 'solitude',
   '285b:Dawnguard.esm': 'solitude', '154d5:Dawnguard.esm': 'solitude', '7203:Dawnguard.esm': 'solitude',
   '39850:Skyrim.esm': 'riften', '35604:Skyrim.esm': 'winterhold',
-  '1b262:The Great City of Solitude.esp': 'solitude', '1b3cc:The Great City of Solitude.esp': 'solitude',
-  '1a618:OarsRest.esp': 'falkreath', '660d:Solitude Arena.esp': 'markarth', '4346:Dawnguard.esm': 'markarth',
+  '4346:Dawnguard.esm': 'markarth',
   '1dba:Dawnguard.esm': 'riften', '181c8:Dawnguard.esm': 'riften', '9bde:Dawnguard.esm': 'riften',
   '8e52:Dawnguard.esm': 'riften'
 };
@@ -144,7 +144,7 @@ const last = made.buf ? index(made.path, 'Thornswood-Last.esp') : null;
 if (!last) { console.log('SKIP  P2, P3, P4: ' + made.why); }
 const rules = POLICY.placeHolds || {};
 const locs = rules.locations || [], rooms = rules.cells || [];
-yes('P1 the policy gives 8 locations and 3 rooms a hold', locs.length === 8 && rooms.length === 3);
+yes('P1 the policy gives 6 locations and 1 room a hold', locs.length === 6 && rooms.length === 1);
 function keyOf(desc) { const at = desc.indexOf(':'); return desc.slice(at + 1).toLowerCase() + '|' + parseInt(desc.slice(0, at), 16); }
 function formAt(pl, f, type) {
   const s = f.find((x) => x.type === type);
@@ -197,10 +197,7 @@ yes('P5 the manifest lists the same places, each location with the parent it had
     JSON.stringify((mp.rooms || []).map((r) => r.cell).sort()) === JSON.stringify(rooms.map((r) => r.cell).sort()) &&
     (mp.locations || []).every((r) => r.parentWas === null || /TamrielLocation$/.test(r.parentWas)) &&
     MANIFEST.counts.placeLocations === locs.length && MANIFEST.counts.placeRooms === rooms.length);
-yes('P6 the rooms are Oar\'s Rest\'s utility room, given Oar\'s Rest\'s own location, the Lost Hut, given the Reach\'s, ' +
-    'and Mossy Glen Cave, given the valley\'s',
-    rooms.some((r) => r.edid === 'ORUtility' && r.locationEdid === 'OR_Location_OarsRest' && r.holdEdid === 'FalkreathHoldLocation') &&
-    rooms.some((r) => r.edid === 'aamaisonchamp' && r.locationEdid === 'ReachHoldLocation') &&
+yes('P6 the room is Mossy Glen Cave, given the valley\'s location',
     rooms.some((r) => r.edid === 'DLC1HunterValleyCave01' && r.locationEdid === 'DLC1HunterHQLocation' &&
                       r.holdEdid === 'RiftHoldLocation'));
 yes('P7 Dead Drop Falls\' location is put in the valley, and the valley in the Rift',
@@ -209,9 +206,9 @@ yes('P7 Dead Drop Falls\' location is put in the valley, and the valley in the R
 
 // ---------------------------------------------------------------------- B
 const got = Object.keys(NAMED).filter((b) => TABLE.buildings[b] && TABLE.buildings[b].hold === NAMED[b]);
-yes('B1 the 17 buildings of those places are measured in the hold Patrick named (' + got.length + ')' +
-    (got.length !== 17 ? ' (not: ' + Object.keys(NAMED).filter((b) => got.indexOf(b) < 0).join(', ') + ')' : ''),
-    got.length === 17);
+yes('B1 the 13 buildings of those places are measured in the hold Patrick named (' + got.length + ')' +
+    (got.length !== 13 ? ' (not: ' + Object.keys(NAMED).filter((b) => got.indexOf(b) < 0).join(', ') + ')' : ''),
+    got.length === 13);
 const stay = [].concat.apply([], Object.keys(STAY).map((k) => STAY[k])).sort();
 yes('B2 the named exceptions still have no hold in ' + Object.keys(STAY).join(', '),
     stay.every((id) => TABLE.refused[id] && !TABLE.buildings[id]));
@@ -228,10 +225,7 @@ if (arrival && naming) {
   const name = new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'BUILDING_NAME',
     arrival + '\n' + naming + '\nreturn placeName;')(DATA, TABLES.table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', NAMES);
   const cases = [
-    ['1b262:The Great City of Solitude.esp', 'Jakob\'s House, Haafingar'],
-    ['1b3cc:The Great City of Solitude.esp', 'Frederik\'s House, Haafingar'],
     ['35604:Skyrim.esm', 'Ironbind Barrow, Winterhold'],
-    ['660d:Solitude Arena.esp', 'Lost Hut, The Reach'],
     ['7202:Dawnguard.esm', 'Volkihar Courtyard, Haafingar'],
     ['1db8:Dawnguard.esm', 'Dayspring Canyon, The Rift']
   ];
@@ -240,7 +234,7 @@ if (arrival && naming) {
     yes('L1 ' + c[0] + ' reads "' + c[1] + '"' + (said !== c[1] ? ' (said "' + said + '")' : ''), said === c[1]);
   }
   let bad = Object.keys(NAMED).filter((b) => !name(b).endsWith(', ' + TOWN_NAME[NAMED[b]]));
-  yes('L2 each of the 17 is named with its hold' + (bad.length ? ' (not: ' + bad.map((b) => b + ' "' + name(b) + '"').join(', ') + ')' : ''), bad.length === 0);
+  yes('L2 each of the 13 is named with its hold' + (bad.length ? ' (not: ' + bad.map((b) => b + ' "' + name(b) + '"').join(', ') + ')' : ''), bad.length === 0);
   bad = stay.filter((b) => !name(b) || /(Haafingar|The Rift|Winterhold|Falkreath Hold|The Reach|Whiterun Hold|Eastmarch|Hjaalmarch|The Pale|Solstheim)$/.test(name(b)));
   yes('L3 and the 22 that stay in no hold are named without one' + (bad.length ? ' (not: ' + bad.map((b) => b + ' "' + name(b) + '"').join(', ') + ')' : ''), bad.length === 0);
 }

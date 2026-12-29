@@ -37,7 +37,7 @@ if(w.loaded()){
  yes('the refused draft is visibly identified as unsaved',/Not saved/.test(p.foot()));
  const q=page(book.id,pid);
  q.type('Older A','Older A text');const older=q.save();q.type('Newer B','  Newer B\\n\n  text');say(older);q.feed();
- yes('and leaving a page whose save was refused asks first',p.go('Another page')&&/Unsaved changes/.test(p.box())&&p.press('Keep editing')&&p.text()===text);
+ yes('and leaving a page whose save was refused asks first',p.go('Another page')&&/Unsaved changes/.test(p.box())&&p.press('Keep Editing')&&p.text()===text);
  yes('an older accepted save cannot overwrite a newer unsent draft',q.title()==='Newer B'&&q.text()==='  Newer B\\n\n  text');
  say(q.save());q.feed();
  yes('a matching accepted save clears the unsaved mark only after exact authoritative readback',!/Not saved/.test(q.foot()));

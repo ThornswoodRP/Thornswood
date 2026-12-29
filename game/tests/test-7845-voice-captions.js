@@ -166,11 +166,11 @@ if (w.loaded()) {
   yes('B1 Brenna\'s P view starts with both voice-as-words switches on: ' + caps(BRENNA),
       caps(BRENNA) === '{"share":true,"see":true}');
   let line = said(BRENNA, '/captions share on');
-  yes('B2 Show my voice as words, on: she is told (' + line + ')',
-      line === 'Your voice shows as words above your head to people who can hear you.' && caps(BRENNA) === '{"share":true,"see":true}');
+  yes('B2 Show my voice as words, on: the switch shows it and the chat does not (' + line + ')',
+      line === '' && caps(BRENNA) === '{"share":true,"see":true}');
   line = said(BRENNA, '/captions see off');
-  yes('B2 See other people\'s words, off: she is told (' + line + ')',
-      line === 'You no longer see other people\'s voices as words.' && caps(BRENNA) === '{"share":true,"see":false}');
+  yes('B2 See other people\'s words, off: the same (' + line + ')',
+      line === '' && caps(BRENNA) === '{"share":true,"see":false}');
   line = said(BRENNA, '/captions see off');
   yes('B2 the same press again leaves it as it is (' + line + ')', caps(BRENNA) === '{"share":true,"see":false}');
   yes('B2 Aldis\'s are his own: ' + caps(ALDIS), caps(ALDIS) === '{"share":true,"see":true}');
@@ -192,7 +192,7 @@ if (w.loaded()) {
   line = said(BRENNA, '/mute 1001');
   w.run(1500);
   yes('B4 a voice mute reaches the voice service at /voicemute (' + JSON.stringify(told('/voicemute')) + ')',
-      line === 'You muted Aldis.' && listOf('/voicemute', 1000).indexOf(1001) !== -1);
+      line === '' && listOf('/voicemute', 1000).indexOf(1001) !== -1);
   yes('B4 and is no text mute (' + JSON.stringify(told('/textmute')) + ')', listOf('/textmute', 1000).indexOf(1001) === -1);
   said(BRENNA, '/mute text 1001');
   w.run(1500);

@@ -43,6 +43,61 @@ Bladebinder.
 Soul Trap on a person is [Death](death.md). It is not a way to fill a
 gem off somebody you were standing next to.
 
+Every hit with the weapon that does damage lands its enchantment too, an
+arrow from an enchanted bow the same. Whatever the target resists comes off
+it: a Nord takes half of a frost enchantment. Frost also takes stamina, two
+for each point of health, and shock takes magicka, half a point for each. A
+bash lands no enchantment.
+
+### Its charge
+
+An enchanted weapon runs out, by Skyrim's own numbers. Each hit that lands the
+enchantment takes its cost off the charge, and with too little left it is a
+plain weapon until it is filled again. The stronger the enchantment, the more
+each hit costs. A few weapons of legend, Mehrunes' Razor and Keening among
+them, never run out.
+
+A staff runs out by the same count. One that throws its spell, like Firebolt,
+pays for each cast. One you hold, like Flames, pays for each second you hold
+it, and stops when it is empty. With too little left a staff casts nothing
+until it is filled again.
+
+Skill in the school of magic makes both last longer. For a staff it is the
+school of its spell. On a weapon, fire, frost, shock and the three absorbs are
+Destruction, Soul Trap and Banish are Conjuration, Turn Undead is Restoration,
+Fear is Illusion and Paralyze is Alteration. The skill is the one your race
+starts with, and using magic does not raise it. In Destruction most races have
+15, a High Elf, an Imperial and a Redguard 20, and a Dark Elf 25. The table is
+for somebody with no rank in the school and nothing else that makes it cheaper.
+
+| Destruction | Sword holding 500, the weakest fire | Staff of Firebolts, 1,000 | Staff of Flames, 500 |
+| --- | --- | --- | --- |
+| 15 | 107 hits | 27 casts | 38 seconds |
+| 25 | 113 hits | 28 casts | 40 seconds |
+
+Three things take more off the cost, and they add up. Your rank in the school
+takes 10% at Advanced, 20% at Expert and 30% at Master. It is the rank you
+hold as a mage of that school, so a Bladebinder's own rank does not count. A
+point in Efficiency on the [Skill tree](skill-tree.md) takes 3%, shared out
+between the schools you hold, and does nothing in a school you do not hold.
+Clothing and armour that make a school's spells cheaper do the same for its
+staves and enchantments. A point in the school itself on the tree makes its
+spells stronger or longer and saves no charge.
+
+Anybody fills either one again: open the inventory, pick the weapon or the
+staff and use a filled soul gem from the pack on it. No rank is needed.
+
+| Soul | Charge it puts back |
+| --- | --- |
+| Petty | 250 |
+| Lesser | 500 |
+| Common | 1,000 |
+| Greater | 2,000 |
+| Grand | 3,000 |
+
+The gem is gone afterwards. Azura's Star and the Black Star are only emptied.
+An enemy's weapon or staff does not run out while they fight with it.
+
 ## On armour and clothing
 
 Wardweaver.
@@ -79,6 +134,14 @@ A worn, crude or masterwork piece can be enchanted. Its condition and
 its make are on its name (see [Durability](durability.md)), and the
 enchanted piece keeps that name, so nothing is repaired and nothing is
 lost ([#4608](https://github.com/ThornswoodRP/Thornswood/issues/4608)).
+
+What an enchantment does when a hit lands is the engine's
+([#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528),
+`WeaponMagic.cpp` in the fork), and `mp.onBlow` is asked about it as a spell
+of its own, apart from the blow. What a hit or a staff's cast takes off the
+charge is the engine's too (`WeaponCharge.cpp`,
+[#10579](https://github.com/ThornswoodRP/Thornswood/issues/10579),
+[#10772](https://github.com/ThornswoodRP/Thornswood/issues/10772)).
 
 The soul gem table above is checked ([#1648](https://github.com/ThornswoodRP/Thornswood/issues/1648)):
 the engine hands the gamemode the craft's inputs, and a gem above your

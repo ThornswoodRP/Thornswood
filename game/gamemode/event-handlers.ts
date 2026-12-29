@@ -210,6 +210,26 @@ function raceEdidOf(actorId) {
   return row ? String(row.e || '') : '';
 }
 
+/** The warriors a kill is shared by: the killer and whoever had a part in it,
+ *  each once, who are people in the world and hold a half. */
+function warriorsIn(killer, helpers) {
+  const ch = globalThis.__thornswoodCharacter;
+  if (!ch || !ch.stateOf) { return []; }
+  return [killer].concat(helpers).filter(function (id, i, all) {
+    if (!id || all.indexOf(id) !== i) { return false; }
+    try {
+      if (!(Number(mp.get(id, 'profileId')) > 0)) { return false; }
+      // Whoever struck the last blow is here. A helper may have left since.
+      if (i > 0 && !mp.get(id, 'isOnline')) { return false; }
+      const st = ch.stateOf(id);
+      return !!st && st.prof === 'warrior' && !!st.half;
+    } catch (e) {
+      log('could not ask whether', id.toString(16), 'is a warrior:', e);
+      return false;
+    }
+  });
+}
+
 /** How many pieces killing this actor is worth to a warrior. */
 function killPieces(actorId) {
   let base = '';
@@ -327,23 +347,6 @@ mp.onDying = guard('onDying', function (actorId, killerId, healthBeforeBlow) {
 mp.onDeath = guard('onDeath', function (actorId, killerId) {
   const stuck = globalThis.__thornswoodStuck;
   if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
-  /*
-    A BLOW THE SERVER LANDED ITSELF STILL HAS A KILLER (#1386). The extra
-    damage of a warrior's Heavy or Wreck is written by the maneuvers block
-    after the engine's own hit, and the engine kills with no killer when a
-    write takes health to nothing. The maneuvers block remembers whose blow
-    that was for a moment, and it is asked here, before anything reads the
-    killer.
-  */
-  if (!killerId) {
-    try {
-      var blowBy = globalThis.__thornswoodManeuvers;
-      if (blowBy && blowBy.killerOf) { killerId = blowBy.killerOf(actorId) || killerId; }
-      // The same for a skill perk's extra blow (#1385).
-      var perkBy = globalThis.__thornswoodPerks;
-      if (!killerId && perkBy && perkBy.killerOf) { killerId = perkBy.killerOf(actorId) || killerId; }
-    } catch (eBlow) { }
-  }
   let npcDeath = false;
   try { npcDeath = !(Number(mp.get(actorId, 'profileId')) > 0); } catch (e) { return; }
   /*
@@ -425,6 +428,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var legends = globalThis.__thornswoodLegends;
       if (legends && legends.onDeath) legends.onDeath(actorId);
     } catch (eLegend) { /* a clear must not block the rest of death */ }
+    // The last of a world event's group tells its word (#9581, world-events.ts).
+    try {
+      var events = globalThis.__thornswoodWorldEvents;
+      if (events && events.memberDied) events.memberDied(actorId, killerId);
+    } catch (eEvent) { log('a world event did not take the death of', Number(actorId).toString(16) + ':', eEvent); }
   }
   if (npcDeath && killerId) {
     try {
@@ -472,16 +480,20 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       placed pays each time it is back, and it is back no sooner than its
       own return time, which is the limit on a camp the same as on a vein.
 
+      EVERYBODY IN THE FIGHT SHARES (Patrick's A on bulwark-ranks, 27 Dec
+      2026: "If you hit it, or it hit your block, in the last minute, you get
+      your part of the kill when it dies"). The pieces are split between the
+      warriors in it, rounded up, so holding three bandits for the archers
+      behind you climbs like killing them does. helpersOf, combat-blows.ts.
+
     It goes through creditWork like every other verb, so the tiredness drain
     and the party bonus apply and every ceiling in the rulebook still holds.
   */
   try {
     var kid = Number(killerId) || 0;
-    if (kid && kid !== actorId) {
-      var deadIsPerson = 0;
-      try { deadIsPerson = Number(mp.get(actorId, 'profileId')) > 0; } catch (e) { deadIsPerson = false; }
-      var killerIsPerson = 0;
-      try { killerIsPerson = Number(mp.get(kid, 'profileId')) > 0; } catch (e) { killerIsPerson = false; }
+    var fight = globalThis.__thornswoodBlows;
+    var helped = (npcDeath && fight && fight.helpersOf) ? fight.helpersOf(actorId) : [];
+    if (npcDeath && (kid || helped.length)) {
       // The marker every /spawn writes, { run, keep } (#2623, #3265), read
       // here rather than through a helper so the kill needs nothing but mp.
       var commanded = null;
@@ -491,24 +503,25 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       // that comes back would otherwise be credit on a loop.
       var deadIsPet = false;
       try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
-      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
-        var ch = globalThis.__thornswoodCharacter;
-        var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
-        if (st && st.prof === 'warrior' && st.half && !staffSpawned) {
-          // As many pieces as the body was hard (killPieces, over this
-          // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
-          // body carried staying in the pack is the hunt, not a piece more.
-          var raised = creditWork(kid, st.half, killPieces(actorId));
+      var ch = globalThis.__thornswoodCharacter;
+      var warriors = (staffSpawned || deadIsPet) ? [] : warriorsIn(kid, helped);
+      // As many pieces as the body was hard (killPieces, over this handler,
+      // #1386): a chicken is 1 and a dragon 16. Whatever the body carried
+      // staying in the pack is the hunt, not a piece more.
+      var part = warriors.length ? Math.ceil(killPieces(actorId) / warriors.length) : 0;
+      warriors.forEach(function (who) {
+        try {
+          var raised = creditWork(who, ch.stateOf(who).half, part);
           // A Dwemer machine's scrap goes to the Warrior with the kill
           // (warriorSpoilsFor, over this handler, #8415).
-          var took = warriorSpoilsFor(kid, actorId);
+          var took = who === kid ? warriorSpoilsFor(kid, actorId) : '';
           var saying = [raised, took].filter(function (x) { return !!x; }).join(' ');
           if (saying) {
-            notify(kid, saying);
-            say(kid, saying);
+            notify(who, saying);
+            say(who, saying);
           }
-        }
-      }
+        } catch (e) { log('could not count a kill for', who.toString(16) + ':', e); }
+      });
     }
   } catch (e) {
     log('could not count a kill for', (killerId || 0).toString(16) + ':', e);
@@ -548,11 +561,18 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
+  // A world event that ends characters ends this one before where they wake is settled (event-for-good.ts).
+  const forGood = globalThis.__thornswoodEventForGood;
+  const crashed = globalThis.__thornswoodEventPrayer;
+  // A Lich killed by somebody is beaten, and alive again (lich.ts).
+  const lich = globalThis.__thornswoodLich;
+  if (lich) { lich.died(actorId, killerId); }
+  const rises = forGood ? forGood.died(actorId, crashed ? crashed.droppedAt(actorId) : undefined) : null;
   // The dead for good wake in the Soul Cairn (#7475) and the banished in their
   // realm (#9812), wherever they fell.
   const boundTo = globalThis.__thornswoodBoundTo;
   const bound = boundTo ? boundTo(pid) : null;
-  const arrival = bound ? bound.wake() : resolveArrival(site);
+  const arrival = rises || (bound ? bound.wake() : resolveArrival(site));
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -620,6 +640,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
   const legendsHold = globalThis.__thornswoodLegends;
   if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
     log('respawn', actorId, 'refused: a cleared Legend stays cleared');
+    return false;
+  }
+  // Nor before its dungeon opens again, what fell in one (dungeon-rest.ts).
+  const restHold = globalThis.__thornswoodDungeonRest;
+  if (restHold && restHold.holdsDown && restHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: it comes back when its dungeon opens again');
     return false;
   }
   const stuck = globalThis.__thornswoodStuck;

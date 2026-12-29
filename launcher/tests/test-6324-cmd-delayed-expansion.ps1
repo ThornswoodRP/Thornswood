@@ -93,7 +93,7 @@ Yes 'and no line of it has a ! or a % that cmd could read' (@($headLines | Where
 
 # ---- 2. every .cmd the launcher writes begins with it ------------------------------
 $writers = @(
-    @{ File = (Join-Path $app 'Uninstall.cs'); Sig = 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null)'; Name = 'Uninstall.Script' },
+    @{ File = (Join-Path $app 'Uninstall.cs'); Sig = 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null, string appFolder = null)'; Name = 'Uninstall.Script' },
     @{ File = (Join-Path $app 'DevBuild.cs'); Sig = 'public static string RemoveSelf()'; Name = 'DevBuild.RemoveSelf' },
     @{ File = (Join-Path $app 'ShellOwnGame.cs'); Sig = 'static void RestartLauncher()'; Name = 'ShellOwnGame.RestartLauncher' },
     @{ File = (Join-Path (Join-Path $launcher 'move') 'Program.cs'); Sig = 'static void RemoveAfterExit(string launcherDir)'; Name = 'the move''s RemoveAfterExit' }
@@ -136,7 +136,7 @@ $U = $asm.GetType('Thornswood.Uninstall')
 $head = [string]$asm.GetType('Thornswood.CmdFile').GetField('Head').GetValue($null)
 function Build([string]$root, [string[]]$targets, [int]$pid_) {
     $PathsT.GetField('Root').SetValue($null, $root)
-    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $null, $null, $null))
+    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $null, $null, $null, $null))
 }
 $sample = Build ('D:\Games!\Thorns!wood') @('D:\Games!\Thorns!wood\Game') 1
 Yes 'the script Script writes begins with CmdFile.Head' ($null -ne $sample -and $sample.StartsWith($head))

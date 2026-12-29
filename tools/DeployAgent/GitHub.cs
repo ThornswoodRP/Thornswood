@@ -73,6 +73,8 @@ public sealed class GitHubException(string method, string path, int status, stri
     : Exception($"{method} {path}: HTTP {status}" + (message == "" ? "" : ": " + message))
 {
     public int Status { get; } = status;
+    // A token refresh can also fail with a 403 before the draft request goes out.
+    public bool RefusedDraft(string repo) => Status == 403 && method == "POST" && path == $"/repos/{repo}/releases";
 }
 
 /// <summary>Hands out the bearer token for GitHub calls; "" asks with none.</summary>
@@ -240,7 +242,46 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return refs.Select(r => r.Name).Where(n => n.StartsWith("refs/tags/", StringComparison.Ordinal)).Select(n => n["refs/tags/".Length..]).ToList();
     }
 
-    sealed class Ref { [JsonPropertyName("ref")] public string Name { get; set; } = ""; }
+    /// <summary>The commits of the merge groups the merge queue holds now:
+    /// the heads of its branches under refs/heads/gh-readonly-queue/main/
+    /// (Contents: read), as the gate reads them (GateRules.ps1). Only a
+    /// readable answer can say that a group is gone, so anything else throws.</summary>
+    public async Task<HashSet<string>> QueueHeads(CancellationToken ct)
+    {
+        const string heads = "heads/gh-readonly-queue/main/";
+        const string prefix = "refs/" + heads;
+        List<Ref> refs;
+        try { refs = await Call<List<Ref>>(HttpMethod.Get, $"{RepoPath}/git/matching-refs/{heads}", null, ct); }
+        catch (Exception e) when (e is InvalidDataException or JsonException or InvalidOperationException)
+        {
+            throw new IOException("Could not read the merge queue heads: " + e.Message, e);
+        }
+        var held = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var r in refs)
+        {
+            if (string.IsNullOrEmpty(r?.Name) || r.Target?.Type != "commit" ||
+                r.Target.Sha is not { Length: 40 } sha || !sha.All(char.IsAsciiHexDigitLower))
+                throw new IOException("GitHub returned an invalid merge queue head");
+            if (r.Name.StartsWith(prefix, StringComparison.Ordinal) && r.Name.Length > prefix.Length) held.Add(sha);
+        }
+        return held;
+    }
+
+    /// <summary>Check the current heads, as the build gate does. A group can
+    /// leave while the box builds its files (#10693).</summary>
+    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct) =>
+        (await QueueHeads(ct)).Contains(commit);
+
+    sealed class Ref
+    {
+        [JsonPropertyName("ref")] public string Name { get; set; } = "";
+        [JsonPropertyName("object")] public RefTarget? Target { get; set; }
+    }
+    sealed class RefTarget
+    {
+        [JsonPropertyName("type")] public string Type { get; set; } = "";
+        [JsonPropertyName("sha")] public string Sha { get; set; } = "";
+    }
 
     /// <summary>Every draft Release whose tag starts with prefix (#5191: the
     /// content builds). A draft has no tag, so the tag lookup never finds one

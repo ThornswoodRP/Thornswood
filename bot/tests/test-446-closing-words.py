@@ -14,11 +14,17 @@ It holds:
   - another repository's reference is refused, this repository's pull request
     is refused, this repository's issue passes, each said once per place;
   - closing_words.py --pr reads the title, the body and every commit through
-    gh, exits 1 naming each, 0 when clean, and 1 when gh cannot read;
+    gh, every page of 100 of them, exits 1 naming each, 0 when clean, and 1
+    when gh cannot read, or the pages hold fewer commits than the pull
+    request has;
   - the gh stand-in: a merge call (PUT, or a field) is checked first and
     never reaches gh when refused; a clean one, a GET of the same path and
     any other gh command go straight through; {owner}/{repo} is read from
     GH_REPO; the session setup puts the folder first on PATH once.
+  - the gh stand-in turns auto-merge on only once a run its last push
+    started is on the head commit (#10632): refused with that reason when
+    none is, or when the pull request cannot be read; sent when one is;
+    turning it off goes straight through.
 
 Offline: a stand-in gh answers from fixtures. The shell half needs bash and
 is skipped on Windows, where no cloud session runs.
@@ -110,6 +116,9 @@ if args[:1] == ['api']:
     if path.endswith('/merge'):
         print('{"merged": true}')
         sys.exit(0)
+    if path.endswith('/ccr/auto_merge'):
+        print('{"enabled": true}')
+        sys.exit(0)
     sys.stderr.write('gh: Not Found (HTTP 404)\n')
     sys.exit(1)
 print('other gh command')
@@ -121,7 +130,7 @@ os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOT
 
 
 def pr(title, body, *messages):
-    return {'pr': {'number': 1, 'title': title, 'body': body},
+    return {'pr': {'number': 1, 'title': title, 'body': body, 'commits': len(messages)},
             'commits': [{'sha': '%07d' % i + 'f' * 33, 'commit': {'message': m}} for i, m in enumerate(messages)]}
 
 
@@ -133,9 +142,28 @@ CASES = {
 answers = {}
 for n, c in CASES.items():
     answers['repos/o/r/pulls/%d' % n] = c['pr']
-    answers['repos/o/r/pulls/%d/commits?per_page=100' % n] = c['commits']
+    answers['repos/o/r/pulls/%d/commits?per_page=100' % n] = c['commits'][:100]
+    for page in range(1, 4):
+        answers['repos/o/r/pulls/%d/commits?per_page=100&page=%d' % (n, page)] = c['commits'][(page - 1) * 100:page * 100]
+# A pull request of 101 commits, whose last is past GitHub's first page of
+# 100; and 10, whose count says one more than any page holds.
+c = pr('Many merges', 'Refs #4', *(['Merge main'] * 100 + ['fixes #5']))
+answers['repos/o/r/pulls/9'] = c['pr']
+answers['repos/o/r/pulls/9/commits?per_page=100'] = c['commits'][:100]
+answers['repos/o/r/pulls/9/commits?per_page=100&page=1'] = c['commits'][:100]
+answers['repos/o/r/pulls/9/commits?per_page=100&page=2'] = c['commits'][100:]
+answers['repos/o/r/pulls/10'] = dict(c['pr'], commits=102)
+answers['repos/o/r/pulls/10/commits?per_page=100'] = c['commits'][:100]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=1'] = c['commits'][:100]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=2'] = c['commits'][100:]
+answers['repos/o/r/pulls/10/commits?per_page=100&page=3'] = []
 answers['repos/o/r/issues/4'] = {'number': 4}
 answers['repos/o/r/issues/5'] = {'number': 5, 'pull_request': {}}
+# Auto-merge (#10632): 7's head has a run its push started, 8's has none yet.
+answers['repos/o/r/pulls/7'] = {'number': 7, 'head': {'sha': 'a' * 40}}
+answers['repos/o/r/pulls/8'] = {'number': 8, 'head': {'sha': 'b' * 40}}
+answers['repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('a' * 40)] = {'total_count': 3}
+answers['repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('b' * 40)] = {'total_count': 0}
 with open(fixtures, 'w') as f:
     json.dump(answers, f)
 env = dict(os.environ, FAKE_GH_LOG=log, FAKE_GH_FIXTURES=fixtures)
@@ -170,6 +198,12 @@ else:
         and ['api', 'repos/o/r/issues/4'] in calls())
     code, out = run(py + ['--pr', '6'])
     yes('--pr fails closed when gh cannot read the pull request', code == 1 and 'could not be checked' in out)
+    code, out = run(py + ['--pr', '9'])
+    yes('--pr reads every page of commits: a pull request in the 101st is refused',
+        code == 1 and 'commit 0000100' in out and '#5 is a pull request' in out)
+    code, out = run(py + ['--pr', '10'])
+    yes('--pr fails closed when the pages hold fewer commits than the pull request has',
+        code == 1 and 'could not be checked' in out)
 
     bash = shutil.which('bash')
     shim = os.path.join(ROOT, 'scripts', 'dev', 'cloud-bin')
@@ -196,6 +230,22 @@ else:
         code, out = run(['gh', 'api', '-X', 'PUT', 'repos/{owner}/{repo}/pulls/2/merge'], env=shenv)
         yes('a merge call with no repository to read is not sent', code == 1 and 'no repository could be read' in out
             and calls() == [])
+
+        put = ['gh', 'api', '--method=PUT', 'repos/o/r/pulls/8/ccr/auto_merge', '-fmerge_method=squash']
+        code, out = run(put, env=shenv)
+        yes('auto-merge on a head commit no push check has started on is refused with that reason, and never reaches gh (#10632)',
+            code == 1 and 'no check its last push starts has begun on bbbbbbbbbbbb' in out
+            and not any(a.endswith('/ccr/auto_merge') for c in calls() for a in c))
+        put[3] = 'repos/o/r/pulls/7/ccr/auto_merge'
+        code, out = run(put, env=shenv)
+        yes('auto-merge on a head commit whose push checks have begun is sent',
+            code == 0 and put[1:] in calls()
+            and ['api', 'repos/o/r/actions/runs?head_sha=%s&event=pull_request&per_page=1' % ('a' * 40)] in calls())
+        code, out = run(['gh', 'api', '--method=DELETE', 'repos/o/r/pulls/8/ccr/auto_merge'], env=shenv)
+        yes('turning auto-merge off goes straight through', code == 0 and len(calls()) == 1)
+        code, out = run(['gh', 'api', '-X', 'PUT', 'repos/o/r/pulls/9/ccr/auto_merge'], env=shenv)
+        yes('auto-merge is not turned on when the pull request cannot be read', code == 1 and 'could not be read' in out
+            and not any(a.endswith('/ccr/auto_merge') for c in calls() for a in c))
 
         envfile = os.path.join(tmp, 'session.env')
         setup = os.path.join(ROOT, 'scripts', 'dev', 'Setup-CloudSession.sh')

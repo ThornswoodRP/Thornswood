@@ -159,6 +159,7 @@ function main() {
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
   const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
+  const dungeonPlaceGoods = literalAfter('var PLACE_GOODS = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
   // A rare seam's flawless gem (#4674): the swing that rolls it gives it in
@@ -481,6 +482,13 @@ function main() {
   dungeonExclusive.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon exclusive', tier: x.tier });
+  });
+  // What only a place's own list pays (#9578).
+  dungeonPlaceGoods.forEach(function (x) {
+    low(x.desc, x.name);
+    add(x.desc, { kind: 'found', table: 'dungeon place goods' });
+    // A part of a body anybody may search is gathered by whoever brings it down (#9579).
+    if (x.off) { add(x.desc, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode/dungeon-loot.ts PLACE_GOODS, off ' + x.off + ' killed in a dungeon' }); }
   });
   // One of a kind (#8114): made once, by its place's end chest at its tier.
   dungeonUniques.forEach(function (x) {

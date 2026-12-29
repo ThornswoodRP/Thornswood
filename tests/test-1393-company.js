@@ -88,7 +88,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'staffWall', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
                'haulTenth', 'haulText', 'haulCmd', 'postHaul', 'confirmHaul', 'handHaul', 'haulTick', 'cancelHaul',
                'saleCuts', 'inCompany',
@@ -231,7 +231,6 @@ function boot(reg, w, opts) {
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',
     'var haulShort = {};',
-    'var boardReads = {};',
     HAUL_HOW,
     fees,
     'var dropbox = loadPart("dropbox", {}); var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
@@ -260,7 +259,7 @@ function boot(reg, w, opts) {
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, boards: boards, courts: function () { return COURT_GOLD_HELD(courtBook); }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
-            'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
+            'command: command, boardPanel: boardPanel, jobsOf: jobsOf, staffWall: staffWall, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
             'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', 'COURT_GOLD_HELD', body.join('\n'));
@@ -317,14 +316,6 @@ function boot(reg, w, opts) {
 
 /* Every line a person was told, through the board or the trade. */
 const EVERY_LINE = [];
-
-/* What J's Boards tab shows somebody once they pick a town there (#1627). */
-function onJ(s, p, hold) {
-  const said = s.say(p, '/board ' + hold);
-  const v = s.boardsView(p.pid);
-  v.said = said;
-  return v;
-}
 
 const ALICE = { actor: 0xff000101, pid: 101, name: 'Alice', gold: 200 };
 const BOB = { actor: 0xff000102, pid: 102, name: 'Bob', gold: 10 };
@@ -425,14 +416,11 @@ attempt('a haul, start to finish', function () {
   yes('H6 it is a job, a haul, with the pay and the destination', n.job === true && n.haul === true &&
       n.pay === 80 && n.dest === 'riften' && n.text === CRATE && !n.taken);
   yes('H6 the total of packs and ledgers has not moved', total(w, s, everybody) === start - 15);
-  const wall = onJ(s, CYRUS, 'whiterun');
-  yes('H7 the wall shows it as a job, with the pay and the destination, on J from anywhere',
-      wall.said === '' && wall.read.hold === 'whiterun' && wall.read.wall.length === 1 &&
-      wall.read.wall[0].n === 1 && wall.read.wall[0].job === true && wall.read.wall[0].haul === true &&
-      wall.read.wall[0].name === 'Alice' && wall.read.wall[0].text === 'haul to riften for 80 gold: ' + CRATE);
   const panel = s.boardPanel(CYRUS.actor, CYRUS.pid);
-  yes('H7 and so does the panel', panel && panel.wall[0].job === true &&
-      panel.wall[0].text === 'haul to riften for 80 gold: ' + CRATE);
+  yes('H7 the wall shows it as a job, with the pay and the destination',
+      !!panel && panel.hold === 'whiterun' && panel.wall.length === 1 &&
+      panel.wall[0].n === 1 && panel.wall[0].job === true && panel.wall[0].haul === true &&
+      panel.wall[0].name === 'Alice' && panel.wall[0].text === 'haul to riften for 80 gold: ' + CRATE);
 
   const priorCompany = s.ctx.__thornswoodIsCompany;
   s.ctx.__thornswoodIsCompany = () => false;
@@ -446,8 +434,8 @@ attempt('a haul, start to finish', function () {
       /72 gold is yours/.test(said) &&
       /company keeps 8/.test(said) && s.notices().whiterun[0].taken === BOB.pid);
   yes('T3 one taker', /already been taken/.test(s.say(CYRUS, '/take 1')));
-  const bobs = onJ(s, BOB, 'riften').jobs;
-  yes('T4 it is in the hauler\'s Your jobs with its number, wherever they are reading',
+  const bobs = s.jobsOf(BOB.pid);
+  yes('T4 it is in the hauler\'s jobs with its number, wherever they are',
       bobs.length === 1 && bobs[0].hold === 'whiterun' && bobs[0].n === 1 && bobs[0].haul === true &&
       bobs[0].name === 'Alice' && bobs[0].text === 'haul to riften for 80 gold: a crate of iron ingots');
   yes('T4 and on the board panel, where Hand it back is', s.boardPanel(BOB.actor, BOB.pid).jobs.length === 1);
@@ -485,7 +473,7 @@ attempt('a haul, start to finish', function () {
   yes('C6 the total of packs and ledgers has not moved: the pay was moved, not made', total(w, s, everybody) === start - 15);
   said = s.say(ALICE, '/haul done whiterun 1');
   yes('C7 it is paid once', /already paid or taken down/.test(said) && w.gold(BOB) === 82 && s.funds().whiterun === 8);
-  yes('C8 the wall no longer shows it', onJ(s, CYRUS, 'whiterun').read.wall.length === 0);
+  yes('C8 the wall no longer shows it', s.staffWall('whiterun').length === 0);
 });
 
 // ------------------------------------------- somebody paid who is away
@@ -633,7 +621,7 @@ attempt('taking a haul down', function () {
       (s.told[ALICE.pid] || []).some(function (m) { return /Bob handed your haul to riften back. The 50 gold pay is back in your pack/.test(m); }) &&
       s.heldOn('whiterun', null) === 0 && total(w, s, everybody) === start - 30);
   yes('U5 it is off the hauler\'s list and nobody can take it now',
-      onJ(s, BOB, 'whiterun').jobs.length === 0 && /has been taken down/.test(s.say(CYRUS, '/take 2')));
+      s.jobsOf(BOB.pid).length === 0 && /has been taken down/.test(s.say(CYRUS, '/take 2')));
   yes('U5 and a second drop or a confirm pays nothing more',
       /not one of yours/.test(s.say(BOB, '/dropjob 2')) && w.gold(ALICE) === 140 && s.funds().whiterun === 0);
 

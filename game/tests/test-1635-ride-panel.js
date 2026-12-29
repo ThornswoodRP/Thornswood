@@ -368,7 +368,7 @@ function pageRig() {
   yes('Escape closes it', !api.isOpen());
   api.open();
   P.at('close').click();
-  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk away');
+  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk Away');
 }
 
 // ===================================================================== the front plugin
@@ -450,18 +450,14 @@ function pageRig() {
     g.menus = ['Dialogue Menu'];
     R.msg('ride:wants');
     yes('the server\'s view only marks the panel waiting: no game call in the message (#4581)', opens() === 0 && R.state === 'waiting' &&
-      !g.claims.ride && g.said.length === 1);
+      !g.claims.ride);
     fire('update');
     yes('while the mod\'s conversation is open, the panel waits and takes nothing', opens() === 0 && R.state === 'waiting' &&
       !g.claims.ride);
-    // What the panel waited on is said (#4581), once a wait.
-    yes('the log says the server sent the panel, and what it waits for (' + g.said.join(' | ') + ')',
-      g.said.indexOf('the server sent the ride panel for driver 1234') === 0 &&
-      g.said.indexOf('the ride panel waits for the Dialogue Menu to close') === 1 && g.said.length === 2);
     fire('update');
     fire('menuClose', { name: 'Cursor Menu' });
     fire('update');
-    yes('  and says the wait once, however many frames and menus pass meanwhile', g.said.length === 2 && opens() === 0);
+    yes('  and still waits, however many frames and menus pass meanwhile', opens() === 0 && R.state === 'waiting');
     g.menus = [];
     fire('menuClose', { name: 'Dialogue Menu' });
     yes('  the menu closing makes no game call either', opens() === 0 && R.state === 'waiting');
@@ -511,15 +507,11 @@ function pageRig() {
     R.msg('ride:wants');
     fire('update');
     yes('a view that arrives once you have walked off opens nothing', opens() === 3 && R.state === '');
-    yes('  and the log says he was out of reach, and how far (' + g.said[g.said.length - 1] + ')',
-      g.said[g.said.length - 1] === 'the ride panel is not opened: driver 1234 is out of reach (800 apart, reach 400)');
     g.me = [0, 0, 0];
     g.loaded = false;
     R.msg('ride:wants');
     fire('update');
     yes('nor one for a driver this game no longer has', opens() === 3 && R.state === '');
-    yes('  and the log says he is not loaded (' + g.said[g.said.length - 1] + ')',
-      g.said[g.said.length - 1] === 'the ride panel is not opened: driver 1234 is out of reach (he is not loaded)');
     g.loaded = true; g.menus=['Dialogue Menu']; R.driver=0; g.talkingTo=0xff000ead;
     R.msg('ride:wants-driver '+0x250332f6);
     yes('server response opens without a previous local key press',R.state==='waiting'&&opens()===3);

@@ -1,0 +1,299 @@
+'use strict';
+/*
+  test-10371-claim-rules.js
+
+  Scenario: systems/property.md, "City entrances, palaces and jails", "What
+  nobody may hold" and "Storage".
+
+  Patrick, 23 December 2026 (#10371): "the jails, dungeons, and jail cells
+  need to be only claimable by a stweard just like the gates and palacles.
+  ALso the storage inside of the palces, and dungeons and jail cells should
+  also only be claimable by a steward", one free storage each "just like one
+  free property", "SOmeone who has a claim over a property should automically
+  gain the claim of all the storage inside of said property or like if it's on
+  the proch of a builing or something", and "the
+  dungeons that are perment dungeons and not claimable afterwards people
+  should not be able to claim the property or any sotrage inside". The WHOLE
+  of game/gamemode.js over the stand-in server (tests/stand-in-server.js),
+  with the content build's tables.
+
+  Hulda and Brenuin hold no office. Brill is Whiterun's Steward, Nenya
+  Falkreath's.
+
+    T  The DUNGEON_PLACE table: dungeons with no loot tier are in it, the
+       Tribune's world too; working mines, jails and palaces are not.
+    A  A jail is offered to its Steward alone, and is not Brill's own
+       property: Brill claims Breezehome beside it.
+    B  Storage in a palace and a jail is offered to the Steward alone, and is
+       not the one storage they claim of their own. Hulda claims one storage
+       and is refused a second.
+    C  A dungeon with no loot tier, a gate that stands in one, and the chests
+       in it and on its ground outdoors are claimed by nobody. A working mine
+       is claimed.
+    D  Hulda claims the Frozen Hearth. The chests in it, in its cellar and on
+       its porch are Hulda's with no claim: they open for Hulda and not for
+       Brenuin, and nobody is offered them. A chest across the street, one on
+       the floor above the porch and one by another house's door are not.
+    E  Brenuin's chest in the inn's cellar, claimed before: the claim ends and
+       everything in it goes back to Brenuin, once, also when the server
+       stops before it kept the emptied chest.
+    F  The holder of Falkreath Barracks does not hold the jail's storage.
+    G  The register from before the rules: at the first start a claim on a
+       dungeon and on storage in one end, what was in the chest is owed back,
+       and a jail somebody holds stays theirs. A second start changes nothing.
+    Z  No handler threw and no missing server method was called.
+
+  Read only, apart from its temp folders, which it removes.
+
+      node game/tests/test-10371-claim-rules.js
+*/
+const standIn = require('../../tests/stand-in-server.js');
+const t = standIn.checks();
+const yes = t.yes;
+
+const DUNGEON = require('../gamemode-tables/DUNGEON_PLACE.json');
+const PALACES = require('../gamemode-tables/PALACE_BUILDING.json');
+const JAILS = require('../gamemode-tables/JAIL_BUILDING.json');
+const BY_DOOR = require('../gamemode-tables/BUILDING_BY_DOOR.json');
+const WAY_OUT = require('../gamemode-tables/WAY_OUT.json');
+
+const DRAGONSREACH = '165a3:Skyrim.esm', DUNGEON_JAIL = '4a376:Skyrim.esm', BREEZEHOME = '165a8:Skyrim.esm';
+const HEARTH = '13814:Skyrim.esm', CELLAR = '5d01d:Skyrim.esm', CELLAR_DOOR = '5d58a:Skyrim.esm';
+const BARRACKS = 'ef325:Skyrim.esm', FALKREATH_JAIL = 'ef324:Skyrim.esm', FALKREATH_JAIL_DOOR = 'ef3a1:Skyrim.esm';
+const DUNSTAD = '15282:Skyrim.esm', MIDDEN = '2bcd7:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm', STEAMSCORCH = '13901:Skyrim.esm';
+// Ustengrav got its tier after the claim rules, Fort Fellhammer had one before them.
+const USTENGRAV = '152aa:Skyrim.esm', FELLHAMMER = '15284:Skyrim.esm';
+const INN = '1605e:Skyrim.esm', TAMRIEL = '3c:Skyrim.esm';
+
+// ------------------------------------------------------------ T. the table --
+yes('T1 a fort with no loot tier, the Midden and the Tribune are dungeon places', [DUNSTAD, MIDDEN, TRIBUNE].every(d => DUNGEON[d] === 1));
+yes('T2 a working mine, a miner\'s house and an inn are not', [STEAMSCORCH, '198dd:Skyrim.esm', INN].every(d => !DUNGEON[d]));
+const both = Object.keys(PALACES).concat(Object.keys(JAILS)).filter(d => DUNGEON[d]);
+yes('T3 no palace and no jail is (' + both.join(', ') + ')', both.length === 0);
+const gates = Object.keys(DUNGEON).filter(d => BY_DOOR[d] === d);
+yes('T4 the gates that stand in a dungeon are (' + gates.length + ')', gates.length > 100);
+
+const DOOR_BASE = '1a6f4:Skyrim.esm', CHEST_BASE = '10fde4:Skyrim.esm', CHEESE = '64b32:Skyrim.esm';
+const GROUND = TAMRIEL + ' 50,50';
+const doorInto = b => Object.keys(BY_DOOR).sort().filter(d => BY_DOOR[d] === b && !WAY_OUT[d])[0];
+const PEOPLE = { profiles: [1000, 2000, 3000, 4000], accounts: { 1000: 'acct-hulda', 2000: 'acct-brill', 3000: 'acct-nenya', 4000: 'acct-brenuin' },
+  offices: { 2000: { steward: ['whiterun'] }, 3000: { steward: ['falkreath'] } } };
+
+function town(name, register) {
+  const files = { 'private/allowed.json': PEOPLE };
+  if (register) { files['private/property.json'] = register; }
+  const w = standIn.world({ name: name, files: files,
+    // The ground of a dungeon outdoors, on a square no other place stands on.
+    tables: { DUNGEON_PLACE: Object.assign({ [GROUND]: 1 }, DUNGEON) } });
+  w.record(DOOR_BASE, 'DOOR');
+  w.record(CHEST_BASE, 'CONT');
+  w.record(CHEESE, 'ALCH');
+  w.record('15493:Thornswood-Content.esp', 'BOOK');
+  w.record('15494:Thornswood-Content.esp', 'KEYM');
+  w.record('15495:Thornswood-Content.esp', 'MISC');
+  w.doorAt = (desc, cell, pos) => w.ref(w.idOf(desc), { base: DOOR_BASE, cell: cell, pos: pos });
+  let next = 0x1ff000;
+  w.chestAt = (cell, pos, things) => w.ref(w.idOf((next++).toString(16) + ':Skyrim.esm'), { base: CHEST_BASE, cell: cell, pos: pos || [0, 0, 0],
+    inventory: { entries: things || [] } });
+  return w;
+}
+function people(w) {
+  return {
+    HULDA: w.person(0xff000801, { profileId: 1000, name: 'Hulda', town: 'whiterun', cell: TAMRIEL, pos: [0, 0, 0] }),
+    BRILL: w.person(0xff000802, { profileId: 2000, name: 'Brill', town: 'whiterun', cell: TAMRIEL, pos: [0, 0, 0] }),
+    NENYA: w.person(0xff000803, { profileId: 3000, name: 'Nenya', town: 'falkreath', cell: TAMRIEL, pos: [0, 0, 0] }),
+    BRENUIN: w.person(0xff000804, { profileId: 4000, name: 'Brenuin', town: 'whiterun', cell: TAMRIEL, pos: [0, 0, 0] })
+  };
+}
+const last = (w, a) => { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; };
+function lookAt(w, actor, ask, id) {
+  const at = w.row(id);
+  w.moveTo(actor, at.worldOrCellDesc, at.pos);
+  w.say(actor, ask + ' ' + (id >>> 0).toString(16));
+  return ask === '/doorlook' ? w.row(actor).thornswoodDoorLine : w.row(actor).thornswoodStorageLine;
+}
+const claimDoor = (w, a, id) => { lookAt(w, a, '/doorlook', id); w.say(a, '/claim'); return last(w, a); };
+const claimChest = (w, a, id) => { lookAt(w, a, '/storagelook', id); w.say(a, '/storage claim ' + (id >>> 0).toString(16)); return last(w, a); };
+const offers = (w, a, id) => lookAt(w, a, '/storagelook', id).v === 'claim';
+function opens(w, a, id) {
+  const at = w.row(id);
+  w.moveTo(a, at.worldOrCellDesc, at.pos);
+  const r = w.activate(id, a);
+  if (r.opened) { w.activate(id, a); }
+  return r.opened;
+}
+
+// ------------------------------------------------------------- the world --
+const w = town('claim-rules');
+const CHEESE_ID = w.idOf(CHEESE);
+const D = {
+  jail: w.doorAt(doorInto(DUNGEON_JAIL), TAMRIEL, [100000, 0, 0]),
+  breezehome: w.doorAt(doorInto(BREEZEHOME), TAMRIEL, [110000, 0, 0]),
+  dunstad: w.doorAt(doorInto(DUNSTAD), TAMRIEL, [120000, 0, 0]),
+  gate: w.doorAt(gates[0], TAMRIEL, [130000, 0, 0]),
+  mine: w.doorAt(doorInto(STEAMSCORCH), TAMRIEL, [140000, 0, 0]),
+  hearth: w.doorAt(Object.keys(BY_DOOR).sort().filter(d => BY_DOOR[d] === HEARTH && d !== CELLAR_DOOR && !WAY_OUT[d])[0], TAMRIEL, [150000, 0, 0]),
+  cellar: w.doorAt(CELLAR_DOOR, HEARTH, [500, 0, 0]),
+  barracks: w.doorAt(doorInto(BARRACKS), TAMRIEL, [160000, 0, 0]),
+  falkreathJail: w.doorAt(FALKREATH_JAIL_DOOR, BARRACKS, [0, 0, 0]),
+  // Another house, its door 700 units along the street from the inn's.
+  next: w.doorAt(doorInto(INN), TAMRIEL, [150700, 0, 0])
+};
+const C = {
+  palace: w.chestAt(DRAGONSREACH), jail: w.chestAt(DUNGEON_JAIL), jailTwo: w.chestAt(DUNGEON_JAIL, [50, 0, 0]),
+  inn: w.chestAt(INN), innTwo: w.chestAt(INN, [50, 0, 0]),
+  dunstad: w.chestAt(DUNSTAD), ground: w.chestAt(TAMRIEL, [50 * 4096 + 10, 50 * 4096 + 10, 0]), tribune: w.chestAt(TRIBUNE),
+  hearth: w.chestAt(HEARTH), cellar: w.chestAt(CELLAR, [0, 0, 0], [{ baseId: CHEESE_ID, count: 7 }, { baseId: 0xf, count: 120 }]),
+  porch: w.chestAt(TAMRIEL, [150200, 100, 20]), over: w.chestAt(TAMRIEL, [150200, 100, 400]),
+  across: w.chestAt(TAMRIEL, [150000, 2000, 0]), nextDoor: w.chestAt(TAMRIEL, [150450, 0, 0]),
+  falkreathJail: w.chestAt(FALKREATH_JAIL), barracks: w.chestAt(BARRACKS)
+};
+const { HULDA, BRILL, NENYA, BRENUIN } = people(w);
+yes('P0 the whole gamemode loads over the stand-in', w.boot());
+if (!w.loaded()) { console.log(w.loadError()); t.done(w); return; }
+[HULDA, BRILL, NENYA, BRENUIN].forEach(w.arrive);
+w.run(30000);
+w.say(BRILL, '/office hold steward whiterun');
+w.say(NENYA, '/office hold steward falkreath');
+const P = () => w.box().__thornswoodProperty;
+const holder = b => (P().holderOf(b) || {}).by;
+
+// ------------------------------------------------------------- A. a jail --
+const JAIL_NO = 'Only the steward of this hold can claim a jail.';
+yes('A1 the Dragonsreach Dungeon offers Hulda no Claim', lookAt(w, HULDA, '/doorlook', D.jail).x === '');
+yes('A2 and refuses one sent anyway (' + claimDoor(w, HULDA, D.jail) + ')', last(w, HULDA) === JAIL_NO && !holder(DUNGEON_JAIL));
+yes('A3 Falkreath\'s Steward is refused it too', claimDoor(w, NENYA, D.jail) === JAIL_NO && !holder(DUNGEON_JAIL));
+yes('A4 Whiterun\'s Steward is offered it', lookAt(w, BRILL, '/doorlook', D.jail).x === 'claim');
+yes('A5 and claims it (' + claimDoor(w, BRILL, D.jail) + ')', holder(DUNGEON_JAIL) === 2000);
+claimDoor(w, BRILL, D.breezehome);
+yes('A6 and still claims a home of their own (' + last(w, BRILL) + ')', holder(BREEZEHOME) === 2000);
+
+// ------------------------------------------ B. a palace's and a jail's storage --
+// The jail is nobody's again, so its chests are nobody's yet.
+delete P().claims()[DUNGEON_JAIL];
+yes('B1 a chest in Dragonsreach and one in its dungeon offer Hulda nothing', !offers(w, HULDA, C.palace) && !offers(w, HULDA, C.jail));
+yes('B2 and a claim is refused (' + claimChest(w, HULDA, C.palace) + ' | ' + claimChest(w, HULDA, C.jail) + ')',
+    last(w, HULDA) === 'Only the steward of this hold claims storage in a jail.' && Object.keys(P().storage()).length === 0);
+claimChest(w, BRILL, C.palace); claimChest(w, BRILL, C.jail); claimChest(w, BRILL, C.jailTwo);
+yes('B3 the Steward claims all three (' + last(w, BRILL) + ')', Object.keys(P().storage()).length === 3);
+claimChest(w, BRILL, C.inn);
+yes('B4 and one of their own beside them (' + last(w, BRILL) + ')', Object.keys(P().storage()).length === 4);
+yes('B5 but not two', !offers(w, BRILL, C.innTwo) && claimChest(w, BRILL, C.innTwo) !== '' && Object.keys(P().storage()).length === 4);
+
+// ----------------------------------------------------------- C. a dungeon --
+[['a fort with no loot tier', D.dunstad, DUNSTAD], ['a gate that stands in a dungeon', D.gate, gates[0]]].forEach(row => {
+  const line = lookAt(w, HULDA, '/doorlook', row[1]);
+  yes('C ' + row[0] + ' is offered to nobody and refused (' + claimDoor(w, HULDA, row[1]) + ')',
+      line.x === '' && last(w, HULDA) === 'This dungeon is open to visitors and cannot be claimed.' && !holder(row[2]));
+});
+[['the fort', C.dunstad], ['the ground of a dungeon outdoors', C.ground], ['the Tribune', C.tribune]].forEach(row => {
+  yes('C a chest on or in ' + row[0] + ' is offered to nobody and refused (' + claimChest(w, HULDA, row[1]) + ')',
+      !offers(w, HULDA, row[1]) && /nobody's storage/.test(last(w, HULDA)));
+});
+yes('C a working mine is claimed (' + claimDoor(w, NENYA, D.mine) + ')', holder(STEAMSCORCH) === 3000);
+
+// ------------------------------------------------- E, first half: Brenuin's chest --
+claimChest(w, BRENUIN, C.cellar);
+yes('E1 Brenuin claims a chest in the inn\'s cellar while nobody holds the inn (' + last(w, BRENUIN) + ')',
+    P().storageHolder(w.descOf(C.cellar)).by === 4000);
+const had = w.count(BRENUIN, CHEESE_ID), gold = w.count(BRENUIN, 0xf);
+
+// ------------------------------------------------------ D. a held building --
+yes('D0 the porch is anybody\'s to claim while nobody holds the inn', offers(w, HULDA, C.porch));
+claimDoor(w, HULDA, D.hearth);
+yes('D1 Hulda claims the Frozen Hearth, and is told its storage comes with it (' + last(w, HULDA) + ')',
+    holder(HEARTH) === 1000 && /The storage inside it and on its porch is yours with it\./.test(last(w, HULDA)));
+[['the inn', C.hearth], ['its cellar', C.cellar], ['its porch', C.porch]].forEach(row => {
+  yes('D2 the chest in or on ' + row[0] + ' opens for Hulda and not for Brenuin',
+      P().storageHouse(row[1]) === HEARTH && opens(w, HULDA, row[1]) && !opens(w, BRENUIN, row[1]));
+  yes('D3 and is offered to neither (' + claimChest(w, BRENUIN, row[1]) + ')',
+      !offers(w, HULDA, row[1]) && !offers(w, BRENUIN, row[1]) && /somebody holds, so it is theirs/.test(last(w, BRENUIN)));
+});
+[['on the floor above', C.over], ['across the street', C.across], ['by the next house\'s door', C.nextDoor]].forEach(row => {
+  yes('D4 the chest ' + row[0] + ' is not Hulda\'s', P().storageHouse(row[1]) === '' && offers(w, HULDA, row[1]));
+});
+yes('D5 Hulda still has the one storage of their own to claim (' + claimChest(w, HULDA, C.across) + ')',
+    P().storageHolder(w.descOf(C.across)).by === 1000);
+yes('D6 and no second', !offers(w, HULDA, C.nextDoor));
+
+// ----------------------------------------------- E. somebody else's chest --
+w.run(30000);
+yes('D9 what Hulda takes from the inn\'s chests, its cellar\'s and its porch\'s is no theft (#9080)',
+    [C.hearth, C.cellar, C.porch].every(id => P().ownerOfPlace(id) === HULDA));
+yes('D10 and the chest by another house\'s door is not Hulda\'s', P().ownerOfPlace(C.nextDoor) !== HULDA);
+yes('E2 Brenuin\'s claim ended and the chest is empty', !P().storageHolder(w.descOf(C.cellar)) && !w.row(C.cellar).inventory.entries.length);
+yes('E3 everything in it is in Brenuin\'s pack (' + (w.count(BRENUIN, CHEESE_ID) - had) + ' and ' + (w.count(BRENUIN, 0xf) - gold) + ')',
+    w.count(BRENUIN, CHEESE_ID) - had === 7 && w.count(BRENUIN, 0xf) - gold === 120);
+yes('E4 and Brenuin was told why', w.heard(BRENUIN).concat(w.notified).some(l => /Hulda holds .* now, so .* is no longer yours/.test(String(l))));
+// The engine stopped before it kept the emptied chest: it comes back full and without its mark.
+w.row(C.cellar).inventory = { entries: [{ baseId: CHEESE_ID, count: 7 }, { baseId: 0xf, count: 120 }] };
+delete w.row(C.cellar).thornswoodStorageEmptied;
+w.restart();
+yes('E5 a chest the engine never kept empty is emptied at the next start', !w.row(C.cellar).inventory.entries.length);
+w.row(C.cellar).inventory = { entries: [{ baseId: CHEESE_ID, count: 2 }] };
+w.restart();
+yes('E6 what Hulda put in since stays there over the next', w.count(C.cellar, CHEESE_ID) === 2);
+w.restart();
+yes('E7 and the one after', w.count(C.cellar, CHEESE_ID) === 2);
+
+// -------------------------------------------- F. a jail behind a barracks --
+[HULDA, BRILL, NENYA, BRENUIN].forEach(w.arrive);
+w.run(30000);
+claimDoor(w, BRENUIN, D.barracks);
+yes('F1 Brenuin claims Falkreath Barracks and its storage (' + last(w, BRENUIN) + ')',
+    holder(BARRACKS) === 4000 && P().storageHouse(C.barracks) === BARRACKS);
+yes('F2 the jail\'s storage is not Brenuin\'s, and Falkreath\'s Steward is offered it',
+    P().storageHouse(C.falkreathJail) === '' && !offers(w, BRENUIN, C.falkreathJail) && offers(w, NENYA, C.falkreathJail));
+yes('Z0 the first world\'s gamemode stayed loaded', w.loaded());
+yes('Z1 no handler threw (' + w.faults.concat(w.threw).slice(0, 3).join(' | ') + ')', w.faults.length === 0 && w.threw.length === 0);
+w.done();
+
+// ------------------------------------- G. the register from before the rules --
+const T0 = Date.UTC(2026, 9, 26, 11, 0, 0);
+const claim = (pid, name) => ({ by: pid, name: name, at: T0, touched: T0 });
+const old = town('claim-rules-once', { claims: { [DUNSTAD]: claim(1000, 'Hulda'), [FALKREATH_JAIL]: claim(4000, 'Brenuin'), [HEARTH]: claim(1000, 'Hulda') },
+  storage: {
+    '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: TRIBUNE, label: 'Storage in the Tribune' }),
+    '1ff001:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: HEARTH, label: 'Storage in the Frozen Hearth' }),
+    '1ff002:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: INN, label: 'Storage in the Bannered Mare' }),
+    '1ff003:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: USTENGRAV, label: 'Storage in Ustengrav' }),
+    '1ff004:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: FELLHAMMER, label: 'Storage in Fort Fellhammer' })
+  }, funds: {}, notices: {}, steps: { jailRule: T0 } });
+const three = [[TRIBUNE, 3], [HEARTH, 4], [INN, 5], [USTENGRAV, 6], [FELLHAMMER, 8]].map(r => old.chestAt(r[0], [0, 0, 0], [{ baseId: old.idOf(CHEESE), count: r[1] }]));
+old.doorAt(doorInto(DUNSTAD), TAMRIEL, [120000, 0, 0]);
+const them = people(old);
+yes('G0 a server with claims from before the rules starts', old.boot());
+if (!old.loaded()) { console.log(old.loadError()); t.done(old); return; }
+const Q = () => old.box().__thornswoodProperty;
+yes('G1 the claim on the fort ended, the jail\'s and the inn\'s stand',
+    !Q().holderOf(DUNSTAD) && Q().holderOf(FALKREATH_JAIL).by === 4000 && Q().holderOf(HEARTH).by === 1000);
+yes('G2 storage in the Tribune and in the held inn ended, the other inn\'s stands',
+    Object.keys(Q().storage()).join() === '1ff002:Skyrim.esm' && old.count(three[2], old.idOf(CHEESE)) === 5);
+yes('G3 both chests are empty', !old.row(three[0]).inventory.entries.length && !old.row(three[1]).inventory.entries.length);
+old.arrive(them.BRENUIN);
+old.arrive(them.BRILL);
+old.run(30000);
+yes('G4 and Brenuin has what was in them (' + old.count(them.BRENUIN, old.idOf(CHEESE)) + ')', old.count(them.BRENUIN, old.idOf(CHEESE)) === 7);
+yes('G7 a chest in a dungeon that had no tier before the rules is given back too, whatever tier it has now',
+    !old.row(three[3]).inventory.entries.length && old.count(them.BRILL, old.idOf(CHEESE)) === 6);
+yes('G8 and one the dungeon rule had already opened keeps the dungeon\'s loot', old.count(three[4], old.idOf(CHEESE)) === 8);
+Q().claims()[DUNSTAD] = claim(1000, 'Hulda');
+const step = (Q().steps ? Q().steps() : old.readPrivate('property.json').steps).tierRooms;
+Q().claimRulesOnce();
+yes('G5 the step ran once and does not run again', step > 0 && !!Q().claims()[DUNSTAD]);
+// The build before ran the step while Dawnstar Sanctuary had no tier and its storage could be claimed.
+const SANCTUARY = '193ee:Skyrim.esm';
+const between = town('claim-rules-tiers', { claims: {}, storage: {
+  '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: SANCTUARY, label: 'Storage in Dawnstar Sanctuary' }) },
+  funds: {}, notices: {}, steps: { jailRule: T0, claimRules: T0 } });
+const sanctuaryChest = between.chestAt(SANCTUARY, [0, 0, 0], [{ baseId: between.idOf(CHEESE), count: 3 }]);
+const later = people(between);
+between.boot();
+between.arrive(later.BRENUIN);
+between.run(30000);
+yes('G9 a chest claimed after that step, in a place that became a dungeon since, is given back',
+    !Object.keys(between.box().__thornswoodProperty.storage()).length && !between.row(sanctuaryChest).inventory.entries.length &&
+    between.count(later.BRENUIN, between.idOf(CHEESE)) === 3);
+yes('G6 no handler threw (' + old.faults.concat(old.threw).slice(0, 3).join(' | ') + ')', old.faults.length === 0 && old.threw.length === 0);
+
+t.done(old);

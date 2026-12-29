@@ -79,7 +79,7 @@ Yes '1. Online.AskPort watches its read and keeps a failed one''s trace' (
     $ask -match 'using \(ReadTrace trace = ReadTrace\.Watch\(url\)\)' -and $ask -match 'Http\.GetOrNull\(url, 2500, Http\.DefaultReadMs, out why\)' -and
     $ask -match 'if \(raw == null && trace != null\) \{ traced = trace\.Line\(\); tracedShape = trace\.Shape; \}')
 Yes '1. and says it once per shape, after the reason' (
-    $ask -match '(?s)SayWhenItChanges\(resourcePort, url, why, error\);\s*SayTraceWhenItChanges\(resourcePort, url, traced, tracedShape\);' -and
+    $ask -match '(?s)SayWhenItChanges\(resourcePort, url, why, error\);\s*(?://[^\n]*\s*)?SayTraceWhenItChanges\(resourcePort, url, traced, tracedShape\);' -and
     (Body $online 'static void SayTraceWhenItChanges(') -match 'if \(string\.Equals\(was, shape, StringComparison\.Ordinal\)\) return;')
 $manifest = Body (Src 'Verify.cs') 'static ServerMod[] Manifest(Config cfg)'
 Yes '1. Verify.Manifest watches its read and says a failed one''s trace with its reason' (
