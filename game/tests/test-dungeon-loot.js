@@ -751,7 +751,7 @@ if (block) {
 // any other room it gets one, as the reference's reloot time in seconds.
 if (block) {
   const api = rig();
-  api.box.__thornswoodDungeonRest = { putsBack: cell => /^(371de|142f0):/i.test(cell) };
+  api.box.__thornswoodDungeonRest = { putsBack: cell => /^(371de|142f6):/i.test(cell) };
   function setOff(id, cell, oldStage) {
     api.putActor(id, cell);
     return api.onDestructionStage(id, oldStage);

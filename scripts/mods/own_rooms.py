@@ -186,7 +186,8 @@ def copies(dc, w, last, doc, fid_of, own_index, off, cell_records, copies_end):
             pairs = [(t, dc.copy_nvnm(b, moved, '%s navmesh %x' % (what, f)) if t == b'NVNM' else b)
                      for t, b in dc.subrecords(src.data(e))]
             kids.append((moved[f], b'NAVM', e.flags & ~dc.COMPRESSED, dc.pack(pairs), False))
-            nvmi.append((moved[f], dc.copy_nvmi(w.nvmi[f], moved, '%s navmesh %x info' % (what, f))))
+            info, b = w.nvmi[f]
+            nvmi.append((moved[f], dc.copy_nvmi(b, dc.Theirs(w, info, moved), '%s navmesh %x info' % (what, f))))
         flags, data, _, _ = plain[(b'CELL', source)]
         there = dict(dc.subrecords(plain[(b'CELL', fid_of(room['place']))][1])).get(b'XLCN')
         pairs = []
