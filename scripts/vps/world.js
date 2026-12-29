@@ -52,8 +52,8 @@
 // empty    {op, uri, db}: drops the world's collection, for the restore
 //          rehearsal's database (thornswood-rehearsal), which holds a copy
 //          of everybody's characters only while a rehearsal runs, and the
-//          load test's (thornswood-load), its bots' characters; never a
-//          server's.
+//          load test's (thornswood-load), its bots' characters. The release
+//          trial's copy (thornswood-trial) requires its own user (#10949).
 //          Prints EMPTIED|<forms it held>.
 //
 // The indexes the engine makes (formDesc_unique and profileId) are made here
@@ -76,6 +76,14 @@ function fail(message) {
 
 function connect(uriFile, dbName) {
   const text = fs.readFileSync(uriFile, 'utf8').trim();
+  // Match only the URI New-ThornswoodMongoUri makes for the trial. Check
+  // before connecting, both to restore the copy and to empty it afterwards.
+  if (dbName === 'thornswood-trial' || text.startsWith('mongodb://trial:')) {
+    if (dbName !== 'thornswood-trial' ||
+        !/^mongodb:\/\/trial:[0-9a-f]{64}@127\.0\.0\.1:27017\/thornswood-trial\?authSource=thornswood-trial&directConnection=true$/.test(text)) {
+      fail('the release trial needs the trial user on the local thornswood-trial database');
+    }
+  }
   if (!/^mongodb:\/\//.test(text)) fail('the connection file is not a mongodb: URI: ' + uriFile);
   const conn = new Mongo(text);
   return conn.getDB(dbName);
@@ -293,7 +301,9 @@ function countWorld(plan) {
 }
 
 function emptyWorld(plan) {
-  if (plan.db !== 'thornswood-rehearsal' && plan.db !== 'thornswood-load') fail('only the rehearsal\'s and the load test\'s worlds are ever emptied, not ' + plan.db);
+  if (!['thornswood-rehearsal', 'thornswood-load', 'thornswood-trial'].includes(plan.db)) {
+    fail('only the rehearsal, load test and release trial worlds may be emptied');
+  }
   const db = connect(plan.uri, plan.db);
   const coll = db.getCollection(kCollection);
   const had = coll.countDocuments({});
@@ -311,7 +321,7 @@ try {
 } catch (e) {
   fail('the plan does not read: ' + e.message);
 }
-if (!/^thornswood-[a-z]+$/.test(String(plan.db))) fail('the plan names no world database: ' + plan.db);
+if (typeof plan.db !== 'string' || !/^thornswood-[a-z]+$/.test(plan.db)) fail('the plan names no world database: ' + plan.db);
 try {
   if (plan.op === 'export') exportWorld(plan);
   else if (plan.op === 'apply') applyWorld(plan);

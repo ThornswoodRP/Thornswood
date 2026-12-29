@@ -64,13 +64,14 @@ function Read-ThornswoodMongoRecord {
         $names[[string]$r.$k.user] = $true
     }
     if (-not [string]$r.backup.task) { throw 'the record names no backup task' }
-    # The rehearsal's world and the load test's are databases of their own,
-    # never a server's, and emptied after each run (#6237).
-    foreach ($k in 'rehearsal', 'load') {
+    # Scratch worlds are emptied after each run. The deploy agent and
+    # world.js use the fixed trial account for the release trial (#10949).
+    if ([string]$r.trial.user -cne 'trial') { throw 'the release trial must sign in as trial' }
+    foreach ($k in 'rehearsal', 'load', 'trial') {
         if ([string]$r.$k.user -notmatch '^[a-z]+$') { throw "the record's $k user is not lower case letters" }
         if ($names.ContainsKey([string]$r.$k.user)) { throw "the $k signs in as another program's user" }
         $names[[string]$r.$k.user] = $true
-        if ([string]$r.$k.database -ne ('thornswood-' + $k)) { throw "the $k's database is not thornswood-$k" }
+        if ([string]$r.$k.database -cne ('thornswood-' + $k)) { throw "the $k's database is not thornswood-$k" }
         if (@($r.servers | Where-Object { [string]$_.database -eq [string]$r.$k.database }).Count) { throw "a server keeps its world in the $k's database" }
     }
     return $r
@@ -117,10 +118,9 @@ function Get-ThornswoodMongoUsers {
     # backup reads every database for mongodump; it changes nothing.
     $out += [pscustomobject]@{ User = [string]$Record.backup.user; Db = 'admin'; Task = [string]$Record.backup.task
         Roles = @(@{ role = 'backup'; db = 'admin' }); File = ($access + '\' + [string]$Record.backup.user + '.uri') }
-    # The restore rehearsal's and the load test's: each its own database and
-    # nothing else, read by SYSTEM and Administrators only (no task), as the
-    # gate runs them.
-    foreach ($k in 'rehearsal', 'load') {
+    # Each scratch user gets just its own database. Only SYSTEM and
+    # Administrators can read the connection files (no task).
+    foreach ($k in 'rehearsal', 'load', 'trial') {
         $out += [pscustomobject]@{ User = [string]$Record.$k.user; Db = [string]$Record.$k.database; Task = ''
             Roles = @(@{ role = 'readWrite'; db = [string]$Record.$k.database }); File = ($access + '\' + [string]$Record.$k.user + '.uri') }
     }
