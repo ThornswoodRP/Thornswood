@@ -23,6 +23,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond, [string]$detail = '') {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" }
@@ -40,7 +41,7 @@ foreach ($name in @('Install-NexusRevision', 'Compare-NexusLayout', 'New-NexusRe
     Yes "H1.2 every Get-ChildItem in $name has -Force" ($noForce.Count -eq 0) ($noForce -join ', ')
 }
 
-if ($IsWindows) {
+if ($OnWindows) {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('tw-9569-hidden-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
     try {
