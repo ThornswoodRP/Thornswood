@@ -76,7 +76,7 @@ const c = world('10494-fallen-city'), w = c.w;
 yes('A0 the whole gamemode loads', c.boot());
 if (!w.loaded()) { console.log(w.loadError()); t.done(w); }
 yes('A0 before the fall all of them hold what they hold', !!c.P().holderOf(HOUSE) && c.P().staff.storage().length === 2 && !!w.box().__thornswoodFarming.farmOf(1002));
-yes('A1 the Events tab says how many claims the switch ends (3), and all six cities take', c.events().view().rows.find(r => r.id === FELL).losing === 3 && c.events().view().rows.filter(r => r.takes).length === 6);
+yes('A1 the Events tab says how many claims the switch ends (3), and every event that holds a city takes', c.events().view().rows.find(r => r.id === FELL).losing === 3 && c.events().view().rows.every(r => r.takes === r.holds.length > 0));
 c.flip(true);
 yes('A2 the event is on', c.events().isOn(FELL));
 yes('A3 the home, the storage and the farm in Falkreath are nobody\'s',

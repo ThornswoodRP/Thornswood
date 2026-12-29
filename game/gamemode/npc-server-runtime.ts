@@ -375,6 +375,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     under way are started again, so no function of the old load is kept.
   */
   const carry = options && options.carry || null;
+  const fightBegan = options && options.fightBegan || null;
   const kept = carry || {actors:new Map(), preparing:[], owned:new Set(), unavailable:new Set(),
     reactions:new Map(), knownFactions:new Set(), npcTiles:new Map(), enrolled:new Set(), excluded:new Set(),
     policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0, seated:new Set()};
@@ -578,13 +579,22 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     (Unaggressive, hostile through its aggro radius) that downed a
     character at Chillwind Depths' door was left standing.
   */
+  // Somebody who has risen as one of a world event's dead is on its side
+  // (risen.ts, #10494): its members start no fight with them. Nor with the
+  // Lich who rules it, and whoever is in the Lich's party (lich.ts).
+  function spares(a,person) {
+    const risen=globalThis.__thornswoodRisen, side=a.policy && a.policy.side;
+    if(!side || !risen || !humans.has(person)) return false;
+    const profile=Number(api.get(person,'profileId')) || 0, ev=risen.eventOf(profile), lich=globalThis.__thornswoodLich;
+    return !!ev && side==='event:'+ev.id || !!lich && side==='event:'+lich.sideOf(profile);
+  }
   function hostileTo(id,person) {
     const a=actors.get(id);
     if(!a) return false;
     const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
     if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
     if(s.combatTarget===person) return true;
-    return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+    return !spares(a,person) && hostile(s,p,distance(s.pos,p.pos),a.target===person);
   }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
@@ -758,7 +768,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           continue;
         }
         if(policies.get(id)?.stand) {
-          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          // Village coach drivers stay by their authored road stop, and somebody who gives work (#9578)
+          // where they were set; they do not roam or join combat.
           nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
           continue;
         }
@@ -1403,7 +1414,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && !h.isDown && hostile(s,h,d)) {target=id;targetState=h;best=d;}
+        if(d<best && !h.isDown && hostile(s,h,d) && !spares(a,id)) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -1416,8 +1427,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
           if(other.policy && other.policy.docile) continue;
-          // One world event's members are one side (#10494): the ghosts who
-          // stand among its skeletons and draugr are bandits to the game.
+          // One world event's members are one side (#10494): necromancers
+          // stand among draugr, and cultists of Peryite among both.
           if(other.policy && a.policy && a.policy.side && a.policy.side===other.policy.side) continue;
           const d=distance(other.pos,a.pos);
           // A summon is fought as its caster is (#9538): it has no side of
@@ -1441,7 +1452,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(validState(live) && live.isHuman) live.isDown=downOf(target);
         if(!validState(live) || lostTarget(a,live,room,true) ||
-          !retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
+          !retaliation && !summon && (spares(a,target) || !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged))) {
           target=0;targetState=null;
         }
         else targetState=live;
@@ -1500,7 +1511,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         nativeCall('serverNpcSwapWeapon',a.id);
       } else if(route) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        const begins=!flee && humans.has(target) && !(a.mode==='combat' && a.target===target);
         a.mode=flee ? 'flee' : 'combat';a.target=target;
+        // Somebody was seen (#10494): the world events block says what that means.
+        if(begins && a.policy && a.policy.side && fightBegan) fightBegan(a.id,target);
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
           const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;

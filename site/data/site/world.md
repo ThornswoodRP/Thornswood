@@ -4,8 +4,8 @@ The Skyrim Civil War and the Dragon Crisis have ended. So has the First
 Undead Uprising that followed them. The holds are rebuilding, and people who
 lived through all three are still making sense of what they lost, what they
 owe, and where they belong.
-The uprising's dead have not all gone back to their graves, and Falkreath
-is still in their hands.
+The uprising's dead have not all gone back to their graves, and Falkreath,
+freed from them once already, has gone silent again.
 
 ## The Dragon Crisis
 
@@ -79,8 +79,17 @@ been.
 - **18 to 29 Second Seed.** The four of them sent four hundred dead against
   Falkreath and its Dark Brotherhood rulers. On the 29th Falkreath's own
   cemetery rose behind its walls, and the Dark Brotherhood and the town's
-  guards fled to look for allies elsewhere. Falkreath has been held by the
-  dead ever since.
+  guards fled to look for allies elsewhere.
+- **28 Midyear.** After two weeks of fighting, Falkreath was freed. The
+  vampire lord was killed and his vampires scattered into the forest. The
+  Wraith Queen, the Pale Lady and Tansing got away into the catacombs and
+  ruins below.
+- **1 Sun's Height.** High King Eirik decreed that the second uprising be left
+  out of Skyrim's annals, and that the realm look to its people instead.
+  Falkreath began to rebuild.
+- **10 Morning Star, 4E 205.** Falkreath went silent. Newcomers to the hold
+  are not heard from again, and people speak of another uprising out of its
+  catacombs and graves.
 
 ## The Moot in 4E 205
 
