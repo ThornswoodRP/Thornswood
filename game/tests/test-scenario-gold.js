@@ -18,7 +18,7 @@
     A  The first purse: each of them is handed 40 gold, once, the first time
        they are in the world, on top of what they carry.
     B  Not again: a second login, a death and a restart pay nothing more.
-    C  The Dull: Brenna claims Jorn's Home and puts an iron sword and a piece
+    C  The Dull: Brenna claims the Atheron Residence and puts an iron sword and a piece
        of iron armour at 90% in a chest inside it, opening it first. Two real
        days on, opening it takes 5% a day off each piece. Opening it again
        the same day takes nothing more.
@@ -52,8 +52,8 @@ const population = catalogue.population;
 const traders = Object.assign({}, population, { keep: population.keep.filter(function (r) { return r[6] === 'trader'; }) });
 w.cast({ population: traders, types: catalogue.types });
 const WINDHELM = '3c:Skyrim.esm';
-const FRONT = w.idOf('11aeda:WindhelmSSE.esp');   // the front door of Jorn's Home, a way in
-const HOUSE = '115c21:WindhelmSSE.esp';            // Jorn's Home, the room behind it
+const FRONT = w.idOf('16969:Skyrim.esm');   // the front door of the Atheron Residence, a way in
+const HOUSE = '16781:Skyrim.esm';            // the Atheron Residence, the room behind it
 function bod2(slots, kind) { return { type: 'BOD2', data: [slots & 255, (slots >> 8) & 255, (slots >> 16) & 255, (slots >>> 24) & 255, kind, 0, 0, 0] }; }
 const SWORD = '12eb7:Skyrim.esm', ARMOR = '12e49:Skyrim.esm';
 const DOOR_BASE = '1a6f4:Skyrim.esm', CHEST_BASE = '1a6f3:Skyrim.esm';
@@ -113,7 +113,7 @@ yes('B3 and a restart pays nothing more (' + gold(BRENNA) + ', ' + gold(CORVIN) 
 w.activate(FRONT, BRENNA);
 w.say(BRENNA, '/claim');
 w.run(300);
-yes('C1 Brenna claims Jorn\'s Home (' + last(BRENNA) + ')', /^You claim Jorn's Home\./.test(last(BRENNA)));
+yes('C1 Brenna claims Atheron Residence (' + last(BRENNA) + ')', /^You claim Atheron Residence\./.test(last(BRENNA)));
 w.moveTo(BRENNA, HOUSE, [40, 0, 0]);
 w.run(500);
 w.activate(CHEST, BRENNA);

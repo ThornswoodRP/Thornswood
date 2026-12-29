@@ -246,7 +246,7 @@ if (ENTRY) {
     }
   });
   w.ref(CAIRN_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(200) });
-  const HOME_DOOR = w.idOf('11aeda:WindhelmSSE.esp');
+  const HOME_DOOR = w.idOf('16969:Skyrim.esm');
   w.ref(HOME_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(300) });
   const ISRAN = w.person(0xff002800, { profileId: 1000, name: 'Isran', cell: ROAD, pos: at(40) });
   const CELANN = w.person(0xff002801, { profileId: 1001, name: 'Celann', cell: ROAD, pos: at(60) });
