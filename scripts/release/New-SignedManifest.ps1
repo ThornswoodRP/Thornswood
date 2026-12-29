@@ -139,6 +139,8 @@ function Copy-DevSettingsRecord([string]$from, [string]$to) {
     $port = $values['thornswoodVoicePort'].GetInt32()
     $online = $values['thornswoodMostOnline'].GetInt32()
     $seats = $values['maxPlayers'].GetInt32()
+    # A trial uses its own voice server, so it cannot catch Main's port here.
+    if ($port -eq 7778) { throw 'Main voice' }
     if ($port -lt 1 -or $port -gt 65535 -or $online -lt 1 -or $online -gt $seats -or $seats -gt 1000) { throw 'range' }
   } catch {
     # Parser and duplicate-key errors can quote private contents.

@@ -32,7 +32,7 @@ internal sealed class DevSettings(JsonObject wanted, string originalSha)
         }
     }
 
-    internal static DevSettings? Read(Fetched release, string root)
+    internal static DevSettings? Read(Fetched release, string root, Config config)
     {
         // ReleaseFetch has checked the files against the signed manifest.
         // The download directory is shared across parts on Windows.
@@ -53,8 +53,22 @@ internal sealed class DevSettings(JsonObject wanted, string originalSha)
         foreach (var key in Flags)
             if (record[key] is not JsonValue v || !v.TryGetValue<bool>(out _))
                 throw new InvalidDataException($"{Name} needs a boolean for {key}");
-        if (Number("thornswoodVoicePort") is < 1 or > 65535)
+        var port = Number("thornswoodVoicePort");
+        if (port is < 1 or > 65535)
             throw new InvalidDataException($"{Name} needs a voice port from 1 to 65535");
+
+        // The trial replaces this port. Check the signed value against
+        // the local voice services here, even on a gamemode-only reload.
+        int? LocalVoicePort(string env)
+        {
+            var voice = config.Environments.GetValueOrDefault(env)?.Voice;
+            return Uri.TryCreate(voice?.Health, UriKind.Absolute, out var address) && address.IsLoopback
+                ? address.Port : null;
+        }
+        if (port == 7778 || port == LocalVoicePort(Agent.MainEnv))
+            throw new InvalidDataException($"{Name} cannot use Main's voice port");
+        if (LocalVoicePort(Agent.DevEnv) is int devPort && port != devPort)
+            throw new InvalidDataException($"{Name} does not match Dev's voice service");
         var people = Number("thornswoodMostOnline");
         var seats = Number("maxPlayers");
         if (people < 1 || people > seats || seats > 1000)
@@ -80,7 +94,8 @@ internal sealed class DevSettings(JsonObject wanted, string originalSha)
     internal string? Stage(string from, string dir)
     {
         var settings = ReadObject(from, ServerOrder.Settings);
-        if (Fields.All(key => JsonNode.DeepEquals(settings[key], wanted[key]))) return null;
+        if (JsonNode.DeepEquals(settings["thornswoodServer"], Agent.DevEnv) &&
+            Fields.All(key => JsonNode.DeepEquals(settings[key], wanted[key]))) return null;
         CopyFields(wanted, settings);
         var path = Path.Combine(dir, ServerOrder.Settings);
         Files.WriteWhole(path, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));
@@ -90,5 +105,8 @@ internal sealed class DevSettings(JsonObject wanted, string originalSha)
     internal static void CopyFields(JsonObject source, JsonObject settings)
     {
         foreach (var key in Fields) settings[key] = source[key]!.DeepClone();
+        // The destination decides the pass audience. Without it join-pass
+        // assumes Main. The public settings cannot choose another server.
+        settings["thornswoodServer"] = Agent.DevEnv;
     }
 }

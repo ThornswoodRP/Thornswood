@@ -203,17 +203,17 @@ public sealed partial class AgentTests
         manifest.Parts["gamemode"] = [new() { Name = "gamemode.js" }];
         manifest.Parts["bot"] = [new() { Name = DevSettings.Name }];
         var release = new Fetched(manifest, dir, new() { [DevSettings.Name] = path });
-        Assert.Null(DevSettings.Read(release, dir));
+        Assert.Null(DevSettings.Read(release, dir, new Config()));
         manifest.Parts["gamemode"].Add(new() { Name = DevSettings.Name });
         manifest.Parts["bot"][0].Name = "DEV-SETTINGS.JSON";
-        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir));
+        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir, new Config()));
 
         manifest.Parts.Remove("bot");
         manifest.Parts["gamemode"][1].Name = "DEV-SETTINGS.JSON";
-        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir));
+        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir, new Config()));
         manifest.Parts["gamemode"][1].Name = DevSettings.Name;
         manifest.Hotfix = new HotfixOn { Of = "build-1" };
-        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir));
+        Assert.Throws<InvalidDataException>(() => DevSettings.Read(release, dir, new Config()));
     }
 
     [Theory]

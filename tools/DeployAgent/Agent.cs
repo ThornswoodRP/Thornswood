@@ -162,7 +162,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             logf($"release {rel.TagName}, commit {m.Commit}");
             var who = $"the deploy agent, {workName}";
             DevSettings? dev;
-            try { dev = env == DevEnv ? DevSettings.Read(f, srv.Env.Root) : null; }
+            try { dev = env == DevEnv ? DevSettings.Read(f, srv.Env.Root, cfg) : null; }
             catch (InvalidDataException e) { return new Outcome("failure", "not applied: " + e.Message); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
