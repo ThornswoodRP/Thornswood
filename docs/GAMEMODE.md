@@ -424,6 +424,15 @@ The check only reads files. Exit 0 requires a match for the same customer
 at the same trader in both records beforehand, with no references left
 afterwards. Exit 1 means unreadable or inconsistent evidence, 2 means a
 reference remains, and 3 means the evidence cannot prove the deletion.
+
+A world export can still include copies of the 97 traders removed in
+revision 7. The check matches both the reference and base against the old
+roster in `scripts/ops/merchant-copies-revision-7.json`. It lists those
+copies under `dropped`. A customer left on one gives exit 2. Those copies
+have no ledger row, so they cannot prove a deletion. An unrelated copy
+must appear unchanged in both exports. An unknown trader or a ledger from
+a different roster still gives exit 1.
+
 Share only the counts and exit code. Keep the files private.
 
 ## Generated tables
