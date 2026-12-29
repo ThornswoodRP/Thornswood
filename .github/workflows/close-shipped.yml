@@ -25,9 +25,9 @@
 #     its build for #dev-test-tasks. For a Main task, its confirmed deployment
 #     records that the task is ready. The issue stays open in both cases.
 # The Deployment's sha is the commit its Release was built from, and its
-# payload names the Release. GitHub also makes a Deployment of its own for
+# payload names the Release. Before #10106 GitHub made a Deployment for
 # promote-main's job that waits on the Main environment, with an empty
-# payload, and marks it a success when that job ends. Its status carries the
+# payload, and marked it a success when that job ended. Its status carried the
 # job's log as log_url, so a log beside the status does not tell the two
 # apart: on 15 Nov 2026 it started run 43744376534 18 seconds after the real
 # close, which went red on "the Deployment names no build Release ()". Only a

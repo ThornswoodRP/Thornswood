@@ -653,7 +653,7 @@ try {
     # 5 minutes and a release taking 10, cancelling meant no release at all
     # (22 runs cancelled in a row on 12 Nov). GitHub keeps the newest waiting.
     # On the release job (#5191), after the content job finds the box's build.
-    Yes '  in the release environment, on main only, after the box''s content build is found, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^\s+environment: release\s*$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' && ") -and $wf -match '(?m)^\s+needs: content\s*$' -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$' -and $wf -notmatch '(?m)^\s+cancel-in-progress: true\s*$')
+    Yes '  in the release environment, on main only, after the box''s content build is found, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^    environment:\r?\n      name: release\r?\n      deployment: false\r?$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' && ") -and $wf -match '(?m)^\s+needs: content\s*$' -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$' -and $wf -notmatch '(?m)^\s+cancel-in-progress: true\s*$')
     # GitHub refuses the run's token a tag on a commit with a workflow file
     # that is on no branch (#5398, measured whole for #10042). So the first
     # step holds the merge's files on the branch release-build, before

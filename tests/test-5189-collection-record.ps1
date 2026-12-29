@@ -482,7 +482,7 @@ try {
     if (Test-Path -LiteralPath $wfPath) {
         $wf = [IO.File]::ReadAllText($wfPath)
         Yes 'W1 a push to main that changes the record starts it' ($wf -match "(?s)push:\s+branches:\s+\[main\]\s+paths:\s+-\s+'records/collection\.json'")
-        Yes 'W2 its job runs on main alone, in the desk environment' ($wf -match "if: github\.ref == 'refs/heads/main'" -and $wf -match 'environment: desk')
+        Yes 'W2 its job runs on main alone, in the desk environment' ($wf -match "if: github\.ref == 'refs/heads/main'" -and $wf -match '(?m)^    environment:\r?\n      name: desk\r?\n      deployment: false\r?$')
         Yes 'W3 one Nexus run at a time, with nexus-run.yml''s' ($wf -match 'group: nexus-run' -and $wf -match 'cancel-in-progress: false')
         Yes 'W4 it runs Publish-CollectionRecord.ps1 with the key in that step alone' ($wf -match 'Publish-CollectionRecord\.ps1' -and ([regex]::Matches($wf, 'secrets\.NEXUS_API_KEY')).Count -eq 1)
     }

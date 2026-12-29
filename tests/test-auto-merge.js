@@ -243,7 +243,7 @@ function fake(pages, refuse) {
   yes('4 it checks out main\'s scripts/ops with no credential kept, never a pull request\'s code',
     /\n        with:\n          ref: main\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/ops\n/.test(wf) && !/pull_request_target|head_sha|head_branch|github\.event\.pull_request/.test(code_));
   yes('4 it runs in the engine-pin environment, and the run\'s own token only reads',
-    /\n    environment: engine-pin\n    permissions:\n      contents: read\n      actions: read\n    steps:\n/.test(code_.replace(/\n\s*\n/g, '\n')));
+    /\n    environment:\n      name: engine-pin\n      deployment: false\n    permissions:\n      contents: read\n      actions: read\n    steps:\n/.test(code_.replace(/\n\s*\n/g, '\n')));
   yes('4 it mints the pin robot\'s token there, with contents, pull requests and issues write (a queue merge closes its Closes issues as the one who queued it), and reads no other secret',
     /\n      - name: The pin robot's token\n        id: app\n        uses: actions\/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n          permission-issues: write\n/.test(wf) &&
     (code_.match(/secrets\.\w+/g) || []).every(x => x === 'secrets.PIN_APP_KEY'));

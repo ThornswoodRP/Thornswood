@@ -58,7 +58,9 @@ jobs:
     # Main only (#3550), as the environment is.
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    environment: desk
+    environment:
+      name: desk
+      deployment: false
     permissions:
       actions: read
       contents: read

@@ -43,7 +43,7 @@ const job = jobAt === -1 ? '' : merge.slice(jobAt, next === -1 ? undefined : job
 yes('A  merge-release.yml has a release job', job.length > 0);
 yes('A  it runs on a GitHub runner', /^    runs-on: (windows|ubuntu)-[\w.-]+$/m.test(job));
 yes('A  in the release environment with id-token: write',
-  /^    environment: release$/m.test(job) && /^      id-token: write$/m.test(job));
+  /^    environment:\n      name: release\n      deployment: false$/m.test(job) && /^      id-token: write$/m.test(job));
 // The steps that sign are the ones a hotfix is built by too (#9810).
 const build = read('.github/actions/build-release/action.yml');
 yes('A  and signs with Sign-OnRunner.ps1, in .github/actions/build-release',

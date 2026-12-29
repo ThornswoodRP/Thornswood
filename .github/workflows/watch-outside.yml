@@ -83,7 +83,9 @@ concurrency:
 jobs:
   watch:
     if: ${{ vars.WATCH_OUTSIDE == 'here' }}
-    environment: watch
+    environment:
+      name: watch
+      deployment: false
     runs-on: ubuntu-latest
     # 55 minutes of checks, and the steps around them.
     timeout-minutes: 62

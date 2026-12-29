@@ -79,7 +79,7 @@ Yes 'the check finds main''s launcher package before anybody is asked (#4825)' (
     $check.Contains('("main_package=" + $ref)') -and $check -notmatch 'actions/artifacts')
 Yes 'the promotion needs the check and waits in the Main environment, with no token' ($wait -match '(?m)^\s+needs: check\s*$' -and $wait -match '(?m)^    environment:\s*\n      name: Main\s*$' -and $wait -match '(?m)^\s+permissions: \{\}\s*$' -and $wait -notmatch 'secrets\.')
 Yes '  and the wait makes no Deployment, which would name no build among Main''s (#10106)' ($wait -match '(?m)^      name: Main\s*\n      deployment: false\s*$')
-Yes 'once approved, the collection job puts the revision on main''s collection (#7193)' ($coll -match '(?m)^\s+needs: \[check, promote\]\s*$' -and $coll -match '(?m)^\s+environment: desk\s*$' -and
+Yes 'once approved, the collection job puts the revision on main''s collection (#7193)' ($coll -match '(?m)^\s+needs: \[check, promote\]\s*$' -and $coll -match '(?m)^    environment:\r?\n      name: desk\r?\n      deployment: false\r?$' -and
     $coll -match '(?m)^\s+permissions:\s*\n\s+contents: read\s*\n\s+steps:' -and $coll.Contains('ref: ${{ needs.check.outputs.commit }}') -and
     $coll.Contains('THORNSWOOD_NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}') -and $coll.Contains("scripts/release/Promote-Collection.ps1') -Manifest `$file"))
 Yes '  and the Deployment waits for it, outside the Main environment' ($promote -match '(?m)^\s+needs: \[check, collection\]\s*$' -and $promote -notmatch '(?m)^\s+environment:' -and $promote -notmatch 'secrets\.')

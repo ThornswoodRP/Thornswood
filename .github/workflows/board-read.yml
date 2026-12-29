@@ -54,7 +54,9 @@ jobs:
   read:
     name: Read every card
     runs-on: ubuntu-latest
-    environment: board
+    environment:
+      name: board
+      deployment: false
     # A dozen calls to GitHub. Past this it is stuck, not slow.
     timeout-minutes: 5
     steps:
