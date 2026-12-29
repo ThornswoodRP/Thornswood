@@ -339,6 +339,18 @@ try {
   yes('W1b who a load can be for is named as the loader knows them, Stranger to a stranger (#7476)',
       JSON.stringify(w.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Stranger","Stranger"]');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
+  {
+    // More stacks than the old list held (#10884): every one is offered to
+    // load, the last as much as the first.
+    const wm = start(server('many-stacks', text));
+    const many = [];
+    for (let i = 0; i < 250; i++) { many.push({ baseId: 0x10000 + i, count: 1 }); }
+    wm.store[ACT.a].inventory.entries = many.concat([{ baseId: GOLD, count: 5 }]);
+    wm.press(ACT.a, CRATE.whiterun);
+    const offered = wm.view(ACT.a).pack || [];
+    yes('W2b a pack of 250 stacks offers all 250 to load on a cart, the last one too (' + offered.length + ')',
+        offered.length === 250 && offered.some(function (p) { return p.base === '100f9%3ASkyrim.esm'; }));
+  }
   const before = JSON.stringify(w.pack(ACT.a));
   w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
