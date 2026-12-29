@@ -172,16 +172,28 @@ function Save-ThornswoodBuildStamp {
   return $stamp
 }
 
+# Two commits can build identical JavaScript. The stamp sent with an artifact
+# must name its commit and say so positively, even if the bytes match (#5348).
+function Test-ThornswoodStampCommit($Stamp, $Artifact) {
+  return ($Stamp.commit -is [string] -and $Stamp.commit -ceq $Artifact.Short -and
+          $Stamp.gamemodeMatchesCommit -is [bool] -and $Stamp.gamemodeMatchesCommit)
+}
+
 # True when the stamp at $Path is there, parses, and describes this gamemode.
 # A stamp that names a different gamemode is worse than none, so a caller that
 # gets false writes a fresh one rather than sending the old.
 function Test-ThornswoodBuildStamp {
   param(
     [Parameter(Mandatory = $true)][string]$Path,
-    [Parameter(Mandatory = $true)][string]$Gamemode
+    [Parameter(Mandatory = $true)][string]$Gamemode,
+    $Artifact,
+    [ValidateSet('main', 'dev')][string]$Channel
   )
   if (-not (Test-Path -LiteralPath $Path) -or -not (Test-Path -LiteralPath $Gamemode)) { return $false }
-  try { $s = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
+  try {
+    $s = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($Artifact -and ($s.channel -ne $Channel -or -not (Test-ThornswoodStampCommit $s $Artifact))) { return $false }
+  } catch { return $false }
   $want = (Get-FileHash -LiteralPath $Gamemode -Algorithm SHA256).Hash.ToLowerInvariant()
   return ([string]$s.gamemodeSha256 -eq $want)
 }

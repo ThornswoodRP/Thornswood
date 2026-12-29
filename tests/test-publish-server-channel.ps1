@@ -165,6 +165,18 @@ try {
     $r = Publish @('-Channel', 'dev')
     Yes 'a same-size change to the unpacked gamemode stops the publish before any send' ($r.Code -ne 0 -and
         $r.Calls.Count -eq 0 -and $r.Out.Contains('sha256') -and $r.Out.Contains('gamemode'))
+    $bytes[0] = $bytes[0] -bxor 1
+    [IO.File]::WriteAllBytes($file, $bytes)
+
+    # This very zip passed -SkipBuild above. Advance only the commit, leaving
+    # the gamemode, tables, settings and server binaries identical (#5348).
+    Copy-Item -LiteralPath $devZip -Destination $zip -Force
+    & git -C $fresh -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -q --allow-empty -m 'Same gamemode'
+    if ($LASTEXITCODE) { throw 'Could not advance the scratch checkout.' }
+    $next = ((& git -C $fresh rev-parse HEAD) -join '').Substring(0, 12)
+    $r = Publish @('-Channel', 'dev', '-SkipBuild')
+    $ok = $next -cne $art.Short -and $r.Code -ne 0 -and (Sent $r) -eq 0 -and $r.Out.Contains("does not confirm commit $next")
+    Yes '-SkipBuild refuses a stamp from the previous commit even when every byte of the gamemode matches' $ok; Tail $r $ok
 }
 finally { . $StopRig }
 Done

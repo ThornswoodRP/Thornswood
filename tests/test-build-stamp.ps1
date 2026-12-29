@@ -140,7 +140,8 @@ Yes 'Deploy-Server.ps1 loads BuildStamp.ps1' (DotSources $ds 'BuildStamp.ps1')
 $tests = @(Commands $ds 'Test-ThornswoodBuildStamp')
 $saves = @(Commands $ds 'Save-ThornswoodBuildStamp')
 Yes 'Deploy-Server.ps1 checks the stamp describes the gamemode it is about to send' (
-    $tests.Count -eq 1 -and (Arg $tests[0] 'Gamemode') -eq '$built')
+    $tests.Count -eq 1 -and (Arg $tests[0] 'Gamemode') -eq '$built' -and
+    (Arg $tests[0] 'Artifact') -eq '$artifact' -and (Arg $tests[0] 'Channel') -eq 'main')
 Yes 'Deploy-Server.ps1 makes it again, on the main channel, when it does not' (
     $saves.Count -eq 1 -and (Arg $saves[0] 'Channel') -eq 'main')
 # Deploy-Server stages every file beside the live folder, checks it there and
@@ -285,6 +286,23 @@ try {
     $fresh = Save-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -Path $out -FromGamemodeParts
     Yes 'a local build from clean parts matches the committed build' ($fresh.commit -eq $head -and
         $fresh.gamemodeMatchesCommit -eq $true -and $fresh.gamemodeSha256 -eq (Sha $built))
+    # Same JavaScript, different artifact. Only the current, confirmed main stamp is reusable.
+    $artifact = @{ Short = ((& git -C $repo rev-parse HEAD) -join '').Substring(0, 12) }
+    $checkStamp = @{ Path = $out; Gamemode = $built; Artifact = $artifact; Channel = 'main' }
+    $stamp = Save-ThornswoodBuildStamp @checkStamp -RepoDir $repo
+    Yes 'the artifact stamp is reusable on its own channel' (Test-ThornswoodBuildStamp @checkStamp)
+    $checkStamp.Channel = 'dev'
+    Yes 'the same bytes on another channel need a new stamp' (-not (Test-ThornswoodBuildStamp @checkStamp))
+    $checkStamp.Channel = 'main'
+    $stamp.commit = 'older-commit'
+    Put $out ($stamp | ConvertTo-Json)
+    Yes 'the same bytes at an older commit need a new stamp' (-not (Test-ThornswoodBuildStamp @checkStamp))
+    $stamp.commit = $artifact.Short
+    foreach ($match in $false, $null, 'true') {
+        $stamp.gamemodeMatchesCommit = $match
+        Put $out ($stamp | ConvertTo-Json)
+        Yes "an unconfirmed artifact stamp ('$match') is not reused" (-not (Test-ThornswoodBuildStamp @checkStamp))
+    }
     $original = [IO.File]::ReadAllText($built)
     Put $built ($original.Replace('42', '24'))
     $wrong = New-ThornswoodBuildStamp -Gamemode $built -Channel main -RepoDir $repo -FromGamemodeParts

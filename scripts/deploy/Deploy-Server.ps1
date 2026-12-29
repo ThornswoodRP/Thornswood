@@ -737,12 +737,8 @@ if (-not $noBuild) {
   }
 }
 
-# The build stamp Deploy-Gamemode.ps1 left beside gamemode.js goes up with it,
-# so the box can say which gamemode it runs. It is made again here when it does
-# not describe the gamemode about to be sent, which is what happens when the
-# copy above came from the artifact's game\gamemode.js ($src), because a
-# stamp naming a different gamemode is worse than none. When it is the same
-# file, use it so git can say whether the commit holds it. See BuildStamp.ps1.
+# Keep the build's stamp only when it names this artifact on main. A change
+# to a table alone leaves gamemode.js identical across commits (#5348).
 . (Join-Path $Here '..\release\BuildStamp.ps1')
 $stampPath = ''
 if (-not $noBuild) { $stampPath = Join-Path $Dist 'thornswood-build.json' }
@@ -752,7 +748,7 @@ if ($noBuild) {
   $stampPath = [IO.Path]::ChangeExtension($artifact.Zip, '.main-build.json')
   Remove-Item -LiteralPath $stampPath -Force -ErrorAction SilentlyContinue
 }
-if (-not (Test-ThornswoodBuildStamp -Path $stampPath -Gamemode $built)) {
+if (-not (Test-ThornswoodBuildStamp -Path $stampPath -Gamemode $built -Artifact $artifact -Channel main)) {
   $stampFrom = $built
   if ((Test-Path -LiteralPath $src) -and
       (Get-FileHash -LiteralPath $src).Hash -eq (Get-FileHash -LiteralPath $built).Hash) { $stampFrom = $src }

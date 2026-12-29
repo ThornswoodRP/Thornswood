@@ -625,8 +625,8 @@ if (-not $FromStore -and (Test-Path -LiteralPath $Dist)) {
 # whatever stamp the build had, or none, so a fresh build installed with
 # nothing in the root saying which gamemode it runs.
 $stampPath = [IO.Path]::ChangeExtension($artifact.Zip, ".$Channel-build.json")
+. (Join-Path $Here 'BuildStamp.ps1')
 if (-not $SkipBuild) {
-    . (Join-Path $Here 'BuildStamp.ps1')
     $null = Save-ThornswoodBuildStamp -Gamemode $gmSrc -Channel $Channel -RepoDir (Join-Path $Here '..\..') -Path $stampPath -Artifact $artifact
     Say ('{0,-22} {1}' -f 'thornswood-build.json', (Format-ThornswoodBuildStamp (ConvertFrom-ThornswoodJson (Get-Content -LiteralPath $stampPath -Raw) $stampPath))) 'DarkGray'
 }
@@ -918,6 +918,9 @@ $stampSays = if ($zipStamp) { [string]$zipStamp.gamemodeSha256 + '/' + [string]$
 if ($stampSays -ne ($gmSha + '/' + $Channel)) {
     Die ("the payload's thornswood-build.json " + $(if ($zipStamp) { 'does not describe its gamemode.js for the ' + $Channel + ' server' } else { 'is missing or does not read' }) +
          ", so the server could not say which gamemode it runs. Nothing was sent. Run it again without -SkipBuild.")
+}
+if (-not (Test-ThornswoodStampCommit $zipStamp $artifact)) {
+    Die ("the payload's thornswood-build.json does not confirm commit " + $artifact.Short + ". Nothing was sent. Run it again without -SkipBuild.")
 }
 Say ("payload gamemode is the artifact's, " + $artifact.Short + ", with its stamp for the $Channel server") 'Green'
 # The server build it installs, as an artifact with a name (#459,
