@@ -73,4 +73,4 @@ yes('with room on both lists the two are friends', r === null && soc.isFriend(AS
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
