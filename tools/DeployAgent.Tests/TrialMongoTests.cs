@@ -124,6 +124,30 @@ public sealed class TrialMongoTests : IDisposable
         Assert.Empty(plans);
     }
 
+    [Theory]
+    [InlineData("dev", "dev", "live")]
+    [InlineData("main", "live", "dev")]
+    public void CheckOnlyTheTargetConnectionBeforeReadingTheBackup(string target, string user, string other)
+    {
+        var name = "thornswood-" + user;
+        var source = $@"C:\Thornswood-Mongo\access\{user}.uri";
+        var uri = $"mongodb://{user}:{Password}@127.0.0.1:27017/{name}?authSource={name}&directConnection=true";
+        var reads = new List<string>();
+        var agent = Agent(_ => "", path => { reads.Add(path); return uri + "\r\n"; });
+        foreach (var path in new string?[] { null, "", "SECRET", Trial, Backup, source.Replace(user, other) })
+            Assert.Throws<InvalidDataException>(() => agent.CheckSource(target, name, path));
+        Assert.Throws<InvalidDataException>(() => agent.CheckSource(target, "thornswood-" + other, source));
+        Assert.Empty(reads);
+        agent.CheckSource(target, name, source);
+        Assert.Equal(source, Assert.Single(reads));
+        foreach (var bad in new[] { TrialUri, BackupUri, "\ufeff" + uri, uri.Replace(user, other), uri.Replace("27017", "27018") })
+        {
+            var failure = Assert.Throws<InvalidDataException>(() => Agent(_ => "", _ => bad).CheckSource(target, name, source));
+            Assert.DoesNotContain(Password, failure.ToString());
+        }
+        Assert.Empty(plans);
+    }
+
     [Fact]
     public async Task RefusesOtherWorldsOrPathsBeforeAnyWrite()
     {

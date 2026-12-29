@@ -144,10 +144,15 @@ public sealed partial class AgentTests
             case "wrong path": test["privDir"] = "../private"; break;
             case "no trial account":
                 test["databaseDriver"] = "mongodb"; test["databaseName"] = "thornswood-dev";
-                test["databaseUriFile"] = "SECRET";
+                test["databaseUriFile"] = @"C:\Thornswood-Mongo\access\dev.uri";
                 a.CheckSavedWorld = new SavedTrial(cfg.Home, tasks)
                 {
-                    Database = root => new TrialMongo(root) { ReadUri = _ => throw new IOException("SECRET") }
+                    Database = root => new TrialMongo(root)
+                    {
+                        ReadUri = path => path == @"C:\Thornswood-Mongo\access\dev.uri"
+                            ? $"mongodb://dev:{new string('a', 64)}@127.0.0.1:27017/thornswood-dev?authSource=thornswood-dev&directConnection=true"
+                            : throw new IOException("SECRET")
+                    }
                 }.Run;
                 break;
             case "busy port": bp.InUse = () => ([], [1234]); break;
@@ -161,10 +166,44 @@ public sealed partial class AgentTests
         var result = await DeployCopy(a, "blocked");
         Assert.Equal("failure", result.State);
         Assert.DoesNotContain("SECRET", result.Summary);
+        if (problem == "no trial account") Assert.Contains("trial account", result.Summary);
         Assert.Equal(0, tasks.Starts);
         Assert.Equal(0, tasks.Ends);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
         if (problem is "busy task" or "busy child" or "other process") Assert.Equal("do not touch", File.ReadAllText(held));
+    }
+
+    [Theory]
+    [InlineData("ui")]
+    [InlineData("game")]
+    [InlineData("manifest")]
+    [InlineData("voice")]
+    public async Task APortTakenDuringTheExportBlocksTheTask(string conflict)
+    {
+        var (a, gh, s, bp, cfg) = MakeWithPassAndConfig(_ => null);
+        a.CheckSavedWorld = null;
+        BotRelease(gh, "build-1", "// proposed");
+        bp.InUse = () =>
+        {
+            if (!File.Exists(Path.Combine(bp.RunDir, "start.json"))) return ([], []);
+            var copy = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, ServerOrder.Settings)))!;
+            var game = (int)copy["port"]!;
+            var voice = (int)copy["thornswoodVoicePort"]!;
+            return conflict switch
+            {
+                "game" => ([game], []),
+                "manifest" => ([], [game + 1]),
+                "voice" => ([], [voice]),
+                _ => ([], [1234])
+            };
+        };
+        var result = await DeployCopy(a, "late-port");
+        Assert.Equal("failure", result.State);
+        Assert.Contains("stopped at ports", result.Summary);
+        Assert.Equal(0, ((FakeTasks)a.Tasks).Starts);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.Empty(Directory.GetFileSystemEntries(bp.RunDir));
+        Assert.False(File.Exists(Path.Combine(cfg.Home, "saved-trial.json")));
     }
 
     [Fact]
@@ -217,7 +256,8 @@ public sealed partial class AgentTests
             seen.Add(File.ReadAllText(At("private/property.json")));
             seen.Add(Directory.Exists(At("world")) ? "wrong driver" : "no file world");
             seen.Add(Directory.GetFiles(p.ServerDir, "*", SearchOption.AllDirectories)
-                .Any(f => File.ReadAllText(f).Contains("SECRET") || File.ReadAllText(f).Contains("mongodb://backup:"))
+                .Any(f => File.ReadAllText(f).Contains("SECRET") || File.ReadAllText(f).Contains("mongodb://backup:") ||
+                          File.ReadAllText(f).Contains("mongodb://dev:"))
                 ? "leak" : "private");
             if (problem == "cancel") { stop.Cancel(); return "hang"; }
             return TrialReceipt(p, problem == "load failure" ? "world" : "ready");
@@ -234,6 +274,7 @@ public sealed partial class AgentTests
         {
             ReadUri = path => path switch
             {
+                @"C:\Thornswood-Mongo\access\dev.uri" => $"mongodb://dev:{secret}@127.0.0.1:27017/thornswood-dev?authSource=thornswood-dev&directConnection=true",
                 @"C:\Thornswood-Mongo\access\backup.uri" => backupUri,
                 @"C:\Thornswood-Mongo\access\trial.uri" => trialUri,
                 _ => throw new InvalidDataException()

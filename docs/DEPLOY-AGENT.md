@@ -37,6 +37,7 @@ It does two jobs with the same code:
 - [How a change reaches dev](#how-a-change-reaches-dev)
 - [Steps after a deploy](#steps-after-a-deploy)
 - [A new server build](#a-new-server-build)
+- [Starting a copy of the saved world](#starting-a-copy-of-the-saved-world)
 - [The bot pass before each dev Deployment](#the-bot-pass-before-each-dev-deployment)
 - [The site, the Discord bot and voice](#the-site-the-discord-bot-and-voice)
 - [The content build](#the-content-build)
@@ -187,6 +188,8 @@ promoted or older than main. A deploy by tag asks the App for
    the Release's record names (read from dev's `server-build.json`, each CR
    LF read as LF, the way the deploy scripts compare records); then the
    steps are the ones under "A new server build" instead of 4 to 6.
+   In either case the agent first starts a copy of the target's saved world.
+   A failed start leaves the running server and voice service alone.
 4. The agent takes the server folders' turn, keeps the running
    `gamemode.js`, `thornswood-build.json`, `server-settings.json`, the
    deploy record and the `gamemode-tables` folder in `.prev-<stamp>`, and
@@ -352,11 +355,46 @@ way out: the agent then drops the note and leaves those files as they are.
 The live server gets no note: finishing restarts the server, and there that
 is Patrick's to say.
 
+## Starting a copy of the saved world
+
+Issue #10949. A Release can pass every step on an empty world and still
+fail on the first item a character carries. Every draft trial, Dev
+Deployment (including a tag), hotfix trial and approved Main Deployment
+therefore starts the proposed build on a fresh copy of its target. A
+promotion tries Main's own saves even if Dev runs that build already.
+
+**Before installing the agent**, run `Install-Mongo` with the updated
+account record. Check `Install-Mongo -Status` for the backup account, the
+`trial` user on `thornswood-trial` and the two access files. Keep the
+contents of those files on the box. `Install-DeployAgent` must set up the
+limited **Thornswood Bot Pass** task. Both servers use that task, one at
+a time. Each uses its own settings, game data and private records.
+
+1. Under the server folder lock, the agent stages the proposed engine,
+   plugins, tables, scripts and gamemode. It copies the private game records,
+   leaving out door credentials, connection files and keys. For Mongo it
+   checks that the server's connection file names its own local database,
+   then exports the world with the same backup reader and `world.js` as
+   the nightly backup. It checks the count and file hashes. With the file driver
+   it copies `changeForms` and refuses an unfinished batch. An empty world
+   or missing private records stop the trial.
+2. Any planned item swap runs on those copies. The task gets only the
+   isolated trial database or a local file world, a fresh password and
+   loopback ports. The live server keeps running. The agent checks that
+   the engine read the saves, loaded the expected gamemode and tables,
+   served its own manifest and saved on shutdown. Each run needs its own
+   receipt and a successful task exit.
+3. The agent clears the trial database and working files. It keeps no
+   trial server log. A failed step reports its name. After an interruption,
+   the agent checks `saved-trial.json` at startup and again before the next
+   trial. Cleanup waits for the task to be idle. If it cannot finish,
+   another Release cannot use that folder. Check the task with
+   `Install-DeployAgent -Status` and the failed step in the Deployment log.
+
 ## The bot pass before each dev Deployment
 
-Issue #5196. Between holding the Release to its signature (step 3 above)
-and putting the gamemode in (step 4), the agent checks the new gamemode on
-a copy of dev that nobody plays on:
+Issue #5196. Once the saved world has passed, the agent checks login, jail,
+unclaimed property and other actions on a separate, clean copy of Dev:
 
 1. It takes the server folders' turn and makes the copy in
    `C:\Thornswood-BotPass\run\server`: dev's engine (`dist_back`,
@@ -373,7 +411,7 @@ a copy of dev that nobody plays on:
    ("Saved merchant ledger or initialization evidence is missing", as the
    load copy found, #5557). Dev's world, the rest of its `private` folder
    (the door, the join pass key and the registers), its logs and deploy
-   records never go in. The world starts empty.
+   records stay out of this second copy. Its world starts empty.
 2. The copy's settings are dev's with what reaches outside taken out
    (`discordAuth`, `metricsAuth`, `masterKey`, `additionalServerSettings`):
    no master server, offline login, no join pass hold, a password of its
@@ -502,8 +540,8 @@ So a merge's Release is tried first:
 - A box with no bot pass set up answers a trial with a failure, so with
   `-NoBotPass` no merge's Release that changes dev goes out.
 
-**A pass is not played twice.** The Deployment to Dev comes a minute or two
-after the trial. The agent makes its copy again, and when that copy is the one
+**Only the clean bot pass can be reused.** Each Deployment tries the saved
+world again. The agent then makes its clean copy, and when that copy is the one
 that passed, file for file by sha256 (the engine, the gamemode and its tables,
 the settings, the data folder, every plugin and archive, and the bot), it
 takes that pass's answer and puts the Release in. When any file is another,
@@ -530,8 +568,8 @@ bot client (`createBotClient`, skymp fork #137; the install checks and
 says so). The fail-safe on what no service may read comes first, the task is registered on LOCAL SERVICE and
 given its folder, and only then does `agent.json` name the folder
 (`botPassRoot`). It is never put on SYSTEM: when any of that cannot be
-done, the install says `BOT PASS NOT SET UP` and why, and Deployments go in
-without a pass, each log saying so.
+done, the install says `BOT PASS NOT SET UP` and why. Neither Dev nor Main
+can apply a Release until the task is ready.
 `pwsh scripts/vps/Box-Run.ps1 -Line 'Install-DeployAgent -NoBotPass'` takes
 it off.
 
@@ -869,8 +907,9 @@ byte for byte, held to the same signature.
 5. The agent then puts the Release on `C:\Thornswood-Server` the way it does
    on dev: a reload when the live server runs the server build the Release
    records, otherwise a stop, swap and start under a hold. It refuses a
-   folder whose settings do not name the live port, 7777. There is no bot
-   pass; the Release passed one on dev, or a hotfix on a copy of this server.
+   folder whose settings do not name the live port, 7777. The saved-world
+   trial runs again on a fresh copy of Main before the change. The clean
+   bot pass already ran on Dev or during the hotfix trial.
 
 Main goes back the same way: promote the Release main ran before. The gate's
 `Deploy-Release` verb puts a tag on dev only, and the agent refuses a tag
@@ -889,10 +928,9 @@ on a copy of the live server instead (his A on q-9810-hotfix-dev, 21 Dec):
 - It holds the Release to its signature like any other, and to its signed
   manifest's `hotfix`: the build it says it stands on must be the one main
   runs.
-- It then plays the bot pass above, in the same folder and task, with the
-  copy made from `C:\Thornswood-Server` instead of dev's folder. The live
-  server is only read; it keeps running and nothing goes in, whatever the
-  pass says.
+- It tries Main's saved world and then runs the clean bot pass on a second
+  copy made from `C:\Thornswood-Server`. Main stays up and unchanged
+  throughout both trials.
 - The Deployment's status is the answer. A success starts the promotion
   ([promote-on-dev.yml](../.github/workflows/promote-on-dev.yml)), and step 4
   above takes it in the place of dev having run the Release.

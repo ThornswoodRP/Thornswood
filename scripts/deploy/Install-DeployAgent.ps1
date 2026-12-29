@@ -44,18 +44,18 @@
   failure: a program that will not start is three restarts and then stopped,
   for a day, and this script's -Status says so.
 
-  THE BOT PASS (#5196). It also sets up the task every dev Deployment's bot
-  pass runs as: "Thornswood Bot Pass", on demand only, node running
+  THE BOT PASS (#5196, #10949). Each server's saved-world trial and the
+  clean bot pass share this task: "Thornswood Bot Pass", on demand only, node running
   Bot-Pass.js in C:\Thornswood-BotPass\run, as LOCAL SERVICE, Limited, with
   a SID of its own (NT TASK\Thornswood Bot Pass) and rights in that folder
   only, the way the game servers run (ServiceAccount.ps1, #2578, #4077). Its
   disk and memory priority are normal, and Bot-Pass.js lowers its own
   processor priority to below normal, so the game servers go first. It never goes on SYSTEM: when the SID
   or the rules cannot be set, or LOCAL SERVICE could read what no service
-  may, the bot pass is left off and this says why, and Deployments go in
-  without one. Once it is set up, agent.json names the folder and every dev
-  Deployment waits on a pass (tools\DeployAgent\BotPass.cs). -NoBotPass
-  takes it off again.
+  may, this says why and leaves the task off. Dev and Main both need the
+  task to try their saved world before a Release can go in. For Mongo,
+  check Install-Mongo -Status for the trial account before installation.
+  -NoBotPass leaves server Deployments blocked until the task is set up.
 
   THE CONTENT BUILD (#5191). Where the gate's task Thornswood Gate is set
   up, agent.json names content, and the agent builds every Deployment to
@@ -184,9 +184,16 @@ if (Test-Path -LiteralPath '$exe') { & '$exe' version 2>&1 | ForEach-Object { "`
 '--- the bot pass (#5196) ---'
 `$t = Get-ScheduledTask -TaskName '$passTask' -ErrorAction SilentlyContinue
 if (`$t) { `$i = `$t | Get-ScheduledTaskInfo; 'task $passTask is ' + `$t.State + ' as ' + `$t.Principal.UserId + ', last run ' + `$i.LastRunTime + ', last result ' + `$i.LastTaskResult }
-else { 'no task ${passTask}: dev Deployments go in without a bot pass' }
+else { 'no task ${passTask}: Dev and Main need it to try their saved worlds' }
+# The current task may be loading a private copy. Its result and logs
+# are never a public bot report. Older kept passes are synthetic only.
+`$privateTrial = (Test-Path -LiteralPath '$Root\saved-trial.json') -or (Test-Path -LiteralPath '$passRoot\run\start.json')
+if (`$privateTrial) { 'saved-world trial in progress or awaiting cleanup' }
+else {
 `$res = '$passRoot\run\result.json'
 if (Test-Path -LiteralPath `$res) { try { `$r = [IO.File]::ReadAllText(`$res) | ConvertFrom-Json; 'last pass ' + `$r.ended + ': ' + `$(if (`$r.ok) { 'OK' } else { 'FAILED' }); foreach (`$l in @(`$r.lines)) { '  ' + `$(if (`$l.ok) { 'PASS' } else { 'FAIL' }) + '  ' + `$l.step + ': ' + `$l.detail } } catch { 'its result.json does not read: ' + `$_.Exception.Message } }
+}
+if ('$KeptPass' -or -not `$privateTrial) {
 # Where a pass got to, as the agent says it in a Deployment's log when a
 # pass runs out (#5196): its own lines and the copy's server's. The last
 # pass's are in the run folder; the agent keeps each earlier one's under
@@ -211,6 +218,7 @@ if (Test-Path -LiteralPath `$srv) {
   `$thrown = @(Select-String -LiteralPath `$srv -Pattern 'in server\.tick|index\.ts:192:' -Context 12,8)
   '--- what the copy''s server threw: ' + `$thrown.Count + ' line(s) in the tick, the first 5 with what was around them ---'
   foreach (`$m in @(`$thrown | Select-Object -First 5)) { '  ---'; foreach (`$c in @(`$m.Context.PreContext) + @(`$m.Line) + @(`$m.Context.PostContext)) { `$c -replace '\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?\b', '<address>' } }
+}
 }
 `$kept =@(Get-ChildItem -LiteralPath '$passRoot\passes' -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 10)
 if (`$kept.Count) { '--- kept passes, newest 10 (-Status -KeptPass <name> prints one) ---'; foreach (`$k in `$kept) { '  ' + `$k.Name } } else { 'no kept passes yet in $passRoot\passes' }
@@ -419,7 +427,7 @@ if (Get-Service -Name 'ThornswoodBot' -ErrorAction SilentlyContinue) {
 `$cfg.environments.dev.PSObject.Properties.Remove('botPassRoot')
 if (`$noPass) {
   if (Get-ScheduledTask -TaskName `$passTask -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName `$passTask -Confirm:`$false }
-  'bot pass: off (-NoBotPass); dev Deployments go in without one'
+  'bot pass: off (-NoBotPass). Dev and Main cannot try their saved worlds or apply Releases.'
 } else {
 $(Get-ThornswoodServiceAccountScript)
   `$cannot = @(Test-ThornswoodServiceCannotReach (Get-ThornswoodServiceNeverReach -Own `$passRoot -Box 'C:\'))
@@ -462,7 +470,7 @@ $(Get-ThornswoodServiceAccountScript)
       if (Get-ScheduledTask -TaskName `$passTask -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName `$passTask -Confirm:`$false }
     }
   }
-  if (`$passWhy) { 'BOT PASS NOT SET UP: ' + `$passWhy + '. Dev Deployments go in without one until it is.' }
+  if (`$passWhy) { 'BOT PASS NOT SET UP: ' + `$passWhy + '. Dev and Main cannot apply Releases until the task is ready.' }
   else {
     `$cfg.environments.dev | Add-Member -NotePropertyName botPassRoot -NotePropertyValue `$passRoot -Force
     'bot pass: the task ' + `$passTask + ' runs node ' + `$nodeExe + ' as LOCAL SERVICE, Limited, NT TASK\' + `$passTask + ', at priority 4, and lowers its own processor priority; every dev Deployment waits on it'

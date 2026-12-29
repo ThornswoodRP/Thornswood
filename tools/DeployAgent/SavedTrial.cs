@@ -177,11 +177,17 @@ internal sealed class SavedTrial(string home, ITasks tasks)
 
     // An old result or an old scheduler stamp must never satisfy a new
     // trial. Only short, known stage names can leave this private folder.
-    async Task<string> Start(TrialRequest r, string nonce, TaskInfo before, CancellationToken ct)
+    async Task<string> Start(TrialRequest r, string nonce, TaskInfo before, JsonObject settings, CancellationToken ct)
     {
         var pass = r.Pass;
         Require(Idle(r.Env, pass).LastRun == before.LastRun && !Path.Exists(pass.ResultPath));
         ct.ThrowIfCancellationRequested();
+        // The export, item swaps and restore can outlast our first probe.
+        // In particular, a listener on 1234 changes how the UI binds.
+        var (udp, tcp) = pass.InUse();
+        int port = settings["port"]!.GetValue<int>(), voice = settings["thornswoodVoicePort"]!.GetValue<int>();
+        if (tcp.Contains(1234) || udp.Contains(port) || tcp.Contains(port) ||
+            tcp.Contains(port + 1) || tcp.Contains(voice)) return "ports";
         var name = r.Env.BotPassTask;
         tasks.Start(name);
         var elapsed = Stopwatch.StartNew();
@@ -284,9 +290,9 @@ internal sealed class SavedTrial(string home, ITasks tasks)
                 CheckTree(sourcePrivate);
                 if (driver == Mongo)
                 {
+                    stage = "source database settings";
+                    db.CheckSource(r.Target, name, live["databaseUriFile"]?.GetValue<string>());
                     stage = "trial account (check Install-Mongo -Status)";
-                    Require(name == (r.Target == "main" ? "thornswood-live" : "thornswood-dev") &&
-                        !string.IsNullOrWhiteSpace(live["databaseUriFile"]?.GetValue<string>()));
                     db.TrialUri();
                 }
                 stage = "server copy";
@@ -345,7 +351,7 @@ internal sealed class SavedTrial(string home, ITasks tasks)
             WriteRunner(pass);
             stage = "start";
             r.Log($"starting the release on a private copy of {r.Target}'s saves");
-            stage = await Start(r, nonce, before, ct);
+            stage = await Start(r, nonce, before, settings, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { /* A path, connection string or server line can contain private data. */ }

@@ -24,19 +24,35 @@ internal sealed class TrialMongo(string scratch)
     {
         NoLinks(path);
         if (new FileInfo(path).Length > 1024) throw new InvalidDataException();
-        return File.ReadAllText(path);
+        // DatabaseFactory reads raw bytes. Decoding with BOM detection
+        // would accept a UTF-16 connection file that the server cannot use.
+        return System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path));
     }
 
     string Connection(string path, string user, string db)
     {
         try
         {
-            var uri = ReadUri(path).Trim();
+            var uri = ReadUri(path).Trim(' ', '\t', '\r', '\n');
             if (Regex.IsMatch(uri, $@"\Amongodb://{user}:[0-9a-f]{{64}}@127\.0\.0\.1:27017/{db}\?authSource={db}&directConnection=true\z"))
                 return uri;
         }
         catch (Exception) { /* A connection error must never quote the URI. */ }
         throw new InvalidDataException($"The release trial needs the local {user} connection file made by Install-Mongo.");
+    }
+
+    // Validate the source before using the backup reader. Otherwise a trial
+    // could load the expected local database even though the real server
+    // would fail at its connection file or use a different world. Never read
+    // a path supplied by the settings, or hand this connection to the task.
+    public void CheckSource(string target, string name, string? configured)
+    {
+        var user = target switch { "dev" => "dev", "main" => "live", _ => throw new InvalidDataException() };
+        var file = $@"C:\Thornswood-Mongo\access\{user}.uri";
+        if (name != "thornswood-" + user ||
+            !string.Equals(configured?.Replace('/', '\\'), file, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException();
+        Connection(file, user, name);
     }
 
     public string TrialUri() => Connection(Trial, "trial", Database);

@@ -187,6 +187,10 @@ try {
             Yes '  and every error the copy''s server threw in its tick or caught there, with the lines around it, which the last lines miss' (
                 $null -ne $st -and $st.Text.Contains("Select-String -LiteralPath `$srv -Pattern 'in server\.tick|index\.ts:192:' -Context 12,8") -and
                 $st.Text.Contains("'server\bot-pass-server.log'"))
+            Yes '  -Status leaves a private trial and its result out of the report (#10949)' (
+                $st.Parses -and $st.Text.Contains('\saved-trial.json') -and $st.Text.Contains('\run\start.json') -and
+                $st.Text.Contains('if ($privateTrial)') -and $st.Text.Contains('-or -not $privateTrial)') -and
+                $st.Text.Contains('Dev and Main need it to try their saved worlds'))
             $kp = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-KeptPass', '20261101-234130-unnamed')
             Yes '  and -Status -KeptPass prints that kept pass from passes\' ($null -ne $kp -and $kp.Parses -and $kp.Text.Contains("'C:\Thornswood-BotPass\passes\20261101-234130-unnamed'"))
             $bad = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-KeptPass', '..\..\Windows')
@@ -194,7 +198,9 @@ try {
             Yes '  and only once dev''s engine has the bot client (skymp #137)' ($t.Contains("Contains('createBotClient')") -and $t.IndexOf("Contains('createBotClient')") -lt $t.IndexOf('Register-ScheduledTask -TaskName $passTask'))
             Yes '  and names the folder in agent.json only once the task is set up' ($t.Contains('-NotePropertyName botPassRoot') -and $t.Contains('$noPass = [bool]0'))
             $off = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-NoBotPass')
-            Yes '  -NoBotPass sends a script that parses and leaves the bot pass off' ($null -ne $off -and $off.Parses -and $off.Text.Contains('$noPass = [bool]1'))
+            Yes '  -NoBotPass sends a script that parses and leaves the bot pass off' ($null -ne $off -and $off.Parses -and $off.Text.Contains('$noPass = [bool]1') -and
+                $off.Text.Contains('Dev and Main cannot try their saved worlds or apply Releases.') -and
+                $off.Text.Contains('Dev and Main cannot apply Releases until the task is ready.'))
             Yes '  without -Main or -NoMain, main in agent.json is kept as it is' ($t.Contains('if ([bool]0) {') -and $t.Contains('elseif ([bool]0) {') -and $t.Contains("'main: kept, as agent.json said'"))
             $mn = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Main')
             Yes '  -Main has agent.json name main, with the live server''s resources port for its logs' ($null -ne $mn -and $mn.Parses -and $mn.Text.Contains('if ([bool]1) {') -and $mn.Text -match "-NotePropertyName main -NotePropertyValue \(\[pscustomobject\]@\{ logBase = 'http://[A-Za-z0-9.-]+:3000/' \}\)")
