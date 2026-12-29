@@ -1246,22 +1246,9 @@
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
          'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
-    toProfile(profileId, on
-      ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
-      : 'You unlock the cell. It opens for anybody now.');
-    var said = on ? 'The cell door is locked.' : 'The cell door is unlocked.';
+    // Nothing in the chat (SAID IN THE CHAT, OR SEEN AT THE DOOR, at setLock).
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e2) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      var oid = online[i];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e3) { opid = 0; }
-      if (!opid || opid === Number(profileId)) { continue; }
-      toProfile(opid, said);
-    }
     // The ledger every guard of the hold and its Jarl may have open.
     for (var g2 = 0; g2 < online.length; g2++) {
       var keeper = profileOf(online[g2]);
@@ -3164,6 +3151,13 @@
     (#9062). Whoever may unlock it (mayPass) unlocks it, and the same less
     the jail road's guards (mayLock) lock it. Anybody else inside
     goes out through its latch and leaves it locked (HOW A LOCK WORKS HERE).
+
+    SAID IN THE CHAT, OR SEEN AT THE DOOR. A turned lock is not said in the
+    chat, to whoever turned it or to the people near it: the door shows it
+    (Patrick, 28 Dec 2026: "you can see with your eyes that it is locked or
+    unlocked"). The same goes for a cell, claimed storage and a coffer. What
+    the world does not show is still said: why a lock was not turned. #2256's
+    lines to the people near the door went with it.
   */
   function setLock(actorId, profileId, toProfile, on) {
     var building = keyBuilding(here(actorId));
@@ -3201,45 +3195,8 @@
     }
     plog(nameOf(building), on ? 'locked' : 'unlocked', 'by',
          personName(actorId), '(profile ' + profileId + '), held by', held.name);
-    toProfile(profileId, lockLine(building, on, true));
     doorLine(actorId, profileId);
-    /*
-      #615 and #2256: after locking, say so plainly, for you and everyone, so
-      nobody wonders whether it is locked only for them. It is not: the lock
-      is the building's, the same for everybody.
-
-      To the people standing near enough to see the door (LOCK_HEARD), not to
-      the whole server: before #2256 every lock in Skyrim was announced to
-      every player online.
-    */
-    var said = lockLine(building, on, false);
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var oi = 0; oi < online.length; oi++) {
-      var oid = online[oi];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e) { opid = 0; }
-      if (!opid || opid === profileId) { continue; }
-      toProfile(opid, said);
-    }
     return true;
-  }
-
-  /* About thirty metres at seventy units to the metre: the street in front of the door. */
-  var LOCK_HEARD = 2000;
-
-  /** What a lock or an unlock says, to whoever turned it (mine) or to the people near it (#2256). */
-  function lockLine(building, on, mine) {
-    var name = nameOf(building);
-    if (on) {
-      return (mine ? 'You lock ' + name + '. ' : '') + name + ' is locked for everyone now. ' +
-             'Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; ' +
-             'anybody else has to pick the lock.';
-    }
-    return (mine ? 'You unlock ' + name + '. ' : '') + name + ' is open to everyone now.';
   }
 
   /*
@@ -11741,9 +11698,6 @@
     held.touched = Date.now();
     save();
     plog(held.name, on ? 'locked' : 'unlocked', held.label, '(' + desc + ')');
-    toProfile(profileId, on
-      ? 'You lock your storage, for everyone. Anybody else has to pick the lock.'
-      : 'You unlock your storage. Anybody can open it until you lock it again.');
     return true;
   }
 
@@ -11822,7 +11776,6 @@
     if (!turnLock(desc, on)) { toProfile(profileId, 'The lock did not turn, so nothing changed. Ask staff to check it.'); return true; }
     g.__thornswoodOffice.lockTurned(desc);
     plog(personName(actorId), on ? 'locked' : 'unlocked', 'the coffer of', coffer.name, '(' + desc + ')');
-    toProfile(profileId, on ? 'You lock the coffer.' : 'You unlock the coffer. Anybody can open it until it is locked again.');
     return true;
   }
 

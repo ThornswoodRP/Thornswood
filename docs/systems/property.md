@@ -333,7 +333,9 @@ turn it too. A lock is the same for everybody (#9062, Patrick, 14 Dec:
 "if it's locked it should be locked for everyone"). Locked, the holder
 finds it locked too until they unlock it, and anybody without a key has
 to pick the lock. A pick, or a key, opens it for everybody. The server
-keeps the lock, so it stays as it was left over a restart.
+keeps the lock, so it stays as it was left over a restart. The chat says
+nothing when a lock turns, at a door, a cell, storage or a coffer: the line
+at the door shows it. It still says why a lock was not turned.
 
 A lock keeps people out and never shuts them in. The game keeps one lock
 for both halves of a front door, so a house locked from the street is

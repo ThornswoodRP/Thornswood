@@ -1,15 +1,17 @@
 // test-profession-visible.js
 //
-// The client can see its own profession, and is told it as it arrives.
+// The client can see its own profession, and is not told it in the chat.
 //
 // WHY. Issue #509. The chargen property was made invisible to its owner, so a
 // character with a trade on it was shown no trade at all. It is now made
 // the same as the character property the K panel reads: seen by its owner,
-// not by neighbours. And the first tick that sees somebody online says their
-// profession back to them through notify(), which proves the route.
+// not by neighbours.
 //
-// This cuts ensureProperties and chargenTick out of gamemode.js and drives
-// them with a stand-in mp.
+// The login also said the profession in the chat, to prove that route. It is
+// proven, and the K panel shows the profession, so the line is gone (#10733).
+//
+// This cuts ensureProperties out of gamemode.js and drives it with a stand-in
+// mp.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -84,93 +86,11 @@ yes('and, like it, by no neighbour (neighbours ' + neighMatch[1] + ')',
     chargen.isVisibleByNeighbors === false &&
     String(chargen.isVisibleByNeighbors) === neighMatch[1]);
 
-// ------------------------------------------- the profession is said back --
+// ------------------------------------------------- and it is not said --
 
-const tick = cut('function chargenTick() {');
-yes('gamemode.js still has chargenTick', tick !== null);
-if (!tick) done();
-else {
-
-// Who is on, and what each one is.
-let room = {};
-let said = [];
-let logged = [];
-const box = {
-  mp: standInEngine({
-    get: function (id, what) {
-      if (id === 0 && what === 'onlinePlayers') return Object.keys(room).map(Number);
-      if (what === 'isDead') return false;
-      return undefined;
-    }
-  }),
-  CHARGEN_ENABLED: true,
-  SETTLE_MS: 10000,
-  firstSeen: new Map(),
-  Date: Date, Set: Set, Array: Array, String: String, Number: Number,
-  log: function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); },
-  say: function () { },
-  notify: function (actorId, text) { said.push({ id: actorId, text: text }); },
-  resolveArrival: function () { return null; }
-};
-box.globalThis = box;
-box.__thornswoodProgression = {
-  TABLE: { professions: {
-    smith: { name: 'Smith' },
-    mage: { name: 'Mage' }
-  } },
-  has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
-};
-box.__thornswoodCharacter = {
-  grantKnown: function () { return 0; },
-  stateOf: function (id) { return room[id]; },
-  nameOf: function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }
-};
-vm.runInNewContext(tick, box, { filename: 'gamemode.js chargenTick' });
-const run = box.chargenTick;
-yes('chargenTick is a function', typeof run === 'function');
-if (typeof run !== 'function') done();
-else {
-
-room = {
-  1: { prof: 'smith', half: 'platewright' },
-  2: { prof: 'mage', half: null },
-  3: { prof: null, half: null },
-  4: { prof: 'toString', half: null }
-};
-run();
-function lineFor(id) {
-  const hit = said.filter(function (s) { return s.id === id; });
-  return hit.length ? hit.map(function (s) { return s.text; }).join(' | ') : null;
-}
-yes('a smith is told their profession and half (got ' + lineFor(1) + ')',
-    lineFor(1) === 'Your profession: Smith, Platewright.');
-yes('a mage, with no half, is told the profession alone (got ' + lineFor(2) + ')',
-    lineFor(2) === 'Your profession: Mage.');
-yes('somebody with no profession is told nothing', lineFor(3) === null);
-yes('a profession key that is not in the table says nothing', lineFor(4) === null);
-
-said = [];
-run();
-yes('the second tick, with everybody still on, says nothing again', said.length === 0);
-
-room = {};
-run();
-room = { 1: { prof: 'smith', half: 'platewright' } };
-said = [];
-run();
-yes('leaving and coming back is a new arrival, told again',
-    lineFor(1) === 'Your profession: Smith, Platewright.');
-
-// A character block that throws does not stop the tick.
-box.__thornswoodCharacter.stateOf = function () { throw new Error('boom'); };
-room = { 5: { prof: 'smith' } };
-said = [];
-logged = [];
-let threw = false;
-try { run(); } catch (e) { threw = true; }
-yes('a broken state read is logged, not thrown',
-    !threw && said.length === 0 &&
-    logged.some(function (l) { return l.indexOf('could not say the profession') >= 0; }));
+// Taken out of the login on 28 Dec 2026 (#10733): the K panel shows it.
+yes('nobody is told their own profession in the chat as they arrive',
+    src.indexOf('Your profession: ') < 0);
 
 done();
-}}}}}
+}}}

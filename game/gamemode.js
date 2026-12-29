@@ -11810,19 +11810,13 @@ function creditWork(actorId, key, n) {
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
     /*
-      AND IT SAYS SO WHEN THE WORK ACTUALLY TELLS. worked() costs rest per
-      swing now rather than nudging a rate, so it can cross a band, and a
-      band crossing is the one thing worth interrupting somebody for. Every
+      worked() costs rest per swing rather than nudging a rate, so it can
+      cross a band, and it says so itself when it does. Every
       swing before that says nothing, which is the same rule the seam and
       the chopping block already follow.
     */
-    let tiredLine;
-    try { tiredLine = needs.worked(actorId, key); }
+    try { needs.worked(actorId, key); }
     catch (e) { throw workStepThrew('the tiredness of', actorId, key, e); }
-    if (tiredLine) {
-      notify(actorId, tiredLine);
-      say(actorId, tiredLine);
-    }
   }
 
   /*
@@ -12611,14 +12605,17 @@ function mineSalt(actorId, refrId) {
     if (step >= 2 && Math.random() < 0.12 * (step - 1)) {
       const rare = [ITEMS.fireSalts, ITEMS.frostSalts, ITEMS.voidSalts][randInt(0, 2)];
       if (addItem(actorId, rare, 1)) { economyGathered(actorId, rare, 1); }
-      extra = ' Something rarer came away with it.';
+      extra = 'Something rarer came away with it.';
     }
     const rank = creditWork(actorId, 'mine');
     const worn = wearTool(actorId, 'miner');
-    const saying = 'You work ' + yielded + ' salt from the seam.' + extra +
-                   (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
-    notify(actorId, saying);
-    say(actorId, saying);
+    // The salt is in the pack for them to see (#10733). What is said is what
+    // the pack does not show: something rarer, a new rank, a worn tool.
+    const saying = [extra, rank, worn].filter(Boolean).join(' ');
+    if (saying) {
+      notify(actorId, saying);
+      say(actorId, saying);
+    }
   });
   return '';
 }
@@ -15849,24 +15846,6 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not clear the last picked plant:', e);
       }
 
-      // Their own profession, said back to them as they arrive, which proves
-      // the route from the server to the person's own screen (issue #509).
-      try {
-        const c = globalThis.__thornswoodCharacter;
-        const P = globalThis.__thornswoodProgression;
-        const s = c && c.stateOf ? c.stateOf(actorId) : null;
-        const prof = s && s.prof && P && P.has(P.TABLE.professions, s.prof)
-          ? P.TABLE.professions[s.prof] : null;
-        if (prof) {
-          const line = 'Your profession: ' + prof.name +
-                 (s.half && c.nameOf ? ', ' + c.nameOf(s.half) : '') + '.';
-          notify(actorId, line);
-          say(actorId, line);
-        }
-      } catch (e) {
-        log('login', actorId.toString(16), 'could not say the profession:', e);
-      }
-
       // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
@@ -18202,7 +18181,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -18280,8 +18259,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*
@@ -22138,11 +22119,7 @@ const CRAFT_QUALITY = {
     { crude: 0.10, masterwork: 0.15 },
     { crude: 0.05, masterwork: 0.25 },
     { crude: 0, masterwork: 0.35 }
-  ],
-  lines: {
-    crude: 'It comes out rough. This one is crude work, a tenth worse than a sound piece.',
-    masterwork: 'It comes out true. This one is masterwork, a tenth better than a sound piece.'
-  }
+  ]
 };
 // The weapon families that strike: a staff casts, an instrument plays and a
 // woodcutter's axe is a tool, so none of those is rolled.
@@ -22196,8 +22173,6 @@ function qualityOutput(actorId, row, margin) {
   const name = String(row.name || 'Piece') + CRAFT_QUALITY.marks[tier];
   mp.set(actorId, 'craftOutput', { name: name });
   log(actorId.toString(16), 'made', out.count, name, 'standing', margin, 'rank(s) above it');
-  notify(actorId, CRAFT_QUALITY.lines[tier]);
-  say(actorId, CRAFT_QUALITY.lines[tier]);
 }
 
 /*
@@ -27003,8 +26978,8 @@ log('gamemode loaded:',
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -27042,7 +27017,7 @@ log('gamemode loaded:',
     // The engine asks before it moves gold, and tells of a pickup after.
     var purse = g.__thornswoodPurse;
     if (purse && me) {
-      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
       else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
     }
     if (how === 'take') {
@@ -27220,14 +27195,18 @@ log('gamemode loaded:',
 
   THE AMOUNT IS READ, NEVER TOLD. Gold moves in many places (a chest, a trade,
   a merchant, a stall, a fare, a job's pay), and some of them can still be
-  refused after they ask. So none of them says how much. The one that is about
-  to move gold says why (about), the one that has moved it says so after
-  (done), and the amount is the pack now less the pack as last seen here. A
-  change nobody named is a row of its own that says Other. The rows always add
-  up to the purse.
+  refused after they ask. So none that asks first says how much. The one that
+  is about to move gold says why (about), and the amount is the pack now less
+  the pack as last seen here. One that is only told after gold has moved (a
+  pickup, a finished trade) says why and how much it moved (done): whatever
+  else moved since the last look is written down first, under the reason it
+  was given or as Other, so an earlier change is never folded into it
+  (#10647). A change nobody named is a row of its own that says Other. The
+  rows always add up to the purse.
 
-    about(actorId, what, with)   before gold moves: the next change is this
-    done(actorId, what, with)    after it moved: the change just made was this
+    about(actorId, what, with)          before gold moves: the next change is this
+    done(actorId, what, with, amount)   after it moved: amount gold (less than
+                                        0 when it went out) just moved, for this
     check(actorId)               everything so far written down
     view(actorId)                the rows, newest first
 */
@@ -27257,9 +27236,11 @@ log('gamemode loaded:',
     var kept = mp.get(actorId, PROPERTY);
     return kept && Array.isArray(kept.rows) && Number.isSafeInteger(kept.gold) ? kept : null;
   }
-  function settle(actorId, reason) {
+  /* Writes down the change from the pack as last seen to gold (the pack now,
+     unless given), under reason or as Other. */
+  function settle(actorId, reason, at) {
     if (!(Number(mp.get(actorId, 'profileId')) > 0)) return null;
-    var gold = goldOf(actorId), book = bookOf(actorId);
+    var gold = at === undefined ? goldOf(actorId) : at, book = bookOf(actorId);
     if (book && book.gold === gold) return book;
     // The first look at a character: what they carry already came from before this was kept.
     var rows = book ? book.rows : [];
@@ -27274,8 +27255,8 @@ log('gamemode loaded:',
   }
   /* A purse page that cannot be written never stops the gold it is about. */
   function guarded(run) {
-    return function (actorId, what, who) {
-      try { return run(actorId, String(what || ''), String(who || '')); }
+    return function (actorId, what, who, amount) {
+      try { return run(actorId, String(what || ''), String(who || ''), Math.trunc(Number(amount) || 0)); }
       catch (e) { console.log('[thornswood purse] could not write down a change of gold for ' + Number(actorId).toString(16) + ': ' + String((e && e.message) || e)); return null; }
     };
   }
@@ -27286,7 +27267,12 @@ log('gamemode loaded:',
   }
   g.__thornswoodPurse = {
     about: guarded(function (actorId, what, who) { check(actorId); why.set(actorId, { what: KINDS[what] || what, 'with': who }); }),
-    done: guarded(function (actorId, what, who) { why.delete(actorId); settle(actorId, { what: KINDS[what] || what, 'with': who }); }),
+    done: guarded(function (actorId, what, who, amount) {
+      var reason = why.get(actorId);
+      why.delete(actorId);
+      settle(actorId, reason, goldOf(actorId) - amount);
+      settle(actorId, { what: KINDS[what] || what, 'with': who });
+    }),
     check: guarded(check),
     view: guarded(function (actorId) { var book = check(actorId); return book ? book.rows : []; })
   };
@@ -38672,22 +38658,9 @@ module.exports = {
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
          'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
-    toProfile(profileId, on
-      ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
-      : 'You unlock the cell. It opens for anybody now.');
-    var said = on ? 'The cell door is locked.' : 'The cell door is unlocked.';
+    // Nothing in the chat (SAID IN THE CHAT, OR SEEN AT THE DOOR, at setLock).
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e2) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      var oid = online[i];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e3) { opid = 0; }
-      if (!opid || opid === Number(profileId)) { continue; }
-      toProfile(opid, said);
-    }
     // The ledger every guard of the hold and its Jarl may have open.
     for (var g2 = 0; g2 < online.length; g2++) {
       var keeper = profileOf(online[g2]);
@@ -40590,6 +40563,13 @@ module.exports = {
     (#9062). Whoever may unlock it (mayPass) unlocks it, and the same less
     the jail road's guards (mayLock) lock it. Anybody else inside
     goes out through its latch and leaves it locked (HOW A LOCK WORKS HERE).
+
+    SAID IN THE CHAT, OR SEEN AT THE DOOR. A turned lock is not said in the
+    chat, to whoever turned it or to the people near it: the door shows it
+    (Patrick, 28 Dec 2026: "you can see with your eyes that it is locked or
+    unlocked"). The same goes for a cell, claimed storage and a coffer. What
+    the world does not show is still said: why a lock was not turned. #2256's
+    lines to the people near the door went with it.
   */
   function setLock(actorId, profileId, toProfile, on) {
     var building = keyBuilding(here(actorId));
@@ -40627,45 +40607,8 @@ module.exports = {
     }
     plog(nameOf(building), on ? 'locked' : 'unlocked', 'by',
          personName(actorId), '(profile ' + profileId + '), held by', held.name);
-    toProfile(profileId, lockLine(building, on, true));
     doorLine(actorId, profileId);
-    /*
-      #615 and #2256: after locking, say so plainly, for you and everyone, so
-      nobody wonders whether it is locked only for them. It is not: the lock
-      is the building's, the same for everybody.
-
-      To the people standing near enough to see the door (LOCK_HEARD), not to
-      the whole server: before #2256 every lock in Skyrim was announced to
-      every player online.
-    */
-    var said = lockLine(building, on, false);
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var oi = 0; oi < online.length; oi++) {
-      var oid = online[oi];
-      if (oid === actorId) { continue; }
-      var far = distanceTo(actorId, oid);
-      if (far < 0 || far > LOCK_HEARD) { continue; }
-      var opid = 0;
-      try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e) { opid = 0; }
-      if (!opid || opid === profileId) { continue; }
-      toProfile(opid, said);
-    }
     return true;
-  }
-
-  /* About thirty metres at seventy units to the metre: the street in front of the door. */
-  var LOCK_HEARD = 2000;
-
-  /** What a lock or an unlock says, to whoever turned it (mine) or to the people near it (#2256). */
-  function lockLine(building, on, mine) {
-    var name = nameOf(building);
-    if (on) {
-      return (mine ? 'You lock ' + name + '. ' : '') + name + ' is locked for everyone now. ' +
-             'Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; ' +
-             'anybody else has to pick the lock.';
-    }
-    return (mine ? 'You unlock ' + name + '. ' : '') + name + ' is open to everyone now.';
   }
 
   /*
@@ -49167,9 +49110,6 @@ module.exports = {
     held.touched = Date.now();
     save();
     plog(held.name, on ? 'locked' : 'unlocked', held.label, '(' + desc + ')');
-    toProfile(profileId, on
-      ? 'You lock your storage, for everyone. Anybody else has to pick the lock.'
-      : 'You unlock your storage. Anybody can open it until you lock it again.');
     return true;
   }
 
@@ -49248,7 +49188,6 @@ module.exports = {
     if (!turnLock(desc, on)) { toProfile(profileId, 'The lock did not turn, so nothing changed. Ask staff to check it.'); return true; }
     g.__thornswoodOffice.lockTurned(desc);
     plog(personName(actorId), on ? 'locked' : 'unlocked', 'the coffer of', coffer.name, '(' + desc + ')');
-    toProfile(profileId, on ? 'You lock the coffer.' : 'You unlock the coffer. Anybody can open it until it is locked again.');
     return true;
   }
 
@@ -57339,8 +57278,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       }
       geirmundExitDoor = door;
     }
-    var wasOpen = false;
-    try { wasOpen = mp.get(geirmundExitDoor, 'isOpen') === true; } catch (e) { wasOpen = false; }
     mp.set(geirmundExitDoor, 'isOpen', true);
     var down = geirmundLeverDown;
     geirmundLeverDown = !down;
@@ -57354,7 +57291,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         plog('Geirmund lever animation failed:', error);
       });
     }
-    if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
   }
 
   /*
@@ -57457,7 +57393,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (harmugstahlOpen.every(Boolean)) {
       mp.set(h.gate, 'isDisabled', true);
       h.gatePoles.forEach(id => play(id, 'open'));
-      say(actorId, 'The four poles stand open, and the gate beyond them sinks into the floor.');
     }
   }
 
@@ -78486,7 +78421,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll' || channel === 'needs') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -80722,13 +80657,9 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var where = String(parts[1] || '').toLowerCase();
       var beds = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBeds;
       if (where === 'up' || where === 'stop') {
-        var was = String(needs.settle(actorId).resting || '');
-        var off = (beds && beds.off) ? beds.off(actorId) : '';
+        needs.settle(actorId);
+        if (beds && beds.off) { beds.off(actorId); }
         needs.resting(actorId, '');
-        // Said only when there was a rest to get up from, and not off a
-        // seat: the plugin sends this at every piece of furniture it gets
-        // off, and people sit at every table (#1603).
-        if (was && off !== 'seat') { toProfile(profileId, 'You get up.'); }
         return true;
       }
       /*
@@ -82576,8 +82507,6 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(actorId, 'You take the cuffs off.');
-    tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
     clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
   }
@@ -88801,7 +88730,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       fineMinutes: 30,
       burnt: { food: 8, stamina: -10, minutes: 10 },
       lines: {
-        burnt: 'It caught on the heat. What comes off it is a Burnt Meal.',
         fine: 'It comes out well. This one is fine work.',
         ateBurnt: 'It is burnt. It fills a corner and sits heavy.'
       }
@@ -90552,18 +90480,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     if (group === 'tea') {
       // A drink, and the steep (#1382). See NEEDS.tea.
-      var teaLine = ate(actorId, 'drink');
+      ate(actorId, 'drink');
       steeped(actorId);
-      return teaLine;
+      return '';
     }
     if (baseId && baseId === spoiledFood()) {
       // Spoiled food (#3163): no hunger at all, and the stomach turns. The
       // sickness is the disease block's, EXPOSED.food.spoiled.
       var ateSpoiled = meal(actorId, { food: 0, sick: 'spoiled' });
-      if (ateSpoiled.taken && !ateSpoiled.full) {
-        return NEEDS.spoiledLine + (ateSpoiled.line ? ' ' + ateSpoiled.line : '');
-      }
-      return ateSpoiled.line;
+      return ateSpoiled.taken && !ateSpoiled.full ? NEEDS.spoiledLine : ateSpoiled.line;
     }
     if (baseId === burntMeal()) {
       // A burnt meal (#2906): 8 hunger and the slow stamina, only for one
@@ -90571,7 +90496,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var ateBurnt = meal(actorId, { food: NEEDS.cookQuality.burnt.food });
       if (ateBurnt.taken && !ateBurnt.full) {
         burntDown(actorId);
-        return NEEDS.cookQuality.lines.ateBurnt + (ateBurnt.line ? ' ' + ateBurnt.line : '');
+        return NEEDS.cookQuality.lines.ateBurnt;
       }
       return ateBurnt.line;
     }
@@ -90598,8 +90523,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var lasts = isFine(baseId) ? NEEDS.cookQuality.fineMinutes : NEEDS.mealHelp.minutes;
         var feast = group === 'feast';
         if (feast) { lasts = lasts * NEEDS.mealHelp.feast.time; }
-        var helpLine = help ? mealHelped(actorId, help, lasts, feast) : '';
-        if (helpLine) { return helpLine + (ate1.line ? ' ' + ate1.line : ''); }
+        return help ? mealHelped(actorId, help, lasts, feast) : '';
       }
       return ate1.line;
     }
@@ -90633,8 +90557,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
                  'Three in. You are hungry and your legs know it.',
                  'Four. You will feel this tomorrow.'];
     var said = words[Math.min(had, words.length - 1)];
-    var crossedLine = crossed(actorId, was, n);
-    return said + (crossedLine ? ' ' + crossedLine : '');
+    crossed(actorId, was, n);
+    return said;
   }
 
   /*
@@ -92087,13 +92011,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var first = atFire.lines.join(' ');
     var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
-    var line = ate(actorId, 'drink', row.thirst);
+    ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
       var H = g.__thornswoodHurt;
       if (H && H.exposed) { H.exposed(actorId, 'fouled', row.fouled); }
     }
     var said = row.fouled ? 'The water tastes of where it came from.' : 'Clean water.';
-    return [first, said, line].filter(function (x) { return !!x; }).join(' ');
+    return first ? first + ' ' + said : said;
   }
 
   // ------------------------------------------------------------ the verbs --
@@ -92112,7 +92036,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return meal(actorId, { food: amount }).line;
     }
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
+    return '';
   }
 
   /*
@@ -92146,7 +92071,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
-    return { taken: true, line: crossed(actorId, was, n) };
+    crossed(actorId, was, n);
+    return { taken: true, line: '' };
   }
 
   /*
@@ -92305,11 +92231,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     master's 0.6 rather than 1.5. Work in something they hold no rank in is
     novice work.
 
-    Answers a line when the cost crossed a band, because getting tired enough
-    to matter is worth being told about and every swing before that is not.
+    crossed() says it when the cost crossed a band, because getting tired
+    enough to matter is worth being told about and every swing before that is
+    not.
   */
   function worked(actorId, key) {
-    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -92329,7 +92256,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
   }
 
   /** The server saw them playing. See bardNear and bardSeen. */
@@ -92521,8 +92448,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     write(actorId, n);
   }
 
+  /*
+    A band crossed: the character pays for it, and the chat says so to
+    somebody who hid the needs bars (#10760, Patrick 28 Dec 2026). The bars
+    show the same thing, so a chat that says it too repeats them. Whether they
+    are hidden is a setting in that person's own game (NeedsBars), so the line
+    goes out marked 'needs' and thornswood-chat.js keeps it only there.
+  */
   function crossed(actorId, was, n) {
-    var say = [];
+    var lines = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     /*
       THE TEMPERATURE BAND IS IN HERE TOO, and it is the one that moves most.
@@ -92546,10 +92480,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // Only say it when it got worse, or when it came all the way back to
       // fine. Every step of recovery is a sentence nobody asked for.
       if (order.indexOf(now[k]) > order.indexOf(was[k]) || now[k] === 'fine') {
-        say.push(words[k][now[k]]);
+        lines.push(words[k][now[k]]);
       }
     }
-    return say.join(' ');
+    if (!lines.length || !g.__thornswoodToProfile) { return; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return; }
+    if (pid) { g.__thornswoodToProfile(pid, lines.join(' '), 'needs'); }
   }
 
   // --------------------------------------------------------------- the tick
@@ -92672,11 +92609,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           write(who, n);
           pushEffects(who);
         }
-        var line = crossed(who, was, n);
-        if (line) {
-          try { notify(who, line); } catch (e) { }
-          try { say(who, line); } catch (e) { }
-        }
+        crossed(who, was, n);
       } catch (e) {
         // One person's tick going wrong stops theirs and not everybody's,
         // and is said (#5999). A refused write has said itself in write().
@@ -95176,7 +95109,7 @@ module.exports = {
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
         if (rec.down && !rec.down.held && now >= rec.down.until) {
-          if (rec.down.ko) { tell(who, standUp(who, 'came to', DOWN.ko.health)); } else { wake(who); }
+          if (rec.down.ko) { standUp(who, 'came to', DOWN.ko.health); } else { wake(who); }
           continue;
         }
         var was = rec.show.join('|');
@@ -95412,7 +95345,7 @@ module.exports = {
     if (!s || s.self || !personal(targetId)) { return; }
     tell(targetId, healed(targetId, s.rank));
     // Any healing spell from somebody else stands them back up (#4607).
-    tell(targetId, standUp(targetId, 'a healing spell'));
+    standUp(targetId, 'a healing spell');
   }
 
   // ----------------------------------------------- the blow that opens one --
@@ -95630,9 +95563,8 @@ module.exports = {
     baseId = Number(baseId) || 0;
     var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
     var heals = brew ? brew.heal : healsHealth(baseId);
-    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
-    var cured = cureSwallowed(actorId, baseId);
-    return [up, cured].filter(function (s) { return !!s; }).join(' ');
+    if (heals) { standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion'); }
+    return cureSwallowed(actorId, baseId);
   }
 
   function cureSwallowed(actorId, baseId) {
@@ -95996,16 +95928,17 @@ module.exports = {
   }
 
   /* Stood up by a healing spell or a potion, or come to after a brawl, at
-     that share of their most (DOWN.stable when none is given). Answers the
-     line to tell them, or ''. */
+     that share of their most (DOWN.stable when none is given). Answers
+     whether they stand. Nobody is told: they are up, and their health bar
+     says how hurt they are (#10733). */
   function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId, share)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return false; }
     rec.down = null;
-    if (!write(actorId, rec)) { return ''; }
+    if (!write(actorId, rec)) { return false; }
     redraw(actorId);
     rise(actorId, how);
-    return 'You are back on your feet, still hurt.';
+    return true;
   }
 
   /*
@@ -107315,9 +107248,9 @@ module.exports = {
 
     if (verb === 'up') {
       var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
-      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
-      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
+      var stood = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
+      if (!stood) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : ''));
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
       st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
@@ -116772,8 +116705,7 @@ function questItemBlocked(baseId) {
           // The dead are refused above (permitted) and stay dead.
           var hurt = g.__thornswoodHurt;
           if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
-            var stood = hurt.standUp(actor, 'god mode');
-            if (stood) { tell(pid, stood); }
+            hurt.standUp(actor, 'god mode');
           }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
@@ -116799,7 +116731,7 @@ function questItemBlocked(baseId) {
         }
         stuck.teleported(pid,actor);
         report(word,pid,actor,'Forward in the same cell.',{from:here.pos,to:pos});
-        tell(pid,'Moved a short distance forward.'); return true;
+        return true;
       }
       if (key === 'cleareffects') {
         var needs = g.__thornswoodNeeds;

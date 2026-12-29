@@ -493,6 +493,11 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **The chat does not say what somebody can see happen.** A door, a cell or
+  a chest that is locked or unlocked shows it, so no line says it. A line
+  that says why something was refused stays. Patrick: "you can see with your
+  eyes that it is locked or unlocked". 28 Dec 2026,
+  [#10722](https://github.com/ThornswoodRP/Thornswood/issues/10722).
 - **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
   engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
   and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),

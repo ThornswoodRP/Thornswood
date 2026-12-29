@@ -103,6 +103,7 @@ function world(opts) {
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       const p = props[id] || {};
+      if (key === 'profileId') { return id; }
       if (key === 'worldOrCellDesc') { return p.worldOrCellDesc || 'a5a5:Skyrim.esm'; }
       if (key === 'pos') { return [1000, 1000, 0]; }
       return p[key] === undefined ? undefined : JSON.parse(JSON.stringify(p[key]));
@@ -113,7 +114,8 @@ function world(opts) {
     }
   });
   const FakeDate = { now: function () { return clock.now; } };
-  const g = {};
+  // A needs line goes out to a profile, for whoever hid the bars (#10760).
+  const g = { __thornswoodToProfile: function (pid, line) { said.push([pid, line]); } };
 
   if (opts.chargen !== false) {
     const chargenOf = new Function('mp', 'CHARGEN_PROPERTY', CHARGEN_OF + '\nreturn chargenOf;')(
