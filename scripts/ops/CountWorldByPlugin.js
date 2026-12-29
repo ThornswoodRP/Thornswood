@@ -7,26 +7,15 @@
 
       node scripts/ops/CountWorldByPlugin.js <changeForms folder> <collection.json>
 
-  The engine drops what a kept form holds from a forgotten plugin (an item, a
-  spell, a head part, an effect, an owner: StableIds.Decode in the fork), but a
-  form whose own record is one of theirs is a different thing: its formDesc or
-  baseDesc, the cell or world it stands in, its spawn point or its template
-  chain names the plugin, and the engine turns those into ids when it loads the
-  world. So this counts, by plugin:
+  Survey before any item exchanges, assuming all listed plugins leave
+  and enter forgetPlugins. Test-WorldByPlugin.js checks the actual orders,
+  start point and private registers. This report cannot decide startup.
 
-    FORM     a form whose own record (formDesc) is the plugin's
-    BASE     a form made by the server (ff...) whose base is the plugin's
-    PLACED   a form standing in a cell or world of the plugin's, characters
-             apart
-    PERSON   a character (profileId 0 or more) standing in, or respawning to,
-             a cell or world of the plugin's
-    HELD     a form of the plugin's (FORM) that holds something in its
-             inventory: what and how much, and the owner the save names
-    CARRIED  items of the plugin's inside a form that stays, which the engine
-             drops with a note: what and how much
-
-  An item worn is in both the inventory and the equipment of a form, and is
-  counted once.
+  Follow StableIds::DecodePlace. Count a whole form once under the first
+  reason to skip it: FORM (its own record), BASE (its base or first missing
+  template), then PLACED (a nonplayer's cell). HELD lists everything in
+  such forms. For the rest, PERSON counts characters who move or need a new
+  respawn, and CARRIED counts the item bases they or other kept forms lose.
 
   Reads the folder and the record only, and writes nothing. It prints form
   descriptors, counts and profile ids, never a character's name. Exit 0 when
@@ -48,19 +37,26 @@ function entriesOf(inv) {
   return inv && Array.isArray(inv.entries) ? inv.entries : [];
 }
 
-// What a form holds. The worn items (equipmentDump) are also in its inventory,
-// so an item worn is counted once: an equipment entry adds only what the
-// inventory does not already hold of that base.
-function heldOf(doc) {
-  const inv = entriesOf(doc.inv);
-  const have = new Map();
-  for (const e of inv) have.set(String(e.baseId), (have.get(String(e.baseId)) || 0) + (Number(e.count) || 0));
-  const out = [...inv];
-  for (const e of entriesOf(doc.equipmentDump && doc.equipmentDump.inv)) {
-    const left = (Number(e.count) || 0) - (have.get(String(e.baseId)) || 0);
-    if (left > 0) { out.push({ baseId: e.baseId, count: left }); have.set(String(e.baseId), (have.get(String(e.baseId)) || 0) + left); }
+// A worn stack can appear in both stores. Sum each store separately
+// before taking the larger count for a base, including repeated stacks.
+function quantities(inv) {
+  const totals = new Map();
+  for (const e of entriesOf(inv)) {
+    totals.set(e.baseId, (totals.get(e.baseId) || 0) + (Number(e.count) || 0));
   }
-  return out;
+  return totals;
+}
+
+function heldOf(doc) {
+  const have = quantities(doc.inv);
+  for (const [base, worn] of quantities(doc.equipmentDump && doc.equipmentDump.inv)) {
+    have.set(base, Math.max(worn, have.get(base) || 0));
+  }
+  return Array.from(have, ([base, count]) => ({ base, count }));
+}
+
+function contents(entries) {
+  return { kinds: entries.length, items: entries.reduce((sum, e) => sum + e.count, 0), entries };
 }
 
 // forms: [{ name, doc }]; dropped: plugin names. Pure, for the harness.
@@ -70,60 +66,60 @@ function count(forms, dropped) {
     const p = pluginOf(desc);
     return p && going.has(p.toLowerCase()) ? going.get(p.toLowerCase()) : null;
   };
-  const out = { forms: 0, deleted: 0, byPlugin: new Map(), people: [], held: [], carried: [] };
+  const out = { forms: 0, deleted: 0, skipped: 0, resets: 0, byPlugin: new Map(), people: [], held: [], carried: [] };
   const tally = (plugin, kind) => {
     if (!out.byPlugin.has(plugin)) out.byPlugin.set(plugin, { FORM: 0, BASE: 0, PLACED: 0, PERSON: 0, HELD: 0, CARRIED: 0 });
     out.byPlugin.get(plugin)[kind]++;
   };
 
   for (const { doc } of forms) {
-    if (!doc || typeof doc !== 'object') continue;
+    if (!doc || typeof doc.formDesc !== 'string' || !doc.formDesc) throw new Error('Invalid form');
     out.forms++;
     if (doc.isDeleted) { out.deleted++; continue; }
-    const desc = String(doc.formDesc || '');
+    const desc = doc.formDesc;
     const person = typeof doc.profileId === 'number' && doc.profileId >= 0;
     const own = goingOf(desc);
-    const ff = desc !== '' && !DESC.test(desc);
-    if (own) tally(own, 'FORM');
-    const base = goingOf(doc.baseDesc);
-    if (base && !own && (ff || !desc)) tally(base, 'BASE');
+    const base = goingOf(doc.baseDesc) ||
+      (Array.isArray(doc.templateChain) && doc.templateChain.map(goingOf).find(Boolean));
     const cell = goingOf(doc.worldOrCellDesc);
     const spawn = goingOf(doc.spawnPoint_cellOrWorldDesc);
-    const chain = (Array.isArray(doc.templateChain) ? doc.templateChain : []).map(goingOf).filter(Boolean);
-    if (person) {
-      if (cell || spawn) {
-        tally(cell || spawn, 'PERSON');
-        out.people.push({ profileId: doc.profileId, form: desc, standsIn: cell ? doc.worldOrCellDesc : null, respawnsIn: spawn ? doc.spawnPoint_cellOrWorldDesc : null });
-      }
-    } else if (cell && !own) {
-      tally(cell, 'PLACED');
-    }
-    for (const p of chain) tally(p, 'BASE');
-
+    const skipped = own || base || (!person && cell);
     const all = heldOf(doc);
-    if (own && all.length) {
-      tally(own, 'HELD');
-      out.held.push({
-        form: desc,
-        base: doc.baseDesc || null,
-        cell: doc.worldOrCellDesc || null,
-        owner: doc.owner !== undefined ? doc.owner : null,
-        fields: doc.dynamicFields && typeof doc.dynamicFields === 'object' ? Object.keys(doc.dynamicFields) : [],
-        kinds: all.length,
-        items: all.reduce((n, e) => n + (Number(e.count) || 0), 0),
-        entries: all.map(e => ({ base: e.baseId, count: Number(e.count) || 0 })),
-      });
-    } else if (!own) {
-      let n = 0, plugin = null;
-      const entries = [];
-      for (const e of all) {
-        const p = goingOf(e.baseId);
-        if (!p) continue;
-        n += Number(e.count) || 0; plugin = p;
-        entries.push({ base: e.baseId, count: Number(e.count) || 0 });
-        tally(p, 'CARRIED');
+    if (skipped) {
+      out.skipped++;
+      tally(skipped, own ? 'FORM' : base ? 'BASE' : 'PLACED');
+      if (all.length) {
+        tally(skipped, 'HELD');
+        out.held.push({
+          form: desc,
+          base: doc.baseDesc || null,
+          cell: doc.worldOrCellDesc || null,
+          owner: doc.owner !== undefined ? doc.owner : null,
+          fields: doc.dynamicFields && typeof doc.dynamicFields === 'object' ? Object.keys(doc.dynamicFields) : [],
+          ...contents(all),
+        });
       }
-      if (entries.length) out.carried.push({ form: desc, profileId: person ? doc.profileId : null, kinds: entries.length, items: n, plugin, entries });
+      continue;
+    }
+
+    if (person && (cell || spawn)) {
+      tally(cell || spawn, 'PERSON');
+      out.people.push({ profileId: doc.profileId, form: desc, standsIn: cell ? doc.worldOrCellDesc : null,
+        respawnsIn: spawn ? doc.spawnPoint_cellOrWorldDesc : null });
+    } else if (!person && spawn) {
+      out.resets++;
+    }
+
+    const carried = new Map();
+    for (const entry of all) {
+      const plugin = goingOf(entry.base);
+      if (!plugin) continue;
+      if (!carried.has(plugin)) carried.set(plugin, []);
+      carried.get(plugin).push(entry);
+      tally(plugin, 'CARRIED');
+    }
+    for (const [plugin, entries] of carried) {
+      out.carried.push({ form: desc, profileId: person ? doc.profileId : null, plugin, ...contents(entries) });
     }
   }
   return out;
@@ -145,8 +141,9 @@ function readForms(dir) {
 }
 
 function print(r, dropped, say) {
-  say('WORLD ' + r.forms + ' forms read, ' + r.deleted + ' marked deleted (the engine skips those)');
+  say('WORLD ' + r.forms + ' forms read, ' + r.deleted + ' marked deleted (excluded here)');
   say('DROPPED ' + dropped.length + ' plugins the collection record takes out');
+  say('Before item exchanges, assuming the server forgets every listed plugin');
   const rows = [...r.byPlugin.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   for (const [p, t] of rows) {
     say('PLUGIN ' + p + ': FORM ' + t.FORM + ', BASE ' + t.BASE + ', PLACED ' + t.PLACED + ', PERSON ' + t.PERSON + ', HELD ' + t.HELD + ', CARRIED ' + t.CARRIED);
@@ -162,19 +159,26 @@ function print(r, dropped, say) {
   for (const x of r.carried) {
     say('CARRIED ' + x.form + (x.profileId !== null ? ' (profile ' + x.profileId + ')' : '') + ': ' + x.kinds + ' kinds, ' + x.items + ' items from ' + x.plugin + ': ' + x.entries.map(e => e.count + ' x ' + e.base).join(', '));
   }
-  const stops = rows.reduce((n, [, t]) => n + t.FORM + t.BASE + t.PLACED + t.PERSON, 0);
-  say(stops ? 'FORMS THE ENGINE WOULD REFUSE AT START: ' + stops : 'FORMS THE ENGINE WOULD REFUSE AT START: 0');
+  say('SKIPPED WHOLE: ' + r.skipped + ' forms, ' + r.held.length + ' holding items');
+  say('PEOPLE: ' + r.people.length + ' affected, ' + r.people.filter(x => x.standsIn).length +
+      ' moved, ' + r.people.filter(x => x.respawnsIn).length + ' needing a server start point');
+  say('NONPLAYER RESPAWNS RESET IN PLACE: ' + r.resets);
 }
 
 if (require.main === module) {
   try {
     const [dir, record] = process.argv.slice(2);
-    if (!dir || !record) throw new Error('usage: CountWorldByPlugin.js <changeForms folder> <collection.json>');
+    if (!dir || !record) throw new Error('Missing inputs');
     const rec = readJson(record);
-    const dropped = (Array.isArray(rec.dropped) ? rec.dropped : []).map(d => String(d.name)).filter(Boolean);
+    if (!Array.isArray(rec?.dropped)) throw new Error('Missing plugin list');
+    const dropped = rec.dropped.map(d => d?.name);
+    if (!dropped.every(name => typeof name === 'string' && /^[^/\\:\r\n]+\.(esm|esp|esl)$/i.test(name))) {
+      throw new Error('Invalid plugin list');
+    }
     print(count(readForms(dir), dropped), dropped, s => console.log(s));
-  } catch (err) {
-    console.log('STOP ' + err.message);
+  } catch {
+    // A JSON error can quote private save contents. Never print it.
+    console.log('STOP check the changeForms folder and the collection record with its dropped list');
     process.exitCode = 1;
   }
 }

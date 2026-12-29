@@ -62,6 +62,13 @@ weather until the next report, under any order.
 - `scripts\deploy\Deploy-Gamemode.ps1 -KeepWorldMove`: without it, a deploy
   that would insert one stops and lists what moves. `-NewOrder`, for a wiped
   world, is unchanged.
+- `Count-WorldByPlugin -Server dev` or `-Server main` surveys the saved
+  world before item exchanges, assuming every plugin on the removal list
+  will be forgotten. It counts each skipped form once, with all its contents.
+  A character may both move and need a new respawn, so those columns overlap.
+  The server needs a start point when a character's respawn goes away. A
+  nonplayer whose respawn alone goes away respawns where it stands. The
+  survey excludes deleted records. Keep its detailed output private.
 - `scripts\deploy\Test-WorldByPlugin.js`: the world check. It reads the
   world as `World.ps1` exports it, and the private registers, under the
   order before and after. Each descriptor of a plugin that moves is counted
