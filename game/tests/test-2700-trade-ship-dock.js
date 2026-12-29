@@ -224,6 +224,10 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
+      // What social.ts knows (#7476): only yourself, unless the rig makes two friends.
+      __thornswoodSocial: {
+        nameSeenBy: function (viewer, other) { return viewer === other || (opt.friends || []).indexOf(other) >= 0 ? store[other].appearance.name : 'Stranger'; }
+      },
       mp: standInEngine({
         // The engine's pack entry converter (#6245): this fake keeps no load order.
         ...PACK_IDS,
@@ -277,6 +281,12 @@ try {
   const w = start(d1, { calls: calls2 });
   yes('W1 E on a port\'s crate opens the dock, never the container', w.press(ACT.a, CRATE.solitude) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'dock' && w.view(ACT.a).port.key === 'solitude');
+  yes('W1b who a load can be for is named as the charterer knows them: Stranger, until they are friends (#7476)',
+      JSON.stringify(w.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Stranger","Stranger"]');
+  const wFriend = start(server('friends', text), { friends: [ACT.b] });
+  wFriend.press(ACT.a, CRATE.solitude);
+  yes('W1c and a friend by their name, the staff member still Stranger',
+      JSON.stringify(wFriend.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Onund","Stranger"]');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
   w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
@@ -285,6 +295,7 @@ try {
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
   yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
       line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
+  yes('W4b and the loader reads the line as for Stranger, not her name (#7476)', w.view(ACT.a).holds[0].lines[0].forName === 'Stranger');
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
   w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);
@@ -297,7 +308,7 @@ try {
   w.say(ACT.b, '/ship sail ship-1 windhelm');
   yes('W7 without the Trading Company\'s charter nobody sails, and is told why', /Only those the Trading Company charters/.test(w.view(ACT.b).note) && !w.disk().cargo.holds['ship-1'].sailing);
   yes('W8 and sees what is aboard, who it is for only where it concerns them, and no pack to load', w.view(ACT.b).holds[0].lines.length === 2 &&
-      w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
+      w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[0].byName === 'Stranger' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
       w.view(ACT.b).pack.length === 0 && JSON.stringify(w.pack(ACT.b)) === bBefore);
 
   for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 1 ' + ACT.a.toString(16)); }
