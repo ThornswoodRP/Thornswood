@@ -874,24 +874,27 @@
     var stale = (had.offices && typeof had.offices === 'object') ? had.offices : {};
     for (var fo in fresh) if (Object.prototype.hasOwnProperty.call(fresh, fo) && !failed[Number(fo)]) offices[fo] = fresh[fo];
     for (var so in stale) if (Object.prototype.hasOwnProperty.call(stale, so) && failed[Number(so)]) offices[so] = stale[so];
-    // The faction Leader roles (#3317) are a map by role: a profile that could
-    // not be checked keeps the Leader roles it had in the file, and no other.
-    var leaders = {};
-    var freshLead = (doc.factionLeaderProfiles && typeof doc.factionLeaderProfiles === 'object') ? doc.factionLeaderProfiles : {};
-    var staleLead = (had.factionLeaderProfiles && typeof had.factionLeaderProfiles === 'object') ? had.factionLeaderProfiles : {};
-    function lead(from, keep) {
-      for (var role in from) {
-        if (!Object.prototype.hasOwnProperty.call(from, role) || !Array.isArray(from[role])) continue;
-        for (var lp = 0; lp < from[role].length; lp++) {
-          var pid = Number(from[role][lp]);
-          if (!pid || !!failed[pid] !== keep) continue;
-          if (!leaders[role]) leaders[role] = [];
-          if (leaders[role].indexOf(pid) === -1) leaders[role].push(pid);
+    // The faction Leader roles (#3317) and the factions themselves (#8110,
+    // #11002) are maps by name: a profile that could not be checked keeps
+    // the names it had in the file, and no other.
+    function byName(key) {
+      var out = {};
+      function take(from, keep) {
+        if (!from || typeof from !== 'object' || Array.isArray(from)) return;
+        for (var role in from) {
+          if (!Object.prototype.hasOwnProperty.call(from, role) || !Array.isArray(from[role])) continue;
+          for (var lp = 0; lp < from[role].length; lp++) {
+            var pid = Number(from[role][lp]);
+            if (!pid || !!failed[pid] !== keep) continue;
+            if (!out[role]) out[role] = [];
+            if (out[role].indexOf(pid) === -1) out[role].push(pid);
+          }
         }
       }
+      take(doc[key], false);
+      take(had[key], true);
+      return out;
     }
-    lead(freshLead, false);
-    lead(staleLead, true);
     return {
       profiles: merged(doc.profiles, had.profiles),
       devProfiles: merged(doc.devProfiles, had.devProfiles),
@@ -899,7 +902,8 @@
       offices: offices,
       staffRoleProfiles: merged(doc.staffRoleProfiles, had.staffRoleProfiles),
       businessOwnerProfiles: merged(doc.businessOwnerProfiles, had.businessOwnerProfiles),
-      factionLeaderProfiles: leaders,
+      factionLeaderProfiles: byName('factionLeaderProfiles'),
+      factionProfiles: byName('factionProfiles'),
       devRoleProfiles: merged(doc.devRoleProfiles, had.devRoleProfiles),
       companyProfiles: merged(doc.companyProfiles, had.companyProfiles),
       priorityProfiles: merged(doc.priorityProfiles, had.priorityProfiles),
@@ -1055,6 +1059,7 @@
             doc.staffRoleProfiles = kept.staffRoleProfiles;
             doc.businessOwnerProfiles = kept.businessOwnerProfiles;
             doc.factionLeaderProfiles = kept.factionLeaderProfiles;
+            doc.factionProfiles = kept.factionProfiles;
             doc.devRoleProfiles = kept.devRoleProfiles;
             doc.companyProfiles = kept.companyProfiles;
             doc.priorityProfiles = kept.priorityProfiles;
@@ -1103,6 +1108,11 @@
               // account that holds it: that faction's book is theirs (#3317).
               factionLeaderProfiles: (doc.factionLeaderProfiles && typeof doc.factionLeaderProfiles === 'object' &&
                                       !Array.isArray(doc.factionLeaderProfiles)) ? doc.factionLeaderProfiles : {},
+              // Every faction's members by its member, Officer or Leader role
+              // (#8110), which load() reads. Without this line the first
+              // answer from the site left nobody in any faction (#11002).
+              factionProfiles: (doc.factionProfiles && typeof doc.factionProfiles === 'object' &&
+                                !Array.isArray(doc.factionProfiles)) ? doc.factionProfiles : {},
               devRoleProfiles: Array.isArray(doc.devRoleProfiles) ? doc.devRoleProfiles : [],
               // The Free Skyrim Trading Company's role (#1393), for a
               // company sale. Without this line the door read a list it
