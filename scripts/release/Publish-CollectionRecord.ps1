@@ -133,7 +133,7 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a file of the run's own and is not shown, except its STOP line.
+# goes to a private file. Forward a revision refusal or a layout diagnosis.
 # Returns its exit code.
 $script:Step = 0
 function Invoke-RecordStep([string]$Name, $Params) {
@@ -147,7 +147,8 @@ function Invoke-RecordStep([string]$Name, $Params) {
         try { & $scriptPath @p; exit $LASTEXITCODE }
         catch {
             # Preserve the original error in the private log. The parent reads
-            # only the source line and the type, never the path or message.
+            # only the line, type and error number, never the path or message.
+            if ([IO.Path]::GetFileName($scriptPath) -ne 'Install-NexusRevision.ps1') { throw }
             $cause = $_.Exception.GetBaseException()
             $line = if ($_.InvocationInfo.ScriptName -eq $scriptPath) { $_.InvocationInfo.ScriptLineNumber }
                     elseif ($_.ScriptStackTrace -match ([regex]::Escape($scriptPath) + ': line (\d+)')) { [int]$Matches[1] }
@@ -174,14 +175,14 @@ function Invoke-RecordStep([string]$Name, $Params) {
         if ($proc.ExitCode -ne 0) {
             # These are Head captions from the installer. Die also prints the
             # paths and messages it was given, so do not forward its STOP text.
-            $phase = 'Starting the layout'
+            $phase = 'Reading the collection'
             $known = @('The archives', 'Installing, as Vortex would', 'Deploying, as Vortex would',
                        'The scripts', 'The modlist', 'The scripts the modlist places')
             foreach ($l in ($so.Result -split "`r?`n")) {
                 if ($known -ccontains $l) { $phase = $l }
             }
             $detail = ''
-            if ($se.Result -cmatch '(?m)^LayoutException ([0-9]+) ([A-Za-z0-9]+Exception) (0x[A-F0-9]{8})\r?$') {
+            if ($se.Result -cmatch '(?m)^LayoutException ([0-9]{1,8}) ([A-Za-z0-9]{0,80}Exception) (0x[A-F0-9]{8})\r?$') {
                 if ($Matches[1] -ne '0') { $detail += ', line ' + $Matches[1] }
                 $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')'
             }

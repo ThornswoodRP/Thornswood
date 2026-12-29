@@ -666,7 +666,10 @@ $serve['900099'] = @{ path = $arc.hidden; name = 'Hidden.7z' }
 Control @{ serve = $serve }
 $colHidden = P $T 'col-hidden'
 $hiddenRec = P $T 'record-hidden'
-Write-Col $colHidden (Collection @($alphaE, (Entry 'hidden' 'Hidden' @{})) @())
+$hiddenCollection = Collection @($alphaE, (Entry 'hidden' 'Hidden' @{})) @()
+$hiddenCollection.plugins = @(@{ name = 'Alpha.esp'; enabled = $true })
+$hiddenCollection.pluginRules.plugins = @()
+Write-Col $colHidden $hiddenCollection
 $r = Run @('-CollectionArchive', $colHidden, '-Revision', '5', '-Cache', (P $T 'cache-hidden'), '-Record', $hiddenRec)
 $expectedHidden = (ShaText 'hidden sample') + "`t13`t900099`tData\textures\" + $member
 YesR 'the layout records the size, sha256 and source of a hidden archive member' ($r.Code -eq 0 -and [IO.File]::ReadAllLines((P $hiddenRec 'files.txt')) -contains $expectedHidden) $r
