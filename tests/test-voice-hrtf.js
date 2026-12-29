@@ -171,41 +171,49 @@ function chromePage(input, moves) {
     // of the same rate is listened to until the ears differ, and it is kept
     // until the render is done, since the responses go with their last user.
     const live = new AudioContext({ sampleRate: ${RATE} });
-    const beside = live.createPanner();
-    beside.panningModel = 'HRTF';
-    beside.positionX.value = 1;
-    const steady = live.createConstantSource();
-    const ears = live.createScriptProcessor(256, 2, 1);
-    steady.connect(beside).connect(ears).connect(live.destination);
-    await new Promise((ok) => {
-      ears.onaudioprocess = (e) => {
-        const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
-        if (left.some((v, i) => v !== right[i])) { ears.onaudioprocess = null; ok(); }
-      };
-      steady.start();
-    });
-    const ctx = new OfflineAudioContext(2, ${input.length}, ${RATE});
-    const buf = ctx.createBuffer(1, ${input.length}, ${RATE});
-    buf.copyToChannel(input, 0);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    // The page's panner, as launcher\\voice-host.html and the overlay made it.
-    const p = ctx.createPanner();
-    p.panningModel = 'HRTF';
-    p.distanceModel = 'inverse';
-    p.refDistance = 1;
-    p.rolloffFactor = 0;
-    src.connect(p).connect(ctx.destination);
-    for (const m of moves) {
-      const time = Math.max(0, m.q - 0.5) * ${Q} / ${RATE};
-      p.positionX.setValueAtTime(m.x, time);
-      p.positionY.setValueAtTime(m.y, time);
-      p.positionZ.setValueAtTime(m.z, time);
+    let out;
+    try {
+      const beside = live.createPanner();
+      beside.panningModel = 'HRTF';
+      beside.positionX.value = 1;
+      const steady = live.createConstantSource();
+      const ears = live.createScriptProcessor(256, 2, 1);
+      steady.connect(beside).connect(ears).connect(live.destination);
+      await new Promise((ok) => {
+        ears.onaudioprocess = (e) => {
+          const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
+          if (left.some((v, i) => v !== right[i])) { ears.onaudioprocess = null; ok(); }
+        };
+        steady.start();
+      });
+      // The two panners share a database at this sample rate. Chrome can
+      // pass a block through unfiltered if its other user holds the lock
+      // (#11032). Pause the live panner but keep its loaded data alive.
+      await live.suspend();
+      const ctx = new OfflineAudioContext(2, ${input.length}, ${RATE});
+      const buf = ctx.createBuffer(1, ${input.length}, ${RATE});
+      buf.copyToChannel(input, 0);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      // The page's panner, as launcher\\voice-host.html and the overlay made it.
+      const p = ctx.createPanner();
+      p.panningModel = 'HRTF';
+      p.distanceModel = 'inverse';
+      p.refDistance = 1;
+      p.rolloffFactor = 0;
+      src.connect(p).connect(ctx.destination);
+      for (const m of moves) {
+        const time = Math.max(0, m.q - 0.5) * ${Q} / ${RATE};
+        p.positionX.setValueAtTime(m.x, time);
+        p.positionY.setValueAtTime(m.y, time);
+        p.positionZ.setValueAtTime(m.z, time);
+      }
+      src.start(0);
+      if (live.state !== 'suspended') throw new Error('The warm-up panner is still running beside the offline render');
+      out = await ctx.startRendering();
+    } finally {
+      await live.close();
     }
-    src.start(0);
-    if (live.state !== 'suspended') throw new Error('The warm-up panner is still running beside the offline render');
-    const out = await ctx.startRendering();
-    await live.close();
     const l = out.getChannelData(0), r = out.getChannelData(1);
     const both = new Float32Array(l.length * 2);
     for (let i = 0; i < l.length; i++) { both[2 * i] = l[i]; both[2 * i + 1] = r[i]; }
