@@ -22,8 +22,10 @@ most. A full set stops about this much:
 | Ebony | 53% |
 | Daedric | 59% |
 
-Armour from a spell and from the skill tree counts once. An enemy's armour is
-Skyrim's own.
+Armour from the skill tree counts once, and so does a spell's over any piece
+of armour. With no armour on,
+[an armour spell counts three times](magic.md#armour-spells). An enemy's armour
+is Skyrim's own.
 
 Each kind of weapon is good at one thing, in anybody's hands:
 
@@ -39,8 +41,10 @@ Each kind of weapon is good at one thing, in anybody's hands:
 An ordinary swing takes a little: 3 for fists or a dagger, 4 for a sword, 5
 for a war axe or a mace, 6 for a greatsword, 8 for a battleaxe or a
 warhammer. A swing you haven't the stamina for still lands, for half. A bow
-takes none, and power attacks, bashes and sprints cost what Skyrim says. A
-block takes a quarter of what it stops.
+takes none, and an arrow does as much of its damage as the bow was drawn:
+about a third let go at once, all of it from a full draw. Power attacks,
+bashes and sprints cost what Skyrim says. A block takes a quarter of what it
+stops.
 
 ## A perfect block
 
@@ -54,7 +58,8 @@ one.
 | What | Staggers |
 | --- | --- |
 | A bash that isn't blocked | Always |
-| A power attack that isn't blocked | One time in three |
+| A power attack that isn't blocked | One time in three. With Iron Fist, every power punch |
+| A hit from a fire, frost or shock spell | One time in five, if whoever cast it has Overload |
 | A bear's blow, a troll's heavy swing | Always |
 | A giant or a mammoth | Throws you down for about two seconds |
 

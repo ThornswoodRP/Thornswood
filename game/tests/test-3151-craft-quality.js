@@ -189,10 +189,10 @@ attempt('5 the craft', function () {
   const r1 = rig(novice, { roll: 0.1 });
   const o1 = r1.craft(iron, IRON_SWORD);
   yes('5 a novice\'s crude iron sword is named so, through craftOutput', o1.name === 'Iron Sword (Crude)' && o1.baseId === IRON_SWORD && o1.count === 1);
-  yes('5 and the smith is told', r1.said.length === 1 && /crude work/.test(r1.said[0]));
+  yes('5 and nothing is said, the name on the piece says it (#10733)', r1.said.length === 0);
   const r2 = rig(master, { roll: 0.1 });
   const o2 = r2.craft(iron, IRON_SWORD);
-  yes('5 the same roll for a master is masterwork', o2.name === 'Iron Sword (Masterwork)' && /masterwork/.test(r2.said[0]));
+  yes('5 the same roll for a master is masterwork', o2.name === 'Iron Sword (Masterwork)' && r2.said.length === 0);
   const r3 = rig(master, { roll: 0.9 });
   const o3 = r3.craft(iron, IRON_SWORD);
   yes('5 fine is the piece as the record has it: no name, and nothing said', o3.name === undefined && r3.said.length === 0);

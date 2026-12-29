@@ -22,8 +22,11 @@ that has no row here, or a row names a part that does not set it.
 | mp.onCraft | the-benches.ts (twice: the handler, and the craft count wrapper) | 12 files: test-1389-lists, test-1390-embassy, test-1398-fuel, test-1400-smith-tan, test-1676-rest-gate, and more. Left alone in this sweep: #1648 lands here |
 | mp.onThornswoodLogin | join-pass.ts | test-join-pass-game, stand-in-server |
 | mp.onSpellCast | skill-perks.ts | test-audit-handlers |
+| mp.onSpellHealed | magic-for-others.ts | test-10540-mage-ranks (drives it) |
 | mp.onEffectPlacedActor | summons.ts | test-9538-summons (drives it) |
 | mp.onEffectBanish | summons.ts | test-9538-summons (drives it) |
+| mp.onSpellHold | spell-holds.ts | test-10534-spell-holds (drives it) |
+| mp.onWardHit | spell-holds.ts | test-10534-spell-holds (drives it) |
 | mp.onUpdateEquipmentAttempt | college.ts | test-1387-college (drives it), test-audit-handlers |
 | mp.onEquipItemAttempt | cuffs.ts, strength-weapons.ts | test-audit-handlers |
 | mp.onReadBook | staff-spells.ts | test-spell-tomes, test-1127-unplaceable-tomes, test-1149-pick-spell-tome, test-enchanter-staff-spells, test-audit-handlers, test-join-pass-trust |
@@ -36,6 +39,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onLockOpened | property.ts | test-2680-holder-word (drives it: a pick reaches the holder's word), stand-in-server (pick) |
 | mp.onUpdateAppearanceAttempt | cuffs.ts | test-body-shape, test-unpublished-until-appearance, test-audit-handlers, test-join-pass-trust |
 | mp.onEatItem | injury-and-disease.ts | test-1383-injury (drives swallowed()), test-audit-handlers |
+| mp.onWeaponPoisoned | injury-and-disease.ts | test-scenario-needs (drives it), test-audit-handlers |
 
 Every handler has at least one test that runs it, not just a test that
 checks its source text.

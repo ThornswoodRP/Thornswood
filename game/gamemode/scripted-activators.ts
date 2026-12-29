@@ -374,9 +374,6 @@ function isGame(baseDesc) {
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
-  '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
-  '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
   '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
   'aed89:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' },
@@ -385,15 +382,14 @@ var RACKS_BY_HAND = {
 
 /*
   The owners a rack can have, and what each one's gate, ladder, waits and
-  yields are. The hunter's are the hanging game's (GAME_TUNING) and the fisher's
-  are the water's (FISH_TUNING), so a catch on a rack waits and pays what the
-  same rank of water does. The gatherer's spigot (#9760) is a rank above the
+  yields are. The hunter's are the hanging game's (GAME_TUNING). The fisher's
+  racks were WindhelmSSE.esp's landed catch, which left the collection with it
+  in revision 7 (#9569), so no rack is a fisher's. The gatherer's spigot (#9760) is a rank above the
   plants, so it takes the ranked waits of the hanging game rather than a
   plant's flat ten minutes.
 */
 var RACK_OWNERS = {
   hunter: { verb: 'loot', ladder: 'hunter', word: 'Hunter', tuning: function () { return GAME_TUNING; } },
-  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } },
   gatherer: { verb: 'harvest', ladder: 'gatherer', word: 'Gatherer', tuning: function () { return GAME_TUNING; } }
 };
 
@@ -660,7 +656,6 @@ var NOT_A_HARVEST = 'A coin purse is not a harvest. Nothing comes away.';
 
 var WORLD_PRODUCE_NOBODY = {
   'f39b:HearthFires.esm': 'The mead barrel is sealed. Nobody draws from it here.',
-  '4d078:OarsRest.esp': 'There is nothing in this clam to take.',
   'd790c:Skyrim.esm': NOT_A_HARVEST,
   'd8e7f:Skyrim.esm': NOT_A_HARVEST,
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
@@ -975,16 +970,11 @@ var CROP_RULES = {
   'bb952:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'bcf47:Skyrim.esm': { rank: 'novice', growMinutes: 20 },
   'be3e6:Skyrim.esm': { rank: 'novice', growMinutes: 25 },
-  '2493e:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20 },
-  '2493d:JKs Skyrim.esp': { rank: 'novice', growMinutes: 20,
-                            produce: '64b40:Skyrim.esm', name: 'Carrot' },
   '1503ff:JK\'s Whiterun\'s Outskirts.esp': { rank: 'novice', growMinutes: 20,
                             produce: '64b40:Skyrim.esm', name: 'Carrot' },
   'bb953:Skyrim.esm': { rank: 'advanced', growMinutes: 45 },
   '206e8:Dragonborn.esm': { rank: 'advanced', growMinutes: 25 },
   '18d5d7:JK\'s Whiterun\'s Outskirts.esp': { rank: 'advanced', growMinutes: 25 },
-  '2c91:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
-  '3274:JKs Skyrim.esp': { rank: 'expert', growMinutes: 40 },
   '141081:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
                             produce: '64b2e:Skyrim.esm', name: 'Red Apple' },
   '141088:JK\'s Whiterun\'s Outskirts.esp': { rank: 'expert', growMinutes: 40,
@@ -1098,6 +1088,10 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
+  // The Divines' own burn somebody who has risen as one of the dead (#10494).
+  const risen = globalThis.__thornswoodRisen;
+  const ashes = risen && !shrine.tradition ? risen.ashes(actorId, 'The shrine of ' + shrine.who) : '';
+  if (ashes) return ashes;
   const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
   try {
     // One record, so a new blessing always replaces the old one (#8580).
@@ -1163,7 +1157,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -1241,8 +1235,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*
@@ -1717,8 +1713,8 @@ function fish(actorId, refrId, baseDesc) {
  * unknown rank treated as the strictest rather than the loosest, then the
  * record's own wait, then the count for the hunter's rank.
  *
- * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker for the
- * hunter and the fish laid out in Windhelm for the fisher, each through its owner's gate,
+ * Since #3141 it answers the racks in RACKS_BY_HAND as well: a horker and a
+ * spider sac for the hunter and a sap spigot for the gatherer, each through its owner's gate,
  * ladder, waits and yields (RACK_OWNERS).
  */
 function game(actorId, refrId, baseDesc) {
@@ -2012,8 +2008,7 @@ const MILK_COWS = {
   'c39f1:Skyrim.esm': 'Cow',
   '9da4b:Skyrim.esm': 'Cow',
   '23a90:Skyrim.esm': 'Cow',
-  'f9a9:Dawnguard.esm': 'Cow',
-  'ea867:ZIA_Complete Pack.esp': 'Cow'
+  'f9a9:Dawnguard.esm': 'Cow'
 };
 
 /** True when this base is a cow a farmer can milk. Never a bare lookup. */
@@ -2150,6 +2145,12 @@ function milk(actorId, refrId, baseDesc) {
            worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
+// An animal of our own (#9579, dressedAs in game/data/dungeon-people.json) is
+// dressed as the animal its record is made after. The table is read from the
+// game's plugins, before our own records are written.
+Object.values(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'] ? STAFF_DATA['dungeon-people.json'].people : {}).forEach(function (row) {
+  if (row.dressedAs && HUNTS_BY_BASE[row.as]) HUNTS_BY_BASE[row.dressedAs] = Object.assign({}, HUNTS_BY_BASE[row.as], { name: row.name });
+});
 
 /*
   HOW LONG A BODY LIES THERE. THE RULEBOOK DOES NOT SET IT, AND IT IS THE
@@ -2285,7 +2286,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -2293,6 +2296,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -2315,6 +2319,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.
@@ -2531,6 +2536,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     if (piece) return false;
   }
 
+  /*
+    PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
+    whose own Skyrim script presses the next piece arrives here as the
+    presser. Everything below asks who the presser is, what they hold and
+    whether they stand close enough, which is about a person, so the press
+    is the engine's alone, as it always ended up. The engine's lock was
+    asked before this event, and a puzzle's piece is the block above.
+  */
+  let presser = '';
+  try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
+  if (presser === 'MpObjectReference') return retrievalBase ? false : undefined;
+
   // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
   const angling = globalThis.__thornswoodFishing;
   if (angling && angling.pressed(casterRefrId, refrId, baseDesc)) return false;
@@ -2746,6 +2763,30 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       mp.set(refrId, 'owner', owner);
     }
   }
+  // A hatch into a room of our own opens with its world event (own-rooms.ts).
+  const ownRooms = globalThis.__thornswoodOwnRooms;
+  const shutHatch = ownRooms ? ownRooms.refuse(refrId) : '';
+  if (shutHatch) { say(casterRefrId, shutHatch); return false; }
+  /*
+    A DOOR INTO A WORLD EVENT THAT ENDS CHARACTERS asks before anything else
+    (event-for-good.ts). A press it cannot read stays shut: nobody is let
+    past the question on a guess.
+  */
+  const forGood = globalThis.__thornswoodEventForGood;
+  if (forGood) {
+    let asked = true;
+    try { asked = forGood.pressed(casterRefrId, refrId); } catch (e) {
+      log('the question at the door', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      say(casterRefrId, 'The door did not open. Tell staff with /helpme.');
+    }
+    if (asked) return false;
+  }
+  /*
+    SOMEBODY OF A WORLD EVENT, OR A THING ITS STORY USES (event-story.ts,
+    #9581). After the question at the door, so nobody is spoken to past it.
+  */
+  const eventStory = globalThis.__thornswoodEventStory;
+  if (eventStory && eventStory.pressed(casterRefrId, refrId)) return false;
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
     block. Before the door they came in by, so a press the panel held

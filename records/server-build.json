@@ -1,13 +1,13 @@
 {
   "_note": "What the server in this release is, and the source it was built from: every file the fork builds into it, by hash, and the one fork commit (scripts\\deploy\\ServerBuild.ps1 says which files). sha256 is the binary's. Export-ServerPayload, Publish-Server, Deploy-Server and the installer refuse any server file that is not this. Regenerate with scripts\\release\\New-ServerBuildRecord.ps1 after every rebuild.",
   "binary": "scam_native.node",
-  "sha256": "f11247e010ff86568ee5d2ad4fd76ce4b3c8b8df72976a2d6c3e853ec50ce6ec",
-  "bytes": 7693312,
-  "builtUtc": "2026-12-28T13:13:32Z",
+  "sha256": "2796c37e33db6db181facce3d6040e6a637e562fd6cb2a381db37781601d61d8",
+  "bytes": 7721472,
+  "builtUtc": "2026-12-29T00:57:26Z",
   "source": {
     "repo": "https://github.com/ThornswoodRP/skymp.git",
     "branch": "thornswood/engine-changes",
-    "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc",
+    "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8",
     "upstream": "https://github.com/skyrim-multiplayer/skymp.git",
     "upstreamBase": "2849e676fe008925384b26f34476e382a30bd877"
   },
@@ -15,37 +15,37 @@
     "data/scripts/ActiveMagicEffect.pex": {
       "sha256": "64786095c2c41dee014fb49f8d757319f359cfcdcc5ea2a5ff8a525fa7c22a80",
       "bytes": 614,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "dist_back/skymp5-server.js": {
-      "sha256": "da04c3c3a65d53c8ef877c989178478169e4105224687aae2f5645da89c4f63e",
-      "bytes": 3103618,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "sha256": "ede687bdad2c0553059162ab2709536893d6a16715a853f7ca80d6925bafc95d",
+      "bytes": 3103535,
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "dist_back/skymp5-server.js.map": {
-      "sha256": "728176f91504d0aa79df0d7600c4a270943831d7dca07ef9b263a3e94992cfa8",
-      "bytes": 10208010,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "sha256": "5093f4f98d2794e9baebbf2a07df24e0629af0f86cb675b60b04b023ede783bd",
+      "bytes": 10208333,
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "launch_server.bat": {
       "sha256": "a8d8bb765faec67716588faf11d3b5f8770168f97f0d9dfd7cdfd703b9324d0c",
       "bytes": 40,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "package.json": {
       "sha256": "17f436378d4d152c6b68cf35dc789ff0a9140e0d6ad39ef0adb36e8e410d6f0f",
       "bytes": 1754,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "scam_native.node": {
-      "sha256": "f11247e010ff86568ee5d2ad4fd76ce4b3c8b8df72976a2d6c3e853ec50ce6ec",
-      "bytes": 7693312,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "sha256": "2796c37e33db6db181facce3d6040e6a637e562fd6cb2a381db37781601d61d8",
+      "bytes": 7721472,
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     },
     "yarn.lock": {
       "sha256": "5665c93aff515b209b99a971106db296a1a6ae37cfc7586ccf5d2eac3464292a",
       "bytes": 63860,
-      "commit": "a0de59efbcc3e29104ef276945785b5ef4d027dc"
+      "commit": "5071e8fc50e564797826ae26e2b0c6cfd0b912b8"
     }
   },
   "lightPlugins": true

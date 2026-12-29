@@ -22,7 +22,11 @@ It does two jobs with the same code:
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
   waiting behind it (#5190). The update check waits until no environment is
-  part way through one, so a restart never cuts an apply short.
+  part way through one, so a restart never cuts an apply short. A stop of
+  the service before a swap has touched anything ends that Deployment there,
+  and the next start says error on it. From then on the stop waits until the
+  new files run or the old ones are back, and the Deployment has its answer
+  (#10700).
 
 ## Contents
 
@@ -200,7 +204,8 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and dev needs `Deploy-DevGamemode.ps1 -PutBack`.
+   **error**, and the agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
@@ -286,6 +291,14 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    does any fork file the new record does not list, so the folder holds one
    build. The `gamemode-tables` folder, when the Release carries it, goes
    aside and in whole, and step 6 waits for its tree id as well.
+   When the new order puts a plugin into `forgetPlugins` for the first time
+   and its row in `records/collection-dropped.json` has `becomes` (an item
+   of that plugin for an item of one kept, #9569), the saves are swapped
+   here, with the server stopped and the new settings in: the gate's
+   `Swap-ForgottenForms` rewrites every such item in the world and the
+   gamemode's registers, count for count. A swap that stops is a failed
+   start, so the old files go back (step 7). That is a one-time step for
+   revision 7's Glacier Water, and it goes once Dev and Main have run it.
 6. The start, then both ports from the box (UDP, and the resources port
    taking a connection) within 170 seconds (ServerReadyWait.ps1's wait),
    then `server.log` saying the new gamemode's git blob loaded, then the
@@ -293,8 +306,9 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and dev
-   needs `Publish-Server -PutBack`.
+   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
+   agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
@@ -307,6 +321,36 @@ When several Deployments are waiting, only the newest is applied, and the
 older ones are marked inactive. The newest is the state dev should be in, and
 putting in the ones before it first would only put in what is about to be
 replaced.
+
+### A swap that did not end
+
+Before a reload or a server build swap moves its first file on dev, the agent
+writes `.agent-swap.json` in the server's folder: each file and folder it is
+about to replace, whether it was there before, and which `.prev-<stamp>`
+holds the old one. It removes that note once the server answers on one whole
+set of files, the new one or the old one. A note still there means a put-back
+that failed or an agent that ended part way (#9605).
+
+The agent finishes from it as it starts, and before the next Release is
+tried or goes in: the server stopped, every old file back in its place, and
+the old server started and asked the same way. The folder itself says how far
+the swap got, so this can be cut short and run again. While it cannot be
+finished, the next Deployment says **error** and why, and nothing goes in. A
+`.prev-` or `.undone-` folder with a later stamp means somebody put files in
+by hand since, and then the note is dropped and those files stay.
+
+The one-time swap of items in the saves (step 5) is the gate's run and goes
+on when the agent ends, so the note also says that it was asked for, until
+the gate has answered. With no answer, nothing is put back and the server
+stays stopped, the watchdog held back for up to two hours, until the gate's
+own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
+never began. When the record does not say, the next Deployment says so.
+If it never will, because the gate itself ended during the run, a put-back by
+hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
+way out: the agent then drops the note and leaves those files as they are.
+
+The live server gets no note: finishing restarts the server, and there that
+is Patrick's to say.
 
 ## The bot pass before each dev Deployment
 
@@ -339,9 +383,14 @@ a copy of dev that nobody plays on:
 3. It starts the task **Thornswood Bot Pass**, which runs
    [Bot-Pass.js](../scripts/bot/Bot-Pass.js) from the same Release. The
    task runs as LOCAL SERVICE, Limited, with a SID of its own and rights in
-   `C:\Thornswood-BotPass` only, at below normal priority, the way the game
-   servers run (ServiceAccount.ps1). The agent never runs node or loads the
-   engine itself; it reads the result the task writes.
+   `C:\Thornswood-BotPass` only, the way the game servers run
+   (ServiceAccount.ps1). It is registered at priority 4, so its disk and
+   memory priority are normal, and Bot-Pass.js lowers its own processor
+   priority to below normal, which the copy and its voice service take on.
+   Until #10762 it was at 7, where Windows holds the disk back too, and a
+   content build beside it could keep the copy's saves past their deadline.
+   The agent never runs node or loads the engine itself; it reads the result
+   the task writes.
 4. Bot-Pass.js starts a copy of the voice service in `run\voice` on the
    copy's voice port (the Release's own `voice-server.js` and
    `headlines.js`, which the bot part carries), with a site of its own on
@@ -607,6 +656,11 @@ one drops it from the queue.
   queue's `gh-readonly-queue/main/` branches on GitHub. It lays the commit
   out in a worktree of the gate's checkout and runs main's own scripts over
   it, never the commit's.
+- An ask for a commit the queue no longer holds is never sent to the gate.
+  Each pass the agent reads the queue's branches once, when an unanswered
+  queued ask is left, and marks every such ask inactive at once, unbuilt
+  (#10713): answered one a pass, five of them cost five minutes while a
+  release waited.
 - Every tool of the commit, and Make-LastPlugin.py before each one, runs on
   the box as its limited account, never as its administrator: a one-shot
   task as `NT AUTHORITY\LOCAL SERVICE`, limited, with a SID of its own
@@ -624,6 +678,13 @@ one drops it from the queue.
   names the first merge, and the agent holds it to the key alone (#9629).
   The merge release ignores the success of a queued ask, and never reads
   this draft.
+- Before putting up the build, the agent checks again that a branch under
+  `gh-readonly-queue/main/` points to the exact merge the queue asked for.
+  The draft targets that merge even when the build came from an earlier one.
+  If the queue let go of the merge, the Deployment ends `inactive` and the
+  box keeps the build. A 403 creating the draft stays in the log. It ends
+  the Deployment in error unless a fresh check confirms the merge left
+  the queue. No other upload error gets that exception (#10693).
 - Once the merge is on main, its release takes that build when the key is the
   same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
   build as ever, and `Build-Content -Server dev`, finding none kept for main,
@@ -657,10 +718,31 @@ one drops it from the queue.
   no build.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
-  how the limited run is measured on the box. No release waits for it, so
-  the gate runs it as it runs a station trial: it steps behind a content
-  build a release or a merge group waits for, and one that runs when such a
-  build comes into line is ended and starts again after it (#7624).
+  how the limited run is measured on the box. The gate runs it as it runs a
+  station trial (#7624): at its first turn it lets every content build a
+  release or a merge group was waiting for go first, then it runs to its
+  end, and builds asked after that wait behind it (#10833).
+
+### What the gate reads of the asks
+
+The gate lets a content build that a release or a merge group waits for go
+before a trial, so it has to know which asks have no answer and which merges
+the queue holds. It signs in to nothing, and GitHub gives an unsigned box 60
+calls an hour, which a trial that waited its turn used up (#10818). So the
+service, which is signed in, keeps them in
+`C:\Thornswood-Agent\state\content-asks.json`:
+
+- `read`, when the read of GitHub it holds began (UTC), and `everySeconds`,
+  how often it is read (`pollSeconds`), so its reader can tell an old one.
+- `heads`, the commits of the merge groups the queue holds.
+- `asks`, the newest 100 Deployments to Content, newest first, each with its
+  `id`, `task`, `payload` and whether it is `answered`.
+
+A loop of its own reads it, from the service's start, so a long build or a
+deploy never holds it up. When GitHub does not answer, the file stays as it
+was with its own time, and the agent's log says so. The agent is the one that
+answers these asks, and it writes each answer in the file before it asks the
+gate for the build. Only SYSTEM and Administrators may write in that folder.
 
 ### A hotfix's content
 

@@ -50,7 +50,7 @@ if (!block) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process
 
 const PROP = (/var QUEST_PROPERTY = '([^']+)';/.exec(block) || [])[1];
 yes('the block names the property it keeps each person\'s quests in', PROP === 'thornswoodQuests');
-yes('and keeps no map of people in the process', !/new Map\(\)/.test(block) && !/\bpeople\b/.test(block));
+yes('and keeps no map of people in the process', !/new Map\(\)/.test(block) && !/\b(?:var|let|const|this\.)\s*people\b|\bpeople\s*[[=.]/.test(block));
 const EBONY_CELL = (/ebony: \{ cell: '([^']+)' \}/.exec(block) || [])[1];
 const RUBY_CELL = (/Ruby: '([^']+)'/.exec(block) || [])[1];
 yes('the ebony and ruby places are bound by cell', !!EBONY_CELL && !!RUBY_CELL);
@@ -321,6 +321,9 @@ function checkBakeryOrder() {
 
 function checkApprenticeLessons() {
   const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'],adrianne=npcIds['1a67c:Skyrim.esm'];
+  // The Skyrim Army's lieutenant on the road below White River Watch (#9578), who is no trader.
+  const GIVER=require('../data/quest-givers.json').givers.ThornswoodGiverWhiteRiver,lieutenant=npcIds[GIVER.ref]=npcIds[GIVER.ref]||992;
+  npcStates[lieutenant]=npcStates[lieutenant]||{ref:GIVER.ref,base:GIVER.base,world:GIVER.world,pos:GIVER.pos.slice()};
   // A body lying in Bleak Falls Barrow's halls above the sanctum, for the claw work's kills (#8108).
   const barrowDead=990,elsewhereDead=991;
   let standing, learned=[], tasted=[], delved=[];
@@ -335,13 +338,13 @@ function checkApprenticeLessons() {
       ctx.__thornswoodAccountProfiles=()=>[77,78];
       ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
       ctx.__questRankRead=()=>({...standing,staffSpells:learned});
-      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':'';
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':id===lieutenant?GIVER.role:'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
       // The dungeon's half of the guild's dungeon work (#8108).
       // The pack count the Golden Claw rows ask (#8108): the saved pack here.
       ctx.packCount=(id,item)=>have(id,item);
-      ctx.__thornswoodDungeonQuests={bound:id=>id.indexOf('q-bleak-falls-')===0,done:(who,id)=>delved.includes(who+':'+id),
+      ctx.__thornswoodDungeonQuests={bound:id=>/^q-(bleak-falls|white-river)-/.test(id),done:(who,id)=>delved.includes(who+':'+id),
         slainIn:victim=>victim===barrowDead?['q-bleak-falls-claw']:[]};
     };
     return boot(ctx).svc;
@@ -452,6 +455,35 @@ function checkApprenticeLessons() {
     yes('8108 claw: and taken, it is not paid with a claw in the pack',
       act('take',CLAW,alt).ok && (svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),
         form(alt).inv[ITEM]=1,act('return',CLAW,alt).why==='claw-had') && have(alt,ITEM)===1);
+    delete forms[actor];
+    delete forms[alt];
+  }
+  /*
+    THE BROKEN OATH (#9578): White River Watch at tier 3, from the Army's lieutenant. The
+    gold, the weapon and the piece of armor are drawn as it is turned in, and
+    the deserters' ledger is handed over for more.
+  */
+  for (const ledger of [0,1]) {
+    let svc=service();
+    const OATH='q-white-river-oath',GOLD='f:Skyrim.esm';
+    const show=()=>svc.describe(actor,lieutenant).find(row=>row.id===OATH);
+    const act=verb=>svc.act(actor,verb,OATH,null,lieutenant);
+    const row=new Function('return ['+block.slice(block.indexOf("{id:'q-white-river-oath'"),block.indexOf('\n  ];',block.indexOf("{id:'q-white-river-oath'")))+'][0]')();
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('9578: no trader has it, only the lieutenant, who has nothing else',
+      !svc.describe(actor,adrianne).some(r=>r.id===OATH) && svc.describe(actor,lieutenant).map(r=>r.id).join()===OATH);
+    yes('9578: the lieutenant offers the oath to anyone and says what comes with its gold',
+      show().state==='available' && show().gold===40 && /weapon and a piece of armor/.test(show().gives));
+    yes('9578: it waits for its end chest', act('take').ok && act('return').why==='delve-progress');
+    delved.push(actor+':'+OATH);
+    if(ledger)form(actor).inv[row.bonus.item]=1;
+    const gold=have(actor,GOLD),done=act('return'),paid=have(actor,GOLD)-gold,more=ledger?row.bonus.gold:0;
+    yes('9578: turned in '+(ledger?'with':'without')+' the ledger it pays '+(40+more)+' to '+(70+more)+' gold',
+      done.ok && done.gold===paid && paid>=40+more && paid<=70+more && have(actor,row.bonus.item)===0);
+    yes('9578: and one weapon and one piece of armor, which its answer names',
+      done.items.length===2 && row.draws.every((list,i)=>list.filter(r=>have(actor,r[0])===1).map(r=>r[1]).join()===done.items[i]));
+    yes('9578: once', show().state==='complete' && !act('take').ok);
+    delved.length=0;
     delete forms[actor];
     delete forms[alt];
   }

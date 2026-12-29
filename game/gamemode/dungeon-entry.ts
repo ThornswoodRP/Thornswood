@@ -16,9 +16,10 @@
 // (npc-population's row 8, read by setNpcDifficultyTier), measured on main
 // b3d8440: 799 of the 800 catalogued NPCs in a tiered cell carry its tier.
 //
-// A door does not ask when it is a way out (WAY_OUT), when it is a way back
-// into one tier's copy (a waysOut entry with a tier, #9541), or when the person
-// pressing it already stands in the same place: a place is every tiered cell
+// A door the tier table names as a way in asks. Any other does not when it is
+// a way out (WAY_OUT) or a way back into one tier's copy (a waysOut entry with
+// a tier, #9541). None asks when the person pressing it already stands in the
+// same place: a place is every tiered cell
 // joined to it by doors, so a door between two rooms of one dungeon never
 // asks and the door out of a dungeon into the next one does. Where a door
 // stands is read from the server (worldOrCellDesc), once per door, only for
@@ -228,6 +229,37 @@
     return waysBack[lower(doorDesc)] || 0;
   }
 
+  /* A door that is a way out of a tiered place only, from the same table. */
+  function onlyOut(doorDesc) {
+    return ((loot() || {}).TIER_PLACES || []).some(function (p) {
+      return Object.keys(p.waysOut || {}).some(function (d) { return lower(d) === lower(doorDesc); });
+    });
+  }
+
+  /*
+    Where staff who go to a dungeon stand: outside, in front of its door, at
+    the spot the game puts whoever walks out of it (teleport.ts, doorAt).
+    rooms is every room of it. Of several ways in, one in Skyrim or on
+    Solstheim comes first, then one in another open world, then one in the
+    building before it, and in each of those a door that asks for a tier.
+    null when no door of it can be stood at.
+  */
+  function frontOf(rooms) {
+    var look = g.__thornswoodLookups, p = prop(), best = null;
+    if (!look || !look.doorAt) return null;
+    Object.keys(rooms).sort().forEach(function (room) {
+      doorsIntoCell(room).forEach(function (door) {
+        if (p && p.wayOut && p.wayOut(door) || onlyOut(door)) return;
+        var at = look.doorAt(door);
+        if (!at || at.none || rooms[lower(at.desc)]) return;
+        var far = !WORLDSPACES.has(at.desc) ? 4 : ownWorldOf(at.desc) && lower(at.desc) !== '800:dragonborn.esm' ? 2 : 0;
+        var turn = far + (wayInOf(door) ? 0 : 1);
+        if (!best || turn < best.turn) best = { turn: turn, spot: { desc: at.desc, pos: at.pos, rot: at.rot } };
+      });
+    });
+    return best && best.spot;
+  }
+
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
@@ -246,7 +278,8 @@
   /*
     What people call the place: the building's name, read out of its cell, or
     where the game gives the cell none, what the roster block calls it, less
-    its hold. A room is asked for in any case: the tier tables keep it in
+    its hold, and for a worldspace, which no door table names, what the tier
+    table calls it. A room is asked for in any case: the tier tables keep it in
     small letters, and the engine finds a plugin only by its name as written,
     so it is asked with the door table's own spelling. Asked with the small
     letters, 107 of 150 dungeons had no name on the staff's page.
@@ -260,6 +293,9 @@
       Object.keys(doors).forEach(function (d) {
         var b = String(doors[d]), said = g.__thornswoodPlaceName;
         if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+      ((loot() || {}).TIER_PLACES || []).forEach(function (p) {
+        (p.cells || []).forEach(function (c) { if (!namesByRoom[lower(c)]) namesByRoom[lower(c)] = String(p.name || ''); });
       });
     }
     return namesByRoom[lower(room)] || '';
@@ -277,7 +313,7 @@
     var words = [];
     for (var i = 0; i < kinds.length; i++) {
       var base = table.bases && table.bases[kinds[i]];
-      if (base && base.word) words.push(base.word);
+      if (base && base.word && words.indexOf(base.word) < 0) words.push(base.word);
     }
     return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
   }
@@ -572,12 +608,16 @@
     if (entering && entering.actor === actorId && entering.door === refrId) return '';
     if (!doorDesc || profileOf(actorId) <= 0) return '';
     var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
-    if (!Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
-    var building = String(table[doorDesc]);
+    // The tier table's own word on a way in comes first. A dungeon that is a
+    // worldspace (Bloated Man's Grotto, #9579) is no building to the door
+    // table, which calls the door into it a gate and a way out.
+    var into = wayInOf(doorDesc);
+    if (!into && !Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
+    var building = String(into ? into.way.room : table[doorDesc]);
     var cell = lower(building);
     if (!tierOfCell(cell)) return '';
     var p = prop();
-    if (p && p.wayOut && p.wayOut(doorDesc)) return '';
+    if (!into && p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
@@ -839,7 +879,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, show: show, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };

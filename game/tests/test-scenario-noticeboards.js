@@ -171,7 +171,7 @@ w.say(HROKI, '/rent 30');
 yes('E4 Hroki\'s account holds the role, but until this character takes the office it sets nothing (' + last(HROKI) + ')',
     claimOnDisk().rent.amount === 50);
 w.say(HROKI, '/office hold steward windhelm');
-yes('E4 on the Office page he chooses this character for Steward of Windhelm (' + last(HROKI) + ')', /holds Steward of Windhelm now/.test(last(HROKI)));
+yes('E4 on the Office page he chooses this character for Steward of Windhelm ', w.box().__thornswoodProperty.isStewardOf(2000, 'windhelm'));
 w.activate(FRONT, HROKI);
 w.say(HROKI, '/rent 30');
 yes('E4 Hroki, Steward of Windhelm, sets it to 30 at the door, and what is owed stays owed (' + last(HROKI) + ')',

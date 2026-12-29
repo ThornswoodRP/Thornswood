@@ -17,6 +17,14 @@
                     '/dungeon enter' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
+                    A view with ask is a question instead of a dungeon
+                    (event-for-good.ts): its words, its two buttons' names,
+                    and the command they send, with yes or no. One with
+                    choices has a button for each (event-story.ts), which
+                    sends the command with its number. One without words is
+                    the answers to somebody standing there: what they say is
+                    in the chat and above their head (#10494), so the panel
+                    is small, at the foot of the screen, and hides neither.
 
   The server owns which doors ask and what is inside. This page draws the
   view the dungeon entry block sends (view, in game/gamemode/dungeon-entry.ts)
@@ -90,6 +98,14 @@
     '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
     '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
     '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
+    '#' + ID + ' .says{display:grid;gap:8px;margin-top:14px}',
+    '#' + ID + ' .says button{text-align:left;white-space:normal;padding:10px 12px}',
+    '#' + ID + '.answers{background:none;place-content:end center;padding-bottom:24px}',
+    '#' + ID + '.answers .panel{width:560px;max-height:calc(var(--sh,100vh) * .45)}',
+    '#' + ID + '.answers h2{padding:10px 18px;font-size:calc(var(--size,15px) + 4px)}',
+    '#' + ID + '.answers .body{padding:10px 18px}',
+    '#' + ID + '.answers .says{margin-top:0}',
+    '#' + ID + '.answers .foot{padding:8px 18px}',
     '#' + ID + ' button:disabled{opacity:.45}'
   ].join('\n');
 
@@ -102,7 +118,7 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel"><h2>Dungeon</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="back">Turn back</button>' +
+      '<div class="foot"><button data-do="back">Turn Back</button>' +
       '<button class="go" data-do="enter">Enter</button></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (e) {
@@ -117,12 +133,33 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function named(d) { return d && d.ask && !d.ask.words.length ? 'on answers' : 'on'; }
   function draw() {
     if (!root) { return; }
     var d = data || {};
     var title = root.querySelector('h2');
     // A Legend says it is sealed, for its factions, or cleared (#8112, #8110).
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
+    root.querySelector('[data-do="enter"]').style.display = d.ask && d.ask.choices ? 'none' : '';
+    root.querySelector('[data-do="enter"]').textContent = d.ask && d.ask.yes ? d.ask.yes : 'Enter';
+    root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn Back';
+    root.className = shown ? named(d) : '';
+    if (d.ask) {
+      put(root.querySelector('.body'), d.ask.words.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('') +
+        (d.ask.choices && d.ask.choices.length ? '<div class="says">' + d.ask.choices.map(function (c, n) { return '<button data-choice="' + n + '">' + esc(c) + '</button>'; }).join('') + '</div>' : ''), (d.name || '') + ':' + (d.at || ''));
+      root.querySelector('[data-do="enter"]').disabled = false;
+      root.querySelector('[data-do="back"]').disabled = false;
+      Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (button) {
+        button.disabled = false;
+        button.onclick = function () {
+          if (!shown || sent) { return; }
+          sent = true;
+          Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (b) { b.disabled = true; });
+          net(d.ask.send + ' ' + button.getAttribute('data-choice'));
+        };
+      });
+      return;
+    }
     var pips = '';
     for (var i = 1; i <= (Number(d.of) || 5); i++) {
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
@@ -142,7 +179,7 @@
     if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }
     // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).
     if (d.partyCount > 0) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+'</div>'; }
-    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button>'; }
+    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not Ready':'Ready')+'</button>'; }
 
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('.foot button');
@@ -160,12 +197,12 @@
     sent = true;
     var buttons = root.querySelectorAll('.foot button');
     for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = true; }
-    net('/dungeon enter');
+    net(data && data.ask ? data.ask.send + ' yes' : '/dungeon enter');
   }
 
   function back() {
     if (!shown) { return; }
-    if (!sent) { sent = true; net('/dungeon back'); }
+    if (!sent) { sent = true; net(data && data.ask ? data.ask.send + ' no' : '/dungeon back'); }
     close();
   }
 
@@ -175,7 +212,7 @@
     if (shown) { return; }
     shown = true;
     sent = false;
-    root.className = 'on';
+    root.className = named(data);
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
     if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 0) net('/dungeon refresh'); }, 1500);

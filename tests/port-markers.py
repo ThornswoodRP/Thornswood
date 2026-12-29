@@ -42,12 +42,16 @@ for ref in plugin.walk({b'REFR'}):
         markers.setdefault(data.get(b'FULL'), []).append((ref, data))
 
 assert not any('atlas map markers' in s.lower() for s in plugin.masters)
-for record in ['collection', 'load-order']:
-    files = json.loads((root / ('records/' + record + '.json')).read_text(encoding='utf-8-sig'))
+collection = json.loads((root / 'records/collection.json').read_text(encoding='utf-8-sig'))
+order = json.loads((root / 'records/load-order.json').read_text(encoding='utf-8-sig'))
+for files in (collection, order):
     assert 'atlasmapmarkers' not in ''.join(x for x in str(files).lower() if x.isalnum())
+active = {name.lower() for name in order['loadOrder']}
 for edid, (label, anchor, world, cell, grid) in ports.items():
+    assert anchor.split(':', 1)[1].lower() in active, f'{label} lost its passenger stop in the current load order'
     row = drivers[anchor]
     assert row['world'].lower() == ('3c:skyrim.esm' if world == 0x3C else '800:dragonborn.esm')
+    assert row['cell'].lower() == ('d74:skyrim.esm' if world == 0x3C else '142ec:dragonborn.esm')
     matches = markers.get(c['zstr'](label), [])
     assert len(matches) == 1, f'Expected one {label} map marker, found {len(matches)}'
     ref, data = matches[0]

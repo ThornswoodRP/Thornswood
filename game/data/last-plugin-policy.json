@@ -44,22 +44,11 @@
   "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
-  {"quest": "48bbc2:aaaGraniteHill.esp", "edid": "aaaGraniteHillDungeonQuest"},
-  {"quest": "364757:ElysiumEstate.esp", "edid": "EE_QuestKyne"},
-  {"quest": "37f320:Riften Expansion.esp", "edid": "RTBearheartVampireQuest"},
-  {"quest": "6058:Solitude Arena.esp", "edid": "LSDvaincrelechampion"},
-  {"quest": "a017:Solitude Arena.esp", "edid": "LSDworld"},
-  {"quest": "18431:Solitude Arena.esp", "edid": "FANAdetoi"},
-  {"quest": "1066c3:WindhelmSSE.esp", "edid": "0WHQuestRieklings"},
-  {"quest": "1066c4:WindhelmSSE.esp", "edid": "0WHQuestVampires"},
-  {"quest": "14ec74:WindhelmSSE.esp", "edid": "0WindhelmDialogueGeneral"},
-  {"quest": "1ee2e4:WindhelmSSE.esp", "edid": "0WHQuestTalosIntro"},
-  {"quest": "1f355a:WindhelmSSE.esp", "edid": "0WHQuestPoetry"},
-  {"quest": "29178e:WindhelmSSE.esp", "edid": "0WHQuestFurs"},
-  {"quest": "2c495c:WindhelmSSE.esp", "edid": "0WHQuestBuyHouse"},
-  {"quest": "2ddff3:WindhelmSSE.esp", "edid": "0WindhelmSceneGuardVampireAftermath"},
-  {"quest": "301e05:WindhelmSSE.esp", "edid": "OWindhelmDecorationMurder"},
-  {"quest": "3ec170:WindhelmSSE.esp", "edid": "0WHQuestArenaFightRepeating"},
+  {
+   "quest": "802:SkyUI_SE.esp",
+   "edid": "SKI_ConfigManagerInstance",
+   "why": "SkyUI's Mod Configuration page. It is off the menu (issue 9209), and each time somebody enters the world this quest takes in every mod's settings page and writes 'MCM: Registered 3 new menu(s).' at the top left (SKI_ConfigManager.OnUpdate, issue 10729). Each mod's own settings quest still runs and still loads its settings; only this list of them is not made."
+  },
   {"quest": "8bf:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_DLCDetectionQuest"},
   {"quest": "9d3:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Start_MQ1"},
   {"quest": "9d4:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Crab_MQ1"},
@@ -97,13 +86,24 @@
  "questScriptProperties": {
   "why": "Script properties set on a mod quest, each the winning record with only these values added or changed on its script. Skyrim Unbound's start (SkyrimUnboundQuestScript.PrepareForStart, then the inventory module's GivePlayerStuff) runs in each person's own game and hands the new character a random weapon, equipped, and can hand out random spells. The server never gives them, so the weapon hangs on the hip with nothing in the inventory, invisible, and can still be drawn and swung (issue 3101; read by Djinn on 16 Oct 2026 out of the compiled scripts, issue 2039). Patrick, 21 Oct 2026, on the board review (issue 3192): the fix goes in this plugin. It has to be here, not in Thornswood-Content.esp, because Skyrim Unbound.esp loads after the content plugin and its own record would win there.",
   "quests": [
-   {"quest": "bdfb6a:Skyrim Unbound.esp", "edid": "SkyrimUnboundInventory", "script": "SkyrimUnboundModuleInventory",
+   {"quest": "d62:AHZmoreHUD.esp", "edid": "ahzmainquest", "script": "ahzmainquest",
     "properties": [
-     {"name": "ChoiceRandomWeapons", "type": "bool", "value": false,
-      "why": "True (the script's default) picks a random weapon and equips it. False takes the weapon only from ChoiceOneHanded, ChoiceOneHandedCombination, ChoiceTwoHanded, ChoiceRanged and ChoiceStaff, which all default to 0, and 0 gives none."},
-     {"name": "ChoiceSpellsMode", "type": "int", "value": 1,
-      "why": "0 (the default) can hand out random spells, more likely when no weapon was given, which would leave the same kind of spell in a hand that only that game knows. 1 returns before any spell is given."}
+     {"name": "iVersion", "type": "int", "value": 2147483647,
+      "why": "The version this quest last ran at, 0 when it starts new, which here is every time somebody enters the world. Its Maintenance writes \"moreHUD version: 5.4.5\" at the top left whenever this is less than the DLL's own (issue 10729, Patrick 28 Dec 2026: do not show that). The highest number an int holds is never less, so no version of the mod writes it. Nothing else reads the value."}
+    ]},
+   {"quest": "1:QuickLootIE.esp", "edid": "MCMQuickLootIE", "script": "QuickLootIEMCM",
+    "properties": [
+     {"name": "IsInitialLoad", "type": "bool", "value": false,
+      "why": "True (the script's default) makes the settings page look for a saved settings file as it starts, and each of its four answers is written at the top left, a file found as well as none (issue 10729). No such file is kept here (issue 9209) and no key opens the page, so there is nothing to look for. The loot menu stays as it was: its DLL is at its own defaults, and QuickLootIE.log said \"not found\" for every one of the page's settings with this at True."}
     ]}
+  ]
+ },
+ "questScriptsOff": {
+  "issue": 8189,
+  "why": "Scripts taken off a mod quest, each the winning record with only that script gone. Playable Rieklings' two race controller quests name RieklingRaceController, and the mod ships no script of that name, so it never runs in anybody's game and the server says it is not found. GenericRaceController, the other script on both, does ship and stays as it is. The mod's RieklingRaceController2 takes other settings, so it does not stand in for it. A quest that no longer names the script stops the build, so a later version of the mod that ships it is looked at again.",
+  "quests": [
+   {"quest": "2979f:Playable Rieklings.esp", "edid": "RieklingRaceController", "script": "RieklingRaceController"},
+   {"quest": "bff3b:Playable Rieklings.esp", "edid": "RieklingRaceControllerNPC", "script": "RieklingRaceController"}
   ]
  },
  "placeHolds": {
@@ -112,15 +112,11 @@
    {"location": "4c20:Dawnguard.esm", "edid": "DLC1VampireCastleLocation", "place": "Castle Volkihar", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
    {"location": "39aa9:Skyrim.esm", "edid": "NightingaleHallLocation", "place": "Nightingale Hall", "parent": "1676c:Skyrim.esm", "parentEdid": "RiftHoldLocation", "holdEdid": "RiftHoldLocation"},
    {"location": "350bc:Skyrim.esm", "edid": "IronbindBarrowLocation", "place": "Ironbind Barrow", "parent": "1676b:Skyrim.esm", "parentEdid": "WinterholdHoldLocation", "holdEdid": "WinterholdHoldLocation"},
-   {"location": "1b261:The Great City of Solitude.esp", "edid": "JakobsFarmInteriorLocation", "place": "Jakob's House", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
-   {"location": "1b3c9:The Great City of Solitude.esp", "edid": "FrederiksFarmInteriorLocation", "place": "Frederik's House", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
    {"location": "a87a:Dawnguard.esm", "edid": "DLC1DarkfallCaveLocation", "place": "Darkfall Cave", "parent": "16769:Skyrim.esm", "parentEdid": "ReachHoldLocation", "holdEdid": "ReachHoldLocation"},
    {"location": "4c1f:Dawnguard.esm", "edid": "DLC1HunterHQLocation", "place": "Fort Dawnguard's valley", "parent": "1676c:Skyrim.esm", "parentEdid": "RiftHoldLocation", "holdEdid": "RiftHoldLocation"},
    {"location": "19c8e:Dawnguard.esm", "edid": "DLC1DeadDropFallsLocation", "place": "Dead Drop Falls and Dead Drop Mine, caves of Fort Dawnguard's valley", "parent": "4c1f:Dawnguard.esm", "parentEdid": "DLC1HunterHQLocation", "holdEdid": "RiftHoldLocation", "why": "Their doors open onto the valley, and Dawnguard.esm gives their location Tamriel as its parent, not the valley's."}
   ],
   "cells": [
-   {"cell": "1a618:OarsRest.esp", "edid": "ORUtility", "place": "Oar's Rest's utility room", "location": "3740:OarsRest.esp", "locationEdid": "OR_Location_OarsRest", "holdEdid": "FalkreathHoldLocation", "why": "The room has no location of its own. It takes Oar's Rest's, which OarsRest.esp already puts in Falkreath Hold."},
-   {"cell": "660d:Solitude Arena.esp", "edid": "aamaisonchamp", "place": "the Lost Hut", "location": "16769:Skyrim.esm", "locationEdid": "ReachHoldLocation", "holdEdid": "ReachHoldLocation", "why": "The hut has no location of its own and no location of Solitude Arena.esp covers it, so it takes the Reach's own."},
    {"cell": "8e52:Dawnguard.esm", "edid": "DLC1HunterValleyCave01", "place": "Mossy Glen Cave, a cave of Fort Dawnguard's valley", "location": "4c1f:Dawnguard.esm", "locationEdid": "DLC1HunterHQLocation", "holdEdid": "RiftHoldLocation", "why": "The cave has no location of its own. Its doors open onto the valley, so it takes the valley's."}
   ]
  },
@@ -178,7 +174,6 @@
    {"armour": "bfd89:Playable Rieklings.esp", "name": "Riekling Thieves Guild Master's Gauntlets", "keyword": "ArmorMaterialThievesGuildLeader"},
    {"armour": "bfd8c:Playable Rieklings.esp", "name": "Riekling Tsun's Armor", "keyword": "MCE_ArmorMaterialTsun"},
    {"armour": "bfe44:Playable Rieklings.esp", "name": "Riekling Gilded Wristguards", "keyword": "ArmorMaterialLeather"},
-   {"armour": "2ba5f0:WindhelmSSE.esp", "name": "Pelt of Karhu", "keyword": "ArmorMaterialHide"},
    {"armour": "2:cheddars_mashups.esl", "name": "Aspiring Adventurer Garb", "keyword": "ArmorMaterialLeather"},
    {"armour": "9b:cheddars_mashups.esl", "name": "Alik'r Knight", "keyword": "ArmorMaterialSteel"},
    {"armour": "122:cheddars_mashups.esl", "name": "Falkreath Ranger Helmet", "keyword": "ArmorMaterialStormcloak"},
@@ -211,9 +206,6 @@
   "why": "Keep frost resistance on these foods. Remove the original health and stamina recovery so it does not apply alongside Thornswood's food and needs system.",
   "keep": "3eaeb:Skyrim.esm",
   "foods": [
-   {"food": "12010f:WindhelmSSE.esp", "name": "Frostwheat Bread", "remove": "f33cb:Skyrim.esm"},
-   {"food": "12f9c4:WindhelmSSE.esp", "name": "Sack of Frostwheat Flour", "remove": "f33cb:Skyrim.esm"},
-   {"food": "17167b:WindhelmSSE.esp", "name": "Snowberry Juice", "remove": "3eb16:Skyrim.esm"}
   ]
  },
  "ordinaryCommissionRecipes": {
@@ -249,11 +241,8 @@
  "recipesHidden": {
   "issue": 4509,
   "missingInputs": "Issue #9133. Hide both fishing net repairs because no damaged nets drop. The recipe using a horker tusk stays available. The Aetherium Crest, bone hawk parts, torch and filled soul gems have no source for the crown, two pieces of jewellery and two fishing explosives.",
-  "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead.",
+  "why": "Each recipe here is copied with the condition that is never true, and no bench lists it, because nothing hands out what it needs (missingInputs). PlayFluteLuteDrum.esp's three instrument recipes went with that plugin in revision 7 (#9569); the Woodwright still makes Skyrim's own flute, lute and drum from Thornswood-Content.esp's recipes (#4509).",
   "recipes": [
-   {"recipe": "1838:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponFlute"},
-   {"recipe": "2de4:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponLute"},
-   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"},
    {"recipe": "10d87:Dawnguard.esm", "edid": "DLC1RecipeBoneHawkAmulet"},
    {"recipe": "5763:Dawnguard.esm", "edid": "DLC1LD_RecipeAetherialCrown"},
    {"recipe": "8f2:MoreCraftableEquipment.esp", "edid": "MCERecipeJewelryDLC1BoneHawkRing"},
@@ -1167,18 +1156,14 @@
    "gate:riften-main",
    "gate:whiterun-main"
   ],
-  "protectedCells": {"19bad4:Skyrim Unbound.esp": "Thornswood's Creation Hall"},
+  "protectedCells": {},
   "protectedDoors": {
-   "8097cf:Skyrim Unbound.esp": "The Creation Hall door",
-   "8097db:Skyrim Unbound.esp": "The Creation Hall door"
   }
  },
  "claimableDoorsUnlocked": {
-  "why": "Remove only four reviewed ordinary authored keyless locks. Preserve every cell owner, native field, base and paired exit. Source or dependency changes require review.",
-  "doors": ["5a7ea:Skyrim.esm", "501a7:Skyrim.esm", "cb8b9:Skyrim.esm", "24201:JKs Skyrim.esp"],
+  "why": "Remove only three reviewed ordinary authored keyless locks; the fourth, 24201 of JKs Skyrim.esp, went with that plugin in revision 7 (#9569). Preserve every cell owner, native field, base and paired exit. Source or dependency changes require review.",
+  "doors": ["5a7ea:Skyrim.esm", "501a7:Skyrim.esm", "cb8b9:Skyrim.esm"],
   "records": {
-   "241ef:JKs Skyrim.esp": {"type": "REFR", "winner": "JKs Skyrim.esp", "sourceSha256": "6f0e2551017806ad9ab7acb074003a81457fa9606ab5e7b2833a862ce393f646", "dataSha256": "fa552a929b397d828eb369edd7f4b976b17243e31f8825541cde4959a57bd261", "flags": 1024},
-   "24201:JKs Skyrim.esp": {"type": "REFR", "winner": "JKs Skyrim.esp", "sourceSha256": "6f0e2551017806ad9ab7acb074003a81457fa9606ab5e7b2833a862ce393f646", "dataSha256": "2c1e8b4e79158c4bfb12f0a0dde2a48101a08b48de590fa5d16c581eddfa46ab", "flags": 1024},
    "252c7:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "6268f7aa066c4e8488fcb599cf9f0a4d448eab3dbbd10fc9dd23ffd00896f54a", "flags": 0},
    "2834e:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "6c4a5a98e89d6aaabdcfa07e2923d03e73888029c86f9cf7f966abece9cbd5bf", "flags": 0},
    "501a7:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "e025fdc7925e15785d4b7881eef80dc5518b7ed9fc06e1882f65aa2d6ae47995", "flags": 1024},
@@ -1187,9 +1172,7 @@
    "5a7ea:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "80543555a38035f2604485de29a0f4a13e5f1654a3d8c5eed28fbaffdb5aa024", "flags": 1024},
    "5ad3c:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "5161e733407d864ce77345fee67e8a08c021ca5e4b49db6092d4fb5bb2813848", "flags": 0},
    "cb8b8:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "b2d9d5b3b6ec9ed61aac448aba81e769e5531b938f1071198b9f7763a6e58063", "flags": 1024},
-   "cb8b9:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "825360fa9dd4d2dc9712a3a13c45d47ba1e3272272e2d76dcf4e7d6c733f64f1", "flags": 1024},
-   "e9e07:Skyrim.esm": {"type": "DOOR", "winner": "HearthFires.esm", "sourceSha256": "ad4ca9f32c81e7ddd3e39ec95e03b07841f20712989e598778442ea69b6e6a97", "dataSha256": "2ddb75a3c0812fb1d34eeb88fb039574c5a029f5a949663abe30b1b2fb871c63", "flags": 0},
-   "e9e08:Skyrim.esm": {"type": "DOOR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "d2dd9e7ed5f5b5781508e0f3d20e3343e1dcf64703db73094f39c97cc8e9f12b", "flags": 0}
+   "cb8b9:Skyrim.esm": {"type": "REFR", "winner": "Skyrim.esm", "sourceSha256": "2bbc77fdec35a70ef96b710f8c525e50a1db9e63e11a391a0eb9ee8f56d36107", "dataSha256": "825360fa9dd4d2dc9712a3a13c45d47ba1e3272272e2d76dcf4e7d6c733f64f1", "flags": 1024}
   }
  },
  "cisternPassage": {"enabled": true},

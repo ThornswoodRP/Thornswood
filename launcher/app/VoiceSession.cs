@@ -98,7 +98,6 @@ namespace Thornswood
         // How long words of a press that has ended may still go: its number and
         // when that runs out (#7844).
         readonly Dictionary<int, long> captionTails = new Dictionary<int, long>();
-        long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
 
@@ -121,7 +120,6 @@ namespace Thornswood
             // The words of a phrase come from the engine's thread and go out
             // from the loop, in order with everything else the socket says.
             words = new VoiceWords(world.Words, (heard, press, text) => Post(() => Caption(heard, press, text)), line => Post(() => Say(line)));
-            audioSince = Now();
             pinger = world.Time.CreateTimer(delegate { Post(Ping); }, null,
                                             TimeSpan.FromMilliseconds(PING_EVERY), TimeSpan.FromMilliseconds(PING_EVERY));
             Post(delegate { Host("status", "waiting for config"); });
@@ -459,7 +457,7 @@ namespace Thornswood
             // before any packet, and only the newest packets (VoiceOutbox).
             public readonly VoiceOutbox Out = new VoiceOutbox();
             public bool Open;
-            public long StartedAt, ReceivedAt, WrittenAt;
+            public long StartedAt, OpenedAt, ReceivedAt, WrittenAt;
             public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
             public int AudioQueued, AudioWritten, AudioIn;
             public Task Sending;
@@ -571,26 +569,23 @@ namespace Thornswood
 
         void Ping()
         {
-            if (audio != null)
-            {
-                long now = Now();
-                string summary = mix.AudioSummary(now - audioSince);
-                audioSince = now;
-                Quiet("audio levels " + summary);
-            }
-            if (ws == null || !ws.Open || myPeer == 0) return;
-            long quiet = Now() - heard;
+            if (ws == null || !ws.Open) return;
+            // A WebSocket can still answer control pings when the service
+            // never received our join. Count from open until welcome (#6494).
+            long quiet = Now() - (myPeer == 0 ? ws.OpenedAt : heard);
             if (quiet > SILENT_AFTER)
             {
-                Say("nothing from the voice server for " + Math.Round(quiet / 1000.0).ToString(CultureInfo.InvariantCulture) +
+                Say((myPeer == 0 ? "no welcome from the voice server for " : "nothing from the voice server for ") +
+                    Math.Round(quiet / 1000.0).ToString(CultureInfo.InvariantCulture) +
                     " s, so looking for it again");
                 Sock dead = ws;
                 ws = null;
-                Close(dead, "silent");
+                Close(dead, myPeer == 0 ? "no_welcome" : "silent");
                 Lost();
                 return;
             }
-            Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
+            if (myPeer != 0)
+                Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
         }
 
         /* The socket is gone, however it went. */
@@ -863,7 +858,7 @@ namespace Thornswood
         void Opened(Sock s)
         {
             s.Open = true;
-            heard = Now();
+            s.OpenedAt = heard = Now();
             // profileId and name are our word; the service takes who this is
             // from the token and only writes down a profileId that disagrees.
             Send(delegate (Utf8JsonWriter w)
@@ -873,7 +868,6 @@ namespace Thornswood
                 w.WriteString("name", cfg.Name);
                 w.WriteString("mode", mode);
             });
-            Host("status", "connected");
         }
 
         static string Str(JsonElement o, string name)
@@ -924,8 +918,15 @@ namespace Thornswood
                 // In, so the next loss starts again from two seconds.
                 if (t == "welcome")
                 {
-                    myPeer = (int)Num(m, "peer");
+                    if (!m.TryGetProperty("peer", out var peerValue) ||
+                        peerValue.ValueKind != JsonValueKind.Number ||
+                        !peerValue.TryGetInt32(out int peerId) || peerId <= 0) return;
+                    // A fresh welcome replaces the peer and its sharing choices
+                    // even if the socket stays open. Announce the join only once.
+                    bool firstWelcome = myPeer == 0;
+                    myPeer = peerId;
                     if (ws != null) ws.Peer = myPeer;
+                    if (firstWelcome) Host("status", "connected");
                     myProfile = cfg.ProfileId;
                     tries = 0;
                     // The service says this person's choices again straight

@@ -17,7 +17,7 @@ overlays into that one page:
 - what a character is, for the pages that show it (`thornswood-skills.js`),
 - character creation, full screen, from the first time in until Confirm (`thornswood-creation.js`),
 - who is on, the party, friends and requests, for the Esc menu's People pages (`thornswood-party.js`),
-- journals and group books, for the Esc menu's Journal and Office pages (`thornswood-journal.js`),
+- the journals the server sent, for the Esc menu's Journal page (`thornswood-journal.js`),
 - the notice board (`thornswood-board.js`),
 - the trade panel (`thornswood-trade.js`),
 - the guild trader and merchant panel (`thornswood-merchant.js`),
@@ -38,7 +38,8 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - Help, a tab of the Esc menu, with the profession guides and Report a problem, and the shrine's window (`thornswood-help.js`),
-- the colours, letters and shared controls every panel draws with, the themes, and the sizes picked in Settings (`thornswood-theme.js`),
+- the colours, letters and shared controls every panel draws with, the themes, and the sizes picked in Settings; its `title(words)` writes a title, a tab, a button or a row's label as a book's title is written (`thornswood-theme.js`),
+- the small picture beside every page's name in the menus' lists, by its tab's key (`thornswood-icons.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
 - Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle, and the idle clock in the corner from five (`thornswood-afk.js`).
@@ -77,13 +78,14 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
-| `thornswood-menu-office.js` | Office: Your office and Drop box, and which office has which page |
+| `thornswood-menu-office.js` | Office: Your office and Drop box in a hold's court, and which office has which tab there |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
+| `thornswood-menu-college.js` | Office, The College: the Archmage, the Master Wizards, the members, the halls and the open lessons |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
-| `thornswood-menu-doors.js` | Office, Door: a hold's buildings and stalls, their rent and who holds them |
-| `thornswood-menu-boards.js` | Office, Notice board: where it stands, turning it into place, and its fees |
-| `thornswood-menu-jail.js` | Office, Jail cells |
+| `thornswood-menu-doors.js` | Office, Door in a hold's court: its buildings and stalls, their rent and who holds them |
+| `thornswood-menu-boards.js` | Office, Notice board in a hold's court: where it stands, turning it into place, and its fees |
+| `thornswood-menu-jail.js` | Office, Jails in a hold's court: who is in each cell and who locked it |
 | `thornswood-menu-company.js` | Staff, Trading company: its terms |
 | `thornswood-menu-transport.js` | Staff, Carriages and Routes and roads: the ships' ports, the carts' stops |
 | `thornswood-menu-war.js` | Staff, War stage |
@@ -98,7 +100,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-staff-contracts.js` | Contracts |
 | `thornswood-menu-staff-reports.js` | Reports |
 | `thornswood-menu-staff-record.js` | Record: the staff log, and any character's own record |
-| `thornswood-menu-staff-trades.js` | Trade log |
+| `thornswood-menu-staff-trades.js` | Trade log. Editing a search hides the previous entries. Committing the search asks the site for matching entries. Only the current search shows results or a failure. |
 | `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
 | `thornswood-menu-staff-loot.js` | Staff, World, Themes and loot |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |

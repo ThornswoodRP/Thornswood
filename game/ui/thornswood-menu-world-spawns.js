@@ -10,7 +10,7 @@
 (function () {
   var K = window.thornswoodMenuKit;
   var el = K.el, GROUPS = [['dungeons', 'Dungeons'], ['wildlife', 'Wildlife'], ['towns', 'Towns']];
-  var STATUS = {ready: 'ready', draft: 'not open', checking: 'being checked', active: 'started', suspended: 'started, its people are out', complete: 'cleared', reward_pending: 'cleared, its reward is out', cooldown: 'cleared', faulted: 'stopped by a fault', failed: 'failed', cancelled: 'cancelled'};
+  var STATUS = {ready: 'Ready', draft: 'Not open', checking: 'Being checked', active: 'Started', suspended: 'Started, its people are out', complete: 'Cleared', reward_pending: 'Cleared, its reward is out', cooldown: 'Cleared', faulted: 'Stopped by a fault', failed: 'Failed', cancelled: 'Cancelled'};
   var picked = '', find = '', waiting = 0;
 
   function whole(words, low, high) { var n = Number(words); return String(words).trim() !== '' && Number.isInteger(n) && n >= low && n <= high ? n : null; }
@@ -64,8 +64,8 @@
     var n = r.dungeon, can = editable(r, d);
     var cap = n ? n.cap : capOf(r), alive = n ? n.alive : r.alive;
     return [r.place, n ? 'Dungeon' : who(r, 2),
-      can ? number(me, r, 'cap', 'Cap', cap, 50) : cap === null ? el('span', 'faint', 'none') : String(cap),
-      alive === null ? el('span', 'faint', 'nobody near') : String(alive),
+      can ? number(me, r, 'cap', 'Cap', cap, 50) : cap === null ? el('span', 'faint', 'None') : String(cap),
+      alive === null ? el('span', 'faint', 'Nobody near') : String(alive),
       n ? can ? [number(me, r, 'back', 'Back after at least', hours(n.backMin), 44), ' to ', number(me, r, 'to', 'Back after at most', hours(n.backMax), 44), ' h'] : hours(n.backMin) + ' to ' + hours(n.backMax) + ' h'
         : can ? [number(me, r, 'back', 'Back after', backOf(r), 50), ' min'] : r.protected ? '' : backOf(r) + ' min'];
   }
@@ -77,8 +77,8 @@
     if (n) {
       return K.sheet(n.name, 'dungeon, tier ' + n.tier, [
         K.pairs([['Now', STATUS[n.status] || n.status], ['Cap', n.cap + ', shared across its rooms'], ['Alive now', String(n.alive)],
-          ['Hunt targets', n.required ? n.defeated + ' of ' + n.required + ' killed' : 'none'],
-          n.cooldownEndsAt ? ['Back in', K.left(n.cooldownEndsAt, 'now')] : null]),
+          ['Hunt targets', n.required ? n.defeated + ' of ' + n.required + ' killed' : 'None'],
+          n.cooldownEndsAt ? ['Back in', K.left(n.cooldownEndsAt, 'Now')] : null]),
         K.line(go, d.admin && n.fill ? n.filling ? el('span', 'dim', 'Filling\u2026') : K.press('Fill it now', run('fill')) : '',
           d.admin && n.clear ? K.twice('Clear it', 'Press again: everything in it goes', run('clear')) : '')
       ]);

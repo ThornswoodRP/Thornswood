@@ -136,7 +136,7 @@
       '<div class="meter"><i></i></div>' +
       '<div class="side"><span class="share"></span><span class="key">Space</span></div></div>' +
       '<div class="said" role="status"></div>' +
-      '<div class="foot"><button data-do="close">Close</button><button class="go" data-do="again">Cast again</button></div></div>';
+      '<div class="foot"><button data-do="close">Close</button><button class="go" data-do="again">Cast Again</button></div></div>';
     document.body.appendChild(root);
     at('.play').addEventListener('pointerdown', function (e) {
       if (e.button === 0 && play) { e.preventDefault(); hold(true); }
@@ -204,7 +204,7 @@
     end();
     var stage = data.stage === 'playing' ? 'game' : data.stage === 'result' ? 'result' : 'waiting';
     root.className = 'on ' + stage;
-    at('h2').textContent = stage === 'waiting' ? 'Line cast' : stage === 'result' ? (data.caught ? 'Caught' : 'Fishing') :
+    at('h2').textContent = stage === 'waiting' ? 'Line Cast' : stage === 'result' ? (data.caught ? 'Caught' : 'Fishing') :
       data.game.rare ? 'A rare fish' : 'A fish';
     at('.said').textContent = stage === 'result' ? String(data.text || '') : '';
     if (stage === 'game') { begin(); }

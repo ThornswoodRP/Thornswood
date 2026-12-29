@@ -76,6 +76,9 @@ function rig() {
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     get: function (id, key) {
@@ -620,7 +623,7 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('/hurt with a word it does not know says what it does know', /not something \/hurt knows/.test(r.H.staff(me, ['stab'], 'x').staff));
     for (let i = 0; i < 20; i++) { r.H.staff(me, ['break', 'arm'], 'x'); }
     yes('a record holds at most ' + r.H.HURT.most + ' wounds', r.rec(me).wounds.length === r.H.HURT.most);
-    r.mp.set(me, 'thornswoodHurt', { wounds: [{ k: 'stab', at: 1 }, null, 'x'], ills: [{ k: 'plague', at: 1 }], junk: 1 });
+    r.mp.set(me, 'thornswoodHurt', { wounds: [{ k: 'stab', at: 1 }, null, 'x'], ills: [{ k: 'scurvy', at: 1 }], junk: 1 });
     const back = r.rec(me);
     yes('a record rebuilt from somebody else\'s JSON keeps only what it knows', back.wounds.length === 0 &&
       back.ills.length === 0 && !('junk' in back));

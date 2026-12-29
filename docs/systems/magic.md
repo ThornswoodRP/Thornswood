@@ -11,6 +11,25 @@ Enchanting is not this profession. It is
 Bladebinder and casts a spell the enchanter has unlocked. The spell
 still has to be in this book.
 
+## Contents
+
+- [Who may cast](#who-may-cast)
+- [Learning a spell](#learning-a-spell)
+- [What a rank takes off](#what-a-rank-takes-off)
+- [Summons, the raised dead and bound weapons](#summons-the-raised-dead-and-bound-weapons)
+- [What counts as work](#what-counts-as-work)
+- [Frost](#frost)
+- [Armour spells](#armour-spells)
+- [A semester](#a-semester)
+- [A lesson](#a-lesson)
+- [The College](#the-college)
+- [The Archmage](#the-archmage)
+- [Magic outside the College](#magic-outside-the-college)
+- [Two rituals](#two-rituals)
+- [Three spells that work another way here](#three-spells-that-work-another-way-here)
+- [What you cannot do](#what-you-cannot-do)
+- [Where this is](#where-this-is)
+
 ## Who may cast
 
 A mage casts the spells they know, in the schools they hold, up to
@@ -58,8 +77,46 @@ spell is learned. Reading the tome is the other door. That book is
 already in hand, so reading it does not ask for a second copy. The
 spell one rank below is still required.
 
-A spell learned is 5 work in its school. Casting the spell afterwards
-is not work and is not a rank.
+## What a rank takes off
+
+A rank in a school makes that school's spells cheaper and never
+stronger: 10% less magicka at Advanced, 20% at Expert, 30% at Master.
+The price the game shows and the magicka it takes both go down
+(issue 10540).
+
+## Summons, the raised dead and bound weapons
+
+Each one lasts 3 minutes, unless the spell already gave it longer. The
+time is on the spell's own text, and Conjuration in the skill tree adds
+to it (issue 10542). A Flaming Familiar is an attack, so it still
+bursts within seconds.
+
+No Novice spell costs more than 50 magicka, half of what a new mage
+has. Conjure Familiar, Raise Zombie, Bound Sword and Oakflesh each cost
+about 100 before.
+
+## What counts as work
+
+- A spell you learn: 5 work in its school.
+- A spell you teach another mage: 5 work in its school.
+- Healing somebody who is hurt: 2 work in Restoration, once a day for
+  each person.
+- Clearing a dungeon you cast in: 3 work in each school you used there,
+  if you are inside when its last enemy falls.
+- A lesson you give at the College: 5 work in the school you teach, for
+  each person who has their semester from it.
+
+Each one says so when it counts (issue 10541). A spell cast at nothing
+is not work, and nor is healing somebody who is not hurt.
+
+To teach a spell, stand beside another mage and press Offer on the
+College part of Spells and recipes in the Esc menu. It lists the spells
+you know that they could learn now. They accept or refuse on the
+prompt, and it costs them a spell point like any other spell. A master
+spell is still learned from its tome, and so is every spell of somebody
+a master took on.
+
+Staff set all of these numbers on the XP page.
 
 ## Frost
 
@@ -68,6 +125,24 @@ says, 1 to 5 seconds. A second hit begins the time again and slows no
 further. It holds for everybody, a person or an enemy, and for a spell,
 a frost weapon and a trap alike. Somebody who resists frost entirely is
 not slowed.
+
+## Armour spells
+
+An armour spell counts three times while its wearer has no armour on, at
+every rank. Robes, clothes and jewellery are not armour. A shield is.
+
+| Spell | In robes | With any armour on |
+| --- | --- | --- |
+| Oakflesh | stops 14% of a blow | adds 5% |
+| Stoneflesh | 22% | 7% |
+| Ironflesh | 29% | 10% |
+| Ebonyflesh | 36% | 12% |
+| Dragonhide | 80% | 48% |
+
+It follows what is worn while the spell lasts: put a helmet on and the
+spell drops to its plain number, take it off and it counts three times
+again. Nothing stops more than 80%. One armour spell takes the place of
+another. An enemy's armour spell is Skyrim's own.
 
 ## A semester
 
@@ -89,6 +164,19 @@ does not reset it. The College does not have to be held by you. The
 doors follow [Property](property.md): if the Archmage's office holds
 the halls, you need to be let in.
 
+## A lesson
+
+A mage at Master in any school can open a lesson in one of the four
+halls, in any school they hold, from the College part of Spells and
+recipes. Whoever stays 15 minutes in one go has their semester there,
+with 1 spell point more than a desk gives: 3 for a mage, 2 for a person
+a master has taught (issue 10543).
+
+A lesson and a desk share the same 24 hours, so a day holds one or the
+other. Walking out starts the 15 minutes again. The lesson ends when
+the master ends it or leaves the hall. There is one lesson in a hall at
+a time. The desks work with or without one.
+
 ## The College
 
 Winterhold. It answers to its Archmage. That is a title, given or
@@ -97,10 +185,30 @@ mage is not the Archmage because they hit the rank. See
 [Offices](offices.md).
 
 The College does not set prices, mint coin, or grant a profession.
-The study desks are the only thing the building adds to the numbers.
+The study desks and the lessons are the only things the building adds
+to the numbers.
 
 The halls are claimable buildings. A claim on them is the College's
 problem and the court's, the same as any other hall.
+
+## The Archmage
+
+Whoever holds the doors of the Hall of the Elements is the Archmage.
+How they came to hold it is roleplay, and the same rules work whoever
+it is (issue 10546).
+
+The Archmage has a page, The College, under Office in the Esc menu,
+a tab in the College of Winterhold's own section. There they name up to five Master Wizards, one for each school, and
+invite and remove members. They invite somebody standing beside them,
+who accepts or refuses on the prompt. A Master Wizard is a member
+first.
+
+A member may open and lock each of the four halls the Archmage holds,
+and sees the open lessons wherever they are. The other rooms of the
+College go by keys. Being a member gives no spell and no spell point.
+
+The list belongs to the College. When its doors change hands the
+members stay, and the new Archmage decides who does.
 
 ## Magic outside the College
 
@@ -151,13 +259,18 @@ does ([Masters and apprentices](apprenticeship.md)). Somebody they take
 on who is a member too learns the faction's Novice spells under the
 same rules as the College's.
 
-The Volkihar Clan: Welling Blood, Necroplague, Horrid Wilting, Black
-Hand, Shadowbond, Poisoned Chalice, Enervate, Conjure Boneman, Conjure
-Mistman and Conjure Wrathman.
+Apocalypse and Triumvirate left the collection on 20 December 2026, and
+22 of the lists' first 29 spells went with them. Patrick decided on 23
+December that 18 of Odin's spells move out of the College book into the
+three lists, picked by name and theme. Their tomes are not written at
+the writing desk and are not in the dungeon pile.
 
-The Forsworn: Leech Seed, Viperbolt, Creeping Cold, Dragon's Teeth,
-Wither, Nature's Balance, Entomb, Bramble Growth, Spirit of Thornbriar,
-Call Raven and Impenetrable Grove.
+The Volkihar Clan: Black Hand, Enervate, Conjure Boneman, Conjure
+Mistman, Conjure Wrathman, Energy Leech, Strength Leech, Soul Harvest,
+Shadow Weave, Conjure Dread Shade and Shadow Legion.
+
+The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
+Familiar, Troll's Blood, Poison Strikes and Poison Nova.
 
 The Daedric Cults are not one of the sixteen factions yet. Patrick
 decided on 13 December that they come in the way any new faction does,
@@ -165,9 +278,9 @@ through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,
 and their list is learned by nobody.
 
-The Daedric Cults: Conjure Dremora Churl, Conjure Dremora Pit Fighter,
-Conjure Clannfear, Conjure Daedroth, Conjure Xivilai Sorcerer, Conjure
-Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
+The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Daedric Thrall,
+Conjure Gloom Wraith, Conjure Houndmaster, Destroy Living and Soul
+Shroud.
 
 ## Two rituals
 
@@ -212,10 +325,8 @@ the book only when Patrick has put it there. Odin's own spells are, at
 the rank of their tome's level (his page, 20 December 2026), except Mark
 and Recall, Leaguestep, Buried Storage, Create Object, Command Rune and
 the five that take a mind (Command, Subjugate, Dominate, Captivate and
-Propaganda), and the four that are already on a faction list above
-(Enervate, Viperbolt, Conjure Clannfear and Conjure Daedroth). Any other
-spell a mod adds, Apocalypse among them, is not in
-the book. It is not granted.
+Propaganda), and the 22 on a faction list above. Any other spell a mod
+adds is not in the book. It is not granted.
 
 You cannot learn a third school before master.
 

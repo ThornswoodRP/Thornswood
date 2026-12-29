@@ -142,7 +142,10 @@ in every folder that links it. So these are always copied: the game's root
 files, `Data\Platform`, `Data\NirnLabUIPlatform`, `Data\SKSE`, `Data\MCM`,
 `Data\Video`, settings, script and program files, and the vanilla masters. The
 launcher's own writes into the game folder go through `OwnGame.Unshare` or
-`OwnGame.Separate` first.
+`OwnGame.Separate` first. Before changing an INI, `Enforce` gives a shared
+file its own copy and checks the open file again before writing. If Windows
+cannot confirm the file is private or refuses the copy, the launcher leaves
+the setting alone and logs the failure.
 
 **Left out of the folder, and of every pack and installer:** decided by what
 belongs, never by whose a file is. `OwnGame.Foreign` in the launcher and

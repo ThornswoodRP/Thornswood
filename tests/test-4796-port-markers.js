@@ -9,7 +9,7 @@ function main() {
   for (const python of ['python', 'python3', 'py']) {
     const result = spawnSync(python, [
       path.join(__dirname, 'port-markers.py'), ...process.argv.slice(2),
-    ], { stdio: 'inherit' });
+    ], { stdio: 'inherit', windowsHide: true });
     if (result.error?.code === 'ENOENT' || result.status === 9009) continue;
     if (result.error) throw result.error;
     return result.status ?? 1;

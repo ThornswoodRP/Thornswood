@@ -84,7 +84,9 @@ Count-d-sides notation works too: `/roll 1d20` is one twenty sided die,
 and `/roll 3d6` is three six sided ones. A leading `d` is fine.
 `/roll` alone is a twenty. Up to 1000 sides and
 100 dice. The server rolls it, so nobody can make a number up, and
-the result goes to the same people `/ooc` reaches.
+the result goes to the same people `/ooc` reaches. Each of them reads the roller
+by name only once they are friends, and "A stranger rolls 20: 11" until
+then.
 
 ## Above the head
 
@@ -100,6 +102,9 @@ What floats:
 - `/p` sends a message to the current party across cells. It appears in Party chat and stays off overhead text.
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
+
+What the people of a world event say stands above their head and in the text
+chat too ([World events](world-events.md)).
 
 What does not float: every other command. Those stay in the box. A
 bard plays from the [emote wheel](emotes.md), which is what pays the

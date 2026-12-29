@@ -456,7 +456,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const moved = srv.say(JARL2, '/office hold jarl whiterun');
     yes('K4 Hold it here moves the office to this character, saved, and both pages are written again (' + moved.told + ')',
         srv.isJarlOf(P_JARL2, 'whiterun') && !srv.isJarlOf(P_JARL, 'whiterun') && srv.reg.lawSaves >= 1 &&
-        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && /in place of Balgruuf/.test(moved.told));
+        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && !moved.told);
     yes('K5 and nobody whose account does not hold the role can', /does not hold the Jarl of Whiterun role/.test(
         srv.say(NOBODY, '/office hold jarl whiterun').told) && !srv.isJarlOf(P_NOBODY, 'whiterun'));
 
@@ -477,8 +477,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const asked = srv.site.asked.length;
     const r = srv.say(JARL2, '/office guard whiterun ' + P_NOB2);
     yes('K8 naming another character of an account that holds the role moves the office there, and Discord is not asked (' +
-        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 &&
-        /holds Guard of Whiterun now, in place of Nobody/.test(r.told));
+        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 && !r.told);
 
     // The role taken away in Discord: the next read of the roles ends the office, and says so.
     srv.roles[P_NOBODY].guard = []; srv.roles[P_NOB2].guard = [];
@@ -816,21 +815,21 @@ function told(d) {
   function buttons(name, words) { return d[name].buttons.filter(function (b) { return b === words; }).length; }
   yes('H1 with no office there is no Office page (' + tabs('none') + ')', tabs('none') === '');
   yes('H2 the Steward of Whiterun has Door and Notice board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
-      tabs('steward').indexOf('office-door,office-board') === 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
+      ['office-door', 'office-board'].every(function (t) { return d.steward.tabs.indexOf(t) >= 0; }) && d.steward.tabs.indexOf('office-jail') < 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
   yes('H7 the Door page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
-      has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held byAlice/) && has('steward', /30 gold every 7 days/));
-  yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set rent') === 1 && buttons('steward', 'No rent') === 1);
+      has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held ByAlice/) && has('steward', /30 gold every 7 days/));
+  yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);
   yes('H10 Rent paid is for the holder, and for who held it before (#3893, #3895)',
-      buttons('steward', 'Rent paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /from when they held it/) && has('steward', /45 gold/));
-  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move it here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
+      buttons('steward', 'Rent Paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /From when they held it/) && has('steward', /45 gold/));
+  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move It Here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
   yes('H13 the Steward of Riften at a Whiterun door is told whose it is, and Breezehome is not in their list (' + d.riften.said.slice(0, 200) + ')',
-      has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held byAlice/) && buttons('riften', 'Evict') === 0);
+      has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held ByAlice/) && buttons('riften', 'Evict') === 0);
   yes('H13 a steward whose role is taken loses the pages (' + tabs('taken') + ')', tabs('taken') === '');
   yes('H14 a guard has their hold\'s jail (' + tabs('guard') + ')', d.guard.tabs.indexOf('office-jail') >= 0 && d.guard.tabs.indexOf('office-door') < 0 && has('guard', /Dragonsreach Dungeon/));
   yes('H15 somebody on the Court has its drop box and takes nothing here (' + tabs('court') + ')',
-      d.court.tabs.indexOf('office-box') >= 0 && d.court.tabs.indexOf('office-door') < 0 && has('court', /Whiterun drop box/) && buttons('court', 'Take') === 0);
+      d.court.tabs.indexOf('office-box') >= 0 && d.court.tabs.indexOf('office-door') < 0 && has('court', /Whiterun Drop Box/) && buttons('court', 'Take') === 0);
   yes('H17 an office the account holds and no character does is offered with Hold it here', has('hold', /Steward of Whiterun/) &&
-      has('hold', /held by none of your characters yet/) && buttons('hold', 'Hold it here') === 1);
+      has('hold', /Held by none of your characters yet/) && buttons('hold', 'Hold It Here') === 1);
   yes('H16 a Jarl whose role another account holds sees why they do not act, and nothing to press',
       has('clash', /neither of you acts as Jarl until staff/) && d.clash.buttons.length === 0);
   yes('H17 for Raven Rock it says Councilor', has('councilor', /neither of you acts as Councilor until staff/));
