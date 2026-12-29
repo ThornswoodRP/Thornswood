@@ -68,7 +68,7 @@ yes('the person list each second marks who is down',
 yes('the live read before each step of a fight marks it too, so a fresh down ends the fight that step',
     /const live=nativeCall\('getNpcAIState',target\);\n\s*if\(validState\(live\) && live\.isHuman\) live\.isDown=downOf\(target\);\n\s*if\(!validState\(live\) \|\| lostTarget\(a,live,room,true\) \|\|/.test(source));
 yes('and the search for a new target passes a downed person by',
-    /if\(d<best && !h\.isDown && hostile\(s,h,d\)\) \{target=id;targetState=h;best=d;\}/.test(source));
+    /if\(d<best && !h\.isDown && hostile\(s,h,d\) && !spares\(a,id\)\) \{target=id;targetState=h;best=d;\}/.test(source));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

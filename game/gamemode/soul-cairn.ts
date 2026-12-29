@@ -74,6 +74,9 @@
                 'What this one carried lies where it fell, and what it held is anybody\'s to claim.';
   var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
   var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
+  var GIVEN = 'Arkay has heard a prayer for you, and you are given back. You wake in a temple. ' +
+              'What you carried lies where you fell, if nobody has taken it.';
+  var PRAY = 'You had dropped out. A friend can pray for you at any shrine of Arkay, and staff decide whether you are given back.';
   var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
 
   try {
@@ -184,8 +187,23 @@
       return;
     }
     tell(pid, ARRIVED);
+    var prayer = g.__thornswoodEventPrayer;
+    if (prayer && prayer.waiting().some(function (r) { return r.pid === pid; })) { tell(pid, PRAY); }
     slog('profile ' + pid + ' is dead for good: taken from ' + here.desc + ' ' + here.pos.map(Math.round).join(',') +
          ' to the Soul Cairn');
+  }
+
+  /*
+    Somebody given back after dropping out of an event (event-crash-prayer.ts)
+    wakes in the temple a death where they fell leads to. It is put on them as
+    where they were taken from, so leave takes them there: now, or when they
+    next join, from the Soul Cairn or from where they fell.
+  */
+  function wakeInTemple(pid) {
+    var actorId = (mp.getActorsByProfileId(Number(pid)) || [])[0], fell = fellAt(actorId);
+    if (!fell) { return; }
+    var to = resolveArrival({ desc: fell.desc, pos: fell.pos, cameIn: cameInOf(actorId) });
+    if (to) { mp.set(actorId, FROM_PROPERTY, { desc: to.desc, pos: to.pos.slice(), rot: to.rot.slice(), temple: true }); }
   }
 
   /* Back to the living (an admin's /unpk): where they were taken from, once. */
@@ -195,12 +213,12 @@
     try {
       mp.set(actorId, FROM_PROPERTY, null);
       var here = placeOf(actorId);
-      if (here && inIt(here.desc)) { moveTo(actorId, from); }
+      if (from.temple || here && inIt(here.desc)) { moveTo(actorId, from); }
     } catch (e) {
       slog('profile ' + pid + ' is no longer dead for good and could not be taken back: ' + e);
       return;
     }
-    tell(pid, BACK);
+    tell(pid, from.temple ? GIVEN : BACK);
     slog('profile ' + pid + ' is no longer dead for good: back to ' + from.desc + ' ' + from.pos.map(Math.round).join(','));
   }
 
@@ -260,7 +278,7 @@
 
   g.__thornswoodSoulCairn = {
     WORLDS: WORLDS, ROOMS: ROOMS, ARRIVAL: ARRIVAL, FROM_PROPERTY: FROM_PROPERTY, REFUSED: REFUSED,
-    inIt: inIt, holds: holds, refuseMove: refuseMove, wake: wake, tick: tick, state: state
+    inIt: inIt, holds: holds, refuseMove: refuseMove, wake: wake, wakeInTemple: wakeInTemple, tick: tick, state: state
   };
   slog('ready: the dead for good arrive at ' + ARRIVAL.desc + ' ' + ARRIVAL.pos.map(Math.round).join(','));
 })();

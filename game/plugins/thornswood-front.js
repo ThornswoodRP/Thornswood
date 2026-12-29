@@ -8249,6 +8249,7 @@
     DIN-Pro-bold, a picture of a commercial face nobody may hand on.
   */
   const HEAD_MS = 6000;
+  const HEAD_NEXT_MS = 4000;             // a line with more behind it, from somebody of a world event (#10494)
   const HEAD_COLOUR = [0.95, 0.91, 0.82, 0.95];
   const MARK_COLOUR = {
     whisper: [0.62, 0.78, 0.95, 0.95],
@@ -8450,7 +8451,8 @@
       overheadHeads[key] = {
         text: String(doc.text),
         profile: Number(doc.profile) || 0,
-        until: Date.now() + HEAD_MS,
+        next: Array.isArray(doc.next) ? doc.next.map(String) : [],
+        until: Date.now() + (doc.next && doc.next.length ? HEAD_NEXT_MS : HEAD_MS),
         id: had && had.text === String(doc.text) ? had.id : 0,
         said: had && had.text === String(doc.text) ? had.said : ''
       };
@@ -8487,6 +8489,12 @@
     let any = false;
     for (const k in overheadHeads) {
       if (!Object.prototype.hasOwnProperty.call(overheadHeads, k)) { continue; }
+      if (now >= overheadHeads[k].until && overheadHeads[k].next.length) {
+        const more = overheadHeads[k];
+        overheadDrop(more);
+        more.text = more.next.shift();
+        more.until = now + (more.next.length ? HEAD_NEXT_MS : HEAD_MS);
+      }
       if (now >= overheadHeads[k].until) {
         overheadDrop(overheadHeads[k]);
         delete overheadHeads[k];

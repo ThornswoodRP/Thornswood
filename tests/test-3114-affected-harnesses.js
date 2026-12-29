@@ -70,7 +70,7 @@
 //      three stopped over the older build in the queue). Product code read
 //      by its path is not followed: reading the gamemode as text reads no
 //      table. Nor is a .ps1 harness's text all it reads: one that runs
-//      another .ps1 harness is held back with it (#10856).
+//      other test code is held back with it (#10856).
 //  11. the traces of the gate's shares are joined into one file (#8060:
 //      gate-map.yml traces the gate in shares, since the whole of it left up
 //      to 585 harnesses unrun on one runner), and the map built from that
@@ -598,8 +598,13 @@ try {
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const file = path.join(__dirname, 'test-nowhere.js');\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-said.js'), "// the gamemode-tables folder is the build's; this reads none of it\nconst t = 'gamemode-tables';\n");
+    // test-4233-tests-cannot-pass-blind.ps1: runs another PowerShell harness (#9569).
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-tables.ps1'), "$generated = Join-Path $Repo 'game\\gamemode-tables'\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs.ps1'), "$other = Join-Path $PSScriptRoot 'test-tables.ps1'\n& $Shell -File $other\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-runs-js.ps1'), "node (Join-Path $PSScriptRoot 'test-page.js')\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-product.ps1'), "$gm = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\\game\\gm.js'))\n");
     const name = (n) => rel + '/tests/' + n;
-    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js'].map(name);
+    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js', 'test-runs.ps1', 'test-runs-js.ps1', 'test-product.ps1'].map(name);
     for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
     const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
     const why = (n) => s10.why[name(n)] || 'not held', held = (n) => s10.run.indexOf(name(n)) >= 0;
@@ -609,6 +614,11 @@ try {
         held('test-intent.js') && new RegExp('names game/gamemode-tables through ' + rel + '/tests/test-page\\.js').test(why('test-intent.js')));
     yes('  and one that runs another\'s fixture from its path parts (' + why('test-vm.js') + ')',
         held('test-vm.js') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-vm.js')));
+    yes('  and a PowerShell one that runs another that names them (' + why('test-runs.ps1') + ')',
+        held('test-runs.ps1') && new RegExp('through ' + rel + '/tests/test-tables\\.ps1').test(why('test-runs.ps1')));
+    yes('  or runs a JavaScript one that does (' + why('test-runs-js.ps1') + ')',
+        held('test-runs-js.ps1') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-runs-js.ps1')));
+    yes('  a PowerShell one that reads product code as text is not (' + why('test-product.ps1') + ')', !held('test-product.ps1'));
     yes('  one that reads product code as text is not, though that code names the tables (' + why('test-text.js') + ')', !held('test-text.js'));
     yes('  nor one that reads only a data file by path (' + why('test-rows.js') + ')', !held('test-rows.js'));
     yes('  nor one whose named code file is not there', !held('test-missing.js'));
@@ -659,6 +669,12 @@ try {
       'test-by-root.ps1': "$said = @(& (Get-BoxPowerShell) -NoProfile -File (Join-Path $repo '" + rel.split('/').join('\\') + "\\tests\\test-child.ps1') 2>&1)\n",
       // test-4169-nexus-console-437.ps1: in the text of a command.
       'test-by-text.ps1': "$Nexus = Join-Path (Join-Path $Up 'tests') 'test-child.ps1'\n$child = \"exit 0; & '\" + $Nexus.Replace(\"'\", \"''\") + \"' -Only\"\n",
+      // test-publish-server-build.ps1: loads a helper that names the build.
+      'Rig.ps1': "$tables = 'game/gamemode-tables'\n",
+      'test-by-dot.ps1': ". (Join-Path $PSScriptRoot 'Rig.ps1')\n",
+      // test-4233-tests-cannot-pass-blind.ps1 runs test-third-party.js so.
+      'test-page.js': "// boots over game/gamemode-tables\n",
+      'test-by-node.ps1': "$third = Join-Path $PSScriptRoot 'test-page.js'\n$out = & node $third 2>&1\n",
       'test-twice.ps1': "& (Join-Path $PSScriptRoot 'test-by-call.ps1')\n",
       // test-6119-secrets-walk-scratch.ps1: reads it as text.
       'test-reads.ps1': "$path = Join-Path $PSScriptRoot 'test-child.ps1'\n$text = [IO.File]::ReadAllText($path)\n",
@@ -677,6 +693,8 @@ try {
     yes('  one that calls it where it names it (' + why('test-by-call.ps1') + ')', through('test-by-call.ps1'));
     yes('  one that runs it by its path from the root (' + why('test-by-root.ps1') + ')', through('test-by-root.ps1'));
     yes('  one that runs it in the text of a command (' + why('test-by-text.ps1') + ')', through('test-by-text.ps1'));
+    yes('  one that loads a helper that names them (' + why('test-by-dot.ps1') + ')', held('test-by-dot.ps1') && why('test-by-dot.ps1').indexOf(name('Rig.ps1')) >= 0);
+    yes('  one that runs a JavaScript harness by a variable (' + why('test-by-node.ps1') + ')', held('test-by-node.ps1') && why('test-by-node.ps1').indexOf(name('test-page.js')) >= 0);
     yes('  and one that runs a harness that runs it (' + why('test-twice.ps1') + ')', through('test-twice.ps1'));
     yes('  one that reads it as text is not (' + why('test-reads.ps1') + ')', !held('test-reads.ps1'));
     yes('  nor one that only says its name or has the call in a comment (' + why('test-says.ps1') + ')', !held('test-says.ps1'));

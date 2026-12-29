@@ -440,7 +440,9 @@
     for (var i = 0; i < ts.length; i++) {
       var t = ts[i];
       if (t && typeof t.place === 'string' && t.place && Number.isSafeInteger(t.at)) {
-        out.titles.push({ place: t.place, at: t.at });
+        var kept = { place: t.place, at: t.at };
+        if (typeof t.title === 'string' && /^[^\n]{1,64}$/.test(t.title)) { kept.title = t.title; }
+        out.titles.push(kept);
       }
     }
     out.renown = Number.isSafeInteger(v.renown) && v.renown > 0 ? v.renown : 0;
@@ -456,7 +458,7 @@
   */
   function lineOf(rec) {
     if (!rec.titles.length && !rec.renown) { return ''; }
-    var names = rec.titles.map(function (t) { return titleOf(t.place); });
+    var names = rec.titles.map(function (t) { return t.title || titleOf(t.place); });
     var line = names.join(', ');
     if (rec.renown) { line += (line ? '. ' : '') + 'Renown ' + rec.renown; }
     return line;
@@ -476,6 +478,23 @@
     var line = lineOf(readLegend(actorId));
     held[actorId] = line;
     return line;
+  }
+
+  /*
+    A title a world event's ending gives (#9581, event-story.ts), kept and
+    shown beside the champion's titles and with no renown, since no place was
+    cleared as a Legend. Had once. True when the character has it now.
+  */
+  function grant(actorId, place, title) {
+    if (typeof title !== 'string' || !/^[^\n]{1,64}$/.test(title)) { return false; }
+    var rec = readLegend(actorId);
+    if (rec.titles.some(function (t) { return t.title === title; })) { return true; }
+    rec.titles.push({ place: String(place), at: Date.now(), title: title });
+    try { mp.set(actorId, LEGEND_PROPERTY, rec); }
+    catch (e) { llog('could not keep the title', title, 'for', Number(actorId).toString(16) + ':', e); return false; }
+    held[actorId] = lineOf(rec);
+    say(actorId, 'You are ' + title + '.');
+    return true;
   }
 
   // ------------------------------------------------------------ the clear --
@@ -659,7 +678,7 @@
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
-      if (rec.titles.some(function (t) { return t.place === place; })) {
+      if (rec.titles.some(function (t) { return t.place === place && !t.title; })) {
         say(who, place + ' is cleared again. You are ' + titleOf(place) + ' already.');
         continue;
       }
@@ -840,7 +859,7 @@
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, fillSlots: fillSlots,
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, grant: grant, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
