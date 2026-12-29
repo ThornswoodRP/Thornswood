@@ -17,7 +17,7 @@ overlays into that one page:
 - what a character is, for the pages that show it (`thornswood-skills.js`),
 - character creation, full screen, from the first time in until Confirm (`thornswood-creation.js`),
 - who is on, the party, friends and requests, for the Esc menu's People pages (`thornswood-party.js`),
-- journals and group books, for the Esc menu's Journal and Office pages (`thornswood-journal.js`),
+- the journals the server sent, for the Esc menu's Journal page (`thornswood-journal.js`),
 - the notice board (`thornswood-board.js`),
 - the trade panel (`thornswood-trade.js`),
 - the guild trader and merchant panel (`thornswood-merchant.js`),

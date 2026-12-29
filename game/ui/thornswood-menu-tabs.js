@@ -85,10 +85,7 @@
       if (window.thornswoodParty) { add('online','Online','People','People','online',''); add('party','Party','People','People','party-page',''); add('friends','Friends','People','People','friends',''); }
       if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeon-builder','Dungeon builder','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
-      if (window.thornswoodJournal) {
-        add('journal','Journal','People','People','journal','');
-        if (o && o.staff && window.thornswoodJournal.escSections().indexOf('boards') >= 0) add('boards','Boards','People','People','ledgers','boards');
-      }
+      if (window.thornswoodJournal) add('journal','Journal','People','People','journal','');
       if (c.activeQuests) add('quests','Quests','People','People','quests','');
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
