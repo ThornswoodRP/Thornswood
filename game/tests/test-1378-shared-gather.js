@@ -251,8 +251,8 @@ if (harvestFn && plantAtFn && HARVESTS_BY_BASE && HARVESTS) {
     yes('a lavender already on the ladder was found', !!wild);
     const picked = harvest(1, 0x93, wild);
     const keys = Array.from(lastUse.keys());
-    yes('the first gatherer is handed one',
-      /^You pick /.test(picked || '') && adds.length === 1 && adds[0][2] === 1);
+    yes('the first gatherer is handed one, and is not told what they see (#10733)',
+      picked === '' && adds.length === 1 && adds[0][2] === 1);
     yes('the wait is stored on the plant, not the person',
       keys.length === 1 && keys[0] === 'plant:147');
 
@@ -263,11 +263,11 @@ if (harvestFn && plantAtFn && HARVESTS_BY_BASE && HARVESTS) {
 
     const other = harvest(4, 0x94, wild);
     yes('the flower beside it is a different plant',
-      /^You pick /.test(other || '') && adds.length === secondAdds + 1);
+      other === '' && adds.length === secondAdds + 1);
 
     const planterPick = harvest(1, 0x95, PLANTER);
     yes('the unranked planter is now a gather and hands one',
-      /^You pick /.test(planterPick || '') && adds[adds.length - 1][1] === '77e1c:Skyrim.esm');
+      planterPick === '' && adds[adds.length - 1][1] === '77e1c:Skyrim.esm');
 
     yes('the hive, the clam and the churn are not gatherer plants',
       built.plantAt('dbf8b3:Thornswood-Content.esp') === null &&

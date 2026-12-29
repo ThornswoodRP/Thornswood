@@ -112,7 +112,14 @@ $poll = Lift $chars 'static void PollChoice()'
 Yes 'PollChoice renews the pass on every tick, before it looks for a new choice' (
     $poll -match 'JoinPass\.Tick\(PresenceLog\);[\s\S]*Chars\.ReadChoice\(out pickedAt\)' -and
     $poll -match 'if \(id <= 0\) return;[\s\S]*if \(id == chosenId\)\s*\{[^}]*return;\s*\}')
-Yes 'and fetches one at once for a character just picked' ($poll -match 'chosenId = id;\s*JoinPass\.For\(id, PresenceLog\);')
+# The same character picked again starts a new session, which the pass on
+# hand does not prove (#1320): on 28 Dec 2026 one waited 42 seconds for the
+# next renewal. So a pass is asked for at each pick, before the early return.
+$forAt = $poll.IndexOf('JoinPass.For(id, PresenceLog);')
+Yes 'and fetches one at once for every pick, the same character again too' (
+    $poll -match 'if \(id != chosenId \|\| pickedAt != passPickedAt\)\s*\{\s*passPickedAt = pickedAt;\s*JoinPass\.For\(id, PresenceLog\);\s*\}' -and
+    $forAt -gt 0 -and $forAt -lt $poll.IndexOf('if (id == chosenId)'))
+Yes '  once for each pick, not on every tick' (([regex]::Matches($poll, 'JoinPass\.For\(')).Count -eq 1)
 $start = Lift $chars 'static async Task StartPlayAsync()'
 Yes 'Play forgets the last session''s pass before the game starts' ($start -match 'JoinPass\.Forget\(\);[\s\S]*await PlayAsync\(\);\s*\}$')
 

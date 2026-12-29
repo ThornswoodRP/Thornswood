@@ -17,6 +17,14 @@
                     '/dungeon enter' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
+                    A view with ask is a question instead of a dungeon
+                    (event-for-good.ts): its words, its two buttons' names,
+                    and the command they send, with yes or no. One with
+                    choices has a button for each (event-story.ts), which
+                    sends the command with its number. One without words is
+                    the answers to somebody standing there: what they say is
+                    in the chat and above their head (#10494), so the panel
+                    is small, at the foot of the screen, and hides neither.
 
   The server owns which doors ask and what is inside. This page draws the
   view the dungeon entry block sends (view, in game/gamemode/dungeon-entry.ts)
@@ -60,37 +68,44 @@
   */
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:760px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
+    '  background:var(--veil);',
+    '  font-family:var(--font);color:var(--text)}',
+    '#' + ID + '.on{display:grid;place-items:center;place-content:center}',
+    '#' + ID + ' .panel{position:relative;width:760px;max-width:calc(var(--sw,100vw) - 48px);max-height:calc(var(--sh,100vh) - 48px);',
     '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:#17140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px;line-height:1.45}',
+    '  background:var(--win);border-radius:calc(var(--round) + 4px);',
+    '  box-shadow:0 24px 80px rgba(0,0,0,.7)}',
+    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:calc(var(--size,15px) + 12px);font-family:var(--head);font-weight:normal;line-height:1.1;',
+    '  color:var(--bright);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}',
+    '#' + ID + ' h2 .sub{font-size:var(--size,15px);color:var(--dim);font-style:italic}',
+    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:calc(var(--size,15px) + 2px);line-height:1.45}',
     '#' + ID + ' .tier{display:flex;align-items:center;gap:12px;margin-bottom:14px}',
     '#' + ID + ' .tiers{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}',
     '#' + ID + ' .tiers button{display:grid;gap:6px;text-align:left;letter-spacing:0;text-transform:none;min-width:120px}',
-    '#' + ID + ' .tiers button[aria-pressed=true]{border-color:#e9d19b;background:rgba(198,170,109,.22)}',
-    '#' + ID + ' .tier b{font-weight:normal;font-size:20px;color:#e9d19b;letter-spacing:.08em;text-transform:uppercase}',
+    '#' + ID + ' .tiers button[aria-pressed=true]{border-color:var(--acc);background:var(--line)}',
+    '#' + ID + ' .tier b{font-weight:normal;font-size:calc(var(--size,15px) + 6px);color:var(--acc);letter-spacing:.08em;text-transform:uppercase}',
     '#' + ID + ' .pips{display:flex;gap:6px}',
-    '#' + ID + ' .pip{width:14px;height:14px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25)}',
-    '#' + ID + ' .pip.on{background:#c6aa6d;border-color:#e9d19b}',
+    '#' + ID + ' .pip{width:14px;height:14px;border:1px solid var(--edge);background:var(--panel)}',
+    '#' + ID + ' .pip.on{background:var(--acc);border-color:var(--acc)}',
     '#' + ID + ' p{margin:0 0 10px}',
-    '#' + ID + ' .here{color:#f6e9c8;padding:8px 12px;margin-top:6px;',
-    '  border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
-    '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;',
-    '  border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
+    '#' + ID + ' .here{color:var(--bright);padding:8px 12px;margin-top:6px;',
+    '  border:1px solid var(--edge);background:var(--tile)}',
+    '#' + ID + ' .said{color:var(--bright);padding:8px 12px;margin-bottom:12px;',
+    '  border:1px solid var(--edge);background:var(--tile)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line);',
     '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' button{font:max(12px,calc(var(--size) - .5px))/1.45 var(--font);cursor:pointer;min-height:30px;padding:0 13px;',
+    '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
+    '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
+    '#' + ID + ' .says{display:grid;gap:8px;margin-top:14px}',
+    '#' + ID + ' .says button{text-align:left;white-space:normal;padding:10px 12px}',
+    '#' + ID + '.answers{background:none;place-content:end center;padding-bottom:24px}',
+    '#' + ID + '.answers .panel{width:560px;max-height:calc(var(--sh,100vh) * .45)}',
+    '#' + ID + '.answers h2{padding:10px 18px;font-size:calc(var(--size,15px) + 4px)}',
+    '#' + ID + '.answers .body{padding:10px 18px}',
+    '#' + ID + '.answers .says{margin-top:0}',
+    '#' + ID + '.answers .foot{padding:8px 18px}',
     '#' + ID + ' button:disabled{opacity:.45}'
   ].join('\n');
 
@@ -103,7 +118,7 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel"><h2>Dungeon</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="back">Turn back</button>' +
+      '<div class="foot"><button data-do="back">Turn Back</button>' +
       '<button class="go" data-do="enter">Enter</button></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (e) {
@@ -118,12 +133,33 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function named(d) { return d && d.ask && !d.ask.words.length ? 'on answers' : 'on'; }
   function draw() {
     if (!root) { return; }
     var d = data || {};
     var title = root.querySelector('h2');
     // A Legend says it is sealed, for its factions, or cleared (#8112, #8110).
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
+    root.querySelector('[data-do="enter"]').style.display = d.ask && d.ask.choices ? 'none' : '';
+    root.querySelector('[data-do="enter"]').textContent = d.ask && d.ask.yes ? d.ask.yes : 'Enter';
+    root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn Back';
+    root.className = shown ? named(d) : '';
+    if (d.ask) {
+      put(root.querySelector('.body'), d.ask.words.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('') +
+        (d.ask.choices && d.ask.choices.length ? '<div class="says">' + d.ask.choices.map(function (c, n) { return '<button data-choice="' + n + '">' + esc(c) + '</button>'; }).join('') + '</div>' : ''), (d.name || '') + ':' + (d.at || ''));
+      root.querySelector('[data-do="enter"]').disabled = false;
+      root.querySelector('[data-do="back"]').disabled = false;
+      Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (button) {
+        button.disabled = false;
+        button.onclick = function () {
+          if (!shown || sent) { return; }
+          sent = true;
+          Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (b) { b.disabled = true; });
+          net(d.ask.send + ' ' + button.getAttribute('data-choice'));
+        };
+      });
+      return;
+    }
     var pips = '';
     for (var i = 1; i <= (Number(d.of) || 5); i++) {
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
@@ -143,7 +179,7 @@
     if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }
     // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).
     if (d.partyCount > 0) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+'</div>'; }
-    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button>'; }
+    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not Ready':'Ready')+'</button>'; }
 
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('.foot button');
@@ -161,12 +197,12 @@
     sent = true;
     var buttons = root.querySelectorAll('.foot button');
     for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = true; }
-    net('/dungeon enter');
+    net(data && data.ask ? data.ask.send + ' yes' : '/dungeon enter');
   }
 
   function back() {
     if (!shown) { return; }
-    if (!sent) { sent = true; net('/dungeon back'); }
+    if (!sent) { sent = true; net(data && data.ask ? data.ask.send + ' no' : '/dungeon back'); }
     close();
   }
 
@@ -176,7 +212,7 @@
     if (shown) { return; }
     shown = true;
     sent = false;
-    root.className = 'on';
+    root.className = named(data);
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
     if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 0) net('/dungeon refresh'); }, 1500);

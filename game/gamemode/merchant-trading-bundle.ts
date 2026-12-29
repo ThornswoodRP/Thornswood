@@ -1779,6 +1779,8 @@ function createKillContracts(deps) {
   }
   // Switched off while its dungeon is away between turns (dungeon-rest.ts, #10367): it comes back with the dungeon.
   function away(id) {return typeof deps.away==='function' && deps.away(id)===true;}
+  // Staff shut its dungeon down (dungeon-rest.ts): nobody is sent there, and work already held waits.
+  function shut(row) {return typeof deps.shut==='function' && row.refs.some(function(ref){return deps.shut(mp.getIdFromDesc(ref))===true;});}
   function snapshot(id,orAway) {
     try {
       var ref=mp.getDescFromId(id),source=sources[ref];
@@ -1808,7 +1810,7 @@ function createKillContracts(deps) {
     if(!row)return {ok:false,why:'unknown'};
     if(own(b.open,id))return {ok:false,why:'open'};
     if(!retained || !doubt)return {ok:false,why:'recovery'};
-    var current=bodies(row);
+    var current=shut(row)?null:bodies(row);
     if(!current)return {ok:false,why:'unavailable'};
     current.forEach(function(body){
       if(doubt[id] || body.dead)retained[body.ref]=Math.max(own(retained,body.ref)?retained[body.ref]:-1,body.life);
@@ -1850,7 +1852,8 @@ function createKillContracts(deps) {
     if(!validEntry(row,b.open[id],history(b)))doubt[id]=true;
     b.killUncertain=doubt;delete b.open[id];return {ok:true};
   }
-  return {rows:rows,available:function(id){return own(byId,id) && !!bodies(byId[id]);},
+  return {rows:rows,available:function(id){return own(byId,id) && !shut(byId[id]) && !!bodies(byId[id]);},
+    shut:function(id){return own(byId,id) && shut(byId[id]);},
     away:function(id){return own(byId,id) && byId[id].refs.some(function(ref){return away(mp.getIdFromDesc(ref));});},
     take:take,credit:credit,ready:ready,verified:verified,abandon:abandon};
 }
@@ -2145,8 +2148,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
-  Folgunthur. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the dragon claws people take
+  where they lie: Folgunthur's Ivory Claw and the seven of #8492. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -2165,7 +2168,8 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
- tokens.add('ab7bb:skyrim.esm');
+ // Ivory, iron, ebony, ruby, emerald, glass, coral, sapphire.
+ for(const claw of ['ab7bb','8cdfa','5af48','4b56c','ed417','7c260','b634c','663d7'])tokens.add(claw+':skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -2843,6 +2847,20 @@ function createMerchantTrading(deps) {
   function placeOf(reference) {
     return places[reference] || null;
   }
+  // Somebody who gives work and trades nothing (#9578, game/data/quest-givers.json):
+  // no purse, no shelf and no price list, only the quests that name them.
+  function giverOf(merchantId) {
+    return typeof deps.giver === 'function' && deps.giver(merchantId) || null;
+  }
+  // What stands behind a panel: the trader's purse and shelf as the ledger
+  // has them, or the giver, who has neither.
+  function stateOf(merchantId, how, caller) {
+    var giver = giverOf(merchantId);
+    return giver ? {reference:giver.reference,giver:giver} : ageStock(merchantId,purses[how](merchantId),caller);
+  }
+  function standsAt(state) {
+    return state.giver ? {name:state.giver.name,locationName:state.giver.place,hold:state.giver.hold,bookHold:null} : placeOf(state.reference);
+  }
 
   function fail(text, view) {
     return { text: text, view: view || null };
@@ -2981,8 +2999,9 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
-    var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
+    var giver = state.giver;
+    var catalog = !giver && prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
+    var offers = [], supplyIds = [], availablePurse=giver ? 0 : COMMISSION_STATE.spendable(state);
     var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
@@ -2995,7 +3014,7 @@ function createMerchantTrading(deps) {
         });
       } catch (error) { packReady = false; pack = []; }
     }
-    var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
+    var canTrade = !giver && packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
     for (var i = 0; i < catalog.length; i++) {
       var row = catalog[i];
@@ -3055,13 +3074,15 @@ function createMerchantTrading(deps) {
     }
     var view = {
       open: true,
+      // Only work here: the panel has no trade page and no purse.
+      workOnly: !!giver,
       transfer: settlement.available(),
       canTrade: canTrade,
       trader: place.name || 'Trader',
       place: place.locationName || '',
       hold: place.bookHold,
-      purse: state.purse,
-      reservedPurse:state.purse-availablePurse,
+      purse: giver ? null : state.purse,
+      reservedPurse:giver ? 0 : state.purse-availablePurse,
       gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
       at: at,
       offers: offers,
@@ -3077,14 +3098,14 @@ function createMerchantTrading(deps) {
       // plain piece, so the panel says which pieces a sale leaves (#4721).
       kept: kept,
       supply: supply,
-      tax: taxRate(place),
+      tax: giver ? 0 : taxRate(place),
       quests: questView(actorId,merchantId),
       // What talk in the shop is of today (#8113, dungeon-rumours.ts).
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     // The last sales here, for whoever may read the trade log: undefined for everybody else.
-    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    var sales = typeof deps.sales === 'function' && !giver ? deps.sales(profileId, merchantId) : undefined;
     if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -3205,18 +3226,18 @@ function createMerchantTrading(deps) {
     }
     var state;
     try {
-      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+      state = stateOf(session.merchantId,'read',function(){return ownsSession(session.actorId,profileId,session);});
     } catch(error) {
       var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
       if (!active || sessions.get(profileId)!==session) return;
       closeWith(profileId,session,note,views);
       return;
     }
-    var place = state && placeOf(state.reference);
+    var place = state && standsAt(state);
     // A trader the ledger or the places no longer hold cannot be shown, so its
     // session ends the way opening it would refuse.
     if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
-    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    if (!place || !place.bookHold && !state.giver) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
     var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
     var current = sessionIdentity(world.actor(session.actorId));
     if (!active || sessions.get(profileId) !== session) return;
@@ -3251,7 +3272,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'e') {
       var pressed = parseInt(String(parts[2] || ''), 16);
-      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed))) {
+      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed) && !giverOf(pressed))) {
         return { text: '', view: null };
       }
       if (!active || sessions.get(profileId)!==requestSession) return {text:'',view:null};
@@ -3281,12 +3302,12 @@ function createMerchantTrading(deps) {
       var identity=sessionIdentity(reached.human);
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
       var state;
-      try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
+      try { state = stateOf(merchantId,'prepare',function(){return active && sessions.get(profileId)===prior;}); }
       catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
-      var place = placeOf(state.reference);
-      if (!place || !place.bookHold) {
+      var place = standsAt(state);
+      if (!place || !place.bookHold && !state.giver) {
         return fail('This trader has no hold price list.', closedView(actorId,profileId,prior));
       }
       var repeat = prior && prior.merchantId === merchantId && (now() - prior.at) < 3000;
@@ -3300,7 +3321,7 @@ function createMerchantTrading(deps) {
       sessions.set(profileId,nextSession);
       viewOwners.set(opened,{actorId:actorId,profileId:profileId,session:nextSession});
       return {
-        text: repeat ? '' : (opened.transfer
+        text: repeat || state.giver ? '' : (opened.transfer
           ? ('Trading with ' + opened.trader + ' in ' + opened.place + '. Purse ' + opened.purse + '.')
           : ('The list for ' + opened.trader + ' is open. ' + opened.note)),
         view: opened
@@ -3365,7 +3386,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.'+(result.items&&result.items.length?' You are paid '+result.gold+' gold and given: '+result.items.join(', ')+'.':''):(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -3380,16 +3401,17 @@ function createMerchantTrading(deps) {
       if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
       var questState;
       try {
-        questState = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);});
+        questState = stateOf(merchantId,'prepare',function(){return ownsSession(actorId,profileId,originalSession);});
       } catch(error) {
         if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
         if (typeof deps.log === 'function') deps.log('Merchant shelf refresh failed after quest: ' + error);
         return refuseSession(text + ' The shelf could not be refreshed. Open the trader panel again.');
       }
-      var questPlace=questState && placeOf(questState.reference);
+      var questPlace=questState && standsAt(questState);
       var questResponse=questState && questPlace ? viewFor(merchantId,questState,questPlace,actorId,profileId,text,{session:originalSession,identity:originalSession.identity}) : closedView(actorId,profileId,originalSession);
       return questResponse && isCurrentView(actorId,questResponse) ? fail(text,questResponse) : {text:'',view:null};
     }
+    if (giverOf(merchantId)) return fail('They trade nothing.');
     if (verb === 'buy' || verb === 'sell' || verb === 'supply') {
       return trade(actorId, profileId, merchantId, verb, parts.slice(2), originalSession);
     }
@@ -3580,7 +3602,7 @@ function createMerchantTrading(deps) {
 
   function activate(actorId, merchantId) {
     if (!active) return fail('Trading is unavailable.');
-    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId)) return null;
+    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId) && !giverOf(merchantId)) return null;
     var human = world.actor(actorId);
     var profileId = human && Number(human.profileId) || 0;
     return command({
@@ -3634,10 +3656,14 @@ function createMerchantTrading(deps) {
     },
     questRole: function(merchantId) {
       if (!active) return null;
+      var giver=giverOf(merchantId);
+      if (giver) return giver.role;
       var state=purses.read(merchantId);
       return active && state ? permits.roleOf(state.reference) : null;
     },
     questHold: function(merchantId) {
+      var giver=active && giverOf(merchantId);
+      if (giver) return giver.hold;
       var state=active && purses.read(merchantId),place=state && placeOf(state.reference);
       return place && place.hold || '';
     },
@@ -3699,6 +3725,13 @@ function installMerchantTrading(env) {
       } catch (e) {}
     });
   }
+  // Who gives work and trades nothing (#9578), by the id each has in this load order.
+  var givers = new Map(), giverRows = env.givers && env.givers.givers || {};
+  Object.keys(giverRows).forEach(function (key) {
+    var row = giverRows[key];
+    var found = mp.getIdFromDesc(row.ref);
+    if (found) givers.set(Number(found) >>> 0, {reference:row.ref,name:row.name,role:row.role,place:row.place,hold:row.hold});
+  });
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
   var salesBook = createSalesBook({
     file: env.salesFile, mp: mp, log: log,
@@ -3817,6 +3850,7 @@ function installMerchantTrading(env) {
       return fn(name);
     },
     isTrader: function (id) { return traderIds.has(Number(id) >>> 0); },
+    giver: function (id) { return givers.get(Number(id) >>> 0) || null; },
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);

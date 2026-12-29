@@ -25,8 +25,8 @@
     2. Detaches at origin/main. On a branch it does not move, because git
        pull moves a branch; it only does the next step for that branch.
     3. Brings every submodule this checkout has fetched to the commit the
-       checkout pins (git submodule update --checkout, which fetches the
-       commit when it is not here and never overwrites a change). One that
+       checkout pins, with a fetch when the commit is not here and a git
+       checkout in the submodule, which never overwrites a change. One that
        was never fetched, as in a new worktree, stays as it is: git status
        does not count it and Ship does not need it. The submodules a
        submodule has fetched of its own, the fork's vcpkg, go to the commits
@@ -48,6 +48,12 @@
   config.worktree of the tree it runs in into every new worktree. So the
   move is this script, which takes each submodule along itself, and Ship
   and Check-ShipReady name a submodule a move by hand left behind.
+  Until 28 Dec step 3 was git submodule update, and that does write config
+  (#10778): it sets core.worktree in the submodule's shared config when it is
+  not there, and in a clone with extensions.worktreeConfig on it is not, since
+  git keeps it in config.worktree. Every linked worktree of the fork then
+  looked for its files in engine\skymp's folder, and git showed them all as
+  deleted in 46 worktrees. A plain checkout in the submodule writes none.
 
   Then it asks what Ship asks (Fresh-Checkout.ps1) and prints the answer.
 
@@ -222,7 +228,7 @@ function Confirm-Submodule($s) {
     }
     $at = First (Invoke-Git $s.Dir @('rev-parse', 'HEAD'))
     if ($at -and -not (Test-Held $s.Dir $at)) {
-        # The new id is fetched by the submodule update in step 3, so a map's
+        # The new id is fetched here or in step 3, so a map's
         # new commit is held when the fork's own branches hold it once fetched.
         $null = Invoke-Git $s.Dir @('fetch', '--quiet', 'origin')
         $new = Test-RewrittenHeld $s.Dir $at
@@ -284,7 +290,14 @@ if ($moveTop) {
 # Each one first, then those it has fetched of its own, whose pins are the
 # ones of the commit it is at by then.
 function Move-Submodule([string]$In, $s, [string]$By) {
-    $u = Invoke-Git $In @('submodule', 'update', '--checkout', '--', $s.Path)
+    $u = Invoke-Git $In @('rev-parse', '--verify', "HEAD:$($s.Path)")
+    $want = First $u
+    if ($u.Code -eq 0 -and (Invoke-Git $s.Dir @('cat-file', '-e', "$want^{commit}")).Code -ne 0) {
+        $u = Invoke-Git $s.Dir @('fetch', '--quiet', 'origin')
+        # A pin no branch holds is not in that fetch, and GitHub gives it by id.
+        if ($u.Code -eq 0 -and (Invoke-Git $s.Dir @('cat-file', '-e', "$want^{commit}")).Code -ne 0) { $u = Invoke-Git $s.Dir @('fetch', '--quiet', 'origin', $want) }
+    }
+    if ($u.Code -eq 0) { $u = Invoke-Git $s.Dir @('-c', 'submodule.recurse=false', 'checkout', '--quiet', '--detach', $want) }
     if ($u.Code -ne 0) {
         Write-Host ''
         Write-Host ("STOP. $($s.Name) did not follow (git exited $($u.Code)): " + ($u.Out -join ' ') + '. git changed nothing in it; ' +

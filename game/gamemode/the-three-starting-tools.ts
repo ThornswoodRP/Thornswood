@@ -659,14 +659,17 @@ function mineSalt(actorId, refrId) {
     if (step >= 2 && Math.random() < 0.12 * (step - 1)) {
       const rare = [ITEMS.fireSalts, ITEMS.frostSalts, ITEMS.voidSalts][randInt(0, 2)];
       if (addItem(actorId, rare, 1)) { economyGathered(actorId, rare, 1); }
-      extra = ' Something rarer came away with it.';
+      extra = 'Something rarer came away with it.';
     }
     const rank = creditWork(actorId, 'mine');
     const worn = wearTool(actorId, 'miner');
-    const saying = 'You work ' + yielded + ' salt from the seam.' + extra +
-                   (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
-    notify(actorId, saying);
-    say(actorId, saying);
+    // The salt is in the pack for them to see (#10733). What is said is what
+    // the pack does not show: something rarer, a new rank, a worn tool.
+    const saying = [extra, rank, worn].filter(Boolean).join(' ');
+    if (saying) {
+      notify(actorId, saying);
+      say(actorId, saying);
+    }
   });
   return '';
 }
@@ -956,9 +959,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',

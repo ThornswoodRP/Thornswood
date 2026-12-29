@@ -1,4 +1,4 @@
-"""Published build notes between two builds the dev or the live server ran."""
+"""What a release's news covers: the builds since the one the dev server ran before, or a Main update's own note."""
 import datetime
 import json
 import re
@@ -90,17 +90,12 @@ def _deployed(get, environment, tag, commit, at):
     return None, None
 
 
-OFF_LINE = object()
-
-
-def _comparison(get, base, target, off_line=False):
+def _comparison(get, base, target):
     path = f'{API}/compare/{base}...{target}?per_page={PAGE_SIZE}&page='
     first = get(path + '1')
     status = first.get('status')
     if status in ('behind', 'identical'):
         return None
-    if status == 'diverged' and off_line:
-        return OFF_LINE
     if status != 'ahead':
         raise RuntimeError(f'deployment comparison does not hold the previous commit ({status})')
     count = first.get('ahead_by')
@@ -156,21 +151,6 @@ def _release_commit(get, release):
     raise RuntimeError(f'could not resolve the commit of {tag}')
 
 
-def _main_build(get, tag):
-    """The build of main a build is or, for a hotfix, stands on in the end:
-    its tag and commit."""
-    while True:
-        release = _release(get, tag)
-        if release is None:
-            raise RuntimeError(f'{tag} is not a published build')
-        under = hotfix_of(release)
-        if not under:
-            return tag, _release_commit(get, release)
-        if int(BUILD_TAG.fullmatch(under)[1]) >= int(BUILD_TAG.fullmatch(tag)[1]):
-            raise RuntimeError(f'the hotfix {tag} says it stands on {under}, which is not before it')
-        tag = under
-
-
 def _note(release):
     return {key: release.get(key) or '' for key in ('tag_name', 'body', 'html_url')}
 
@@ -185,47 +165,54 @@ def _public_deployment_get(url):
         return json.load(response)
 
 
+def main_note(doc, get=None):
+    """The Release that is the news of the Main update doc says: everything
+    the live server got since the update before, as one note, made by
+    scripts/release/New-MainNews.ps1 once Main runs the build (#10489).
+    Raises while it is not there, so the post waits for it.
+    """
+    if get is None:
+        from bot_github import _github_get
+        get = _github_get
+    build = BUILD_TAG.fullmatch(str(doc.get('tag') or ''))
+    if not build:
+        raise RuntimeError('invalid build tag')
+    release = _release(get, 'main-news-1.3.' + build[1])
+    if release is None:
+        raise RuntimeError(f'the news of Main on {build[0]} is not written yet')
+    return dict(_note(release), name=release.get('name') or '')
+
+
 def release_range(doc, get=None):
-    """Return the tag doc's server ran before it and the immutable build
-    notes since, oldest first. doc's environment is dev or main.
+    """Return the tag the dev server ran before doc's and the immutable build
+    notes since, oldest first.
 
     An unproven lookup raises so the caller can retry without recording news.
     The first deployment or a rollback supplies just the destination's notes.
-    A hotfix is on no line of main's builds, so what came between it and
-    another build is what came between the builds of main under them.
     """
     get_deployments = get
     if get is None:
         from bot_github import _github_get
         get = _github_get
         get_deployments = _public_deployment_get
-    environment = {'dev': 'Dev', 'main': 'Main'}[str(doc.get('environment')).lower()]
     tag = doc.get('tag')
     commit = doc.get('commit')
     if not isinstance(tag, str) or not BUILD_TAG.fullmatch(tag):
         raise RuntimeError('invalid build tag')
     if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise RuntimeError('invalid build commit')
-    previous, base = _deployed(get_deployments, environment, tag, commit, _time(doc.get('deployedUtc')))
+    previous, base = _deployed(get_deployments, 'Dev', tag, commit, _time(doc.get('deployedUtc')))
     target = _release(get, tag)
     if target is None or _release_commit(get, target) != commit:
         raise RuntimeError('the published build does not match the receipt commit')
-    first_tag, last_tag = previous, tag
-    shas = _comparison(get, base, commit, off_line=True) if base else None
-    if shas is OFF_LINE:
-        first_tag, base = _main_build(get, previous)
-        last_tag, under = _main_build(get, tag)
-        if (first_tag, last_tag) == (previous, tag):
-            raise RuntimeError('deployment comparison does not hold the previous commit (diverged)')
-        shas = _comparison(get, base, under)
+    shas = _comparison(get, base, commit) if base else None
     releases = []
     if shas is not None:
-        first = int(BUILD_TAG.fullmatch(first_tag)[1])
-        last = int(BUILD_TAG.fullmatch(last_tag)[1])
+        first = int(BUILD_TAG.fullmatch(previous)[1])
+        last = int(BUILD_TAG.fullmatch(tag)[1])
         if not 0 < last - first <= BUILD_LIMIT:
             raise RuntimeError('the deployment exceeded its build tag range')
-        # The build under a hotfix is one of those it brings, too.
-        for number in range(first + 1, last + (last_tag != tag)):
+        for number in range(first + 1, last):
             release = _release(get, f'build-1.3.{number}')
             if release and _release_commit(get, release) in shas:
                 releases.append(_note(release))

@@ -70,7 +70,7 @@ const PICKAXE = 'e3c16:Skyrim.esm', IRON_ORE = '71cf3:Skyrim.esm', IRON_SEAM = '
 w.record(IRON_SEAM, 'ACTI');
 
 // The Whiterun Cook, out of the guild's own list, where the server has them.
-const TRADERS = JSON.parse(fs.readFileSync(path.join(standIn.REPO_DIR, 'game', 'data', 'merchant-traders.json'), 'utf8').replace(/^ï»¿/, '')).byRef;
+const TRADERS = JSON.parse(fs.readFileSync(path.join(standIn.REPO_DIR, 'game', 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, '')).byRef;
 function traderOf(hold, role) {
   for (const ref in TRADERS) { if (TRADERS[ref].bookHold === hold && TRADERS[ref].role === role) { return Object.assign({ ref: ref }, TRADERS[ref]); } }
   return null;
@@ -167,7 +167,7 @@ function review(kit, prof, half, choice, cls) {
   c.go('Class'); choose(cap(cls));
   const expected = words(kit.basics.concat(kit.professions[half])).concat(prof === 'mage' ? '2 spell points' : [], words(kit.classes[cls]));
   const same = JSON.stringify(rows()) === JSON.stringify(expected);
-  c.go('Profession'); choose('Choose later'); c.go('Class'); choose('Choose later');
+  c.go('Profession'); choose('Choose Later'); c.go('Class'); choose('Choose Later');
   return same && JSON.stringify(rows()) === JSON.stringify(words(kit.basics));
 }
 for (const [prof, half, choice] of jobs) {

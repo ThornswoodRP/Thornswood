@@ -346,21 +346,12 @@
     if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
     return value;
   }
-  /* ONE SHOT, 22 Dec 2026, deleted in the next release: a hold's own fares had no ferry fare, so they get the one it paid. */
-  function addFerryFares(value) {
-    if (value && value.fares && value.holds) {
-      Object.keys(value.holds).forEach(function (k) {
-        if (Array.isArray(value.holds[k]) && value.holds[k].length===2) value.holds[k].push(value.fares.ferry);
-      });
-    }
-    return value;
-  }
   if (typeof require === 'function') try {
     var fs = require('fs'), path = require('path');
     var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
     rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
     if (fs.existsSync(rulesFile)) {
-      rideRules = cleanRules(addFerryFares(JSON.parse(fs.readFileSync(rulesFile,'utf8'))));
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
       if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
     }
   } catch (e) {
@@ -519,7 +510,7 @@
   /*
     WHAT A PRESS FOUND IS SAID (#4581). Every press on a driver that people
     made from 15 to 27 November reached this server as /ride e with the
-    driver's own id (Read-RideLines, the chat logs), and not one opened the
+    driver's own id, and not one opened the
     panel, while the server said nothing about any of them. So each press
     says here which of the three ways it went, with what decided it: the
     base the server read for that id when it is no driver's, where both

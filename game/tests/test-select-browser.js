@@ -80,7 +80,7 @@ const expression = '(' + (async function (source, UI, PICK) {
     /^2[12] Dec, \d+:00 [AP]M$/.test(facts(0)[2]) && facts(0)[3] === 'Alchemist \u00b7 Gatherer', facts(0));
   yes('S1 and its button is Play', button(0) === 'Play');
   yes('S2 a banned one is tagged and offers Why?', tags(1) === 'Banned by staff' && button(1) === 'Why?');
-  yes('S3 one the server lost makes a new one, with no facts', /Not on the server/.test(tags(2)) && button(2) === 'Make new in this slot' && !facts(2).length);
+  yes('S3 one the server lost makes a new one, with no facts', /Not on the server/.test(tags(2)) && button(2) === 'Make New in This Slot' && !facts(2).length);
   yes('S4 a dead one is played in the Soul Cairn', tags(3) === 'Died for good,Soul Cairn' && button(3) === 'Play in the Soul Cairn');
   yes('S5 the slots a tier gives are tagged Patreon', /Patreon/.test(tags(2)) && !/Patreon/.test(tags(0)));
   yes('S6 nothing explains the page', !p.$('.hint') && !p.$('.sub'));
@@ -181,7 +181,7 @@ const expression = '(' + (async function (source, UI, PICK) {
     yes('P4 one that starts on the bin and comes up beside it asks for the name, and plays nobody', q.up(q.$('.forgetbox')) && !q.sent.some((m) => /^select:want/.test(String(m[1]))));
     q.press(q.$('.keep'));
     const fresh = q.all('.slot.empty .btn2');
-    yes('P5 each empty slot has a button that says so', fresh.length === 2 && fresh.every((b) => b.textContent === 'Make a new character'), fresh.map((b) => b.textContent));
+    yes('P5 each empty slot has a button that says so', fresh.length === 2 && fresh.every((b) => b.textContent === 'Make a New Character'), fresh.map((b) => b.textContent));
     q.press(fresh[0]);
     yes('P5 and it makes the new character', q.said('want 9'), q.sent);
     q.frame.remove();

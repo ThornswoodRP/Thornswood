@@ -54,7 +54,8 @@
     Written out of Audit-ModMenus.js on 28 September against the shipping
     load order: 31 + 40 + 98 + 6 + 1 = 176. Atlas Map Markers' 98 came out
     with it (#3649): 31 + 40 + 6 + 1 = 78. Apocalypse's 31 left with that
-    mod on 20 December (#9569): 40 + 6 + 1 = 47.
+    mod on 20 December (#9569): 40 + 6 + 1 = 47. Skyrim Unbound's 6 left
+    the same day: 40 + 1 = 41.
   */
   var MOD_GLOBALS = {
     'AHZmoreHUD.esp': {
@@ -75,10 +76,6 @@
       AHZShowInventoryCountWithZero: 0x25831, AHZShowTargetWeight: 0x155dd, AHZShowVW: 0x19112,
       AHZShowWeightClass: 0x11aa2, AHZSideWidgetScale: 0x1b15c, AHZSideWidgetXPercent: 0xdf61,
       AHZSideWidgetYPercent: 0xdf60, AHZToggleState: 0x14b17
-    },
-    'Skyrim Unbound.esp': {
-      DelayDragonLevel1: 0x1209c, DelayDragonLevel2: 0x1209d, DelayDragonMax: 0xfae4,
-      DelayDragonMin: 0xfae3, UnlockShouts: 0x1209b, WhiterunThanePrerequisite: 0xb8eb5e
     },
     'chfshVariousActions.esp': {
       chfshVAMenuHotkey: 0x539c

@@ -267,11 +267,11 @@ open(ALICE, DOOR_OUT);
 // D3: one key both ways, and the line says which.
 {
   let r = word(ALICE, '/lock', [hex(DOOR_IN)]);
-  yes('D3 the key on an unlocked door locks it: "' + r.told.split('\n')[0] + '"',
-      W.buildingLocked(HOME) === true && /You lock Honeyside/.test(r.told));
+  yes('D3 the key on an unlocked door locks it, and the chat says nothing: "' + r.told.split('\n')[0] + '"',
+      W.buildingLocked(HOME) === true && !r.told);
   yes('D3 and the line says Unlock', lineOf(ALICE).x === 'unlock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
-  yes('D3 the key on a locked door unlocks it', W.buildingLocked(HOME) === false && /You unlock Honeyside/.test(r.told));
+  yes('D3 the key on a locked door unlocks it', W.buildingLocked(HOME) === false && !r.told);
   yes('D3 and the line says Lock again', lineOf(ALICE).x === 'lock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
   yes('D3 a word the line no longer says is answered plainly and changes nothing',
@@ -451,11 +451,11 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
     { name: 'Your farm', mine: true, farm: true, days: 9, lapses: clock.t + 9 * DAY },
     { name: 'Tax owed to Whiterun', mine: false, taxOwed: 24, where: 'Whiterun' }
   ] });
-  yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed now50 gold/.test(all));
+  yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed Now50 gold/.test(all));
   yes('P6 the weekly tax of the hold on it, and what is owed to a hold and where it is paid',
-      /Tax12 gold a week to the hold/.test(all) && /Tax you owe.*Whiterun24 goldits drop box/.test(all));
-  yes('P7 and the farm, with its days', /Your farmfarm9 days/.test(all));
-  yes('P8 and whether the door is locked, with nothing to type', /Doorunlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
+      /Tax12 gold a week to the hold/.test(all) && /Tax You Owe.*Whiterun24 goldIts drop box/.test(all));
+  yes('P7 and the farm, with its days', /Your farmFarm9 days/.test(all));
+  yes('P8 and whether the door is locked, with nothing to type', /DoorUnlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
 }
 
 // ================================================================ the client

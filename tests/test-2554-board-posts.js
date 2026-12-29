@@ -33,7 +33,6 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
 const page = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-board.js'));
-const journal = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-journal.js'));
 const voice = read(path.join(REPO_DIR, 'voice', 'voice-server.js'));
 
 let pass = 0, fail = 0;
@@ -371,8 +370,8 @@ function standIn() {
 
 attempt('the page', function () {
   let parses = true;
-  try { new vm.Script(page); new vm.Script(journal); } catch (e) { parses = false; }
-  yes('P0 the board page and the journal parse', parses);
+  try { new vm.Script(page); } catch (e) { parses = false; }
+  yes('P0 the board page parses', parses);
 
   const p = standIn();
   p.board.setData({ board: panel(BOB) });
@@ -392,11 +391,11 @@ attempt('the page', function () {
   h = p.sheet();
   // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
   yes('P3 a paper opens to its words, with when on a 12-hour clock, and Take the job', h.indexOf('Silver, lost by the well.') > 0 &&
-      /\d{1,2}:00 (AM|PM)/.test(h) && h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Take the job<') > 0);
+      /\d{1,2}:00 (AM|PM)/.test(h) && h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Take the Job<') > 0);
   p.click('[data-do="take"]');
   yes('P3 and it sends the line that takes it', p.sent[p.sent.length - 1] === '/take ' + jn);
 
-  yes('P4 Pin a note is beside the wall, not on it', p.find('[data-do="compose"]').length === 1 && p.wall().indexOf('Pin a note') < 0);
+  yes('P4 Pin a note is beside the wall, not on it', p.find('[data-do="compose"]').length === 1 && p.wall().indexOf('Pin a Note') < 0);
   p.click('[data-do="compose"]');
   const title = p.byId('ts-board-title');
   const text = p.byId('ts-board-text');
@@ -442,22 +441,18 @@ attempt('the page', function () {
   p.board.setData({ board: panel(BOB) });
   p.click('[data-read="w' + list().length + '"]');
   const paid = p.find('[data-do="paid"]')[0];
-  yes('P13 Bob\'s taken job offers Say it is done', !!paid && paid.getAttribute('data-n') === String(list().length) && paid.textContent === 'Say it is done');
+  yes('P13 Bob\'s taken job offers Say it is done', !!paid && paid.getAttribute('data-n') === String(list().length) && paid.textContent === 'Say It Is Done');
   paid.click();
   yes('P13 and it sends the line that pays it', p.sent[p.sent.length - 1] === '/job done ' + list().length);
 });
 
-// ---------------------------------------------------------- J and the socket
-attempt('J and the socket', function () {
-  const draw = slice(journal, '  function drawBoards(main) {', '\n  }\n');
-  yes('S1 J shows a post\'s title, Job or Notice, a job\'s reward, who and when, and its body',
-      !!draw && /esc\(row\.title\)/.test(draw) && /gold reward/.test(draw) && /postedAt\(row\.at\)/.test(draw) &&
-      /esc\(row\.text\)/.test(draw));
+// ---------------------------------------------------------------- the socket
+attempt('the socket', function () {
   const cap = Number((/const COMMAND_CHARS = (\d+);/.exec(voice) || [])[1]);
   const longest = encodedPost('job',Number.MAX_SAFE_INTEGER,':'.repeat(60),'\\'.repeat(600)).length;
-  yes('S2 the longest post the page can send (' + longest + ') fits a command line on the chat socket (' + cap + ')',
+  yes('S1 the longest post the page can send (' + longest + ') fits a command line on the chat socket (' + cap + ')',
       longest <= cap && /\.slice\(0, COMMAND_CHARS\)/.test(voice));
-  yes('S3 and a line said to the room still keeps 400', /const SAID_CHARS = 400;/.test(voice) &&
+  yes('S2 and a line said to the room still keeps 400', /const SAID_CHARS = 400;/.test(voice) &&
       /long\.slice\(0, SAID_CHARS\)/.test(voice));
 });
 

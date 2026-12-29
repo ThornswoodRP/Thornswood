@@ -278,13 +278,10 @@ function parse(html) {
   };
   new Function('window', 'document', journalSrc)(win, doc);
   const J = win.thornswoodJournal;
-  const root = doc.body.children[0];
   yes('E0: the journal runs', !!J);
-  J.attachEsc(doc.body);
   J.setData({ journals: [{ id: 'b1', title: 'Road', pages: [{ id: 'p1', title: 'Day', text: '' }] }],
               shared: [], friends: [{ name: 'Sera', p: 7 }], group: { show: true, canBusiness: true, books: [{ id: 'g1', name: 'The Bee', kind: 'business' }] } });
-  const side = root.querySelector('#ts-journal-side');
-  yes('E18: a group is not here, its pages are its own', !/The Bee|New business/.test(root.innerHTML + side.innerHTML));
+  yes('E18: it draws nothing of its own, and holds who a journal can be shared with', doc.body.children.length === 0 && J.friends()[0].name === 'Sera');
 }
 {
   // The journal half, every verb the server's journalCommand answers and the page sends, on the real page.
@@ -304,22 +301,22 @@ function parse(html) {
   yes('E19: Map pin puts where they stand on the page', p.sent.indexOf('/journal pin b1 p1') >= 0);
   p.press('Share'); choose('Sera can', 'edit');
   yes('E20: what a friend can do is changed beside their name', last() === '/journal shareaccess b1 - edit 7');
-  p.press('Take away');
+  p.press('Take Away');
   yes('E20: and taken away there, for them alone', last() === '/journal unshare b1 - 7');
   choose('Access', 'share'); p.press('Add');
   yes('E20: a friend who has nothing yet is added', last() === '/journal shareaccess b1 - share 8');
   choose('The Bee can', 'write');
   yes('E20: and an office', last() === '/journal shareaccess b1 - write office:g1');
-  p.press('This page'); choose('A friend', '7'); p.press('Add');
+  p.press('This Page'); choose('A friend', '7'); p.press('Add');
   yes('E20: This page shares the open page alone', last() === '/journal shareaccess b1 p1 read 7');
   p.press('Done');
   p.press('Delete');
   yes('E20: Delete asks by name', /Delete: Road\?/.test(p.box()) && /2 pages go with it/.test(p.box()));
   p.answer();
   yes('E20: and then throws it away', last() === '/journal drop b1');
-  p.press(/^Shared with me/); p.press('Share'); p.press('Add');
+  p.press(/^Shared with Me/); p.press('Share'); p.press('Add');
   yes('E20: somebody who may share hands it on to a friend of theirs', /^\/journal delegate 9 s1 - read [78]$/.test(last()));
-  p.press('Done'); p.press('Leave this journal'); p.press('Press again to leave');
+  p.press('Done'); p.press('Leave This Journal'); p.press('Press Again to Leave');
   yes('E20: and can leave it', last() === '/journal leave 9 s1');
 
   const fresh = require('./fixtures/journal-editor')({ view: function () { return { journals: [], shared: [], friends: [], group: { show: false } }; } });

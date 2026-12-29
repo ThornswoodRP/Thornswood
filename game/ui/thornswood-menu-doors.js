@@ -3,8 +3,8 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Office, Steward, Door: the building whose door was opened last on top, and
-  every building and stall of the hold under it (Patrick, 18 Dec, R207). The one
+  Office, Door in a hold's court: the building whose door was opened last on top,
+  and every building and stall of the hold under it (Patrick, 18 Dec, R207). The one
   picked is on the card: its rent, what is owed, ending its claim, and giving it
   to somebody when it is free.
 
@@ -23,7 +23,7 @@
   function owedOn(b) { return (b.owing || []).reduce(function (n, x) { return n + (Number(x.owed) || 0); }, 0); }
   function gold(n) { return K.number(n) + ' gold'; }
   function no(words) { S.status = words; S.statusKind = 'no'; K.drawFoot(); }
-  function nobody() { return el('span', 'faint', 'nobody'); }
+  function nobody() { return el('span', 'faint', 'Nobody'); }
 
   /* How long ago the last door was opened, counting on. */
   function age(d) {
@@ -41,7 +41,7 @@
   function giveTo(name, people, line) {
     return [el('div', 'lbl', 'Give it to'), people.length ? K.table(['Who, in the world now', {end: true, words: ''}], people.map(function (p) {
       return [p.name, K.press('Give', function () {
-        K.ask('Give ' + name + ' to ' + p.name + '?', 'It is theirs beside the one place they claim themselves.', 'Give it', function () { K.officeSay(line(p.pid)); });
+        K.ask('Give ' + name + ' to ' + p.name + '?', '', 'Give it', function () { K.officeSay(line(p.pid)); });
       })];
     })) : K.none('Nobody else is in the world')];
   }
@@ -72,7 +72,7 @@
       K.officeSay(lines.rent + b.id + ' ' + n);
     }
     field.onkeydown = function (ev) { if (ev.key === 'Enter') set(); };
-    var top = K.line(el('span', 'sheet-name head', b.name), K.box('dim', last ? [b.kind + ' \u00b7 ', age(door)] : b.kind, 'span'), null,
+    var top = K.line(el('span', 'sheet-name head', b.name), K.box('dim', last ? [K.cap(b.kind) + ' \u00b7 ', age(door)] : K.cap(b.kind), 'span'), null,
       b.by ? K.press(stall ? 'End the claim' : 'Evict', function () {
         K.ask((stall ? 'End ' + b.by + '\u2019s claim on ' : 'Evict ' + b.by + ' from ') + b.name + '?', stall ? 'What is on it goes to the drop box, for them.' : 'What is inside stays, and rent owed stays owed.',
           stall ? 'End the claim' : 'Evict', function () { K.officeSay(lines.end + b.id); });
@@ -81,18 +81,18 @@
     var owing = stall ? [] : b.owing || [], holder = owing.filter(function (x) { return x.holds; })[0];
     return K.box('card door', [
       top,
-      K.pairs([['Held by', b.by || nobody()], ['Rent', b.rent ? gold(b.rent.amount) + ' every ' + b.rent.every + ' days' : el('span', 'faint', 'none')],
-        b.by && b.rent ? ['Next due in', K.left(b.rent.due, 'due now')] : null, ['Owed', el('span', owed ? 'bad' : '', gold(owed))]]),
+      K.pairs([['Held by', b.by || nobody()], ['Rent', b.rent ? gold(b.rent.amount) + ' every ' + b.rent.every + ' days' : el('span', 'faint', 'None')],
+        b.by && b.rent ? ['Next due in', K.left(b.rent.due, 'Due now')] : null, ['Owed', el('span', owed ? 'bad' : '', gold(owed))]]),
       b.mine ? el('span', 'dim', 'Another officer sets your rent.') : b.by || stall ? K.line(field, el('span', 'unit', 'gold every 7 days'), K.press('Set rent', set, 'primary'), b.rent ? K.press('No rent', function () { K.officeSay(lines.rent + b.id + lines.none); }) : '',
         holder && !holder.mine ? K.press('Rent paid', function () { paid(b, holder); }) : '') : null,
       owing.filter(function (x) { return !x.holds; }).map(function (x) {
-        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'from when they held it'), null, x.mine ? el('span', 'dim', 'Another officer marks yours paid.') : K.press('Rent paid', function () { paid(b, x); }));
+        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'From when they held it'), null, x.mine ? el('span', 'dim', 'Another officer marks yours paid.') : K.press('Rent paid', function () { paid(b, x); }));
       }),
       b.free ? giveTo(b.name, people, function (pid) { return lines.give(b.id, pid); }) : null
     ]);
   }
-  function page() {
-    var o = K.officePage() || {}, holds = o.stewardOf && o.stewardOf.length ? o.stewardOf : o.jarls || [], all = o.buildings || [], h = holds[0] || {};
+  function page(t) {
+    var o = K.officePage() || {}, all = K.officeOf(t, 'buildings'), h = K.officeOf(t, 'stewardOf').concat(K.officeOf(t, 'jarls'))[0] || {};
     var rows = all.filter(function (b) { return K.fits(at.find, [b.name, b.by || '', b.kind]); });
     var pick = rows.filter(function (b) { return b.id === at.id; })[0] || rows[0], door = o.door;
     var elsewhere = door && !door.ours && !all.some(function (b) { return b.id === door.id; });
@@ -104,8 +104,8 @@
           rows.length ? K.table(['Building', 'Kind', 'Held by', 'Rent', 'Due in', 'Owed'], rows.map(function (b) {
             var owed = owedOn(b);
             return {on: b === pick, pick: function () { at.id = b.id; at.rent = ''; K.draw(true); }, cells: [
-              [b.name, b.current ? [' ', K.dot('gold', 'last opened')] : ''], b.kind, b.by || nobody(), b.rent ? K.number(b.rent.amount) : el('span', 'faint', 'none'),
-              b.by && b.rent ? K.left(b.rent.due, 'due now') : '', el('span', owed ? 'bad' : '', K.number(owed))]};
+              [b.name, b.current ? [' ', K.dot('gold', 'last opened')] : ''], K.cap(b.kind), b.by || nobody(), b.rent ? K.number(b.rent.amount) : el('span', 'faint', 'None'),
+              b.by && b.rent ? K.left(b.rent.due, 'Due now') : '', el('span', owed ? 'bad' : '', K.number(owed))]};
           })) : K.none(all.length ? 'Nothing by that' : 'Nothing in this hold can be claimed')]}));
   }
 

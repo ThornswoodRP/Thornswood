@@ -43,8 +43,8 @@ confirmation. On it:
 Back and Next sit beside Close Skyrim at the bottom right, following every
 tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
-half (or both Mage schools), a class, or Choose later is selected on the
-corresponding choice page. Reference pages require no selection. Choose later
+half (or both Mage schools), a class, or Choose Later is selected on the
+corresponding choice page. Reference pages require no selection. Choose Later
 defers that choice. Begin on Review ends creation and sends them to the hold
 of the door they opened. Review lists the actual
 starting pack for your selected race, profession half and class, including

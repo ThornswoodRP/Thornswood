@@ -86,7 +86,13 @@
     untreated, and the three durations.
   */
   var HURT = {
-    bleed: { open: 2, cloth: 1 },
+    /*
+      A strong hit only (Patrick, 27 December 2026, on a tester's "Bleed out
+      hurts too much, too often"): a blow has to take deep of somebody's most
+      health to leave a cut or make a bite bleed, and an untended bleed slows
+      to 1 a second by itself after slowAfter seconds.
+    */
+    bleed: { open: 2, cloth: 1, deep: 0.2, slowAfter: 30 },
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
@@ -120,7 +126,7 @@
   };
 
   /*
-    THE FIVE, AND WHICH METER EACH ONE IS CLOSEST TO.
+    THE FIVE, AND WHICH METER EACH ONE IS CLOSEST TO. (The sixth is PLAGUE, below.)
 
     "Ill. The weary penalties of the closest meter: cold for a chill, hunger
     for food sickness, thirst for fouled water, and both hunger and rest for a
@@ -142,7 +148,35 @@
     food:   { name: 'food sickness', meters: { food: true }, lasts: 30, from: 'ill', bad: false },
     fouled: { name: 'fouled water', meters: { drink: true }, lasts: 45, from: 'ill', bad: false },
     fever:  { name: 'wound fever', meters: { food: true, rest: true }, lasts: 0, from: 'ill', bad: true },
-    bite:   { name: 'bite sickness', meters: { food: true, rest: true }, lasts: 0, from: 'ill', bad: true }
+    bite:   { name: 'bite sickness', meters: { food: true, rest: true }, lasts: 0, from: 'ill', bad: true },
+    // The sixth, only while a world event spreads it (PLAGUE, #10494).
+    plague: { name: 'plague', meters: {}, lasts: 0, from: 'ill', bad: true, dosed: true }
+  };
+  /*
+    THE PLAGUE (#10494, the designer's three stages: "Infection accumulates
+    through successful enemy attacks"). The other five have a clock from the
+    moment they are caught. This one has a dose, 0 to 100, that each blow adds
+    to and that climbs by itself once it shows. shows, worse and worst are
+    where its stages begin. Below shows it is only in the air around somebody:
+    it fades 10 minutes after the last of it, and nothing is ever felt.
+
+    climb is points a minute: an hour from the first stage to the second, and
+    another hour and ten minutes to the worst.
+
+    costs are the actor values of each stage. The five read as a needs meter,
+    and the needs meters can be paused, so these stand on their own. None takes
+    health away by the second, and the most health it takes off is 30, so
+    nobody ever dies of it (Patrick, 27 December 2026).
+
+    ward is the minutes a temple rite keeps it off somebody.
+  */
+  var PLAGUE = {
+    shows: 10, worse: 40, worst: 75, most: 100, climb: 0.5, fades: 10, ward: 30,
+    costs: [
+      { healRateMult: -25, staminaRateMult: -25, magickaRateMult: -25 },
+      { healRateMult: -50, staminaRateMult: -50, magickaRateMult: -50, health: -15, stamina: -20, magicka: -20 },
+      { healRateMult: -75, staminaRateMult: -75, magickaRateMult: -75, health: -30, stamina: -45, magicka: -45, speedMult: -5, UnarmedDamage: 15 }
+    ]
   };
   var CAUGHT_MIN = 10;
   var BAD_AFTER_MIN = 20;
@@ -224,8 +258,13 @@
     keep is the share of their most a person is held at while down: the
     engine takes any share above nothing (DyingHealthBinding), and 1% is the
     least a health bar still shows.
+
+    KNOCKED OUT (Patrick's A on knock-out, 27 Dec 2026): when the last blow is
+    a person's fist, somebody lies still for ko.seconds and then gets up by
+    themselves at ko.health of their most. No temple, and staff are not told:
+    a brawl stays a brawl.
   */
-  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25, ko: { seconds: 30, health: 0.1 } };
   function downFor() { return minutesWord(DOWN.minutes); }
   function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
@@ -340,7 +379,7 @@
   // ------------------------------------------------------------ the record --
 
   function fresh() {
-    return { wounds: [], ills: [], crooked: {}, agreed: {}, cold: 0, ground: 0, show: [], brews: [], guard: null,
+    return { wounds: [], ills: [], crooked: {}, agreed: {}, cold: 0, ground: 0, ward: 0, show: [], brews: [], guard: null,
              down: null, wake: false };
   }
 
@@ -363,7 +402,7 @@
       out.wounds.push({
         k: k, at: num(w.at, 0),
         limb: (w.limb === 'leg') ? 'leg' : 'arm',
-        bleed: !!w.bleed, cloth: !!w.cloth, bandage: !!w.bandage,
+        bleed: !!w.bleed, cloth: !!w.cloth, slow: !!w.slow, bandage: !!w.bandage,
         poultice: !!w.poultice, closed: !!w.closed, rolled: !!w.rolled,
         splint: !!w.splint, set: num(w.set, 0), dealt: num(w.dealt, 0)
       });
@@ -372,7 +411,9 @@
     for (var j = 0; j < is.length; j++) {
       var d = is[j];
       if (!d || typeof d !== 'object' || !has(DISEASE, String(d.k || ''))) { continue; }
-      out.ills.push({ k: String(d.k), at: num(d.at, 0), cold: !!d.cold, told: String(d.told || '') });
+      var row = { k: String(d.k), at: num(d.at, 0), cold: !!d.cold, told: String(d.told || '') };
+      if (DISEASE[row.k].dosed) { row.dose = Math.max(0, Math.min(PLAGUE.most, num(d.dose, 0))); }
+      out.ills.push(row);
     }
     var cr = (v.crooked && typeof v.crooked === 'object') ? v.crooked : {};
     if (num(cr.arm, 0) > 0) { out.crooked.arm = num(cr.arm, 0); }
@@ -386,6 +427,7 @@
     });
     out.cold = num(v.cold, 0);
     out.ground = num(v.ground, 0);
+    out.ward = num(v.ward, 0);
     out.show = Array.isArray(v.show) ? v.show.map(String) : [];
     var bs = Array.isArray(v.brews) ? v.brews : [];
     for (var b = 0; b < bs.length; b++) {
@@ -403,6 +445,7 @@
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
       out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
                    byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      if (dn.ko === true) { out.down.ko = true; }
       // Staff holding the clock while the question is asked (#6409): left is
       // what the clock had when they held it, and it runs on from there.
       if (dn.held === true) {
@@ -431,12 +474,15 @@
     return out;
   }
 
+  function isRisen(actorId) { var r = g.__thornswoodRisen; return !!(r && r.risen(actorId)); }
   function write(actorId, rec) {
-    rec.show = lines(rec, Date.now());
+    rec.show = lines(rec, Date.now(), actorId);
     // Whether anybody could tend something here: the inventory's line and
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
+    // Somebody who has risen as one of the dead cannot run (risen.ts, #10494).
+    if (isRisen(actorId)) { rec.limbs.leg = 1; }
     var was = null;
     try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
     try { mp.set(actorId, HURT_PROPERTY, rec); }
@@ -459,8 +505,25 @@
 
   function minutesSince(at, now) { return (now - at) / MIN; }
 
+  /* How much of the plague is in somebody now. Below shows it does not climb. */
+  function doseOf(ill, now) {
+    if (ill.dose < PLAGUE.shows) { return ill.dose; }
+    return Math.min(PLAGUE.most, ill.dose + Math.max(0, minutesSince(ill.at, now)) * PLAGUE.climb);
+  }
+  /* 0 before it shows, then 1, 2 and 3. */
+  function plagueLevel(ill, now) {
+    var d = doseOf(ill, now);
+    return d >= PLAGUE.worst ? 3 : (d >= PLAGUE.worse ? 2 : (d >= PLAGUE.shows ? 1 : 0));
+  }
+  /* Whether the plague is over: no event spreads it. Not while that is unknown. */
+  function plagueOver() {
+    var P = g.__thornswoodPlague;
+    return !P || P.on() === false;
+  }
+
   /* caught, ill or bad. disease.md, "How sick". */
   function stageOf(ill, now) {
+    if (DISEASE[ill.k].dosed) { return ['caught', 'ill', 'ill', 'bad'][plagueLevel(ill, now)]; }
     var m = minutesSince(ill.at, now);
     if (m < CAUGHT_MIN) { return 'caught'; }
     if (DISEASE[ill.k].bad && m >= CAUGHT_MIN + BAD_AFTER_MIN) { return 'bad'; }
@@ -470,6 +533,7 @@
   /* Whether this one has run its course on its own. */
   function runOut(ill, now) {
     var d = DISEASE[ill.k];
+    if (d.dosed) { return plagueOver() || (ill.dose < PLAGUE.shows && minutesSince(ill.at, now) >= PLAGUE.fades); }
     if (!d.lasts) { return false; }
     var start = (d.from === 'caught') ? ill.at : ill.at + CAUGHT_MIN * MIN;
     return now >= start + d.lasts * MIN;
@@ -521,6 +585,33 @@
     return true;
   }
 
+  /*
+    MORE OF THE PLAGUE. points is what a blow, the ground or somebody else's
+    breath gives: Toughness and a seasoned meal take their part off it, and
+    Purified Blood or a temple's ward all of it. Answers whether any took.
+  */
+  function infect(actorId, points) {
+    // The dead do not sicken: somebody who rose, and a Lich.
+    if (plagueOver() || g.__thornswoodRisen && g.__thornswoodRisen.undead(actorId)) { return false; }
+    var rec = read(actorId), now = Date.now();
+    if (now < rec.ward) { return false; }
+    var took = chanceFor(actorId, points, rec);
+    if (!(took > 0)) { return false; }
+    var ill = null;
+    for (var i = 0; i < rec.ills.length; i++) { if (rec.ills[i].k === 'plague') { ill = rec.ills[i]; } }
+    if (!ill) { ill = { k: 'plague', at: now, cold: false, told: '', dose: 0 }; rec.ills.push(ill); }
+    ill.dose = Math.min(PLAGUE.most, doseOf(ill, now) + took);
+    ill.at = now;
+    write(actorId, rec);
+    return true;
+  }
+  /* 0 to 3 for the plague block: how far along somebody's plague is. */
+  function plagueOf(actorId) {
+    var rec = read(actorId), now = Date.now();
+    for (var i = 0; i < rec.ills.length; i++) { if (rec.ills[i].k === 'plague') { return plagueLevel(rec.ills[i], now); } }
+    return 0;
+  }
+
   // ------------------------------------------------------- what it costs --
 
   var ORDER = ['fine', 'weary', 'bad', 'spent'];
@@ -557,11 +648,18 @@
     for (var w = 0; w < rec.wounds.length; w++) {
       if (rec.wounds[w].k === 'break') { limbs[rec.wounds[w].limb] = true; }
     }
+    for (var p = 0; p < rec.ills.length; p++) {
+      var level = rec.ills[p].k === 'plague' ? plagueLevel(rec.ills[p], now) : 0;
+      if (level) { plus(PLAGUE.costs[level - 1]); }
+    }
     if (limbs.arm) { plus(HURT.broken.arm); }
     if (limbs.leg) { plus(HURT.broken.leg); }
     if (rec.crooked.arm) { plus(HURT.crooked.arm); }
     if (rec.crooked.leg) { plus(HURT.crooked.leg); }
     if (rec.agreed.eye) { plus(HURT.eye); }
+    if (isRisen(actorId)) { plus({ speedMult: g.__thornswoodRisen.SLOW }); }
+    var lich = g.__thornswoodLich ? g.__thornswoodLich.adds(actorId) : null;
+    if (lich) { plus(lich); }
     return { floors: floors, add: add };
   }
 
@@ -585,19 +683,20 @@
 
   var WORDS = {
     chill: 'Chilled', food: 'Food sickness', fouled: 'Fouled water',
-    fever: 'Wound fever', bite: 'Bite sickness'
+    fever: 'Wound fever', bite: 'Bite sickness', plague: 'Plague'
   };
 
   /* The short lines the left edge of the screen draws. A disease still in
      its caught window is not one of them: "a cure in that window and it
      never shows". */
-  function lines(rec, now) {
+  function lines(rec, now, actorId) {
     var out = [];
-    if (rec.down) { out.push('Down'); }
+    if (isRisen(actorId)) { out.push('One of the dead'); }
+    if (rec.down) { out.push(rec.down.ko ? 'Knocked out' : 'Down'); }
     var bleeding = 0, slowed = true;
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
-      if ((w.k === 'cut' || w.k === 'bite') && w.bleed) { bleeding++; if (!w.cloth) { slowed = false; } }
+      if ((w.k === 'cut' || w.k === 'bite') && w.bleed) { bleeding++; if (!w.cloth && !w.slow) { slowed = false; } }
     }
     if (bleeding) { out.push(slowed ? 'Bleeding, slowed' : 'Bleeding'); }
     for (var j = 0; j < rec.wounds.length; j++) {
@@ -616,7 +715,7 @@
     for (var k = 0; k < rec.ills.length; k++) {
       var stage = stageOf(rec.ills[k], now);
       if (stage === 'caught') { continue; }
-      out.push(WORDS[rec.ills[k].k] + (stage === 'bad' ? ', bad' : ''));
+      out.push(WORDS[rec.ills[k].k] + (stage === 'bad' ? ', bad' : rec.ills[k].k === 'plague' && plagueLevel(rec.ills[k], now) === 2 ? ', worse' : ''));
     }
     return once(out);
   }
@@ -646,6 +745,7 @@
         var costs = N && N.bandCosts ? N.bandCosts(meter, bad ? 'bad' : 'weary') : {};
         Object.keys(costs).forEach(function (av) { gives[av] = (gives[av] || 0) + costs[av]; });
       });
+      if (d.dosed) { gives = Object.assign({}, PLAGUE.costs[plagueLevel(ill, now) - 1]); }
       return { name: WORDS[ill.k], bad: bad, gives: gives, until: d.lasts ? ill.at + ((d.from === 'caught' ? 0 : CAUGHT_MIN) + d.lasts) * MIN : 0 };
     });
     return { wounds: wounds, ills: ills };
@@ -719,8 +819,11 @@
     food: 'Your stomach turns. Food sickness, for a while.',
     fouled: 'The water was bad. You are sick with it for a while.',
     fever: 'Wound fever. A potion of cure disease or a temple shrine will clear it.',
-    bite: 'The bite has gone bad: bite sickness. A potion of cure disease or a temple shrine will clear it.'
+    bite: 'The bite has gone bad: bite sickness. A potion of cure disease or a temple shrine will clear it.',
+    plague: 'You have the plague. You heal slower and tire sooner, and it gets worse until it is cured. A potion of cure disease, a physicker\'s remedy or a temple shrine clears it.'
   };
+  var PLAGUE_WORSE = 'The plague is worse. You are weaker, and it goes on until it is cured.';
+  var PLAGUE_WORST = 'The plague is at its worst. You cannot work at a bench, and anybody who stays near you for a minute catches it. It will not kill you. A potion of cure disease, a physicker\'s remedy or a temple shrine clears it.';
 
   /*
     Bring one person's record up to now. Answers the lines worth saying and
@@ -840,8 +943,10 @@
         if (tb.cold && tb.name !== 'fine' && !ill.cold) { ill.cold = true; changed = true; }
       }
       var stage = stageOf(ill, now);
+      // The plague says so at each of its three stages.
+      if (d.dosed) { stage = ['caught', 'ill', 'worse', 'bad'][plagueLevel(ill, now)]; }
       if (stage !== 'caught' && ill.told !== stage) {
-        said.push(stage === 'bad'
+        said.push(d.dosed ? { ill: ILL_WORDS.plague, worse: PLAGUE_WORSE, bad: PLAGUE_WORST }[stage] : stage === 'bad'
           ? ('The ' + d.name + ' is worse. You cannot work at a bench like this, and waiting will not clear it.')
           : ILL_WORDS[ill.k]);
         ill.told = stage; changed = true;
@@ -867,12 +972,22 @@
       var who = online[i];
       try {
         var rec = read(who);
+        // Our own server stopped while they were down where a death is for
+        // good: nobody dies from that (event-crash-prayer.ts).
+        var dropped = g.__thornswoodEventPrayer;
+        if (rec.down && dropped && dropped.spared(who, rec.down)) {
+          if (standUp(who, 'the server stopped while they were down')) { tell(who, 'The server stopped while you were down, so you are back on your feet, still hurt.'); }
+          continue;
+        }
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
-        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
+        if (rec.down && !rec.down.held && now >= rec.down.until) {
+          if (rec.down.ko) { standUp(who, 'came to', DOWN.ko.health); } else { wake(who); }
+          continue;
+        }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
-        var shown = lines(rec, now).join('|');
+        var shown = lines(rec, now, who).join('|');
         if (r.changed || shown !== was) { write(who, rec); }
         if (shown !== was) { redraw(who); }
         for (var k = 0; k < r.said.length; k++) { tell(who, r.said[k]); }
@@ -883,7 +998,7 @@
   /*
     THE BLEED, every second, for whoever is bleeding. One bleed a person,
     however many cuts: 2 a second, or 1 when every open one is wrapped in torn
-    cloth. Taken with the engine's own DamageActorValue, which knows the
+    cloth or has slowed by itself. Taken with the engine's own DamageActorValue, which knows the
     person's most health, so nothing here has to. A bleed that empties it is
     the engine's death with no killer: see the top of this block.
   */
@@ -894,10 +1009,22 @@
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
       if ((w.k === 'cut' || w.k === 'bite') && w.bleed) {
-        rate = Math.max(rate, w.cloth ? HURT.bleed.cloth : HURT.bleed.open);
+        rate = Math.max(rate, (w.cloth || w.slow) ? HURT.bleed.cloth : HURT.bleed.open);
       }
     }
     return rate;
+  }
+
+  /* A bleed older than slowAfter slows by itself. Answers whether one did. */
+  function bleedSlows(rec, now) {
+    var any = false;
+    for (var i = 0; i < rec.wounds.length; i++) {
+      var w = rec.wounds[i];
+      if (cutOrBite(w) && w.bleed && !w.cloth && !w.slow && now - w.at >= HURT.bleed.slowAfter * 1000) {
+        w.slow = any = true;
+      }
+    }
+    return any;
   }
 
   function bleedTick() {
@@ -912,6 +1039,7 @@
       // Somebody down is held at DOWN.keep, not bled further (#4607).
       var rate = held.down ? 0 : bleedRate(held);
       if (!rate) { continue; }
+      if (bleedSlows(held, Date.now()) && write(who, held)) { redraw(who); rate = bleedRate(held); }
       var dead = false;
       try { dead = !!mp.get(who, 'isDead'); } catch (e) { continue; }
       if (dead) { continue; }
@@ -925,13 +1053,14 @@
   // -------------------------------------------------------- the wounds --
 
   function blank(k, limb, now) {
-    return { k: k, at: now, limb: limb === 'leg' ? 'leg' : 'arm', bleed: false, cloth: false,
+    return { k: k, at: now, limb: limb === 'leg' ? 'leg' : 'arm', bleed: false, cloth: false, slow: false,
              bandage: false, poultice: false, closed: false, rolled: false,
              splint: false, set: 0, dealt: 0 };
   }
 
-  /* A cut, a bite or a break, opened now. Answers what to tell them, or '' when the record is full. */
-  function wound(actorId, k, limb, now) {
+  /* A cut, a bite or a break, opened now. A light bite does not bleed.
+     Answers what to tell them, or '' when the record is full. */
+  function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
     var rec = read(actorId);
     now = now || Date.now();
@@ -939,7 +1068,7 @@
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
-    else if (k === 'bite') { w.bleed = true; line = 'You are bitten and bleeding.'; }
+    else if (k === 'bite') { w.bleed = !light; line = light ? 'You are bitten.' : 'You are bitten and bleeding.'; }
     else { line = 'Your ' + w.limb + ' is broken.'; }
     rec.wounds.push(w);
     write(actorId, rec);
@@ -1080,6 +1209,7 @@
   function cast(casterId, spell) {
     var s = spellRank(spell);
     if (!s || !s.self || !personal(casterId)) { return; }
+    if (g.__thornswoodRisen && g.__thornswoodRisen.burnt(casterId)) { return; }
     tell(casterId, healed(casterId, s.rank));
   }
 
@@ -1087,9 +1217,10 @@
   function hit(targetId, aggressor, source) {
     var s = spellRank(source);
     if (!s || s.self || !personal(targetId)) { return; }
+    if (g.__thornswoodRisen && g.__thornswoodRisen.burnt(targetId)) { return; }
     tell(targetId, healed(targetId, s.rank));
     // Any healing spell from somebody else stands them back up (#4607).
-    tell(targetId, standUp(targetId, 'a healing spell'));
+    standUp(targetId, 'a healing spell');
   }
 
   // ----------------------------------------------- the blow that opens one --
@@ -1098,12 +1229,14 @@
     WHICH BLOW OPENS A WOUND. Patrick's answer on #1383, 4 October:
 
       a cut    an unblocked power or sneak attack with a blade or an axe, or
-               an arrow or a bolt that lands;
+               an arrow or a bolt that lands, when it takes a fifth of
+               their most health or more (Patrick, 27 December 2026);
       a break  an unblocked power attack with a mace or a warhammer, the arm
                or the leg at even odds;
       a bite   an unblocked hit from an animal that bites: a wolf, a dog, a
                bear, a sabre cat, a skeever, a spider, a chaurus, a troll, a
-               horker or a slaughterfish.
+               horker or a slaughterfish. It bleeds only when it takes a
+               fifth of their most health, as a cut does.
 
     A bash is a shove with the shield or the hilt, and a spell is none of
     these. Held back until a bandage existed, because a cut only a mage could
@@ -1249,10 +1382,12 @@
     var by = idOfForm(aggressor);
     if (!by || by === target) { return; }
     var k = woundFrom(by, idOfForm(source), !!power, !!sneak, !!bash, !!blocked);
-    if (!k) { return; }
+    // What a world event's sick leave in a blow, measured like a wound (#10494).
+    var plague = g.__thornswoodPlague ? g.__thornswoodPlague.inBlow(by) : 0;
+    if (!k && !plague) { return; }
     var before = healthOf(target);
     if (!(before > 0)) { return; }
-    blows.push({ target: target, k: k, before: before });
+    blows.push({ target: target, k: k, before: before, plague: plague });
     if (!blowsQueued) {
       blowsQueued = true;
       setTimeout(guard('hurtBlows', landed), 0);
@@ -1271,8 +1406,13 @@
       try { dead = !!mp.get(b.target, 'isDead'); } catch (e) { dead = true; }
       var after = healthOf(b.target);
       if (dead || !(after > 0) || !(after < b.before)) { continue; }
+      if (b.plague) { infect(b.target, b.plague); }
+      if (!b.k) { continue; }
+      // In hundredths of a percent, so a blow of just a fifth counts.
+      var deep = Math.round((b.before - after) * 10000) >= HURT.bleed.deep * 10000;
+      if (b.k === 'cut' && !deep) { continue; }
       var limb = (b.k === 'break') ? (Math.random() < 0.5 ? 'arm' : 'leg') : '';
-      var line = wound(b.target, b.k, limb, now);
+      var line = wound(b.target, b.k, limb, now, !deep);
       if (line) { hlog(b.target.toString(16), 'took a', b.k, limb, 'from a blow'); }
       tell(b.target, line);
     }
@@ -1302,9 +1442,9 @@
     baseId = Number(baseId) || 0;
     var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
     var heals = brew ? brew.heal : healsHealth(baseId);
-    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
-    var cured = cureSwallowed(actorId, baseId);
-    return [up, cured].filter(function (s) { return !!s; }).join(' ');
+    if (heals && isRisen(actorId)) { return 'It burns you.'; }
+    if (heals) { standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion'); }
+    return cureSwallowed(actorId, baseId);
   }
 
   function cureSwallowed(actorId, baseId) {
@@ -1408,7 +1548,10 @@
   }
 
   function rite(actorId) {
-    if (!inTemple(actorId)) { return ''; }
+    return inTemple(actorId) ? bless(actorId) : '';
+  }
+  // The same by somebody who has it from a temple, wherever they stand (event-rules.ts).
+  function bless(actorId) {
     var rec = read(actorId);
     var did = [];
     if (rec.ills.length) { rec.ills = []; did.push('the sickness'); }
@@ -1418,11 +1561,15 @@
     }
     if (set) { did.push('the break'); }
     if (rec.crooked.arm || rec.crooked.leg) { rec.crooked = {}; did.push('the crooked bone'); }
-    if (!did.length) { return ''; }
+    // While there is a plague, the rite keeps it off for a while too (#10494).
+    var warded = !plagueOver();
+    if (warded) { rec.ward = Date.now() + PLAGUE.ward * MIN; }
+    if (!did.length && !warded) { return ''; }
     write(actorId, rec);
     redraw(actorId);
-    hlog(actorId.toString(16), 'had the temple rite:', did.join(', '));
-    return 'The temple sees to ' + did.join(' and ') + '.';
+    hlog(actorId.toString(16), 'had the temple rite:', did.concat(warded ? 'a ward against the plague' : []).join(', '));
+    return [did.length ? 'The temple sees to ' + did.join(' and ') + '.' : '',
+      warded ? 'Its blessing keeps the plague off you for ' + PLAGUE.ward + ' minutes.' : ''].filter(function (s) { return !!s; }).join(' ');
   }
 
   /*
@@ -1519,7 +1666,8 @@
     return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
   }
   function sendDown(actorId, shown) {
-    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    var d = shown.down ? read(actorId) : null;
+    if (d) { shown.clock = clockOf(d); shown.ko = !!(d.down && d.down.ko); }
     try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
   }
@@ -1532,7 +1680,7 @@
     var d = rec.down;
     if (!d) { return null; }
     var now = Date.now();
-    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: d.ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
   }
   /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
   function showClock(actorId) {
@@ -1546,6 +1694,8 @@
     showDown(actorId, !!read(actorId).down);
   }
 
+  // What this death would be, by a yes they gave (event-for-good.ts): 'ends', 'rises' or ''.
+  function fateOf(actorId) { var e = g.__thornswoodEventForGood; return e && e.fate ? e.fate(actorId) : ''; }
   /*
     ASKED BY mp.onDying (event-handlers.ts), after Cheat Death: this person's
     health is about to reach nothing. Answers the share of their most the
@@ -1554,9 +1704,11 @@
       somebody who is not a person   0: an animal, a bandit or a guard dies.
       wake set                       0, once: DOWN.minutes ran out (wake,
                                      below), and this is that death.
+      risen as one of the dead       0: they are ashes (risen.ts).
       already down                   DOWN.keep, and the clock is not moved: a
                                      blow on somebody down does not kill them.
                                      A death needs a yes (death.md).
+      a person's fist did it         knocked out, for DOWN.ko.seconds.
       anybody else                   down now, for DOWN.minutes.
 
     by is the profile of whoever's blow it was, 0 for the world's (a fall, a
@@ -1573,19 +1725,31 @@
       hlog(actorId.toString(16), 'lets the death through, and wakes at the temple');
       return 0;
     }
+    if (isRisen(actorId)) { return 0; }
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
+    var blows = g.__thornswoodBlows;
+    var ko = !!(by && blows && blows.byFists(actorId, killerId));
+    rec.down = { at: now, until: now + (ko ? DOWN.ko.seconds * 1000 : Math.round(DOWN.minutes * MIN)),
+                 by: by, byName: by ? nameOf(killerId) : '' };
+    if (ko) { rec.down.ko = true; }
     if (!write(actorId, rec)) { return 0; }
     var trade = g.__thornswoodTrade;
     if (trade && trade.interrupted) { trade.interrupted(actorId); }
     showDown(actorId, true);
     redraw(actorId);
+    if (ko) {
+      hlog(actorId.toString(16), 'knocked out by profile', by);
+      tell(actorId, 'You are knocked out. You get up by yourself in ' + DOWN.ko.seconds + ' seconds.');
+      return DOWN.keep;
+    }
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
     tell(actorId, 'You are down. You can talk and crawl, but not stand, fight or cast. Somebody near you can help you up, ' +
                   'or you can drink a healing potion. If nobody comes in ' + downFor() +
-                  ', you wake at the temple. Give up, on your wounds, takes you there now.');
+                  (fateOf(actorId) === 'ends' ? ', your character dies for good. Give up, on your wounds, ends it now.'
+                 : fateOf(actorId) === 'rises' ? ', you rise as one of the dead, and are gone for good when this is over. Give up, on your wounds, does it now.'
+                                    : ', you wake at the temple. Give up, on your wounds, takes you there now.'));
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
     // A person put them down: this minute is when the question is asked
@@ -1622,7 +1786,8 @@
     if (!rec.down) { return { why: 'They are not down.' }; }
     if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
     var left = rec.down.left;
-    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    rec.down.until = Date.now() + left;
+    delete rec.down.held; delete rec.down.left; delete rec.down.heldBy;
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
     showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
@@ -1632,15 +1797,16 @@
 
   // The native setter can return without applying a write during respawn.
   // Keep the countdown and controls held until the health readback agrees.
-  function stabilize(actorId) {
+  function stabilize(actorId, share) {
+    var least = share || DOWN.stable;
     try {
       if (mp.get(actorId, 'isDead') !== false) { return false; }
       var p = mp.get(actorId, 'percentages');
       if (!p || typeof p !== 'object') { throw new Error('vitals unavailable'); }
-      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), least),
                                        magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
       var confirmed = mp.get(actorId, 'percentages');
-      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= DOWN.stable) { return true; }
+      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= least - 0.0001) { return true; }
       throw new Error('health was not restored');
     } catch (e) {
       hlog('could not stand', actorId.toString(16), 'up:', e);
@@ -1654,15 +1820,18 @@
     hlog(actorId.toString(16), 'is back up:', how);
   }
 
-  /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
-  function standUp(actorId, how) {
+  /* Stood up by a healing spell or a potion, or come to after a brawl, at
+     that share of their most (DOWN.stable when none is given). Answers
+     whether they stand. Nobody is told: they are up, and their health bar
+     says how hurt they are (#10733). */
+  function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return false; }
     rec.down = null;
-    if (!write(actorId, rec)) { return ''; }
+    if (!write(actorId, rec)) { return false; }
     redraw(actorId);
     rise(actorId, how);
-    return 'You are back on your feet, still hurt.';
+    return true;
   }
 
   /*
@@ -1711,6 +1880,17 @@
       write(actorId, rec);
       return false;
     }
+  }
+
+  /*
+    THE CLOCK RAN OUT ON SOMEBODY WHO DROPPED OUT, where a death is for good
+    (event-crash-prayer.ts, which says it to the event). They are not in the
+    world for the engine's own death, so what a death does to the body is
+    done here, and they are not left at a downed person's health.
+  */
+  function fellAway(actorId) {
+    died(actorId);
+    stabilize(actorId);
   }
 
   /*
@@ -1920,9 +2100,9 @@
   function whyOf(rec) {
     var said = [];
     function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
-    if (rec.down) { add('Down'); }
+    if (rec.down) { add(rec.down.ko ? 'Knocked out' : 'Down'); }
     var w = rec.wounds;
-    if (w.some(function (x) { return x.bleed && !x.cloth; })) { add('Bleeding'); }
+    if (w.some(function (x) { return x.bleed && !x.cloth && !x.slow; })) { add('Bleeding'); }
     else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
     w.forEach(function (x) { if (x.k === 'break') { add('Broken ' + x.limb + (x.set ? ', set' : '')); } });
     if (w.some(function (x) { return cutOrBite(x) && !x.bleed && !x.closed && !x.bandage; })) { add('Open cut'); }
@@ -2006,14 +2186,18 @@
     if (what === 'giveup') {
       if (!self) { return { irrelevant: true, why: 'Only they can give up.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'You are not down.' }; }
+      if (rec.down.ko) { return { irrelevant: true, why: 'You get up by yourself in a moment.' }; }
       return { item: '', apply: function () {
-        return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
+        return { line: fateOf(targetId) ? 'You give up.' : 'You give up, and wake at the temple.', them: '', giveUp: true };
       } };
     }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
       if (!bleeding.length) { return { irrelevant: true, short: 'Nothing bleeding', why: 'Nothing is bleeding.' }; }
-      var bare = bleeding.filter(function (w) { return !w.cloth; });
+      if (bleeding.every(function (w) { return w.cloth || w.slow; }) && !bleeding.some(function (w) { return w.cloth; })) {
+        return { irrelevant: true, short: 'Already slowed', why: 'The bleeding has already slowed by itself. A bandage stops it.' };
+      }
+      var bare = bleeding.filter(function (w) { return !w.cloth && !w.slow; });
       if (!bare.length) { return { irrelevant: true, short: 'Already bound', why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
       return { item: '', apply: function () {
         bare.forEach(function (w) { w.cloth = true; });
@@ -2177,7 +2361,7 @@
     if (cutOrBite(w)) {
       if (w.bleed && rec.down) { row.state = 'Not bleeding while down'; row.urgency = 2; }
       else if (w.bleed) {
-        row.state = 'Bleeding ' + (w.cloth ? HURT.bleed.cloth + ' a second, torn cloth' : HURT.bleed.open + ' a second');
+        row.state = 'Bleeding ' + (w.cloth ? HURT.bleed.cloth + ' a second, torn cloth' : w.slow ? HURT.bleed.cloth + ' a second, slowed' : HURT.bleed.open + ' a second');
         row.urgency = 3; row.bleeds = true;
       } else if (w.closed || w.bandage) { row.state = w.closed ? 'Closed' : 'Bandaged'; }
       else { row.state = roll > 0 ? 'Open,' : 'Open'; row.urgency = 3; if (roll > 0) { row.left = roll; row.shape = 'ms'; } }
@@ -2208,6 +2392,12 @@
     var d = DISEASE[ill.k], stage = stageOf(ill, now);
     var row = { name: WORDS[ill.k] || ill.k, stage: { caught: 'Caught, shows in', ill: 'Ill', bad: 'Bad: no crafting' }[stage], kind: stage };
     if (ill.k === 'chill') { row.name = 'Chill'; }
+    if (d.dosed) {
+      var level = plagueLevel(ill, now);
+      if (level === 0) { row.stage = 'Caught, and it fades'; row.clears = 'Remedy, potion, temple or'; row.clearsLeft = Math.max(0, ill.at + PLAGUE.fades * MIN - now); return row; }
+      if (level === 2) { row.stage = 'Worse'; }
+      if (level === 3) { row.stage = 'Bad: no crafting, and catching'; }
+    }
     if (stage === 'caught') { row.left = Math.max(0, ill.at + CAUGHT_MIN * MIN - now); }
     if (!d.lasts) { row.clears = 'Remedy, potion or temple'; }
     else {
@@ -2237,6 +2427,9 @@
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    if (down && rec.down.ko) { down.ko = true; }
+    var fate = down && !rec.down.ko ? fateOf(targetId) : '';
+    if (fate) { down[fate] = true; }
     var wounds = rec.wounds.map(function (w) { return woundRow(targetId, rec, w, self, now); });
     ['arm', 'leg'].forEach(function (limb) {
       if (!rec.crooked[limb]) { return; }
@@ -2347,7 +2540,7 @@
 
       /hurt <person>                         what they have
       /hurt <person> cut | bite | break arm | break leg
-      /hurt <person> chill | food | fouled | fever | bitesick
+      /hurt <person> chill | food | fouled | fever | bitesick | plague
                                              caught now, with no roll
       /hurt <person> agreed hand | eye | scar <what people are told>
                                              they said yes, out of character
@@ -2379,6 +2572,12 @@
       var line = wound(actorId, what, limb, now);
       return line ? { staff: 'Done. They have ' + summary(read(actorId), now), them: line }
                   : { staff: 'They already carry as many wounds as the record holds.', them: '' };
+    }
+    if (what === 'plague') {
+      if (plagueOver()) { return { staff: 'There is no plague: no world event that spreads one is on.', them: '' }; }
+      return infect(actorId, PLAGUE.shows)
+        ? { staff: 'Done. They have ' + summary(read(actorId), now) + '.', them: '' }
+        : { staff: 'It did not take: Purified Blood or a temple\'s blessing keeps it off them.', them: '' };
     }
     if (has(STAFF_ILLS, what)) {
       var k = STAFF_ILLS[what];
@@ -2421,7 +2620,7 @@
       return { staff: 'Cleared. An agreed loss stays.', them: 'Staff cleared your wounds and sickness.' };
     }
     return { staff: 'That is not something /hurt knows. cut, bite, break arm, break leg, chill, food, ' +
-                    'fouled, fever, bitesick, agreed, unagree, clear.', them: '' };
+                    'fouled, fever, bitesick, plague, agreed, unagree, clear.', them: '' };
   }
 
   // ------------------------------------------------------- the screen --
@@ -2435,11 +2634,12 @@
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -2449,7 +2649,9 @@
       '    if (!st) { return; }',
       '    var show = (v && v.show && v.show.length) ? v.show : [];',
       '    var limbs = (v && v.limbs) ? v.limbs : {};',
-      '    var sig = "hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
+      // The page this is drawn on, the way the needs bars' script reads it (#10721).
+      '    var page = globalThis.thornswoodHudPage;',
+      '    var sig = page + "|hurt:" + show.join("|") + ((v && v.care) ? "|care" : "") +',
       '      (limbs.arm ? "|arm" : "") + (limbs.leg ? "|leg" : "");',
       '    if (st.thornswoodHurtHud === sig) { return; }',
       '    st.thornswoodHurtHud = sig;',
@@ -2460,6 +2662,7 @@
       // And whether a leg is broken (#1383): the plugin shuts the sprint gate.
       // A broken arm's dearer block is charged by the server (BLOCK.brokenArm).
       '    try { globalThis.thornswoodBrokenLimbs = { leg: limbs.leg ? 1 : 0 }; } catch (e) { }',
+      '    if (page === 0) { return; }',
       '    var html = "";',
       '    for (var i = 0; i < show.length; i++) {',
       '      html += "<div>" + String(show[i]).replace(/[<>&]/g, "") + "</div>";',
@@ -2537,7 +2740,8 @@
       '      sp.printConsole("[thornswood] down: could not " + what + ": " + e);',
       '    }',
       '  }',
-      '  var HELD = ["fighting", "sneaking", "activate"];',
+      // Somebody knocked out lies still: they do not crawl either.
+      '  var HELD = ["fighting", "sneaking", "activate"].concat(v && v.ko ? ["movement"] : []);',
       // An unset storage key returns a function. The front and talking
       // plugins both need a record, even when this is the first hold (#10237).
       '  function heldControls() {',
@@ -2554,7 +2758,7 @@
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
       '  function flags(free) {',
-      '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
+      '    return [!!free.movement, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
       '  }',
       '  var down = !!(v && v.down);',
       '  var pc = sp.Game.getPlayer();',
@@ -2573,7 +2777,7 @@
       '  var reading = clock ? clock.n : 0;',
       '  if (st.thornswoodDownClock !== reading) {',
       '    st.thornswoodDownClock = reading;',
-      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, ko: v.ko === true, since: Date.now() } : null;',
       '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
@@ -2584,6 +2788,7 @@
       '    st.thornswoodDownWhere = where;',
       '    sp.storage.thornswoodDown = down;',
       '    if (down) {',
+      '      st.thornswoodDownHeld = HELD;',
       '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
       '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
@@ -2592,8 +2797,9 @@
       '    }',
       '    if (!was) { return; }',
       '    var free = {};',
+      '    HELD = st.thornswoodDownHeld || HELD;',
       '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
-      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
+      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate || free.movement) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
       '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
       '    return;',
       '  }',
@@ -2805,6 +3011,29 @@
   });
 
   /*
+    A POISON PUT ON A WEAPON (#10529). The engine takes the bottle, puts the
+    poison on the weapon in the hand and says so here, and the next hit with it
+    lands the poison. Nobody drinks it, so nothing of a drink runs. Two things
+    count it all the same: thirst, because Patrick said on 23 September that
+    potions and poisons count towards it (NEEDS.potion), and a quest's "use an
+    item" step.
+  */
+  mp.onWeaponPoisoned = guard('onWeaponPoisoned', function (actorId, poisonId) {
+    var bottle = Number(poisonId) || 0;
+    var needsApi = g.__thornswoodNeeds;
+    if (needsApi && needsApi.eaten) {
+      try {
+        var line = needsApi.eaten(actorId, bottle);
+        if (line) { say(actorId, line); }
+      } catch (e) { hlog('the poison threw in the needs block:', e); }
+    }
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(bottle)); } catch (e) { hlog('the quest step threw:', e); }
+    }
+  });
+
+  /*
     EVERY SPELL CAST, heard for the healing spells above. The engine reads
     nothing this family answers (the list over mp.onTakeItem), so it answers
     nothing. A block that needs to hear casts as well adds its call here
@@ -2834,9 +3063,10 @@
     stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
-    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
+    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite, bless: bless,
+    PLAGUE: PLAGUE, infect: infect, plagueOf: plagueOf,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
-    DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, fellAway: fellAway, staffHeal: staffHeal,
     DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
     minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
@@ -2845,7 +3075,7 @@
     needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
-  hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');
+  hlog('ready: wounds and the six diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');
 })();
 // ==== end thornswood injury and disease ====
 

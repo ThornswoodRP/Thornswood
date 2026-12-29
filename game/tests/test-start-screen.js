@@ -300,7 +300,7 @@ yes('and it is only ever drawn once',
 // menuWatch is what answers the page about the keyboard. Lifted out and
 // driven against a fake win32, a fake browser and a clock.
 
-const WATCH = between(front, '  function menuWatch(now) {', '\n  }\n');
+const WATCH = between(front, '  function menuWatch(', '\n  }\n');
 yes('menuWatch is in the plugin', WATCH !== null);
 
 function rig(opts) {
@@ -366,7 +366,7 @@ if (WATCH) {
     const r = rig({ noWin32: true });
     r.tick(10000);
     r.tick(20000);
-    yes('a client with no win32 to ask is never told either way, so the page keeps what it had',
+    yes('the periodic check without win32 leaves the page with its last answer',
         r.keysSaid().length === 0);
   }
 

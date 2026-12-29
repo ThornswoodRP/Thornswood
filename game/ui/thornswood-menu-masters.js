@@ -31,7 +31,7 @@
     return [K.heading('In front of you'),
       halves.length ? K.table(['Who', 'Trade', 'Kind', {end: true}], halves.map(function (h) {
         var key = who.id + ' ' + h.h;
-        return [who.name, K.halfName(h.h), kind(h.k), asked[key] ? el('span', 'faint', 'asked') : K.press('Take on', function () {
+        return [who.name, K.halfName(h.h), kind(h.k), asked[key] ? el('span', 'faint', 'Asked') : K.press('Take on', function () {
           if (K.net('/apprentice ' + key)) asked[key] = true;
           K.draw(true);
         }, 'primary')];

@@ -294,6 +294,10 @@ function makePage(extra) {
     vm.runInContext(src, win, { filename: name });
     pg.loading = '';
   };
+  // The look and the pictures every one of our panels is drawn with; the game loads both before the first of them.
+  if (!extra) {
+    ['theme', 'icons'].forEach(function (n) { pg.run(n, fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'ui', 'thornswood-' + n + '.js'), 'utf8')); });
+  }
   pg.fire = function (target, type, key, more) {
     const ev = Object.assign({
       type: type, key: key, target: target, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false,

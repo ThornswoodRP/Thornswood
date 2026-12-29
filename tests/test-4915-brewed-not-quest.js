@@ -38,7 +38,8 @@ function yes(what, cond) {
 // The seven tokens, where the load order puts Thornswood-Content.esp.
 const CONTENT = 0x05000000;
 const TOKENS = Array.from({ length: 7 }, function (_, i) { return CONTENT + 0x17000 + i; })
-  .concat(0xab7bb); // The Ivory Dragon Claw claimed in Folgunthur.
+  // The dragon claws people take where they lie: Folgunthur's Ivory one, and the seven of #8492.
+  .concat(0xab7bb, 0x8cdfa, 0x5af48, 0x4b56c, 0xed417, 0x7c260, 0xb634c, 0x663d7);
 const POTION = 0xff000801;   // a bottle the brewing client made
 const POISON = 0xff000802;   // a poison mixed at the lab
 const SKYRIM = 0x0003eb42;   // an ordinary Skyrim item

@@ -28,6 +28,7 @@ const part = (re, what) => { const m = re.exec(source); yes('the runtime has ' +
 const pieces = [
   part(/  function factionData\(s\) \{[\s\S]*?\n  \}\n/, 'factionData(s)'),
   part(/  const SIGHT=\d+;\n  function hostile\(a,b,d,held\) \{[\s\S]*?\n  \}\n/, 'hostile(a,b,d,held)'),
+  part(/  function spares\(a,person\) \{[\s\S]*?\n  \}\n/, 'spares(a,person)'),
   part(/  function hostileTo\(id,person\) \{[\s\S]*?\n  \}\n/, 'hostileTo(id,person)'),
   part(/  function validState\(s\) \{[\s\S]*?\n  \}\n/, 'validState(s)')
 ];

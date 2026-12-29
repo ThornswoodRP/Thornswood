@@ -124,6 +124,7 @@ function load(w) {
     request: function (opts, cb) {
       const req = {
         on: function () { return req; },
+        setTimeout: function () { return req; },
         destroy: function () { },
         end: function (body) {
           if (opts.method === 'GET' && String(opts.path).indexOf('/commands') === 0) {

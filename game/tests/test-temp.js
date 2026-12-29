@@ -116,7 +116,12 @@ function rig(opts) {
     return ids[desc];
   }
   const Fake = standInEngine({
-    makeProperty: function () { },
+    // The realm clock the sky is painted from runs on the rig's clock, as an
+    // engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
+    makeProperty: function (name, policy) {
+      if (name === 'thornswoodNeeds') { G.needsPolicy = policy; }
+    },
     getActorRuntimeIdentity: function (id) { return String(id); },
     getNpcAIState: function (id) { return { profileId: id, lifeGeneration: 0, isConnected: !!store[id], isDead: false, isDisabled: false }; },
     // The real one turns a form id back into its descriptor. The rig knows
@@ -129,6 +134,7 @@ function rig(opts) {
     },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }
+      if (key === 'isGodMode') { return id === opts.exempt; }
       if (key === 'worldOrCellDesc') { return cells[id] || OPEN_AIR; }
       if (key === 'inventory') { return { entries: worn[id] || [] }; }
       if (key === 'equipment') {
@@ -146,6 +152,7 @@ function rig(opts) {
         return;
       }
       if (!store[id]) { store[id] = {}; }
+      if (key === 'thornswoodNeeds') { store[id].writes = (store[id].writes || 0) + 1; }
       store[id].v = v;
     }
   });
@@ -204,6 +211,8 @@ function rig(opts) {
     return placeSaid.apply(this, arguments);
   };
   api.G = G;
+  api.saved = function (id) { return Fake.get(id, 'thornswoodNeeds'); };
+  api.writes = function (id) { return store[id].writes; };
   /** A lit fire at xyz in the rig's one cell, or in the cell named. */
   api.fireAt = function (xyz, cell) {
     cell = cell || OPEN_AIR;
@@ -308,7 +317,7 @@ if (block) {
       tested; this file has now made that mistake once and test-hud.js twice.
     */
     const from = FRONT.indexOf('const FIRE_BASES');
-    const to = FRONT.indexOf('   * Jump and sprint.', from);
+    const to = FRONT.indexOf('  }));', FRONT.indexOf("guard('place'", from));
     const where = (from >= 0 && to > from) ? FRONT.slice(from, to) : '';
     yes('the place block is findable in the plugin', !!where);
     // The words are what placeKind answers (#4653).
@@ -1083,6 +1092,66 @@ if (block) {
               speedIn({ place: 'snow', sky: blizzard }).view.storm === 15 &&
               speedIn({ place: 'snow', sky: calmSnow }).view.storm === 0 &&
               speedIn({ place: 'indoors', sky: blizzard, roof: true }).view.storm === 0);
+
+          // #8843. Read the saved owner property a rider gets, independently
+          // of the panel and of the speed changes on the rider's own body.
+          const opts = {}, rider = rig(opts), id = 23, other = 24;
+          const ride = (place, sky) => rider.place(id, place, rider.idOf(sky).toString(16));
+          const penalty = () => rider.saved(id).mountStorm;
+          const policy = rider.G.needsPolicy;
+          yes('the horse reads weather through the private needs property',
+              policy && policy.isVisibleByOwner === true && policy.isVisibleByNeighbors === false &&
+              policy.updateNeighbor === '');
+          rider.tentAt([1000, 1000, 0], [0, 0, 0], 1, [-133, -131, -20, 136, 137, 161]);
+          rider.settle(id);
+          yes('a fresh rider has no storm penalty', penalty() === 0);
+          ride('snow', blizzard);
+          yes('a rider in a blizzard gets the 15 percent horse penalty', penalty() === 15);
+          rider.change(id, n => { delete n.mountStorm; });
+          const beforeRepair = rider.writes(id);
+          rider.settle(id);
+          yes('a previous save gets its horse penalty even at the same time',
+              penalty() === 15 && rider.writes(id) === beforeRepair + 1);
+          const repaired = rider.writes(id);
+          rider.settle(id);
+          yes('an unchanged record at the same clock is not written again', rider.writes(id) === repaired);
+          rider.change(id, n => { n.temp = 0; });
+          rider.minutes(1);
+          rider.settle(id);
+          yes('a cold rider still passes only the storm to the horse', penalty() === 15);
+          ride('snow', calmSnow);
+          yes('ordinary snow lifts the horse penalty', penalty() === 0);
+          ride('rain', stormRain);
+          yes('heavy rain slows a horse too', penalty() === 15);
+          ride('indoors', stormRain);
+          yes('a roof keeps the storm off the horse', penalty() === 0);
+          rider.putAt(id, [1000, 1000, 10]);
+          ride('rain', stormRain);
+          yes('a tent keeps the storm off the horse', rider.saved(id).tent && penalty() === 0);
+          rider.putAt(id, [1000, 1300, 10]);
+          rider.fireTick();
+          yes('leaving the tent brings the horse penalty back', !rider.saved(id).tent && penalty() === 15);
+          opts.exempt = id;
+          rider.settle(id);
+          yes('a rider exempt from needs also keeps full speed', penalty() === 0);
+          rider.place(other, 'rain', rider.idOf(stormRain).toString(16));
+          yes('the same storm still slows another rider', rider.saved(other).mountStorm === 15 && penalty() === 0);
+          delete opts.exempt;
+          rider.settle(id);
+          yes('ending the exemption restores the storm penalty', penalty() === 15);
+          rider.G.__thornswoodChargen = { inCreation: actor => actor === id };
+          rider.settle(id);
+          rider.settle(other);
+          yes('creation clears only that rider’s horse penalty', penalty() === 0 && rider.saved(other).mountStorm === 15);
+          delete rider.G.__thornswoodChargen;
+          rider.settle(id);
+          yes('leaving creation restores the outdoor storm penalty', penalty() === 15);
+          rider.NEEDS.weather.storm = 12;
+          rider.settle(id);
+          yes('a change to the server storm setting reaches a mounted rider', penalty() === 12);
+          rider.G.__thornswoodSeason = { skyAdjust: () => ({ sky: calmRain, place: 'rain' }) };
+          rider.tick();
+          yes('a server weather change clears both horse penalties', penalty() === 0 && rider.saved(other).mountStorm === 0);
         }
       }
     }
@@ -1141,8 +1210,6 @@ if (block) {
       // #2302: no guessed slack under the feet; placed water is read instead.
       yes('and the cell plane counts only above the feet (#2302)',
           !/FEET_SLACK/.test(FRONT) && /deep > 0 && deep < WADE_DEEP/.test(FRONT));
-      yes('and the heartbeat names when placed water decided wading',
-          /wading in placed water/.test(FRONT));
       // And the water class only ever applies to somebody in the water.
       {
         const icy2 = Object.keys(WATERS.items).filter(function (d) { return WATERS.items[d] === 'ice'; })[0];

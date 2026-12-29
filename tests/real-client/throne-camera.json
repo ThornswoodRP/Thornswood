@@ -110,7 +110,7 @@
       "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the Doors|Another Door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill Tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose Later/);if(later)later.click();return '';})()"
     },
     {
       "do": "face",
@@ -130,7 +130,7 @@
       "do": "page",
       "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
       "timeout": 60000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.menu-leave button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
     },
     {
       "do": "shot",

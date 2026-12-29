@@ -407,11 +407,15 @@ namespace Thornswood
         /// <summary>
         /// The folder a picked folder becomes: a folder called Thornswood
         /// inside it, unless that is the one picked. Picking the folder it is
-        /// already in should not nest another one inside it every time.
+        /// already in should not nest another one inside it every time. Only
+        /// the picked folder's own name counts, so a folder such as
+        /// MyThornswood still gets a Thornswood folder made inside it (#10643).
         /// </summary>
         public static string RootFromPick(string chosen)
         {
-            if (chosen.TrimEnd('\\').EndsWith("Thornswood", StringComparison.OrdinalIgnoreCase)) return chosen.TrimEnd('\\');
+            string trimmed = chosen.TrimEnd('\\', '/');
+            string name = trimmed.Substring(trimmed.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+            if (name.Equals("Thornswood", StringComparison.OrdinalIgnoreCase)) return trimmed;
             return Path.Combine(chosen, "Thornswood");
         }
 

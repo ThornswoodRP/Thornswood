@@ -1,0 +1,128 @@
+{
+ "version": 1,
+ "about": "Rooms of Thornswood's own, each a copy of one of Skyrim's with its walls, its light and its walkable ground, built into Thornswood-Content.esp by scripts/mods/own_rooms.py. Nobody who stands in the original stands in the copy, and nobody owns anything in it. first is where a room's form ids start, on a slot counted down from 5fc000, away from the dungeon tier copies that count up. doors gives every load door of the original the door it leads to here: another room's door, by its key, or a door of ways. leave takes a thing of the original out, with why. ways are the doors that lead in from places Skyrim already has: the door's form id, which its key works out to, its base, where it stands, and where somebody who comes back out of it stands. event is the world event a way in opens with, when the word of that event it waits for, and shut what it says until then; also are the events that come after, which it opens with at once; a way out always opens (game/gamemode/own-rooms.ts).",
+ "rooms": [
+  {
+   "key": "falkreath-hall",
+   "name": "Falkreath Hall of the Dead",
+   "editorId": "ThornswoodFalkreathHall",
+   "source": "165aa:Skyrim.esm",
+   "cell": "5fc000:Thornswood-Content.esp",
+   "first": "5fc000",
+   "place": "13a71:Skyrim.esm",
+   "doors": {
+    "16689:Skyrim.esm": {"key": "hall-up", "to": "temple-hatch"},
+    "94bd9:Skyrim.esm": {"key": "hall-down", "to": "catacombs-front"}
+   },
+   "leave": []
+  },
+  {
+   "key": "falkreath-catacombs",
+   "name": "Falkreath Catacombs",
+   "editorId": "ThornswoodFalkreathCatacombs",
+   "source": "dd216:Skyrim.esm",
+   "cell": "5f8000:Thornswood-Content.esp",
+   "first": "5f8000",
+   "place": "13a71:Skyrim.esm",
+   "doors": {
+    "dd429:Skyrim.esm": {"key": "catacombs-front", "to": "hall-down"},
+    "dd259:Skyrim.esm": {"key": "catacombs-back", "to": "crypt-hatch"}
+   },
+   "leave": []
+  }
+ ],
+ "ways": [
+  {
+   "key": "temple-hatch",
+   "ref": "70ea70:Thornswood-Content.esp",
+   "to": "hall-up",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "base": "10de06:Skyrim.esm",
+   "cell": "13a71:Skyrim.esm",
+   "pos": [-1307, -164, 2],
+   "turn": 0,
+   "stand": [-1385, -164, 0],
+   "face": 270,
+   "why": "the temple of Arkay is Falkreath's Hall of the Dead too, and has no room under it"
+  },
+  {
+   "key": "crypt-hatch",
+   "ref": "d26e4a:Thornswood-Content.esp",
+   "to": "catacombs-back",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "crypt-way",
+   "shut": "A slab among the graves with a ring in it. It will not lift, and there are bread crumbs all around it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-35620, -84705, -3452],
+   "turn": 0,
+   "stand": [-35540, -84792, -3450],
+   "face": 135,
+   "why": "among the graves behind the temple: the first hidden way in"
+  },
+  {
+   "key": "forest-hatch",
+   "ref": "80877d:Thornswood-Content.esp",
+   "to": "inn-hatch",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "forest-way",
+   "shut": "A hatch under the leaves. The ring turns and nothing gives. Somebody who knows these woods may know the trick of it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-38601, -90870, -3250],
+   "turn": 0,
+   "stand": [-38601, -90780, -3255],
+   "face": 0,
+   "why": "in the forest southwest of the town: the second hidden way in"
+  },
+  {
+   "key": "inn-hatch",
+   "ref": "d6ab9f:Thornswood-Content.esp",
+   "to": "forest-hatch",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "forest-way",
+   "shut": "The hatch will not lift from this side either.",
+   "base": "10de06:Skyrim.esm",
+   "cell": "3a184:Skyrim.esm",
+   "pos": [-427, -312, 2],
+   "turn": 0,
+   "stand": [-440, -225, 0],
+   "face": 0,
+   "why": "behind the inn's bar"
+  },
+  {
+   "key": "siege-way",
+   "ref": "b0996a:Thornswood-Content.esp",
+   "to": "siege-back",
+   "event": "markarth-siege",
+   "when": "way-known",
+   "shut": "A slab under the brush, and it will not lift. Somebody who works out here may know the trick of it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-172759, 7733, -3406],
+   "turn": 0,
+   "stand": [-172855, 7685, -3374],
+   "face": 270,
+   "why": "behind Markarth's stables, among the rocks: the hidden way in"
+  },
+  {
+   "key": "siege-back",
+   "ref": "6413df:Thornswood-Content.esp",
+   "to": "siege-way",
+   "event": "markarth-siege",
+   "when": "way-known",
+   "shut": "The slab will not lift from this side either.",
+   "base": "10de06:Skyrim.esm",
+   "cell": "23fd4:Skyrim.esm",
+   "pos": [1203, 3365, 248],
+   "turn": 0,
+   "stand": [1299, 3413, 240],
+   "face": 90,
+   "why": "in the tunnel of Markarth's Hall of the Dead"
+  }
+ ]
+}

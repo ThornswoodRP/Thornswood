@@ -20,7 +20,9 @@
   such local branch, in both clones. Pull requests land through the merge
   queue after their session has ended, so nobody else is there to do it,
   and on 13 Dec 2026 289 such worktrees had filled One's drive. A worktree
-  with changes is kept and named. -OutFile removes nothing.
+  with changes, one git cannot read (#10393), and a worktree or branch with a
+  commit GitHub does not have (#10779) are kept and named.
+  -OutFile removes nothing.
 
   WHY THIS EXISTS. The 25 Oct 2026 weekly review listed "One's worktrees and
   stashes" under "Could not read": a cloud thread cannot reach One, and the
@@ -47,6 +49,8 @@
     branch gone         a worktree or local branch whose branch GitHub no
                         longer has: its pull request merged or closed, so it goes
     changes left        a worktree with changes nobody committed
+    not readable        a worktree git cannot read, which the morning run
+                        keeps, finished or not
     folder unowned      a folder in worktrees\ that no worktree owns
     old report          the report is more than two days old, so One has
                         not sent one since; said first
@@ -237,7 +241,7 @@ function Read-ReportFromLog([string[]]$Lines) {
 # when it is read.
 function Find-CloneDrift($report, [DateTime]$now) {
     $out = [ordered]@{}
-    foreach ($k in 'old report', 'clone on a branch', 'stash', 'branch gone', 'changes left', 'folder unowned') { $out[$k] = New-Object System.Collections.Generic.List[string] }
+    foreach ($k in 'old report', 'clone on a branch', 'stash', 'branch gone', 'changes left', 'not readable', 'folder unowned') { $out[$k] = New-Object System.Collections.Generic.List[string] }
     # pwsh's ConvertFrom-Json hands an ISO time back as a DateTime already.
     $made = if ($report.made_at -is [DateTime]) { $report.made_at.ToUniversalTime() } else { [DateTime]::Parse([string]$report.made_at, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) }
     $age = $now.ToUniversalTime() - $made
@@ -253,6 +257,7 @@ function Find-CloneDrift($report, [DateTime]$now) {
             if (-not $w) { continue }
             if ($w.branch -and $gone.ContainsKey([string]$w.branch)) { $out['branch gone'].Add(('{0}: worktree {1} on {2}' -f $c.path, $w.path, $w.branch)) }
             if ([int]$w.dirty -gt 0) { $out['changes left'].Add(('{0}: {1} changed file(s), last changed {2}' -f $w.path, $w.dirty, $w.changed_at)) }
+            if ([int]$w.dirty -lt 0) { $out['not readable'].Add(('{0}: git status fails in it, last changed {1}' -f $w.path, $w.changed_at)) }
         }
         foreach ($u in @($c.unowned_worktree_folders)) { if ($u) { $out['folder unowned'].Add(('{0}: worktrees\{1}, last changed {2}' -f $c.path, $u.name, $u.changed_at)) } }
     }
@@ -300,18 +305,46 @@ function Get-LiveHeads([string]$root) {
 }
 
 # The head branches of the repository's pull requests that merged or were
-# closed, as a set, from gh. Throws when gh fails.
+# closed, each with those pull requests' numbers and last commits, from gh.
+# Throws when gh fails.
 function Get-FinishedHeads([string]$repo) {
     $set = @{}
     foreach ($state in 'merged', 'closed') {
         $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        $o = @(& gh pr list -R $repo --state $state --limit 100000 --json headRefName --jq '.[].headRefName' 2>&1 | ForEach-Object { "$_" })
+        $o = @(& gh pr list -R $repo --state $state --limit 100000 --json headRefName,headRefOid,number --jq '.[] | [.headRefName, .headRefOid, (.number | tostring)] | @tsv' 2>&1 | ForEach-Object { "$_" })
         $c = $LASTEXITCODE
         $ErrorActionPreference = $old
         if ($c -ne 0) { throw ("gh pr list --state $state for $repo said: " + (($o | Select-Object -Last 2) -join ' ')) }
-        foreach ($h in $o) { if ($h) { $set[$h] = $true } }
+        foreach ($l in $o) {
+            $name, $oid, $number = $l -split "`t"
+            if (-not $name) { continue }
+            if ($oid -notmatch '^[0-9a-f]{40}$' -or $number -notmatch '^\d+$') { throw "gh pr list for $repo gave a line that is not a branch, its last commit and its number: $l" }
+            $set[$name] = @($set[$name] | Where-Object { $_ }) + [pscustomobject]@{ Oid = $oid; Number = $number }
+        }
     }
     return $set
+}
+
+# How many commits of a local branch GitHub does not have: none when its last
+# commit is one of its pull requests' or before it, or on a branch GitHub has,
+# and none for a commit whose change is in the pull request under another id,
+# as after a rebase. A merge has no such id, so one that is not there counts.
+# A pull request keeps its commits on GitHub after its branch is deleted; one
+# this clone never fetched is fetched to compare.
+function Get-UnsentCount([string]$root, [string]$branch, $pulls) {
+    $tip = @(Invoke-Git $root @('rev-parse', '--verify', "refs/heads/$branch"))[0]
+    if (@($pulls | Where-Object { $_.Oid -eq $tip }).Count) { return 0 }
+    $least = @(Invoke-Git $root @('rev-list', $tip, '--not', '--remotes=origin')).Count
+    foreach ($p in @($pulls)) {
+        if (-not $least) { break }
+        $here = $true
+        try { Invoke-Git $root @('cat-file', '-e', ($p.Oid + '^{commit}')) | Out-Null } catch { $here = $false }
+        if (-not $here) { Invoke-Git $root @('fetch', '--quiet', '--no-tags', 'origin', "refs/pull/$($p.Number)/head") | Out-Null }
+        $more = @(Invoke-Git $root @('rev-list', $tip, '--not', $p.Oid, '--remotes=origin'))
+        $same = @(Invoke-Git $root @('cherry', $p.Oid, $tip) | Where-Object { $_ -match '^- ' } | ForEach-Object { $_.Substring(2) })
+        $least = [Math]::Min($least, @($more | Where-Object { $same -notcontains $_ }).Count)
+    }
+    return $least
 }
 
 # Removes, in one clone, each worktree whose branch's pull request merged or
@@ -319,13 +352,21 @@ function Get-FinishedHeads([string]$repo) {
 # nothing changed or untracked in it and unchanged for quietDays (a lane may
 # still be in one it touched since), then that branch; and each other local
 # branch finished and not live. git worktree remove without --force refuses
-# a worktree with changes, so nothing uncommitted is lost; what it removes
-# is on GitHub in its pull request. Returns what it removed and what it
-# could not, a line each.
+# a worktree with changes, so nothing uncommitted is lost, and one that holds
+# a commit GitHub does not have is kept, with its branch, and named (#10779).
+# Returns what it removed and what it could not, a line each.
 function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$live, [DateTime]$now, [int]$quietDays = 3) {
     $removed = New-Object System.Collections.Generic.List[string]
     $refused = New-Object System.Collections.Generic.List[string]
     $kept = @{}
+    # The branch's commits GitHub does not have, said once: "" when none.
+    $unsent = {
+        param([string]$b)
+        try { $n = Get-UnsentCount $root $b $finished[$b] }
+        catch { return ('{0}: its commits could not be compared with GitHub''s, kept: {1}' -f $b, $_.Exception.Message) }
+        if ($n) { return ('{0}: {1} commit(s) GitHub does not have, kept' -f $b, $n) }
+        return ''
+    }
     $cur = $null
     $trees = New-Object System.Collections.Generic.List[object]
     foreach ($l in @(Invoke-Git $root @('worktree', 'list', '--porcelain')) + @('')) {
@@ -345,11 +386,16 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
             # Its folder is gone already: prune takes the entry away.
             continue
         }
-        $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count
+        # What git cannot read is not known to be finished: it stays, named,
+        # and the rest and the report go on (#10393).
+        try { $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count }
+        catch { $kept[$b] = $true; $refused.Add(('{0}: git could not read it, kept: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
         if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f (Get-ShownPath $root $t.path), $dirty)); continue }
         $gitDir = @(Invoke-Git $t.path @('rev-parse', '--absolute-git-dir'))[0]
         $last = @('HEAD', 'index' | ForEach-Object { Join-Path $gitDir $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }) + @((Get-Item -LiteralPath $t.path).LastWriteTimeUtc) | Sort-Object | Select-Object -Last 1
         if (($now.ToUniversalTime() - $last).TotalDays -lt $quietDays) { $kept[$b] = $true; continue }
+        $why = & $unsent $b
+        if ($why) { $kept[$b] = $true; $refused.Add($why); continue }
         try { Invoke-Git $root @('worktree', 'remove', $t.path) | Out-Null }
         catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
         $removed.Add(('worktree {0} on {1}' -f (Get-ShownPath $root $t.path), $b))
@@ -357,6 +403,8 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
     Invoke-Git $root @('worktree', 'prune') | Out-Null
     foreach ($b in @(Invoke-Git $root @('for-each-ref', '--format=%(refname:short)', 'refs/heads') | Where-Object { $_ })) {
         if ($kept.ContainsKey($b) -or -not $finished.ContainsKey($b) -or $live.ContainsKey($b)) { continue }
+        $why = & $unsent $b
+        if ($why) { $refused.Add($why); continue }
         # A squash merge leaves the branch looking unmerged to -d.
         try { Invoke-Git $root @('branch', '-D', $b) | Out-Null; $removed.Add("branch $b") }
         catch { $refused.Add(('branch {0}: {1}' -f $b, $_.Exception.Message)) }

@@ -13,7 +13,7 @@
     var d = S.view && S.view.health;
     if (!d) return;
     var s = d.sample || {}, loop = s.loop || {};
-    function value(n, unit) { return Number.isFinite(n) ? n + unit : K.el('span', 'faint', 'not measured'); }
+    function value(n, unit) { return Number.isFinite(n) ? n + unit : K.el('span', 'faint', 'Not measured'); }
     K.show(
       K.line(d.server ? K.stat(K.cap(d.server)) : '', null, K.button('Refresh', function () { K.net('/menustaff view'); })),
       K.tiles([

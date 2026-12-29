@@ -137,7 +137,7 @@ const c = claimOnDisk();
 yes('A2 Claim puts the claim in the register on disk, hers, and leaves the door open (' + JSON.stringify(c) + ')',
     !!c && c.by === 1000 && c.name === 'Brenna' && !locked(FRONT) && !locked(INSIDE));
 yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
-yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The deed is in your pack/.test(lastLine(BRENNA)));
+yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The storage inside it and on its porch is yours with it\. The deed is in your pack/.test(lastLine(BRENNA)));
 // #9062. A claim keeps no lock of its own: the register has no lock in it.
 yes('A2 the register keeps no lock of its own', !!c && !Object.hasOwn(c, 'locked'));
 w.activate(FRONT, CORVIN);
@@ -154,8 +154,8 @@ yes('B1 Lock: the server\'s lock on the front door is shut, both halves, and the
 yes('B1 the inside half is latched, the front half not', w.prop(INSIDE, 'lockLatch') === true && w.prop(FRONT, 'lockLatch') !== true);
 yes('B1 her own press on the front door is refused too: the lock is everybody\'s, hers as well',
     !w.activate(FRONT, BRENNA).opened);
-yes('B2 Corvin hears the lock from the street (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
-    w.heardSince(CORVIN, corvinHeard).some(function (l) { return /Jorn's Home is locked for everyone now/.test(l); }));
+yes('B2 and Corvin\'s chat in the street says nothing of the lock (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
+    !w.heardSince(CORVIN, corvinHeard).some(function (l) { return /lock/.test(l); }));
 
 // ------------------------------------------------------- C. the stranger --
 const c1 = w.honestActivate(FRONT, CORVIN);
