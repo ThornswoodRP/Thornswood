@@ -967,7 +967,14 @@ if ($r.Code -eq 0) {
         $identity.sourceSlug -eq '7essxf' -and $identity.sourceRevision -eq 6 -and $identity.revisionId -eq '906006' -and
         $identity.slug -eq 'other' -and $identity.revision -eq 18 -and $identity.jsonSha256 -eq (Sha $savedJson))
     $stamp = [IO.File]::GetLastWriteTimeUtc($savedJson)
-    $r = Run $saveArgs
+    $before = [IO.File]::GetAttributes($savedJson)
+    try {
+        if ($win) { [IO.File]::SetAttributes($savedJson, $before -bor [IO.FileAttributes]::Hidden) }
+        $r = Run $saveArgs
+        if ($win) { Yes 'the retained draft keeps its hidden attribute' ([bool]([IO.File]::GetAttributes($savedJson) -band [IO.FileAttributes]::Hidden)) }
+    } finally {
+        if ($win) { [IO.File]::SetAttributes($savedJson, $before) }
+    }
     YesR 'the same draft can run again without rewriting the retained copy' (
         $r.Code -eq 0 -and (Sha $savedJson) -eq $identity.jsonSha256 -and [IO.File]::GetLastWriteTimeUtc($savedJson) -eq $stamp) $r
     $oldLayout = Sha $draftLayout
@@ -978,6 +985,14 @@ if ($r.Code -eq 0) {
     $n0 = Count
     $r = Run $draftArgs
     YesR 'an ordinary record cannot take over a retained draft' ($r.Code -eq 1 -and $r.Out -match 'more than a layout') $r
+    if ($win) {
+        $junction = P $T 'linked-record'
+        New-Item -ItemType Junction -Path $junction -Target $draftDir | Out-Null
+        try { $r = Run @($saveArgs | ForEach-Object { if ($_ -eq $draftDir) { $junction } else { $_ } }) }
+        finally { [IO.Directory]::Delete($junction) }
+        YesR 'a linked record folder stops before the draft is read from Nexus' (
+            $r.Code -eq 1 -and $r.Out -match 'cannot use a linked folder' -and (Count) -eq $n0 -and (Sha $draftLayout) -eq $oldLayout) $r
+    }
     $alias = P $T 'linked-draft.json'
     New-Item -ItemType HardLink -Path $alias -Target $savedJson | Out-Null
     try { $r = Run $saveArgs } finally { [IO.File]::Delete($alias) }

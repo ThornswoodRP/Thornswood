@@ -381,7 +381,7 @@ if ($Record) {
     # A retained draft belongs only to a complete layout. Never take over
     # a file just because it has the name of the copy we would keep.
     for ($p = $Record; $p; $p = [IO.Path]::GetDirectoryName($p)) {
-      if ((Test-Path -LiteralPath $p) -and ((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Die "The draft record cannot use a linked folder: $p" }
+      if ((Test-Path -LiteralPath $p) -and ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint)) { Die "The draft record cannot use a linked folder: $p" }
     }
     $records += 'nexus-collection.json'
   }
@@ -999,7 +999,7 @@ if ($Record) {
       }
       # Fetching every mod can take a while. Check the copy again before
       # attaching the new layout to it.
-      $copy = Get-Item -LiteralPath (Join-Path $Record 'nexus-collection.json') -Force
+      $copy = [IO.FileInfo]::new((Join-Path $Record 'nexus-collection.json'))
       if ($copy.LinkType -or ($copy.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
           (Get-FileHash -LiteralPath $copy.FullName -Algorithm SHA256).Hash -ne $jsonSha256) { Die 'The retained collection changed during this run.' }
     } else {
