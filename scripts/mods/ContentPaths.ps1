@@ -93,11 +93,9 @@ function Get-ThornswoodContentPaths {
     foreach ($s in $kept) { $load.Enqueue([string]$s['tool']) }
     foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1' -or $u -like '*.py')) { $load.Enqueue([string]$u) } } }
     if ($Tool) { $load.Enqueue($Tool) }
-    # The box build itself (Build-ContentOnBox.ps1 runs the plugin builder,
-    # then Rebuild-ContentTables.ps1 runs the chain): what they load and the
-    # records they name are inputs too (#11023).
-    $load.Enqueue('scripts/mods/Build-ContentOnBox.ps1')
-    $load.Enqueue('scripts/mods/Rebuild-ContentTables.ps1')
+    # The box build's own scripts, content-tables.json's runners: what they
+    # load and the records they name are inputs too (#11023).
+    if ($chain['runners']) { foreach ($r in @($chain['runners'].Keys)) { $load.Enqueue([string]$r) } }
     # scripts\dev and records are not whole folders of inputs (#11023):
     # scripts\dev holds 255 files and the chain runs about 100 of them, and
     # records holds release and picture records no builder reads, so a
