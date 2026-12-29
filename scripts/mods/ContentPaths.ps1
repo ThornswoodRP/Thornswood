@@ -23,8 +23,8 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
   The repository paths a content run reads, -Paths, and the paths it may
   write, -Watch, for the chain of content-tables.json and -Tool, at -Repo.
 
-  Paths: scripts\mods, scripts\dev, game\content, game\data, records and
-  layout.json, and whatever else a builder of the chain reads, uses or
+  Paths: scripts\mods, game\content, game\data, records and layout.json,
+  and whatever else a builder of the chain reads, uses or
   writes. Until #2962 the artifact held only those folders, so every builder
   that writes its table into game\gamemode.js stopped on the box with "No
   such file" for gamemode.js, and the one that reads docs\systems\cut-items.json
@@ -33,8 +33,10 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
   scripts Build-MerchantGamemode.js embeds never went up, and the run
   stopped at the spell table; their uses name them now. And every script a
   builder, or -Tool, loads from beside it outside those folders, and what
-  that one loads in turn: a .ps1's . (Join-Path $PSScriptRoot '<path>') and
-  a .js's require('./<path>'). Build-RecipeTable.ps1 loads
+  that one loads in turn: a .ps1's . (Join-Path $PSScriptRoot '<path>'),
+  a .js's require('./<path>'), a .py's import of a module of the repository,
+  and a file of scripts\dev a loaded script names in a quoted string. Until
+  #11023 all of scripts\dev was one input. Build-RecipeTable.ps1 loads
   scripts\deploy\ServerOrder.ps1, which loads scripts\release\Read-JsonFile.ps1;
   game\merchant-commissions.js requires .\merchant-commission-state.js.
 
@@ -61,7 +63,7 @@ function Get-ThornswoodContentPaths {
     # artifact and gate share, and the pipelines took 0.3 to 0.6 s a call
     # (#9635). The same lists in the same order.
     $paths = New-Object 'Collections.Generic.List[string]'
-    foreach ($p in @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')) { $paths.Add($p) }
+    foreach ($p in @('scripts/mods', 'game/content', 'game/data', 'records', 'layout.json')) { $paths.Add($p) }
     $kept = New-Object 'Collections.Generic.List[object]'
     foreach ($s in @($chain['steps'])) { if ($Without -cnotcontains [string]$s['tool']) { $kept.Add($s) } }
     foreach ($s in $kept) {
@@ -87,11 +89,54 @@ function Get-ThornswoodContentPaths {
     # helpers must travel even when the requested tool is the plugin builder.
     $load.Enqueue('scripts/mods/ContentPaths.ps1')
     foreach ($s in $kept) { $load.Enqueue([string]$s['tool']) }
-    foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1')) { $load.Enqueue([string]$u) } } }
+    foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1' -or $u -like '*.py')) { $load.Enqueue([string]$u) } } }
     if ($Tool) { $load.Enqueue($Tool) }
+    # scripts\dev is not one folder of inputs (#11023): it holds 255 files and
+    # the chain runs about 90 of them, so a change to any of the others gave
+    # the box a new key and a whole 13 to 17 minute build. What the chain
+    # loads from it is found here: a .ps1's dot-source, a .js's require, a
+    # .py's import of a module beside it, in scripts\dev or in scripts\mods
+    # (the folders the Python builders put on their path), and every file of
+    # scripts\dev a loaded script names inside a quoted string, the way a
+    # builder runs another (node, python, & or a path it joins) or reads a
+    # list kept beside it. A name in a comment loads nothing and is no input.
+    # tests\test-11023-content-inputs.py holds this to what Python's own
+    # modulefinder says the builders import.
+    $devByName = @{}
+    $devDir = Join-Path $Repo 'scripts/dev'
+    if ([IO.Directory]::Exists($devDir)) {
+        foreach ($f in [IO.Directory]::GetFiles($devDir, '*', [IO.SearchOption]::AllDirectories)) {
+            $n = [IO.Path]::GetFileName($f)
+            if (-not $devByName.ContainsKey($n)) { $devByName[$n] = New-Object 'Collections.Generic.List[string]' }
+            $devByName[$n].Add('scripts/dev/' + [IO.Path]::GetRelativePath($devDir, $f).Replace('\', '/'))
+        }
+    }
+    # The Python modules of the two folders the Python builders import from.
+    $pyDirs = @('scripts/dev', 'scripts/mods')
+    $pyFiles = @{}
+    foreach ($d in $pyDirs) {
+        $full = Join-Path $Repo $d
+        if ([IO.Directory]::Exists($full)) { foreach ($f in [IO.Directory]::GetFiles($full, '*.py')) { $pyFiles[$d + '/' + [IO.Path]::GetFileName($f)] = $true } }
+    }
+    # A name is a word of letters, digits, _, - and . inside a quoted string,
+    # cut at every other character; one with a full stop after it counts
+    # too. One set intersected a file, not a regex walked match by match or
+    # a name at a time: those took 0.5 to 1.2 s a call, against 0.1 s before.
+    $devWords = [string[]]@(foreach ($n in $devByName.Keys) { $n; $n + '.' })
+    $quotes = [regex]"'[^'\r\n]{1,300}'|`"[^`"\r\n]{1,300}`""
+    $cut = [char[]](" `t`r`n'`"``/\()[]{}<>,;:=+*?!`$@#%^&|~")
     $seen = @{}
     $loads = [regex]"\.\s+\(Join-Path\s+\`$PSScriptRoot\s+'([^']+)'\)"
     $requires = [regex]"require\(\s*['""](\.\.?/[^'""]+)['""]\s*\)"
+    $imports = [regex]'(?m)^[ \t]*(?:from[ \t]+([A-Za-z_]\w*)[ \t]+import\b|import[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*))'
+    $queued = @{}
+    $add = {
+        param([string]$p)
+        if ($queued.ContainsKey($p)) { return }
+        $queued[$p] = $true
+        if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
+        $load.Enqueue($p)
+    }
     while ($load.Count) {
         $t = $load.Dequeue()
         if ($seen.ContainsKey($t)) { continue }
@@ -100,6 +145,26 @@ function Get-ThornswoodContentPaths {
         if (-not [IO.File]::Exists($full)) { continue }
         $text = [IO.File]::ReadAllText($full)
         $dir = $t.Substring(0, $t.LastIndexOf('/'))
+        if ($t -like 'scripts/dev/*' -and -not (Test-ThornswoodPathUnder $paths $t)) { $paths.Add($t) }
+        if ($t -like '*.py') {
+            foreach ($m in $imports.Matches($text)) {
+                $names = if ($m.Groups[1].Success) { @($m.Groups[1].Value) } else { $m.Groups[2].Value -split '\s*,\s*' }
+                foreach ($n in $names) {
+                    foreach ($d in $pyDirs) {
+                        $p = $d + '/' + $n.Trim() + '.py'
+                        if ($pyFiles.ContainsKey($p)) { & $add $p }
+                    }
+                    $p = $dir + '/' + $n.Trim() + '.py'
+                    if ($dir -cne 'scripts/dev' -and $dir -cne 'scripts/mods' -and [IO.File]::Exists((Join-Path $Repo $p))) { & $add $p }
+                }
+            }
+        }
+        if ($devByName.Count -and $t -like 'scripts/*') {
+            $said = New-Object 'Collections.Generic.HashSet[string]' (, $devWords)
+            $quoted = [string]::Join("`n", [string[]]$quotes.Matches($text).ForEach('Value'))
+            $said.IntersectWith([string[]]$quoted.Split($cut, [StringSplitOptions]::RemoveEmptyEntries))
+            foreach ($n in $said) { foreach ($k in $devByName[$n.TrimEnd('.')]) { & $add $k } }
+        }
         foreach ($m in @($loads.Matches($text)) + @($requires.Matches($text))) {
             $parts = New-Object 'Collections.Generic.List[string]'
             foreach ($w in ($dir + '/' + $m.Groups[1].Value.Replace('\', '/')).Split('/')) {
@@ -108,8 +173,7 @@ function Get-ThornswoodContentPaths {
             $p = $parts -join '/'
             if ($t -like '*.js' -and -not [IO.Path]::GetExtension($p)) { $p += '.js' }
             if ($p -notmatch '^(scripts|game)/' -or -not [IO.File]::Exists((Join-Path $Repo $p))) { continue }
-            if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
-            $load.Enqueue($p)
+            & $add $p
         }
     }
     return [pscustomobject]@{ Paths = [string[]]$paths.ToArray(); Watch = [string[]]$watch.ToArray(); Writes = [string[]]$writes.ToArray() }
