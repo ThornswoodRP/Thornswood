@@ -85,7 +85,7 @@ class UnusedDoorTests(unittest.TestCase):
     def test_the_table_leaves_the_doors_and_the_rooms_out(self):
         plugins, win = source()
         rows = U.entries(plugins, win, POLICY, L.subrecords)
-        manifest = {'unusedDoors': U.receipt(plugins, win, rows, POLICY, L.subrecords, desc)}
+        manifest = {'unusedDoors': U.manifest_rows(plugins, win, rows, POLICY, L.subrecords, desc)}
         self.assertEqual(manifest['unusedDoors'], {'disabled': ['100:Skyrim.esm', '110:Skyrim.esm'],
                                                    'rooms': ['200:Skyrim.esm', '210:Skyrim.esm', '230:Skyrim.esm']})
         cell = lambda fid: {'cell': '%x:Skyrim.esm' % fid}
@@ -113,7 +113,7 @@ class UnusedDoorTests(unittest.TestCase):
             made['wrld'][src.gid(we.fid)] = (rn.one(src, we.fid, 'fixture'), we.flags, src.data(we), we)
         final = L.read_plugin(L.write_plugin(made, ['Dummy.esm', 'Skyrim.esm'], plugins, rn), 'Thornswood-Last.esp', 1)
         win = L.winners(plugins + [final], {b'REFR', b'CELL'})
-        manifest = {'unusedDoors': U.receipt(plugins, source_win, rows, POLICY, L.subrecords, desc)}
+        manifest = {'unusedDoors': U.manifest_rows(plugins, source_win, rows, POLICY, L.subrecords, desc)}
 
         def verify(doc=manifest):
             return U.verify(plugins + [final], source_win, win, final, doc, POLICY, L.subrecords, desc, copied)

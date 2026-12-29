@@ -4705,8 +4705,8 @@ def build(data_dir, tables_dir=None):
         'kolbjornDig': kolbjorn_dig.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'questGates': quest_gates.receipt(policy),
-        'unusedDoors': unused_doors.receipt(plugins, win, unused_door_copies, policy, subrecords,
-                                            lambda gid: desc_of(gid, canon)),
+        'unusedDoors': unused_doors.manifest_rows(plugins, win, unused_door_copies, policy, subrecords,
+                                                  lambda gid: desc_of(gid, canon)),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         # talkStopped are the mods' quests stopped because somebody in them

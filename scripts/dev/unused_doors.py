@@ -96,9 +96,10 @@ def flags(row):
     return (row.flags & ~COMPRESSED) | DISABLED
 
 
-def receipt(plugins, win, chosen, policy, subrecords, desc):
+def manifest_rows(plugins, win, chosen, policy, subrecords, desc):
     """For the manifest: the doors switched off, and the rooms behind them,
-    each named by desc(gid)."""
+    each named by desc(gid). The policy alone does not name them, so this is
+    no receipt(policy) like the other modules'."""
     if not enabled(policy):
         return None
     return {'disabled': [desc(plugins[row.pi].gid(row.fid)) for row in chosen],
@@ -125,7 +126,7 @@ def verify(plugins, source_win, win, last, manifest, policy, subrecords, desc, c
     """What of the finished plugin is not as it should be. copied(row) gives
     a reference's own fields in the last plugin's numbering."""
     chosen = entries(plugins, source_win, policy, subrecords)
-    if manifest.get('unusedDoors') != receipt(plugins, source_win, chosen, policy, subrecords, desc):
+    if manifest.get('unusedDoors') != manifest_rows(plugins, source_win, chosen, policy, subrecords, desc):
         return ['Unused Creation Club doors: the manifest does not name the doors the policy switches off']
     fails = []
     for source in chosen:
