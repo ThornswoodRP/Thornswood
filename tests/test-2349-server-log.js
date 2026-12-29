@@ -145,6 +145,28 @@ try {
     left.indexOf('203.0.113.10') < 0 && left.indexOf('at old') < 0 && left.indexOf('203.0.113.11') >= 0 && left.indexOf('listening') >= 0);
   yes('  and is said', tornSaid.some((l) => /could not take the lines/.test(l) && l.indexOf('EIO') >= 0));
 
+  // Another file put at the name between the look and the write is not
+  // written over with the first one's lines.
+  const swap = path.join(tmp, 'swap');
+  fs.mkdirSync(swap);
+  const swapLog = path.join(swap, 'server.log');
+  fs.writeFileSync(swapLog + '.3', mixed);
+  const other = 'a file that is no log of ours\n';
+  const realOpen = fs.openSync;
+  let swapped = false;
+  let swapSaid = [];
+  fs.openSync = function (p, flags) {
+    if (flags === 'r+' && !swapped) {
+      swapped = true;
+      fs.unlinkSync(p);
+      fs.writeFileSync(p, other);
+    }
+    return realOpen.apply(fs, arguments);
+  };
+  try { swapSaid = W.sweep(swapLog, now); } finally { fs.openSync = realOpen; }
+  yes('a file put at the name before the write is left as it is, and is said',
+    swapped && rd(swapLog + '.3') === other && swapSaid.some((l) => /it changed while it was being read/.test(l)));
+
   // A file the sweep cannot change is said, not passed over.
   if (process.platform === 'win32') {
     const held = log + '.20250101000000000';

@@ -159,13 +159,32 @@ function firstStamp(buf) {
   return null;
 }
 
+function headOf(fd) {
+  const buf = Buffer.alloc(HEAD_BYTES);
+  const n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
+  return buf.subarray(0, n);
+}
+
 function readHead(file) {
   const fd = fs.openSync(file, 'r');
-  try {
-    const buf = Buffer.alloc(HEAD_BYTES);
-    const n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
-    return buf.subarray(0, n);
-  } finally { fs.closeSync(fd); }
+  try { return headOf(fd); } finally { fs.closeSync(fd); }
+}
+
+// Where the first line inside the window starts, -1 for none, and whether
+// any line has a time at all.
+function cutPoint(buf, cutoff) {
+  let at = 0, stamped = false;
+  while (at < buf.length) {
+    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
+    if (t !== null) {
+      stamped = true;
+      if (t >= cutoff) return { cut: at, stamped };
+    }
+    const nl = buf.indexOf(10, at);
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  return { cut: -1, stamped };
 }
 
 // All of buf, from a place in the file on: one write may take only a part.
@@ -180,22 +199,16 @@ function writeAt(fd, buf, at) {
   caller says so.
 */
 function trimFile(file, cutoff) {
-  const st = fs.statSync(file);
-  const head = readHead(file);
-  const first = firstStamp(head);
-  if (first !== null && first >= cutoff) return 'kept';
-  const buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(file);
-  let at = 0, cut = -1, stamped = false;
-  while (at < buf.length) {
-    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
-    if (t !== null) {
-      stamped = true;
-      if (t >= cutoff) { cut = at; break; }
-    }
-    const nl = buf.indexOf(10, at);
-    if (nl < 0) break;
-    at = nl + 1;
-  }
+  let st, buf;
+  const rd = fs.openSync(file, 'r');
+  try {
+    st = fs.fstatSync(rd);
+    const head = headOf(rd);
+    const first = firstStamp(head);
+    if (first !== null && first >= cutoff) return 'kept';
+    buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(rd);
+  } finally { fs.closeSync(rd); }
+  const { cut, stamped } = cutPoint(buf, cutoff);
   if (!stamped) {
     const made = st.birthtimeMs > 0 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
     if (made >= cutoff) return 'kept';
@@ -210,13 +223,19 @@ function trimFile(file, cutoff) {
   // no rule for the task, and the task could never cut or delete it again.
   // The old lines are blanked first and the rest is then moved down over
   // them, front to back, so a stop part way leaves no old line on disk and
-  // loses none of the others.
+  // loses none of the others. What is written is worked out from what this
+  // same handle reads, so another file put at the name since the look above
+  // is never written over with this one's lines.
   const fd = fs.openSync(file, 'r+');
   try {
-    writeAt(fd, Buffer.alloc(cut, 10), 0);
-    writeAt(fd, buf.subarray(cut), 0);
-    fs.ftruncateSync(fd, buf.length - cut);
-    fs.futimesSync(fd, st.atime, st.mtime);
+    const was = fs.fstatSync(fd);
+    const all = fs.readFileSync(fd);
+    const from = cutPoint(all, cutoff).cut;
+    if (from <= 0) throw new Error('it changed while it was being read');
+    writeAt(fd, Buffer.alloc(from, 10), 0);
+    writeAt(fd, all.subarray(from), 0);
+    fs.ftruncateSync(fd, all.length - from);
+    fs.futimesSync(fd, was.atime, was.mtime);
   } finally { fs.closeSync(fd); }
   return 'cut';
 }
