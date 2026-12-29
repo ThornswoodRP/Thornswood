@@ -477,8 +477,10 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('D7 within 700 the character it is for, by the form id the crosshair gives, gets the letter',
         /You hand Lydia Stormblade the letter. 15 gold is yours./.test(said));
     const heard = (s.told[LYDIA.pid] || []).join('\n');
-    yes('D7 she is handed the words, who wrote them and who brought them',
-        heard.indexOf(WORDS) !== -1 && heard.indexOf('from Alice') !== -1 && heard.indexOf('by Bob') !== -1);
+    // She does not know him, so no name (#10666).
+    yes('D7 she is handed the words, who wrote them and that a stranger brought them',
+        heard.indexOf(WORDS) !== -1 && heard.indexOf('from Alice') !== -1 && heard.indexOf('handed to you by a stranger') !== -1 &&
+        heard.indexOf('Bob') === -1);
     yes('D8 the courier is paid the 15 the sender put up', w.gold(BOB) === 25);
     yes('D8 the court has its fee share and the held 15 has left the ledger', s.funds().whiterun === 0);
     yes('D8 the sender paid 35 and nothing more', w.gold(ALICE) === 165);
