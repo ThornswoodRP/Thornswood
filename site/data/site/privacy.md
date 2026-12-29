@@ -464,14 +464,19 @@ it leaves your PC except as this page says above.
 
 - **Its log**, launcher.log, the one described above. Each line is kept for
   30 days, then removed: the launcher cuts the log every time it starts.
-- **Session logs waiting to send.** Before another game can replace them,
-  the launcher saves the logs and checks described above. Windows encrypts
-  each copy for your Windows account. It holds no sign-in ticket. If the
-  upload fails, the launcher tries again when it next opens with the same
-  Discord account and no game running. It removes the copy once the site
-  has the logs or reports that the session is missing. When it checks for
-  waiting logs or saves a new set, it keeps at most eight copies and
-  removes any older than seven days.
+- **Session logs waiting to send.** The launcher writes the session ID
+  and a hash of that ID and your Discord account ID to a small file in
+  Profile. The file's timestamp records when you started the game.
+  Before another game can replace the logs and checks described above,
+  the launcher saves a copy encrypted for your Windows account. Neither
+  file contains your sign-in ticket. If the upload fails, the launcher
+  retries when it opens with no game running and the same account linked.
+  Older launchers recorded only the session ID. For those reports the
+  site checks that the session belongs to the linked account before saving.
+  The launcher removes the copy once the site confirms receipt or confirms
+  a session with a known owner is missing. It reserves at most eight slots
+  and stops retrying after seven days. If Windows blocks removal, the
+  launcher tries to clean up again when it next checks for waiting reports.
 - **Support reports**, the zips Build the report on Diagnostics makes for a
   ticket in the Discord. Each holds a copy of the log and a short summary of
   your machine. Nothing sends them; only you do, by posting one. Each is kept

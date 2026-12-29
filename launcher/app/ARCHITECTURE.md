@@ -715,16 +715,20 @@ sends both ends of every session and its logs (`/api/play/start`, `/end`,
 `/logs`). `Profile\logs-pending.txt` identifies the running session, its
 account by a per-session hash, and its start time by the file's time.
 The launcher also keeps these in memory so the same account can still
-send its report if the marker write fails. Earlier markers hold just
-the session id and still work. Before another
-Play can replace the logs, the launcher saves the scrubbed files and
+send its report if the marker write fails. An adopted game with no
+known owner cannot create a session row. For older markers with just
+the session id, only the site's account check on the logs can establish
+ownership. A missing row for today's account leaves those copies pending.
+Before another Play can replace the logs, the launcher saves the scrubbed files and
 local checks together in `Profile\logs-retry-<session>.dat`. Windows
 protects each copy for the current user. It holds no ticket. At the next
 start with no game running, the launcher retries with a current ticket
 for the same Discord account. Play waits only for local capture. A
-successful upload, a set already kept, or a session the site does not
-know retires that copy. On capture and recovery the launcher keeps up to
-eight sets for seven days, each at most 1 MiB before encryption.
+storage receipt, a set already kept, or a known owner's missing session
+retires that copy. On capture and recovery the launcher limits retries
+to eight slots for seven days, each at most 1 MiB before encryption.
+A locked file counts against that limit. If the marker cannot be removed,
+an empty slot prevents capturing new logs under the retired id.
 
 **Chars, AutoJoin and Roster** (Chars.cs, AutoJoin.cs, Roster.cs). Characters.
 There is no class called Creation: the person picks or makes a character at

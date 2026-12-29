@@ -887,6 +887,9 @@ namespace Thornswood
         static string session = "";
         static string sessionOwner = "";
         static DateTime sessionStartedUtc;
+        // Earlier launchers saved only an id. Only the site's existing
+        // account/session match on /logs can verify those reports.
+        const string LegacyOwner = "legacy";
 
         /// <summary>The id this session is logged under. "" before the first Play.</summary>
         public static string SessionId { get { return session; } }
@@ -972,15 +975,41 @@ namespace Thornswood
 
         static bool OwnsSession(string id)
         {
-            if (id == null || id.Length != 32) return false;
-            string owner = LogOwner(id, CurrentTicket());
-            if (owner.Length == 0) return false;
-            // Markers are for recovery. A failed write or a missing marker
-            // cannot change who started this game, or suppress its report.
-            if (session.Length != 0) return id == session && owner == sessionOwner;
-            string marker = PendingMarker(PendingFile);
-            // Old launchers wrote just the id. Keep their ordinary recovery.
-            return marker == id || marker == id + "\n" + owner;
+            return id == session && session.Length != 0 && sessionOwner.Length != 0
+                && sessionOwner == LogOwner(id, CurrentTicket());
+        }
+
+        static string MarkerOwner(string marker)
+        {
+            if (marker.Length == 0) return "";
+            return marker.Length == 32 ? LegacyOwner : marker.Substring(33);
+        }
+
+        // The local snapshot survives a ticket expiring between Play and
+        // exit. A different linked account must never capture this game.
+        static string CaptureOwner(string id)
+        {
+            if (id == null || id.Length != 32) return "";
+            string owner;
+            if (session.Length != 0)
+            {
+                if (session != id) return "";
+                owner = sessionOwner;
+            }
+            else
+            {
+                string marker = PendingMarker(PendingFile);
+                if (!marker.StartsWith(id, StringComparison.Ordinal)) return "";
+                owner = MarkerOwner(marker);
+            }
+            string current = LogOwner(id, CurrentTicket() ?? ticket);
+            return owner == LegacyOwner || current.Length == 0 || current == owner ? owner : "";
+        }
+
+        static bool CanSendLogs(string id, string owner, string ticket)
+        {
+            string current = LogOwner(id, ticket);
+            return current.Length != 0 && (owner == current || owner == LegacyOwner);
         }
 
         static void MarkPending(string id, DateTime startedUtc)
@@ -1005,19 +1034,30 @@ namespace Thornswood
             // Play waited for the prior capture. Its live files are now being
             // overwritten, so a failed replacement must not leave the old id
             // pointing at this game. Its protected copy is independent.
-            if (previous.Length != 0 && previous != id) ClearPending(previous);
+            if (previous.Length != 0 && previous != id && !ClearPending(previous))
+            {
+                lock (pendingLock)
+                {
+                    string file = LogFileFor(previous);
+                    if (!File.Exists(file)) BlockRecapture(file);
+                }
+            }
         }
 
-        static void ClearPending(string id)
+        static bool ClearPending(string id)
         {
             try
             {
                 lock (pendingLock)
                 {
-                    if (PendingSession(PendingFile) == id) File.Delete(PendingFile);
+                    if (!File.Exists(PendingFile)) return true;
+                    string pending = PendingSession(PendingFile);
+                    if (pending.Length == 0) return false;
+                    if (pending == id) File.Delete(PendingFile);
+                    return true;
                 }
             }
-            catch (Exception ex) { Swallow.Note("Discord.ClearPending", ex); }
+            catch (Exception ex) { Swallow.Note("Discord.ClearPending", ex); return false; }
         }
 
         static string PendingMarker(string file)
@@ -1046,8 +1086,13 @@ namespace Thornswood
             {
                 string marker = PendingMarker(PendingFile);
                 session = marker.Length == 0 ? "" : marker.Substring(0, 32);
-                sessionOwner = marker.Length > 32 ? marker.Substring(33) : LogOwner(session, CurrentTicket());
+                sessionOwner = MarkerOwner(marker);
                 sessionStartedUtc = PendingSince(PendingFile, session);
+                if (session.Length == 0 || sessionStartedUtc < DateTime.UtcNow.AddDays(-7) || File.Exists(LogFileFor(session)))
+                {
+                    // A captured game has ended. This running game cannot be it.
+                    session = sessionOwner = "";
+                }
             }
         }
 
@@ -1066,13 +1111,16 @@ namespace Thornswood
         {
             try
             {
-                List<string> waiting = WaitingLogs();
+                List<string> waiting = WaitingLogs(LogCopies, out _);
                 string id = PendingSession(PendingFile);
                 // A protected snapshot is authoritative. Do not read changed
                 // game files on top of it, even if we cannot open it here.
                 Action recent = null;
                 if (id.Length != 0 && !File.Exists(LogFileFor(id)))
-                    recent = CaptureSessionLogs(id);
+                {
+                    if (PendingSince(PendingFile, id) < DateTime.UtcNow.AddDays(-7)) ClearPending(id);
+                    else recent = CaptureSessionLogs(id);
+                }
                 if (waiting.Count == 0) return recent;
                 return () =>
                 {
@@ -1096,13 +1144,8 @@ namespace Thornswood
             string reason = why == "update" || why == "crash" ? why : "quit";
             lock (AccountLock)
             {
-                // With no saved ID, record the end on its own, including any
-                // characters this launcher saw.
-                if (session.Length == 0)
-                {
-                    session = Guid.NewGuid().ToString("N");
-                    sessionOwner = LogOwner(session, CurrentTicket());
-                }
+                // /end can create a row. A takeover with no proved owner
+                // must never create one for whoever is linked today.
                 if (!OwnsSession(session)) return "";
                 return Head(session, profileId) + PlayedJson() +
                        ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
@@ -1146,8 +1189,8 @@ namespace Thornswood
                 DateTime since;
                 lock (AccountLock)
                 {
-                    if (!OwnsSession(id)) return null;
-                    owner = LogOwner(id, CurrentTicket());
+                    owner = CaptureOwner(id);
+                    if (owner.Length == 0) return null;
                     since = id == session ? sessionStartedUtc : PendingSince(PendingFile, id);
                 }
                 if (File.Exists(LogFileFor(id))) return () => RetrySessionLogs(id);
@@ -1218,8 +1261,8 @@ namespace Thornswood
                 return () =>
                 {
                     string ticket = Ticket;
-                    if (owner.Length != 0 && owner == LogOwner(id, ticket))
-                        SendSessionLogs(id, ticket, issues, checks, logs);
+                    if (CanSendLogs(id, owner, ticket))
+                        SendSessionLogs(id, ticket, issues, checks, logs, owner == LegacyOwner);
                 };
             }
             catch (Exception ex)
@@ -1239,20 +1282,52 @@ namespace Thornswood
             return Path.Combine(Folder, "logs-retry-" + id + ".dat");
         }
 
-        static void FinishLogs(string id)
+        static bool FinishLogs(string id)
         {
             lock (pendingLock)
             {
-                ClearPending(id);
-                File.Delete(LogFileFor(id));
+                string file = LogFileFor(id);
+                if (!ClearPending(id))
+                {
+                    BlockRecapture(file);
+                    return false;
+                }
+                try
+                {
+                    File.Delete(file);
+                    return true;
+                }
+                catch (Exception ex) { Swallow.Note("Discord.FinishLogs", ex); }
+                return false;
             }
+        }
+
+        // An undeletable marker could otherwise capture a later game's
+        // logs. Leave an empty slot until the marker can be retired.
+        static void BlockRecapture(string file)
+        {
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    if (Directory.GetFiles(Folder, "logs-retry-*.dat*").Length >= LogCopies) return;
+                    using var empty = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    return;
+                }
+                if (new FileInfo(file).Length == 0) return;
+                File.Delete(WholeFile.Next(file));
+                try { WholeFile.WriteText(file, ""); }
+                finally { File.Delete(WholeFile.Next(file)); }
+            }
+            catch (Exception ex) { Swallow.Note("Discord.BlockRecapture", ex); }
         }
 
         // Only names generated here. No directory traversal or following
         // links. The launcher mutex excludes other instances for this profile.
-        static List<string> WaitingLogs()
+        static List<string> WaitingLogs(int capacity, out int used)
         {
             var waiting = new List<string>();
+            used = 0;
             lock (pendingLock)
             {
                 if (!Directory.Exists(Folder)) return waiting;
@@ -1262,11 +1337,31 @@ namespace Thornswood
                 foreach (var file in files)
                 {
                     var match = Regex.Match(file.Name, @"\Alogs-retry-([0-9a-fA-F]{32})\.dat(\.new)?\z");
-                    if (!match.Success || (file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if (!match.Success) continue;
+                    used++;
                     string id = match.Groups[1].Value;
-                    if (match.Groups[2].Success) file.Delete(); // interrupted atomic write
-                    else if (file.LastWriteTimeUtc < cutoff || waiting.Count == LogCopies) FinishLogs(id);
-                    else waiting.Add(id);
+                    try
+                    {
+                        if ((file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                        if (match.Groups[2].Success)
+                        {
+                            file.Delete(); // interrupted atomic write
+                            used--;
+                        }
+                        else if (file.Length == 0 || file.LastWriteTimeUtc < cutoff)
+                        {
+                            if (FinishLogs(id)) used--;
+                        }
+                        else waiting.Add(id);
+                    }
+                    catch (Exception ex) { Swallow.Note("Discord.WaitingLogs", ex); }
+                }
+                // Reserve space before writing. A locked or read-only file
+                // still consumes a slot, even when it is no longer eligible.
+                for (int i = waiting.Count - 1; i >= 0 && used > capacity; i--)
+                {
+                    if (FinishLogs(waiting[i])) used--;
+                    waiting.RemoveAt(i);
                 }
             }
             return waiting;
@@ -1281,10 +1376,11 @@ namespace Thornswood
             {
                 string file = LogFileFor(id);
                 if (File.Exists(file)) return;
+                WaitingLogs(LogCopies - 1, out int used);
+                if (used >= LogCopies) return;
                 // This profile may contain an unfinished .new from a prior run.
                 File.Delete(WholeFile.Next(file));
                 WholeFile.WriteText(file, sealedText, new UTF8Encoding(false), Secrets.LockDown);
-                WaitingLogs();
             }
         }
 
@@ -1316,9 +1412,9 @@ namespace Thornswood
                 foreach (var log in root.GetProperty("logs").EnumerateObject())
                     logs.Add("\"" + Escape(log.Name) + "\":" + log.Value.GetRawText());
                 string ticket = Ticket;
-                if (string.IsNullOrEmpty(owner) || owner != LogOwner(id, ticket)) return;
+                if (!CanSendLogs(id, owner, ticket)) return;
                 SendSessionLogs(id, ticket, root.GetProperty("issues").GetRawText(),
-                                root.GetProperty("checks").GetRawText(), logs);
+                                root.GetProperty("checks").GetRawText(), logs, owner == LegacyOwner);
             }
             catch (Exception ex) { Swallow.Note("Discord.RetrySessionLogs", ex); }
         }
@@ -1352,7 +1448,27 @@ namespace Thornswood
             return sb.Append("}}").ToString();
         }
 
-        static void SendSessionLogs(string id, string ticket, string issues, string checks, List<string> logs)
+        // /api/play/logs can return 200 with stored:false. An intermediary
+        // can also return its own 404 or 409. Only the site's receipt counts.
+        static bool LogReceipt(int code, string reply, bool legacy)
+        {
+            if (code != 200 && code != 409 && (code != 404 || legacy)) return false;
+            if (string.IsNullOrEmpty(reply)) return false;
+            try
+            {
+                using var doc = JsonDocument.Parse(reply);
+                var body = doc.RootElement;
+                if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("ok", out var ok)) return false;
+                if (code == 200) return ok.ValueKind == JsonValueKind.True &&
+                    body.TryGetProperty("stored", out var stored) && stored.ValueKind == JsonValueKind.True;
+                return ok.ValueKind == JsonValueKind.False && body.TryGetProperty("why", out var why)
+                    && why.ValueKind == JsonValueKind.String
+                    && why.GetString() == (code == 409 ? "already sent" : "no such session");
+            }
+            catch (JsonException) { return false; }
+        }
+
+        static void SendSessionLogs(string id, string ticket, string issues, string checks, List<string> logs, bool legacy)
         {
             try
             {
@@ -1362,12 +1478,9 @@ namespace Thornswood
                 string reply;
                 int code = PostJson(Site + "/api/play/logs", body, out reply);
 
-                // 200 is stored, 409 is a set already there. Both mean there
-                // is nothing still owed for this session, so the marker goes.
-                // 404 means the site has no row for it and never will, so the
-                // marker goes too rather than being retried at every start for
-                // ever. Anything else is worth trying again next time.
-                if (code == 200 || code == 409 || code == 404)
+                // A legacy 404 can mean the original account is not linked
+                // today. Keep its original capture within the same limits.
+                if (LogReceipt(code, reply, legacy))
                 {
                     FinishLogs(id);
                     Note(code == 200 ? "Sent " + n + " log(s) from this session to thornswood.net." :
