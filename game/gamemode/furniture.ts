@@ -1190,7 +1190,47 @@
       return { counts: counts, saved: true };
     }
 
+    /*
+      WHAT A DELETED CHARACTER LEFT HERE IS LET GO (#10906), through
+      __thornswoodRelease, the 'furniture' part, the way every register that
+      names a character lets go (the release of deleted characters block).
+      Their place on another holder's list of who may arrange a room goes,
+      with the name it kept; a room whose holder they were (the property
+      part frees the claim) goes with its list and its saved layouts; and a
+      bedroll they laid on the road stands until its time ends, with no name
+      on it and nobody's but staff to pick up. who.profile(pid) says whether
+      a profile is let go. Counts, and whether the register took the write.
+    */
+    function release(who) {
+      var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+      var counts = { grants: 0, rooms: 0, bedrolls: 0 };
+      var nextRooms = {}, nextPieces = {};
+      Object.keys(rooms).forEach(function (b) {
+        var room = rooms[b];
+        if (!room || gone(String(room.generation || '').split(':')[0])) { counts.rooms++; return; }
+        var grants = {};
+        Object.keys(room.grants || {}).forEach(function (pid) {
+          if (gone(pid)) { counts.grants++; } else { grants[pid] = room.grants[pid]; }
+        });
+        nextRooms[b] = Object.assign({}, room, { grants: grants });
+      });
+      Object.keys(pieces).forEach(function (k) {
+        var p = pieces[k];
+        if (p && p.road && gone(p.owner)) {
+          counts.bedrolls++;
+          nextPieces[k] = Object.assign({}, p, { owner: 0, ownerName: 'somebody' });
+        } else { nextPieces[k] = p; }
+      });
+      if (!counts.grants && !counts.rooms && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var priorRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = priorRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
     return {
+      release: release,
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
       renamed: renamed,
       down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
@@ -1941,6 +1981,9 @@
       }
     }
   });
+
+  // What a deleted character left in the register goes before anything stands a piece (#10906).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('furniture', g.__thornswoodFurniture.release); }
 
   // A server that starts, not a gamemode loaded again into a running one, takes the road's bedrolls (#8129).
   var restart = !g.__thornswoodFurnitureStartedAt;
