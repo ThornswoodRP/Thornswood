@@ -376,5 +376,5 @@ const DOC = {
       !/setWorldStage|proposeWorldStage|confirmWorldStage/.test(code) && /suggestAfter\(/.test(code));
 }
 
-console.log(fail ? 'FAIL ' + fail + ' of ' + (pass + fail) : 'PASS all ' + pass);
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

@@ -169,6 +169,9 @@ Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.
+The panel and each line about tending name a friend and call anybody else
+Stranger, each side as its own reader knows the other
+([#10881](https://github.com/ThornswoodRP/Thornswood/issues/10881)).
 
 | Item | Asks for | Bench | Made by |
 | --- | --- | --- | --- |

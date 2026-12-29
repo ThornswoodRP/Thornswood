@@ -246,6 +246,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
+      // Nobody here is anybody's friend, so each is a stranger to the others (#7476).
+      __thornswoodSocial: { nameSeenBy: function (viewer, other) { return viewer === other ? store[other].appearance.name : 'Stranger'; } },
       mp: standInEngine({
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
@@ -334,6 +336,8 @@ try {
       w.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\), 2 road\(s\), 1 cart\(s\)/.test(l); }));
   yes('W1 E on a stop\'s crate opens the stop, never the container', w.press(ACT.a, CRATE.whiterun) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
+  yes('W1b who a load can be for is named as the loader knows them, Stranger to a stranger (#7476)',
+      JSON.stringify(w.view(ACT.a).people.map(function (p) { return p.name; })) === '["Yourself","Stranger","Stranger"]');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
   w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
@@ -345,6 +349,7 @@ try {
   yes('W4 a load: ten out of the pack and on the cart for Onund, through the debit\'s receipt, on disk', count(w.pack(ACT.a), IRON) === 30 &&
       line1.aboard === 10 && line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt) &&
       loadBook.v === 1 && loadBook.debits.length === 0);
+  yes('W4b and the loader reads the line as for Stranger', w.view(ACT.a).carts[0].lines[0].forName === 'Stranger');
   w.press(ACT.b, CRATE.whiterun);
   w.say(ACT.b, '/cart drive cart-1 riften');
   yes('W5 somebody with nothing on it does not drive it off', /goods of their own/.test(w.view(ACT.b).note) && !w.disk().cargo.holds['cart-1'].sailing);
@@ -356,12 +361,17 @@ try {
   yes('W7b and the once-a-pass list of drivers names her alone (#5283)',
       JSON.stringify(w.tc.drivers()) === JSON.stringify({ [(ACT.a >>> 0) + ':' + PID[ACT.a]]: true }));
 
+  w.at(ACT.b, [50020, 0, 0]);
+  w.press(ACT.b, CRATE.riften);
+  yes('W7c at the far stop a stranger reads the cart on its way with Stranger driving (#7476)',
+      w.view(ACT.b).incoming.length === 1 && w.view(ACT.b).incoming[0].driver === 'Stranger');
+
   // The raid.
   w.at(ACT.b, [5000, 0, 0]); w.at(ACT.a, [5300, 0, 0]);
   w.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
   const rv2 = w.view(ACT.b);
   yes('W8 near the driver, Raid cart opens the cart on the road', rv2.open === true && rv2.mode === 'raid' && rv2.cart === 'cart-1' &&
-      rv2.lines.length === 1 && rv2.lines[0].count === 10 && rv2.driver === 'Brynja');
+      rv2.lines.length === 1 && rv2.lines[0].count === 10 && rv2.driver === 'Stranger');
   w.say(ACT.b, '/cart take cart-1 1 3');
   const took = w.disk().cargo.holds['cart-1'];
   yes('W9 a take: three into the raider\'s pack, written down as taken by them, through a credit receipt', count(w.pack(ACT.b), IRON) === 3 &&

@@ -136,6 +136,7 @@
     "summons.ts",
     "spell-holds.ts",
     "rituals.ts",
+    "npc-casting.ts",
     "custom-quests.ts",
     "dungeon-quests.ts",
     "written-quests.ts",

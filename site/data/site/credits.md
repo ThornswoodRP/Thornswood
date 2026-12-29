@@ -66,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`a6c608bd`](https://github.com/ThornswoodRP/skymp/tree/a6c608bd1de8643d4f1cffa366681538ce6955a6).
+[`60fbeef1`](https://github.com/ThornswoodRP/skymp/tree/60fbeef1abfbb3d76cfea6df3afc4b7c4a804829).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...a6c608bd)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...60fbeef1)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -155,11 +155,11 @@ at the bottom of this page, and their sources are on GitHub:
 [SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `342c74c9`,
 [SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `d99c5bf7` and
 [BouncyCastle](https://github.com/bcgit/bc-csharp) at commit `4007498b`.
-It also carries NLayer 3.0.1, by Mark
+It also carries NLayer 3.1.1, by Mark
 Heath, Andrew Ward and contributors, the MP3 decoder it plays its menu theme
 with, under the MIT licence, which is at the bottom of this page too. Its
 source is [on GitHub](https://github.com/naudio/NLayer), at commit
-`cdd16ea2`. And it carries zlib's compressor, from zlib 1.3 by Jean-loup
+`491a8517`. And it carries zlib's compressor, from zlib 1.3 by Jean-loup
 Gailly and Mark Adler, under the zlib licence. It is translated into C# so
 that the main menu the launcher makes from your game comes out the same on
 every machine.
@@ -184,7 +184,7 @@ on, with their licences beside them.
 
 **The launcher is built on** .NET 10 by Microsoft and the .NET Foundation,
 compiled into it so you need nothing installed, under the MIT licence;
-Avalonia 12.2.1, by the AvaloniaUI project, its window and controls, under
+Avalonia 12.2.2, by the AvaloniaUI project, its window and controls, under
 the MIT licence; SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, by Microsoft,
 under the MIT licence, with Google's Skia, which draws everything, and
 HarfBuzz, which shapes the text, under their own licences, and ANGLE, which
@@ -193,7 +193,7 @@ Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
 on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `70751fcf`,
-[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `f82550b9` and
+[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `544998ee` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits
 `f568ac94` and `2888c737`, [Skia](https://github.com/google/skia),

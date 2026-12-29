@@ -436,7 +436,6 @@ function Get-CollectionRecordProblems($R, $Ctx) {
         foreach ($s in (Get-CollectionRecordServerOrderProblems $R $order)) { $out.Add($s) }
         # A plugin the servers load that the record takes out has every form
         # of its own gone from the world (#2320), so it is named, with why.
-        $goes = @{}
         foreach ($n in $order) {
             $k = $n.ToLowerInvariant()
             # The game's own and the Last plugin are no collection's to take
@@ -444,10 +443,15 @@ function Get-CollectionRecordProblems($R, $Ctx) {
             if ((Test-CollectionName $script:CollectionGameOwn $n) -or $k -eq 'thornswood-last.esp') { continue }
             if ($installed.ContainsKey($k)) { continue }
             if (-not $published.ContainsKey($k)) { continue }
-            $goes[$k] = $n
             if (-not $dropped.ContainsKey($k)) { $out.Add("the servers load $n and the record takes it out: name it under dropped, with why every form it added can go from a world that keeps running") }
         }
-        foreach ($k in $dropped.Keys) { if (-not $goes.ContainsKey($k)) { $out.Add("dropped names $($dropped[$k].name), which the servers do not load or the record keeps") } }
+        # A dropped line stands while the published revision has the plugin
+        # and the record takes it out, until the records that follow the
+        # publish take both away. The built order is no measure of it: the
+        # content build leaves out what dropped names before the publish
+        # (#10813), so the order the servers are given next already lacks
+        # every one of them while the servers still run them (#9569).
+        foreach ($k in $dropped.Keys) { if ($installed.ContainsKey($k) -or -not $published.ContainsKey($k)) { $out.Add("dropped names $($dropped[$k].name), which the published revision does not have or the record keeps") } }
         # Some private registers still store numeric form ids. An index
         # change needs a migration for those registers before publishing.
         # A plugin under dropped is left out first: naming it takes every
