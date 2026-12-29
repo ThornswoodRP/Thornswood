@@ -640,6 +640,77 @@
   }
 
   /*
+    THE MAGIC PERKS OF THE TREE (#9823). Stoneskin is a hit mod the engine
+    adds to an armour spell (progression.ts, hitMods), and Binder is how many
+    creatures summons.ts keeps for one caster. The other three are here.
+  */
+  var MAGIC = { overloadOneIn: 5, menderShare: 0.25 };
+  // What resists fire, shock and frost, as MGEF DATA names it at 0x10.
+  var ELEMENTS = [41, 42, 43];
+  var elementCache = {};
+  /** Whether a spell takes health by fire, frost or shock. */
+  function elemental(id) {
+    if (has(elementCache, id)) { return elementCache[id]; }
+    var r = lookup(id);
+    var found = false;
+    var fields = (typeOf(r) === 'SPEL' && r.record.fields) || [];
+    for (var i = 0; i < fields.length && !found; i++) {
+      var f = fields[i];
+      if (!f || String(f.type) !== 'EFID') { continue; }
+      var data = fieldOf(lookup(globalOf(r, u32(f.data, 0))), 'DATA');
+      found = !!((u32(data, 0) || 0) & DETRIMENTAL) && u32(data, 0x44) === HEALTH && ELEMENTS.indexOf(u32(data, 0x10)) >= 0;
+    }
+    elementCache[id] = found;
+    return found;
+  }
+
+  /*
+    OVERLOAD. One hit in five of a fire, frost or shock spell staggers
+    (Patrick, 22 Dec 2026, q-tree-perk-readings, A). A stream like Flames
+    lands a hit every moment it is held, so it counts once a second, as
+    Spellbreaker counts it. combat-blows.ts asks, and does the staggering.
+  */
+  function overloads(by, spellId) {
+    if (!personOf(by) || !heldOf(by, now()).overload || !elemental(spellId)) { return false; }
+    if (spellOf(spellId).concentration) {
+      var t = now(), key = 'overload:' + by + ':' + spellId;
+      if (t - (ST.sb[key] || 0) < SECOND) { return false; }
+      ST.sb[key] = t;
+    }
+    return Math.random() * MAGIC.overloadOneIn < 1;
+  }
+
+  /*
+    MENDER. A spell of theirs gave somebody else health back, from
+    mp.onSpellHealed: a quarter of what it gave comes back to them.
+  */
+  function healed(targetId, casterId, spellId, amount) {
+    var by = Number(casterId) || 0;
+    var given = Number(amount) || 0;
+    if (!by || by === Number(targetId) || !(given > 0) || !personOf(by) || deadOf(by) || !heldOf(by, now()).mender) { return; }
+    if (restore(by, 'Health', given * MAGIC.menderShare)) {
+      plog('Mender gave', hex(by), given * MAGIC.menderShare, 'health for healing', hex(targetId), 'with', hex(spellId));
+    }
+  }
+
+  /*
+    QUIET CASTING. Every game near plays the sounds of the spells it sees
+    cast, so each is told whose make none, and the engine fork's client plays
+    none (castsQuietly, QuietCasters.h). Said when it changes, with the
+    character that is saved.
+  */
+  var QUIET_PROPERTY = 'castsQuietly';
+  try {
+    mp.makeProperty(QUIET_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: true, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+  function tellQuiet(actorId, s) {
+    var quiet = !!heldIn(s).quietcasting;
+    try {
+      if ((mp.get(actorId, QUIET_PROPERTY) === true) !== quiet) { mp.set(actorId, QUIET_PROPERTY, quiet); }
+    } catch (e) { plog('could not say whether the spells of', hex(actorId), 'make a sound:', e); }
+  }
+
+  /*
     Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
     who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
@@ -925,7 +996,8 @@
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects,
-    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
+    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf,
+    overloads: overloads, healed: healed, tellQuiet: tellQuiet, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();

@@ -349,7 +349,10 @@ function counted(name, fn) {
               script on the server and was counted as the engine's)
     loop      how late the event loop ran, p50, p99 and worst. The engine's
               tick runs on this loop, so a slow tick shows up here as delay
-    and the five costliest handlers, with their worst single call.
+    and the five costliest handlers, with their worst single call, then the
+    server's own NPCs: how they stand, and what they did since the last line
+    (activity() in npc-server-runtime.ts, a line a minute of its own until
+    #10742).
 
   READ IT AS a before and after in one place: stand in the same spot with the
   NPCs on and off, and the busy and loop figures say whether the server
@@ -433,7 +436,12 @@ try { (function () {
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
-        }).join('; ') || 'nothing ran'));
+        }).join('; ') || 'nothing ran') + npcsNow());
+  }
+  function npcsNow() {
+    const npcs = g.__thornswoodNpcRuntime;
+    try { return npcs && npcs.activity ? '; NPCs: ' + npcs.activity() : ''; }
+    catch (e) { return '; NPCs: not read, ' + e; }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {

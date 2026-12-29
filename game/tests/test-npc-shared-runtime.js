@@ -77,7 +77,7 @@ function fixture(options = {}) {
   humanIds.forEach(id => states.set(id, actor(options.human && options.human[id])));
   let online = humanIds.slice();
   const originalIds = [...states.keys()], moved = new Set(), controlled = new Set();
-  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [], shots = [];
+  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], swaps = [], teleports = [], sheathes = [], shots = [];
   const meshes = options.meshes || new Map([[60, square()]]);
   const navLookedUp = new Set();
   const budgetViolations = [];
@@ -245,6 +245,18 @@ function fixture(options = {}) {
       shots.push({id,target,at:time,from:archer.pos.slice()});
       return 2500;
     },
+    // ActionListener::ServerNpcSwapWeapon (#10192): the bow for the blade in
+    // the pack, or back. An archer here carries both when it has spareBlade.
+    serverNpcSwapWeapon(id) {
+      assert.ok(controlled.has(id));
+      const archer = states.get(id), range = archer.shotRange;
+      if (!archer.spareBlade && !(archer.spareShotRange > 0)) return false;
+      archer.shotRange = archer.spareShotRange || 0;
+      archer.spareShotRange = archer.spareBlade ? range : 0;
+      archer.spareBlade = !archer.spareBlade;
+      swaps.push({id,at:time,to:archer.spareBlade ? 'bow' : 'blade'});
+      return true;
+    },
     place() { assert.fail('No new cast members'); },
     // The engine's Obstacle placements by place (#9536).
     ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
@@ -261,6 +273,10 @@ function fixture(options = {}) {
     const policyEnd=source.indexOf('// NPC POPULATION POLICY END');
     vm.runInContext(source.slice(policyBegin,policyEnd),context);
     population=context.createNpcPopulation(api,options.populationData,['Skyrim.esm'],null,{run:'run-now'});
+  }
+  if(options.purses) {
+    population={...population,configure:() => null,merchantStats:() => options.purses};
+    context.__thornswoodMerchantTrade={nativeReady:() => true};
   }
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
@@ -290,7 +306,7 @@ function fixture(options = {}) {
   }
   function taskName(name) { task = name; }
   function stop() { runtime.stop(); assert.equal(pending.size, 0, 'Stop cancels every timer'); }
-  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,shots,
+  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,shots,swaps,
     timers, policyEvents, loadedLookups:() => loadedLookups,
     addNpc(id, overrides = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
@@ -298,7 +314,7 @@ function fixture(options = {}) {
     },
     time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
-    forget(id) { runtime.forget(id); }};
+    forget(id) { runtime.forget(id); }, activity:() => runtime.activity()};
 }
 
 let failed = 0, passed = 0;
@@ -327,7 +343,7 @@ test('A seated NPC is put on its seat once and never walked', () => {
   assert.equal(seated[0].speed, 0);
   assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
   assert.ok(f.moved.has(2), 'the one without a seat still walks');
-  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  assert.match(f.activity(), / 1 seated,/, 'the server\'s line counts it');
   f.stop();
 });
 // #4641: a guild trader keeps shop hours on the server's game clock, the UTC
@@ -1379,7 +1395,9 @@ test('An NPC nobody can see that only wanders is stepped once every 15 seconds, 
     assert.ok(Math.min(...g) >= 15000, id + ' is stepped at most once every 15 seconds: ' + Math.min(...g) + ' ms');
     assert.ok(later.some(m => m.id === id && m.speed > 0), id + ' still walks');
   }
-  assert.ok(f.logs.some(l => /background steps/.test(l)), 'The minute report counts the background steps');
+  assert.match(f.activity(), / [1-9]\d* background steps/, 'The server\'s line counts the background steps');
+  assert.match(f.activity(), / 0 background steps/, 'since it was last asked for');
+  assert.ok(!f.logs.some(l => /background steps/.test(l)), 'and no line of its own is written (#10742)');
   f.stop();
 });
 test('An NPC somebody can see is stepped as often as before', () => {
@@ -1461,19 +1479,17 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
 });
-test('The background task runs only when an NPC or the minute report is due', () => {
+test('The background task runs only when an NPC or the minute\'s look at the purses is due', () => {
   // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
   // minute with every NPC stationary and nobody near.
   const background = f => f.ran.get('backgroundTick') || 0;
-  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
   // Three NPCs with no navigation: all stationary, none ever due.
   const still = fixture({count:3, meshes:new Map()});
   still.advance(30000);
   assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
-  let runs = background(still), reports = minute(still);
+  let runs = background(still);
   still.advance(180000);
-  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
-  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  assert.ok(background(still) - runs >= 3 && background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
   still.stop();
   // Three wandering NPCs nobody can see: a turn each every 15 seconds.
   const walking = fixture({count:3});
@@ -1485,6 +1501,24 @@ test('The background task runs only when an NPC or the minute report is due', ()
   assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
   for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
   walking.stop();
+});
+test('The merchant purses are said when they are not well, and once when they are again (#10742)', () => {
+  const purses = {verified:2, catalogue:2, initialized:0};
+  const f = fixture({ids:[1], purses});
+  const said = () => f.logs.filter(l => l.startsWith('NPC merchant purses'));
+  f.advance(180000);
+  assert.equal(said().length, 0, 'All verified: nothing is said');
+  purses.verified = 1;
+  f.advance(300000);
+  assert.deepEqual(said(), ['NPC merchant purses: 1/2 verified; 0 first-time purses; native transfer present'], 'One is not: said once');
+  purses.verified = 0;
+  f.advance(120000);
+  assert.equal(said().length, 2, 'Worse: said again');
+  purses.verified = 2;
+  f.advance(300000);
+  assert.equal(said().length, 3, 'Well again: said once');
+  assert.match(said()[2], /2\/2 verified/);
+  f.stop();
 });
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});
@@ -1578,6 +1612,37 @@ test('Within reach of a blow an archer uses its bow for one, and without a bow n
   assert.equal(none.shots.length, 0);
   assert.ok(none.attacks.length > 0, 'it runs up to them as before');
   none.stop();
+});
+// #10192: with a blade in its pack it struck with the bow all the same.
+test('An archer in reach of its target takes its blade, and its bow again once they are away', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({spareBlade:true,spareShotRange:0,walkSpeed:80,runSpeed:100})},
+    human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade'], 'one swap');
+  assert.ok(f.attacks.length > 0 && f.attacks.every(a => a.at > f.swaps[0].at), 'and no blow with the bow before it');
+  // A step out of reach: it goes after them with the blade.
+  const [x,y] = f.states.get(1).pos;
+  f.states.get(100).pos = [x+200,y,0];
+  f.advance(500);
+  assert.equal(f.swaps.length, 1, 'no swap back for a step: ' + JSON.stringify(f.swaps));
+  assert.equal(f.shots.length, 0);
+  assert.ok(f.states.get(1).pos[0] > x, 'it follows');
+  // Away: further than it runs in the time the bow takes to come out.
+  f.states.get(100).pos = [f.states.get(1).pos[0]+500,y,0];
+  f.advance(3000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade','bow']);
+  assert.ok(f.shots.length > 0, 'and it shoots');
+  f.stop();
+});
+test('An archer that took its blade has its bow in hand again after the fight', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({spareBlade:true,spareShotRange:0})},human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).isDead = true;
+  f.advance(5000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade','bow']);
+  assert.equal(f.shots.length, 0);
+  f.stop();
 });
 test('An archer whose target is out of its range walks until they are in it', () => {
   const f = fixture({count:1,humans:[100],npc:{1:archer({shotRange:300,walkSpeed:80,runSpeed:100})},human:{100:{pos:[500,10,0]}}});

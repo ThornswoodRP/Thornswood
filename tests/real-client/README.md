@@ -51,8 +51,8 @@ pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install>
 It writes `temp\real-client\<run>\`: `summary.md`, `run.log`, the plugin's
 `results.jsonl`, the launcher's log for the run, a `.png` for each
 screenshot, and under `game\` the game's own logs that the run's game wrote
-(`skyrim-platform.log` with the plugins' Trace lines, and the Thornswood
-logs beside it), which the next game start writes over. `-Root` must name a
+(`skyrim-platform.log` with the engine's Trace lines, and the plugins' own
+`thornswood-*.log`), which the next game start writes over. `-Root` must name a
 Dev install of its own, outside Main's folder and outside the launcher's
 shared home, `%LOCALAPPDATA%\Thornswood`. It holds its own `Launcher` (with
 `install-root.txt` in it pointing back to that folder), `Game`, `Profile` and

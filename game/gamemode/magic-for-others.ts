@@ -223,5 +223,8 @@
 mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
   var others = globalThis.__thornswoodMagicForOthers;
   if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+  // Mender gives the caster a share of it back (#9823).
+  var perks = globalThis.__thornswoodPerks;
+  if (perks) { perks.healed(targetId, casterId, spellId, Number(amount) || 0); }
 });
 // ==== end thornswood magic for others ====

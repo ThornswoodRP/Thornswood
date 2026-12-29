@@ -19,6 +19,7 @@ still has to be in this book.
 - [Summons, the raised dead and bound weapons](#summons-the-raised-dead-and-bound-weapons)
 - [What counts as work](#what-counts-as-work)
 - [Frost](#frost)
+- [Armour spells](#armour-spells)
 - [A semester](#a-semester)
 - [A lesson](#a-lesson)
 - [The College](#the-college)
@@ -124,6 +125,24 @@ says, 1 to 5 seconds. A second hit begins the time again and slows no
 further. It holds for everybody, a person or an enemy, and for a spell,
 a frost weapon and a trap alike. Somebody who resists frost entirely is
 not slowed.
+
+## Armour spells
+
+An armour spell counts three times while its wearer has no armour on, at
+every rank. Robes, clothes and jewellery are not armour. A shield is.
+
+| Spell | In robes | With any armour on |
+| --- | --- | --- |
+| Oakflesh | stops 14% of a blow | adds 5% |
+| Stoneflesh | 22% | 7% |
+| Ironflesh | 29% | 10% |
+| Ebonyflesh | 36% | 12% |
+| Dragonhide | 80% | 48% |
+
+It follows what is worn while the spell lasts: put a helmet on and the
+spell drops to its plain number, take it off and it counts three times
+again. Nothing stops more than 80%. One armour spell takes the place of
+another. An enemy's armour spell is Skyrim's own.
 
 ## A semester
 

@@ -356,7 +356,7 @@
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) rest(place, Date.now(), 'it was cleared', undefined, peopleIn(place.rooms, where));
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared', undefined, peopleIn(place.rooms, where)); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -403,16 +403,20 @@
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share.
-     winners: the people inside who cleared it, whose loot stays until they leave. */
+  /*
+    Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
+    put down only for its hold's share. winners: the people inside who cleared
+    it, whose loot stays until they leave. Said only of a place somebody was in
+    (#10742): the rest take turns all day with nobody there to notice.
+  */
   function rest(place, now, why, ms, winners) {
-    var s = stateOf(place), looters = (winners || []).map(profileOf).filter(function (p) { return p > 0; });
+    var s = stateOf(place), entered = s.visited, looters = (winners || []).map(profileOf).filter(function (p) { return p > 0; });
     if (looters.length) s.looters = looters;
     switchOff(place, looters.length > 0);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'rests:', why);
+    if (entered) dlog(place.key, 'rests:', why);
   }
   /* Those who cleared the place and are inside still; the last of them out takes the rest of it with them. */
   function lootersLeft(place, s, where) {
@@ -447,7 +451,6 @@
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'is active again');
   }
 
   // ------------------------------------------------------ whose turn it is --

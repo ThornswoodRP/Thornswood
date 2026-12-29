@@ -161,6 +161,9 @@ yes('C2 past it: it rests (' + JSON.stringify(state()) + ')', state().active ===
 yes('C3 every enemy kept there is off, and marked with how it was',
     enemies.every(function (e) { return w.row(e.id).isDisabled === true && w.row(e.id)[MARK] && w.row(e.id)[MARK].off === false; }));
 
+const SAID = /^.*\[dungeon rest\] \S+ (?:rests:|is active)/;
+yes('C4 the log says so once, with why', w.logged(SAID).length === 1 && w.logged(SAID)[0].indexOf(ROOM.toLowerCase() + ' rests:') >= 0);
+
 // ----------------------------------------------------------------- D --
 yes('D1 resting, its door opens as any door: no panel', E().pressed(BOB, DOOR_REF, DOOR) === '');
 w.moveTo(BOB, ROOM, [10, 0, 0]);
@@ -252,6 +255,8 @@ for (let m = 0; m < 70; m++) {
 const minutes = Object.keys(restedAt).map(function (k) { return restedAt[k]; });
 yes('H2 within its 60 minutes each place nobody visits rests on its own clock (' + minutes.length + ' rested)',
     minutes.length >= found.length - 2);
+yes('H2b and the log names none of them: nobody was there (#10742)',
+    minutes.length > 0 && !w.logged(SAID).some(function (l) { return l.indexOf(ROOM.toLowerCase()) < 0; }));
 yes('H3 not all at once (' + new Set(minutes).size + ' different minutes)', new Set(minutes).size >= 10);
 w.run(35 * MIN);
 const after = w.readPrivate('dungeon-rest.json').places;
