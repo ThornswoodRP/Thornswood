@@ -40773,6 +40773,13 @@ log('gamemode loaded:',
       if (!cap) { return 1; }
       return cap + extra - (total + held);
     }
+    // A staff seat nobody in the world or on the way holds. A staff role skips
+    // the line only into one of these: once they are all taken, a staff role
+    // in the line waits for a public seat in turn like anybody else (#10964).
+    function staffFree() {
+      if (!cap) { return 1; }
+      return extra - Math.min(staffIn + heldStaff, extra);
+    }
     function grant(pid, staff, why) {
       state.held[pid] = { at: now, staff: staff };
       held++;
@@ -40786,7 +40793,7 @@ log('gamemode loaded:',
     var rest = [];
     for (var f = 0; f < state.line.length; f++) {
       var w = state.line[f];
-      if (cap && anyFree() > 0 && holds(w.p) && proven(w.p)) {
+      if (cap && staffFree() > 0 && anyFree() > 0 && holds(w.p) && proven(w.p)) {
         grant(w.p, true, 'a staff role, ahead of the line');
         continue;
       }
@@ -40824,7 +40831,7 @@ log('gamemode loaded:',
         continue;
       }
       var reason = '';
-      if (staff && anyFree() > 0) {
+      if (staff && staffFree() > 0 && anyFree() > 0) {
         if (proven(pid)) {
           state.seated[pid] = now;
           delete state.waiting[pid];
