@@ -194,6 +194,32 @@ function writeAt(fd, buf, at) {
 }
 
 /*
+  The lines before the window taken out of the file itself, never by putting
+  a new one in its place (#6219). An install gives the server's task its rule
+  on every log and then runs --roll as an administrator, so a new file was
+  the administrators', with no rule for the task, and the task could never
+  cut or delete it again.
+  The old lines are blanked first and the rest is then moved down over them,
+  front to back, so a stop part way leaves no old line on disk and loses none
+  of the others. What is written is worked out from what this one handle
+  reads, never from an earlier look, so another file put at the name since
+  then is not written over with this one's lines.
+*/
+function cutInPlace(file, cutoff) {
+  const fd = fs.openSync(file, 'r+');
+  try {
+    const st = fs.fstatSync(fd);
+    const buf = fs.readFileSync(fd);
+    const cut = cutPoint(buf, cutoff).cut;
+    if (cut <= 0) throw new Error('it changed while it was being read');
+    writeAt(fd, Buffer.alloc(cut, 10), 0);
+    writeAt(fd, buf.subarray(cut), 0);
+    fs.ftruncateSync(fd, buf.length - cut);
+    fs.futimesSync(fd, st.atime, st.mtime);
+  } finally { fs.closeSync(fd); }
+}
+
+/*
   One rolled file brought inside the window. Returns what happened:
   'kept', 'cut' or 'deleted'. Throws on a file it could not change, and the
   caller says so.
@@ -217,26 +243,7 @@ function trimFile(file, cutoff) {
   }
   if (cut < 0) { fs.unlinkSync(file); return 'deleted'; }
   if (cut === 0) return 'kept';
-  // Cut in the file itself, never by putting a new one in its place (#6219).
-  // An install gives the server's task its rule on every log and then runs
-  // --roll as an administrator, so a new file was the administrators', with
-  // no rule for the task, and the task could never cut or delete it again.
-  // The old lines are blanked first and the rest is then moved down over
-  // them, front to back, so a stop part way leaves no old line on disk and
-  // loses none of the others. What is written is worked out from what this
-  // same handle reads, so another file put at the name since the look above
-  // is never written over with this one's lines.
-  const fd = fs.openSync(file, 'r+');
-  try {
-    const was = fs.fstatSync(fd);
-    const all = fs.readFileSync(fd);
-    const from = cutPoint(all, cutoff).cut;
-    if (from <= 0) throw new Error('it changed while it was being read');
-    writeAt(fd, Buffer.alloc(from, 10), 0);
-    writeAt(fd, all.subarray(from), 0);
-    fs.ftruncateSync(fd, all.length - from);
-    fs.futimesSync(fd, was.atime, was.mtime);
-  } finally { fs.closeSync(fd); }
+  cutInPlace(file, cutoff);
   return 'cut';
 }
 
