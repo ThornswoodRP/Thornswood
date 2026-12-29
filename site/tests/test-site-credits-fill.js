@@ -49,7 +49,10 @@ yes('credits.md names the recorded commit the fill compares with', /^[0-9a-f]{40
 // The channel rows are hand text too (#421): a hash typed into them went stale
 // with each release.
 const rowOf = function (text, ch, installer) {
-  return (new RegExp('^\\|\\s*' + ch + '\\s*\\|\\s*`' + installer.replace(/[./]/g, '\\$&') + '`\\s*\\|([^\\n]*)$', 'm').exec(text) || [])[1];
+  for (const line of text.split('\n')) {
+    const [, channel, setup, ...rest] = line.split('|');
+    if (channel?.trim() === ch && setup?.trim() === '`' + installer + '`' && rest.length) return rest.join('|').trimEnd();
+  }
 };
 const pubRow = rowOf(CREDITS, 'Public', 'Thornswood-Setup.exe'), devRow = rowOf(CREDITS, 'Dev', 'Thornswood-Dev-Setup.exe');
 yes('credits.md has both channel rows', pubRow !== undefined && devRow !== undefined);

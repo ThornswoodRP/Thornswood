@@ -120,23 +120,22 @@ const MOST_ONLINE_RECORDS = [
   path.join(ROOT, '..', 'records', 'most-online.json'),
   path.join(ROOT, 'data', 'site', 'most-online.json')
 ];
-let mostOnlineSeen;
 function mostOnlineFallback() {
   for (const file of MOST_ONLINE_RECORDS) {
-    let st;
-    try { st = fs.statSync(file, { throwIfNoEntry: false }); } catch (e) { return 0; }
-    if (!st) continue;
-    if (mostOnlineSeen && mostOnlineSeen.file === file && mostOnlineSeen.mtime === st.mtimeMs &&
-        mostOnlineSeen.ctime === st.ctimeMs && mostOnlineSeen.size === st.size) return mostOnlineSeen.max;
-    let max = 0;
+    // This record is small. Read it directly so a release cannot replace
+    // the file between a separate metadata check and the read.
+    let contents;
+    try { contents = fs.readFileSync(file, 'utf8'); }
+    catch (e) {
+      if (e.code === 'ENOENT') continue;
+      return 0;
+    }
     try {
-      const { version = 1, people, staffSeats = 0 } = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      const { version = 1, people, staffSeats = 0 } = JSON.parse(contents.replace(/^\uFEFF/, ''));
       // MaxOnline.ps1 applies the engine limit to all seats together.
-      if (version === 1 && Number.isInteger(people) && people > 0 &&
-          Number.isInteger(staffSeats) && staffSeats >= 0 && people + staffSeats <= 1000) max = people + staffSeats;
+      return version === 1 && Number.isInteger(people) && people > 0 &&
+        Number.isInteger(staffSeats) && staffSeats >= 0 && people + staffSeats <= 1000 ? people + staffSeats : 0;
     } catch (e) { return 0; }
-    mostOnlineSeen = { file, mtime: st.mtimeMs, ctime: st.ctimeMs, size: st.size, max };
-    return max;
   }
   return 0;
 }

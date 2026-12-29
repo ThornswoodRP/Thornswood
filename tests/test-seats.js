@@ -590,7 +590,7 @@ yes('/api/public carries max from the server, or else from the record, and the l
 yes('/api/play/join says how many are in the world, not the seats, when it says there may be a wait',
     /message: wait \? worldFull\(gameStatus\.online\) : '',/.test(site));
 
-// Use the same paths and cache as the site, with and without a checkout (#7877).
+// Use the same paths and reader as the site, with and without a checkout (#7877).
 (function () {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'seats-'));
   try {
@@ -612,12 +612,19 @@ yes('/api/play/join says how many are in the world, not the seats, when it says 
     fs.writeFileSync(packed, '\uFEFF' + JSON.stringify({ dev: { people: 5 }, people: 25, staffSeats: 5, voice: 60 }));
     yes('the packaged site counts Main seats, including staff, ignoring Dev and voice', fallback() === 30);
     fs.writeFileSync(packed, '{');
-    yes('a broken replacement clears the cached number', fallback() === 0);
+    yes('a broken replacement cannot return the previous number', fallback() === 0);
     fs.writeFileSync(packed, JSON.stringify({ version: 1, people: 21 }));
     yes('repair restores the count and missing staff seats mean zero', fallback() === 21);
     fs.mkdirSync(path.dirname(checkout));
     fs.writeFileSync(checkout, JSON.stringify({ people: 30, staffSeats: 5 }));
     yes('the checkout record takes priority when present', fallback() === 35);
+    fs.writeFileSync(checkout, JSON.stringify({ people: 31, staffSeats: 5 }));
+    yes('a same-length replacement takes effect on the next request', fallback() === 36);
+    fs.unlinkSync(checkout);
+    fs.mkdirSync(checkout);
+    yes('a present but unreadable checkout cannot fall through to the package', fallback() === 0);
+    fs.rmdirSync(checkout);
+    yes('only a missing checkout falls back to the package', fallback() === 21);
     for (const bad of [null, {}, { dev: { people: 5 } }, { version: 2, people: 5 },
       { people: '25' }, { people: false }, { people: 0, staffSeats: 3 }, { people: 2.5, staffSeats: 0.5 },
       { people: 2, staffSeats: -1 }, { people: 2, staffSeats: null }, { people: 2, staffSeats: '3' },
