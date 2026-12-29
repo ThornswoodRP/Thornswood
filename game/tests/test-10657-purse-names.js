@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -45,12 +46,12 @@ const props = {
 };
 // Aela and Carlotta are friends; Brynjolf is a stranger to both.
 const FRIENDS = { 101: [303], 303: [101] };
-const mp = {
+const mp = standInEngine({
   makeProperty: function () {},
   get: function (id, k) { return (props[id] || {})[k]; },
   set: function (id, k, v) { (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); },
   getServerSettings: function () { return { privDir: path.join(ROOT, 'no-such-folder-10657') }; }
-};
+});
 const ctx = {
   mp: mp, console: { log: function () {} }, Date: Date, Map: Map, Number: Number, String: String, Array: Array,
   JSON: JSON, Math: Math, Object: Object, require: require, setInterval: function () { return 0; }, clearInterval: function () {}
