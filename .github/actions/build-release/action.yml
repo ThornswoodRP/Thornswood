@@ -433,6 +433,8 @@ runs:
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("dev=" + $(if ($dev.Count) { 'yes' } else { 'no' }))
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("apps=" + ($apps -join ','))
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("gamemode_files=" + (ConvertTo-Json -InputObject $gmFiles -Compress))
+        $settingsSha = $m.parts.gamemode | Where-Object name -CEQ 'dev-settings.json' | ForEach-Object { $_.sha256 }
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("settings_sha=" + [string]$settingsSha)
 
     # One package for each channel, from the same launcher and game files
     # (merge-release.yml, WHAT A RELEASE CARRIES): dev's goes out with this Release,
@@ -579,6 +581,7 @@ runs:
         SERVER_ZIP: ${{ steps.server.outputs.zip }}
         LAUNCHER_VERSION: ${{ steps.launcher.outputs.version }}
         GAMEMODE_FILES: ${{ steps.changed.outputs.gamemode_files }}
+        SETTINGS_SHA: ${{ steps.changed.outputs.settings_sha }}
         HOTFIX_OF: ${{ inputs.hotfix_of }}
         HOTFIX_FIXES: ${{ inputs.hotfix_fixes }}
       run: |
@@ -588,7 +591,7 @@ runs:
         $adds = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'parts.txt'))
         $vp = Join-Path $env:RUNNER_TEMP 'velopack.txt'
         if (Test-Path -LiteralPath $vp) { $adds += @(Get-Content -LiteralPath $vp) }
-        ./scripts/release/New-SignedManifest.ps1 -Out $rel -Tag $env:TAG -Commit $env:RELEASE_SHA -Version $env:VERSION -Part gamemode -Files $gmFiles -BotFiles $bot -ServerZip $env:SERVER_ZIP -Add $adds -LauncherVersion $env:LAUNCHER_VERSION -HotfixOf $env:HOTFIX_OF -HotfixFixes @($env:HOTFIX_FIXES -split ' ' | Where-Object { $_ })
+        ./scripts/release/New-SignedManifest.ps1 -Out $rel -Tag $env:TAG -Commit $env:RELEASE_SHA -Version $env:VERSION -Part gamemode -Files $gmFiles -BotFiles $bot -ServerZip $env:SERVER_ZIP -Add $adds -LauncherVersion $env:LAUNCHER_VERSION -DevSettingsSha $env:SETTINGS_SHA -HotfixOf $env:HOTFIX_OF -HotfixFixes @($env:HOTFIX_FIXES -split ' ' | Where-Object { $_ })
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("dir=" + $rel)
         # The attestation's file pattern, in forward slashes, which the

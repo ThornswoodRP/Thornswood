@@ -25,8 +25,9 @@
   have the same name.
 
   -Files for a gamemode build may include dev-settings.json (#9605).
-  Supply the same file for the change probe and the signed manifest. It
-  carries only Dev's public settings. Never pack server-settings.json.
+  For the signed manifest, -DevSettingsSha is the SHA256 from the probe,
+  or empty if the probe had no such record. It carries only Dev's public
+  settings. Never pack server-settings.json.
 
   -ServerZip adds a part, server: the server build's zip as
   ServerArtifact.ps1 makes it (Get-EngineArtifact.ps1 puts CI's build of the
@@ -94,6 +95,7 @@ param(
   [string]$ServerZip = '',
   [Alias('Zip')][string[]]$Add = @(),
   [string]$LauncherVersion = '',
+  [string]$DevSettingsSha = '',
   [string]$HotfixOf = '',
   [string[]]$HotfixFixes = @(),
   [string]$Repo = $env:GITHUB_REPOSITORY,
@@ -120,6 +122,7 @@ New-Item -ItemType Directory -Force -Path $filesDir, $assets | Out-Null
 # A Release has public assets. Check the same fields as DeployAgent's
 # DevSettings.cs before writing any bytes of this one, even for -NoCatalog.
 # Keep the original bytes for the hash. No second read of a mutable file.
+$checkDevSettings = -not $NoCatalog -or $PSBoundParameters.ContainsKey('DevSettingsSha')
 function Copy-DevSettingsRecord([string]$from, [string]$to) {
   $doc = $null
   try {
@@ -142,6 +145,11 @@ function Copy-DevSettingsRecord([string]$from, [string]$to) {
     throw 'dev-settings.json must contain exactly the public Dev settings for schema 1.'
   } finally {
     if ($null -ne $doc) { $doc.Dispose() }
+  }
+  if ($checkDevSettings) {
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -ne $DevSettingsSha) {
+      throw 'dev-settings.json differs from the record the release compared.'
+    }
   }
   [IO.File]::WriteAllBytes($to, $bytes)
 }
@@ -170,6 +178,9 @@ function Get-PartList([string[]]$paths, [string]$into = $assets, [switch]$AllowD
   return ,$out
 }
 $list = Get-PartList $Files -AllowDevSettings:($Part -ceq 'gamemode' -and $Tag -clike 'build-*' -and -not $HotfixOf)
+if ($DevSettingsSha -and -not $names.ContainsKey('dev-settings.json')) {
+  throw 'dev-settings.json was present in the release comparison and is now missing.'
+}
 $parts = [ordered]@{ $Part = @($list) }
 if (@($BotFiles).Count) {
   if ($Part -ne 'gamemode') { throw "-BotFiles goes with a gamemode Release, the one a dev Deployment applies" }

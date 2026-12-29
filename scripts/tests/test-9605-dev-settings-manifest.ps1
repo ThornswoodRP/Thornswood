@@ -9,7 +9,8 @@ $ErrorActionPreference = 'Stop'
 $release = Join-Path (Split-Path -Parent $PSScriptRoot) 'release'
 . (Join-Path $release 'MergeRelease.ps1')
 $writer = Join-Path $release 'New-SignedManifest.ps1'
-$scratch = [IO.Directory]::CreateTempSubdirectory('tw-9605-').FullName
+$scratch = & (Join-Path $release 'Get-ScratchDir.ps1') ('tw-9605-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $scratch
 $gm = Join-Path $scratch 'gamemode.js'
 $record = Join-Path $scratch 'dev-settings.json'
 $outDir = Join-Path $scratch 'output'
@@ -113,11 +114,20 @@ try {
     $savedList = ConvertTo-Json -InputObject $gmFiles -Compress
     [IO.File]::WriteAllText($local, $sample.Replace('7901', '8000'))
     $probe.Files = @($savedList | ConvertFrom-Json)
+    $probe.DevSettingsSha = $compared.parts.gamemode[3].sha256
     $published = New-Probe $probe
     Assert-Record 'the probe and final list carry only the committed bytes, with no local settings' (
         $gmFiles.Count -eq 4 -and $compared.parts.gamemode[3].sha256 -ceq $sha -and
         $published.parts.gamemode[3].sha256 -ceq $sha -and
         @(Get-MergeReleaseChanged $published $compared).Count -eq 0)
+    $missing = $probe.Clone()
+    $missing.Files = $paths
+    Assert-Refused 'a record cannot disappear between comparison and signing' $missing
+    $added = $probe.Clone()
+    $added.DevSettingsSha = ''
+    Assert-Refused 'a record cannot appear after comparison' $added
+    [IO.File]::WriteAllText($probe.Files[3], $sample.Replace('7901', '8000'))
+    Assert-Refused 'valid but different staged settings are refused before publication' $probe
     Assert-Record 'a release without a record still omits a stale staged copy' (
         @(Get-MergeReleaseGamemodeFiles @fromTree -Commit $before).Count -eq 3)
 
