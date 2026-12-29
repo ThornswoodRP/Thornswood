@@ -12,7 +12,7 @@ for (const command of ['python', 'python3']) {
 if (result.stdout) process.stdout.write(result.stdout);
 if (result.stderr) process.stderr.write(result.stderr);
 assert(!result.error, String(result.error));
-assert.equal(result.status, 0, 'the four exact claimable-door controls must pass');
+assert.equal(result.status, 0, 'the three exact claimable-door controls must pass');
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
 assert.match(result.stderr, /\bOK\b/);
-console.log('PASS four XLOC-only overrides preserve ownership, native fields and unlocked exits');
+console.log('PASS three XLOC-only overrides preserve ownership, native fields and unlocked exits');

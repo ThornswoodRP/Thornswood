@@ -1,4 +1,8 @@
-"""Four individually reviewed authored locks; no general unlock selection."""
+"""Three individually reviewed authored locks; no general unlock selection.
+
+A fourth, Whiterun's 24201 of JKs Skyrim.esp, went with that plugin in
+revision 7 of the collection (#9569).
+"""
 import hashlib
 import re
 import struct
@@ -8,10 +12,9 @@ PLAN = {
     '5a7ea:Skyrim.esm': ('2834e:Skyrim.esm', '52a40:Skyrim.esm', '5ad3c:Skyrim.esm', 'd74:Skyrim.esm', '529dd:Skyrim.esm', 50),
     '501a7:Skyrim.esm': ('2834e:Skyrim.esm', '501a9:Skyrim.esm', '2834e:Skyrim.esm', 'd74:Skyrim.esm', '5015d:Skyrim.esm', 50),
     'cb8b9:Skyrim.esm': ('252c7:Skyrim.esm', 'cb8b8:Skyrim.esm', '252c7:Skyrim.esm', '1a270:Skyrim.esm', '165af:Skyrim.esm', 25),
-    '24201:JKs Skyrim.esp': ('e9e08:Skyrim.esm', '241ef:JKs Skyrim.esp', 'e9e07:Skyrim.esm', 'd74:Skyrim.esm', '241f2:JKs Skyrim.esp', 50),
 }
 OWNERS = {'529dd:Skyrim.esm': None, '5015d:Skyrim.esm': '2c006:Skyrim.esm',
-          '165af:Skyrim.esm': '93b1b:Skyrim.esm', '241f2:JKs Skyrim.esp': '135e9:Skyrim.esm',
+          '165af:Skyrim.esm': '93b1b:Skyrim.esm',
           'd74:Skyrim.esm': None, '1a270:Skyrim.esm': None}
 VANILLA = {'skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'}
 
@@ -31,7 +34,7 @@ def policy_refs(policy):
         types.update({base: 'DOOR', partner: 'REFR', partner_base: 'DOOR'})
     records = rule.get('records', {})
     if rule.get('doors') != list(PLAN) or set(records) != set(types):
-        stop('policy differs from the exact four reviewed door pairs and bases')
+        stop('policy differs from the exact three reviewed door pairs and bases')
     for desc, row in records.items():
         if row.get('type') != types[desc] or not row.get('winner') or \
                 not isinstance(row.get('flags'), int) or \
@@ -171,7 +174,7 @@ def copy_pairs(src, pairs, numbers):
 def verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse, numbers):
     expected = policy_refs(policy)
     if manifest.get('claimableDoorsUnlocked', []) != list(expected):
-        return ['claimable door manifest differs from the exact four-ref policy']
+        return ['claimable door manifest differs from the exact three-ref policy']
     failures = []
     for source in entries(plugins, source_win, policy, subrecords, vmad_parse):
         src = plugins[source.pi]

@@ -4,15 +4,16 @@
 // manifest at load. When that failed it tried again every second for twenty
 // seconds and then stopped without a word, under a comment saying the case
 // should not happen. It cannot happen: the engine's main() writes
-// data/manifest.json (manifestGen.generateManifest, with writeFileSync) and
+// data/manifest.json (manifestGen.generateManifest, with writeFileWhole) and
 // only after that loads the gamemode (setupGamemode). So the timer is gone,
 // the block publishes once, and a publish that fails says so in one error
 // line with the reason and takes off what an earlier start published.
 //
 // This drives that start order against a pretend disk with every timer
 // refused: the settings, generateManifest, then the gamemode. With the fork
-// on this machine (engine\skymp, or SKYMP=<path>) it also reads the order in
-// the engine's own source; without it those checks say SKIP.
+// on this machine (engine\skymp, or SKYMP=<path>) it checks main() and runs
+// the engine's generator and writer against that disk. Without the fork the
+// same checks run against small examples, including broken ones (#10815).
 //
 // Read only.
 const REPO_DIR = require("path").join(__dirname, "..", "..");
@@ -49,24 +50,77 @@ yes("the server manifest block is in the gamemode", block !== null);
 
 // ------------------------------------------------ the engine's start order
 
+function writesBeforeLoad(main) {
+  const body = strip(main);
+  const generate = body.search(/^  manifestGen\.generateManifest\(\s*settingsObject,\s*scampNative\.writeFileWhole\s*\);$/m);
+  const load = body.search(/^  setupGamemode\(\s*server,\s*gamemodePath\s*\);$/m);
+  return generate > 0 && load > generate &&
+      (body.match(/\bgenerateManifest\s*\(/g) || []).length === 1 &&
+      (body.match(/\bsetupGamemode\s*\(/g) || []).length === 1;
+}
+
+function usesWholeWriter(gen, writer) {
+  const code = strip(gen);
+  return /^export const generateManifest\s*=/m.test(code) &&
+      !/\b(?:async|await|writeFileSync|writeFile|promises)\b/.test(code + "\n" + strip(writer));
+}
+
+{
+  const generate = "  manifestGen.generateManifest(settingsObject, scampNative.writeFileWhole);";
+  const load = "  setupGamemode(server, gamemodePath);";
+  const main = (...lines) => ["const main = async () => {", ...lines, "};"].join("\n");
+  yes("the startup check accepts the supplied writer before the load", writesBeforeLoad(main(generate, load)));
+  yes("the startup check rejects a reversed order", !writesBeforeLoad(main(load, generate)));
+  yes("the startup check rejects an in-place writer",
+      !writesBeforeLoad(main(generate.replace("scampNative.writeFileWhole", "fs.writeFileSync"), load)));
+  const gen = "export const generateManifest = (settings, writeWhole) => writeWhole(path, text);";
+  const writer = "export const writeFileWhole = (path, text) => scampNativeNode.writeFileWhole(path, text);";
+  yes("the generator and the bridge must both avoid in-place writes",
+      usesWholeWriter(gen, writer) &&
+      !usesWholeWriter(gen.replace("=> writeWhole", "=> fs.writeFileSync"), writer) &&
+      !usesWholeWriter(gen, writer.replace("scampNativeNode.writeFileWhole", "fs.writeFileSync")));
+}
+
+// Do not load the server or its native addon. Run only the manifest module
+// and the writer it receives, with the native operation supplied by disk().
+function engineGenerator(gen, writer) {
+  const { stripTypeScriptTypes } = require("node:module");
+  const source = stripTypeScriptTypes(gen.replace(/^import .*;$/gm, "").replace(/^export /gm, ""));
+  const bridge = stripTypeScriptTypes(writer.replace(/^export /, ""));
+  return function (d, settings) {
+    // Only the bridge sees the native operation. The generator must use
+    // its argument, just as it does when main() passes the bridge to it.
+    const write = vm.runInNewContext(bridge + "\nwriteFileWhole;", {
+      scampNativeNode: { writeFileWhole: d.writeWhole }
+    });
+    const generate = vm.runInNewContext(source + "\ngenerateManifest;", {
+      path: path.posix,
+      crc32: { buf: buf => buf.length * 7919 },
+      fs: {
+        existsSync: d.fs.existsSync,
+        readFileSync: p => Buffer.from(d.fs.readFileSync(p))
+      }
+    });
+    return generate(settings, write);
+  };
+}
+
+let generateManifest = fixtureGenerator;
 {
   const index = readFork("skymp5-server/ts/index.ts");
   const gen = readFork("skymp5-server/ts/manifestGen.ts");
-  if (index === null || gen === null) {
+  if (index === null && gen === null && !process.env.SKYMP) {
     skip("the fork is not on this machine, so the engine's start order is not read from its source");
+  } else if (index === null || gen === null) {
+    yes("the specified fork has index.ts and manifestGen.ts", false);
   } else {
     console.log("      reading the engine at " + FORK);
     const main = slice(index, "const main = async () => {", "\n};\n");
-    yes("index.ts has main()", !!main);
-    if (main) {
-      const g = main.indexOf("\n  manifestGen.generateManifest(settingsObject);\n");
-      const s = main.indexOf("\n  setupGamemode(server, gamemodePath);\n");
-      yes("main() calls generateManifest in its own body, not awaited and not in a callback", g > 0);
-      yes("main() loads the gamemode in its own body (setupGamemode)", s > 0);
-      yes("generateManifest comes before setupGamemode, so the gamemode loads after the manifest is written", g > 0 && s > g);
-      yes("main() calls each of them once", (main.match(/generateManifest\(/g) || []).length === 1 &&
-          (main.match(/setupGamemode\(/g) || []).length === 1);
-    }
+    yes("main() passes the native writer to generateManifest once before loading the gamemode",
+        !!main && writesBeforeLoad(main));
+    yes("index.ts imports the generator and the native writer from the modules under test",
+        /^import \* as manifestGen from "\.\/manifestGen";$/m.test(index) &&
+        /^import \* as scampNative from "\.\/scampNative";$/m.test(index));
     // requireUncached loads gamemode.js. Since fork 0df8fb4 (#3196) it lives
     // in gamemodeLoad.ts and index.ts imports it, so every requireUncached(
     // in index.ts is a call, and each must be in setupGamemode (#4913).
@@ -94,10 +148,14 @@ yes("the server manifest block is in the gamemode", block !== null);
     yes("and no other file in skymp5-server/ts calls it" + (others.length ? " (" + others.join(", ") + ")" : ""), others.length === 0);
     yes("setupGamemode is called nowhere but main()",
         (index.match(/setupGamemode\(/g) || []).length === 1 && !!main && /setupGamemode\(/.test(main));
-    yes("generateManifest is synchronous: not async and returns void",
-        /export const generateManifest = \(settings: Settings\): void => \{/.test(gen) && !/async/.test(gen));
-    yes("it writes the file with writeFileSync and with nothing asynchronous",
-        /fs\.writeFileSync\(manifestPath, /.test(gen) && !/fs\.writeFile\(|fs\.promises|await /.test(gen));
+    const native = readFork("skymp5-server/ts/scampNative.ts");
+    const writer = native && slice(strip(native), "export const writeFileWhole =", "\n};\n");
+    yes("the native module exports writeFileWhole", !!writer);
+    if (writer) {
+      const whole = usesWholeWriter(gen, writer);
+      yes("generation and the native writer are synchronous and never write in place", whole);
+      if (whole) { generateManifest = engineGenerator(gen, writer); }
+    }
     yes("it writes <dataDir>/manifest.json, the file the block reads",
         /const manifestPath = path\.join\(settings\.dataDir, "manifest\.json"\);/.test(gen) &&
         !!block && /var SRC = path\.join\(dataDir, 'manifest\.json'\);/.test(block));
@@ -119,6 +177,12 @@ function disk(opts) {
   const steps = [];
   function norm(p) { return path.posix.normalize(String(p).split("\\").join("/")); }
   function put(p, data) { files[norm(p)] = data; dirs[path.posix.dirname(norm(p))] = true; }
+  function writeWhole(p, text) {
+    const k = norm(p);
+    if (opts.readOnlyApi && k.indexOf("data/api/") === 0) { throw new Error("EACCES: permission denied, open '" + k + "'"); }
+    steps.push("write whole " + k);
+    put(k, text);
+  }
   put("server-settings.json", JSON.stringify({ dataDir: "data",
     loadOrder: ORDER.map(function (n) { return "/srv/thornswood/plugins/" + n; }) }));
   ORDER.forEach(function (n) { put("/srv/thornswood/plugins/" + n, "bytes of " + n); });
@@ -133,12 +197,6 @@ function disk(opts) {
       steps.push("read " + k);
       if (!(k in files)) { const e = new Error("ENOENT: no such file or directory, open '" + k + "'"); e.code = "ENOENT"; throw e; }
       return files[k];
-    },
-    writeFileSync: function (p, d) {
-      const k = norm(p);
-      if (opts.readOnlyApi && k.indexOf("data/api/") === 0) { throw new Error("EACCES: permission denied, open '" + k + "'"); }
-      steps.push("write " + k);
-      put(k, String(d));
     },
     existsSync: function (p) { return norm(p) in files || norm(p) in dirs; },
     mkdirSync: function (p) { dirs[norm(p)] = true; },
@@ -161,13 +219,12 @@ function disk(opts) {
     },
     copyFileSync: function (src, dst) { files[norm(dst)] = files[norm(src)]; }
   };
-  return { fs: fake, files: files, steps: steps, put: put };
+  return { fs: fake, files: files, steps: steps, put: put, writeWhole: writeWhole };
 }
 
-// The engine's generateManifest (skymp5-server/ts/manifestGen.ts), over the
-// pretend disk: each plugin in the load order with its size and a checksum,
-// a bsa beside it when one sits in dataDir, written in one writeFileSync.
-function generateManifest(d, settings) {
+// Only for a checkout without the fork. The same disk records both the
+// manifest written at startup and the gamemode's published copy.
+function fixtureGenerator(d, settings) {
   const P = path.posix;
   const manifest = { mods: [], versionMajor: 1, loadOrder: settings.loadOrder.map(function (x) { return P.basename(x); }) };
   settings.loadOrder.forEach(function (el) {
@@ -182,7 +239,7 @@ function generateManifest(d, settings) {
       manifest.mods.push({ crc32: b.length * 7919, filename: P.basename(bsa), size: b.length });
     }
   });
-  d.fs.writeFileSync(P.join(settings.dataDir, "manifest.json"), JSON.stringify(manifest, null, 4));
+  d.writeWhole(P.join(settings.dataDir, "manifest.json"), JSON.stringify(manifest, null, 4));
 }
 
 // main(): the settings, generateManifest, then setupGamemode loads the
@@ -193,7 +250,7 @@ function start(opts) {
   const d = disk(opts);
   const settings = JSON.parse(d.fs.readFileSync("server-settings.json"));
   if (!settings.dataDir) { settings.dataDir = "./data"; }
-  if (opts.engine) { opts.engine(d, settings); } else { generateManifest(d, settings); }
+  d.generated = (opts.engine || generateManifest)(d, settings);
   d.steps.push("gamemode loads");
   d.out = [];
   d.err = [];
@@ -201,7 +258,7 @@ function start(opts) {
   const box = opts.box || {};
   box.require = function (name) { return name === "fs" ? d.fs : name === "path" ? path.posix : null; };
   // The engine's whole-file write (#2740), onto the fake disk.
-  box.mp = standInEngine({ writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } });
+  box.mp = standInEngine({ writeFileWhole: d.writeWhole });
   box.console = { log: function () { d.out.push([].join.call(arguments, " ")); },
                   error: function () { d.err.push([].join.call(arguments, " ")); } };
   ["setInterval", "setTimeout", "setImmediate"].forEach(function (t) {
@@ -217,14 +274,15 @@ function start(opts) {
 
 if (block) {
   const a = start({ earlier: true });
-  const wrote = a.steps.indexOf("write data/manifest.json");
+  const wrote = a.steps.indexOf("write whole data/manifest.json");
   const loads = a.steps.indexOf("gamemode loads");
   const reads = a.steps.lastIndexOf("read data/manifest.json");
-  yes("the engine writes data/manifest.json before the gamemode loads, and the block reads it after",
-      wrote >= 0 && loads > wrote && reads > loads);
+  yes("the engine writes data/manifest.json whole once before returning and loading the gamemode",
+      a.generated === undefined && wrote >= 0 && a.steps.lastIndexOf("write whole data/manifest.json") === wrote &&
+      loads > wrote && reads > loads);
   yes("the block reads it once and publishes on that first read",
       a.steps.filter(function (s) { return s === "read data/manifest.json"; }).length === 1 &&
-      a.steps.indexOf("write " + DST) > reads);
+      a.steps.indexOf("write whole " + DST) > reads);
   yes("no timer of any kind is started", a.timers.length === 0);
   yes("nothing goes to the error log on a good start", a.err.length === 0);
   yes("the log says the manifest was published, with its plugin count and the archive left out",
@@ -240,6 +298,18 @@ if (block) {
       !(("data/api/servers/thornswood/plugins/" + OUR_AT + ".bin") in a.files));
   yes("the refusal block gets the list the client is compared with",
       Array.isArray(a.box.__thornswoodManifestMods) && a.box.__thornswoodManifestMods.length === ORDER.length);
+
+  // A failed replacement must escape generateManifest. Otherwise setup
+  // could publish the previous start's file as the new load order.
+  const refused = disk();
+  refused.put("data/manifest.json", "earlier manifest");
+  const full = new Error("disk full");
+  refused.writeWhole = () => { throw full; };
+  let thrown;
+  try { generateManifest(refused, JSON.parse(refused.fs.readFileSync("server-settings.json"))); }
+  catch (error) { thrown = error; }
+  yes("the writer's failure stops generation and leaves the earlier file untouched",
+      thrown === full && refused.files["data/manifest.json"] === "earlier manifest");
 
   // The order the timer was written for: the gamemode loads with no
   // data/manifest.json. The engine never does this; if it ever did, the
