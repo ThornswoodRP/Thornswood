@@ -378,14 +378,14 @@ try {
     $nested = Join-Path $module 'vcpkg'
     $finished = @{ $branch = (& $pull $parentTip '41') }
     $later = (Get-Date).AddDays(4)
-    $run = { Remove-FinishedWork $clone $finished @{} $later }
+    $cleanModules = { Remove-FinishedWork $clone $finished @{} $later }
     foreach ($dir in $module, $nested) {
         G $dir config user.email t@example.com | Out-Null
         G $dir config user.name t | Out-Null
         G $dir config commit.gpgsign false | Out-Null
         G $dir config status.showUntrackedFiles no | Out-Null
     }
-    $res = & $run
+    $res = & $cleanModules
     Yes 'unknown submodule origin is refused' (($res.Refused -join ' ') -match 'cannot verify the submodule origin' -and (Test-Path -LiteralPath $nested))
     # Only the origin lookup is replaced. All git calls, including the
     # fresh list of remote heads, run against these two scratch repositories.
@@ -396,37 +396,37 @@ try {
     }
     $new = Join-Path $nested 'local.txt'
     [IO.File]::WriteAllText($new, 'local')
-    $res = & $run
+    $res = & $cleanModules
     Yes 'nested untracked file survives ignore=dirty and hidden untracked files' ($res.Refused.Count -eq 1 -and [IO.File]::Exists($new))
     [IO.File]::Delete($new)
     $file = Join-Path $module 'start.txt'
     [IO.File]::WriteAllText($file, 'changes')
-    $res = & $run
+    $res = & $cleanModules
     Yes 'tracked changes hidden by ignore=dirty stay' ($res.Refused.Count -eq 1 -and [IO.File]::ReadAllText($file) -eq 'changes')
     G $module stash push -q -m saved | Out-Null
-    $res = & $run
+    $res = & $cleanModules
     Yes 'a private stash stays' (($res.Refused -join ' ') -match 'stash' -and @(G $module stash list).Count -eq 1)
     G $module stash drop -q | Out-Null
     $pin = @(G $nested rev-parse HEAD)[0]
     $private = & $commit $nested 'start.txt' 'unpublished'
-    $res = & $run
+    $res = & $cleanModules
     Yes 'a different checkout is kept' ($res.Refused.Count -eq 1 -and @(G $nested rev-parse HEAD)[0] -eq $private)
     G $nested branch my-work $private | Out-Null
     G $nested checkout -q --detach $pin | Out-Null
     G $nested update-ref refs/remotes/origin/stale $private | Out-Null
-    $res = & $run
+    $res = & $cleanModules
     Yes 'a private side branch stays even with a matching stale origin ref' (($res.Refused -join ' ') -match $private -and @(G $nested rev-parse my-work)[0] -eq $private)
     G $nested branch -D my-work | Out-Null
     G $nested update-ref -d refs/remotes/origin/stale | Out-Null
-    $res = & $run
+    $res = & $cleanModules
     Yes 'a detached commit held only by the reflog stays' (($res.Refused -join ' ') -match $private -and @(G $nested reflog --format=%H) -contains $private)
     G $nested push -q origin "${private}:refs/heads/published" | Out-Null
     & $commit $dep 'next.txt' 'remote moved on' | Out-Null
     G $clone worktree lock $work | Out-Null
-    $res = & $run
+    $res = & $cleanModules
     Yes 'a locked worktree cannot be removed' ($res.Refused.Count -eq 1 -and (Test-Path -LiteralPath $nested))
     G $clone worktree unlock $work | Out-Null
-    $res = & $run
+    $res = & $cleanModules
     Yes ("quiet published modules go with the worktree " + ($res.Refused -join ' ')) ($res.Removed.Count -eq 2 -and $res.Refused.Count -eq 0 -and -not (Test-Path -LiteralPath $work) -and @(G $clone branch --list $branch).Count -eq 0)
     Yes 'the original repositories and the other checkout are untouched' ((Test-Path -LiteralPath (Join-Path $parent 'engine/skymp/start.txt')) -and @(G $dep rev-parse published)[0] -eq $private -and (Test-Path -LiteralPath (Join-Path $engine 'start.txt')))
 
