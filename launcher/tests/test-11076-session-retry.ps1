@@ -228,6 +228,11 @@ namespace Thornswood
                 Yes("a malformed restored id never becomes a report path",
                     Discord.SessionId == "" && Discord.CaptureSessionLogs("../" + resumed) == null
                     && Discord.CapturePendingLogs() == null && Reports().Length == 0);
+                File.WriteAllText(marker, resumed);
+                blocker = Directory.CreateDirectory(WholeFile.Next(marker));
+                Start("another game");
+                blocker.Delete();
+                Yes("a failed replacement cannot leave a stale id pointing at new logs", !File.Exists(marker));
             }
             if (args[1] == "limits")
             {
