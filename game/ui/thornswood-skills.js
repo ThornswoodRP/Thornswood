@@ -24,7 +24,8 @@
       { key: 'fisher', name: 'Fisher', desc: 'Pole, then E at the water' },
       { key: 'gatherer', name: 'Gatherer', desc: 'Take a reagent' },
       { key: 'miner', name: 'Miner', desc: 'Pickaxe at a seam' },
-      { key: 'farmer', name: 'Farmer', desc: 'Sow and bring in a plot' }
+      { key: 'farmer', name: 'Farmer', desc: 'Sow and bring in a plot' },
+      { key: 'woodcutter', name: 'Woodcutter', desc: 'Chop firewood, burn charcoal' }
     ] },
     profession: { rows: [
       { key: 'warrior', name: 'Warrior', master: 'Warlord', subs: [
@@ -43,8 +44,8 @@
         { key: 'bladebinder', name: 'Bladebinder', desc: 'Staves' }, { key: 'wardweaver', name: 'Wardweaver', desc: 'Enchanted armour and clothing' }] },
       { key: 'tailor', name: 'Tailor', master: 'Master Weaver', subs: [
         { key: 'liverywright', name: 'Liverywright', desc: 'Robes, faction dress' }, { key: 'haberdasher', name: 'Haberdasher', desc: 'Common and fine clothing' }] },
-      { key: 'woodworker', name: 'Woodworker', master: 'Master Carver', subs: [
-        { key: 'charburner', name: 'Charburner', desc: 'Charcoal, the kiln' }, { key: 'woodwright', name: 'Woodwright', desc: 'Bows, arrows, spears' }] }
+      { key: 'carpenter', name: 'Carpenter', master: 'Master Carver', subs: [
+        { key: 'woodwright', name: 'Woodwright', desc: 'Bows, arrows, spears' }, { key: 'joiner', name: 'Joiner', desc: 'Furniture' }] }
     ] },
     /* What a skill lets you hold, by the points in it: the heavy weapons of game/data's rulebook, on Might. */
     gates: { might: [{ weight: 45, might: 5 }, { weight: 30, might: 3 }] },

@@ -56,7 +56,7 @@ http.createServer((req,res)=>{
       {id:'q-whiterun-smith-straps',name:'Novice: Straps for the forge',who:'smith, platewright, novice',kind:'commission',
        count:6,item:'Leather',gold:18,quotedUnit:3,hours:6,state:'available',locations:'Whiterun; return to this Smith.',canTake:true,
        check:'The Smith needs six pieces of leather for straps at the forge.'},
-      {id:'q-whiterun-smith-spare-pick',name:'Novice: A spare pick for the mine',who:'miner, novice',kind:'commission',
+      {id:'q-whiterun-smith-spare-hafted-pick',name:'Novice: A spare pick for the mine',who:'miner, novice',kind:'commission',
        count:1,item:'Pickaxe',gold:9,quotedUnit:9,hours:6,state:'open',locations:'Whiterun; return to this Smith.',
        canReturn:true,canAbandon:true,token:17}
     ];
@@ -69,11 +69,11 @@ http.createServer((req,res)=>{
     }
   }
   if(commissionScenario==='bundles') {
-    data.trader='Woodworker';data.reservedPurse=72;
+    data.trader='Carpenter';data.reservedPurse=72;
     data.quests=[
-      {id:'q-whiterun-woodworker-outfitter-reserve',name:"Master: An outfitter's last reserve",who:'woodworker, woodwright, master',kind:'commission',
+      {id:'q-whiterun-carpenter-outfitter-reserve',name:"Master: An outfitter's last reserve",who:'carpenter, woodwright, master',kind:'commission',
        goods:[{count:1,name:'Master Fishing Pole'},{count:24,name:'Ebony Arrow'}],gold:72,quoteToken:'b'.repeat(64),hours:48,
-       state:'available',locations:'Whiterun; return to this Woodworker.',canTake:true},
+       state:'available',locations:'Whiterun; return to this Carpenter.',canTake:true},
       {id:'q-whiterun-alchemist-travelling-case',name:"Expert: A field medic's travelling case",who:'alchemist, physicker, expert',kind:'commission',
        goods:[{count:2,name:"Physicker's Remedy"},{count:4,name:'Nirnroot'}],gold:36,hours:24,state:'open',
        locations:'Whiterun; return to this Alchemist.',canReturn:true,canAbandon:true,token:21}

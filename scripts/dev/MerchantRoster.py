@@ -20,7 +20,7 @@ against its source row before any row changes.
 """
 import re
 
-ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
+ROLES = ('Smith', 'Carpenter', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 BOOK_HOLDS = {'whiterun': 'Whiterun', 'solitude': 'Haafingar', 'riften': 'the Rift',
               'markarth': 'the Reach', 'windhelm': 'Eastmarch', 'morthal': 'Hjaalmarch',
               'dawnstar': 'the Pale', 'winterhold': 'Winterhold', 'falkreath': 'Falkreath',

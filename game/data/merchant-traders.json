@@ -45,8 +45,8 @@
       ]
     },
     "18293:Dragonborn.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Solstheim",
       "bookHold": "ravenrock",
       "locationName": "Raven Rock",
@@ -101,8 +101,8 @@
       ]
     },
     "1981e:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Falkreath",
       "bookHold": "falkreath",
       "locationName": "Falkreath",
@@ -157,8 +157,8 @@
       ]
     },
     "198b1:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Haafingar",
       "bookHold": "solitude",
       "locationName": "Solitude",
@@ -227,8 +227,8 @@
       ]
     },
     "198eb:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Reach",
       "bookHold": "markarth",
       "locationName": "Markarth",
@@ -297,8 +297,8 @@
       ]
     },
     "19dd0:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Rift",
       "bookHold": "riften",
       "locationName": "Riften",
@@ -423,8 +423,8 @@
       ]
     },
     "1a681:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Whiterun",
       "bookHold": "whiterun",
       "locationName": "Whiterun",
@@ -465,8 +465,8 @@
       ]
     },
     "1a6bd:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Pale",
       "bookHold": "dawnstar",
       "locationName": "Dawnstar",
@@ -549,8 +549,8 @@
       ]
     },
     "1aa60:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Hjaalmarch",
       "bookHold": "morthal",
       "locationName": "Morthal",
@@ -647,8 +647,8 @@
       ]
     },
     "1b123:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Eastmarch",
       "bookHold": "windhelm",
       "locationName": "Windhelm",
@@ -745,8 +745,8 @@
       ]
     },
     "1c190:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Winterhold",
       "bookHold": "winterhold",
       "locationName": "Winterhold",

@@ -31,8 +31,8 @@ const BENCH = {
 // Every profession and half a page could name as a maker.
 const MAKERS = ['alchemist', 'blightbrewer', 'physicker', 'cook', 'hearthcook', 'confectioner',
   'enchanter', 'bladebinder', 'wardweaver', 'smith', 'platewright', 'edgewright', 'tailor',
-  'haberdasher', 'liverywright', 'woodworker', 'charburner', 'woodwright', 'mage', 'warrior',
-  'berserker', 'bulwark', 'farmer', 'fisher', 'gatherer', 'hunter', 'miner'];
+  'haberdasher', 'liverywright', 'carpenter', 'woodwright', 'joiner', 'mage', 'warrior',
+  'berserker', 'bulwark', 'farmer', 'fisher', 'gatherer', 'hunter', 'miner', 'woodcutter'];
 
 let pass = 0;
 let fail = 0;

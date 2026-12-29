@@ -6,7 +6,8 @@
 // pickaxe, the woodcutter's axe and the shovel (#1379, #1487), and the fishing
 // verb refuses without a pole. This holds the page to TOOLS: the count, every
 // tool by its name, and the fisher's pole. Since #3162 the five bench trades
-// have a tool each too, so TOOLS hands out nine.
+// have a tool each too, and since #9572 the Woodcutter class and the
+// Carpenter each have the axe, so TOOLS hands out ten.
 //
 // Read only.
 const REPO_DIR = require("path").join(__dirname, "..", "..");
@@ -35,8 +36,8 @@ if (a >= 0 && b > a) {
   TOOLS = box.TOOLS;
 }
 const kinds = TOOLS ? Object.keys(TOOLS) : [];
-yes("TOOLS hands out nine tools: miner, woodworker, farmer, fisher and the bench trades smith, tailor, cook, alchemist, enchanter",
-  kinds.join(",") === "miner,woodworker,farmer,fisher,smith,tailor,cook,alchemist,enchanter");
+yes("TOOLS hands out ten tools: miner, woodcutter, farmer, fisher and the bench trades carpenter, smith, tailor, cook, alchemist, enchanter",
+  kinds.join(",") === "miner,woodcutter,farmer,fisher,carpenter,smith,tailor,cook,alchemist,enchanter");
 yes("the fisher is handed the crude fishing pole", !!TOOLS && TOOLS.fisher && TOOLS.fisher.give === "15498:Thornswood-Content.esp" &&
   TOOLS.fisher.name === "crude fishing pole");
 yes("the fishing verb refuses without a pole", /toolGate\(actorId, 'fisher'\)/.test(gm));

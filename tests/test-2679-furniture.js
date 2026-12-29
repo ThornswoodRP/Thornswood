@@ -9,7 +9,8 @@
 //     each row an item and a recipe whose form ids are their editor ids' own
 //     (content-ids.json holds the first fifteen's);
 //   - the content records and the recipes exist for every row that is on, at
-//     its category's bench, owned by its maker at its rank;
+//     its category's bench, owned by its maker at its rank (its own rank,
+//     where it names one: the Joiner's furniture climbs by size and finish);
 //   - the furniture block's core, driven with a pretend world: who may
 //     arrange (the holder and whoever they put on the list, #9255; not the
 //     deed, not a key, not a stranger, and to them there is no panel at all),
@@ -110,6 +111,24 @@ const records = read('scripts/mods/content_records/furniture.py');
   const stations = (doc.pieces || []).filter(function (r) { return cats[r.category] && cats[r.category].smith; });
   yes('the crafting stations are made at the forge by a Master with a Smith there (' + stations.length + ')', stations.length > 10 &&
     stations.every(function (r) { return cats[r.category].bench === 'forge' && cats[r.category].rank === 'master' && r.maker; }));
+  // Patrick, 20 Dec 2026 (#9572): the Carpenter makes the furniture, and its
+  // Joiner half the wood of it, climbing by size and finish.
+  const WOOD = ['Seating', 'Tables and desks', 'Shelves and cupboards', 'Beds', 'Chests and containers', 'Small odds and ends'];
+  yes('the wood categories are the Joiner\'s, at the woodworking bench', WOOD.every(function (n) {
+    return cats[n] && cats[n].maker === 'Joiner' && cats[n].bench === 'woodworking';
+  }));
+  yes('a piece\'s own rank, where it has one, is one of the four', (doc.pieces || []).every(function (r) {
+    return r.rank === undefined || ['novice', 'advanced', 'expert', 'master'].indexOf(r.rank) >= 0;
+  }));
+  const ANSWERED = { stool: 'novice', chair: 'novice', bench: 'novice', finechair: 'advanced', finebench: 'expert',
+    bed: 'expert', doublebed: 'master', finedoublebed: 'master', chest: 'advanced', largechest: 'expert',
+    roundtable: 'novice', squaretable: 'novice', shelf: 'advanced', fineroundtable: 'advanced' };
+  const wrongRank = Object.keys(ANSWERED).filter(function (k) {
+    const r = (doc.pieces || []).filter(function (p) { return p.key === k; })[0];
+    return !r || (r.rank || cats[r.category].rank) !== ANSWERED[k];
+  });
+  yes('the small plain pieces are novice, the chests, the shelf and the fine small pieces advanced, the fine bench, the large chest and the bed expert, and the double beds master' +
+    (wrongRank.length ? ': not ' + wrongRank.join(', ') : ''), !wrongRank.length);
   yes('at least one chair, one bed and one chest are on', ['chair', 'bed', 'chest'].every(function (k) {
     return (doc.pieces || []).some(function (r) { return r.key === k && L.types[r.type]; });
   }));
@@ -130,10 +149,10 @@ const records = read('scripts/mods/content_records/furniture.py');
     const at = row && row.out === r.item + ':Thornswood-Content.esp' ? row : null;
     const cat = doc.categories[r.category] || {};
     if (doc.limits.types[r.type]) {
-      if (!at || at.half !== (r.maker || cat.maker)) { short.push(r.key); }
+      if (!at || at.half !== (r.maker || cat.maker) || at.rank !== (r.rank || cat.rank)) { short.push(r.key); }
     } else if (at) { offs = false; }
   });
-  yes('RECIPES_BY_ID has its maker\'s row for every piece that is on' + (short.length ? ': ' + short.length + ' short, ' + short.slice(0, 5).join(', ') : ''), !short.length);
+  yes('RECIPES_BY_ID has its maker\'s row, at its rank, for every piece that is on' + (short.length ? ': ' + short.length + ' short, ' + short.slice(0, 5).join(', ') : ''), !short.length);
   yes('RECIPES_BY_ID has no row for a piece that is off', offs);
   const recipes = JSON.parse(read('game/data/recipes.json'));
   const flat = JSON.stringify(recipes);

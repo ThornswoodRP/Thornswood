@@ -347,7 +347,7 @@
    "type": "FURN",
    "editorId": "ThornswoodCraftingCharcoalKilnMarker",
    "disposition": "remade",
-   "why": "the charcoal kiln, the Charburner's bench",
+   "why": "the charcoal kiln, the Woodcutter's bench",
    "dataSha256": [
     "bddadde164418867ae2bc6f6a62d99f1d10ef01bcd39cac2ae7614d8553d6219"
    ]
@@ -388,7 +388,7 @@
    "editorId": "ThornswoodRecipeCharcoalTier1",
    "disposition": "remade",
    "why": "Poor Charcoal at the kiln",
-   "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Poor Charcoal, 2 firewood, makes 1, at the kiln",
+   "sameByDesign": "docs/systems/classes/woodcutter.md: Poor Charcoal, 2 firewood, makes 1, at the kiln",
    "dataSha256": [
     "7dd83ee465280881ba1056b919091515b917e5a2db3f9ed9704089bb59f51bcc"
    ]
@@ -399,7 +399,7 @@
    "editorId": "ThornswoodRecipeCharcoalTier2",
    "disposition": "remade",
    "why": "Charcoal at the kiln",
-   "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Charcoal, 4 firewood, makes 1, at the kiln",
+   "sameByDesign": "docs/systems/classes/woodcutter.md: Charcoal, 4 firewood, makes 1, at the kiln",
    "dataSha256": [
     "1fce356f1df77b7afff93fc2d744e64803438d68b6f623ba3b8393fbf7b852ab",
     "e1633bf54815ec475b254b44393218ebe051f058c10a7804943dc19594e8d36d"
@@ -411,7 +411,7 @@
    "editorId": "ThornswoodRecipeCharcoalTier3",
    "disposition": "remade",
    "why": "Charcoal Briquette at the kiln",
-   "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Charcoal Briquette, 7 firewood, makes 1, at the kiln",
+   "sameByDesign": "docs/systems/classes/woodcutter.md: Charcoal Briquette, 7 firewood, makes 1, at the kiln",
    "dataSha256": [
     "540a32d0929072beeac81ccc3e0eb171e8128a9565a1e613b865ffde4e3402a3",
     "cd4cebbddf7ec446b95d6aab4bb8b3285c1ec37d69538fa1664e359107bed725"
@@ -423,7 +423,7 @@
    "editorId": "ThornswoodRecipeCharcoalTier4",
    "disposition": "remade",
    "why": "Coke at the kiln",
-   "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Coke, 12 firewood, makes 1, at the kiln",
+   "sameByDesign": "docs/systems/classes/woodcutter.md: Coke, 12 firewood, makes 1, at the kiln",
    "dataSha256": [
     "e4a63c1c6bf49b2e89a2704a7cd41d8b6174ee91d1d4076898c6d2b1e465252e",
     "d8c1460d93c11c88c60416012fb78bc5a15d1e87f5ae2b343dee83a1227eef6c"

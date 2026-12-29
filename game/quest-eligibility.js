@@ -75,7 +75,10 @@ function createQuestEligibility(source) {
       function rankOf(name) { return missing('This work requires ' + title(gate.rank) + ' standing in ' + name + '.'); }
       if (field(gate, 'classKey') !== undefined) {
         var cls = table.classes[gate.classKey].name || title(gate.classKey);
-        if (field(state, 'cls') !== gate.classKey) return missing('This work requires the ' + cls + ' class.');
+        // The own class, or the one extra class a Master taught (#9574).
+        var taught = strings(field(state, 'classTaught')) || [];
+        if (field(state, 'cls') !== gate.classKey && taught.indexOf(gate.classKey) < 0)
+          return missing('This work requires the ' + cls + ' class.');
         return hasRank(gate.classKey) ? {ok:true} : rankOf(cls);
       }
       var profession = table.professions[gate.profession], name = profession.name || title(gate.profession);

@@ -92,7 +92,7 @@ let benchKey = null;
 
 for (const list of ['recipes', 'refused', 'unowned']) {
   for (const [id, row] of Object.entries(table[list] || {})) {
-    const woodwright = row.owner === 'Woodworker' && row.half === 'Woodwright';
+    const woodwright = row.owner === 'Carpenter' && row.half === 'Woodwright';
     // A row the table gives nobody still shows at its bench, so the forge is
     // read for every row of these kinds; a kind is counted for the Woodwright.
     const k = kind(row);
@@ -119,7 +119,7 @@ for (const list of ['recipes', 'refused', 'unowned']) {
 const tomes = [];
 for (const list of ['recipes', 'refused', 'unowned']) {
   for (const [id, row] of Object.entries(table[list] || {})) {
-    if ((row.type === 'BOOK' || /^Spell Tome\b/.test(row.name || '')) && (row.owner === 'Woodworker' || row.half === 'Woodwright')) {
+    if ((row.type === 'BOOK' || /^Spell Tome\b/.test(row.name || '')) && (row.owner === 'Carpenter' || row.half === 'Woodwright')) {
       tomes.push(row.name + ' (' + id + ', ' + row.editorId + ', ' + list + ')');
     }
   }

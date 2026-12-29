@@ -7,7 +7,7 @@ levels. A retrieval gives one dedicated, weightless, valueless quest item.
 
 | Work | Offering specialist | Source reference | Return specialist | Gold | Rest |
 | --- | --- | --- | --- | --- | --- |
-| Satchel | Whiterun Woodworker | `17dfdc:JK's Whiterun's Outskirts.esp` | Same | 20 | 3 hours |
+| Satchel | Whiterun Carpenter | `17dfdc:JK's Whiterun's Outskirts.esp` | Same | 20 | 3 hours |
 | Ledger | Whiterun Enchanter | `17208:Thornswood-Content.esp` | Same | 30 | 6 hours |
 | Signet | Whiterun Smith | `c2a35:Skyrim.esm` | Same | 40 | 8 hours |
 | Locket | Falkreath Tailor | `3906d:Skyrim.esm` | Same | 45 | 10 hours |

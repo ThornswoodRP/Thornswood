@@ -50,6 +50,7 @@ const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).vali
    commissionQuestGates:require(path.join(root,'scripts/dev/CommissionQuestGates.json')),
    published:Object.fromEntries((Array.isArray(parcels.commissions)?parcels.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
+   classWork:require(path.join(root,'game/data/recipes.json')).classWork||{},
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
 if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>11 ||
     new Set(activation.killScenes.map(row=>row.id)).size!==activation.killScenes.length)

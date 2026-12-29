@@ -900,6 +900,16 @@ link, and the old line goes.
   a class that chops wood and works the kiln.** 20 Dec 2026, Patrick's
   answers on his report page,
   [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572#issuecomment-7893069715).
+- **The Joiner's furniture climbs by size and finish: small plain pieces
+  are novice, the chests, the shelf and the fine small pieces advanced, the
+  fine bench, the large chest and the bed expert, and the double beds
+  master.** 20 Dec 2026, Patrick's answer on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572).
+- **Each trade makes the furniture of its own material: the Joiner the wood
+  pieces at the woodworking bench, the Tailor the cloth ones at the loom and
+  the Smith the metal and stone ones at the forge.** 22 Dec 2026, Patrick's
+  answer on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572).
 - **Horse riding, lockpicking and pickpocketing are skills bought with skill
   points.** 16 Dec 2026, Patrick, on the designer's profession list
   ([#9273](https://github.com/ThornswoodRP/Thornswood/issues/9273),

@@ -6911,7 +6911,7 @@ const STAFF_DATA = {
     {"id": "d-labyrinthian-4", "place": "Labyrinthian", "tier": 4, "role": "Enchanter", "name": "What the dead still teach", "story": "The guild paid a scholar to write down what is carved in the deep halls of Labyrinthian. The scholar did not come out. The ledger may still be there.", "fetch": "ledger"},
     {"id": "d-mzinchaleft-3", "place": "Mzinchaleft", "tier": 3, "role": "Smith", "name": "Lights in the old halls", "story": "There are lights in Mzinchaleft at night. Warlocks are taking the metal the guild has the claim to and raising the dead to carry it."},
     {"id": "d-mzinchaleft-4", "place": "Mzinchaleft", "tier": 4, "role": "Smith", "name": "The centurion", "story": "With the warlocks beaten the way down is open, and something large has woken below. The Falmer have come up to it from the dark.", "kills": 10, "chest": true, "after": "d-mzinchaleft-3"},
-    {"id": "d-respite-3", "place": "Dead Men's Respite", "tier": 3, "role": "Woodworker", "name": "No rest at the Respite", "story": "The guild's woodcutters hear knocking from inside Dead Men's Respite and will not cut near it any more.", "kills": 6},
+    {"id": "d-respite-3", "place": "Dead Men's Respite", "tier": 3, "role": "Carpenter", "name": "No rest at the Respite", "story": "The guild's woodcutters hear knocking from inside Dead Men's Respite and will not cut near it any more.", "kills": 6},
     {"id": "d-respite-4", "place": "Dead Men's Respite", "tier": 4, "role": "Alchemist", "name": "The lord of the Respite", "story": "Warlocks have gone into Dead Men's Respite to learn from the dead, and one of the old lords has answered them."},
     {"id": "d-dimhollow-3", "place": "Dimhollow Crypt", "tier": 3, "role": "Alchemist", "name": "Blood on the snow", "story": "Travelers on the road past Dimhollow are found pale and cold, with no wound but two small marks."},
     {"id": "d-dimhollow-4", "place": "Dimhollow Crypt", "tier": 4, "role": "Enchanter", "name": "The master of Dimhollow", "story": "The vampires in Dimhollow Crypt have a master again, and more of them come to the crypt each night.", "kills": 10, "chest": true},
@@ -6926,16 +6926,16 @@ const STAFF_DATA = {
     {"id": "d-redoran-4", "place": "Redoran's Retreat", "tier": 4, "role": "Tailor", "name": "The chief of the Retreat", "story": "The bandits at Redoran's Retreat have a stronger chief, and every cart west of Whiterun now pays them to pass.", "kills": 8, "chest": true},
     {"id": "d-broken-fang-3", "place": "Broken Fang Cave", "tier": 3, "role": "Enchanter", "name": "Bones that walk", "story": "Bones have been walking the tundra near Broken Fang Cave. Somebody inside is sending them out."},
     {"id": "d-broken-fang-4", "place": "Broken Fang Cave", "tier": 4, "role": "Enchanter", "name": "The necromancer's ledger", "story": "A necromancer in Broken Fang Cave buys soul gems from the guild under false names. The ledger that proves it is in there.", "fetch": "ledger"},
-    {"id": "d-brittleshin-3", "place": "Brittleshin Pass", "tier": 3, "role": "Woodworker", "name": "The pass under the hills", "story": "The timber carts saved a day by the pass under the hills until a necromancer closed it with the dead.", "kills": 6},
+    {"id": "d-brittleshin-3", "place": "Brittleshin Pass", "tier": 3, "role": "Carpenter", "name": "The pass under the hills", "story": "The timber carts saved a day by the pass under the hills until a necromancer closed it with the dead.", "kills": 6},
     {"id": "d-cold-rock-3", "place": "Cold Rock Pass", "tier": 3, "role": "Tailor", "name": "Hides from Cold Rock", "story": "Beasts have made their dens all through Cold Rock Pass, and the drovers who bring in the guild's hides go the long way round.", "kills": 5},
     {"id": "d-cold-rock-4", "place": "Cold Rock Pass", "tier": 4, "role": "Cook", "name": "The stores in the pass", "story": "The drovers left a winter's stores in a chest in Cold Rock Pass, and stronger beasts than before have settled around it."},
     {"id": "d-movarth-3", "place": "Movarth's Lair", "tier": 3, "role": "Cook", "name": "The missing of Morthal", "story": "People have gone missing from Morthal, always at night and always from the houses at the edge of the marsh. A cave to the north is where the tracks stop."},
     {"id": "d-movarth-4", "place": "Movarth's Lair", "tier": 4, "role": "Cook", "name": "The rest of the brood", "story": "The vampires of Movarth's Lair were not alone. The rest of the brood keeps deeper in the cave, with the dead they have raised to guard them.", "kills": 10, "chest": true, "after": "d-movarth-3"},
     {"id": "d-brood-3", "place": "Brood Cavern", "tier": 3, "role": "Tailor", "name": "Silk and strangers", "story": "The bandits in Brood Cavern sell what they rob to strangers in fine robes, and the guild's silk is part of it."},
     {"id": "d-brood-4", "place": "Brood Cavern", "tier": 4, "role": "Tailor", "name": "The strangers' dispatch", "story": "The strangers at Brood Cavern are Thalmor agents. They took a sealed dispatch from the guild, and it must not leave the marsh.", "fetch": "dispatch"},
-    {"id": "d-orotheim-3", "place": "Orotheim", "tier": 3, "role": "Woodworker", "name": "Smoke over Orotheim", "story": "Deserters have joined the bandits at Orotheim, and they burn the timber the guild has already paid for.", "kills": 6},
+    {"id": "d-orotheim-3", "place": "Orotheim", "tier": 3, "role": "Carpenter", "name": "Smoke over Orotheim", "story": "Deserters have joined the bandits at Orotheim, and they burn the timber the guild has already paid for.", "kills": 6},
     {"id": "d-orotheim-4", "place": "Orotheim", "tier": 4, "role": "Smith", "name": "The chief at Orotheim", "story": "The chief at Orotheim has bought better armor for the whole band, and wolves to watch the way in."},
-    {"id": "d-silverdrift-3", "place": "Silverdrift Lair", "tier": 3, "role": "Woodworker", "name": "The winter's orders", "story": "A timber buyer took shelter from a storm at Silverdrift Lair and did not come out. The satchel with the winter's orders is still in there.", "fetch": "satchel"},
+    {"id": "d-silverdrift-3", "place": "Silverdrift Lair", "tier": 3, "role": "Carpenter", "name": "The winter's orders", "story": "A timber buyer took shelter from a storm at Silverdrift Lair and did not come out. The satchel with the winter's orders is still in there.", "fetch": "satchel"},
     {"id": "d-silverdrift-4", "place": "Silverdrift Lair", "tier": 4, "role": "Tailor", "name": "The lord in the drift", "story": "Warlocks have dug their way to a lord of the dead in Silverdrift Lair, and furs hung to dry a mile away are found cut to strips."},
     {"id": "d-frostmere-3", "place": "Frostmere Crypt", "tier": 3, "role": "Tailor", "name": "Pale lights", "story": "Pale lights over the snow have led two of the guild's trappers to Frostmere Crypt. Neither has come home."},
     {"id": "d-frostmere-4", "place": "Frostmere Crypt", "tier": 4, "role": "Alchemist", "name": "The lady of the crypt", "story": "The lights at Frostmere Crypt follow a pale lady, and she has called more of them to her since the snow came.", "kills": 8, "chest": true},
@@ -6944,7 +6944,7 @@ const STAFF_DATA = {
     {"id": "d-cracked-tusk-4", "place": "Cracked Tusk Keep", "tier": 4, "role": "Smith", "name": "The vault at Cracked Tusk", "story": "The orc chief of Cracked Tusk Keep took a guild signet from a smith on the road, and buys ore on the guild's credit with it.", "fetch": "signet"},
     {"id": "d-shriekwind-3", "place": "Shriekwind Bastion", "tier": 3, "role": "Alchemist", "name": "Bitten in the night", "story": "Three people in Falkreath have come to be cured of the same bite in one week. The vampires of Shriekwind Bastion are above the town.", "kills": 6},
     {"id": "d-shriekwind-4", "place": "Shriekwind Bastion", "tier": 4, "role": "Alchemist", "name": "The master of the bastion", "story": "A master vampire has come to Shriekwind Bastion and set the dead on its stairs, and warlocks have come to serve."},
-    {"id": "d-ilinalta-3", "place": "Ilinalta's Deep", "tier": 3, "role": "Woodworker", "name": "The drowned fort", "story": "The fort sank into Lake Ilinalta long ago, and the boats that go near it now come back with nobody aboard.", "room": "15258:Skyrim.esm"},
+    {"id": "d-ilinalta-3", "place": "Ilinalta's Deep", "tier": 3, "role": "Carpenter", "name": "The drowned fort", "story": "The fort sank into Lake Ilinalta long ago, and the boats that go near it now come back with nobody aboard.", "room": "15258:Skyrim.esm"},
     {"id": "d-ilinalta-4", "place": "Ilinalta's Deep", "tier": 4, "role": "Enchanter", "name": "Names in the water", "story": "The necromancer in Ilinalta's Deep keeps a ledger of everybody taken from the lake shore. Their families have asked the guild for it.", "room": "15258:Skyrim.esm", "fetch": "ledger"},
     {"id": "d-dunstad-3", "place": "Fort Dunstad", "tier": 3, "role": "Cook", "name": "Toll on the north road", "story": "The road to Dawnstar runs through Fort Dunstad, and the bandits there take their toll in food.", "kills": 8},
     {"id": "d-dunstad-4", "place": "Fort Dunstad", "tier": 4, "role": "Cook", "name": "The stores of Dunstad", "story": "The bandits of Fort Dunstad write down every cart they have robbed. With their ledger the guild can pay the drivers back.", "fetch": "ledger"},
@@ -6957,7 +6957,7 @@ const STAFF_DATA = {
     {"id": "d-rannveig-4", "place": "Rannveig's Fast", "tier": 4, "role": "Alchemist", "name": "A gatherer at the Fast", "story": "A gatherer went into Rannveig's Fast for the mushrooms that grow there. The guild wants the gatherer's satchel back, for the family.", "fetch": "satchel"},
     {"id": "d-fellglow-3", "place": "Fellglow Keep", "tier": 3, "role": "Enchanter", "name": "The dead of Fellglow", "story": "The mages of Fellglow Keep are gone and what they raised is not. Past its lord lies the way to the rooms they kept shut."},
     {"id": "d-fellglow-4", "place": "Fellglow Keep", "tier": 4, "role": "Enchanter", "name": "The Caller", "story": "The way to the shut rooms of Fellglow Keep is known now. The mage who ruled there was named the Caller, and death has not ended it.", "after": "d-fellglow-3"},
-    {"id": "d-darkshade-3", "place": "Darkshade", "tier": 3, "role": "Woodworker", "name": "Axes in the dark", "story": "Bandits in Darkshade take the axes from the guild's woodcutters and sell them back the next day."},
+    {"id": "d-darkshade-3", "place": "Darkshade", "tier": 3, "role": "Carpenter", "name": "Axes in the dark", "story": "Bandits in Darkshade take the axes from the guild's woodcutters and sell them back the next day."},
     {"id": "d-ustengrav-3", "place": "Ustengrav", "tier": 3, "role": "Alchemist", "name": "Robbers in Ustengrav", "story": "Bandits dug into Ustengrav for its gold and woke the lord of the tomb. Now neither will let anybody near the marsh there."},
     {"id": "d-ustengrav-4", "place": "Ustengrav", "tier": 4, "role": "Enchanter", "name": "The deeper tomb", "story": "A necromancer has gone below the tomb at Ustengrav, wearing a locket that was made for the guild and never paid for.", "fetch": "locket"},
     {"id": "d-dagon-3", "place": "Shrine of Mehrunes Dagon", "tier": 3, "role": "Enchanter", "name": "Red robes on the mountain", "story": "People in the red robes of the Mythic Dawn climb to the shrine of Mehrunes Dagon, and Dremora come down to meet them.", "kills": 4},
@@ -6968,11 +6968,11 @@ const STAFF_DATA = {
     {"id": "d-sanctuary-4", "place": "Dawnstar Sanctuary", "tier": 4, "role": "Tailor", "name": "The next name", "story": "A Legion officer who would not lay down arms now pays the killers behind the black door. A sealed dispatch says whose name is next.", "fetch": "dispatch"},
     {"id": "d-yngvild-3", "place": "Yngvild", "tier": 3, "role": "Cook", "name": "Empty graves", "story": "Fresh graves outside Dawnstar were found empty. The tracks go out over the ice to Yngvild."},
     {"id": "d-irkngthand-3", "place": "Irkngthand", "tier": 3, "role": "Smith", "name": "The warlord under the ruin", "story": "The Falmer under Irkngthand have a warlord, and the metal hunters who sell to the guild have stopped coming back.", "room": "527f2:Skyrim.esm"},
-    {"id": "d-shrouded-grove-3", "place": "Shrouded Grove", "tier": 3, "role": "Woodworker", "name": "The grove fights back", "story": "The guild cut one tree too many near Shrouded Grove. Its spriggans and its bears have not stopped at the tree line since."},
+    {"id": "d-shrouded-grove-3", "place": "Shrouded Grove", "tier": 3, "role": "Carpenter", "name": "The grove fights back", "story": "The guild cut one tree too many near Shrouded Grove. Its spriggans and its bears have not stopped at the tree line since."},
     {"id": "d-volunruud-3", "place": "Volunruud", "tier": 3, "role": "Smith", "name": "The outer tomb", "story": "The lord of Volunruud keeps the way to the older tomb behind it. The guild wants to know if the way can be opened."},
     {"id": "d-volunruud-4", "place": "Volunruud", "tier": 4, "role": "Smith", "name": "The elder tomb", "story": "The way into the elder tomb of Volunruud is open, and the one it was built for has woken with the whole of his guard.", "kills": 10, "chest": true, "after": "d-volunruud-3"},
     {"id": "d-southfringe-3", "place": "Southfringe Sanctum", "tier": 3, "role": "Enchanter", "name": "The sanctum in the south", "story": "The spellcasters of Southfringe Sanctum fell out, and the one who was left is a necromancer with a good many servants."},
-    {"id": "d-north-skybound-3", "place": "North Skybound Watch", "tier": 3, "role": "Woodworker", "name": "Fire on the high watch", "story": "The bandits on North Skybound Watch have a necromancer with them, and they took the satchel of a guild surveyor who camped below.", "fetch": "satchel"},
+    {"id": "d-north-skybound-3", "place": "North Skybound Watch", "tier": 3, "role": "Carpenter", "name": "Fire on the high watch", "story": "The bandits on North Skybound Watch have a necromancer with them, and they took the satchel of a guild surveyor who camped below.", "fetch": "satchel"},
     {"id": "d-greywater-3", "place": "Greywater Grotto", "tier": 3, "role": "Cook", "name": "Bear country", "story": "Bears and sabre cats have the run of Greywater Grotto, and nobody picks berries on that side of the hills now.", "kills": 3},
     {"id": "d-bloodlet-3", "place": "Bloodlet Throne", "tier": 3, "role": "Cook", "name": "The locket at the throne", "story": "One of the guild's cooks went out for snowberries and was carried off to Bloodlet Throne. The family asks for the guild locket the cook wore.", "fetch": "locket"},
     {"id": "d-bloodlet-4", "place": "Bloodlet Throne", "tier": 4, "role": "Alchemist", "name": "The throne itself", "story": "The vampires at Bloodlet Throne hold court there, and they keep people the way a farm keeps cattle.", "kills": 8, "chest": true},
@@ -6982,8 +6982,8 @@ const STAFF_DATA = {
     {"id": "d-halldir-4", "place": "Halldir's Cairn", "tier": 4, "role": "Alchemist", "name": "Halldir himself", "story": "The voice at the cairn was not only hers. Halldir is still in there, and with her gone once he has begun to call for himself.", "after": "d-halldir-3"},
     {"id": "d-knifepoint-3", "place": "Knifepoint Ridge", "tier": 3, "role": "Smith", "name": "Ebony for Boethiah", "story": "Followers of Boethiah have taken the mine at Knifepoint Ridge and make its ebony into blades for each other's backs.", "kills": 6},
     {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
-    {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
-    {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
+    {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Carpenter", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
+    {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Carpenter", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
     {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."}
   ]
 },
@@ -9021,7 +9021,7 @@ const STAFF_DATA = {
     "limits.turnStep is the degrees one press of Turn turns a piece.",
     "limits.smithReach is how near a Smith must stand while a crafting station is made, in units. A maker who is a Smith counts.",
     "limits.types says which kinds of base may be placed. A row whose type is off is not in the game at all.",
-    "categories: bench is where its pieces are made (woodworking, loom or forge), maker the half of a profession whose work they are, rank the rank they ask, kind what the panel calls them, inputs what one takes, by size where a category has sizes. smith: true asks for a Smith near.",
+    "categories: bench is where its pieces are made (woodworking, loom or forge), maker the half of a profession whose work they are, rank the rank they ask (a piece's own rank, where it has one, is over it: the Joiner's furniture climbs by size and finish, Patrick, 20 Dec 2026, #9572), kind what the panel calls them, inputs what one takes, by size where a category has sizes. smith: true asks for a Smith near.",
     "pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/content_records/furniture.py writes them). A new row's ids are its editor ids' own: python3 scripts/mods/content_ids.py <editor id> prints one.",
     "base is the record the piece stands as, and a look is offered once. A game chest holds loot and fills up again, so a container has own: true: it stands as a record of ours, an empty copy of like that never refills.",
     "size picks the inputs in a category that has sizes. inputs, maker and kind on a row win over its category's. mid is half the height, where a hand on the piece is aimed.",
@@ -9042,12 +9042,12 @@ const STAFF_DATA = {
     "smithReach": 600
   },
   "categories": {
-    "Seating": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Functional", "inputs": [["6f993:Skyrim.esm", 4], ["800e4:Skyrim.esm", 2]]},
-    "Tables and desks": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 6], ["5ace4:Skyrim.esm", 2]]},
-    "Shelves and cupboards": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 8], ["5ace4:Skyrim.esm", 2]]},
-    "Beds": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Functional", "inputs": [["6f993:Skyrim.esm", 10], ["db5d2:Skyrim.esm", 4], ["800e4:Skyrim.esm", 6]]},
-    "Chests and containers": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Storage", "inputs": [["6f993:Skyrim.esm", 8], ["5ace4:Skyrim.esm", 3], ["800e4:Skyrim.esm", 2]]},
-    "Small odds and ends": {"bench": "woodworking", "maker": "Woodwright", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 2], ["5ace4:Skyrim.esm", 1]]},
+    "Seating": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Functional", "inputs": [["6f993:Skyrim.esm", 4], ["800e4:Skyrim.esm", 2]]},
+    "Tables and desks": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 6], ["5ace4:Skyrim.esm", 2]]},
+    "Shelves and cupboards": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 8], ["5ace4:Skyrim.esm", 2]]},
+    "Beds": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Functional", "inputs": [["6f993:Skyrim.esm", 10], ["db5d2:Skyrim.esm", 4], ["800e4:Skyrim.esm", 6]]},
+    "Chests and containers": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Storage", "inputs": [["6f993:Skyrim.esm", 8], ["5ace4:Skyrim.esm", 3], ["800e4:Skyrim.esm", 2]]},
+    "Small odds and ends": {"bench": "woodworking", "maker": "Joiner", "rank": "novice", "kind": "Decoration", "inputs": [["6f993:Skyrim.esm", 2], ["5ace4:Skyrim.esm", 1]]},
     "Rugs": {"bench": "loom", "maker": "Liverywright", "rank": "novice", "kind": "Decoration", "inputs": [["db5d2:Skyrim.esm", 4], ["800e4:Skyrim.esm", 2]]},
     "Curtains and banners": {"bench": "loom", "maker": "Liverywright", "rank": "novice", "kind": "Decoration", "inputs": [["db5d2:Skyrim.esm", 4], ["800e4:Skyrim.esm", 2]]},
     "Bedrolls": {"bench": "loom", "maker": "Liverywright", "rank": "novice", "kind": "Functional", "inputs": [["db5d2:Skyrim.esm", 4], ["800e4:Skyrim.esm", 2]]},
@@ -9062,52 +9062,52 @@ const STAFF_DATA = {
     {"key": "stool", "item": "16000", "recipe": "16080", "edid": "ThornswoodFurnitureStool", "name": "Bar Stool", "base": "74ec6:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 57},
     {"key": "chair", "item": "16001", "recipe": "16081", "edid": "ThornswoodFurnitureChair", "name": "Wooden Chair", "base": "2ec1c:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "bench", "item": "16002", "recipe": "16082", "edid": "ThornswoodFurnitureBench", "name": "Wooden Bench", "base": "2e6cf:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "finechair", "item": "16003", "recipe": "16083", "edid": "ThornswoodFurnitureFineChair", "name": "Fine Chair", "base": "6b691:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "finebench", "item": "16004", "recipe": "16084", "edid": "ThornswoodFurnitureFineBench", "name": "Fine Bench", "base": "6b57b:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 48},
+    {"key": "finechair", "item": "16003", "recipe": "16083", "edid": "ThornswoodFurnitureFineChair", "name": "Fine Chair", "base": "6b691:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 49},
+    {"key": "finebench", "item": "16004", "recipe": "16084", "edid": "ThornswoodFurnitureFineBench", "name": "Fine Bench", "base": "6b57b:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 48},
     {"key": "lowbackedchair", "item": "6b234a", "recipe": "c2b33e", "edid": "ThornswoodFurnitureLowBackedChair", "name": "Low-Backed Chair", "base": "b9c04:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "finearmchair", "item": "c60193", "recipe": "c8afbb", "edid": "ThornswoodFurnitureFineArmchair", "name": "Fine Armchair", "base": "c8db9:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "upholsteredfinebench", "item": "b33c95", "recipe": "6732be", "edid": "ThornswoodFurnitureUpholsteredFineBench", "name": "Upholstered Fine Bench", "base": "c2a00:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 54},
-    {"key": "shortupholsteredbench", "item": "b5c500", "recipe": "c7e1ca", "edid": "ThornswoodFurnitureShortUpholsteredBench", "name": "Short Upholstered Bench", "base": "c2a03:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 54},
-    {"key": "plainfinebench", "item": "c5c92d", "recipe": "b2ab8c", "edid": "ThornswoodFurniturePlainFineBench", "name": "Plain Fine Bench", "base": "c2a02:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "finediningbench", "item": "8db621", "recipe": "80d8f6", "edid": "ThornswoodFurnitureFineDiningBench", "name": "Fine Dining Bench", "base": "c84a4:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 48},
-    {"key": "upperchair", "item": "a4bd4a", "recipe": "cc1e6c", "edid": "ThornswoodFurnitureUpperChair", "name": "Upper Chair", "base": "21375:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "upperbench", "item": "a1f54b", "recipe": "a160f4", "edid": "ThornswoodFurnitureUpperBench", "name": "Upper Bench", "base": "21374:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "shortupperbench", "item": "c9b75b", "recipe": "be09a1", "edid": "ThornswoodFurnitureShortUpperBench", "name": "Short Upper Bench", "base": "77078:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "upperfootstoolbench", "item": "a612f6", "recipe": "98f99a", "edid": "ThornswoodFurnitureUpperFootstoolBench", "name": "Upper Footstool Bench", "base": "1018e1:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8, "mid": 25},
+    {"key": "finearmchair", "item": "c60193", "recipe": "c8afbb", "edid": "ThornswoodFurnitureFineArmchair", "name": "Fine Armchair", "base": "c8db9:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 49},
+    {"key": "upholsteredfinebench", "item": "b33c95", "recipe": "6732be", "edid": "ThornswoodFurnitureUpholsteredFineBench", "name": "Upholstered Fine Bench", "base": "c2a00:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 54},
+    {"key": "shortupholsteredbench", "item": "b5c500", "recipe": "c7e1ca", "edid": "ThornswoodFurnitureShortUpholsteredBench", "name": "Short Upholstered Bench", "base": "c2a03:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 54},
+    {"key": "plainfinebench", "item": "c5c92d", "recipe": "b2ab8c", "edid": "ThornswoodFurniturePlainFineBench", "name": "Plain Fine Bench", "base": "c2a02:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 49},
+    {"key": "finediningbench", "item": "8db621", "recipe": "80d8f6", "edid": "ThornswoodFurnitureFineDiningBench", "name": "Fine Dining Bench", "base": "c84a4:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 48},
+    {"key": "upperchair", "item": "a4bd4a", "recipe": "cc1e6c", "edid": "ThornswoodFurnitureUpperChair", "name": "Upper Chair", "base": "21375:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 49},
+    {"key": "upperbench", "item": "a1f54b", "recipe": "a160f4", "edid": "ThornswoodFurnitureUpperBench", "name": "Upper Bench", "base": "21374:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 49},
+    {"key": "shortupperbench", "item": "c9b75b", "recipe": "be09a1", "edid": "ThornswoodFurnitureShortUpperBench", "name": "Short Upper Bench", "base": "77078:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 49},
+    {"key": "upperfootstoolbench", "item": "a612f6", "recipe": "98f99a", "edid": "ThornswoodFurnitureUpperFootstoolBench", "name": "Upper Footstool Bench", "base": "1018e1:Skyrim.esm", "type": "STAT", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 25},
     {"key": "orcishchair", "item": "a6adae", "recipe": "8fc7d9", "edid": "ThornswoodFurnitureOrcishChair", "name": "Orcish Chair", "base": "42b7f:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "farmhousebench", "item": "6ba8ab", "recipe": "bc54e3", "edid": "ThornswoodFurnitureFarmhouseBench", "name": "Farmhouse Bench", "base": "a4ad6:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "highmoonchair", "item": "94729b", "recipe": "b5627e", "edid": "ThornswoodFurnitureHighmoonChair", "name": "Highmoon Chair", "base": "102733:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "highmoonbench", "item": "c44605", "recipe": "948cce", "edid": "ThornswoodFurnitureHighmoonBench", "name": "Highmoon Bench", "base": "2fcbb:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
+    {"key": "highmoonchair", "item": "94729b", "recipe": "b5627e", "edid": "ThornswoodFurnitureHighmoonChair", "name": "Highmoon Chair", "base": "102733:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 49},
+    {"key": "highmoonbench", "item": "c44605", "recipe": "948cce", "edid": "ThornswoodFurnitureHighmoonBench", "name": "Highmoon Bench", "base": "2fcbb:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 49},
     {"key": "plankchair", "item": "c6d05c", "recipe": "a58ada", "edid": "ThornswoodFurniturePlankChair", "name": "Plank Chair", "base": "36340:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "darkelfchair", "item": "b6ba33", "recipe": "d6f43e", "edid": "ThornswoodFurnitureDarkElfChair", "name": "Dark Elf Chair", "base": "2174b:Dragonborn.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "darkelfbench", "item": "822109", "recipe": "a312d1", "edid": "ThornswoodFurnitureDarkElfBench", "name": "Dark Elf Bench", "base": "2174a:Dragonborn.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8},
     {"key": "dwarvenchair", "item": "6ee7bb", "recipe": "74a975", "edid": "ThornswoodFurnitureDwarvenChair", "name": "Dwarven Chair", "base": "63df0:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "dwarvenarmchair", "item": "6c7cea", "recipe": "99eede", "edid": "ThornswoodFurnitureDwarvenArmchair", "name": "Dwarven Armchair", "base": "66024:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "dwarvenbench", "item": "c7ee4d", "recipe": "cf015a", "edid": "ThornswoodFurnitureDwarvenBench", "name": "Dwarven Bench", "base": "66015:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
-    {"key": "highdwarvenbench", "item": "6f982b", "recipe": "9643ef", "edid": "ThornswoodFurnitureHighDwarvenBench", "name": "High Dwarven Bench", "base": "1ee50:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 44},
-    {"key": "shorthighdwarvenbench", "item": "9cdc5c", "recipe": "bfca11", "edid": "ThornswoodFurnitureShortHighDwarvenBench", "name": "Short High Dwarven Bench", "base": "1edf6:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 44},
-    {"key": "highdwarvenchair", "item": "63a7c4", "recipe": "c8e429", "edid": "ThornswoodFurnitureHighDwarvenChair", "name": "High Dwarven Chair", "base": "1edf7:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 44},
-    {"key": "highdwarvenarmchair", "item": "9a52af", "recipe": "b275bb", "edid": "ThornswoodFurnitureHighDwarvenArmchair", "name": "High Dwarven Armchair", "base": "1ee09:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 44},
+    {"key": "highdwarvenbench", "item": "6f982b", "recipe": "9643ef", "edid": "ThornswoodFurnitureHighDwarvenBench", "name": "High Dwarven Bench", "base": "1ee50:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 44},
+    {"key": "shorthighdwarvenbench", "item": "9cdc5c", "recipe": "bfca11", "edid": "ThornswoodFurnitureShortHighDwarvenBench", "name": "Short High Dwarven Bench", "base": "1edf6:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 44},
+    {"key": "highdwarvenchair", "item": "63a7c4", "recipe": "c8e429", "edid": "ThornswoodFurnitureHighDwarvenChair", "name": "High Dwarven Chair", "base": "1edf7:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 44},
+    {"key": "highdwarvenarmchair", "item": "9a52af", "recipe": "b275bb", "edid": "ThornswoodFurnitureHighDwarvenArmchair", "name": "High Dwarven Armchair", "base": "1ee09:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "advanced", "value": 26, "weight": 8, "mid": 44},
     {"key": "nordicstonebench", "item": "61713a", "recipe": "c4ec26", "edid": "ThornswoodFurnitureNordicStoneBench", "name": "Nordic Stone Bench", "base": "289d8:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 49},
     {"key": "carvedstonebench", "item": "9c2340", "recipe": "6e4ca4", "edid": "ThornswoodFurnitureCarvedStoneBench", "name": "Carved Stone Bench", "base": "10c7c:Dawnguard.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8},
     {"key": "nordicstonechair", "item": "d19a46", "recipe": "bc8b95", "edid": "ThornswoodFurnitureNordicStoneChair", "name": "Nordic Stone Chair", "base": "267d5:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8, "mid": 70},
-    {"key": "markarththrone", "item": "b6d13f", "recipe": "8a62bb", "edid": "ThornswoodFurnitureMarkarthThrone", "name": "Markarth Throne", "base": "1075fe:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 76},
-    {"key": "dawnstarthrone", "item": "857978", "recipe": "abfe71", "edid": "ThornswoodFurnitureDawnstarThrone", "name": "Dawnstar Throne", "base": "107354:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 58},
-    {"key": "falkreaththrone", "item": "850577", "recipe": "8188b8", "edid": "ThornswoodFurnitureFalkreathThrone", "name": "Falkreath Throne", "base": "107352:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 58},
-    {"key": "riftenthrone", "item": "ce1208", "recipe": "c8fc5f", "edid": "ThornswoodFurnitureRiftenThrone", "name": "Riften Throne", "base": "107355:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 58},
-    {"key": "winterholdthrone", "item": "814764", "recipe": "788026", "edid": "ThornswoodFurnitureWinterholdThrone", "name": "Winterhold Throne", "base": "107353:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 58},
-    {"key": "windhelmthrone", "item": "c0780a", "recipe": "d454fd", "edid": "ThornswoodFurnitureWindhelmThrone", "name": "Windhelm Throne", "base": "10f636:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 128},
-    {"key": "hallofvalorthrone", "item": "a1dec6", "recipe": "d285e6", "edid": "ThornswoodFurnitureHallOfValorThrone", "name": "Hall of Valor Throne", "base": "5e511:Skyrim.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 60},
-    {"key": "vampirethrone", "item": "aa6257", "recipe": "9cdaea", "edid": "ThornswoodFurnitureVampireThrone", "name": "Vampire Throne", "base": "19a7d:Dawnguard.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 71},
-    {"key": "darkelfthrone", "item": "741ff9", "recipe": "65fbfd", "edid": "ThornswoodFurnitureDarkElfThrone", "name": "Dark Elf Throne", "base": "2b086:Dragonborn.esm", "type": "FURN", "category": "Seating", "value": 26, "weight": 8, "mid": 71},
-    {"key": "rieklingthrone", "item": "839cbc", "recipe": "890cbe", "edid": "ThornswoodFurnitureRieklingThrone", "name": "Riekling Throne", "base": "2b243:Dragonborn.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8, "mid": 88},
+    {"key": "markarththrone", "item": "b6d13f", "recipe": "8a62bb", "edid": "ThornswoodFurnitureMarkarthThrone", "name": "Markarth Throne", "base": "1075fe:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 76},
+    {"key": "dawnstarthrone", "item": "857978", "recipe": "abfe71", "edid": "ThornswoodFurnitureDawnstarThrone", "name": "Dawnstar Throne", "base": "107354:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 58},
+    {"key": "falkreaththrone", "item": "850577", "recipe": "8188b8", "edid": "ThornswoodFurnitureFalkreathThrone", "name": "Falkreath Throne", "base": "107352:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 58},
+    {"key": "riftenthrone", "item": "ce1208", "recipe": "c8fc5f", "edid": "ThornswoodFurnitureRiftenThrone", "name": "Riften Throne", "base": "107355:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 58},
+    {"key": "winterholdthrone", "item": "814764", "recipe": "788026", "edid": "ThornswoodFurnitureWinterholdThrone", "name": "Winterhold Throne", "base": "107353:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 58},
+    {"key": "windhelmthrone", "item": "c0780a", "recipe": "d454fd", "edid": "ThornswoodFurnitureWindhelmThrone", "name": "Windhelm Throne", "base": "10f636:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 128},
+    {"key": "hallofvalorthrone", "item": "a1dec6", "recipe": "d285e6", "edid": "ThornswoodFurnitureHallOfValorThrone", "name": "Hall of Valor Throne", "base": "5e511:Skyrim.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 60},
+    {"key": "vampirethrone", "item": "aa6257", "recipe": "9cdaea", "edid": "ThornswoodFurnitureVampireThrone", "name": "Vampire Throne", "base": "19a7d:Dawnguard.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 71},
+    {"key": "darkelfthrone", "item": "741ff9", "recipe": "65fbfd", "edid": "ThornswoodFurnitureDarkElfThrone", "name": "Dark Elf Throne", "base": "2b086:Dragonborn.esm", "type": "FURN", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 71},
+    {"key": "rieklingthrone", "item": "839cbc", "recipe": "890cbe", "edid": "ThornswoodFurnitureRieklingThrone", "name": "Riekling Throne", "base": "2b243:Dragonborn.esm", "type": "STAT", "category": "Seating", "rank": "expert", "value": 26, "weight": 8, "mid": 88},
     {"key": "brokennordicbench1", "item": "6e1314", "recipe": "b0e7cc", "edid": "ThornswoodFurnitureBrokenNordicBench1", "name": "Broken Nordic Bench 1", "base": "3f7ec:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8},
     {"key": "brokennordicbench2", "item": "6aaed1", "recipe": "b263ba", "edid": "ThornswoodFurnitureBrokenNordicBench2", "name": "Broken Nordic Bench 2", "base": "3f7ee:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8},
     {"key": "brokennordicbench3", "item": "61aed5", "recipe": "a5756b", "edid": "ThornswoodFurnitureBrokenNordicBench3", "name": "Broken Nordic Bench 3", "base": "3f7f0:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8},
     {"key": "brokennordicbench4", "item": "65cafc", "recipe": "6fd0cb", "edid": "ThornswoodFurnitureBrokenNordicBench4", "name": "Broken Nordic Bench 4", "base": "3f7f2:Skyrim.esm", "type": "STAT", "category": "Seating", "value": 26, "weight": 8},
     {"key": "roundtable", "item": "16040", "recipe": "160c0", "edid": "ThornswoodFurnitureRoundTable", "name": "Round Table", "base": "2ec1f:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 31},
     {"key": "squaretable", "item": "16041", "recipe": "160c1", "edid": "ThornswoodFurnitureSquareTable", "name": "Square Table", "base": "2f239:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "fineroundtable", "item": "16043", "recipe": "160c3", "edid": "ThornswoodFurnitureFineRoundTable", "name": "Fine Round Table", "base": "c29de:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
+    {"key": "fineroundtable", "item": "16043", "recipe": "160c3", "edid": "ThornswoodFurnitureFineRoundTable", "name": "Fine Round Table", "base": "c29de:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
     {"key": "commontable", "item": "671db1", "recipe": "ce8f2f", "edid": "ThornswoodFurnitureCommonTable", "name": "Common Table", "base": "24cb9:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
     {"key": "smallcommontable", "item": "a5edc0", "recipe": "aa2500", "edid": "ThornswoodFurnitureSmallCommonTable", "name": "Small Common Table", "base": "e2604:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
     {"key": "lowcommontable", "item": "b13959", "recipe": "a911c3", "edid": "ThornswoodFurnitureLowCommonTable", "name": "Low Common Table", "base": "e25db:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20},
@@ -9129,38 +9129,38 @@ const STAFF_DATA = {
     {"key": "farmhousetablewithtwobenches", "item": "c467dc", "recipe": "93cc6b", "edid": "ThornswoodFurnitureFarmhouseTableWithTwoBenches", "name": "Farmhouse Table with Two Benches", "base": "a4aba:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
     {"key": "snowyfarmhousetable", "item": "9648b8", "recipe": "74379d", "edid": "ThornswoodFurnitureSnowyFarmhouseTable", "name": "Snowy Farmhouse Table", "base": "9b769:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
     {"key": "commonendtable", "item": "72b7ba", "recipe": "d78789", "edid": "ThornswoodFurnitureCommonEndTable", "name": "Common End Table", "base": "b8cf83:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "own": true, "like": "24ca6:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 31},
-    {"key": "finewritingtable", "item": "943136", "recipe": "96a9c0", "edid": "ThornswoodFurnitureFineWritingTable", "name": "Fine Writing Table", "base": "d70ec:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "longfinewritingtable", "item": "c64cba", "recipe": "62a7fa", "edid": "ThornswoodFurnitureLongFineWritingTable", "name": "Long Fine Writing Table", "base": "d70ed:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "longfinetable", "item": "8b4a5d", "recipe": "a7f130", "edid": "ThornswoodFurnitureLongFineTable", "name": "Long Fine Table", "base": "8c4b1:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "greathalltable", "item": "c09b56", "recipe": "8d8ed5", "edid": "ThornswoodFurnitureGreatHallTable", "name": "Great Hall Table", "base": "c1113:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "feasttable", "item": "7ebcd5", "recipe": "b378d7", "edid": "ThornswoodFurnitureFeastTable", "name": "Feast Table", "base": "c1114:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "finetable", "item": "99830f", "recipe": "6092a0", "edid": "ThornswoodFurnitureFineTable", "name": "Fine Table", "base": "c29df:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "broadfinetable", "item": "c69907", "recipe": "6d53ca", "edid": "ThornswoodFurnitureBroadFineTable", "name": "Broad Fine Table", "base": "6b28d:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "squarefinetable", "item": "a7e5dc", "recipe": "8c8512", "edid": "ThornswoodFurnitureSquareFineTable", "name": "Square Fine Table", "base": "d4a2c:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "narrowfinetable", "item": "8e129b", "recipe": "bf79a2", "edid": "ThornswoodFurnitureNarrowFineTable", "name": "Narrow Fine Table", "base": "c4d58:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "lowfinetable", "item": "c5122b", "recipe": "731d48", "edid": "ThornswoodFurnitureLowFineTable", "name": "Low Fine Table", "base": "c29e0:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20},
-    {"key": "smalllowfinetable", "item": "6df434", "recipe": "a83217", "edid": "ThornswoodFurnitureSmallLowFineTable", "name": "Small Low Fine Table", "base": "c57aa:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20},
+    {"key": "finewritingtable", "item": "943136", "recipe": "96a9c0", "edid": "ThornswoodFurnitureFineWritingTable", "name": "Fine Writing Table", "base": "d70ec:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "longfinewritingtable", "item": "c64cba", "recipe": "62a7fa", "edid": "ThornswoodFurnitureLongFineWritingTable", "name": "Long Fine Writing Table", "base": "d70ed:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 32},
+    {"key": "longfinetable", "item": "8b4a5d", "recipe": "a7f130", "edid": "ThornswoodFurnitureLongFineTable", "name": "Long Fine Table", "base": "8c4b1:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 32},
+    {"key": "greathalltable", "item": "c09b56", "recipe": "8d8ed5", "edid": "ThornswoodFurnitureGreatHallTable", "name": "Great Hall Table", "base": "c1113:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 32},
+    {"key": "feasttable", "item": "7ebcd5", "recipe": "b378d7", "edid": "ThornswoodFurnitureFeastTable", "name": "Feast Table", "base": "c1114:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 32},
+    {"key": "finetable", "item": "99830f", "recipe": "6092a0", "edid": "ThornswoodFurnitureFineTable", "name": "Fine Table", "base": "c29df:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "broadfinetable", "item": "c69907", "recipe": "6d53ca", "edid": "ThornswoodFurnitureBroadFineTable", "name": "Broad Fine Table", "base": "6b28d:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 32},
+    {"key": "squarefinetable", "item": "a7e5dc", "recipe": "8c8512", "edid": "ThornswoodFurnitureSquareFineTable", "name": "Square Fine Table", "base": "d4a2c:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "narrowfinetable", "item": "8e129b", "recipe": "bf79a2", "edid": "ThornswoodFurnitureNarrowFineTable", "name": "Narrow Fine Table", "base": "c4d58:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "lowfinetable", "item": "c5122b", "recipe": "731d48", "edid": "ThornswoodFurnitureLowFineTable", "name": "Low Fine Table", "base": "c29e0:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20},
+    {"key": "smalllowfinetable", "item": "6df434", "recipe": "a83217", "edid": "ThornswoodFurnitureSmallLowFineTable", "name": "Small Low Fine Table", "base": "c57aa:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20},
     {"key": "horseshoetablewithbenches", "item": "7f7519", "recipe": "92b8c1", "edid": "ThornswoodFurnitureHorseshoeTableWithBenches", "name": "Horseshoe Table with Benches", "base": "dfb39:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "greathalltablewithbenches", "item": "8b2fcf", "recipe": "bcefb3", "edid": "ThornswoodFurnitureGreatHallTableWithBenches", "name": "Great Hall Table with Benches", "base": "c0c2c:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "longfinetablewithabench", "item": "6a0f0b", "recipe": "8d8295", "edid": "ThornswoodFurnitureLongFineTableWithABench", "name": "Long Fine Table with a Bench", "base": "c07f2:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "longfinetablewithtwobenches", "item": "888495", "recipe": "784e4c", "edid": "ThornswoodFurnitureLongFineTableWithTwoBenches", "name": "Long Fine Table with Two Benches", "base": "c07f3:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "finetablewithabench", "item": "6ea32a", "recipe": "9feaed", "edid": "ThornswoodFurnitureFineTableWithABench", "name": "Fine Table with a Bench", "base": "c84d6:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "finetablewithtwobenches", "item": "6a1eaa", "recipe": "a04dd4", "edid": "ThornswoodFurnitureFineTableWithTwoBenches", "name": "Fine Table with Two Benches", "base": "c84d9:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "fineendtable", "item": "ceea36", "recipe": "9cbfd3", "edid": "ThornswoodFurnitureFineEndTable", "name": "Fine End Table", "base": "d5acf:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "roundfineendtable", "item": "b18163", "recipe": "d7f793", "edid": "ThornswoodFurnitureRoundFineEndTable", "name": "Round Fine End Table", "base": "d5ace:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "lowroundfineendtable", "item": "625879", "recipe": "a1367a", "edid": "ThornswoodFurnitureLowRoundFineEndTable", "name": "Low Round Fine End Table", "base": "d5ad0:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 21},
-    {"key": "lowfineendtable", "item": "a83aa0", "recipe": "bdb145", "edid": "ThornswoodFurnitureLowFineEndTable", "name": "Low Fine End Table", "base": "d5ad1:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 21},
-    {"key": "finenightstand", "item": "7af0e7", "recipe": "80de8c", "edid": "ThornswoodFurnitureFineNightstand", "name": "Fine Nightstand", "base": "8b0fb2:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "own": true, "like": "c2a06:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 32},
-    {"key": "finesideboard", "item": "ac2bd9", "recipe": "7f2b9f", "edid": "ThornswoodFurnitureFineSideboard", "name": "Fine Sideboard", "base": "c29dd:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "uppertable", "item": "81f2d0", "recipe": "d5541d", "edid": "ThornswoodFurnitureUpperTable", "name": "Upper Table", "base": "7724b:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 30},
-    {"key": "castlehalltable", "item": "839596", "recipe": "91a940", "edid": "ThornswoodFurnitureCastleHallTable", "name": "Castle Hall Table", "base": "77ffc:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 30},
-    {"key": "uppertablewithabench", "item": "d23516", "recipe": "a479d4", "edid": "ThornswoodFurnitureUpperTableWithABench", "name": "Upper Table with a Bench", "base": "c07f4:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "uppertablewithtwobenches", "item": "c34633", "recipe": "7e9f64", "edid": "ThornswoodFurnitureUpperTableWithTwoBenches", "name": "Upper Table with Two Benches", "base": "c07f5:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
-    {"key": "rounduppertable", "item": "c2e7c2", "recipe": "7c1844", "edid": "ThornswoodFurnitureRoundUpperTable", "name": "Round Upper Table", "base": "2136b:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 31},
-    {"key": "squareuppertable", "item": "7fcf9d", "recipe": "811f06", "edid": "ThornswoodFurnitureSquareUpperTable", "name": "Square Upper Table", "base": "2136c:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
-    {"key": "upperendtable", "item": "6e3777", "recipe": "81c0de", "edid": "ThornswoodFurnitureUpperEndTable", "name": "Upper End Table", "base": "d6ce5e:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "own": true, "like": "21366:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 38},
-    {"key": "uppercornertable", "item": "a5695f", "recipe": "915495", "edid": "ThornswoodFurnitureUpperCornerTable", "name": "Upper Corner Table", "base": "d992d9:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "own": true, "like": "7df28:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 30},
-    {"key": "uppernightstand", "item": "6b7943", "recipe": "69e588", "edid": "ThornswoodFurnitureUpperNightstand", "name": "Upper Nightstand", "base": "2136d:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20},
+    {"key": "greathalltablewithbenches", "item": "8b2fcf", "recipe": "bcefb3", "edid": "ThornswoodFurnitureGreatHallTableWithBenches", "name": "Great Hall Table with Benches", "base": "c0c2c:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "longfinetablewithabench", "item": "6a0f0b", "recipe": "8d8295", "edid": "ThornswoodFurnitureLongFineTableWithABench", "name": "Long Fine Table with a Bench", "base": "c07f2:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "longfinetablewithtwobenches", "item": "888495", "recipe": "784e4c", "edid": "ThornswoodFurnitureLongFineTableWithTwoBenches", "name": "Long Fine Table with Two Benches", "base": "c07f3:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "finetablewithabench", "item": "6ea32a", "recipe": "9feaed", "edid": "ThornswoodFurnitureFineTableWithABench", "name": "Fine Table with a Bench", "base": "c84d6:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "finetablewithtwobenches", "item": "6a1eaa", "recipe": "a04dd4", "edid": "ThornswoodFurnitureFineTableWithTwoBenches", "name": "Fine Table with Two Benches", "base": "c84d9:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "fineendtable", "item": "ceea36", "recipe": "9cbfd3", "edid": "ThornswoodFurnitureFineEndTable", "name": "Fine End Table", "base": "d5acf:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "roundfineendtable", "item": "b18163", "recipe": "d7f793", "edid": "ThornswoodFurnitureRoundFineEndTable", "name": "Round Fine End Table", "base": "d5ace:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "lowroundfineendtable", "item": "625879", "recipe": "a1367a", "edid": "ThornswoodFurnitureLowRoundFineEndTable", "name": "Low Round Fine End Table", "base": "d5ad0:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 21},
+    {"key": "lowfineendtable", "item": "a83aa0", "recipe": "bdb145", "edid": "ThornswoodFurnitureLowFineEndTable", "name": "Low Fine End Table", "base": "d5ad1:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 21},
+    {"key": "finenightstand", "item": "7af0e7", "recipe": "80de8c", "edid": "ThornswoodFurnitureFineNightstand", "name": "Fine Nightstand", "base": "8b0fb2:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "rank": "advanced", "own": true, "like": "c2a06:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 32},
+    {"key": "finesideboard", "item": "ac2bd9", "recipe": "7f2b9f", "edid": "ThornswoodFurnitureFineSideboard", "name": "Fine Sideboard", "base": "c29dd:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "uppertable", "item": "81f2d0", "recipe": "d5541d", "edid": "ThornswoodFurnitureUpperTable", "name": "Upper Table", "base": "7724b:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 30},
+    {"key": "castlehalltable", "item": "839596", "recipe": "91a940", "edid": "ThornswoodFurnitureCastleHallTable", "name": "Castle Hall Table", "base": "77ffc:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 30},
+    {"key": "uppertablewithabench", "item": "d23516", "recipe": "a479d4", "edid": "ThornswoodFurnitureUpperTableWithABench", "name": "Upper Table with a Bench", "base": "c07f4:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "uppertablewithtwobenches", "item": "c34633", "recipe": "7e9f64", "edid": "ThornswoodFurnitureUpperTableWithTwoBenches", "name": "Upper Table with Two Benches", "base": "c07f5:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "rank": "expert", "value": 44, "weight": 20, "mid": 49},
+    {"key": "rounduppertable", "item": "c2e7c2", "recipe": "7c1844", "edid": "ThornswoodFurnitureRoundUpperTable", "name": "Round Upper Table", "base": "2136b:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 31},
+    {"key": "squareuppertable", "item": "7fcf9d", "recipe": "811f06", "edid": "ThornswoodFurnitureSquareUpperTable", "name": "Square Upper Table", "base": "2136c:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20, "mid": 32},
+    {"key": "upperendtable", "item": "6e3777", "recipe": "81c0de", "edid": "ThornswoodFurnitureUpperEndTable", "name": "Upper End Table", "base": "d6ce5e:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "rank": "advanced", "own": true, "like": "21366:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 38},
+    {"key": "uppercornertable", "item": "a5695f", "recipe": "915495", "edid": "ThornswoodFurnitureUpperCornerTable", "name": "Upper Corner Table", "base": "d992d9:Thornswood-Content.esp", "type": "CONT", "category": "Tables and desks", "rank": "advanced", "own": true, "like": "7df28:Skyrim.esm", "kind": "Storage", "value": 44, "weight": 20, "mid": 30},
+    {"key": "uppernightstand", "item": "6b7943", "recipe": "69e588", "edid": "ThornswoodFurnitureUpperNightstand", "name": "Upper Nightstand", "base": "2136d:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "rank": "advanced", "value": 44, "weight": 20},
     {"key": "orcishtable", "item": "91b29e", "recipe": "bf5e9f", "edid": "ThornswoodFurnitureOrcishTable", "name": "Orcish Table", "base": "42d30:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
     {"key": "roundorcishtable", "item": "67d000", "recipe": "a3a0cf", "edid": "ThornswoodFurnitureRoundOrcishTable", "name": "Round Orcish Table", "base": "42d3d:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 31},
     {"key": "squareorcishtable", "item": "d5627a", "recipe": "657545", "edid": "ThornswoodFurnitureSquareOrcishTable", "name": "Square Orcish Table", "base": "42d32:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 32},
@@ -9181,87 +9181,87 @@ const STAFF_DATA = {
     {"key": "dwarventablewithtwobenches", "item": "b19b5e", "recipe": "9ab730", "edid": "ThornswoodFurnitureDwarvenTableWithTwoBenches", "name": "Dwarven Table with Two Benches", "base": "f5b9c:Skyrim.esm", "type": "FURN", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 49},
     {"key": "brokennordictable1", "item": "88e04a", "recipe": "97d8df", "edid": "ThornswoodFurnitureBrokenNordicTable1", "name": "Broken Nordic Table 1", "base": "3f7e0:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20, "mid": 28},
     {"key": "brokennordictable2", "item": "7115ab", "recipe": "cd9f31", "edid": "ThornswoodFurnitureBrokenNordicTable2", "name": "Broken Nordic Table 2", "base": "3f7e2:Skyrim.esm", "type": "STAT", "category": "Tables and desks", "value": 44, "weight": 20},
-    {"key": "shelf", "item": "16042", "recipe": "160c2", "edid": "ThornswoodFurnitureShelf", "name": "Shelf", "base": "2e6cd:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 76},
-    {"key": "commonhalfshelf", "item": "cc8802", "recipe": "752b45", "edid": "ThornswoodFurnitureCommonHalfShelf", "name": "Common Half Shelf", "base": "ce784:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 56},
-    {"key": "lowcommoncupboard", "item": "abb5d1", "recipe": "9a0e95", "edid": "ThornswoodFurnitureLowCommonCupboard", "name": "Low Common Cupboard", "base": "ce786:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 32},
-    {"key": "openlowcommonshelf", "item": "61c60b", "recipe": "9a9803", "edid": "ThornswoodFurnitureOpenLowCommonShelf", "name": "Open Low Common Shelf", "base": "df47b:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 32},
-    {"key": "narrowlowcommonshelf", "item": "98ad15", "recipe": "a4ed0a", "edid": "ThornswoodFurnitureNarrowLowCommonShelf", "name": "Narrow Low Common Shelf", "base": "e2626:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 32},
-    {"key": "commoncupboard", "item": "602264", "recipe": "b697fe", "edid": "ThornswoodFurnitureCommonCupboard", "name": "Common Cupboard", "base": "b0bc2a:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "24ca4:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 76},
-    {"key": "commonwardrobe", "item": "864930", "recipe": "7ce707", "edid": "ThornswoodFurnitureCommonWardrobe", "name": "Common Wardrobe", "base": "93860b:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "24ca7:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 76},
-    {"key": "commondresser", "item": "a1be7a", "recipe": "c17740", "edid": "ThornswoodFurnitureCommonDresser", "name": "Common Dresser", "base": "9a3085:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "24ca5:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 31},
-    {"key": "narrowcommonshelf", "item": "6ed5e3", "recipe": "a416b5", "edid": "ThornswoodFurnitureNarrowCommonShelf", "name": "Narrow Common Shelf", "base": "31ac6:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 76},
-    {"key": "slimcommonshelf", "item": "98e27c", "recipe": "62944f", "edid": "ThornswoodFurnitureSlimCommonShelf", "name": "Slim Common Shelf", "base": "31ac7:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 76},
-    {"key": "smallwallshelf", "item": "6f0fa5", "recipe": "a3b070", "edid": "ThornswoodFurnitureSmallWallShelf", "name": "Small Wall Shelf", "base": "31ad6:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "widefineshelf", "item": "d855f2", "recipe": "bc08d6", "edid": "ThornswoodFurnitureWideFineShelf", "name": "Wide Fine Shelf", "base": "6b2af:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 101},
-    {"key": "tallfineshelf", "item": "72bef1", "recipe": "c97b1a", "edid": "ThornswoodFurnitureTallFineShelf", "name": "Tall Fine Shelf", "base": "c29db:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 100},
-    {"key": "fineshelf", "item": "8163da", "recipe": "7ec590", "edid": "ThornswoodFurnitureFineShelf", "name": "Fine Shelf", "base": "c29dc:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 80},
-    {"key": "lowfineshelf", "item": "8211b4", "recipe": "9e57f3", "edid": "ThornswoodFurnitureLowFineShelf", "name": "Low Fine Shelf", "base": "c29f5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 58},
-    {"key": "slimfineshelf", "item": "6203fd", "recipe": "da05ce", "edid": "ThornswoodFurnitureSlimFineShelf", "name": "Slim Fine Shelf", "base": "c8471:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 100},
-    {"key": "finecornershelf", "item": "c88866", "recipe": "cb2555", "edid": "ThornswoodFurnitureFineCornerShelf", "name": "Fine Corner Shelf", "base": "c29da:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 78},
-    {"key": "finewallshelf", "item": "8c65cf", "recipe": "a2f5d2", "edid": "ThornswoodFurnitureFineWallShelf", "name": "Fine Wall Shelf", "base": "c4be5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 114},
-    {"key": "longfinewallshelf", "item": "86d799", "recipe": "6ab6c3", "edid": "ThornswoodFurnitureLongFineWallShelf", "name": "Long Fine Wall Shelf", "base": "c4be3:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 106},
-    {"key": "finedressershelf", "item": "6ac0ec", "recipe": "b8c350", "edid": "ThornswoodFurnitureFineDresserShelf", "name": "Fine Dresser Shelf", "base": "c29d9:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 119},
-    {"key": "finedresser", "item": "ba5e7c", "recipe": "afdabb", "edid": "ThornswoodFurnitureFineDresser", "name": "Fine Dresser", "base": "8c6682:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "c4d4e:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 32},
-    {"key": "finecupboard", "item": "d75590", "recipe": "67deff", "edid": "ThornswoodFurnitureFineCupboard", "name": "Fine Cupboard", "base": "65d87c:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "c4d4f:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 32},
-    {"key": "finewardrobe", "item": "8d556d", "recipe": "6f436c", "edid": "ThornswoodFurnitureFineWardrobe", "name": "Fine Wardrobe", "base": "a409dc:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "6b303:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 94},
-    {"key": "finecoatrack", "item": "af400b", "recipe": "70311b", "edid": "ThornswoodFurnitureFineCoatRack", "name": "Fine Coat Rack", "base": "c6cb5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 78},
-    {"key": "uppershelf", "item": "950804", "recipe": "738a61", "edid": "ThornswoodFurnitureUpperShelf", "name": "Upper Shelf", "base": "2136e:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 84},
-    {"key": "lowuppershelf", "item": "6592dc", "recipe": "a48462", "edid": "ThornswoodFurnitureLowUpperShelf", "name": "Low Upper Shelf", "base": "fb41c:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 38},
-    {"key": "uppercupboard", "item": "641bc1", "recipe": "896632", "edid": "ThornswoodFurnitureUpperCupboard", "name": "Upper Cupboard", "base": "b2b583:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "21364:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 84},
-    {"key": "upperdresser", "item": "7510bf", "recipe": "604038", "edid": "ThornswoodFurnitureUpperDresser", "name": "Upper Dresser", "base": "64b35c:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "21365:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 38},
-    {"key": "upperwardrobe", "item": "b49ec7", "recipe": "928bc2", "edid": "ThornswoodFurnitureUpperWardrobe", "name": "Upper Wardrobe", "base": "6734f6:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "21362:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 84},
-    {"key": "orcishshelf", "item": "962427", "recipe": "c00cae", "edid": "ThornswoodFurnitureOrcishShelf", "name": "Orcish Shelf", "base": "42d44:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 78},
-    {"key": "orcishdresser", "item": "8e8076", "recipe": "76d7ac", "edid": "ThornswoodFurnitureOrcishDresser", "name": "Orcish Dresser", "base": "abc7b9:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "42dbb:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 31},
-    {"key": "collegebookcase", "item": "65bd82", "recipe": "ad517d", "edid": "ThornswoodFurnitureCollegeBookcase", "name": "College Bookcase", "base": "d8a219:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "109d86:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 100},
-    {"key": "whiterunwallshelf", "item": "7239ab", "recipe": "ad4535", "edid": "ThornswoodFurnitureWhiterunWallShelf", "name": "Whiterun Wall Shelf", "base": "33245:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "darkelfshelf", "item": "d30841", "recipe": "c09df1", "edid": "ThornswoodFurnitureDarkElfShelf", "name": "Dark Elf Shelf", "base": "21740:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "darkelfhalfshelf", "item": "b3fd6c", "recipe": "be7871", "edid": "ThornswoodFurnitureDarkElfHalfShelf", "name": "Dark Elf Half Shelf", "base": "21741:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "lowdarkelfshelf", "item": "6f82f7", "recipe": "63769e", "edid": "ThornswoodFurnitureLowDarkElfShelf", "name": "Low Dark Elf Shelf", "base": "21742:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "narrowdarkelfshelf", "item": "635dab", "recipe": "d7a4bb", "edid": "ThornswoodFurnitureNarrowDarkElfShelf", "name": "Narrow Dark Elf Shelf", "base": "21743:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "dwarvendresser", "item": "a5689a", "recipe": "badbf8", "edid": "ThornswoodFurnitureDwarvenDresser", "name": "Dwarven Dresser", "base": "cd87b2:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "own": true, "like": "1eddd:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 37},
-    {"key": "narrowdwarvenshelf", "item": "c05a6e", "recipe": "75fa9b", "edid": "ThornswoodFurnitureNarrowDwarvenShelf", "name": "Narrow Dwarven Shelf", "base": "1edd8:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 48},
-    {"key": "dwarvenshelf", "item": "d2cf05", "recipe": "7e5cab", "edid": "ThornswoodFurnitureDwarvenShelf", "name": "Dwarven Shelf", "base": "1edd9:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 48},
-    {"key": "lowdwarvenshelf", "item": "7cb35d", "recipe": "9a389d", "edid": "ThornswoodFurnitureLowDwarvenShelf", "name": "Low Dwarven Shelf", "base": "1edda:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 34},
-    {"key": "narrowsoliddwarvenshelf", "item": "cc2bf3", "recipe": "9cb75c", "edid": "ThornswoodFurnitureNarrowSolidDwarvenShelf", "name": "Narrow Solid Dwarven Shelf", "base": "1edd5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 48},
-    {"key": "soliddwarvenshelf", "item": "c15c6b", "recipe": "82f774", "edid": "ThornswoodFurnitureSolidDwarvenShelf", "name": "Solid Dwarven Shelf", "base": "1edd6:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 48},
-    {"key": "lowsoliddwarvenshelf", "item": "7e082e", "recipe": "897cd5", "edid": "ThornswoodFurnitureLowSolidDwarvenShelf", "name": "Low Solid Dwarven Shelf", "base": "1edd7:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 34},
-    {"key": "largenordicshelf", "item": "918556", "recipe": "a42a23", "edid": "ThornswoodFurnitureLargeNordicShelf", "name": "Large Nordic Shelf", "base": "37e89:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 96},
-    {"key": "lowlargenordicshelf", "item": "7556ae", "recipe": "938ccc", "edid": "ThornswoodFurnitureLowLargeNordicShelf", "name": "Low Large Nordic Shelf", "base": "37e8b:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 39},
-    {"key": "nordicshelf", "item": "705702", "recipe": "6e40a2", "edid": "ThornswoodFurnitureNordicShelf", "name": "Nordic Shelf", "base": "37e8d:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 122},
-    {"key": "lownordicshelf", "item": "b90fe8", "recipe": "b7be37", "edid": "ThornswoodFurnitureLowNordicShelf", "name": "Low Nordic Shelf", "base": "37e8f:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 64},
-    {"key": "brokennordicshelf1", "item": "985e71", "recipe": "603dae", "edid": "ThornswoodFurnitureBrokenNordicShelf1", "name": "Broken Nordic Shelf 1", "base": "3f7e4:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "brokennordicshelf2", "item": "82ea31", "recipe": "d6e10b", "edid": "ThornswoodFurnitureBrokenNordicShelf2", "name": "Broken Nordic Shelf 2", "base": "3f7e6:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20, "mid": 37},
-    {"key": "brokennordicshelf3", "item": "adb3d9", "recipe": "c38f2e", "edid": "ThornswoodFurnitureBrokenNordicShelf3", "name": "Broken Nordic Shelf 3", "base": "3f7e8:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "brokennordicshelf4", "item": "99fdd5", "recipe": "7c765e", "edid": "ThornswoodFurnitureBrokenNordicShelf4", "name": "Broken Nordic Shelf 4", "base": "3f7ea:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "value": 54, "weight": 20},
-    {"key": "bed", "item": "16006", "recipe": "16086", "edid": "ThornswoodFurnitureBed", "name": "Bed", "base": "30091:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 36},
-    {"key": "doublebed", "item": "16007", "recipe": "16087", "edid": "ThornswoodFurnitureDoubleBed", "name": "Double Bed", "base": "3b6e8:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 36},
-    {"key": "finedoublebed", "item": "16008", "recipe": "16088", "edid": "ThornswoodFurnitureFineDoubleBed", "name": "Fine Double Bed", "base": "6b3d3:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 54},
-    {"key": "canopiedfinedoublebed", "item": "cc75ed", "recipe": "a02cb4", "edid": "ThornswoodFurnitureCanopiedFineDoubleBed", "name": "Canopied Fine Double Bed", "base": "c2a0e:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 85},
-    {"key": "finebed", "item": "a83e9a", "recipe": "72f1f5", "edid": "ThornswoodFurnitureFineBed", "name": "Fine Bed", "base": "6b36b:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 54},
-    {"key": "upperbed", "item": "c76a78", "recipe": "d72535", "edid": "ThornswoodFurnitureUpperBed", "name": "Upper Bed", "base": "21377:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 46},
-    {"key": "upperdoublebed", "item": "775fcf", "recipe": "776653", "edid": "ThornswoodFurnitureUpperDoubleBed", "name": "Upper Double Bed", "base": "21376:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 46},
-    {"key": "orcishbed", "item": "b91617", "recipe": "6ed7c4", "edid": "ThornswoodFurnitureOrcishBed", "name": "Orcish Bed", "base": "42ac8:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 36},
-    {"key": "orcishdoublebed", "item": "cf2f81", "recipe": "9ac8d0", "edid": "ThornswoodFurnitureOrcishDoubleBed", "name": "Orcish Double Bed", "base": "42ac7:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 36},
-    {"key": "darkelfbed", "item": "88bc85", "recipe": "a40a4f", "edid": "ThornswoodFurnitureDarkElfBed", "name": "Dark Elf Bed", "base": "21749:Dragonborn.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 52},
-    {"key": "darkelfdoublebed", "item": "a6821a", "recipe": "8bd73d", "edid": "ThornswoodFurnitureDarkElfDoubleBed", "name": "Dark Elf Double Bed", "base": "32802:Dragonborn.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 52},
-    {"key": "dwarvenbed", "item": "66b57b", "recipe": "74f6e2", "edid": "ThornswoodFurnitureDwarvenBed", "name": "Dwarven Bed", "base": "66014:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 29},
-    {"key": "dwarvendoublebed", "item": "79235e", "recipe": "7c4079", "edid": "ThornswoodFurnitureDwarvenDoubleBed", "name": "Dwarven Double Bed", "base": "66023:Skyrim.esm", "type": "FURN", "category": "Beds", "value": 108, "weight": 30, "mid": 29},
-    {"key": "chest", "item": "16009", "recipe": "16089", "edid": "ThornswoodFurnitureChest", "name": "Chest", "base": "f3923:Skyrim.esm", "type": "CONT", "category": "Chests and containers", "value": 67, "weight": 20},
-    {"key": "largechest", "item": "1600a", "recipe": "1608a", "edid": "ThornswoodFurnitureLargeChest", "name": "Large Chest", "base": "f8476:Skyrim.esm", "type": "CONT", "category": "Chests and containers", "value": 67, "weight": 20},
-    {"key": "finechest", "item": "cf7fde", "recipe": "a1d9fe", "edid": "ThornswoodFurnitureFineChest", "name": "Fine Chest", "base": "d65d42:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "6b30e:Skyrim.esm", "value": 67, "weight": 20},
-    {"key": "upperchest", "item": "a76ffd", "recipe": "6a0082", "edid": "ThornswoodFurnitureUpperChest", "name": "Upper Chest", "base": "a86339:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "8370:HearthFires.esm", "value": 67, "weight": 20, "mid": 24},
-    {"key": "dwarvenchest", "item": "99314c", "recipe": "8729f8", "edid": "ThornswoodFurnitureDwarvenChest", "name": "Dwarven Chest", "base": "a0514a:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "14f0c:Dawnguard.esm", "value": 67, "weight": 20},
-    {"key": "largedwarvenchest", "item": "925d7c", "recipe": "b7d79f", "edid": "ThornswoodFurnitureLargeDwarvenChest", "name": "Large Dwarven Chest", "base": "6ceaa2:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "2aabb:Dragonborn.esm", "value": 67, "weight": 20},
+    {"key": "shelf", "item": "16042", "recipe": "160c2", "edid": "ThornswoodFurnitureShelf", "name": "Shelf", "base": "2e6cd:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 76},
+    {"key": "commonhalfshelf", "item": "cc8802", "recipe": "752b45", "edid": "ThornswoodFurnitureCommonHalfShelf", "name": "Common Half Shelf", "base": "ce784:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 56},
+    {"key": "lowcommoncupboard", "item": "abb5d1", "recipe": "9a0e95", "edid": "ThornswoodFurnitureLowCommonCupboard", "name": "Low Common Cupboard", "base": "ce786:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 32},
+    {"key": "openlowcommonshelf", "item": "61c60b", "recipe": "9a9803", "edid": "ThornswoodFurnitureOpenLowCommonShelf", "name": "Open Low Common Shelf", "base": "df47b:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 32},
+    {"key": "narrowlowcommonshelf", "item": "98ad15", "recipe": "a4ed0a", "edid": "ThornswoodFurnitureNarrowLowCommonShelf", "name": "Narrow Low Common Shelf", "base": "e2626:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 32},
+    {"key": "commoncupboard", "item": "602264", "recipe": "b697fe", "edid": "ThornswoodFurnitureCommonCupboard", "name": "Common Cupboard", "base": "b0bc2a:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "24ca4:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 76},
+    {"key": "commonwardrobe", "item": "864930", "recipe": "7ce707", "edid": "ThornswoodFurnitureCommonWardrobe", "name": "Common Wardrobe", "base": "93860b:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "24ca7:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 76},
+    {"key": "commondresser", "item": "a1be7a", "recipe": "c17740", "edid": "ThornswoodFurnitureCommonDresser", "name": "Common Dresser", "base": "9a3085:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "24ca5:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 31},
+    {"key": "narrowcommonshelf", "item": "6ed5e3", "recipe": "a416b5", "edid": "ThornswoodFurnitureNarrowCommonShelf", "name": "Narrow Common Shelf", "base": "31ac6:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 76},
+    {"key": "slimcommonshelf", "item": "98e27c", "recipe": "62944f", "edid": "ThornswoodFurnitureSlimCommonShelf", "name": "Slim Common Shelf", "base": "31ac7:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 76},
+    {"key": "smallwallshelf", "item": "6f0fa5", "recipe": "a3b070", "edid": "ThornswoodFurnitureSmallWallShelf", "name": "Small Wall Shelf", "base": "31ad6:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "widefineshelf", "item": "d855f2", "recipe": "bc08d6", "edid": "ThornswoodFurnitureWideFineShelf", "name": "Wide Fine Shelf", "base": "6b2af:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 101},
+    {"key": "tallfineshelf", "item": "72bef1", "recipe": "c97b1a", "edid": "ThornswoodFurnitureTallFineShelf", "name": "Tall Fine Shelf", "base": "c29db:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 100},
+    {"key": "fineshelf", "item": "8163da", "recipe": "7ec590", "edid": "ThornswoodFurnitureFineShelf", "name": "Fine Shelf", "base": "c29dc:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 80},
+    {"key": "lowfineshelf", "item": "8211b4", "recipe": "9e57f3", "edid": "ThornswoodFurnitureLowFineShelf", "name": "Low Fine Shelf", "base": "c29f5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 58},
+    {"key": "slimfineshelf", "item": "6203fd", "recipe": "da05ce", "edid": "ThornswoodFurnitureSlimFineShelf", "name": "Slim Fine Shelf", "base": "c8471:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 100},
+    {"key": "finecornershelf", "item": "c88866", "recipe": "cb2555", "edid": "ThornswoodFurnitureFineCornerShelf", "name": "Fine Corner Shelf", "base": "c29da:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 78},
+    {"key": "finewallshelf", "item": "8c65cf", "recipe": "a2f5d2", "edid": "ThornswoodFurnitureFineWallShelf", "name": "Fine Wall Shelf", "base": "c4be5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 114},
+    {"key": "longfinewallshelf", "item": "86d799", "recipe": "6ab6c3", "edid": "ThornswoodFurnitureLongFineWallShelf", "name": "Long Fine Wall Shelf", "base": "c4be3:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 106},
+    {"key": "finedressershelf", "item": "6ac0ec", "recipe": "b8c350", "edid": "ThornswoodFurnitureFineDresserShelf", "name": "Fine Dresser Shelf", "base": "c29d9:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 119},
+    {"key": "finedresser", "item": "ba5e7c", "recipe": "afdabb", "edid": "ThornswoodFurnitureFineDresser", "name": "Fine Dresser", "base": "8c6682:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "c4d4e:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 32},
+    {"key": "finecupboard", "item": "d75590", "recipe": "67deff", "edid": "ThornswoodFurnitureFineCupboard", "name": "Fine Cupboard", "base": "65d87c:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "c4d4f:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 32},
+    {"key": "finewardrobe", "item": "8d556d", "recipe": "6f436c", "edid": "ThornswoodFurnitureFineWardrobe", "name": "Fine Wardrobe", "base": "a409dc:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "6b303:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 94},
+    {"key": "finecoatrack", "item": "af400b", "recipe": "70311b", "edid": "ThornswoodFurnitureFineCoatRack", "name": "Fine Coat Rack", "base": "c6cb5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 78},
+    {"key": "uppershelf", "item": "950804", "recipe": "738a61", "edid": "ThornswoodFurnitureUpperShelf", "name": "Upper Shelf", "base": "2136e:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 84},
+    {"key": "lowuppershelf", "item": "6592dc", "recipe": "a48462", "edid": "ThornswoodFurnitureLowUpperShelf", "name": "Low Upper Shelf", "base": "fb41c:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 38},
+    {"key": "uppercupboard", "item": "641bc1", "recipe": "896632", "edid": "ThornswoodFurnitureUpperCupboard", "name": "Upper Cupboard", "base": "b2b583:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "21364:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 84},
+    {"key": "upperdresser", "item": "7510bf", "recipe": "604038", "edid": "ThornswoodFurnitureUpperDresser", "name": "Upper Dresser", "base": "64b35c:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "21365:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 38},
+    {"key": "upperwardrobe", "item": "b49ec7", "recipe": "928bc2", "edid": "ThornswoodFurnitureUpperWardrobe", "name": "Upper Wardrobe", "base": "6734f6:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "21362:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 84},
+    {"key": "orcishshelf", "item": "962427", "recipe": "c00cae", "edid": "ThornswoodFurnitureOrcishShelf", "name": "Orcish Shelf", "base": "42d44:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 78},
+    {"key": "orcishdresser", "item": "8e8076", "recipe": "76d7ac", "edid": "ThornswoodFurnitureOrcishDresser", "name": "Orcish Dresser", "base": "abc7b9:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "42dbb:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 31},
+    {"key": "collegebookcase", "item": "65bd82", "recipe": "ad517d", "edid": "ThornswoodFurnitureCollegeBookcase", "name": "College Bookcase", "base": "d8a219:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "109d86:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 100},
+    {"key": "whiterunwallshelf", "item": "7239ab", "recipe": "ad4535", "edid": "ThornswoodFurnitureWhiterunWallShelf", "name": "Whiterun Wall Shelf", "base": "33245:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "darkelfshelf", "item": "d30841", "recipe": "c09df1", "edid": "ThornswoodFurnitureDarkElfShelf", "name": "Dark Elf Shelf", "base": "21740:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "darkelfhalfshelf", "item": "b3fd6c", "recipe": "be7871", "edid": "ThornswoodFurnitureDarkElfHalfShelf", "name": "Dark Elf Half Shelf", "base": "21741:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "lowdarkelfshelf", "item": "6f82f7", "recipe": "63769e", "edid": "ThornswoodFurnitureLowDarkElfShelf", "name": "Low Dark Elf Shelf", "base": "21742:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "narrowdarkelfshelf", "item": "635dab", "recipe": "d7a4bb", "edid": "ThornswoodFurnitureNarrowDarkElfShelf", "name": "Narrow Dark Elf Shelf", "base": "21743:Dragonborn.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "dwarvendresser", "item": "a5689a", "recipe": "badbf8", "edid": "ThornswoodFurnitureDwarvenDresser", "name": "Dwarven Dresser", "base": "cd87b2:Thornswood-Content.esp", "type": "CONT", "category": "Shelves and cupboards", "rank": "advanced", "own": true, "like": "1eddd:Skyrim.esm", "kind": "Storage", "value": 54, "weight": 20, "mid": 37},
+    {"key": "narrowdwarvenshelf", "item": "c05a6e", "recipe": "75fa9b", "edid": "ThornswoodFurnitureNarrowDwarvenShelf", "name": "Narrow Dwarven Shelf", "base": "1edd8:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 48},
+    {"key": "dwarvenshelf", "item": "d2cf05", "recipe": "7e5cab", "edid": "ThornswoodFurnitureDwarvenShelf", "name": "Dwarven Shelf", "base": "1edd9:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 48},
+    {"key": "lowdwarvenshelf", "item": "7cb35d", "recipe": "9a389d", "edid": "ThornswoodFurnitureLowDwarvenShelf", "name": "Low Dwarven Shelf", "base": "1edda:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 34},
+    {"key": "narrowsoliddwarvenshelf", "item": "cc2bf3", "recipe": "9cb75c", "edid": "ThornswoodFurnitureNarrowSolidDwarvenShelf", "name": "Narrow Solid Dwarven Shelf", "base": "1edd5:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 48},
+    {"key": "soliddwarvenshelf", "item": "c15c6b", "recipe": "82f774", "edid": "ThornswoodFurnitureSolidDwarvenShelf", "name": "Solid Dwarven Shelf", "base": "1edd6:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 48},
+    {"key": "lowsoliddwarvenshelf", "item": "7e082e", "recipe": "897cd5", "edid": "ThornswoodFurnitureLowSolidDwarvenShelf", "name": "Low Solid Dwarven Shelf", "base": "1edd7:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 34},
+    {"key": "largenordicshelf", "item": "918556", "recipe": "a42a23", "edid": "ThornswoodFurnitureLargeNordicShelf", "name": "Large Nordic Shelf", "base": "37e89:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 96},
+    {"key": "lowlargenordicshelf", "item": "7556ae", "recipe": "938ccc", "edid": "ThornswoodFurnitureLowLargeNordicShelf", "name": "Low Large Nordic Shelf", "base": "37e8b:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 39},
+    {"key": "nordicshelf", "item": "705702", "recipe": "6e40a2", "edid": "ThornswoodFurnitureNordicShelf", "name": "Nordic Shelf", "base": "37e8d:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 122},
+    {"key": "lownordicshelf", "item": "b90fe8", "recipe": "b7be37", "edid": "ThornswoodFurnitureLowNordicShelf", "name": "Low Nordic Shelf", "base": "37e8f:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 64},
+    {"key": "brokennordicshelf1", "item": "985e71", "recipe": "603dae", "edid": "ThornswoodFurnitureBrokenNordicShelf1", "name": "Broken Nordic Shelf 1", "base": "3f7e4:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "brokennordicshelf2", "item": "82ea31", "recipe": "d6e10b", "edid": "ThornswoodFurnitureBrokenNordicShelf2", "name": "Broken Nordic Shelf 2", "base": "3f7e6:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20, "mid": 37},
+    {"key": "brokennordicshelf3", "item": "adb3d9", "recipe": "c38f2e", "edid": "ThornswoodFurnitureBrokenNordicShelf3", "name": "Broken Nordic Shelf 3", "base": "3f7e8:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "brokennordicshelf4", "item": "99fdd5", "recipe": "7c765e", "edid": "ThornswoodFurnitureBrokenNordicShelf4", "name": "Broken Nordic Shelf 4", "base": "3f7ea:Skyrim.esm", "type": "STAT", "category": "Shelves and cupboards", "rank": "advanced", "value": 54, "weight": 20},
+    {"key": "bed", "item": "16006", "recipe": "16086", "edid": "ThornswoodFurnitureBed", "name": "Bed", "base": "30091:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 36},
+    {"key": "doublebed", "item": "16007", "recipe": "16087", "edid": "ThornswoodFurnitureDoubleBed", "name": "Double Bed", "base": "3b6e8:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 36},
+    {"key": "finedoublebed", "item": "16008", "recipe": "16088", "edid": "ThornswoodFurnitureFineDoubleBed", "name": "Fine Double Bed", "base": "6b3d3:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 54},
+    {"key": "canopiedfinedoublebed", "item": "cc75ed", "recipe": "a02cb4", "edid": "ThornswoodFurnitureCanopiedFineDoubleBed", "name": "Canopied Fine Double Bed", "base": "c2a0e:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 85},
+    {"key": "finebed", "item": "a83e9a", "recipe": "72f1f5", "edid": "ThornswoodFurnitureFineBed", "name": "Fine Bed", "base": "6b36b:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 54},
+    {"key": "upperbed", "item": "c76a78", "recipe": "d72535", "edid": "ThornswoodFurnitureUpperBed", "name": "Upper Bed", "base": "21377:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 46},
+    {"key": "upperdoublebed", "item": "775fcf", "recipe": "776653", "edid": "ThornswoodFurnitureUpperDoubleBed", "name": "Upper Double Bed", "base": "21376:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 46},
+    {"key": "orcishbed", "item": "b91617", "recipe": "6ed7c4", "edid": "ThornswoodFurnitureOrcishBed", "name": "Orcish Bed", "base": "42ac8:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 36},
+    {"key": "orcishdoublebed", "item": "cf2f81", "recipe": "9ac8d0", "edid": "ThornswoodFurnitureOrcishDoubleBed", "name": "Orcish Double Bed", "base": "42ac7:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 36},
+    {"key": "darkelfbed", "item": "88bc85", "recipe": "a40a4f", "edid": "ThornswoodFurnitureDarkElfBed", "name": "Dark Elf Bed", "base": "21749:Dragonborn.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 52},
+    {"key": "darkelfdoublebed", "item": "a6821a", "recipe": "8bd73d", "edid": "ThornswoodFurnitureDarkElfDoubleBed", "name": "Dark Elf Double Bed", "base": "32802:Dragonborn.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 52},
+    {"key": "dwarvenbed", "item": "66b57b", "recipe": "74f6e2", "edid": "ThornswoodFurnitureDwarvenBed", "name": "Dwarven Bed", "base": "66014:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "expert", "value": 108, "weight": 30, "mid": 29},
+    {"key": "dwarvendoublebed", "item": "79235e", "recipe": "7c4079", "edid": "ThornswoodFurnitureDwarvenDoubleBed", "name": "Dwarven Double Bed", "base": "66023:Skyrim.esm", "type": "FURN", "category": "Beds", "rank": "master", "value": 108, "weight": 30, "mid": 29},
+    {"key": "chest", "item": "16009", "recipe": "16089", "edid": "ThornswoodFurnitureChest", "name": "Chest", "base": "f3923:Skyrim.esm", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "value": 67, "weight": 20},
+    {"key": "largechest", "item": "1600a", "recipe": "1608a", "edid": "ThornswoodFurnitureLargeChest", "name": "Large Chest", "base": "f8476:Skyrim.esm", "type": "CONT", "category": "Chests and containers", "rank": "expert", "value": 67, "weight": 20},
+    {"key": "finechest", "item": "cf7fde", "recipe": "a1d9fe", "edid": "ThornswoodFurnitureFineChest", "name": "Fine Chest", "base": "d65d42:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "6b30e:Skyrim.esm", "value": 67, "weight": 20},
+    {"key": "upperchest", "item": "a76ffd", "recipe": "6a0082", "edid": "ThornswoodFurnitureUpperChest", "name": "Upper Chest", "base": "a86339:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "8370:HearthFires.esm", "value": 67, "weight": 20, "mid": 24},
+    {"key": "dwarvenchest", "item": "99314c", "recipe": "8729f8", "edid": "ThornswoodFurnitureDwarvenChest", "name": "Dwarven Chest", "base": "a0514a:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "14f0c:Dawnguard.esm", "value": 67, "weight": 20},
+    {"key": "largedwarvenchest", "item": "925d7c", "recipe": "b7d79f", "edid": "ThornswoodFurnitureLargeDwarvenChest", "name": "Large Dwarven Chest", "base": "6ceaa2:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "expert", "own": true, "like": "2aabb:Dragonborn.esm", "value": 67, "weight": 20},
     {"key": "largedwarvenurn", "item": "9cab11", "recipe": "9aa340", "edid": "ThornswoodFurnitureLargeDwarvenUrn", "name": "Large Dwarven Urn", "base": "8aea10:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "3278a:Skyrim.esm", "value": 67, "weight": 20, "mid": 53},
-    {"key": "soulcairnchest", "item": "be8dd7", "recipe": "9c94a3", "edid": "ThornswoodFurnitureSoulCairnChest", "name": "Soul Cairn Chest", "base": "c09453:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "15461:Dawnguard.esm", "value": 67, "weight": 20},
-    {"key": "tallsoulcairnchest", "item": "8c4d52", "recipe": "7fe180", "edid": "ThornswoodFurnitureTallSoulCairnChest", "name": "Tall Soul Cairn Chest", "base": "a77a1f:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "1692a:Dawnguard.esm", "value": 67, "weight": 20, "mid": 29},
-    {"key": "snowelfchest", "item": "8e1b61", "recipe": "8749ef", "edid": "ThornswoodFurnitureSnowElfChest", "name": "Snow Elf Chest", "base": "d51a04:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "739b:Dawnguard.esm", "value": 67, "weight": 20, "mid": 22},
-    {"key": "smallnordicchest", "item": "b41433", "recipe": "7d8ee1", "edid": "ThornswoodFurnitureSmallNordicChest", "name": "Small Nordic Chest", "base": "a9b35b:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "2aac1:Dragonborn.esm", "value": 67, "weight": 20},
+    {"key": "soulcairnchest", "item": "be8dd7", "recipe": "9c94a3", "edid": "ThornswoodFurnitureSoulCairnChest", "name": "Soul Cairn Chest", "base": "c09453:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "15461:Dawnguard.esm", "value": 67, "weight": 20},
+    {"key": "tallsoulcairnchest", "item": "8c4d52", "recipe": "7fe180", "edid": "ThornswoodFurnitureTallSoulCairnChest", "name": "Tall Soul Cairn Chest", "base": "a77a1f:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "1692a:Dawnguard.esm", "value": 67, "weight": 20, "mid": 29},
+    {"key": "snowelfchest", "item": "8e1b61", "recipe": "8749ef", "edid": "ThornswoodFurnitureSnowElfChest", "name": "Snow Elf Chest", "base": "d51a04:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "739b:Dawnguard.esm", "value": 67, "weight": 20, "mid": 22},
+    {"key": "smallnordicchest", "item": "b41433", "recipe": "7d8ee1", "edid": "ThornswoodFurnitureSmallNordicChest", "name": "Small Nordic Chest", "base": "a9b35b:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "2aac1:Dragonborn.esm", "value": 67, "weight": 20},
     {"key": "apocryphapod", "item": "81eb6e", "recipe": "8d527e", "edid": "ThornswoodFurnitureApocryphaPod", "name": "Apocrypha Pod", "base": "73a89a:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "2c460:Dragonborn.esm", "value": 67, "weight": 20, "mid": 42},
     {"key": "largeapocryphapod", "item": "b6b188", "recipe": "c584f7", "edid": "ThornswoodFurnitureLargeApocryphaPod", "name": "Large Apocrypha Pod", "base": "b98927:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "2c461:Dragonborn.esm", "value": 67, "weight": 20, "mid": 52},
-    {"key": "spidercraftingchest", "item": "99963e", "recipe": "8f3cb9", "edid": "ThornswoodFurnitureSpiderCraftingChest", "name": "Spider Crafting Chest", "base": "c60f99:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "1705c:Dragonborn.esm", "value": 67, "weight": 20, "mid": 38},
-    {"key": "strongbox", "item": "800424", "recipe": "c4fbee", "edid": "ThornswoodFurnitureStrongbox", "name": "Strongbox", "base": "a5ce61:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "9424c:Skyrim.esm", "value": 67, "weight": 20},
-    {"key": "safe", "item": "a897b3", "recipe": "d35a1e", "edid": "ThornswoodFurnitureSafe", "name": "Safe", "base": "d1b0ed:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "103397:Skyrim.esm", "value": 67, "weight": 20, "mid": 33},
+    {"key": "spidercraftingchest", "item": "99963e", "recipe": "8f3cb9", "edid": "ThornswoodFurnitureSpiderCraftingChest", "name": "Spider Crafting Chest", "base": "c60f99:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "1705c:Dragonborn.esm", "value": 67, "weight": 20, "mid": 38},
+    {"key": "strongbox", "item": "800424", "recipe": "c4fbee", "edid": "ThornswoodFurnitureStrongbox", "name": "Strongbox", "base": "a5ce61:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "9424c:Skyrim.esm", "value": 67, "weight": 20},
+    {"key": "safe", "item": "a897b3", "recipe": "d35a1e", "edid": "ThornswoodFurnitureSafe", "name": "Safe", "base": "d1b0ed:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "103397:Skyrim.esm", "value": 67, "weight": 20, "mid": 33},
     {"key": "barrel", "item": "c8f793", "recipe": "687bbe", "edid": "ThornswoodFurnitureBarrel", "name": "Barrel", "base": "8154bf:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "1046b1:Skyrim.esm", "value": 67, "weight": 20, "mid": 40},
     {"key": "closedbarrel", "item": "91a53d", "recipe": "61bb71", "edid": "ThornswoodFurnitureClosedBarrel", "name": "Closed Barrel", "base": "10c0e3:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20, "mid": 40},
     {"key": "markedbarrel", "item": "8e55e9", "recipe": "bebd47", "edid": "ThornswoodFurnitureMarkedBarrel", "name": "Marked Barrel", "base": "98302d:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "3abe4:Dragonborn.esm", "value": 67, "weight": 20, "mid": 40},
@@ -9293,9 +9293,9 @@ const STAFF_DATA = {
     {"key": "lowfinecrate", "item": "76c1a3", "recipe": "69cb77", "edid": "ThornswoodFurnitureLowFineCrate", "name": "Low Fine Crate", "base": "d4ee0:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "darkelfcrate", "item": "c92ff5", "recipe": "c4a51b", "edid": "ThornswoodFurnitureDarkElfCrate", "name": "Dark Elf Crate", "base": "2173e:Dragonborn.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "smalldarkelfcrate", "item": "681da0", "recipe": "b8e22d", "edid": "ThornswoodFurnitureSmallDarkElfCrate", "name": "Small Dark Elf Crate", "base": "2173f:Dragonborn.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "coffin", "item": "9ff68b", "recipe": "9fa676", "edid": "ThornswoodFurnitureCoffin", "name": "Coffin", "base": "a0233a:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "eb093:Skyrim.esm", "value": 67, "weight": 20, "mid": 20},
-    {"key": "opencoffin", "item": "67c324", "recipe": "6d9cc7", "edid": "ThornswoodFurnitureOpenCoffin", "name": "Open Coffin", "base": "eb094:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "opencoffinwiththelidoff", "item": "9b66e3", "recipe": "9ec5bd", "edid": "ThornswoodFurnitureOpenCoffinWithTheLidOff", "name": "Open Coffin with the Lid Off", "base": "eb09a:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20, "mid": 20},
+    {"key": "coffin", "item": "9ff68b", "recipe": "9fa676", "edid": "ThornswoodFurnitureCoffin", "name": "Coffin", "base": "a0233a:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "rank": "advanced", "own": true, "like": "eb093:Skyrim.esm", "value": 67, "weight": 20, "mid": 20},
+    {"key": "opencoffin", "item": "67c324", "recipe": "6d9cc7", "edid": "ThornswoodFurnitureOpenCoffin", "name": "Open Coffin", "base": "eb094:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "rank": "advanced", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "opencoffinwiththelidoff", "item": "9b66e3", "recipe": "9ec5bd", "edid": "ThornswoodFurnitureOpenCoffinWithTheLidOff", "name": "Open Coffin with the Lid Off", "base": "eb09a:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "rank": "advanced", "kind": "Decoration", "value": 67, "weight": 20, "mid": 20},
     {"key": "dwarvenburialurn", "item": "cb5c7b", "recipe": "6fbf4f", "edid": "ThornswoodFurnitureDwarvenBurialUrn", "name": "Dwarven Burial Urn", "base": "bd4bb6:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "f8120:Skyrim.esm", "value": 67, "weight": 20, "mid": 20},
     {"key": "solitudeburialurn", "item": "70b297", "recipe": "84846f", "edid": "ThornswoodFurnitureSolitudeBurialUrn", "name": "Solitude Burial Urn", "base": "7973d0:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "8617f:Skyrim.esm", "value": 67, "weight": 20, "mid": 33},
     {"key": "whiterunburialurn", "item": "77bd2e", "recipe": "a08105", "edid": "ThornswoodFurnitureWhiterunBurialUrn", "name": "Whiterun Burial Urn", "base": "94c70b:Thornswood-Content.esp", "type": "CONT", "category": "Chests and containers", "own": true, "like": "e4258:Skyrim.esm", "value": 67, "weight": 20, "mid": 42},
@@ -9345,7 +9345,7 @@ const STAFF_DATA = {
     {"key": "tallfalmerbasket", "item": "637c05", "recipe": "74ea64", "edid": "ThornswoodFurnitureTallFalmerBasket", "name": "Tall Falmer Basket", "base": "122ea:Dawnguard.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2, "mid": 32},
     {"key": "leatherjournal", "item": "8fea02", "recipe": "beb0d1", "edid": "ThornswoodFurnitureLeatherJournal", "name": "Leather Journal", "base": "1542e:Skyrim.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2},
     {"key": "wornjournal", "item": "d3d245", "recipe": "baab8d", "edid": "ThornswoodFurnitureWornJournal", "name": "Worn Journal", "base": "15438:Skyrim.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2},
-    {"key": "fineroomdivider", "item": "62b64d", "recipe": "b98558", "edid": "ThornswoodFurnitureFineRoomDivider", "name": "Fine Room Divider", "base": "c84be:Skyrim.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2, "mid": 78},
+    {"key": "fineroomdivider", "item": "62b64d", "recipe": "b98558", "edid": "ThornswoodFurnitureFineRoomDivider", "name": "Fine Room Divider", "base": "c84be:Skyrim.esm", "type": "STAT", "category": "Small odds and ends", "rank": "advanced", "value": 17, "weight": 2, "mid": 78},
     {"key": "mannequinbase", "item": "76a639", "recipe": "63f7f5", "edid": "ThornswoodFurnitureMannequinBase", "name": "Mannequin Base", "base": "b578:HearthFires.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2},
     {"key": "candlehearthhallsign", "item": "86b0c3", "recipe": "99c326", "edid": "ThornswoodFurnitureCandlehearthHallSign", "name": "Candlehearth Hall Sign", "base": "10e3b7:Skyrim.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2, "mid": -75},
     {"key": "beartrophy", "item": "bc0150", "recipe": "a843b2", "edid": "ThornswoodFurnitureBearTrophy", "name": "Bear Trophy", "base": "15bd2:HearthFires.esm", "type": "STAT", "category": "Small odds and ends", "value": 17, "weight": 2, "mid": 89},
@@ -9628,7 +9628,7 @@ const STAFF_DATA = {
     {"key": "alchemylab", "item": "847fc5", "recipe": "a6b2e7", "edid": "ThornswoodFurnitureAlchemyLab", "name": "Alchemy Lab", "base": "bad0c:Skyrim.esm", "type": "FURN", "category": "Crafting stations", "maker": "Physicker", "inputs": [["5ace4:Skyrim.esm", 30], ["5ace5:Skyrim.esm", 15], ["5ada1:Skyrim.esm", 10], ["6f993:Skyrim.esm", 20]], "value": 1610, "weight": 60, "mid": 39},
     {"key": "arcaneenchanter", "item": "9b4c10", "recipe": "ce399a", "edid": "ThornswoodFurnitureArcaneEnchanter", "name": "Arcane Enchanter", "base": "bad0d:Skyrim.esm", "type": "FURN", "category": "Crafting stations", "maker": "Wardweaver", "inputs": [["6f993:Skyrim.esm", 40], ["5ace4:Skyrim.esm", 20], ["5ace3:Skyrim.esm", 10], ["5ad9e:Skyrim.esm", 10], ["2e4fc:Skyrim.esm", 3]], "value": 2440, "weight": 60, "mid": 66},
     {"key": "staffenchanter", "item": "8e6a07", "recipe": "938f47", "edid": "ThornswoodFurnitureStaffEnchanter", "name": "Staff Enchanter", "base": "17736:Dragonborn.esm", "type": "FURN", "category": "Crafting stations", "maker": "Bladebinder", "inputs": [["306c:HearthFires.esm", 30], ["5ace4:Skyrim.esm", 20], ["5ad9e:Skyrim.esm", 10], ["5ace3:Skyrim.esm", 10], ["2e4fc:Skyrim.esm", 3]], "value": 2390, "weight": 60, "mid": 82},
-    {"key": "charcoalkiln", "item": "8cf602", "recipe": "a49644", "edid": "ThornswoodFurnitureCharcoalKiln", "name": "Charcoal Kiln", "base": "1547e:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Charburner", "inputs": [["306c:HearthFires.esm", 60], ["3043:HearthFires.esm", 30], ["5ace4:Skyrim.esm", 20], ["6f993:Skyrim.esm", 20]], "value": 660, "weight": 60, "mid": 110}
+    {"key": "charcoalkiln", "item": "8cf602", "recipe": "a49644", "edid": "ThornswoodFurnitureCharcoalKiln", "name": "Charcoal Kiln", "base": "1547e:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["306c:HearthFires.esm", 60], ["3043:HearthFires.esm", 30], ["5ace4:Skyrim.esm", 20], ["6f993:Skyrim.esm", 20]], "value": 660, "weight": 60, "mid": 110}
   ]
 },
 "merchant-traders.json":{
@@ -9678,8 +9678,8 @@ const STAFF_DATA = {
       ]
     },
     "18293:Dragonborn.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Solstheim",
       "bookHold": "ravenrock",
       "locationName": "Raven Rock",
@@ -9734,8 +9734,8 @@ const STAFF_DATA = {
       ]
     },
     "1981e:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Falkreath",
       "bookHold": "falkreath",
       "locationName": "Falkreath",
@@ -9790,8 +9790,8 @@ const STAFF_DATA = {
       ]
     },
     "198b1:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Haafingar",
       "bookHold": "solitude",
       "locationName": "Solitude",
@@ -9860,8 +9860,8 @@ const STAFF_DATA = {
       ]
     },
     "198eb:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Reach",
       "bookHold": "markarth",
       "locationName": "Markarth",
@@ -9930,8 +9930,8 @@ const STAFF_DATA = {
       ]
     },
     "19dd0:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Rift",
       "bookHold": "riften",
       "locationName": "Riften",
@@ -10056,8 +10056,8 @@ const STAFF_DATA = {
       ]
     },
     "1a681:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Whiterun",
       "bookHold": "whiterun",
       "locationName": "Whiterun",
@@ -10098,8 +10098,8 @@ const STAFF_DATA = {
       ]
     },
     "1a6bd:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "the Pale",
       "bookHold": "dawnstar",
       "locationName": "Dawnstar",
@@ -10182,8 +10182,8 @@ const STAFF_DATA = {
       ]
     },
     "1aa60:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Hjaalmarch",
       "bookHold": "morthal",
       "locationName": "Morthal",
@@ -10280,8 +10280,8 @@ const STAFF_DATA = {
       ]
     },
     "1b123:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Eastmarch",
       "bookHold": "windhelm",
       "locationName": "Windhelm",
@@ -10378,8 +10378,8 @@ const STAFF_DATA = {
       ]
     },
     "1c190:Skyrim.esm": {
-      "name": "Woodworker",
-      "role": "Woodworker",
+      "name": "Carpenter",
+      "role": "Carpenter",
       "hold": "Winterhold",
       "bookHold": "winterhold",
       "locationName": "Winterhold",
@@ -24598,7 +24598,7 @@ function rankStep(actorId, key) {
 //
 // Patrick, 20 September: 'if you choose miner you should start with a pickaxe,
 // unequipped is fine just in the inventory, the woodworker needs to start with
-// an axe', and 'let's make it so to be able to farm you need a hoe so give
+// an axe' (the Woodcutter class since #9572), and 'let's make it so to be able to farm you need a hoe so give
 // farmers a hoe'.
 //
 // SKYRIM HAS NO HOE. Measured on 20 September across the whole load order, the
@@ -24696,7 +24696,7 @@ const TOOLS = {
     broken: 'A smith can forge you another. There is nowhere else to get one now.',
     use: 'Press E on an ore vein or a salt seam to mine it.'
   },
-  woodworker: {
+  woodcutter: {
     give: '2f2f4:Skyrim.esm',
     accept: ['2f2f4:Skyrim.esm'],
     name: 'woodcutter\'s axe',
@@ -24728,9 +24728,10 @@ const TOOLS = {
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
     2026: each bench trade needs its own tool, worn out after 50 uses like a
     gathering tool. Keyed by the profession, which is the owner a recipe row
-    names, so benchToolKey reads the key straight off the row. The woodworker
-    already has one, the woodcutter's axe above, and it is the tool of their
-    bench work as well: one tool per trade.
+    names, so benchToolKey reads the key straight off the row. The Carpenter
+    works wood with the same woodcutter's axe the Woodcutter chops with
+    (#9572): Skyrim has no saw or chisel a person could carry, and the
+    Woodworker the Carpenter replaced worked its bench with that axe.
 
     Which item each is, read out of Skyrim's masters on the box with
     scripts\dev\List-ToolRecords.py on 26 October 2026. The smith's hammer and
@@ -24747,6 +24748,14 @@ const TOOLS = {
     'enchanter') and always has (docs/systems/merchant-geode-work.md: the
     Enchanter's tool rules apply), so it asks for the rune knife from now on.
   */
+  carpenter: {
+    give: '2f2f4:Skyrim.esm',
+    accept: ['2f2f4:Skyrim.esm'],
+    name: 'woodcutter\'s axe',
+    where: 'A smith forges them.',
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
+  },
   smith: {
     give: '5cae1:Skyrim.esm',
     accept: ['5cae1:Skyrim.esm'],
@@ -24815,7 +24824,7 @@ const NO_TOOL_TRADES = ['mage'];
   thing somebody owns once and becomes stock, which somebody has to make.
 
   FIFTY USES, the plan's number: classes.md "It has 50 uses", and the miner,
-  farmer, woodworker and fisher pages say the same (#1381). The pull request
+  farmer, woodcutter and fisher pages say the same (#1381). The pull request
   that closed #1381 changed only README.md, so the server kept 100 until
   #1588. The pick, the axe, the shovel and the pole all have 50, and so does
   the tool handed at creation, because a tool with nothing written on it is
@@ -26501,23 +26510,8 @@ function mineOre(actorId, refrId, baseDesc) {
   return '';
 }
 
-/**
- * Charcoal kiln: firewood in, graded charcoal out. The Charburner RANK sets
- * the grade.
- *
- * NOT a class verb, and this is the one gate that is a profession's rather
- * than a class's. classes.md gives the five classes loot, fish, gather, mine
- * and farm, and nothing else; the kiln takes firewood somebody already has and
- * turns it into charcoal, which is making rather than producing, and the
- * rulebook puts it under Woodworker: 'Charburner, firewood through to coke'.
- * So the question is canWork('charburner'), not canDo. A Woodwright answers
- * yes at novice, because 'you get the novice work of your sister half for
- * nothing', and gets the plain grade for the same reason: the grade is the
- * rank now, where it used to be the woodcutting manual's tier. 'Each rank
- * opens more of what you are able to make.'
- */
 /*
-  THE CHOPPING BLOCKS. THE WOODWRIGHT'S VERB, AND THE ONLY ONE THEY HAVE.
+  THE CHOPPING BLOCKS. THE WOODCUTTER'S VERB (#9572).
 
   Patrick, 21 September, correcting an earlier attempt of mine that overrode all
   three of these records into crafting benches: "The chopping block shouldn't be
@@ -26554,12 +26548,11 @@ function mineOre(actorId, refrId, baseDesc) {
   All four are here because a person cannot tell one chopping block from
   another, which is the same reason TOOLS.farmer accepts both shovels.
 
-  WHY IT IS THE WOODWRIGHT'S AND NOT THE WOODWORKER'S. The kiln gates on
-  'charburner' and a Woodwright gets its novice grade for nothing, because 'you
-  get the novice work of your sister half for nothing'. This is that rule the
-  other way round: the block is the Woodwright's and a Charburner may chop at
-  novice. Until today the Woodwright had no verb and no bench in the entire load
-  order, so half of the Woodworker was a title with nothing behind it.
+  WHY IT IS THE WOODCUTTER'S. Patrick, 20 Dec 2026 (#9572): "the Woodcutting
+  class is like the wood chopping and kil use and stuff". Chopping was the Woodwright
+  half's verb, with the Charburner allowed the novice yield as the sister
+  half; it is a class verb now, chop, asked with classGate like mine and farm,
+  and the yield climbs on the Woodcutter's own ladder.
 */
 const CHOPPING_BLOCKS = ['7022e:Skyrim.esm', 'a91bf:Skyrim.esm', '10f575:Skyrim.esm',
                          '3828b:Dragonborn.esm'];
@@ -26573,24 +26566,23 @@ function isChoppingBlock(baseDesc) {
 }
 
 /**
- * A chopping block: firewood out, and nothing in. The Woodwright's verb.
+ * A chopping block: firewood out, and nothing in. The Woodcutter's verb.
  *
  * NOT a bench and not a crafting menu. Patrick, 21 September: it is "just for
- * getting the firewood and not usable by non woodworkers". So it is answered
+ * getting the firewood and not usable by non woodworkers", and the Woodcutter
+ * took the woodworker's place at it (#9572). So it is answered
  * here the way the quarry and the kiln are, and the four records in Skyrim.esm
  * and Dragonborn.esm are left exactly as Bethesda wrote them. See CHOPPING_BLOCKS.
  *
  * THE YIELD RISES WITH THE RANK, the same shape mineSalt uses, because the whole
  * of the wood chain hangs off this: firewood is what the kiln burns and what a
- * handle is cut from, so a Master Woodwright supplying a village has to be worth
+ * handle is cut from, so a Master Woodcutter supplying a village has to be worth
  * more per swing than a novice. One to two at novice, up to one to five at
  * Master.
  *
- * THE AXE IS ASKED FOR under the profession rather than the half, which is what
- * the kiln does and for the same reason: both halves of the Woodworker are
- * woodworkers and neither of them chops wood without an axe. It also means the
- * axe wears here, which is the point of a tool that breaks: the trade that uses
- * it hardest is the one that buys the most of them.
+ * THE AXE IS ASKED FOR under the class, as the pickaxe is at a seam. It also
+ * means the axe wears here, which is the point of a tool that breaks: the
+ * trade that uses it hardest is the one that buys the most of them.
  */
 /*
   WHO IS STANDING AT WHICH BLOCK, AND WHEN THEY LAST PRESSED IT.
@@ -26639,7 +26631,7 @@ function choppedSwing(actorId) {
 }
 
 /*
-  THE SAWMILLS. LOGS INTO FIREWOOD, THE WOODWRIGHT'S SECOND STATION.
+  THE SAWMILLS. LOGS INTO FIREWOOD, THE WOODCUTTER'S SECOND STATION.
 
   Patrick, 20 Dec 2026, page card q-9519-sawmills, answer A: "design it, logs
   into firewood" (#9519: "Sawmills don't work"). Every lumber mill has one
@@ -26647,14 +26639,16 @@ function choppedSwing(actorId) {
   with ResourceObjectSawMillScript, which the server does not run, so a
   press did nothing.
 
-  THE DESIGN (docs/systems/professions/woodworker/woodwright.md, "The
-  sawmill"). A press on the log pile saws one of the mill's logs into
-  SAW.perLog firewood. The mill is the tool: no axe is asked for and none
-  wears. Who may work it is the chopping block's rule, a Woodwright, with a
-  Charburner at novice. One mill saws one log at a time, SAW.logMs long
-  whoever pressed it, so a crowd at one mill shares it, and the yield over
-  time (8 a log, one log every 8 seconds) is about the chopping block's. A
-  log is one piece of work on the half.
+  THE DESIGN (docs/systems/classes/woodcutter.md, "The sawmill"). A press
+  on the log pile saws one of the mill's logs into SAW.perLog firewood. The
+  mill is the tool: no axe is asked for and none wears. Who may work it is
+  the chopping block's rule, which since #9572 is the Woodcutter class's
+  (Patrick, 20 Dec 2026: "the Woodcutting class is like the wood chopping
+  and kil use and stuff"), so the class verb saw, asked with classGate as
+  chop is. One mill saws one log at a time, SAW.logMs long whoever pressed
+  it, so a crowd at one mill shares it, and the yield over time (8 a log,
+  one log every 8 seconds) is about the chopping block's. A log is one
+  piece of work on the class.
 
   NOT A SEAT. The press is answered here and goes no further, so nobody is
   sat down in a furniture whose script will never run; the base is one the
@@ -26673,10 +26667,8 @@ function isSawmill(baseDesc) {
 /** A press on a sawmill's log pile: a log sawn into firewood, or why not. */
 function sawLog(actorId, refrId) {
   if (!withinResourceReach(actorId, refrId)) { return 'Come closer to the sawmill.'; }
-  const half = halfGate(actorId, 'woodwright', 'novice',
-    'A sawmill is a woodworker\'s. Only a woodworker who took Woodwright can ' +
-    'work one, and a charburner gets the novice yield. Ask one.');
-  if (half) { return half; }
+  const cls = classGate(actorId, 'saw');
+  if (cls) { return cls; }
   const now = Date.now();
   const busy = SAW_BUSY_UNTIL[refrId] || 0;
   if (now < busy) {
@@ -26688,7 +26680,7 @@ function sawLog(actorId, refrId) {
   }
   SAW_BUSY_UNTIL[refrId] = now + SAW.logMs;
   economyGathered(actorId, ITEMS.firewood, SAW.perLog);
-  const rank = creditWork(actorId, 'woodwright');
+  const rank = creditWork(actorId, 'saw');
   return 'The saw cuts a log into ' + SAW.perLog + ' firewood.' + (rank ? ' ' + rank : '');
 }
 
@@ -26751,7 +26743,7 @@ function chopWood(actorId, refrId, fromSwing) {
     the block went off) ends that session with swingEnd, as before.
   */
   // Before the class and the axe, because this block is not work for anybody
-  // and telling a woodworker they lack a tool at one would be a lie.
+  // and telling a woodcutter they lack a tool at one would be a lie.
   // The reach before anything else (#4795), on a press and on every swing:
   // a /chopped from somebody who has walked away from the block is no split.
   if (!withinResourceReach(actorId, refrId)) {
@@ -26765,12 +26757,10 @@ function chopWood(actorId, refrId, fromSwing) {
     return 'Nobody works this block. There are others in ' + off + '.';
   }
 
-  const half = halfGate(actorId, 'woodwright', 'novice',
-    'A chopping block is a woodworker\'s. Only a woodworker who took Woodwright can ' +
-    'work one, and a charburner gets the novice yield. Ask one.');
-  if (half) { if (fromSwing) { swingEnd(actorId); } return half; }
+  const cls = classGate(actorId, 'chop');
+  if (cls) { if (fromSwing) { swingEnd(actorId); } return cls; }
 
-  const tool = toolGate(actorId, 'woodworker');
+  const tool = toolGate(actorId, 'woodcutter');
   if (tool) { if (fromSwing) { swingEnd(actorId); } return tool; }
 
   /*
@@ -26831,8 +26821,8 @@ function chopWood(actorId, refrId, fromSwing) {
     CHOP_AT[actorId] = { refrId: refrId, at: Date.now(), last: Date.now() };
   }
   economyGathered(actorId, ITEMS.firewood, yielded);
-  const rank = creditWork(actorId, 'woodwright');
-  const worn = wearTool(actorId, 'woodworker');
+  const rank = creditWork(actorId, 'chop');
+  const worn = wearTool(actorId, 'woodcutter');
   // Only when there is something worth interrupting them for, and the press
   // goes on being a press so Skyrim swings the axe.
   const saying = ((rank || '') + (rank && worn ? ' ' : '') + (worn || '')).trim();
@@ -26929,7 +26919,8 @@ holdNeverCopiedOff();
   and opens its menu for them; and on the client, where furniture is not
   blocked, opening the menu twice inside the window burned three firewood
   nobody asked to spend. Nothing here answers a kiln press now. benchGate
-  still refuses it to anybody who is not a woodworker, and the menu's rows go
+  still refuses it to anybody it does not open for (a Woodcutter, a
+  Woodwright, or a Joiner as the sister half), and the menu's rows go
   through mp.onCraft like every other bench: the half and rank on each row,
   the fit-to-make gate, and the work counted. game/tests/test-2337-kiln-menu.js
   holds it.
@@ -32366,9 +32357,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     all, so it goes on to the engine and the crafting menu opens the way it
     always has.
 
-    Our own kiln is a bench like the rest (#2337): a woodwright is allowed the
-    kiln's novice rows by the sister half rule, so the gate lets them through,
-    the menu opens, and mp.onCraft grades each row they make.
+    Our own kiln is a bench like the rest (#2337): its charcoal rows are the
+    Woodcutter class's (#9572) and its handles the Woodwright's, so the gate
+    lets either through, the menu opens, and mp.onCraft grades each row they
+    make.
   */
   const shut = benchGate(casterRefrId, baseDesc);
   if (shut) {
@@ -34431,8 +34423,10 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
   own tool, worn out after 50 uses like a gathering tool. The trade is the
   row's owner, the profession whose work it is, so a Smith making a novice
   tailor's row they were taught asks for the shears, because it is tailoring,
-  and a recipe nobody owns asks for nothing. The key is a key of TOOLS, or ''
-  when the work needs no tool: a Warrior's or a Mage's row, an unowned one.
+  and a recipe nobody owns asks for nothing. A class's bench row (#9572: the
+  Woodcutter's charcoal at the kiln) has no owner and asks for its class's
+  tool, the woodcutter's axe. The key is a key of TOOLS, or '' when the work
+  needs no tool: a Warrior's or a Mage's row, an unowned one.
 
   THE ROW THAT MAKES ITS OWN TRADE'S TOOL ASKS FOR NONE. Every tool the gate
   asks for is made at a bench by somebody holding a tool, so the chain has to
@@ -34446,7 +34440,7 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
 */
 function benchToolKey(row) {
   if (!row || typeof row !== 'object') { return ''; }
-  const key = String(row.owner || '').toLowerCase();
+  const key = String(row.owner || row.cls || '').toLowerCase();
   const tool = key ? toolFor(key) : null;
   if (!tool) { return ''; }
   if (tool.accept.indexOf(String(row.out || '')) !== -1) { return ''; }
@@ -34667,8 +34661,8 @@ function benchGate(actorId, baseDesc, withoutStations = false) {
   which (FUEL_BY_RECIPE), scripts/mods/Build-LastPlugin.py writes them into
   every recipe it copies, and a recipe of a plugin it never copies takes
   them in each person's game (RECIPES_SET_IN_GAME, below). The
-  Charcoal grade is Skyrim's own Charcoal, which the Charburner's kiln
-  makes.
+  Charcoal grade is Skyrim's own Charcoal, which a Woodcutter burns at the
+  kiln (#9572).
 */
 
 /** How many of one item a pack holds, every stack of it counted. */
@@ -35026,7 +35020,8 @@ function craftAnswer(actorId, row) {
   if (row.cls) {
     const cls = String(row.cls).toLowerCase();
     const clsName = C.nameOf ? C.nameOf(cls) : cls;
-    if (s.cls !== cls) {
+    // The own class, or the one extra class a Master taught (#9574).
+    if (s.cls !== cls && !(P.taughtClass && P.taughtClass(s, cls))) {
       out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
                     ' work, not a profession\'s, and you are ' +
                     (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
@@ -42293,7 +42288,11 @@ log('gamemode loaded:',
     fisher:   { name: 'Fisher',   only: 'catch fish' },
     gatherer: { name: 'Gatherer', only: 'harvest flora and materials out of the world' },
     miner:    { name: 'Miner',    only: 'mine ore veins' },
-    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' }
+    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' },
+    // Patrick, 20 Dec 2026 (#9572): "the Woodcutting class is like the wood
+    // chopping and kil use and stuff". The chopping blocks are its verb and the
+    // charcoal kiln's rows are its own work (classWork in recipes.json).
+    woodcutter: { name: 'Woodcutter', only: 'chop firewood and burn it to charcoal' }
   };
 
   /*
@@ -42326,7 +42325,11 @@ log('gamemode loaded:',
                   perk: { key: 'twinsouls', name: 'Twin Souls' } },
     tailor:     { name: 'Tailor',     halves: { liverywright: 'Liverywright', haberdasher: 'Haberdasher' },
                   perk: { key: 'masterweaver', name: 'Master Weaver' } },
-    woodworker: { name: 'Woodworker', halves: { charburner: 'Charburner', woodwright: 'Woodwright' },
+    // Patrick, 20 Dec 2026 (#9572): the Carpenter "does all of the furniture
+    // and bows and arrows and stuff". It takes the Woodworker's place: the
+    // Woodwright keeps bows, arrows and woodwork, the Joiner makes the
+    // furniture a holder sets down, and the kiln went to the Woodcutter class.
+    carpenter:  { name: 'Carpenter',  halves: { woodwright: 'Woodwright', joiner: 'Joiner' },
                   perk: { key: 'mastercarver', name: 'Master Carver' } }
   };
 
@@ -43393,7 +43396,7 @@ log('gamemode loaded:',
                  none (#3265).
       tree       { vitality: 3, ... }           points spent per sub-skill
       points     4                              unspent tree points
-      work       { miner: 7, charburner: 2 }    yields handed out since the
+      work       { miner: 7, joiner: 2 }        yields handed out since the
                  last rank, under the same keys as ranks: a class where the
                  work is a class verb, a half where it is a profession's.
                  Reset to what is left over when a rank is reached.
@@ -43583,7 +43586,7 @@ log('gamemode loaded:',
   // ------------------------------------------------------------ the rules --
 
   /**
-    One class, from the five, and it is never changed.
+    One class, from the six. A change is changeChoice (#9573).
 
     The class gets standing at novice the moment it is taken, under its own
     key in ranks, because the class verb is work like any other and rank comes
@@ -44033,7 +44036,8 @@ log('gamemode loaded:',
   }
 
   /** The class that owns a verb, or null when the verb is not a class's. */
-  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer' };
+  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer',
+                chop: 'woodcutter', saw: 'woodcutter' };
   function classFor(verb) {
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
@@ -44167,7 +44171,7 @@ log('gamemode loaded:',
     sits at the threshold rather than running away, so the moment the Master
     turns up the next piece of work is the one that lands.
 
-    key is a class ('miner'), a half ('charburner') or a school, and it is
+    key is a class ('miner'), a half ('joiner') or a school, and it is
     also allowed to be the class verb ('mine'), which is resolved to its
     class here so a caller at a salt seam does not have to know the word.
 
@@ -45059,7 +45063,7 @@ log('gamemode loaded:',
     return rankIndex(have) >= rankIndex(rank || 'novice');
   }
 
-  /** The class verbs. The only question the five gates ask. */
+  /** The class verbs. The only question every class gate asks. */
   function canDo(state, verb) {
     var s = state || fresh();
     var cls = classFor(verb);
@@ -56647,7 +56651,7 @@ module.exports = {
       }
       if (have < UPKEEP_WOOD_COUNT) {
         return 'Keeping ' + nameOf(w.building) + ' up takes ' + UPKEEP_WOOD_COUNT + ' Firewood, and you have ' +
-               (have ? have : 'none') + '. A woodwright splits it at a chopping block, or Mend takes a minute of work instead.';
+               (have ? have : 'none') + '. A woodcutter splits it at a chopping block, or Mend takes a minute of work instead.';
       }
       var left = UPKEEP_WOOD_COUNT;
       for (var j = entries.length - 1; j >= 0 && left > 0; j--) {
@@ -81301,8 +81305,8 @@ return module.exports;
   is no. It is the only writer of that property.
 
   IT IS ALSO THE ONE DOOR THE WORLD KNOCKS ON. A salt seam and a nirnroot ask
-  gate() whether this person's class owns that verb, a kiln asks gateHalf()
-  about the charburner half, and each of them calls credit() once the yield is
+  gate() whether this person's class owns that verb, a bench asks gateHalf()
+  about a profession's half, and each of them calls credit() once the yield is
   in somebody's hands, which is what counts the work and raises the rank. The
   stations hold no rules of their own: they know what was pressed and nothing
   about who is allowed to press it.
@@ -82874,7 +82878,7 @@ return module.exports;
 
     One sentence, the class that owns it named, and what to do about it,
     because 'you cannot do that' with no name in it is how a person ends up
-    thinking the server is broken. classes.md: the five verbs are exclusive,
+    thinking the server is broken. classes.md: the class verbs are exclusive,
     'if you want leather you know a hunter'.
   */
   var VERB_REFUSAL = {
@@ -82882,7 +82886,9 @@ return module.exports;
     fish: 'Only a fisher can fish. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
-    farm: 'Only a farmer can bring a crop in. Ask one.'
+    farm: 'Only a farmer can bring a crop in. Ask one.',
+    chop: 'Only a woodcutter can work a chopping block. Ask one.',
+    saw: 'Only a woodcutter can work a sawmill. Ask one.'
   };
 
   var NO_CLASS = 'You have not chosen a class yet. Press Escape and choose one under Class.';
@@ -82898,9 +82904,9 @@ return module.exports;
   }
 
   /**
-    The same for a profession's half rather than a class verb: a kiln is
-    Charburner work, and a Woodwright gets the novice of it for nothing
-    because it is their sister half. The caller passes the sentence for
+    The same for a profession's half rather than a class verb: a woodworking
+    bench piece is Woodwright work, and a Joiner gets the novice of it for
+    nothing because it is their sister half. The caller passes the sentence for
     'you do not work that half', because only the caller knows what was
     pressed.
   */
@@ -83729,7 +83735,7 @@ return module.exports;
     liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
     haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
     woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
-    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+    joiner: [{ item: '6f993:Skyrim.esm', count: 2 }]
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
@@ -84224,7 +84230,7 @@ return module.exports;
       is written out over TOOLS.
 
       Here for the same reason the seed is here: this is the moment the server
-      learns somebody has become a Miner, a Woodworker or a Farmer, and it
+      learns somebody has become a Miner, a Woodcutter or a Farmer, and it
       cannot run twice, because this line is past the refusal above and neither
       pickClass nor pickProfession will take a second one.
 
@@ -84535,7 +84541,7 @@ return module.exports;
   var REACH = 400;
   // Each trade's guild trader, for the Cook's last line. A class, a warrior
   // and a mage have none of their own, and the line leaves it out.
-  var TRADE_ROLE = { smith: 'Smith', woodworker: 'Woodworker', tailor: 'Tailor',
+  var TRADE_ROLE = { smith: 'Smith', carpenter: 'Carpenter', tailor: 'Tailor',
                      enchanter: 'Enchanter', cook: 'Cook', alchemist: 'Alchemist' };
 
   try {
@@ -104201,7 +104207,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     */
     /*
       master is a Master Carver's fire or kiln (#1398):
-      docs/systems/professions/woodworker.md, "the hottest the warmth rules
+      docs/systems/professions/carpenter.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
     /*
@@ -105887,13 +105893,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /*
     MASTER CARVER'S FIRE (#1398).
 
-    docs/systems/professions/woodworker.md: fires and kilns a master
-    woodworker builds or works are the hottest the warmth rules allow, 48 at
+    docs/systems/professions/carpenter.md: fires and kilns a master
+    carpenter builds or works are the hottest the warmth rules allow, 48 at
     your feet and still nothing at 300, where any other fire is 34.
 
     The server cannot see which fire is which: the client says only how far
     the nearest one is. So a fire is a Master Carver's while one is working
-    it: a master woodworker who is within reach of a fire, and you within
+    it: a master carpenter who is within reach of a fire, and you within
     reach of them in the same cell. That is the master's own fire, the kiln
     they burn at, and whoever is standing at it with them. Nobody builds a
     fire in this world yet, so working one is the whole of it today.
@@ -126679,7 +126685,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       throw new Error('Invalid NPC catalogue placement');
     if((row[6]==='transport' || row[13]!==undefined) &&
         !(row[6]==='transport' && ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
-        !(row[6]==='trader' && ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
+        !(row[6]==='trader' && ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
           data.merchantRoles && Object.prototype.hasOwnProperty.call(data.merchantRoles,row[0]) &&
           data.merchantRoles[row[0]]===row[13]))
       throw new Error('Invalid NPC role title');
@@ -130749,17 +130755,17 @@ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.string
 // published or gone, and none is kept only to finish old promises (#7488).
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
- 'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
+ 'q-rift-carpenter-hunt-arrows':'cd592ba3cb759ee23ef4dd865592dd0c4f2161ab0bada121cebbf633ec9deecf',
  'q-falkreath-tailor-mourning-threads':'82e482f5a894a0051905ae7ffea42aa91cc419e2559afe1dde95c070b91f78f3',
  'q-haafingar-cook-dock-supper':'cfd57250d82ce20c23fa8db5c802509e103d6dd8c0e0a55654b1ed4da12c8a11',
  'q-hjaalmarch-alchemist-marsh-poultices':'5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652',
- 'q-whiterun-smith-spare-pick':'df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0',
- 'q-rift-woodworker-spare-pole':'5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74',
+ 'q-whiterun-smith-spare-hafted-pick':'9062605b7b98b0154bdf4a94f6c1e14f394b3d1860a699b7ae2d016322b98a71',
+ 'q-rift-carpenter-spare-pole':'dfdcdc14acd56e04d3fbee6b9e0562d02955ee29b71b7dfce168fe9c39b87ca4',
  'q-falkreath-tailor-trail-boot-pair':'2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
- 'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
- 'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
+ 'q-whiterun-smith-ebony-seam-hafted-account':'307753f8957260f8fb286f721b9e3349f106350791aba81f7d6d6f73321d8e3a',
+ 'q-whiterun-carpenter-outfitter-reserve':'d530b6a98867584becb397a4a0ef303b39998783f57a64edaa2edc8ce797b2fa',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
  'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
@@ -130768,9 +130774,9 @@ const publication=Object.freeze({
  'q-whiterun-enchanter-commission-rack':'531aabc2aaf3355f9867da014fb417e68b0a6171df577e82d7b39b61c5713787',
  'q-whiterun-smith-steel-blade-set':'b40b831c7c694b54bc1ae5d771e78136855044c542e78c02b492d0232970a43c',
  'q-whiterun-smith-glass-defence':'73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9',
- 'q-whiterun-woodworker-first-water-kit':'853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06',
- 'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
- 'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
+ 'q-whiterun-carpenter-first-water-kit':'2888929026b5ba4a36f2f328334e469cbd22d6a64562b7a90b4a0ff00d1085cb',
+ 'q-whiterun-carpenter-orcish-bow-kit':'916e37b08ac16b2e079d1689e3a7e3f0bd1276e4713d6dcc44eb9f07668855c7',
+ 'q-whiterun-carpenter-briquette-tools':'29bd42f28aa3da4855182a00143239378446f3955c5ab6018f5f0be5e68ae69c',
  'q-whiterun-tailor-hunt-feast-ribbons':'ebc1fece8c87c358e29c25945d428355036fd4bfe89d2c220c4f630d78b9ad89',
  'q-whiterun-tailor-outfit-trade':'bedab68b9b15561e69ffc3099dd03cacef2ddecdec350b83a9275223d185aad5',
  'q-whiterun-enchanter-glass-blade-supplies':'9b7585d22ff171b69fdd036ac4a72b191f34797d92350b77dde6c766d24eab37',
@@ -130783,10 +130789,10 @@ const publication=Object.freeze({
  'q-solitude-smith-advanced-pack':'a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82',
  'q-solitude-smith-expert-pack':'1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49',
  'q-solitude-smith-master-pack':'90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8',
- 'q-solitude-woodworker-novice-pack':'9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6',
- 'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
- 'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
- 'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
+ 'q-solitude-carpenter-novice-pack':'f545b462cbc752a439a3537f98d16f5b5d8e0550814ee8314dca0f6be93575d7',
+ 'q-solitude-carpenter-advanced-pack':'be778bed6f09ebcea724a95d682425468da688b35c12c30e258236470655f880',
+ 'q-solitude-carpenter-expert-pack':'29e34beec01cc5040bf95fb3184fc76b009e20d44b83ca63d06dd2c13bbf127b',
+ 'q-solitude-carpenter-master-pack':'54c88b088d823e19724d13439e9615e0ace093efbe4d6d73d2305b51d2de94b0',
  'q-solitude-tailor-novice-pack-trade':'7bfef26fa1acff44841e9e5dcb56eb2f87a4ee97e5960988a3568fac1c149440',
  'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
  'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
@@ -130802,13 +130808,13 @@ const publication=Object.freeze({
  'q-solitude-alchemist-advanced-pack':'9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6',
  'q-solitude-alchemist-expert-pack':'cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b',
  'q-solitude-alchemist-master-pack':'589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4',
- 'q-riften-smith-novice-pack':'799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9',
+ 'q-riften-smith-novice-hafted-pack':'144dafdcb7875da9105ff80b53e0b48c65c526c02ca36b31419788a88626e3cd',
  'q-riften-smith-advanced-steel-pack':'1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee',
  'q-riften-smith-expert-pack':'dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2',
- 'q-riften-smith-master-pack':'960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661',
- 'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
- 'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
- 'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
+ 'q-riften-smith-master-hafted-pack':'8fdead010345032d0e00c80c6dd9200a4e18d4cd147492371c61c42b66fac7a9',
+ 'q-riften-carpenter-advanced-pack':'a469afc6f6e1b5d6f26660f12782a42cd15e26240178eb402f17eb54ce4ad44e',
+ 'q-riften-carpenter-expert-pack':'11c772d779676d187f800c10fb23f130995d753efdaeb1b029d8045cbef0bbe3',
+ 'q-riften-carpenter-master-pack':'f29f1ef9eb51fe485bca46e28094c67b705f11dfdebdc79a61496afcd2cb4f8e',
  'q-riften-tailor-novice-goods-trade':'04cc60ea54d4cb11c84868dcf65f2a74a73191fb73ad8f1aabe9459884c3c840',
  'q-riften-tailor-expert-goods':'f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5',
  'q-riften-tailor-master-goods':'9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc',
@@ -130828,10 +130834,10 @@ const publication=Object.freeze({
  'q-markarth-smith-advanced-pack':'87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc',
  'q-markarth-smith-expert-pack':'f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd',
  'q-markarth-smith-master-pack':'f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c',
- 'q-markarth-woodworker-novice-pack':'4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7',
- 'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
- 'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
- 'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
+ 'q-markarth-carpenter-novice-pack':'9b46b33cb663208dab38c6aceba0896286ea37516b55629b93f7208cf3cbe9bb',
+ 'q-markarth-carpenter-advanced-charcoal-pack':'dfc2b5a02adf0b3f5e8ce0885667d11e89a83d901e52b3aaf08076a0d280935e',
+ 'q-markarth-carpenter-expert-pack':'94c669eea76219d968c06fb270610b4304519d349d44c29106a2c8fa1e2bbb7a',
+ 'q-markarth-carpenter-master-pack':'b3c835473f8d3e6ef0adbcce4fe1c4b0c6335c6d660cb43533b424240f3ea80f',
  'q-markarth-tailor-novice-pack-trade':'d10405bebb5304de43afe8cc8ca436ed73e617eb807b1bff1106275c772d06c7',
  'q-markarth-tailor-advanced-pack-trade':'4562af88a133ac0dd20922febac5d96bae27b018b2ce5fe1f003a07d01df7b27',
  'q-markarth-tailor-expert-pack-trade':'9f6c4998aa12746d11d8ec9dba1d70ee14e4ce44e40838812703fe64822aedc0',
@@ -130852,10 +130858,10 @@ const publication=Object.freeze({
  'q-windhelm-smith-advanced-pack':'09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990',
  'q-windhelm-smith-expert-pack':'e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa',
  'q-windhelm-smith-master-pack':'a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856',
- 'q-windhelm-woodworker-novice-pack':'284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44',
- 'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
- 'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
- 'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
+ 'q-windhelm-carpenter-novice-pack':'795ea2674d5b3a3c985e1f75ca0f8d71b6d4136b7273e608f566baab9082866c',
+ 'q-windhelm-carpenter-advanced-pack':'5225ec87fb953f726a0dcb91064a02d882f100a6def0fcf7fcdf094b3a704468',
+ 'q-windhelm-carpenter-expert-pack':'94fe4d43e7052f39edaa29b86344c9184ca508c47bf5579d1107b4d850b890c0',
+ 'q-windhelm-carpenter-master-pack':'0df03bf91c8e4150058f9ea0390c6a941ef855646cf2fe9e1666b707da172ef3',
  'q-windhelm-tailor-novice-pack-trade':'0bf2c8cb873b821598560b00bee30e711891466556d13c9f24b4cb89acc5e82e',
  'q-windhelm-tailor-advanced-pack-trade':'75c40ac022c00648c602b57c57e7211a7e66b4f54d00a48cd0f2f43ba5440b3b',
  'q-windhelm-tailor-expert-pack-trade':'40336faa940615e526730094f6ee9d6803a397c1779450f0bcd17ebe4f5dd31e',
@@ -130876,10 +130882,10 @@ const publication=Object.freeze({
  'q-morthal-smith-advanced-goods':'1bc89603c66a9c0dc75ac345f27819f9167ecc17ef4acd15e356655b5eefe99f',
  'q-morthal-smith-expert-goods':'c0811094cccca327fc86cbc7d5138890bdb6be0fe36d49ddedfcf0eeb3d926f5',
  'q-morthal-smith-master-goods':'5a8c4bcc4c213cbfbbe1fa0059bbde36064fb06242a95fd9747a25d91240f3de',
- 'q-morthal-woodworker-novice-goods':'9a85840ac4ad2231f01fdbbd306e617431458f445fda86b7a574928ff8693d9f',
- 'q-morthal-woodworker-advanced-charcoal-goods':'7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572',
- 'q-morthal-woodworker-expert-goods':'48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3',
- 'q-morthal-woodworker-master-goods':'5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0',
+ 'q-morthal-carpenter-novice-goods':'fd0b69724f221fb31fc20ed0758dd803066328dc4ee603774b0674b8d7c4bc1e',
+ 'q-morthal-carpenter-advanced-charcoal-goods':'e5184456257173736220097e302398defcd02fc5044ed89c89b40d7ec6d97ed7',
+ 'q-morthal-carpenter-expert-goods':'2386a49a932b93677d7e5164198bf3d39ae8d7e255afee72bc0f840251e4d1bf',
+ 'q-morthal-carpenter-master-goods':'15d7008375d5ee3c343c67c494e5923627b1f21b2c77b45648f4c450bffba741',
  'q-morthal-tailor-novice-goods-trade':'e4e224ce38bc4e489137d66631b1276193ed8b46034223e5b16dc13fbaf1bf19',
  'q-morthal-tailor-advanced-goods-trade':'811c2f58e636be8ec254790198469602d13112931601b0086685c6e3d1acadf9',
  'q-morthal-tailor-expert-goods-trade':'5a0b7039d896262f0ebb807386321fc9ff09f627a398cfa0e3d54406c7e8ce9c',
@@ -130899,10 +130905,10 @@ const publication=Object.freeze({
  'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
  'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
  'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
- 'q-dawnstar-woodworker-novice-goods':'cf01b460549b32746886b0fc69cad49cbe03f8969903f9e8082a3a6f85476d59',
- 'q-dawnstar-woodworker-advanced-goods':'85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa',
- 'q-dawnstar-woodworker-expert-goods':'c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791',
- 'q-dawnstar-woodworker-master-goods':'f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7',
+ 'q-dawnstar-carpenter-novice-goods':'45f27a9aa28cc951e71857287408d200fff75e95f16fda5b8e8fcc9cd41a01d8',
+ 'q-dawnstar-carpenter-advanced-goods':'d8f7cc0353aa77e6ff89dbc7d357d920587022b40c268bdadd00b90472ab7267',
+ 'q-dawnstar-carpenter-expert-goods':'9af3f5b08b6e2985ee1da1597a8dfd50cc0e06dc6f66e8fe7380bd1f2322e7f7',
+ 'q-dawnstar-carpenter-master-goods':'aed71f44a21809c4a63f98da67e8b037ae8c1c4eb3fd34c5403fe874065e6f65',
  'q-dawnstar-tailor-novice-pack-trade':'b8ac62692e0875df0391386712bb59b60e19567bbb1bd539671042d3185219d7',
  'q-dawnstar-tailor-advanced-pack-trade':'6758957baf3b41a9eae896739823f766af0ecd1a2fc6609cf7f4b0e2a3f258db',
  'q-dawnstar-tailor-expert-pack-trade':'0f7d7ed4a4d48cd9e3d504f415eaac9e897657c2e372a64632c188a7819a25c1',
@@ -130923,10 +130929,10 @@ const publication=Object.freeze({
  'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
  'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
  'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
- 'q-winterhold-woodworker-novice-goods':'9ad2a9994b0855e887765cac05055f13aed4bb4a272312bba5163bbb32b85665',
- 'q-winterhold-woodworker-advanced-charcoal-goods':'9de1eb26c4be65fbc84dd1fc2a38a6251653ca629492cf1444a1265ba728839f',
- 'q-winterhold-woodworker-expert-goods':'529db0b11b9d082611c5669ac4ef03e324b426858a360b3bfa139295278a6ff4',
- 'q-winterhold-woodworker-master-charcoal-goods':'8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f',
+ 'q-winterhold-carpenter-novice-goods':'e2caf9118e4a0bff11643d7a30d2b47d2b7d3b4c9297cb84abbe4a55a1167dba',
+ 'q-winterhold-carpenter-advanced-charcoal-goods':'176111ceb27f907b2235af264e2d17cdcf5f1abbfa0eccf5126d19da9e9c2776',
+ 'q-winterhold-carpenter-expert-goods':'00ceccf0cb5624308856ba28d15551b75e229e8b7948fa469f7ee1651709d4ba',
+ 'q-winterhold-carpenter-master-charcoal-goods':'e6db9025e53fbb4448598677dfdd9c810a1c9564163244541a3739c2cc124690',
  'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
  'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
  'q-winterhold-tailor-expert-pack-trade':'4bdf7fb3f78f0c8b30ed47d20e786a73b5dac5c56f5efc05eb8f305d8b061d30',
@@ -130946,10 +130952,10 @@ const publication=Object.freeze({
  'q-falkreath-smith-advanced-pack':'bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd',
  'q-falkreath-smith-expert-pack':'88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5',
  'q-falkreath-smith-master-pack':'8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864',
- 'q-falkreath-woodworker-novice-pack':'fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8',
- 'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
- 'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
- 'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
+ 'q-falkreath-carpenter-novice-pack':'47c54fd48a82a755f58f62bc4b8cc184c99ba89aa673ecc1fc2b994517e2cb4c',
+ 'q-falkreath-carpenter-advanced-pack':'b060482deb40fbb11af1516ec467f65aeae2a0716e4a5504231f8cf7df586ff4',
+ 'q-falkreath-carpenter-expert-pack':'cb745c6c2879ac2d3c56d0cc552be195d95d65978d80af3810e45bdb67bd5ce6',
+ 'q-falkreath-carpenter-master-pack':'a71d5d2d2282518274460f53a3b3bcc5c8ba68c6d47f762f1c97f1afaf41e8ea',
  'q-falkreath-tailor-advanced-goods-trade':'9e6de8f911f9608d5f7cbd08771607acf9ae6b1d23a4654a979faeddb48cdea4',
  'q-falkreath-tailor-expert-goods-trade':'88024464bed1a15025f21036429a28138436cbaf0ecdf8862e60870c0d2adf6f',
  'q-falkreath-tailor-master-goods':'ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e',
@@ -130969,10 +130975,10 @@ const publication=Object.freeze({
  'q-ravenrock-smith-advanced-pack':'1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349',
  'q-ravenrock-smith-expert-pack':'5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5',
  'q-ravenrock-smith-master-pack':'abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be',
- 'q-ravenrock-woodworker-novice-pack':'e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf',
- 'q-ravenrock-woodworker-advanced-pack':'da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f',
- 'q-ravenrock-woodworker-expert-pack':'533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67',
- 'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
+ 'q-ravenrock-carpenter-novice-pack':'1c77c7107de4bbd91fecc79b41efe2e6413ec76b68fece7fa7e0edc474d2680d',
+ 'q-ravenrock-carpenter-advanced-pack':'948c2392160df4d9c92aa63d9949256ebf89a1375950c049cef742dc71ab4207',
+ 'q-ravenrock-carpenter-expert-pack':'928a40dbd3c8eaeca72e7606a24419413861572bd7e9e6332eeacf484e5ed493',
+ 'q-ravenrock-carpenter-master-pack':'31466aa9c368f1035e6b3b18cea2e123583ec83092c3973cea25f91375a9a4c5',
  'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
  'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
  'q-ravenrock-tailor-expert-pack-trade':'15255fbb8c82000fb0bb6263ffb69c35d2d15bf2fe51ad0849bf166b3e35c72f',
@@ -130989,7 +130995,17 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-advanced-pack':'cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f',
  'q-ravenrock-alchemist-expert-pack':'89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45',
  'q-ravenrock-alchemist-master-pack':'228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927',
- 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
+ 'q-whiterun-woodcutter-forge-supply':'d2bca5c616b0c318956d81a0003aebda72ddb879bcc0d5f6ad98fed1e0293b3d',
+ 'q-whiterun-carpenter-tavern-seats':'74d7c63e93ba6adf940b6b878a0e454dda542e2d3224d871423c22a1855f3ebb',
+ 'q-solitude-carpenter-dock-table':'37186693e3674d9be52ce2bd50e710ac082d4f6452585efff58b031d98229569',
+ 'q-riften-carpenter-bunkhouse':'6aa77fe4e2cd57ead7fef6d4ba61b4d5de34e82259f8ce8c102d9b1f70ed52ba',
+ 'q-markarth-carpenter-storeroom':'bde69593097f8afa6cb351475d333892523358ca42a853957e7204095dd0820a',
+ 'q-windhelm-carpenter-fine-parlour':'306375cf314927bf947f531e08454359521a2bd9f1796335d2fed88ddf302e5f',
+ 'q-morthal-carpenter-travellers-kit':'1646daf0448f57505711abfa3378ead5e0f7193e36efc7a59281ddaa76750701',
+ 'q-dawnstar-carpenter-bedchamber':'4089d529532a282237a0c5afde597d663a0d7c964c42e116c623d686cd5a4b2a',
+ 'q-falkreath-carpenter-long-table':'12ed67cf4724e3d61bf9ecc5cd396202ea5b1dcf06b974ae34e0b66cba4bcaf0',
+ 'q-winterhold-carpenter-two-beds':'ab9e1a6ff8b49ab6c7b65b632353b4d3bb8ddfcc6efa9b42bc37abb6b3698129',
+ 'q-ravenrock-carpenter-household':'fb2b37ba510c36b5e6ec3259bd82b196d068d57ace62c9e9fea50d14f1e4eab4'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -131466,7 +131482,10 @@ function createQuestEligibility(source) {
       function rankOf(name) { return missing('This work requires ' + title(gate.rank) + ' standing in ' + name + '.'); }
       if (field(gate, 'classKey') !== undefined) {
         var cls = table.classes[gate.classKey].name || title(gate.classKey);
-        if (field(state, 'cls') !== gate.classKey) return missing('This work requires the ' + cls + ' class.');
+        // The own class, or the one extra class a Master taught (#9574).
+        var taught = strings(field(state, 'classTaught')) || [];
+        if (field(state, 'cls') !== gate.classKey && taught.indexOf(gate.classKey) < 0)
+          return missing('This work requires the ' + cls + ' class.');
         return hasRank(gate.classKey) ? {ok:true} : rankOf(cls);
       }
       var profession = table.professions[gate.profession], name = profession.name || title(gate.profession);
@@ -131703,7 +131722,7 @@ const MERCHANT_ROLES = (function () { const module = {exports:{}};
 'use strict';
 // Role admission does not retire actors or write economy state.
 function prepareMerchantRoleStage(population,catalog,stage,native) {
-  const roles=['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  const roles=['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',
     windhelm:'Eastmarch',morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',
     falkreath:'Falkreath',ravenrock:'Solstheim'};
@@ -132413,7 +132432,7 @@ var COMMISSIONS=typeof MERCHANT_COMMISSIONS!=='undefined'?MERCHANT_COMMISSIONS:r
 var QUEST_TRANSFER = typeof QUEST_TRANSACTIONS !== 'undefined' ? QUEST_TRANSACTIONS : require('./quest-transactions');
 
 function createRolePermissions(places, tables) {
-  var roles = ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  var roles = ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   var directions = ['buy','sell','supply'], compiled = new Map(), bindings = new Map();
   if (tables !== undefined) {
     if (!tables || typeof tables !== 'object' || Array.isArray(tables) ||

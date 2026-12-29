@@ -24,7 +24,7 @@
        repository's own plugins, so a new revision or a content change
        without a rebuild turns this red
     R  the 26 recipes #2529 moved are at the woodworking bench in
-       game/data/recipes.json with every Woodworker row the forge carried
+       game/data/recipes.json with every Carpenter row the forge carried
        (#3120, #6194), and the bench tables open it for the Woodwright
     S  the real property block over a pretend engine: at start every bench
        stands at its point next to its forge, turned before it is moved, so
@@ -257,7 +257,7 @@ const furnitureOuts = furnitureOn.filter((p) => furnitureDoc.categories[p.catego
 // And the Woodwright's forge rows #3120 moved to its home bench (movedFrom
 // keeps the forge their mod put them at), and the cook's wooden ladle
 // (#3162), a woodwright's, written by Add-ContentRecords.py at the same bench.
-// #3120 moves every Woodworker row its mod put at a smithing forge (the forge
+// #3120 moves every Carpenter row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
 // keeps one. The three weapon conversions the Last plugin hides are refused
 // before assignment to a trade (#4509). Patrick's picks of 20 December
@@ -271,7 +271,7 @@ const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
 const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipes.unowned || {}), Object.keys(recipes.refused || {}))
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
-  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker' && furnitureStations.indexOf(r.out) < 0);
+  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Carpenter' && furnitureStations.indexOf(r.out) < 0);
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
 // #5731 adds exactly three native MISC instruments and #7167 the war horn;
 // all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,
@@ -292,7 +292,7 @@ for (const expected of INSTRUMENTS) {
   const row = found[0];
   yes('R0 ' + expected.editorId + ' is one owned ' + (expected.rank || 'novice') + ' Woodwright recipe for Skyrim MISC, with its exact materials',
     found.length === 1 && row === recipes.recipes[expected.recipe] && row.plugin === 'Thornswood-Content.esp' &&
-    row.out === expected.out && row.type === 'MISC' && row.makes === 1 && row.owner === 'Woodworker' &&
+    row.out === expected.out && row.type === 'MISC' && row.makes === 1 && row.owner === 'Carpenter' &&
     row.half === 'Woodwright' && row.rank === (expected.rank || 'novice') && row.book !== 'cut' && !row.movedFrom &&
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
@@ -305,10 +305,10 @@ const BOWS_AND_BLANKS = ['ThornswoodRecipeBowHunting', 'ThornswoodRecipeBowLong'
   'ThornswoodRecipeStaffAlteration'];
 const bowsAndBlanks = atBench.filter(r => BOWS_AND_BLANKS.indexOf(r.editorId) >= 0);
 const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length - bowsAndBlanks.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (29 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments, not counting the bows and staff blanks of #4644 (' +
-    atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Carpenter row #3120 moved off the forges (29 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments, not counting the bows and staff blanks of #4644 (' +
+    atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Carpenter rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
     movedAt === 26 && madeMoved === 29 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
-    atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
+    atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Carpenter') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));
 const bbb = /const BENCH_BY_BASE = (\{.*\});/.exec(gm);

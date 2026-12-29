@@ -102,8 +102,8 @@ if (pageLit && classesLit && profLit && treeLit && schoolsM) {
     yes('and every class the server has is offered' +
         (missing.length ? ' (nobody can pick: ' + missing.join(', ') + ')' : ''),
         missing.length === 0);
-    yes('there are five of them, which is what the rulebook says',
-        serverClasses.length === 5);
+    yes('there are six of them, which is what the rulebook says',
+        serverClasses.length === 6);
   }
 
   // --------------------------------------------------------- professions

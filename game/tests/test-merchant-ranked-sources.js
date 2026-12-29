@@ -9,7 +9,7 @@ const {validateRankedQuests,needsVanillaQuest}=require('../../scripts/dev/Mercha
 const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse(JSON.stringify(value));
 const doc=load('merchant-ranked-quests'),source={
  commissionQuestGates:require('../../scripts/dev/CommissionQuestGates.json'),legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
- roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
+ roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,classWork:load('recipes').classWork||{},harvests:load('harvests').harvests,ores:load('ores').ores,
  published:Object.fromEntries(load('merchant-commission-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
 // A published job whose recipe is cut is refused, pinned or not: nothing keeps
 // one only to finish promises accepted before the wipe (#7488).
@@ -21,7 +21,7 @@ const doc=load('merchant-ranked-quests'),source={
  assert.ok(Object.hasOwn(cut.published,row.id),'the job checked is a published one');
  assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
 }
-assert.equal(validateRankedQuests(doc,source).length,232);
+assert.equal(validateRankedQuests(doc,source).length,242);
 {
  const race={function:130,or:true},stage={function:58,or:true};
  assert.equal(needsVanillaQuest([race,race,stage]),false,'race or race or stage has an alternative');
@@ -51,7 +51,7 @@ for(const defect of ['source','quantity','price','merchant','tier','duplicate','
  if(defect==='merchant')broken.quests[0].merchant.base='10:Skyrim.esm';
  if(defect==='tier')broken.quests[0].tier='novice';
  if(defect==='duplicate')broken.quests.push(copy(broken.quests[0]));
- if(defect==='half-source')broken.quests[1].goods[0].recipe.half='Charburner';
+ if(defect==='half-source')broken.quests[1].goods[0].recipe.half='Joiner';
  if(defect==='missing-part')broken.quests[0].goods.length=1;
  if(defect==='difficulty')broken.quests[2].goods.forEach(g=>g.count=1);
  if(defect==='held')sources.roles.records[broken.quests[0].goods[0].item].flags|=0x20;
@@ -92,7 +92,7 @@ for(const defect of ['source','quantity','price','merchant','tier','duplicate','
 // copy offered as a new commission is refused, and a published one whose
 // text no longer hashes to its pin is refused.
 {
- const id='q-morthal-woodworker-expert-goods',reference='8f0:MoreCraftableEquipment.esp';
+ const id='q-morthal-carpenter-expert-goods',reference='8f0:MoreCraftableEquipment.esp';
  const sources={...copy(source),gates};
  Object.assign(sources.recipes[reference],{bench:'154e1:Thornswood-Content.esp',benchName:'ThornswoodCraftingWoodworking',
   movedFrom:'88105:Skyrim.esm',movedFromName:'CraftingSmithingForge'});
@@ -100,7 +100,7 @@ for(const defect of ['source','quantity','price','merchant','tier','duplicate','
  assert.ok(row&&row.goods.some(good=>good.recipe&&good.recipe.reference===reference),'the Morthal parcel names the Falmer Arrow recipe');
  parcel.quests=[row];sources.legacy=[];
  assert.doesNotThrow(()=>validateRankedQuests(parcel,sources),'a published commission is held to its pin when a recipe it copied moves bench');
- const offered=copy(parcel);offered.quests[0].id='q-morthal-woodworker-expert-again';
+ const offered=copy(parcel);offered.quests[0].id='q-morthal-carpenter-expert-again';
  assert.throws(()=>validateRankedQuests(offered,sources),/source evidence/,'a new commission still copies today\'s recipe field for field');
  const edited=copy(parcel);edited.quests[0].goods.find(good=>good.recipe.reference===reference).recipe.bench='154e1:Thornswood-Content.esp';
  assert.throws(()=>validateRankedQuests(edited,sources),/source evidence/,'a published commission whose text changed is refused');
@@ -133,4 +133,4 @@ for(const merchant of source.roster.filter(row=>row.bookHold==='whiterun'))for(c
  assert.ok(all.some(row=>row.merchant.reference===merchant.reference&&row.tier===tier),merchant.role+'/'+tier);
 for(const kind of ['classes','professions'])for(const key of Object.keys(progression.__thornswoodProgression.TABLE[kind]))
  assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2,'Two offers for '+kind+'/'+key);
-console.log('PASS 232 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');
+console.log('PASS 242 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');

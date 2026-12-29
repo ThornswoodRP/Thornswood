@@ -157,7 +157,7 @@ text = guide('Warrior');
 yes('C4 a Warrior reads the maneuvers, by half and rank', /SetBulwarkNovice1545 s/.test(text) && /WreckBerserkerMaster/.test(text));
 yes('C4 a Mage counts each school\'s spells', /Destruction.*\d+ spells/.test(guide('Mage')));
 yes('C4 an Alchemist reads the alchemy lab', /BlightbrewerAlchemy lab/.test(guide('Alchemist')));
-['Cook', 'Enchanter', 'Tailor', 'Woodworker'].forEach(guide);
+['Cook', 'Enchanter', 'Tailor', 'Carpenter'].forEach(guide);
 yes('C5 nothing on any tab was sent to the server', m.lines.length === before && !m.told.some(function (t) { return /pick/.test(t); }));
 m.menu.close();
 

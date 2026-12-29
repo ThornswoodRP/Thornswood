@@ -3,13 +3,13 @@
 // #9519 ("Sawmills don't work"). Patrick, 20 Dec 2026, page answer A:
 // design it, logs into firewood. A press on a lumber mill's log pile
 // (ResourceObjectSawmill, Skyrim.esm 071c47) saws one log into firewood for
-// a Woodwright, with a Charburner at novice; the mill is the tool, so no axe
-// is asked for; one mill saws one log at a time.
+// a Woodcutter, the chopping block's class since #9572; the mill is the tool,
+// so no axe is asked for; one mill saws one log at a time.
 //
 // This lifts the sawmill block out of game/gamemode.js and runs it against
-// stand-ins for the reach, the half gate, the pack and the work count:
-//   W1  a Woodwright in reach gets SAW.perLog firewood and one piece of work;
-//   W2  out of reach, or not a Woodwright, gets nothing and is told why;
+// stand-ins for the reach, the class gate, the pack and the work count:
+//   W1  a Woodcutter in reach gets SAW.perLog firewood and one piece of work;
+//   W2  out of reach, or not a Woodcutter, gets nothing and is told why;
 //   W3  a second press on the same mill while it saws gets nothing and the
 //       seconds left, and another mill saws at once; after SAW.logMs it saws
 //       again;
@@ -34,11 +34,11 @@ const b = a < 0 ? -1 : src.indexOf('\n}\n', src.indexOf('function sawLog(', a));
 yes('the sawmill block is in the gamemode', a >= 0 && b > a);
 if (a >= 0 && b > a) {
   const state = { now: 1000, reach: true, gate: null, pack: [], work: [], gathered: [] };
-  const api = new Function('Date', 'withinResourceReach', 'halfGate', 'addItem', 'economyGathered', 'creditWork', 'ITEMS',
+  const api = new Function('Date', 'withinResourceReach', 'classGate', 'addItem', 'economyGathered', 'creditWork', 'ITEMS',
     src.slice(a, b + 3) + '\nreturn { SAW: SAW, SAWMILLS: SAWMILLS, isSawmill: isSawmill, sawLog: sawLog };')(
     { now: () => state.now },
     () => state.reach,
-    (actor, half, rank) => (half === 'woodwright' && rank === 'novice' ? state.gate : 'wrong gate'),
+    (actor, verb) => (verb === 'saw' ? state.gate : 'wrong gate'),
     (actor, item, n) => { state.pack.push([actor, item, n]); return true; },
     (actor, item, n) => { state.gathered.push([actor, item, n]); },
     (actor, key) => { state.work.push([actor, key]); return ''; },
@@ -46,11 +46,11 @@ if (a >= 0 && b > a) {
 
   yes('W0 the one sawmill base is the log pile', api.isSawmill('71c47:Skyrim.esm') && !api.isSawmill('7022e:Skyrim.esm'));
   const line = api.sawLog(7, 100);
-  yes('W1 a Woodwright in reach gets a log of firewood',
+  yes('W1 a Woodcutter in reach gets a log of firewood',
     JSON.stringify(state.pack) === JSON.stringify([[7, 'firewood', api.SAW.perLog]]) &&
     line === 'The saw cuts a log into ' + api.SAW.perLog + ' firewood.');
-  yes('W1 and one piece of Woodwright work, gathered once',
-    JSON.stringify(state.work) === '[[7,"woodwright"]]' && state.gathered.length === 1);
+  yes('W1 and one piece of sawing work, gathered once',
+    JSON.stringify(state.work) === '[[7,"saw"]]' && state.gathered.length === 1);
 
   state.now += 1000;
   const busy = api.sawLog(8, 100);
@@ -64,8 +64,8 @@ if (a >= 0 && b > a) {
 
   state.reach = false;
   yes('W2 out of reach gets nothing', api.sawLog(9, 102) === 'Come closer to the sawmill.' && state.pack.length === 3);
-  state.reach = true; state.gate = 'Only a Woodwright.';
-  yes('W2 nor does somebody the half gate refuses', api.sawLog(9, 103) === 'Only a Woodwright.' && state.pack.length === 3);
+  state.reach = true; state.gate = 'Only a woodcutter.';
+  yes('W2 nor does somebody the class gate refuses', api.sawLog(9, 103) === 'Only a woodcutter.' && state.pack.length === 3);
 }
 
 yes('W4 the activate handler sends a sawmill press to sawLog',

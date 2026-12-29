@@ -8,9 +8,10 @@ Dinners and desserts.
 The oven is either half, from novice. The cookpot is the
 Hearthcook's, from novice, and opens for a Confectioner too, as the
 sister half: at the pot a confectioner stops at novice meals. The
-grain mill opens for a Hearthcook at advanced and for nobody else. Its
-one row, flour, is Hearthcook advanced work, because wheat is advanced
-farm work, and the sister half goes no further than novice.
+grain mill opens for a Hearthcook at advanced, and for a Hunter, who
+grinds bones to bone meal there as class work. Its one profession row,
+flour, is Hearthcook advanced work, because wheat is advanced farm work,
+and the sister half goes no further than novice.
 
 ## Salting and smoking
 

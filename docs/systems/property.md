@@ -758,7 +758,7 @@ The tanks are large odds and ends that take quarried stone, clay and iron.
 
 | Made by | Where | Categories |
 |---|---|---|
-| [Woodwright](lists/woodworker-woodwright.md) | Woodworking bench | Seating, tables and desks, shelves and cupboards, beds, chests and containers, small odds and ends |
+| [Joiner](lists/carpenter-joiner.md) | Woodworking bench | Seating, tables and desks, shelves and cupboards, beds, chests and containers, small odds and ends |
 | [Liverywright](lists/tailor-liverywright.md) | Loom | Rugs, curtains and banners, bedrolls |
 | [Platewright](lists/smith-platewright.md) | Forge | Lights, metal pieces, stone and pillars, statues and shrines, large odds and ends |
 | A master of the trade that works at it | Forge, with a Smith there | Crafting stations |
