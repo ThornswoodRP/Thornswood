@@ -110,7 +110,7 @@ yes('W4 every /rest goes to the beds, and the typed word never reaches the meter
       strings.length === 0);
 }
 yes('W6 the look prompt\'s near list carries the sleep mark from the beds',
-    /s: \(beds && beds\.mark\) \? beds\.mark\(me\.pid, them\.pid, me\.cell\) : 0/.test(socialBlock));
+    /s: \(beds && beds\.mark\) \? beds\.mark\(me\.pid, them\.pid, beds\.buildingAround\(me\.cell, me\.pos\)\) : 0/.test(socialBlock));
 yes('W7 the property page carries each held place\'s guests and its building',
     /keyed: W\.holdsKey\(actorId, b\), b: b,\s*\n\s*sleep: \(B && B\.guestsOf\) \? B\.guestsOf\(b\) : \[\] \}\);/.test(charBlock));
 

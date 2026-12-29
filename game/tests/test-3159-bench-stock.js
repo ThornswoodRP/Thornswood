@@ -56,6 +56,8 @@ const naming = {
   stockFor: cutInner('function stockFor(actorId, benchId) {'),
   name: cutInner('function nameBenchStock(actorId, benchId) {'),
   benchStock: cutInner('function benchStock(actorId, benchId, draws) {'),
+  around: cutInner('function buildingAround(cell, pos) {'),
+  round: cutInner('function buildingRound(id) {'),
   prop: lineOf(/^  var STOCK_PROPERTY = .*$/m)
 };
 yes('the naming pieces are in the property block',
@@ -127,10 +129,13 @@ function world(opts) {
     'function storageHolder(desc) { return null; }',
     // Nor a group's coffer (#9838); test-scenario-office.js holds that skip.
     'function cofferOf(desc) { return null; }',
+    // No home stands outdoors here (#10801); test-10801-treehouse-home.js has the one that does.
+    'function cleared() { return g.__thornswoodDungeonClaims; }', naming.around, naming.round,
     naming.touched, naming.stockFor, naming.name, naming.benchStock,
     'return { touchedBench: touchedBench, benchStock: benchStock };'
   ].join('\n');
   const g = {
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules.js'),
     __thornswoodDurability: opts.noClock ? undefined : { opened: function (id) { E.opened.push(id); return 0; } }
   };
   E.api = new Function('mp', 'claims', 'g', 'E', body)(E.mp, E.claims, g, E);
