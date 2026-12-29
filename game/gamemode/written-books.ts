@@ -181,6 +181,9 @@
     if (verb === 'bind') {
       var soc = g.__thornswoodSocial, saved = soc.read(actor);
       var journal = saved && soc.findJournal(saved, id);
+      if (soc.unconfirmedJournals(actor).includes(id)) {
+        return fail('The journal save is unconfirmed. Review the page and save it again before binding.');
+      }
       if (!journal || preview.editions.get(id) !== edition(journal)) {
         return fail('Check your own saved pages and refresh the desk before binding.');
       }

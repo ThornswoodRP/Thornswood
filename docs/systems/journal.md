@@ -55,6 +55,13 @@ Bring one Roll of Paper from a [Haberdasher](professions/tailor/haberdasher.md)
 and one Inkwell from a [Charburner](professions/woodworker/charburner.md)
 for each book, including the first.
 
+**Bind Journal** waits for all your edits to save. If an answer is
+missing after ten seconds, the desk names the page. Open it, check
+what you wrote and press **Retry Save** to send that page again.
+The journal never retries on its own. If the server couldn’t confirm
+a save, the words may still be visible. Review them and save the page
+again before you bind it. You can still copy a book from your pack.
+
 **Bind Journal** puts a book in your pack under the journal's title.
 Check every saved page first, including pages added by friends. The
 book keeps the titles, words and line breaks. Map pins, type styles

@@ -1378,8 +1378,12 @@
   }
 
   // Each save answer's mark, later than any before it (journalMark).
-  var lastSaveSeq = 0;
-  function saveSeqNow() { lastSaveSeq = Math.max(Date.now(), lastSaveSeq + 1); return lastSaveSeq; }
+  // The last receipt survives a hot reload. Keep its counter too, even
+  // when several pages save within one clock tick.
+  function saveSeqNow() {
+    g.__thornswoodJournalSaveSeq = Math.max(Date.now(), (g.__thornswoodJournalSaveSeq || 0) + 1);
+    return g.__thornswoodJournalSaveSeq;
+  }
 
   // Kept through a gamemode reload, never persisted. One result per online
   // actor, fenced to the owner/runtime so recycled form ids expose no prose.
@@ -1402,6 +1406,19 @@
   */
   function lettersOf(text) { return text.replace(/[\uE000-\uF8FF]/g, '').length; }
   function pageTooLong(text) { return lettersOf(text) > SOCIAL.pageChars || text.length > 2 * SOCIAL.pageChars; }
+
+  // A setter can publish a changed page locally before queuing it fails.
+  // Keep that journal out of print even after a client discards its draft.
+  function unconfirmedJournals(actorId) {
+    var state = journalSaveState(actorId, false);
+    if (!state || !state.uncertain) return [];
+    return state.uncertainJournals || (state.result ? [state.result.journalId] : []);
+  }
+  function unconfirmedPage(state, id) {
+    state.uncertain = true;
+    if (!state.uncertainJournals) state.uncertainJournals = [];
+    if (!state.uncertainJournals.includes(id)) state.uncertainJournals.push(id);
+  }
 
   function writePageExact(actorId, journalId, pageId, title, text) {
     if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || pageTooLong(text)) {
@@ -1463,8 +1480,13 @@
       catch (eReadback) { status = 'uncertain'; }
     }
     if (resultState) {
-      if (status === 'uncertain') resultState.uncertain = true;
-      else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
+      if (status === 'uncertain') unconfirmedPage(resultState, journalId);
+      else if (status === 'saved') {
+        // The setter queues the owner's entire social record, all journals included.
+        resultState.uncertain = false;
+        resultState.uncertainJournals = [];
+        resultState.confirmedDigest = digest;
+      }
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
       resultState.seq = saveSeqNow();
     }
@@ -1600,7 +1622,13 @@
     }
     page.title=title||'Entry';page.text=text;
     page.at=Date.now();
-    if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
+    if (!write(owner,s)) {
+      var ownerSave = journalSaveState(owner, true);
+      if (ownerSave && JSON.stringify(readNow(owner)) !== JSON.stringify(current)) unconfirmedPage(ownerSave, journalId);
+      receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};
+      receipt.seq=saveSeqNow();
+      return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.';
+    }
     if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
     push(owner);
     return '';
@@ -1791,6 +1819,7 @@
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       writingDesk: g.__thornswoodWrittenBooks ? g.__thornswoodWrittenBooks.view(actorId) : null,
+      unconfirmedJournals: unconfirmedJournals(actorId),
       journalSave: save && save.result ? Object.assign({ seq: save.seq }, save.result) : null
     };
   }
@@ -2387,6 +2416,7 @@
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    unconfirmedJournals: unconfirmedJournals,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
     newConnections: newConnections

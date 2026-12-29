@@ -117,6 +117,25 @@ function run() {
       journal(author).journals[0].title === 'New name' && !renamed.result.ok && !renamed.token &&
       JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
   command(author, 'title '+j.id+' Sky & sea');
+  // An applied-then-throw exposes the new words through readback before
+  // persistence is confirmed. Even a fresh preview must refuse those words.
+  w.mp().set = function (actor, key, value) {
+    const result = originalSet.call(this, actor, key, value);
+    if (actor === author && key === 'thornswoodSocial') throw Error('write applied before save failed');
+    return result;
+  };
+  try {
+    const message = social().writePageExact(author, j.id, first.id, 'First', 'Unconfirmed ink');
+    yes('the applied page is visible but unconfirmed',
+        /could not be confirmed/.test(message) && social().findJournal(social().read(author),j.id).pages[0].text === 'Unconfirmed ink' &&
+        social().journalView(author).unconfirmedJournals.includes(j.id));
+  } finally { w.mp().set = originalSet; }
+  const blocked = action(author,'bind',j.id);
+  yes('the server refuses an unconfirmed journal even with a current preview and no editor',
+      !blocked.result.ok && /unconfirmed/.test(blocked.result.message) &&
+      JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
+  const restored = social().writePageExact(author, j.id, first.id, 'First', '\uE101'+page+'\uE111\uE150');
+  yes('a confirmed record removes the server block', restored === '' && !social().journalView(author).unconfirmedJournals.length);
   const blank = social().newJournal(author, 'Blank').journal;
   yes('blank journals are refused without consuming anything',
       !action(author,'bind',blank.id).result.ok && JSON.stringify(rows(author)) === before);

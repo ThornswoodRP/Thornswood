@@ -270,7 +270,12 @@ for (const leave of ['next page', 'reopen']) {
   Object.assign(p.data.journals[0].pages[0], {title:'Old receipt', text:'Earlier words'});
   p.feed();
   yes('an unchanged old receipt cannot authorize the new save', !p.press('Bind Journal'));
-  p.data.journalSave.seq++;
+  for (const seq of [0, undefined, '2']) {
+    p.data.journalSave.seq = seq;
+    p.feed();
+    yes('an old, absent or invalid receipt cannot confirm a later draft (' + seq + ')', !p.press('Bind Journal'));
+  }
+  p.data.journalSave.seq = 2;
   p.feed();
   yes('current receipt and matching words permit binding', p.press('Bind Journal'));
 }
@@ -284,6 +289,123 @@ for (const leave of ['next page', 'reopen']) {
   Object.assign(p.data.journals[0].pages[0], {title:'Fresh title', text:'Fresh words'});
   p.feed();
   yes('a late matching save allows binding without switching pages', p.title() === 'Day two' && p.press('Bind Journal'));
+}
+// Only the latest page receipt is published in each server view.
+function writes(p) { return p.lines.filter(line => line.startsWith('/journal-write-v1 ')); }
+function receipt(p, index, title, text, status, seq) {
+  const page = p.data.journals[0].pages[index];
+  if (status !== 'refused') Object.assign(page, {title, text});
+  p.data.journalSave = {journalId:'j1', pageId:page.id, title, text, status, seq};
+  p.feed();
+}
+{
+  const p = menu();
+  p.type('Day one', 'First change');
+  p.go('Day two');
+  p.type('Day two', 'Second change');
+  p.save();
+  p.data.journals[0].pages[0].text = 'First change';
+  receipt(p, 1, 'Day two', 'Second change', 'saved', 12);
+  p.receive(p.openDesk(), {books});
+  yes('the latest receipt cannot confirm two different pages', !p.press('Bind Journal') && writes(p).length === 2);
+  p.at(p.win.__now() + 15000);
+  yes('a missing receipt names the page without re-sending or disabling other orders',
+    /Day one/.test(p.popupText()) && !p.press('Bind Journal') && !p.button('Copy').disabled && writes(p).length === 2);
+  p.press('Done');
+  p.go('Day one');
+  yes('the missing save stays on its page until the author retries',
+    /unconfirmed/i.test(p.foot()) && p.text() === 'First change' &&
+    p.press(/^Retry Save$/i) && writes(p).length === 3 && writes(p)[0] === writes(p)[2]);
+  p.receive(p.openDesk());
+  receipt(p, 0, 'Day one', 'First change', 'saved', 11);
+  yes('a late pre-retry receipt cannot satisfy the retry', !p.press('Bind Journal'));
+  receipt(p, 0, 'Day one', 'First change', 'saved', 13);
+  yes('the confirmed retry releases the book without touching the other page', p.press('Bind Journal') && writes(p).length === 3);
+}
+{
+  const p = menu();
+  p.type('Day one', 'Before sunset.');
+  p.save();
+  p.type('Day one', 'Snow.');
+  p.save();
+  yes('reverting to the original value while another value is in flight sends the correction',
+    writes(p).length === 2 && writes(p)[1] === '/journal-write-v1 ' + JSON.stringify(['j1', 'p1', 'Day one', 'Snow.']));
+  receipt(p, 0, 'Day one', 'Before sunset.', 'saved', 20);
+  p.receive(p.openDesk());
+  yes('the older version cannot replace the reverted words or make them printable', p.text() === 'Snow.' && !p.press('Bind Journal'));
+  receipt(p, 0, 'Day one', 'Snow.', 'saved', 21);
+  yes('the reverted words can be bound after their own receipt', p.press('Bind Journal'));
+}
+{
+  const p = menu();
+  p.type('Day one', 'Snow again.');
+  p.go('Day two');
+  p.data.unconfirmedJournals = ['j1'];
+  receipt(p, 0, 'Day one', 'Snow again.', 'uncertain', 17);
+  p.go('Day one');
+  p.receive(p.openDesk());
+  yes('identical live text after an uncertain write neither confirms nor retries it',
+    !p.press('Bind Journal') && writes(p).length === 1 && /Not saved/.test(p.foot()));
+  p.press('Done');
+  p.go('Day two');
+  yes('even a matching uncertain page asks before discarding', /Unsaved changes/.test(p.box()) && p.answer());
+  p.receive(p.openDesk(), {books});
+  yes('discarding an editor draft does not authorize an uncertain server copy',
+    !p.press('Bind Journal') && /unconfirmed/.test(p.popupText()) && !p.button('Copy').disabled);
+  p.press('Done');
+  p.go('Day one');
+  p.type('Day one', 'Snow at dusk.');
+  p.save();
+  p.data.unconfirmedJournals = [];
+  receipt(p, 0, 'Day one', 'Snow at dusk.', 'saved', 18);
+  p.receive(p.openDesk());
+  yes('a new confirmed save restores binding', p.press('Bind Journal'));
+}
+for (const change of [false, true]) {
+  const p = menu();
+  p.type('Day one', 'Refused words');
+  p.save();
+  receipt(p, 0, 'Day one', 'Refused words', 'refused', 7);
+  p.go('+ New page');
+  yes('deferred discard asks before requesting another page', /Unsaved changes/.test(p.box()) && p.answer());
+  p.feed();
+  yes('no replacement yet keeps the rejected draft', p.text() === 'Refused words' && /Not saved/.test(p.foot()));
+  if (change) p.type('Still here', 'Updated while waiting');
+  p.data.journals[0].pages.push({id:'p3', title:'Third', text:'Third page'});
+  p.feed();
+  if (change) {
+    yes('new writing while waiting cancels the deferred discard', p.title() === 'Still here' && p.text() === 'Updated while waiting');
+  } else {
+    yes('the replacement releases just the draft the author chose to discard',
+      p.title() === 'Third' && p.go('Day one') && p.text() === 'Snow.');
+    p.receive(p.openDesk());
+    yes('the discarded draft does not block a later binding', p.press('Bind Journal'));
+  }
+}
+{
+  const p = menu();
+  p.go('+ New page');
+  p.openDesk();
+  p.press('Done');
+  p.go('+ New page');
+  yes('visiting the desk does not duplicate a pending new page request', writes(p).length === 1);
+  p.data.journals[0].pages.push({id:'p3', title:'Third', text:'Third page'});
+  p.feed();
+  yes('a delayed new page leaves the selected page alone', p.title() === 'Day one');
+}
+{
+  const p = menu();
+  p.type('Day one', 'Private words');
+  p.save();
+  p.openDesk();
+  p.menu.setCharacter(null);
+  p.feed();
+  p.open('journal');
+  p.at(p.win.__now() + 15000);
+  yes('leaving the session clears pending orders, page drafts and their timers',
+    !p.dialog() && p.text() === 'Snow.' && !/unconfirmed|Retry/i.test(p.foot()) && writes(p).length === 1);
+  p.receive(p.openDesk());
+  yes('a new session does not inherit the old binding block', p.press('Bind Journal'));
 }
 function rename(p, name) {
   const box = p.all('input').find(el => el.getAttribute('aria-label') === 'Journal name');
