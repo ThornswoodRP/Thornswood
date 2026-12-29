@@ -69,6 +69,9 @@ LCTN annotations in `records/npc-habitats.json`. Each annotation names a real
 record and explains its habitat. An optional shared location must be that
 room's actual location or one of its parents. The catalogue builder refuses
 missing records, duplicate annotations, invalid types and unrelated groups.
+A giant camp the dungeon designer's hold lists call abandoned has the habitat
+`abandoned` there: Bleakwind Basin and Secunda's Kiss hold no giants (#9582).
+Their animals stay.
 This input travels with the content build through its existing `records`
 input directory.
 
@@ -175,6 +178,12 @@ Bandit camps share one bandit-camp baseline. Giant camps share one
 giant-camp baseline. A giant camp can be harder than a bandit camp, but
 neither kind has a ladder of tiers between its camps. Road ambushes have
 small limits and a shared wait before another can pay out.
+
+A place in the dungeon tier table is a dungeon whatever its location says,
+in every room and worldspace the table names. Dawnstar Sanctuary's location
+is a town, Ustengrav's a bandit camp and Ancestor Glade is open ground, and
+each holds as many enemies as its tier does anywhere else. The limit is the
+place's own, also where two places stand at one location (#10368).
 
 The caps count living actors and bodies waiting to return. They do not
 grow with each connection or create a second wave for each person. A

@@ -78,6 +78,14 @@
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
+  /*
+    What somebody of a world event says (#10494): its lines, in the text chat
+    and above the head of the actor, to these people. The voice service's
+    /speak keeps the lines in order, because it gets them all in one.
+  */
+  g.__thornswoodSpeakAs = function (actor, name, lines, profileIds) {
+    post('/speak', { actor: Number(actor), name: name, lines: lines, to: profileIds });
+  };
 
   /*
     The line at the menu (#481): somebody's place, or that it is their turn,
@@ -1011,6 +1019,12 @@
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
+  /* The other half of a load door, by its plugin form, or '' for a door that leads nowhere else. */
+  function farHalf(doorDesc) {
+    var through = teleportOf(idOf(doorDesc));
+    return through ? String(mp.getDescFromId(through.to)) : '';
+  }
+
   function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
 
   /*
@@ -1650,6 +1664,28 @@
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /* What somebody in a world event is told (event-story.ts): the panel's buttons send it. */
+    if (word === '/eventsay') {
+      var eventStory = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEventStory;
+      if (!eventStory) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { eventStory.command(parts, actorId, profileId); } catch (eStory) {
+        log('/eventsay threw:', eStory);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /* A world event's question before a death for good (event-for-good.ts): the panel's two buttons send it. */
+    if (word === '/foreverdeath') {
+      var forGood = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEventForGood;
+      if (!forGood) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { forGood.command(parts, actorId, profileId); } catch (eForGood) {
+        log('/foreverdeath threw:', eForGood);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -3162,7 +3198,7 @@
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt, farHalf: farHalf };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and

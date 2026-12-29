@@ -3400,6 +3400,35 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /*
+    Somebody of a world event speaks (#10494): { actor, name, lines, to }.
+    Patrick, 28 Dec 2026: their talk goes in the text chat and above their
+    head, the way people's does. The gamemode says who is near enough to hear.
+    From 0, as only this service sends, and with an actor, which tells the page
+    it is somebody's line and not a notice. The first line carries what stands
+    above the head (headlines.pieces).
+  */
+  if (req.method === 'POST' && route === '/speak') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 20000, (doc) => {
+      const actor = Number(doc.actor) || 0;
+      const name = headlines.plainLine(doc.name);
+      const lines = (Array.isArray(doc.lines) ? doc.lines : []).map(headlines.plainLine).filter(Boolean);
+      const to = new Set((Array.isArray(doc.to) ? doc.to : []).map(Number));
+      if (!actor || !name || !lines.length) { res.writeHead(400).end('need actor, name and lines'); return; }
+      const at = Date.now();
+      const heads = headlines.pieces(lines);
+      for (const [, p] of peers) {
+        if (!to.has(Number(p.profileId))) continue;
+        lines.forEach((text, n) => p.ws.send({
+          t: 'chat', from: 0, profileId: 0, actor: actor, name: name, text: text, ...(n ? {} : { heads: heads }), at: at
+        }));
+      }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+
   if (req.method === 'POST' && route === '/say-targeted') {
     if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
     readBody(req, res, 4000, (doc) => {

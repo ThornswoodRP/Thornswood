@@ -101,6 +101,9 @@ What floats:
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
 
+What the people of a world event say stands above their head and in the text
+chat too ([World events](world-events.md)).
+
 What does not float: every other command. Those stay in the box. A
 bard plays from the [emote wheel](emotes.md), which is what pays the
 rest on [People beside you](people.md). A lyric above the head is a

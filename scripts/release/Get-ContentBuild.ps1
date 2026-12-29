@@ -107,7 +107,10 @@
   build of the checkout's own inputs started from these very decisions,
   whichever commit it was made of, so its copies are laid with its tables
   (#10503). A merge release's content checks lay such a build: the one it
-  takes, made of an earlier merge with the same key.
+  takes, made of an earlier merge with the same key. The build's own copy of
+  each file left as it is goes under temp\content-decided, which every lay
+  clears first: the build's tables were made from it, and a check that holds
+  one to its sources reads it there (Build-MerchantRoleTables.py --check).
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -352,8 +355,17 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # still supplies the rows it decided, whichever commit it was made of.
     $keepSources = $Newest -and [string]$rec.key -cne $mine
     $decided = Show-DecidedSources $got $From ([string]$rec.commit) -KeepSources:$keepSources
+    # The build's own copy of each goes beside the laid record, for a check that
+    # holds a table to the sources it was made from (Build-MerchantRoleTables.py).
+    $own = Join-Path $Repo 'temp/content-decided'
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force }
     if ($keepSources) {
-        foreach ($n in $decided) { $got.Remove($n) }
+        foreach ($n in $decided) {
+            $to = Join-Path $own $n
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllBytes($to, $got[$n])
+            $got.Remove($n)
+        }
     }
     foreach ($n in $got.Keys) {
         $to = Join-Path $Repo $n
