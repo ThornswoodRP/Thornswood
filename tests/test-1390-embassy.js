@@ -15,6 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const REPO_DIR = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -88,6 +90,7 @@ function load(opts) {
   const people = opts.people || {};
   const said = [];
   const box = {
+    mp: standInEngine({ writeFileWhole: writeWhole.through(memoryFs(files)) }),
     console: { log: function () { } },
     JSON: JSON, Math: Math, Date: Date, Number: Number, String: String, Object: Object, Array: Array,
     require: function (name) { return name === 'fs' ? memoryFs(files) : require(name); },

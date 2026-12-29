@@ -44410,8 +44410,11 @@ log('gamemode loaded:',
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -44446,8 +44449,7 @@ log('gamemode loaded:',
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -45520,10 +45522,9 @@ log('gamemode loaded:',
       if (old) rows[rows.indexOf(old)] = row;
       else rows.push(row);
     }
-    var fs = require('fs'), file = cataloguePath();
+    var file = cataloguePath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
     } catch (e) {
       wlog('could not save stage catalogue:', e && e.message);
       return { ok: false, why: 'The stage list could not be saved.' };
@@ -45559,11 +45560,10 @@ log('gamemode loaded:',
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
       var c = next.history.length ? next.history[next.history.length - 1] : null;
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         id: c ? c.id : startId(), since: c ? c.at : 0,
         history: next.history, pending: next.pending
       }));
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       wlog('could not write', file + ':', (e && e.message) || e, '; the world stays at', currentId());
       return false;
@@ -47145,8 +47145,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -47181,8 +47184,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -48973,8 +48975,7 @@ module.exports = {
       if (state.unreadable && fs.existsSync(file)) {
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ terms: next.terms, history: next.history, pending: next.pending }));
     } catch (e) {
       clog('could not write', file + ':', (e && e.message) || e, '; nothing changed');
       return false;
@@ -49405,8 +49406,11 @@ module.exports = {
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -49441,8 +49445,7 @@ module.exports = {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -62965,8 +62968,7 @@ module.exports = {
     var file = privatePath(ROLL_FILE);
     try {
       fs.mkdirSync(require('path').dirname(file), { recursive: true });
-      fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 1));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify(next, null, 1));
     } catch (e) {
       elog('could not write', file + ':', e);
       return false;
@@ -72258,15 +72260,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
   function writeRecord(next) {
-    var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
-      var fd = fs.openSync(file + '.tmp', 'r+');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
@@ -72326,12 +72324,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     write carries them all.
   */
   function writeTimeline(timeline) {
-    var fs = require('fs');
     var file = dataPath();
     var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ at: Date.now(), entries: entries }));
     } catch (e) {
       llog('could not write the timeline', file + ':', (e && e.message) || e);
     }
@@ -74622,8 +74618,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -76298,8 +76293,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function serializeRegister(next) {
@@ -77625,8 +77619,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -87390,12 +87383,7 @@ function thornswoodBooks(env) {
 
   function writeJson(file, obj) {
     try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { }
-    var body = JSON.stringify(obj);
-    var tmp = file + '.tmp';
-    fs.writeFileSync(tmp, body);
-    var fd = fs.openSync(tmp, 'r+');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, file);
+    env.saveWhole(file, JSON.stringify(obj));
   }
 
   /*
@@ -88962,7 +88950,7 @@ function thornswoodBooks(env) {
       return Object.assign({ hauls: hauls }, ships ? ships.fleet() : { ships: [], routes: [] });
     }
     var api = thornswoodBooks({
-      fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
+      fs: fs, path: path, privDir: privDir, saveWhole: function (file, text) { mp.writeFileWhole(file, text); }, rewardPrices: table('COMMISSION_REWARD_PRICES'),
       ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
       halls: function (pid) { return g.__thornswoodProperty.ownedBy(pid).map(building); },
       // The hall stands while anybody in the group holds the building.
@@ -100084,8 +100072,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -100120,8 +100111,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -112813,8 +112803,7 @@ module.exports = {
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -138805,8 +138794,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     var dir = privateDir();
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { }
     var file = path.join(dir, REGISTER);
-    fs.writeFileSync(file + '.tmp', JSON.stringify(reg, null, 2) + '\n', 'utf8');
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, JSON.stringify(reg, null, 2) + '\n');
   }
 
   // The form is still there, still this road's slot, still made from the
