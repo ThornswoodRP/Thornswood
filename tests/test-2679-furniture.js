@@ -28,8 +28,9 @@
 //     kept through a gamemode loaded again; the inventory line says Lay a
 //     bedroll down;
 //   - a wipe takes the register with the world (Wipe-Saves.ps1);
-//   - on a machine with the game, every base is the kind its row says and a
-//     container base neither respawns nor carries contents.
+//   - each base in the built Content plugin and in the available game files
+//     (THORNSWOOD_DATA) is the kind its row says. A container base neither
+//     respawns nor carries contents.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..');
@@ -726,51 +727,47 @@ const B1 = 'b1:Skyrim.esm';
 }
 
 // ------------------------------------------------------------- the bases
+const { pluginPath } = require('../scripts/dev/OwnPlugins.js');
+const { readPlugins, walk, gid, body, subs } = require('../scripts/dev/Measure-NewSeams.js');
+
+// #9835 added pieces from other plugins. The number before the colon is
+// local to that file. Read one file at a time and resolve the record's high
+// byte against its masters before matching the full descriptor (#10024).
 function checkBases(pieces, load, check, skip) {
-  const plugin = load('Skyrim.esm');
-  if (!plugin) {
-    skip('Skyrim.esm', pieces.length);
-  } else {
-    const buf = plugin.buf;
-    const want = {};
-    pieces.forEach(function (r) { want[parseInt(r.base, 16)] = r; });
-    const found = {};
-    const hs = buf.readUInt32LE(4);
-    let p = 24 + hs;
-    while (p + 24 <= buf.length) {
-      const size = buf.readUInt32LE(p + 4);
-      const label = buf.toString('ascii', p + 8, p + 12);
-      if (buf.toString('ascii', p, p + 4) === 'GRUP' && ['FURN', 'CONT', 'STAT'].indexOf(label) >= 0) {
-        let q = p + 24;
-        while (q < p + size) {
-          const tag = buf.toString('ascii', q, q + 4), ds = buf.readUInt32LE(q + 4);
-          if (tag === 'GRUP') { q += ds; continue; }
-          const flags = buf.readUInt32LE(q + 8), fid = buf.readUInt32LE(q + 12) & 0xffffff;
-          if (want[fid]) {
-            const rec = { type: tag, cnto: false, respawn: false, compressed: !!(flags & 0x40000) };
-            if (!rec.compressed) {
-              let s = q + 24;
-              while (s < q + 24 + ds) {
-                const st = buf.toString('ascii', s, s + 4), sl = buf.readUInt16LE(s + 4);
-                if (st === 'CNTO') { rec.cnto = true; }
-                if (st === 'DATA' && tag === 'CONT' && (buf[s + 6] & 0x02)) { rec.respawn = true; }
-                s += 6 + sl;
-              }
-            }
-            found[fid] = rec;
+  const byPlugin = new Map();
+  for (const row of pieces) {
+    const name = row.base.split(':')[1];
+    if (!byPlugin.has(name)) { byPlugin.set(name, []); }
+    byPlugin.get(name).push(row);
+  }
+  for (const [name, rows] of byPlugin) {
+    const plugin = load(name);
+    if (!plugin) { skip(name, rows.length); continue; }
+    const { buf, start, masters } = plugin;
+    const wanted = new Set(rows.map(r => r.base));
+    const found = new Map();
+    walk(plugin, start, buf.length, {}, {
+      group: c => ['FURN', 'CONT', 'STAT'].includes(c.top),
+      record(type, offset) {
+        const id = buf.readUInt32LE(offset + 12);
+        const base = gid(plugin, id);
+        if (!wanted.has(base) || (id >>> 24) > masters.length || (buf.readUInt32LE(offset + 8) & 0x20)) { return; }
+        let safe = true;
+        if (type === 'CONT') {
+          for (const [tag, data] of subs(body(buf, offset))) {
+            if (tag === 'CNTO' || (tag === 'DATA' && (data[0] & 2))) { safe = false; }
           }
-          q += 24 + ds;
         }
-      }
-      p += buf.toString('ascii', p, p + 4) === 'GRUP' ? size : 24 + size;
-    }
-    pieces.forEach(function (r) {
-      const f = found[parseInt(r.base, 16)];
-      check(r.key + ': ' + r.base + ' is a ' + r.type + ' in Skyrim.esm', !!f && f.type === r.type);
-      if (r.type === 'CONT') {
-        check(r.key + ': the container neither respawns nor carries contents', !!f && !f.compressed && !f.cnto && !f.respawn);
+        found.set(base, { type, safe });
       }
     });
+    for (const r of rows) {
+      const f = found.get(r.base);
+      check(r.key + ': ' + r.base + ' is a ' + r.type, !!f && f.type === r.type);
+      if (r.type === 'CONT') {
+        check(r.key + ': the container neither respawns nor carries contents', !!f && f.type === 'CONT' && f.safe);
+      }
+    }
   }
 }
 
@@ -813,10 +810,15 @@ function checkBases(pieces, load, check, skip) {
       trial(['803:Other.esp', 'CONT'], ['804:Other.esp', 'CONT'], ['805:Other.esp', 'CONT']) === 'pass, pass, pass, fail, pass, fail');
 }
 
+// The laid Content plugin is available even on a runner with no game.
+// A PC can have just the masters. A file present but unreadable must fail.
+const data = process.env.THORNSWOOD_DATA || 'C:\\Thornswood\\Game\\Data';
 checkBases(doc.pieces, name => {
-  const file = path.join('C:\\Thornswood\\Game\\Data', name);
-  return fs.existsSync(file) ? { buf: fs.readFileSync(file) } : null;
-}, yes, (name, count) => console.log('SKIP  no ' + name + ' here, so ' + count + ' bases are not read'));
+  if (!/^[\w.-]+\.es[mp]$/i.test(name)) { throw new Error('Bad furniture plugin name'); }
+  const file = pluginPath(data, name);
+  if (!fs.statSync(file, { throwIfNoEntry: false })) { return null; }
+  return readPlugins(path.dirname(file), [{ name, sha256: null }])[0];
+}, yes, (name, count) => console.log('SKIP  no ' + name + ' here, so ' + count + ' furniture base(s) are not read'));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
