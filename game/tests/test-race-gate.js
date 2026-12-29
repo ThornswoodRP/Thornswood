@@ -91,7 +91,7 @@ if (!recipes) {
   locks('Skaal Coat', 'nord');
   locks('Redguard Knight Cape', 'redguard');
   locks("Alik'r Hood", 'redguard');
-  locks('Yokudan Shotel', 'redguard');
+  locks('Alik\'r Crown Scimitar', 'redguard');
   locks('Colovian Composite Bow', 'imperial');
   locks('Ornate Khajiit Bow', 'khajiit');
 
