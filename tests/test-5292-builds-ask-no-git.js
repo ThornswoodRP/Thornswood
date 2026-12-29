@@ -15,8 +15,8 @@
   but the gate map cannot clear a harness that asks git, so each of them ran
   on Windows for every change, a docs-only one too.
 
-  This holds every harness build in those three helpers to no question to
-  git (EnableSourceControlManagerQueries false):
+  The same rule applies to the helpers and to harnesses that build a
+  project directly (EnableSourceControlManagerQueries false):
 
     1. tests/launcher-csc.js build() writes it into the project it builds,
        and buildProject() passes it to dotnet;
@@ -24,6 +24,9 @@
        project it builds, run in pwsh with a stand-in dotnet first on PATH,
        and Build-LauncherProject passes it;
     3. tests/voice-launcher.js passes it to its dotnet build.
+    4. The setup and window checks build WindowStarts.csproj directly. The
+       project sets it for every caller. The move and ShipRoot checks build
+       shipping projects, so only their test commands pass the flag.
 
   The stand-in dotnet refuses every build, so nothing is built and nothing
   in out/ is touched; a build each run is told apart by a source of its own,
@@ -151,6 +154,17 @@ try {
   const va = vb.slice(0, vb.indexOf(']'));
   yes('3. voice-launcher.js has one dotnet build', (vt.match(/cp\.spawnSync\(dotnet, \['build'/g) || []).length === 1);
   yes("3. and it passes " + FLAG, va.indexOf("'" + FLAG + "'") >= 0);
+
+  // ---- 4. Direct builds outside the helpers ---------------------------------
+  const windowProject = path.join(REPO, 'launcher/tests/window-starts/WindowStarts.csproj');
+  const windowXml = fs.readFileSync(windowProject, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  yes('4. WindowStarts.csproj disables git queries for every window check', windowXml.includes(OFF));
+  for (const file of ['launcher/tests/test-move.ps1', 'tests/test-2019-ship-roots.ps1']) {
+    const lines = fs.readFileSync(path.join(REPO, file), 'utf8').split('\n')
+      .filter((l) => /&\s+\$LauncherDotnet\s+build\b/i.test(l));
+    yes('4. each direct build in ' + file + ' passes ' + FLAG,
+      lines.length > 0 && lines.every((l) => l.split('#')[0].includes("'" + FLAG + "'")));
+  }
 } finally {
   fs.rmSync(work, { recursive: true, force: true });
 }
